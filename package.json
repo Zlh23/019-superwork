@@ -1,14 +1,17 @@
 {
-  "name": "010v2-scaffold",
-  "version": "0.1.0",
+  "name": "workspace-v2",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --port 9664",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "start": "next start --port 9664",
+    "lint": "eslint",
+    "test": "node --experimental-strip-types --test src/lib/flow/*.test.mjs src/lib/diagram/*.test.mjs src/lib/diagram/scene/*.test.mjs src/lib/diagram/scene/**/*.test.mjs src/lib/docs/*.test.mjs"
   },
   "dependencies": {
+    "marked": "^12.0.2",
+    "mermaid": "^11.12.0",
     "next": "16.3.5",
     "react": "19.2.8",
     "react-dom": "19.2.8"

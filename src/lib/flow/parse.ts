@@ -1,0 +1,12 @@
+import { createRequire } from "node:module";
+import type { FlowIR } from "./types";
+
+const require = createRequire(import.meta.url);
+const Flow = require("../flow.cjs") as {
+  parseFlow: (source: string) => FlowIR;
+};
+
+/** L2：源码 → 全量 IR，不接受 UI 过滤参数 */
+export function parse(source: string): FlowIR {
+  return Flow.parseFlow(source);
+}
