@@ -1,0 +1,47 @@
+/* Annotation Domain owns its complete visual language. */
+.annotation-toolbar { position:relative; z-index:52; flex:0 0 auto; min-height:34px; display:flex; align-items:center; gap:10px; padding:4px 8px; border:1px solid #343b46; background:#10141a; overflow:hidden; }
+.annotation-toolbar > strong { flex:0 0 auto; color:#d4d4d8; font-size:11px; font-weight:650; }
+.annotation-toolbar-items { min-width:0; display:flex; align-items:center; gap:5px; overflow-x:auto; scrollbar-width:none; }
+.annotation-toolbar-items::-webkit-scrollbar { display:none; }
+.annotation-chip { flex:0 0 auto; max-width:190px; padding:4px 9px; border:1px solid #ef4444; border-radius:999px; background:#161b22; color:#fecaca; font-size:11px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+.annotation-chip-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.annotation-index { width:16px; height:16px; flex:0 0 16px; display:inline-grid; place-items:center; border:1px solid #ef4444; background:rgb(239 68 68 / 10%); color:#fecaca; transform:rotate(45deg); }
+.annotation-index > span { font-size:9px; font-weight:750; line-height:1; transform:rotate(-45deg); }
+.annotation-chip.is-available { border-color:#ef4444; color:#fee2e2; box-shadow:inset 0 0 0 1px rgb(239 68 68 / 22%); }
+.annotation-chip.is-unavailable { opacity:.38; }
+.annotation-chip.is-selected { outline:1px solid #fca5a5; outline-offset:1px; }
+.annotation-choice-state { margin-left:4px; padding-left:7px; border-left:1px solid rgb(239 68 68 / 35%); font-size:9px; white-space:nowrap; }
+.annotation-choice-state.is-pending { color:#fca5a5; }
+.annotation-choice-state.is-chosen { color:#fecaca; }
+.annotation-overlay-svg,.annotation-card-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.annotation-overlay-svg { z-index:48; overflow:hidden; }
+.annotation-card-layer { z-index:50; }
+.annotation-target { fill:rgb(239 68 68 / 8%); stroke:#ef4444; stroke-width:1.5; stroke-dasharray:6 4; }
+.annotation-arrow { fill:none; stroke:#ef4444; stroke-width:1.5; stroke-dasharray:6 4; stroke-linecap:round; }
+.annotation-arrow-tip,.annotation-arrow-tip.annotation-warning,.annotation-arrow-tip.annotation-note { fill:#ef4444; stroke:#0e1217; stroke-width:1; }
+.annotation-warning,.annotation-note { stroke:#ef4444; }
+.annotation-card { position:absolute; pointer-events:auto; padding:10px 12px; border:1px solid #ef4444; border-radius:8px; background:rgb(13 18 24 / 96%); color:#e4e4e7; box-shadow:0 10px 28px rgb(0 0 0 / 42%); cursor:grab; user-select:none; overflow:visible; }
+.annotation-card:active { cursor:grabbing; }
+.annotation-card.annotation-warning,.annotation-card.annotation-note { border-color:#ef4444; }
+.annotation-card.is-selected { box-shadow:0 0 0 1px #fca5a5,0 12px 32px rgb(0 0 0 / 48%); }
+.annotation-card strong { display:flex; align-items:center; gap:8px; margin-bottom:7px; color:#f8fafc; font-size:12px; }
+.annotation-card p { margin:0; color:#cbd5e1; font-size:11px; line-height:1.45; }
+.annotation-problem small,.annotation-solutions legend { color:#fca5a5; font-size:9px; font-weight:700; letter-spacing:.08em; }
+.annotation-description small { color:#7dd3fc; font-size:9px; font-weight:700; letter-spacing:.08em; }
+.annotation-chip.is-description { border-color:#38bdf8; color:#bae6fd; }
+.annotation-chip.is-description .annotation-index,
+.annotation-card.is-description .annotation-index { border-color:#38bdf8; background:rgb(56 189 248 / 10%); color:#bae6fd; }
+.annotation-chip.is-description.is-available { border-color:#38bdf8; color:#e0f2fe; box-shadow:inset 0 0 0 1px rgb(56 189 248 / 22%); }
+.annotation-target.is-description { fill:rgb(56 189 248 / 8%); stroke:#38bdf8; }
+.annotation-arrow.is-description { stroke:#38bdf8; }
+.annotation-arrow-tip.is-description { fill:#38bdf8; stroke:#0e1217; }
+.annotation-card.is-description { border-color:#38bdf8; }
+.annotation-card.is-description.is-selected { box-shadow:0 0 0 1px #7dd3fc,0 12px 32px rgb(0 0 0 / 48%); }
+.annotation-solutions { margin:9px 0 0; padding:8px 0 0; border:0; border-top:1px solid rgb(239 68 68 / 28%); }
+.annotation-solutions legend { padding:0 6px 0 0; }
+.annotation-solutions label { display:flex; gap:7px; padding:6px 7px; border:1px solid transparent; border-radius:6px; cursor:pointer; }
+.annotation-solutions label:hover,.annotation-solutions label.is-selected { border-color:rgb(239 68 68 / 50%); background:rgb(239 68 68 / 9%); }
+.annotation-solutions input { margin-top:2px; accent-color:#ef4444; }
+.annotation-solutions span { display:grid; gap:2px; }
+.annotation-solutions b { color:#fee2e2; font-size:10px; }
+.annotation-solutions em { color:#cbd5e1; font-size:10px; line-height:1.35; font-style:normal; }

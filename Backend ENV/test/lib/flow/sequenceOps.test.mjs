@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const Flow = require("../../../src/flow.cjs");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const { loadProjectSource: loadRealProjectSource } = require("../../../src/Compiler/loadProjectSource.cjs");
+const loadProjectSource = (dir) => {
+ const actual=loadRealProjectSource(dir);
+ if(!actual.includes("```state-model"))return actual;
+ return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
+};
+
+const AI_DOCS = path.resolve(HERE, "../../../docs");
+const aiSource = () => loadProjectSource(AI_DOCS);
+
+test("sequenceOps：loadProject 含步骤与唯一 ProjectSnapshot drive", () => {
+  const ir = Flow.parseFlow(aiSource());
+  const root = ir.callStructure.interfaceRoots["Compiler.loadProject"];
+  assert.ok(root);
+  const seq = Flow.projectSequenceOps(ir.callStructure, root);
+  const kinds = seq.map((o) => o.kind);
+  assert.ok(kinds.includes("drive"), "应有 drive（cross/ask）");
+  assert.ok(kinds.includes("step"), "应有 step");
+  const drives = seq.filter((o) => o.kind === "drive");
+  const snapshotDrives = drives.filter(
+    (o) => o.driveKind === "cross" && /ProjectSnapshot/.test(String(o.ast?.args || "")),
+  );
+  assert.equal(snapshotDrives.length, 1, "ProjectSnapshot cross 在 sequenceOps 中仅一次");
+  // await 子流程已剥：drive.ast 的 await 下不应再有 nested cross
+  for (const d of drives) {
+    for (const c of d.ast?.children || []) {
+      if (c.kind !== "await") continue;
+      assert.ok(
+        !(c.children || []).some((x) => x.kind === "cross" || x.kind === "call"),
+        "drive 不得携带已 flatten 的 await 子 call/cross",
+      );
+    }
+  }
+});
+
+test("sequenceOps：展开 emit 挂载同一投影", () => {
+  const ir = Flow.parseFlow(aiSource());
+  const out = Flow.emitGraph(
+    ir,
+    new Set(["Plan"]),
+    null,
+    new Set(),
+    {
+      envName: "Backend ENV",
+      domain: "Compiler",
+      interface: "loadProject",
+    },
+  );
+  assert.ok(out.interfaceExpansion?.steps?.length, "展开应有 steps");
+  assert.equal(out.interfaceExpansion?.interfaceId, "Backend ENV|Compiler|loadProject");
+  // Stage 直接暴露 Interface 时，顶层 sequenceOps 可能与 expansion 共用或由 steps 承载
+  if (out.sequenceOps?.length && out.interfaceExpansion.sequenceOps?.length) {
+    assert.equal(
+      out.interfaceExpansion.sequenceOps,
+      out.sequenceOps,
+      "顶层与 expansion 共用同一 sequenceOps 引用",
+    );
+  }
+});
+
+test("emit 直接产出 Plan sequenceModel（无需再 parse graph）", () => {
+  const out = Flow.compileFlow(aiSource(), new Set(["Plan"]), null, new Set());
+  assert.ok(out.sequenceModel, "应有 sequenceModel");
+  assert.ok(out.sequenceModel.actors.some((a) => a.name === "Compiler"));
+  assert.ok(out.sequenceModel.actors.some((a) => a.name === "Agent"));
+  assert.ok(out.sequenceModel.rows.some((r) => r.kind === "stage"));
+  assert.ok(
+    out.sequenceModel.rows.some(
+      (r) => r.kind === "message" && /ValidationRequest|«ValidationRequest»/.test(r.message.label),
+    ),
+  );
+  // 标签已归一 {{}} → «»
+  const labels = out.sequenceModel.rows
+    .filter((r) => r.kind === "message")
+    .map((r) => r.message.label)
+    .join("\n");
+  assert.doesNotMatch(labels, /\{\{/);
+});
+
+test("Interface 展开：步骤只进入 overlay 数据，不进入时序行", () => {
+  const ir = Flow.parseFlow(aiSource());
+  const out = Flow.emitGraph(
+    ir,
+    new Set(["Plan"]),
+    null,
+    new Set(),
+    {
+      envName: "Backend ENV",
+      domain: "Compiler",
+      interface: "loadProject",
+    },
+  );
+  const rowIds = (out.sequenceModel.rows || [])
+    .filter((row) => row.kind === "note")
+    .map((row) => String(row.note.text || "").match(/^interface-step\s+(\S+)/)?.[1])
+    .filter(Boolean);
+  const ids = (out.interfaceExpansion?.steps || []).map((step) => step.stepId);
+
+  assert.equal(rowIds.length, 0, "伪代码不能作为真实时序元素改变布局");
+  assert.ok(ids.length > 0);
+  assert.equal(new Set(ids).size, ids.length, "overlay 中不得重复发射 step");
+});

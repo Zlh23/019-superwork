@@ -3,18 +3,20 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 9664",
-    "build": "next build",
-    "start": "next start --port 9664",
+    "dev": "next dev \"UI ENV\" --port 9664",
+    "build": "next build \"UI ENV\"",
+    "start": "next start \"UI ENV\" --port 9664",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/flow/*.test.mjs src/lib/diagram/*.test.mjs src/lib/diagram/scene/*.test.mjs src/lib/diagram/scene/**/*.test.mjs src/lib/docs/*.test.mjs"
+    "test": "node --experimental-strip-types --test \"Backend ENV/test/**/*.test.mjs\" \"UI ENV/test/**/*.test.mjs\""
   },
   "dependencies": {
-    "marked": "^12.0.2",
+    "elkjs": "^0.12.0",
     "mermaid": "^11.12.0",
     "next": "16.3.5",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

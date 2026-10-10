@@ -1,0 +1,32 @@
+# Interface 伪代码读面
+
+实现文件：`UI ENV/src/Layout/components/InterfaceExplanation.tsx`、`UI ENV/src/Layout/components/PseudoDiagramConnectors.tsx`
+
+## 简要描述
+
+展示内部设计认领的公开 Interface 原始步骤。该读面只负责完整正文、语义分组、源码编号和图上锚点连接，不负责源码目录或 Domain 统计。
+
+## 完整性与分组
+
+- 展示 Interface 体的全部步骤并保持原顺序，不裁剪结构行。
+- 已投影为图结构的 Call / Message / `switch` / `case` / `handle` / `return` 是分隔符，不属于上下任一正文组。
+- 其余连续步骤由 `projectNoteSegments` 分组；分组与图上展开使用同一规则。
+- 只有调用或端口语法使用等宽字；控制结构和说明文字保持正文样式。
+- 每一个分隔符和正文步骤都必须把文档编译得到的稳定 `stepId` 暴露给读面；批注按该身份定位具体文字，不按行号、序号或当前 DOM 次序定位。
+- `InterfaceBodyStep` 的类型与 Layout Type 契约一致；读面只消费可选 `stepId`，历史数据没有该字段时不创建替代身份。
+
+## 源码对照与图上连接
+
+上面的稳定步骤身份是目标契约。当前 ProjectSnapshot 的 Interface 步骤尚未保留 `stepId`，读面只消费字段，不能补造身份；实现差异与原始响应证据见 `docs/__Problem-Audit.md` 的 STRUCT-07。
+
+每行实现文件名来自文档语义归属。读面使用最左侧独立圆标与源码树编号对应，不重复文件路径，也不绘制源码到伪代码的连线。Interface 在 Control Flow 可见并展开时，`PseudoDiagramConnectors` 从正文组连接到对应激活段锚点；Scene 不含该 Interface 时不绘制连接。
+
+## 伪代码
+
+```pseudo
+renderInterfacePseudo()
+  $ 读取 Interface 全部原始步骤 : InterfaceExplanation.tsx
+  $ 图结构步骤成为居中分隔徽章，其余步骤按真实边界分组 : InterfaceExplanation.tsx
+  $ 每行在最左独立显示实现源码编号 : InterfaceExplanation.tsx
+  $ 可见且展开时连接正文分组与 interface-expand-anchor : PseudoDiagramConnectors.tsx
+```

@@ -1,0 +1,35 @@
+# validate_project 工具
+
+实现 Interface：`serveValidate()`
+
+实现文件：`Backend ENV/src/McpServer/mcpValidateTool.ts`、`Backend ENV/src/McpServer/projectUpdates.ts`、`Backend ENV/src/McpServer/projectUpdatesRoute.ts`
+
+## 简要描述
+
+把 Agent 的 ValidationRequest 交给 Compiler 的项目编译入口，再把 ValidationResult 经 MCP 返回；只有通过时才通知 UI 刷新。Compiler 的实现不属于本工具，本设计只负责调用与刷新通知。
+
+## 参数
+
+| 参数 | 类型 | 约束 |
+| --- | --- | --- |
+| `project` | string | projects 根下目录名；必填 |
+| `iterationId` | string | 本次 Plan Invocation 身份；必填 |
+
+## 结果
+
+`{ iterationId, ok, diagnostics }`。`ok` 仅当编译成功且 errors 为空。`ok` 时发布 project-update；否则不刷新 UI。
+
+## 回程
+
+本工具需要 `ValidationResult` 才能回复 Agent，因此 Interface 体必须写  
+`Compiler.validatePlan() → {{ValidationResult}}`，再 `Mcp.out ValidationResult`。  
+这是设计选择，不是投影器自动补的箭头；若将来改为异步/单向投递，应删掉返回值声明并改文档。
+
+## 伪代码
+
+```pseudo
+serveValidate()
+  $ 完成 JSON-RPC 参数校验与响应包装 : mcpValidateTool.ts
+  Compiler.validatePlan() → {{ValidationResult}} : mcpValidateTool.ts
+  Mcp.out ValidationResult : mcpValidateTool.ts
+```

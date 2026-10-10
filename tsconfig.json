@@ -9,6 +9,7 @@
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
@@ -19,16 +20,20 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./UI ENV/src/*"],
+      "@backend/*": ["./Backend ENV/src/*"]
     }
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "UI ENV/next-env.d.ts",
+    "UI ENV/next.config.ts",
+    "UI ENV/src/**/*.ts",
+    "UI ENV/src/**/*.tsx",
+    "UI ENV/src/**/*.mts",
+    "Backend ENV/src/**/*.ts",
+    "Backend ENV/src/**/*.mts",
+    "UI ENV/.next/types/**/*.ts",
+    "UI ENV/.next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", ".next"]
 }

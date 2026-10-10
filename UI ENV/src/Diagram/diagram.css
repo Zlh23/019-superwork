@@ -1,0 +1,284 @@
+.flow-card {
+  background: #1c1f24;
+  border-radius: 8px;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flow-card-stage {
+  flex: 0 0 auto;
+  min-height: 64px;
+  max-height: 40%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flow-card-seq {
+  flex: 1 1 0;
+  min-height: 120px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flow-card-splitter {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: row-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.flow-card-splitter::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(113, 113, 122, 0.65);
+}
+
+.flow-card-splitter:hover::before,
+.flow-card-splitter:active::before {
+  background: rgba(161, 161, 170, 0.95);
+}
+
+.stage-map-host {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: default;
+  background: transparent;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+
+/* 勿 width:100% 把小 viewBox 横向撑爆——字会假大、边糊在一起 */
+.stage-map-host svg,
+.stage-map-svg {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.stage-map-edge,
+.stage-map-node,
+.stage-map-port {
+  cursor: pointer;
+}
+
+.stage-map-skeleton {
+  width: min(460px, 72%);
+  height: 54px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(72px, 1fr));
+  align-items: center;
+  gap: 34px;
+  opacity: 0.72;
+}
+
+.stage-map-skeleton span {
+  display: block;
+  height: 34px;
+  border: 1px solid rgba(113, 113, 122, 0.46);
+  border-radius: 8px;
+  background: linear-gradient(
+    100deg,
+    rgba(39, 39, 42, 0.72) 20%,
+    rgba(63, 63, 70, 0.82) 42%,
+    rgba(39, 39, 42, 0.72) 64%
+  );
+  background-size: 220% 100%;
+  animation: stage-map-skeleton-pulse 1.25s ease-in-out infinite;
+}
+
+@keyframes stage-map-skeleton-pulse {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* —— 图区：元素级形态过渡 —— */
+.flow-svg-host {
+  position: relative;
+}
+
+.flow-svg-host [data-element="1"] {
+  /* stroke-box：线/细条也有非零盒，避免 fill-box 宽为 0 时 transform 整段消失 */
+  transform-box: stroke-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.flow-svg-host [data-element="1"].flow-morph-ready {
+  transition: none;
+}
+
+/* morph 中禁止裁切：元素会暂时画出 SVG / 宿主盒 */
+.flow-svg-host[data-flow-morphing="1"] {
+  overflow: visible !important;
+}
+.flow-svg-host[data-flow-morphing="1"] svg.flow-scene-svg {
+  overflow: visible !important;
+}
+.flow-workbench-panel:has([data-flow-morphing="1"]) {
+  overflow: visible;
+}
+
+/* —— 可点击控件反馈 —— */
+.flow-svg-host [data-kind="actor-header"],
+.flow-svg-host [data-kind="actor-footer"] {
+  cursor: pointer;
+}
+
+.flow-svg-host [data-kind="stage"] .flow-stage-surface,
+.flow-svg-host [data-kind="stage"] .flow-stage-rule,
+.flow-svg-host [data-kind="stage"] .flow-stage-index {
+  transition:
+    fill var(--flow-motion) var(--flow-ease),
+    stroke var(--flow-motion) var(--flow-ease),
+    opacity var(--flow-motion) var(--flow-ease);
+}
+
+.flow-svg-host [data-kind="stage"]:hover .flow-stage-surface {
+  fill: rgba(96, 165, 250, 0.09);
+}
+
+.flow-svg-host [data-kind="stage"]:hover .flow-stage-rule {
+  stroke: #60a5fa;
+  opacity: 0.85;
+}
+
+.flow-spark-layer {
+  pointer-events: none;
+}
+
+.flow-spark-glow {
+  filter: blur(1.6px);
+}
+
+.flow-spark-spot {
+  pointer-events: none;
+}
+
+.flow-mark-pulse {
+  animation: flow-mark-pulse 90ms ease-out;
+}
+
+.flow-mark-pulse rect {
+  filter: brightness(1.06);
+}
+
+@keyframes flow-mark-pulse {
+  0% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.flow-svg-host [data-kind="stage"],
+.flow-svg-host [data-kind="event-chip"],
+.flow-svg-host [data-kind="environment"],
+.flow-svg-host [data-kind="env-frame"],
+.flow-svg-host [data-kind="env-label-top"],
+.flow-svg-host [data-kind="env-label-bottom"],
+.flow-svg-host [data-kind="substage"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.flow-svg-host [data-kind="actor-header"],
+.flow-svg-host [data-kind="actor-footer"],
+.flow-svg-host [data-kind="note"][data-note-role="method"] {
+  cursor: pointer;
+}
+
+.flow-svg-host [data-kind="stage"]:hover,
+.flow-svg-host [data-kind="event-chip"]:hover,
+.flow-svg-host [data-kind="environment"]:hover,
+.flow-svg-host [data-kind="env-frame"]:hover,
+.flow-svg-host [data-kind="env-label-top"]:hover,
+.flow-svg-host [data-kind="env-label-bottom"]:hover,
+.flow-svg-host [data-kind="substage"]:hover,
+.flow-svg-host [data-kind="actor-header"]:hover,
+.flow-svg-host [data-kind="actor-footer"]:hover,
+.flow-svg-host [data-kind="note"][data-note-role="method"]:hover {
+  filter: brightness(1.18);
+}
+
+.flow-svg-host [data-kind="stage"].flow-hit--press,
+.flow-svg-host [data-kind="event-chip"].flow-hit--press,
+.flow-svg-host [data-kind="environment"].flow-hit--press,
+.flow-svg-host [data-kind="env-frame"].flow-hit--press,
+.flow-svg-host [data-kind="env-label-top"].flow-hit--press,
+.flow-svg-host [data-kind="env-label-bottom"].flow-hit--press,
+.flow-svg-host [data-kind="substage"].flow-hit--press,
+.flow-svg-host [data-kind="actor-header"].flow-hit--press,
+.flow-svg-host [data-kind="actor-footer"].flow-hit--press,
+.flow-svg-host [data-kind="note"][data-note-role="method"].flow-hit--press {
+  animation: flow-hit-press 160ms var(--flow-ease) both;
+}
+
+@keyframes flow-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flow-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes flow-hit-press {
+  0% {
+    filter: brightness(1);
+  }
+  40% {
+    filter: brightness(1.35);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-workbench-panel,
+  .flow-loading-dot,
+  .flow-svg-host [data-kind="stage"],
+  .flow-svg-host [data-kind="event-chip"],
+  .flow-svg-host [data-kind="environment"],
+  .flow-svg-host [data-kind="substage"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

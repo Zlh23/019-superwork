@@ -1,0 +1,43 @@
+{
+  "sourceStep": {
+    "kind": "pseudo",
+    "text": "写 selected 和 URL project 参数；空选择则清空 Project 与 ViewState",
+    "stepId": "step-93"
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 107,
+    "method": "tools/call",
+    "params": {
+      "name": "annotate_workspace",
+      "arguments": {
+        "project": "010-my-ai-workspace",
+        "annotations": [
+          {
+            "id": "cleanup-step-proof",
+            "message": "验证真实步骤目标的已知缺口",
+            "target": {
+              "environment": "UI",
+              "domain": "Layout",
+              "interface": "loadProject",
+              "stepId": "step-93"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 107,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"ok\":false,\"reason\":\"Annotation cleanup-step-proof target 无效：stepId 不属于目标 Interface: step-93\"}"
+        }
+      ],
+      "isError": true
+    }
+  }
+}

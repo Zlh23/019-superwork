@@ -1,0 +1,3 @@
+Command: ['npx', 'tsc', '--noEmit']
+Working directory: /home/zlh/projects/010-my-ai-workspace
+Exit code: 0
