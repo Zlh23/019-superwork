@@ -1,6 +1,6 @@
 # Flow 动画设计
 
-实现文件：`UI ENV/src/Diagram/morphSvg.ts`、`UI ENV/src/Diagram/pathSpark.ts`、`UI ENV/src/Diagram/litPathKey.ts`、`UI ENV/src/Diagram/scene/litTimeline.ts`
+实现文件：`UI ENV/src/Diagram/morphGeometry.ts`、`UI ENV/src/Diagram/morphSvg.ts`、`UI ENV/src/Diagram/pathSpark.ts`、`UI ENV/src/Diagram/litPathKey.ts`、`UI ENV/src/Diagram/scene/litTimeline.ts`
 
 ## 简要描述
 
@@ -30,6 +30,8 @@
 ## 选择与展开的几何连续性
 
 Domain 选择、Interface 展开或收起触发 morph 时，旧图转为绝对定位后必须仍占据冻结前的屏幕矩形。宿主 padding、边框和滚动不能引入初始偏移；设置位置后测量实际矩形并校正 left/top，再收集 FLIP 元素。
+
+屏幕包围盒中的位移必须通过元素父坐标系的屏幕变换矩阵换回 SVG 局部单位，再用于 FLIP 与 Environment 开合。图缩小、放大或父级变换时，动画第一帧必须对齐旧元素，不能把屏幕 px 直接作为 SVG translate。换算实现由本设计认领：`UI ENV/src/Diagram/morphGeometry.ts`。
 
 ## Environment 开合
 

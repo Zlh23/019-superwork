@@ -1,0 +1,2449 @@
+[
+  {
+    "time": 1791613236674,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613236736,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613236795,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613236872,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.5100708007812,
+          "right": 760.22998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.5100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.651611328125,
+          "right": 852.6158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.651611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2938842773438,
+          "right": 939.4253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8906860351562,
+          "right": 1017.359375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.390625,
+          "right": 1038.609375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.390625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613236928,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.5100708007812,
+          "right": 760.22998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.5100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.651611328125,
+          "right": 852.6158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.651611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2938842773438,
+          "right": 939.4253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8906860351562,
+          "right": 1017.359375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.390625,
+          "right": 1038.609375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.390625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237005,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 706.3539428710938,
+          "right": 750.0738525390625,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 706.3539428710938,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 798.4955444335938,
+          "right": 842.459716796875,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 798.4955444335938,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 881.1377563476562,
+          "right": 929.269287109375,
+          "top": 599.2955322265625,
+          "width": 48.13153076171875,
+          "x": 881.1377563476562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 968.734619140625,
+          "right": 1007.2032470703124,
+          "top": 599.2955322265625,
+          "width": 38.4686279296875,
+          "x": 968.734619140625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237058,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 679.4083862304688,
+          "right": 723.1283569335938,
+          "top": 599.2955322265625,
+          "width": 43.719970703125,
+          "x": 679.4083862304688,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 771.5499877929688,
+          "right": 815.51416015625,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 771.5499877929688,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 854.1922607421875,
+          "right": 902.32373046875,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 854.1922607421875,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 941.7890625,
+          "right": 980.2576904296876,
+          "top": 599.2955322265625,
+          "width": 38.4686279296875,
+          "x": 941.7890625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237109,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 671.1834106445312,
+          "right": 714.9033203125,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 671.1834106445312,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 763.324951171875,
+          "right": 807.2891845703125,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 763.324951171875,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 845.9671630859375,
+          "right": 894.0986938476562,
+          "top": 599.2955322265625,
+          "width": 48.13153076171875,
+          "x": 845.9671630859375,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 933.5640258789062,
+          "right": 972.03271484375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 933.5640258789062,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237158,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 667.8163452148438,
+          "right": 711.5362548828125,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 667.8163452148438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 759.9579467773438,
+          "right": 803.922119140625,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 759.9579467773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 842.6001586914062,
+          "right": 890.731689453125,
+          "top": 599.2955322265625,
+          "width": 48.13153076171875,
+          "x": 842.6001586914062,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 930.197021484375,
+          "right": 968.6656494140624,
+          "top": 599.2955322265625,
+          "width": 38.4686279296875,
+          "x": 930.197021484375,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237212,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.5244140625,
+          "right": 710.2443237304688,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.5244140625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.666015625,
+          "right": 802.6301879882812,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 758.666015625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 841.3082275390625,
+          "right": 889.439697265625,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 841.3082275390625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.905029296875,
+          "right": 967.3737182617188,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.905029296875,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237258,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.1014404296875,
+          "right": 709.8213500976562,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.1014404296875,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.2430419921875,
+          "right": 802.2072143554688,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 758.2430419921875,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.88525390625,
+          "right": 889.0167236328125,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.88525390625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.4820556640624,
+          "right": 966.95068359375,
+          "top": 599.2955322265625,
+          "width": 38.4686279296875,
+          "x": 928.4820556640624,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237310,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 716.4944458007812,
+          "right": 760.21435546875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 716.4944458007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 808.635986328125,
+          "right": 852.6002197265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 808.635986328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 891.2782592773438,
+          "right": 939.4097290039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 891.2782592773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 978.8750610351562,
+          "right": 1017.34375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 978.8750610351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 0; visibility: hidden;"
+      },
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.01318359375,
+          "right": 709.733154296875,
+          "top": 599.2955322265625,
+          "width": 43.719970703125,
+          "x": 666.01318359375,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.15478515625,
+          "right": 802.1189575195312,
+          "top": 599.2955322265625,
+          "width": 43.96417236328125,
+          "x": 758.15478515625,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7969970703125,
+          "right": 888.928466796875,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7969970703125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.393798828125,
+          "right": 966.8624877929688,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.393798828125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer; opacity: 1; transform: translate(82.6781px, 0px) scale(1, 1);"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 688.375,
+          "right": 1038.59375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 688.375,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.219px; height: 400.562px; position: absolute; z-index: 2; left: 94.3906px; top: 0px; pointer-events: none; overflow: visible;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      },
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": "1",
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; visibility: visible; pointer-events: auto; z-index: 2; overflow: visible; display: block; transition: none; width: 350.233px; height: 401px; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; position: relative;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237361,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237411,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237463,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237524,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237575,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237623,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237674,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237724,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237776,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237829,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237891,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613237947,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  },
+  {
+    "time": 1791613238013,
+    "actors": [
+      {
+        "actor": "Layout",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 666.0100708007812,
+          "right": 709.72998046875,
+          "top": 599.2955322265625,
+          "width": 43.71990966796875,
+          "x": 666.0100708007812,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Compiler",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 758.151611328125,
+          "right": 802.1158447265625,
+          "top": 599.2955322265625,
+          "width": 43.9642333984375,
+          "x": 758.151611328125,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "McpServer",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 840.7938842773438,
+          "right": 888.9253540039062,
+          "top": 599.2955322265625,
+          "width": 48.1314697265625,
+          "x": 840.7938842773438,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      },
+      {
+        "actor": "Agent",
+        "box": {
+          "bottom": 615.1715087890625,
+          "height": 15.8759765625,
+          "left": 928.3906860351562,
+          "right": 966.859375,
+          "top": 599.2955322265625,
+          "width": 38.46868896484375,
+          "x": 928.3906860351562,
+          "y": 599.2955322265625
+        },
+        "style": "cursor: pointer;"
+      }
+    ],
+    "svgs": [
+      {
+        "box": {
+          "bottom": 962,
+          "height": 400.5625,
+          "left": 637.890625,
+          "right": 988.109375,
+          "top": 561.4375,
+          "width": 350.21875,
+          "x": 637.890625,
+          "y": 561.4375
+        },
+        "morph": null,
+        "style": "background: rgb(24, 28, 33); font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; display: block; transition: none; max-width: 100%; max-height: 100%; flex-shrink: 0; margin: 0px; width: 350.233px; height: 401px; position: relative; z-index: 2;",
+        "vb": "-45.54999923706055 -12 572.9500122070312 656"
+      }
+    ]
+  }
+]

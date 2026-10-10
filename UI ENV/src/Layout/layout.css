@@ -1243,7 +1243,7 @@
 .interface-pseudo-groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin-top: 6px;
 }
 
@@ -1258,41 +1258,37 @@
 
 .interface-pseudo-separator {
   position: relative;
-  display: grid;
-  grid-template-columns: 17px minmax(0, 1fr) 17px;
-  align-self: center;
-  align-items: center;
-  width: calc(100% - 20px);
-  max-width: calc(100% - 20px);
-  min-height: 0;
-  padding: 3px 0;
+  display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+  margin-left: 25px;
+  min-width: 0;
+  padding: 2px 10px;
   color: #d4d4d8;
   box-sizing: border-box;
 }
 
 .interface-pseudo-step {
   position: relative;
-  display: flex;
-  align-items: center;
+  display: block;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .interface-pseudo-separator > code,
 .interface-pseudo-separator > .interface-pseudo-step__text {
-  grid-column: 2;
-  justify-self: center;
+  display: inline-block;
   margin: 0;
   padding: 3px 8px;
   border: 1px solid rgba(113, 113, 122, 0.48);
   border-radius: 999px;
   background: rgba(39, 44, 52, 0.72);
-  overflow: hidden;
   max-width: 100%;
   color: inherit;
-  font-size: 11px;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .interface-pseudo-separator > .interface-pseudo-step__text {
@@ -1358,15 +1354,15 @@
 }
 
 .interface-pseudo-separator > .pseudo-source-index-badge {
-  grid-column: 1;
-  justify-self: start;
+  position: absolute;
+  top: 6px;
+  left: -26px;
 }
 
 .interface-pseudo-step > .pseudo-source-index-badge {
   position: absolute;
-  top: 50%;
+  top: 1px;
   left: -36px;
-  transform: translateY(-50%);
 }
 
 .interface-explanation__body {

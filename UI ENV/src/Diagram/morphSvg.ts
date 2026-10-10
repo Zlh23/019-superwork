@@ -8,6 +8,7 @@
  * Domain lifeline 与 env-timeline 分属不同身份前缀，折叠时不互相 FLIP。
  */
 
+import { screenDeltaToLocal } from "./morphGeometry";
 import { stampAllElements } from "./scene/render/element";
 import { compiledExecutionTree, playStageRevealTour } from "./pathSpark";
 import { prepareStageIoReveal } from "./scene/render/stageRailOverlay";
@@ -350,12 +351,17 @@ function directionalReveal(
 
 type Flip = { dx: number; dy: number; sx: number; sy: number };
 
-function flipOf(prev: Box, next: Box): Flip {
+function localDelta(el: Element, dx: number, dy: number) {
+  const parent = el.parentElement as unknown as SVGGraphicsElement | null;
+  return screenDeltaToLocal(dx, dy, parent?.getScreenCTM?.() || null);
+}
+
+function flipOf(prev: Box, next: Box, el: Element): Flip {
+  const delta = localDelta(el, prev.cx - next.cx, prev.cy - next.cy);
   return {
     sx: next.w > 0.5 ? prev.w / next.w : 1,
     sy: next.h > 0.5 ? prev.h / next.h : 1,
-    dx: prev.cx - next.cx,
-    dy: prev.cy - next.cy,
+    ...delta,
   };
 }
 
@@ -461,7 +467,7 @@ function leaveTransform(
   if (isEnvTogglePart(leaving, toggled)) {
     const tx = envCenterX(itemEnvId(leaving), nextItems);
     if (tx != null) {
-      const dx = tx - leaving.box.cx;
+      const { dx } = localDelta(leaving.el, tx - leaving.box.cx, 0);
       return `translate(${dx}px, 0px) scale(0, 1)`;
     }
   }
@@ -474,7 +480,7 @@ function leaveTransform(
   }
   const tx = collapseTargetX(leaving, nextItems, toggled);
   if (tx == null) return "scale(0)";
-  const dx = tx - leaving.box.cx;
+  const { dx } = localDelta(leaving.el, tx - leaving.box.cx, 0);
   return `translate(${dx}px, 0px) scale(0, 1)`;
 }
 
@@ -497,7 +503,7 @@ function enterTransform(
   if (isEnvTogglePart(entering, toggled)) {
     const fromX = envCenterX(itemEnvId(entering), prevItems);
     if (fromX != null) {
-      const dx = fromX - entering.box.cx;
+      const { dx } = localDelta(entering.el, fromX - entering.box.cx, 0);
       return { from: `translate(${dx}px, 0px) scale(0, 1)` };
     }
   }
@@ -505,7 +511,7 @@ function enterTransform(
   if (env) {
     const fromX = envCenterX(env, prevItems);
     if (fromX != null) {
-      const dx = fromX - entering.box.cx;
+      const { dx } = localDelta(entering.el, fromX - entering.box.cx, 0);
       return { from: `translate(${dx}px, 0px) scale(0, 1)` };
     }
   }
@@ -632,7 +638,7 @@ async function morphFlowSvgUnlocked(
           el.style.transform = "";
           continue;
         }
-        const f = flipOf(p.prev.box, p.next.box);
+        const f = flipOf(p.prev.box, p.next.box, p.next.el);
         el.classList.add("flow-morph-ready");
         el.style.opacity = "1";
         el.style.visibility = "";
@@ -734,7 +740,7 @@ async function morphFlowSvgUnlocked(
         if (stageRevealRanks.has(p.next.el)) continue;
         if (nearlySame(p.prev.box, p.next.box)) continue;
         const el = p.next.el;
-        const f = flipOf(p.prev.box, p.next.box);
+        const f = flipOf(p.prev.box, p.next.box, p.next.el);
         forceReflow(el);
         const from = flipFrom(f);
         const anim = animateTransform(

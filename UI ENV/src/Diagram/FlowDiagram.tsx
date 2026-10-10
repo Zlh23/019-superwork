@@ -224,7 +224,9 @@ export function FlowDiagram({
     })();
 
     const onWinResize = () => {
-      if (hostRef.current?.dataset.flowMorphing === "1") return;
+      // Until projection resolves, the visible SVG still belongs to the old scene.
+      // Fitting it with an empty stageRail would clear its reserved IO padding.
+      if (!lastScene || hostRef.current?.dataset.flowMorphing === "1") return;
       const svgEl = hostRef.current?.querySelector(
         "svg.flow-scene-svg",
       ) as SVGSVGElement | null;

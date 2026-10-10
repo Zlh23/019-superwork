@@ -129,3 +129,9 @@ path spark 共用 StayEdge 和逐帧进度，awaitSpans 单独表达等待。验
 - Remaining: Start/End 与协作根仍保留旧 in；其余 Update 事件仍为 legacy。公开接口列表尚未逐项提供使用方证据，Diagram.acceptFlowProjection 等仍待审查；Build 完成契约尚未明确。不能把首个场景通过当作全项目语义正确。
 - Repair: 按首个场景模型逐域迁移，先明确进入/有效事件/退出和公开使用方，再更新正式文档与编译契约；避免为消警告制造 Stage 或调用。
 - Recheck: 全部阶段根与事件均有明确语义；并行事件不被当作总顺序；退出撤销等待；每个公开 Interface 有真实外部使用方；两层图消费同一编译事实。
+
+## UI-CLICK-JITTER · RESOLVED · 2026-10-10
+
+用户确认第一轮视口及冻结位置修复后仍有点击抖动。现已补正屏幕位移到 SVG 局部单位的换算，195 项测试通过；复查场景为不同窗口尺寸下反复选择 Domain 与 Interface。未完成完整逐帧采样，保持 OPEN，不能仅凭动画结束后的截图关闭问题。
+
+UI-CLICK-JITTER 复查结论：连续采样确认投影等待期间的空 Scene resize 清除旧图 IO padding，造成 50.5px 横跳。修复后 Interface、Domain、再次 Interface 操作连续 70 帧无横跳，最大差 0.015625px。原截图与单次最终位置不足以证明通过，本次以连续记录替代。证据见 `__AI.verification.md` 的 CLICK-01 / CLICK-02。

@@ -181,3 +181,34 @@ Evidence: 页面截图、DOM 元数据及同版本 HTTP 快照/投影相互对�
 Judgment: PASS
 
 Scope: 仅验证项目请求场景的 StageScope、trigger/result 与公开边界；没有重新注入全部竞态、迁移其余 legacy 事件或完成全项目公开能力审查。
+
+# 点击连续性验证 · 2026-10-10
+
+生产构建 `npm run start`，工作目录 `/home/zlh/projects/010-my-ai-workspace`，地址 `http://127.0.0.1:9664/?project=010-my-ai-workspace`。修复为 FlowDiagram 的 ResizeObserver 在新 Scene 未就绪时跳过旧图 fit；服务已重启。
+
+## Test CLICK-01 · Interface 点击
+
+Action: 在 Plan Control Flow 点击 Plan 接口，再次点击接口；与修复前相同操作对比。
+Expected: 左侧文档与展开连线更新，但整张图不横跳。
+Evidence Mode: frontend
+Observed: 修复前 25 帧中出现 50.5px 横跳；修复后 Interface 和再次 Interface 的 45 帧中仅 0.015625px 布局舍入，车道位置保持不变。已查看每组截图拼图。
+Evidence: 以下连续截图与对应屏幕坐标记录。
+Judgment: PASS
+
+![修复前连续帧](./_AI-verification/2026-10-10-click-recording/before-contact.png)
+![修复后接口连续帧](./_AI-verification/2026-10-10-click-recording/after-interface-contact.png)
+![再次点击连续帧](./_AI-verification/2026-10-10-click-recording/repeat-contact.png)
+[修复前坐标](./_AI-verification/2026-10-10-click-recording/before.json)
+[修复后坐标](./_AI-verification/2026-10-10-click-recording/after-interface.json)
+
+## Test CLICK-02 · Domain 点击
+
+Action: 在接口展开后点击 Compiler Domain。
+Expected: 文档焦点切到 Compiler，接口对照线收起，整张图位置保持不变。
+Evidence Mode: frontend
+Observed: 25 帧中仅 0.015625px 布局舍入，Compiler 文档焦点与图内颜色正确更新，车道未横跳。
+Evidence: 以下连续截图与对应屏幕坐标记录。
+Judgment: PASS
+
+![Domain 点击连续帧](./_AI-verification/2026-10-10-click-recording/after-domain-contact.png)
+[坐标记录](./_AI-verification/2026-10-10-click-recording/after-domain.json)

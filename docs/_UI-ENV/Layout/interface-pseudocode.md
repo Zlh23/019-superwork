@@ -15,6 +15,10 @@
 - 每一个分隔符和正文步骤都必须把文档编译得到的稳定 `stepId` 暴露给读面；批注按该身份定位具体文字，不按行号、序号或当前 DOM 次序定位。
 - `InterfaceBodyStep` 的类型与 Layout Type 契约一致；读面只消费可选 `stepId`，历史数据没有该字段时不创建替代身份。
 
+## 读面排版
+
+正文组与控制行使用相同的左侧源码编号栏和正文起始位置。分隔标签与源码编号在同一行，不因 Grid 自动排布把编号挤入额外一行。控制文本可换行，不能省略。连续步骤保持紧凑间距，长说明按自然文本流换行，编号对齐首行。分组、步骤顺序、身份与图上连接保持原契约。
+
 ## 源码对照与图上连接
 
 上面的稳定步骤身份是目标契约。当前 ProjectSnapshot 的 Interface 步骤尚未保留 `stepId`，读面只消费字段，不能补造身份；实现差异与原始响应证据见 `docs/__Problem-Audit.md` 的 STRUCT-07。
@@ -26,7 +30,7 @@
 ```pseudo
 renderInterfacePseudo()
   $ 读取 Interface 全部原始步骤 : InterfaceExplanation.tsx
-  $ 图结构步骤成为居中分隔徽章，其余步骤按真实边界分组 : InterfaceExplanation.tsx
+  $ 图结构步骤成为与正文对齐的分隔标签，其余步骤按真实边界分组 : InterfaceExplanation.tsx
   $ 每行在最左独立显示实现源码编号 : InterfaceExplanation.tsx
   $ 可见且展开时连接正文分组与 interface-expand-anchor : PseudoDiagramConnectors.tsx
 ```
