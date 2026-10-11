@@ -6,10 +6,10 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { validateWorkspaceDocs } = require("../../../src/Compiler/docs/validateWorkspaceDocs.cjs");
+const { validateWorkspaceDocs } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
 
 test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
-  const { validateStageInterfaceCoverage } = require("../../../src/Compiler/docs/validateWorkspaceDocs.cjs");
+  const { validateStageInterfaceCoverage } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
   const environments = [{
     name: "UI ENV",
     parts: { domains: [{
@@ -26,17 +26,14 @@ test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
   ]);
 });
 
-const docsDir = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../../T004/docs",
-);
 const workspaceDocsDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../docs",
 );
+const sampleDocsDir = path.join(workspaceDocsDir, "test");
 
-test("T004 validateWorkspaceDocs：无硬错误", () => {
-  const r = validateWorkspaceDocs(docsDir);
+test("仓内独立样例文档 validateWorkspaceDocs：无硬错误", () => {
+  const r = validateWorkspaceDocs(sampleDocsDir);
   assert.equal(r.ok, true, r.errors.join("\n"));
   assert.ok(Array.isArray(r.warnings));
 });
@@ -46,8 +43,8 @@ test("工作台 docs：结构零错误，未编排公开 Interface 诚实告警"
   assert.equal(result.ok, true, result.errors.join("\n"));
   assert.ok(result.warnings.length > 0);
   assert.ok(result.warnings.every((warning) => warning.startsWith("Stage 未覆盖 Interface：")));
-  assert.ok(result.warnings.includes("Stage 未覆盖 Interface：Backend ENV/McpServer.servePresent()"));
-  assert.ok(result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Layout.showCatalog()"));
+  assert.ok(result.warnings.includes("Stage 未覆盖 Interface：Backend ENV/Gateway.servePresent()"));
+  assert.ok(result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Context.showCatalog()"));
   assert.ok(!result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Layout.renderDocs()"));
 });
 
@@ -69,7 +66,7 @@ test("所有自动化测试都位于 Environment/test，不进入 src", () => {
 });
 
 test("工作台每个公开 Interface 都对应一份内部设计文件", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   for (const env of workspace.environments) {
     for (const domain of env.parts.domains) {
@@ -84,7 +81,7 @@ test("工作台每个公开 Interface 都对应一份内部设计文件", () => 
 });
 
 test("Domain 主文件只描述；Interface 体来自内部设计", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   for (const env of workspace.environments) {
     for (const domain of env.parts.domains || []) {
@@ -105,13 +102,14 @@ test("Domain 主文件只描述；Interface 体来自内部设计", () => {
 });
 
 test("工作台内部设计遵守统一文件格式", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   for (const environment of workspace.environments) {
     for (const domain of environment.parts.domains || []) {
       for (const document of domain.documents || []) {
+        if (document.pending) continue;
         assert.match(document.markdown, /^#\s+\S.+$/m, document.path);
-        assert.match(document.markdown, /^##\s+简要描述\s*$/m, document.path);
+        assert.ok(document.reading.intro.trim(), document.path);
         if (document.implementedInterfaces.length > 0) {
           assert.ok(
             document.implementationFiles.length > 0 || document.implementationSkills.length > 0,
@@ -125,7 +123,7 @@ test("工作台内部设计遵守统一文件格式", () => {
 });
 
 test("前端源码归属投影只包含唯一的真实文件，不暴露 glob", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   const owners = new Map();
   for (const environment of workspace.environments) {
@@ -150,7 +148,7 @@ test("前端源码归属投影只包含唯一的真实文件，不暴露 glob", 
 });
 
 test("源码归属携带真实行数并按行数降序稳定排列", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   for (const environment of workspace.environments) {
     for (const domain of environment.parts.domains || []) {
@@ -180,8 +178,8 @@ test("源码归属携带真实行数并按行数降序稳定排列", () => {
   }
 });
 
-test("Domain 主文件参与源码归属索引", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+test("Domain 主文件不持有源码，公共入口归内部设计", () => {
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
   const compiler = workspace.environments
     .find((environment) => environment.name === "Backend ENV")
@@ -189,13 +187,15 @@ test("Domain 主文件参与源码归属索引", () => {
   const diagram = workspace.environments
     .find((environment) => environment.name === "UI ENV")
     ?.parts.domains.find((domain) => domain.name === "Diagram");
-  assert.deepEqual(compiler?.resolvedImplementationFiles, ["Backend ENV/src/flow.cjs"]);
-  assert.deepEqual(diagram?.resolvedImplementationFiles, ["UI ENV/src/Diagram/index.ts"]);
+  assert.deepEqual(compiler?.resolvedImplementationFiles, []);
+  assert.ok(compiler?.documents.some(doc => doc.resolvedImplementationFiles.includes("Backend ENV/src/Compiler/flow.cjs")));
+  assert.deepEqual(diagram?.resolvedImplementationFiles, []);
+  assert.ok(diagram?.documents.some(doc => doc.resolvedImplementationFiles.includes("UI ENV/src/shared/palette.ts")));
 });
 
-test("HTTP 项目入口属于 Compiler，不冒充 Catalog 路径边界", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+test("HTTP 项目入口属于 Gateway，业务编译仍归 Compiler", () => {
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const docs = fs.realpathSync(workspaceDocsDir);
   const projectDir = path.dirname(docs);
   const workspace = loadWorkspaceDocs(docs);
@@ -204,11 +204,11 @@ test("HTTP 项目入口属于 Compiler，不冒充 Catalog 路径边界", () => 
     const canonical = fs.realpathSync(path.join(projectDir, file));
     return (ownership.claimsByCanonicalPath.get(canonical) || []).map((claim) => claim.owner);
   };
-  assert.deepEqual(ownerOf("Backend ENV/src/Compiler/projectRoute.ts"), [
-    "Backend ENV/Compiler/compile-pipeline.md",
+  assert.deepEqual(ownerOf("Backend ENV/src/Gateway/projectRoute.ts"), [
+    "Backend ENV/Gateway/migration-ownership.md",
   ]);
-  assert.deepEqual(ownerOf("UI ENV/src/app/api/project/route.ts"), [
-    "UI ENV/Layout/Layout.md",
+  assert.deepEqual(ownerOf("UI ENV/src/Layout/framework/page.tsx"), [
+    "UI ENV/Layout/framework-entry.md",
   ]);
   assert.deepEqual(ownerOf("Backend ENV/src/Compiler/compileProject.ts"), [
     "Backend ENV/Compiler/compile-pipeline.md",
@@ -219,35 +219,35 @@ test("HTTP 项目入口属于 Compiler，不冒充 Catalog 路径边界", () => 
 });
 
 test("实现 Skill 必须落在 Agent/skills/<name>/SKILL.md", () => {
-  const { skillExists } = require("../../../src/Compiler/docs/validateWorkspaceDocs.cjs");
+  const { skillExists } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   assert.equal(skillExists(projectDir, "document-first-change"), true);
   assert.equal(skillExists(projectDir, "missing-skill-xyz"), false);
 });
 
 test("Domain 主文件与内部设计认领同一路径时必须报错", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const environments = [{
     name: "Backend ENV",
     parts: { domains: [{
       name: "Compiler",
-      implementationFiles: ["Backend ENV/src/flow.cjs"],
+      implementationFiles: ["Backend ENV/src/Compiler/flow.cjs"],
       documents: [{
         id: "compile-pipeline.md",
-        implementationFiles: ["Backend ENV/src/flow.cjs"],
+        implementationFiles: ["Backend ENV/src/Compiler/flow.cjs"],
       }],
     }] },
   }];
   const ownership = buildSourceOwnershipIndex(projectDir, environments);
   assert.deepEqual(ownership.errors, [
-    "内部设计不得认领 Environment 公共源码：Backend ENV/src/flow.cjs ← Backend ENV/Compiler/compile-pipeline.md",
-    "源码重复认领：Backend ENV/src/flow.cjs ← Backend ENV/Compiler/Compiler.md（Backend ENV/src/flow.cjs）、Backend ENV/Compiler/compile-pipeline.md（Backend ENV/src/flow.cjs）",
+    "Domain 主文件不得认领源码：Backend ENV/Compiler/Compiler.md；请移入内部设计",
   ]);
+  assert.deepEqual(environments[0].parts.domains[0].resolvedImplementationFiles, []);
 });
 
 test("同一 owner 的精确路径与 glob 重叠也必须报错", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const environments = [{
     name: "UI ENV",
@@ -257,8 +257,8 @@ test("同一 owner 的精确路径与 glob 重叠也必须报错", () => {
       documents: [{
         id: "viewport.md",
         implementationFiles: [
-          "UI ENV/src/Diagram/index.ts",
-          "UI ENV/src/Diagram/*.ts",
+          "UI ENV/src/shared/palette.ts",
+          "UI ENV/src/shared/*.ts",
         ],
       }],
     }] },
@@ -266,23 +266,23 @@ test("同一 owner 的精确路径与 glob 重叠也必须报错", () => {
   const ownership = buildSourceOwnershipIndex(projectDir, environments);
   assert.ok(
     ownership.errors.some((error) =>
-      error.includes("源码重复认领：UI ENV/src/Diagram/index.ts") &&
-      error.includes("viewport.md（UI ENV/src/Diagram/index.ts）") &&
-      error.includes("viewport.md（UI ENV/src/Diagram/*.ts）"),
+      error.includes("源码重复认领：UI ENV/src/shared/palette.ts") &&
+      error.includes("viewport.md（UI ENV/src/shared/palette.ts）") &&
+      error.includes("viewport.md（UI ENV/src/shared/*.ts）"),
     ),
     ownership.errors.join("\n"),
   );
 });
 
 test("Environment 源码只能由同名 Environment 的内部设计认领", () => {
-  const { sourceEnvironmentName } = require("../../../src/Compiler/docs/validateWorkspaceDocs.cjs");
+  const { sourceEnvironmentName } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
   assert.equal(sourceEnvironmentName("Backend ENV/src/PresentStore/store.ts"), "Backend ENV");
-  assert.equal(sourceEnvironmentName("UI ENV/src/Floating/components/ItemBar.tsx"), "UI ENV");
+  assert.equal(sourceEnvironmentName("UI ENV/src/Present/components/PresentWorkspace.tsx"), "UI ENV");
   assert.equal(sourceEnvironmentName("src/app/page.tsx"), "");
 });
 
 test("根 src 源码必须作为无 Environment 归属硬错误", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-root-src-"));
   try {
     fs.mkdirSync(path.join(projectDir, "src"), { recursive: true });
@@ -298,7 +298,7 @@ test("根 src 源码必须作为无 Environment 归属硬错误", () => {
 });
 
 test("内部设计不得认领其他 Environment 的源码", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-cross-env-"));
   try {
     const source = "UI ENV/src/shared.ts";
@@ -323,7 +323,7 @@ test("内部设计不得认领其他 Environment 的源码", () => {
 });
 
 test("内部设计只能认领自己的 Domain 目录", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-cross-domain-"));
   try {
     const source = "Backend ENV/src/Catalog/foreign.ts";
@@ -344,8 +344,8 @@ test("内部设计只能认领自己的 Domain 目录", () => {
   }
 });
 
-test("内部设计不得认领 Environment 根部公共源码", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+test("内部设计也不得认领 src 根部源码", () => {
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-public-source-"));
   try {
     const source = "Backend ENV/src/public.ts";
@@ -357,17 +357,14 @@ test("内部设计不得认领 Environment 根部公共源码", () => {
       documents: [{ id: "wrong.md", implementationFiles: [source] }],
     }] } }];
     const ownership = buildSourceOwnershipIndex(projectDir, environments);
-    assert.ok(
-      ownership.errors.includes("内部设计不得认领 Environment 公共源码：Backend ENV/src/public.ts ← Backend ENV/Compiler/wrong.md"),
-      ownership.errors.join("\n"),
-    );
+    assert.ok(ownership.errors.some(error => error.includes("源码不得位于 src 根部")));
   } finally {
     fs.rmSync(projectDir, { recursive: true, force: true });
   }
 });
 
 test("源码首级目录必须是已声明 Domain", () => {
-  const { buildSourceOwnershipIndex } = require("../../../src/Compiler/docs/sourceOwnership.cjs");
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-unknown-domain-"));
   try {
     const source = "Backend ENV/src/helpers/orphan.ts";
@@ -386,10 +383,81 @@ test("源码首级目录必须是已声明 Domain", () => {
   }
 });
 
-test("UI 组件 ItemBar 必须从 app 入口可达", () => {
-  const { reachableRuntimeSources } = require("../../../src/Compiler/docs/validateWorkspaceDocs.cjs");
+test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃用 Present", () => {
+  const { reachableRuntimeSources } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const reachable = reachableRuntimeSources(projectDir);
-  assert.equal(reachable.has("UI ENV/src/Floating/components/ItemBar.tsx"), true);
+  for (const source of ["Context/useContextController.ts", "Context/useContextFocus.ts", "Documents/components/EnvironmentPanel.tsx", "Diagram/StageMapPanel.tsx", "Diagram/ControlFlowPanel.tsx", "Review/ReviewWorkspace.tsx"]) assert.equal(reachable.has(`UI ENV/src/${source}`), true, source);
+  assert.equal([...reachable].some(source => source.startsWith("UI ENV/src/Present/")), false);
   assert.equal(reachable.has("UI ENV/src/Layout/components/FlowWorkbench.tsx"), true);
+});
+
+test("Pending 与无内部设计均不能让 Domain 主文件持有源码", () => {
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
+  const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-main-"));
+  try {
+    for (const source of ["Backend ENV/src/public.ts", "Backend ENV/src/Compiler/private.ts", "UI ENV/app/page.tsx"]) {
+      fs.mkdirSync(path.dirname(path.join(projectDir, source)), { recursive: true });
+      fs.writeFileSync(path.join(projectDir, source), "export {};\n");
+      const name = source.startsWith("UI") ? "UI ENV" : "Backend ENV";
+      const domain = { name: name === "UI ENV" ? "Layout" : "Compiler", pending: true, implementationFiles: [source], documents: [] };
+      const ownership = buildSourceOwnershipIndex(projectDir, [{name, parts:{domains:[domain]}}]);
+      assert.ok(ownership.errors.some(error => error.includes("Domain 主文件不得认领源码")));
+      assert.equal(ownership.coveredCanonicalPaths.size, 0);
+      assert.deepEqual(domain.resolvedImplementationFileStats, []);
+    }
+  } finally { fs.rmSync(projectDir, { recursive: true, force: true }); }
+});
+
+test("shared 可以由内部设计唯一认领，不能重复认领或逃逸到其他 Domain", () => {
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".shared-ownership-"));
+  try {
+    const source = "Backend ENV/src/shared/value.ts";
+    fs.mkdirSync(path.dirname(path.join(root, source)), {recursive:true});
+    fs.writeFileSync(path.join(root,source), "export const value = 1;\n");
+    const a = {name:"A", documents:[{id:"value.md", implementationFiles:[source]}]};
+    const b = {name:"B", documents:[]};
+    const envs = [{name:"Backend ENV",parts:{domains:[a,b]}}];
+    assert.deepEqual(buildSourceOwnershipIndex(root,envs,{enforceDomainLayout:true}).errors,[]);
+    b.documents.push({id:"duplicate.md",implementationFiles:[source]});
+    assert.ok(buildSourceOwnershipIndex(root,envs,{enforceDomainLayout:true}).errors.some(e=>e.includes("源码重复认领")));
+    b.documents=[];
+    const foreign="Backend ENV/src/B/private.ts";
+    fs.mkdirSync(path.dirname(path.join(root,foreign)),{recursive:true});
+    fs.writeFileSync(path.join(root,foreign),"export {};\n");
+    a.documents[0].implementationFiles=[foreign];
+    assert.ok(buildSourceOwnershipIndex(root,envs,{enforceDomainLayout:true}).errors.some(e=>e.includes("源码跨 Domain")));
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("src 不允许未知空目录，框架清单不允许函数实现", () => {
+  const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
+  const root=fs.mkdtempSync(path.join(process.cwd(),".domain-dir-"));
+  try {
+    fs.mkdirSync(path.join(root,"UI ENV/src/misc"),{recursive:true});
+    fs.mkdirSync(path.join(root,"UI ENV/app"),{recursive:true});
+    const file=path.join(root,"UI ENV/app/page.tsx");
+    fs.writeFileSync(file,'export { default } from "@/Layout/framework/page";\n');
+    const envs=[{name:"UI ENV",parts:{domains:[{name:"Layout",documents:[]}]}}];
+    const options={enforceDomainLayout:true};
+    assert.ok(buildSourceOwnershipIndex(root,envs,options).errors.some(e=>e.includes("src 一级目录必须")));
+    fs.rmSync(path.join(root,"UI ENV/src/misc"),{recursive:true});
+    assert.deepEqual(buildSourceOwnershipIndex(root,envs,options).errors,[]);
+    fs.writeFileSync(file,'export default function Page(){ return null; }\n');
+    assert.ok(buildSourceOwnershipIndex(root,envs,options).errors.some(e=>e.includes("框架入口必须是薄转发清单")));
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("文档说明与 Interface 展开使用同一后端分组契约", () => {
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
+  const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
+  const Flow = require("../../../src/Compiler/flow.cjs");
+  const docs=loadWorkspaceDocs(workspaceDocsDir);
+  const iface=docs.environments.find(e=>e.name==="UI ENV").parts.domains.find(d=>d.name==="Context").interfaces.find(i=>i.sig==="startWorkspace()");
+  assert.ok(iface.segmentation.ok);
+  const out=Flow.emitGraph(Flow.parseFlow(loadProjectSource(workspaceDocsDir)),new Set(["Start"]),null,new Set(),{envName:"UI ENV",domain:"Context",interface:"startWorkspace",steps:iface.steps});
+  assert.ok(out.interfaceExpansion?.segmentation.ok);
+  assert.deepEqual(out.interfaceExpansion.segmentation.groups.map(g=>g.stepIndexes),iface.segmentation.groups.map(g=>g.stepIndexes));
+  assert.deepEqual(out.interfaceExpansion.segmentation.separators.map(s=>s.stepIndex),iface.segmentation.separators.map(s=>s.stepIndex));
 });

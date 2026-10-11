@@ -24,13 +24,16 @@ function lineIndex(text, re) {
 function validateControlSpine(opts, ir) {
   const errors = [];
   const compileFlow = opts && opts.compileFlow;
-  if (typeof compileFlow !== "function" || !ir || !ir.hasFlow) return errors;
+  const projectIr = opts && opts.projectIr;
+  if ((!projectIr && typeof compileFlow !== "function") || !ir || !ir.hasFlow) return errors;
 
   const stages = (ir.stages || []).filter(Boolean);
   for (const stage of stages) {
     let result;
     try {
-      result = compileFlow(ir._source || opts.source || "", new Set([stage]), null, new Set());
+      result = projectIr
+        ? projectIr(ir, new Set([stage]), null, new Set())
+        : compileFlow(ir._source || opts.source || "", new Set([stage]), null, new Set());
     } catch (error) {
       errors.push(
         `control-spine/${stage}: 投影失败 ${error instanceof Error ? error.message : String(error)}`,
@@ -48,28 +51,28 @@ function validateControlSpine(opts, ir) {
 
     if (stage === "Plan") {
       const hasRequest = /ValidationRequest/.test(text);
-      const mentionsMcp = /McpServer/.test(text);
+      const mentionsMcp = /Gateway/.test(text);
       if (!hasRequest) continue;
 
-      const hopAt = lineIndex(text, /McpServer->>Compiler:/);
+      const hopAt = lineIndex(text, /Gateway->>Compiler:/);
       const noteAt = lineIndex(text, /interface validatePlan/);
       const swCompiler = lineIndex(text, /Switch over Compiler:/);
-      const swMcp = lineIndex(text, /Switch over McpServer:/);
-      const outerRetAt = lineIndex(text, /McpServer-->>Agent:.*ValidationResult|Compiler-->>Agent:.*ValidationResult/);
+      const swMcp = lineIndex(text, /Switch over Gateway:/);
+      const outerRetAt = lineIndex(text, /Gateway-->>Agent:.*ValidationResult|Compiler-->>Agent:.*ValidationResult/);
 
-      // 文档声明了 McpServer.serveValidate 调用 Compiler.validatePlan 时，投影必须落到 validatePlan。
-      // 是否还有 Compiler-->>McpServer 回程，以文档是否写了 `→ {{ValidationResult}}` 为准，这里不强制。
+      // 文档声明了 Gateway.serveValidate 调用 Compiler.validatePlan 时，投影必须落到 validatePlan。
+      // 是否还有 Compiler-->>Gateway 回程，以文档是否写了 `→ {{ValidationResult}}` 为准，这里不强制。
       if (mentionsMcp && /serveValidate/.test(text) && noteAt < 0) {
         errors.push(
-          "control-spine/Plan: 文档含 McpServer.serveValidate，但投影缺少 Compiler.validatePlan",
+          "control-spine/Plan: 文档含 Gateway.serveValidate，但投影缺少 Compiler.validatePlan",
         );
       }
       if (mentionsMcp && /serveValidate/.test(text) && hopAt < 0 && noteAt < 0) {
-        errors.push("control-spine/Plan: McpServer 适配层未投影到 Compiler，控制脊被打断");
+        errors.push("control-spine/Plan: Gateway 适配层未投影到 Compiler，控制脊被打断");
       }
       if (swMcp >= 0 && swCompiler < 0 && noteAt >= 0) {
         errors.push(
-          "control-spine/Plan: 已投影 validatePlan，但离开菱形仍落在 McpServer 而非 value Domain",
+          "control-spine/Plan: 已投影 validatePlan，但离开菱形仍落在 Gateway 而非 value Domain",
         );
       }
       if (outerRetAt < 0) {

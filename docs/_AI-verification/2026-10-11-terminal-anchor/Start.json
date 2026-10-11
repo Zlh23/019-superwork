@@ -1,0 +1,21 @@
+{
+  "stage": "Start",
+  "inputs": [
+    {
+      "domain": "Context",
+      "interface": "startWorkspace"
+    }
+  ],
+  "outputs": [
+    {
+      "domain": "Context",
+      "interface": "updateWorkspace",
+      "condition": "",
+      "stage": "Start",
+      "anchor": {
+        "kind": "interface",
+        "id": "note-1"
+      }
+    }
+  ]
+}

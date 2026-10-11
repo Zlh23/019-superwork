@@ -6,8 +6,8 @@ const require = createRequire(import.meta.url);
 const {
   extractDomainDocs,
   extractDomainInterfaceBodies,
-} = require("../../../src/Compiler/docs/extractInterfaceBodies.cjs");
-const { stepsToPseudo } = require("../../../src/Compiler/docs/stepsToPseudo.cjs");
+} = require("../../../src/ProjectDocuments/extractInterfaceBodies.cjs");
+const { stepsToPseudo } = require("../../../src/ProjectDocuments/stepsToPseudo.cjs");
 
 test("stepsToPseudo：调用、数据处理与分支都保留为可读流程", () => {
   const text = stepsToPseudo([

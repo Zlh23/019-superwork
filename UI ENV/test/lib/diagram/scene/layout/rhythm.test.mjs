@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { uniformVerticalRhythm } = await import("../../../../../src/Diagram/scene/layout/rhythm.ts");
+const { uniformVerticalRhythm } = await import("../../../../../src/Diagram/geometry/layout/rhythm.ts");
 
 test("uniformVerticalRhythm：菱形占真实时序行，夹在上下内容之间", () => {
   const scene = {

@@ -1,31 +1,14 @@
 {
-  "name": "workspace-v2",
+  "name": "010-my-ai-workspace-tooling",
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev \"UI ENV\" --port 9664",
-    "build": "next build \"UI ENV\"",
-    "start": "next start \"UI ENV\" --port 9664",
-    "lint": "eslint",
-    "test": "node --experimental-strip-types --test \"Backend ENV/test/**/*.test.mjs\" \"UI ENV/test/**/*.test.mjs\""
-  },
-  "dependencies": {
-    "elkjs": "^0.12.0",
-    "mermaid": "^11.12.0",
-    "next": "16.3.5",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.5",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "install:envs": "node scripts/workspace.mjs install",
+    "dev": "node scripts/workspace.mjs dev",
+    "build": "node scripts/workspace.mjs build",
+    "start": "node scripts/workspace.mjs start",
+    "lint": "node scripts/workspace.mjs lint",
+    "typecheck": "node scripts/workspace.mjs typecheck",
+    "test": "node scripts/workspace.mjs test"
   }
 }

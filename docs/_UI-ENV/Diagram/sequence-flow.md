@@ -1,40 +1,42 @@
-# 时序 Flow 主流程
+# Control Flow 绘制与交互
 
 实现 Interface：`renderSequence()`、`acceptFlowProjection()`
 
-实现文件：`UI ENV/src/Diagram/FlowDiagram.tsx`、`UI ENV/src/Diagram/scene/index.ts`、`UI ENV/src/Diagram/acceptFlowProjection.ts`
+实现文件：`UI ENV/src/Diagram/requestControlFlow.ts`、`UI ENV/src/Diagram/ControlFlowPanel.tsx`、`UI ENV/src/Diagram/FlowDiagram.tsx`、`UI ENV/src/Diagram/acceptFlowProjection.ts`、`UI ENV/src/Diagram/scene/types.ts`、`UI ENV/src/Diagram/scene/visibleInterfaces.ts`、`UI ENV/src/Diagram/scene/render/renderScene.ts`、`UI ENV/src/Diagram/scene/render/element.ts`、`UI ENV/src/Diagram/scene/render/handlers.ts`、`UI ENV/src/Diagram/scene/render/sceneIndex.ts`、`UI ENV/src/Diagram/scene/render/primitives.ts`、`UI ENV/src/Diagram/scene/render/layers/**`、`UI ENV/src/Diagram/messageColors.ts`、`UI ENV/src/Diagram/diagram.css`、`UI ENV/src/shared/palette.ts`、`UI ENV/src/shared/domainColors.ts`、`UI ENV/src/shared/envLabelStyle.ts`、`UI ENV/src/shared/diagramAnchors.ts`、`UI ENV/src/shared/environmentDisplay.ts`
 
-## 简要描述
+接收服务端逻辑 FlowViewModel，在浏览器生成布局场景并，绘制当前 Stage 的调用、跨 Environment 消息、返回、分支和激活区间，将选择与展开意图交给 Context。内部算法和普通伪代码正文留在 Documents；图中仅增加展开范围与分组锚点。
 
-时序 Flow 以 `sequenceModel` 为唯一语义输入；布局坐标不能反向决定调用、Domain 归属或嵌套。总装流程只协调投影、布局、绘制与交互绑定。
+[Flow 动画](flow-animation.md)负责变形和执行顺序的视觉表现；[视口与 Overlay](overlay-routing.md)负责宿主缩放、IO 和跨面板几何。三份设计共同实现 Control Flow，StageMap 独立表达包含关系和转移，不新增公开 Interface。
 
-时序图的首要阅读路径是当前 Stage、参与车道、Message 方向和返回值。Environment/Domain 归属、选择组与 await 是结构上下文；重复标签与装饰边框不能抢占主路径。
+## 逻辑数据与布局边界
 
-## 阅读分层
+- 主链为文档 → Compiler → sequenceModel / executionTree → UI 几何布局 → SVG。UI 不调用 project、emit 或 parse；浏览器负责布局。
+- 接收模型版本 4、sequenceModel actors/rows、executionTree sequence/children。服务端不交付尺寸、颜色或消息坐标；缺少逻辑契约明确报错，不重编译。
+- 调用归属、Interface 目标、消息角色、selfLoop、actor.kind、展开 membership 和 segmentation 均由后端交付；不从文案、DOM 顺序或坐标推导。
+- 每代请求使用 AbortSignal 与 generation。取消或过期响应不提交，不报为当前错误；当前请求失败清除旧 SVG/Overlay、可见接口和端口顺序后显示 alert。取消浏览器等待不承诺中断服务端同步编译。
 
-三层图回答三个问题，不能混成一张“什么都画”的图。
+## 绘制与身份登记
 
-1. **StageMap**：下一步去哪个 Stage？只画拓扑与边条件。
-2. **控制脊（本图默认）**：当前 Stage 里什么会离开、离开到哪？
-   - 入口 → 边界往返 → 离开 `switch` 菱形（短文案）。
-   - Domain `switch`：有错误=输出线菱形端（琥珀）；通过=Domain 时间线菱形下端（继续）。
-   - 有错误：从菱形立刻连回 Stage out；通过：先续跑后续，再从下方连到 Build out。
-3. **Interface 文档对照**：内部步骤与本地分支在左栏怎么做？图上只提供范围与时间锚点，不重排控制脊几何。
+renderScene 分别调用参与者与车道 participants、调用与接口 calls、范围与分支 ranges。基础图元与颜色不解释业务语义；只用于范围绘制的辅助函数留在 ranges，而非基础图元集合。无生产者的历史格式化函数与兼容占位不保留。
 
-## 视觉语义
+服务端为每个绘制部分提供 identity、kind、bindingId、role 和 envId。绘制时直接登记并拒绝重复或缺失绑定；不同部件不得依靠同键数组次序配对。主 SVG 保存原样 executionTree，第一次绘制建立元素、类型、绘制对象和执行路径索引，动画与 Overlay 共用；尺寸变化不重建身份和执行关系。
 
-- 跨 Environment Message、同 Environment Call、await bar 与 lit activation 使用不同视觉语法。
-- 调用/回程箭头若紧跟目标 Domain 上的 interface 框：与框同一行，箭头直接指到框边，不先指生命线再另起一行出框。
-- 同行 Message 文案（载荷在上、端口在下）必须落在 interface 框外：抬到框顶之上 / 落到框底之下，X 偏向开阔连线段，不得被框挡住。
-- 主图不为 stage 标题行留空高（Stage 在 StageMap / IO 栏）；Domain 头到首个 interface 只留短空隙。
-- lit / await 激活条是控制脊阅读主路径的一部分，见 [scene-layout.md](./scene-layout.md)。
-- Stage IO：**输入与输出同在宿主右侧 overlay**，不随主图 fit 缩放；主图居中。
-- Environment 框与成员 Domain 是同一个刚性布局组。
-- 带 `=>` 的离开 `switch`：只在 Domain 车道描述；菱形落在 value 生产 Domain；case 贴菱形旁，不写在 Stage IO 曲线上。
-- Project stage 尾代码只写 `in`；StageMap out 由 Domain `=> Stage` 推导，不进入本图。不在时序图上画 Stage-out「exit」假注释。
-- Interface 展开只增加虚线范围与分组锚点，不重排已有时序元素，也不在图内复制伪代码正文；左栏分组以真实虚线连接对应 expand 锚点。
-- 折叠 Environment 时，stub 留在原 Environment 槽位。
-- `graph` 与 Mermaid 文本不参与主链。
+共享色板、Environment 展示名、标签样式和跨面板锚点常量由本设计唯一认领，Documents 直接消费 shared，不导入 Diagram 私有绘制模块。Environment 成员与最终主图配色直接读取 scene。
+
+## 图形与阅读契约
+
+- StageMap 回答状态如何转移；Control Flow 回答选定入口或事件的调用和数据如何推进；左栏解释 Interface 的内部步骤。三者不互相补造语义。
+- 消息箭头读取最终端点，指向 Interface 外缘；标签读取 UI 布局坐标，载荷在上、端口在下，不覆盖接口框。消息角色只决定视觉颜色。
+- lit 表示推进，await 表示等待回程；二者区间和稳定端点由 Compiler 决定。关闭或异步范围使用显式逻辑范围生成的 UI frame，UI 不寻找正文中的配对结束。
+- Environment 框包住成员，折叠 stub 位于原槽位；主图不为 Stage 标题另留空行。参与者头尾、车道和范围框保留原有形状。
+- 离开 switch 的菱形位于结果生产 Domain；立即离开 case 文案由 IO 曲线展示，继续 case 留在 Domain 车道。确定性转移不生成 switch。
+- Interface 展开只增加范围和锚点，不在图内复制普通步骤或伪造 exit 注释；分组必须来自服务端，不能根据相邻消息重新划分。
+
+## Context 与交互
+
+面板消费 Context 快照、Stage 目录、查看状态、Focus 和导航回调；Diagram 不管理项目生命周期，Layout 只组合页面。Update 阶段行为与公开调用分开阅读；独立 handler 由事件选择器查看，异步 result 保持原请求续体。
+
+单纯 Domain Focus 不触发投影或整图动画。Stage、事件、Environment 折叠和 Interface 展开改变查看范围，才请求新投影。端口顺序协调只重排后端声明的孔，按项目隔离，切项目不提供旧项目顺序；未选择事件不能擅自执行首项。Pending 区域使用 data-pending-stage 定位，不匹配正文。
 
 ## 伪代码
 
@@ -43,25 +45,16 @@ renderSequence()
   App.out FlowProjectionRequest : FlowDiagram.tsx
   await FlowProjection : FlowDiagram.tsx
     handle Diagram.App.In.FlowProjection -> acceptFlowProjection() : acceptFlowProjection.ts
-  $ layoutSceneFromSequence 生成 FlowScene；布局不得从坐标猜语义 : index.ts
-  $ Interface 展开只增加虚线范围与 expand 锚点；左栏伪代码分组虚线指锚点；不画 exit 假注释 : FlowDiagram.tsx
-  $ Stage rail：in/out 同在宿主右侧 overlay : FlowDiagram.tsx
-  $ renderSceneSvg 分层绘制 Environment、lifeline、message、frame、activation 与 Stage rail : index.ts
-  $ morphFlowSvg 用稳定 identity 过渡；完成后恢复滚动并绑定 pathSpark : FlowDiagram.tsx
+  $ 检查当前请求代次；缺少 scene 直接报错 : FlowDiagram.tsx
+  $ 将前端布局场景绘制为 SVG，登记身份与执行路径索引 : renderScene.ts
+  $ 调用视口／Overlay 与动画能力提交图，完成后恢复滚动 : FlowDiagram.tsx
+  $ 选择与展开通过 Context 回调更新查看范围；失败清理旧图并显示 alert : FlowDiagram.tsx
 
 acceptFlowProjection()
-  $ 验证响应成功，且 FlowViewModel 包含 sequenceModel 和 executionTree : acceptFlowProjection.ts
-  $ 将服务端模型交给 L4；不得在浏览器调用 project/emit/parse 补齐 : acceptFlowProjection.ts
+  $ 验证模型版本、场景、序列、执行树、绘制身份、标签位置与配色 : acceptFlowProjection.ts
+  $ 返回服务端模型原对象；不补语义或重新编译 : acceptFlowProjection.ts
 ```
 
-## 执行树透传
+## 验证边界
 
-renderSceneSvg 将 SceneMeta.executionTree 附在主 SVG 上供动画读取，内容必须等于 Backend 产物。DOM 层仅提供节点 ID 与几何，不成为流程关系来源。
-
-
-
-
-
-## 阶段作用域读面
-
-StageScope 与一次公开调用的语义分开；Update 的根显示阶段行为，其独立 handler 仍由触发事件选择器阅读。读面与 Interface 展开复用相同锚点技术，但不得据此把 StageBehavior 声明为公开能力。result 保留在原请求续体，不加入独立选择项。
+检查五个 Stage、不同 Environment 折叠、跨项目消息方向、标签位置、展开与源码跳转。选择不改变既有视口；执行树和场景经传输不被重新解释。测试位于 UI ENV/test；当前证据只记录在 Progress，未闭合身份与浏览器场景只记录在 Problem Audit。

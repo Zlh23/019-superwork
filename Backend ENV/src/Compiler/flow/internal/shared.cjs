@@ -1131,6 +1131,7 @@ function collectStageEventGroups(blocks) {
     walkTop(item.children);
     if (tabs.length) {
       groups.push({
+        displayFrame: false,
         id: "ev:" + item.label,
         tabs,
         domains: [...new Set(tabs.map((t) => t.anchorDomain).filter(Boolean))],

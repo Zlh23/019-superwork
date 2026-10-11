@@ -5,10 +5,12 @@
  */
 
 const { applyCollapsedEnvProjection } = require("./collapse.cjs");
-const { createStayRecorder } = require("./stayTree.cjs");
+const { createStayRecorder, stayPathId } = require("./stayTree.cjs");
 const { deriveStayEdges } = require("./deriveStayEdges.cjs");
-const { buildExecutionTree } = require("./executionTree.cjs");
+const { projectNoteSteps, projectNoteSegments } = require("./projectNoteSegments.cjs");
+const { buildExecutionTree, projectExpansionMembership } = require("./executionTree.cjs");
 const {
+  annotateSequencePresentation,
   createSequenceRecorder,
   pruneIdleActors,
 } = require("./sequenceModel.cjs");
@@ -82,11 +84,10 @@ function runEmitRuntime(ctx) {
   /** L3 稳定 morph 身份：stage|event|发射序|箭头指纹（不进 UI 重算） */
   let emitStage = "";
   let emitEventKey = "";
-  let emitEventLocalMsg = 0;
   const messageMorphKeys = [];
   const messageCallSites = [];
   let expandedInterface = expandedInterfaceInput || null;
-  // UI 显式传入的步骤来自 Layout 文档读面，必须与左栏正文同源；
+  // UI 显式传入的步骤来自 Layout 文档阅读界面，必须与左栏正文同源；
   // 旧调用方未传步骤时才回退 CallStructure 投影。
   if (expandedInterface) {
     const fromCs = interfaceOps(
@@ -97,9 +98,14 @@ function runEmitRuntime(ctx) {
     const supplied = Array.isArray(expandedInterface.steps)
       ? expandedInterface.steps
       : [];
+    const matchedOps = new Set();
     expandedInterface = Object.assign({}, expandedInterface, {
       steps: supplied.length
-        ? supplied
+        ? supplied.map(step => {
+            const match = fromCs.find(op => !matchedOps.has(op.stepId) && op.kind === step.kind && op.text === step.text);
+            if (match) matchedOps.add(match.stepId);
+            return {...step, stepId: step.stepId || match?.stepId};
+          })
         : fromCs.length
         ? fromCs
         : interfaceBodySteps(
@@ -177,11 +183,9 @@ function runEmitRuntime(ctx) {
     const arrow = m ? m[2] : "";
     const to = m ? m[3] : "";
     const label = m ? String(m[4] || "").trim() : "";
-    const local = emitEventLocalMsg++;
     const fromE = morphEndpoint(from);
     const toE = morphEndpoint(to);
-    // 跨 env hop：端点用 env 名、不带 local，折叠 stub 化后仍同一身份 → FLIP
-    // 同 env 内：保留 local 区分多条 · 调用
+    // 调用位置区分重复消息；ENV 折叠只改变端点表示。
     const keyParts = [
       "m",
       emitStage || "_",
@@ -190,8 +194,8 @@ function runEmitRuntime(ctx) {
       arrow,
       toE,
       label,
+      JSON.stringify([executionScope().callSites, activeInterfaceStepId, executionScope().branches]),
     ];
-    if (fromE === toE) keyParts.push(String(local));
     messageMorphKeys.push(keyParts.join("\x1f"));
     messageCallSites.push(activeInterfaceStepId);
     const callM = line.match(/^(\w+)->>(\w+):\s*·\s*$/);
@@ -473,43 +477,6 @@ function runEmitRuntime(ctx) {
     if (!actor || !node || node._diamondEmitted) return;
     seqRec.addSwitch(actorOf(actor), shortSwitchExpr(node), leavingSwitchCases(node), executionScope());
     node._diamondEmitted = true;
-  }
-
-  /** 通过分支：菱形与回程之后，续跑 UI 同步，再由下方锚点连到 Build out。 */
-  function emitLeavingSwitchPassPath(node) {
-    if (!node || node._passPathEmitted) return;
-    node._passPathEmitted = true;
-    for (const arm of node.arms || []) {
-      const target = String(arm.target || "").trim();
-      const label = String(arm.label || "");
-      if (!(target === "Build" || /通过|成功|ready/i.test(label))) continue;
-      let uiDomain = "";
-      let uiIface = "acceptProject";
-      for (const [domain, bag] of Object.entries(declaredEventBind || {})) {
-        const hit =
-          (bag && bag["App.In.ProjectSnapshot"]) ||
-          (bag && bag.ProjectSnapshot);
-        if (!hit) continue;
-        uiDomain = domain;
-        uiIface = interfaceBoxName(hit) || uiIface;
-        break;
-      }
-      if (!uiDomain) uiDomain = "Layout";
-      if (moduleEnv.Compiler && moduleEnv[uiDomain]) {
-        emitWireType(
-          emitLine,
-          "Compiler",
-          uiDomain,
-          "{{ProjectSnapshot}} / App · event App.In.ProjectSnapshot",
-          false,
-        );
-        if (!humans.includes(actorOf(uiDomain))) {
-          emitLine(
-            "Note over " + actorOf(uiDomain) + ": interface " + uiIface,
-          );
-        }
-      }
-    }
   }
 
   /** 调用方 Interface 体是否含带 => 的离开 switch（控制脊压缩对端展开的判据）。 */
@@ -815,15 +782,37 @@ function runEmitRuntime(ctx) {
     }
   }
 
+  // AST compatibility paths share the resolved instance identities with sequenceOps.
+  const astOpsBySite = new Map();
+  for (const site of Object.values(callStructure.nodes)) {
+    if (!Array.isArray(site.ops)) continue;
+    const index = new WeakMap();
+    const visit = id => {
+      const op = callStructure.nodes[id];
+      if (!op) return;
+      if (op.ast) index.set(op.ast, op);
+      for (const child of op.children || []) visit(child);
+    };
+    for (const id of site.ops) visit(id);
+    astOpsBySite.set(site.id, index);
+  }
   function emit(node, caller, deferredWires, waitDomain) {
+    const op = astOpsBySite.get(executionSiteId)?.get(node);
+    const previousStep = activeInterfaceStepId;
+    if (op) activeInterfaceStepId = op.id;
     const siteId = node.kind === "call" && !node._stageJump
-      ? callStructure.interfaceRoots[ifaceKey(node.module, interfaceBoxName(node.interface))] : null;
-    if (!siteId) return emitCore(node, caller, deferredWires, waitDomain);
+      ? op?.childCallSiteId || callStructure.interfaceRoots[ifaceKey(node.module, interfaceBoxName(node.interface))] : null;
     const previousSite = executionSiteId, previousPath = executionInvocationPath;
-    executionSiteId = siteId;
-    executionInvocationPath = [...executionInvocationPath, siteId];
+    if (siteId) {
+      executionSiteId = siteId;
+      executionInvocationPath = [...executionInvocationPath, siteId];
+    }
     try { return emitCore(node, caller, deferredWires, waitDomain); }
-    finally { executionSiteId = previousSite; executionInvocationPath = previousPath; }
+    finally {
+      executionSiteId = previousSite;
+      executionInvocationPath = previousPath;
+      activeInterfaceStepId = previousStep;
+    }
   }
 
   function emitExecutionArm(id, kind, arm, index, caller, deferredWires, selected = false) {
@@ -919,7 +908,6 @@ function runEmitRuntime(ctx) {
         if (!node._diamondEmitted) {
           emitLeavingSwitchDiamond(caller || names[0], node);
         }
-        emitLeavingSwitchPassPath(node);
         return;
       }
       const branchId = `branch-${executionBranchIndex++}`;
@@ -930,7 +918,7 @@ function runEmitRuntime(ctx) {
     if (node.kind === "stage-out") {
       const eventName = emitEventKey.split(">").pop()?.split("|").pop() || "";
       const dot = eventName.indexOf(".");
-      projectedStageOutputs.push({ stage: emitStage, domain: node.domain, interface: node.interface,
+      projectedStageOutputs.push({ stage: emitStage, pathId: stayPathId(emitStage, emitEventKey), domain: node.domain, interface: node.interface,
         ...(dot >= 0 ? { sourceDomain: eventName.slice(0, dot), sourceEvent: eventName.slice(dot + 1) } : {}) });
       return;
     }
@@ -995,7 +983,6 @@ function runEmitRuntime(ctx) {
         kids = wrap.children || [];
       }
       const prevEventKey = emitEventKey;
-      const prevEventLocal = emitEventLocalMsg;
       const leafKey = (emitStage || "") + "|" + node.domain + "." + node.event;
       if (inboundDepth === 0) {
         selfEvents.push(node.domain + "." + node.event);
@@ -1007,7 +994,6 @@ function runEmitRuntime(ctx) {
           return;
         }
         emitEventKey = prevEventKey ? prevEventKey + ">" + leafKey : leafKey;
-        emitEventLocalMsg = 0;
         // 边界 tag：本 event 块的外部输入（stay 树根，不是事后装饰）
         emitLine(
           "Note over " + actorOf(node.domain) + ": in-event " + node.event,
@@ -1015,7 +1001,6 @@ function runEmitRuntime(ctx) {
       }
       if (inboundDepth !== 0) {
         emitEventKey = prevEventKey ? prevEventKey + ">" + leafKey : leafKey;
-        emitEventLocalMsg = 0;
       }
       // 内部入站：仍挂 hop · event（L4 不把它们画成 tag）
       // Human 只送出 event：不画 interface 方块
@@ -1069,7 +1054,6 @@ function runEmitRuntime(ctx) {
       }
       if (stayHere) stay.popFrame(node.domain);
       emitEventKey = prevEventKey;
-      emitEventLocalMsg = prevEventLocal;
       emitEnv = prevEnv;
       return;
     }
@@ -1559,6 +1543,8 @@ function runEmitRuntime(ctx) {
     }
 
     if (!caller) {
+      const canonicalBody = interfaceBodyOf(declaredInterfaceBodies, node.module, interfaceLabel);
+      if (!node._stageJump && canonicalBody) callKids = canonicalBody;
       // 外部入口：只在本 Domain 上画 interface 方块
       emitLine("Note over " + actorOf(node.module) + ": interface " + interfaceLabel);
       stay.pushFrame(node.module);
@@ -1682,6 +1668,7 @@ function runEmitRuntime(ctx) {
     const site = callStructure?.nodes?.[row.executionScope?.callSiteId];
     if (row.kind === "note" && site?.declarationKind === "stage-behavior" && row.note.text === "interface " + site.interface) row.note.declarationKind = "stage-behavior";
   }
+  annotateSequencePresentation(sequenceModel, humanLabels, projected.messageCallSites || messageCallSites, moduleEnv, exportNames, collapsedStubByEnv);
   const awaitSpansOut = projected.awaitSpans || awaitSpans;
   const stageRow = (sequenceModel.rows || []).find((r) => r.kind === "stage");
   const stayEdges = deriveStayEdges({
@@ -1694,10 +1681,18 @@ function runEmitRuntime(ctx) {
 
   return {
     hasFlow: true,
-    graph: "",
     warnings,
     stages: blocks.map((item) => item.label),
-    tabGroups: allTabGroups,
+    tabGroups: allTabGroups.map(group => ({
+      ...group,
+      displayFrame: group.displayFrame !== false,
+      tabs: group.tabs.map(tab => {
+        const domain = tab.anchorDomain;
+        const env = domain && (moduleEnv[domain] || (collapsedStubByEnv[domain] ? domain : ""));
+        return env && collapsedStubByEnv[env]
+          ? { ...tab, anchorDomain: collapsedStubByEnv[env] } : tab;
+      }),
+    })),
     tabs: allTabGroups.flatMap((g) => g.tabs.map((t) => t.id)),
     tabLabels: Object.fromEntries(
       allTabGroups.flatMap((g) => g.tabs.map((t) => [t.id, t.label])),
@@ -1708,9 +1703,6 @@ function runEmitRuntime(ctx) {
       allTabGroups.flatMap((g) => g.tabs.map((t) => [t.id, t.label])),
     ),
     activeAlts: activeTabList,
-    substages: [],
-    substageLabels: {},
-    activeSubstages: [],
     callOwners,
     humanLabels,
     selfEvents: [...new Set(selfEvents)],
@@ -1728,7 +1720,9 @@ function runEmitRuntime(ctx) {
           interfaceId: expandedInterfaceId,
           expandedCallSiteId: expandedRootCallSiteId || null,
           target: expandedInterface,
-          steps: expandedSteps,
+          steps: projectNoteSteps(expandedSteps),
+          segmentation: projectNoteSegments(projectNoteSteps(expandedSteps)),
+          membership: projectExpansionMembership({ sequenceModel, callStructure, rootCallSiteId: expandedRootCallSiteId, steps: expandedSteps }),
           sequenceOps: expandedSequenceOps,
         }
       : null,

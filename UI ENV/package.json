@@ -1,0 +1,33 @@
+{
+  "name": "010-my-ai-workspace-ui",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 9664",
+    "build": "next build",
+    "start": "next start --port 9664",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node ../scripts/workspace.mjs test-ui"
+  },
+  "dependencies": {
+    "elkjs": "^0.12.0",
+    "next": "16.3.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.5",
+    "tsx": "^4.20.0",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

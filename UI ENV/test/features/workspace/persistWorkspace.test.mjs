@@ -9,11 +9,13 @@ import {
   clampStagesSplit,
   splitOverviewStages,
   splitStagesControl,
+} from "../../../src/Layout/layoutSettings.ts";
+import {
   defaultViewForIr,
   resolveViewOnAccept,
   sanitizeViewState,
   viewStorageKey,
-} from "../../../src/Layout/workspace/persistWorkspace.ts";
+} from "../../../src/Context/persistContext.ts";
 
 const ir = {
   hasFlow: true,
@@ -121,7 +123,7 @@ test("viewStorageKey 与布局分割夹紧", () => {
   assert.ok(clampControlSplit(0.9, 0.22) <= 1 - 0.22 - 0.22 + 1e-9);
   assert.equal(clampEnvSplit(0.05), 0.16);
   assert.equal(clampEnvSplit(0.9), 0.58);
-  assert.equal(clampDomainSplit(0.05), 0.18);
+  assert.equal(clampDomainSplit(0.05), 0.09);
   assert.equal(clampDomainSplit(0.9), 0.62);
   assert.equal(clampDesignSplit(0.1), 0.22);
   assert.equal(clampDesignSplit(0.9), 0.7);
@@ -139,8 +141,20 @@ test("下横线到限不挤概览；上横线冻结 CONTROL", () => {
 
 
 test("运行期事件阅读选择重载保留，失效身份回退到首个事件", () => {
-  const runtime = { ...ir, stages: ["Start", "Update", "End"], tabGroups: [{stage: "Update", tabs: [{ id: "update-entry", label: "updateWorkspace" }]}], handlerGroups: [{ stage: "Update", tabs: [{id: "Update|Layout.ProjectSelected", label: "ProjectSelected"}, {id: "Update|Floating.PresentPollRequested", label: "PresentPollRequested"}]}] };
-  const saved = { activeFlowLayer: "生命", openStages: ["Update"], activeTabs: ["update-entry", "Update|Floating.PresentPollRequested"] };
+  const runtime = { ...ir, stages: ["Start", "Update", "End"], tabGroups: [{stage: "Update", tabs: [{ id: "update-entry", label: "updateWorkspace" }]}], handlerGroups: [{ stage: "Update", tabs: [{id: "Update|Context.ProjectSelected", label: "ProjectSelected"}, {id: "Update|Review.AnnotationPollRequested", label: "AnnotationPollRequested"}]}] };
+  const saved = { activeFlowLayer: "生命", openStages: ["Update"], activeTabs: ["update-entry", "Update|Review.AnnotationPollRequested"] };
   assert.deepEqual(sanitizeViewState(saved, runtime).activeTabs, saved.activeTabs);
-  assert.deepEqual(sanitizeViewState({...saved, activeTabs: ["update-entry", "removed-event"]}, runtime).activeTabs, ["update-entry", "Update|Layout.ProjectSelected"]);
+  assert.deepEqual(sanitizeViewState({...saved, activeTabs: ["update-entry", "removed-event"]}, runtime).activeTabs, ["update-entry", "Update|Context.ProjectSelected"]);
+});
+
+test('Pending Stage with an arbitrary name is viewable without invented Interface tabs',()=>{
+ const pending={...ir,stages:['Draft'],tabGroups:[{stage:'Draft',tabs:[]}],pendingDesigns:[{kind:'stage',name:'Draft',parent:'',markdown:'Undecided',file:'__Project.md'}]};
+ assert.deepEqual(defaultViewForIr(pending).openStages,['Draft']);
+ assert.deepEqual(sanitizeViewState({...defaultViewForIr(pending),openStages:['Draft']},pending).openStages,['Draft']);
+ assert.deepEqual(defaultViewForIr(pending).activeTabs,[]);
+});
+test('Stage directory defaults to a root and preserves a child selection independently of old layers',()=>{
+ const nested={...ir,stages:['Idle','Plan','Build','Start','Update','End'],stageParents:{Idle:'Update',Plan:'Update',Build:'Update'}};
+ assert.deepEqual(defaultViewForIr(nested).openStages,['Start']);
+ assert.deepEqual(sanitizeViewState({...defaultViewForIr(nested),openStages:['Idle']},nested).openStages,['Idle']);
 });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { labelPlacementForMessage } from "../../../../../../src/Diagram/scene/render/layers/messageLabelPlace.ts";
+import { labelPlacementForMessage } from "../../../../../../src/Diagram/geometry/messageLabelPlace.ts";
 
 test("贴 interface 时载荷在框顶之上、端口在框底之下，X 偏向开阔侧", () => {
   const scene = {

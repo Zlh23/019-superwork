@@ -12,37 +12,77 @@ stage/tab、callSite、messageMorphKey、interfaceId 和 stepId。
 
 ## StayEdge
 
-| Field | Type | Meaning |
+字段依据：`Backend ENV/src/Compiler/flow/types.ts`。
+
+| 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `actorId` | `string` | 正在推进的 Domain |
-| `fromAnchor` | `ActivationAnchor` | lit 起点；不存在合法起点时不生成边 |
-| `toAnchor` | `ActivationAnchor` | lit 终点 |
-| `seq` / `pathId` | `number / string` | reveal 与光点共享的因果顺序 |
-| `parentId` / `children` | `string? / string[]` | 因果树连接，不从坐标恢复 |
+| id | string | 稳定身份 |
+| seq | number | 序列顺序 |
+| pathId | string | 执行路径身份 |
+| actorId | string | 参与者身份 |
+| fromMessageId | string \| null | fromMessageId |
+| toMessageId | string \| null | toMessageId |
+| fromAnchor? | { kind: "message" \| "interface" \| "switch"; id: string } \| null | 权威控制端点；旧 message 字段仅保留兼容。 |
+| toAnchor? | object | 内嵌结构 |
+| toAnchor.kind | "message" \| "interface" \| "switch" | toAnchor.kind |
+| toAnchor.id | string | toAnchor.id |
+| parentId | string \| null | 父节点身份 |
+| children | string[] | 子节点身份或结构 |
+| fromEvent? | string \| null | 根边：无 from 消息时挂在顶层 in-event 名上（L4 投影到 in-tag） |
+| callSiteId? | string \| null | 所属 CallStructure callSite（若发射时已知） |
 
 ## AwaitSpan
 
-`waitDomain + startMessageId + endMessageId` 定义宽等待条。它与 StayEdge 分开保存，渲染时
-对同一 Domain 做区间互斥；等待不能伪装成推进。
+字段依据：`Backend ENV/src/Compiler/flow/types.ts`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 稳定身份 |
+| waitDomain | string | 等待所属 Domain |
+| startMessageId | string | 起始消息身份 |
+| endMessageId | string | 结束消息身份 |
+| inType | string | 等待的返回类型 |
 
 ## ActivationNode
 
-L4 产物。`kind=lit` 是细亮条，`kind=await` 是宽等待条；几何仅由对应稳定端点映射得到，
-不反向改变 StayEdge 或 AwaitSpan。
+字段依据：`UI ENV/src/Diagram/geometry/types.ts`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 稳定身份 |
+| actorId | string | 参与者身份 |
+| box | Rect | box |
+| kind? | "call" \| "await" \| "lit" | await = bar（等回程）；lit = 激活条（消息停留点亮）；call 未用 |
+| label? | string | bar：当前等待的结果类型；图上不写大标签 |
+| seq? | number | 激活条：沿线序号（光点按此序移动；树状分叉各枝续编） |
+| pathId? | string | 激活条：因果路径 id（stage\|顶层入口 event）；嵌套 morph 归到顶层 |
+| stayId? | string | L3 stay 边 id；光点按 children 走树 |
+| stayParentId? | string | stayParentId |
+| stayChildren? | string[] | stayChildren |
+| fromAnchor? | object | 内嵌结构 |
+| fromAnchor.kind | "message" \| "interface" \| "switch" | fromAnchor.kind |
+| fromAnchor.id | string | fromAnchor.id |
+| toAnchor? | object | 内嵌结构 |
+| toAnchor.kind | "message" \| "interface" \| "switch" | toAnchor.kind |
+| toAnchor.id | string | toAnchor.id |
+| entryEvent? | string | 根 lit：对应顶层 in-event 名（emit stay.fromEvent） |
 
 ## OverlayObstacleSnapshot
 
-`FlowScene.overlayObstacles` 是 L4 最终布局快照，在所有 refit、pin、activation 和 Stage rail 连接完成后生成。每项包含稳定 `id`、元素 `kind`（`node | activation | wire`）与最终 `box`。
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 障碍身份 |
+| kind | "node" \| "label" \| "activation" \| "wire" | 障碍类别 |
+| box | Rect | 最终主图矩形 |
 
-Overlay 只读取此快照，不从屏幕距离重新猜测主图几何。Environment、Frame 和 Interface 展开括号只作为容器，不进入障碍集合。
+此结构是 FlowScene.overlayObstacles 的数组元素。
 
-## OverlayRoute
+## OverlayRoutePlan
 
-`routeOverlayCurve(from, to, obstacles, options)` 是伪代码引线和 Stage IO 线共用的路由入口。`fromDirection` 约束起点外法线，`bounds` 约束宿主边界，`localOnly` 用于跨栏说明线，`lane` 用于同组曲线分道。路由结果只能是连续 `C` 贝塞尔段；路径不得越界、重叠既有曲线或把起点切线反向折回。
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| path | string | SVG 路径 |
+| candidateId | number | 候选路线身份 |
+| score | number | 路线评分 |
 
-
-## StageScope 类型补充
-
-StageScope 包含 stage、rootKind（scope / in）、owner、behavior、handlers。handler 包含 domain / event / kind，以及 continuations；请求续体包含 bridge、requestType、replyType、receiver domain / event 和 correlation=invocation。它描述静态请求归属，不是实际请求 ID 或运行记录。
-
-StageBehavior 读面保留 declarationKind=stage-behavior；StageMap 输入端口保留 rootKind=scope，执行树中对应 sequence 保留 stageScope=true。公开能力继续使用 Interface 声明，私有阶段行为不加入 declaredInterfaces。
+依据 overlayRouter.ts；路由算法归 Overlay 内部设计。

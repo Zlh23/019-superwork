@@ -195,12 +195,10 @@
 }
 
 .flow-svg-host [data-kind="stage"],
-.flow-svg-host [data-kind="event-chip"],
 .flow-svg-host [data-kind="environment"],
 .flow-svg-host [data-kind="env-frame"],
 .flow-svg-host [data-kind="env-label-top"],
-.flow-svg-host [data-kind="env-label-bottom"],
-.flow-svg-host [data-kind="substage"] {
+.flow-svg-host [data-kind="env-label-bottom"] {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -212,12 +210,10 @@
 }
 
 .flow-svg-host [data-kind="stage"]:hover,
-.flow-svg-host [data-kind="event-chip"]:hover,
 .flow-svg-host [data-kind="environment"]:hover,
 .flow-svg-host [data-kind="env-frame"]:hover,
 .flow-svg-host [data-kind="env-label-top"]:hover,
 .flow-svg-host [data-kind="env-label-bottom"]:hover,
-.flow-svg-host [data-kind="substage"]:hover,
 .flow-svg-host [data-kind="actor-header"]:hover,
 .flow-svg-host [data-kind="actor-footer"]:hover,
 .flow-svg-host [data-kind="note"][data-note-role="method"]:hover {
@@ -225,12 +221,10 @@
 }
 
 .flow-svg-host [data-kind="stage"].flow-hit--press,
-.flow-svg-host [data-kind="event-chip"].flow-hit--press,
 .flow-svg-host [data-kind="environment"].flow-hit--press,
 .flow-svg-host [data-kind="env-frame"].flow-hit--press,
 .flow-svg-host [data-kind="env-label-top"].flow-hit--press,
 .flow-svg-host [data-kind="env-label-bottom"].flow-hit--press,
-.flow-svg-host [data-kind="substage"].flow-hit--press,
 .flow-svg-host [data-kind="actor-header"].flow-hit--press,
 .flow-svg-host [data-kind="actor-footer"].flow-hit--press,
 .flow-svg-host [data-kind="note"][data-note-role="method"].flow-hit--press {
@@ -274,9 +268,7 @@
   .flow-workbench-panel,
   .flow-loading-dot,
   .flow-svg-host [data-kind="stage"],
-  .flow-svg-host [data-kind="event-chip"],
-  .flow-svg-host [data-kind="environment"],
-  .flow-svg-host [data-kind="substage"] {
+  .flow-svg-host [data-kind="environment"] {
     animation: none !important;
     transition: none !important;
   }

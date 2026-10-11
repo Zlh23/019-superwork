@@ -5,9 +5,9 @@ import {
   getAnnotationSet,
   replaceAnnotationSet,
   selectAnnotationSolution,
-} from "../../src/AnnotationStore/store.ts";
+} from "../../src/DesignReview/store.ts";
 
-test("AnnotationStore：按项目原子替换并保持 Agent 顺序", () => {
+test("DesignReview：按项目原子替换并保持 Agent 顺序", () => {
   clearAnnotationSet("demo");
   const first = replaceAnnotationSet({
     project: "demo",
@@ -26,7 +26,7 @@ test("AnnotationStore：按项目原子替换并保持 Agent 顺序", () => {
   assert.deepEqual(getAnnotationSet("demo")?.annotations.map((item) => item.id), ["c"]);
 });
 
-test("AnnotationStore：方案选择绑定当前 set 并拒绝过期选择", () => {
+test("DesignReview：方案选择绑定当前 set 并拒绝过期选择", () => {
   const set = replaceAnnotationSet({
     project: "decision-demo",
     annotations: [{ id: "issue", message: "问题", target: { domain: "Layout" }, solutions: [
@@ -42,7 +42,7 @@ test("AnnotationStore：方案选择绑定当前 set 并拒绝过期选择", () 
   assert.throws(() => selectAnnotationSolution({ project: "decision-demo", setId: set.id, annotationId: "issue", solutionId: "missing" }), /Solution/);
 });
 
-test("AnnotationStore：拒绝无语义目标和重复 id", () => {
+test("DesignReview：拒绝无语义目标和重复 id", () => {
   assert.throws(() => replaceAnnotationSet({
     project: "demo",
     annotations: [{ id: "bad", message: "无目标", target: {} }],
@@ -56,7 +56,7 @@ test("AnnotationStore：拒绝无语义目标和重复 id", () => {
   }), /重复/);
 });
 
-test("AnnotationStore：描述注释无方案且不能进入选择状态", () => {
+test("DesignReview：描述注释无方案且不能进入选择状态", () => {
   const set = replaceAnnotationSet({
     project: "description-demo",
     annotations: [{ id: "done", kind: "description", message: "结构拆分已经完成", target: { domain: "Layout" } }],

@@ -1,10 +1,15 @@
 # Domain Compiler
 
-实现文件：`Backend ENV/src/flow.cjs`
 
 ## 简介
 
-Compiler 把一个项目的 docs 装配成唯一 FlowIR，并同时生成 UI 所需的文档模型和 diagnostics。
+Compiler 负责解析与编译设计语义、调用关系、事件及稳定身份；公开入口组合 Documents、FileRules 与 Projection 的结果。文档阅读模型和几何场景不由 Compiler 内部实现。
+
+## 维护状态
+
+1. 每次请求独立持有 source、FlowIR、CallStructure 和文档模型。
+
+2. 每次请求独立持有 errors 与 warnings，不维护跨请求业务状态。
 
 ## to do
 
@@ -52,6 +57,6 @@ Compiler 把一个项目的 docs 装配成唯一 FlowIR，并同时生成 UI 所
 
 `loadProject()` 协调整条管线，但其公开契约只接收安全的 ProjectPath 并返回 ProjectSnapshot。内部阶段可以拆函数，不能升级成新的公共 Interface 或改变阶段顺序。
 
-`validatePlan()` 是机械检测入口，由 McpServer 的 `validate_project` 工具或其它同进程调用方触发。它必须重新读取磁盘文档并返回 ValidationResult；只有检测通过时才通过 App Bridge 向 UI 发布新的 ProjectSnapshot。
+`validatePlan()` 是机械检测入口，由 Gateway 的 `validate_project` 工具或其它同进程调用方触发。它必须重新读取磁盘文档并返回 ValidationResult；只有检测通过时才通过 App Bridge 向 UI 发布新的 ProjectSnapshot。
 
 `projectFlow()` 是 App Bridge 的按需流程投影入口，由 `App.In.FlowProjectionRequest` 触发。L2 不依赖 ViewState；L3 只裁剪可见范围，不改变文档定义的调用顺序。服务端生成完整 FlowViewModel 与执行树，前端只消费。

@@ -1,0 +1,341 @@
+
+> workspace-v2@2.0.0 test
+> node --experimental-strip-types --test "Backend ENV/test/**/*.test.mjs" "UI ENV/test/**/*.test.mjs"
+
+(node:580958) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/AnnotationStore/store.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ read_workspace_annotation_selections：返回未选与已选方案 (2.271691ms)
+✔ read_workspace_annotation_selections：再次点击当前方案后返回未选 (0.394889ms)
+✔ read_workspace_annotation_selections：描述注释返回 kind 且永远无选择 (1.127608ms)
+(node:580959) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/AnnotationStore/store.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ clear_workspace_annotations：工具 schema 只要求 project (2.259352ms)
+✔ clear_workspace_annotations：清除当前集合且重复调用幂等 (0.966277ms)
+✔ clear_workspace_annotations：拒绝空 project 且不清除其他项目 (0.368423ms)
+(node:580965) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/AnnotationStore/store.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ AnnotationStore：按项目原子替换并保持 Agent 顺序 (2.885547ms)
+✔ AnnotationStore：方案选择绑定当前 set 并拒绝过期选择 (1.232936ms)
+✔ AnnotationStore：拒绝无语义目标和重复 id (0.372326ms)
+✔ AnnotationStore：描述注释无方案且不能进入选择状态 (0.479449ms)
+(node:580966) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/AnnotationStore/targetValidation.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Annotation target：真实语义链通过 (2.197851ms)
+✔ Annotation target：不存在或未注册目标明确报错 (0.572434ms)
+(node:580972) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/Compiler/docs/overviewSections.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ parseOverviewSections
+  ✔ parses 简介 / to do / 历史 / 测试 (1.791889ms)
+  ✔ maps legacy 状态 to todo (0.469308ms)
+  ✔ falls back whole body to intro when unstructured (0.36938ms)
+✔ parseOverviewSections (4.641819ms)
+(node:580974) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/Backend%20ENV/src/Compiler/docs/parseDocParts.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Interface 行尾文件名与可执行文本分离 (4.931074ms)
+✔ loadDomainDocuments：Domain 内部文档进入前端模型，排除主文件与 types (18.103621ms)
+✔ extractDomainOverview：概览只包含简介、状态与边界 (1.335038ms)
+✔ implementedInterfaces：设计文件映射公开 Interface，并兼容旧措辞 (0.325021ms)
+✔ implementationFiles：读取设计约束的源码路径 (0.246808ms)
+✔ implementationSkills：读取 Agent 设计使用的 Skill (0.217727ms)
+✔ stripControlledFlowFence：去掉围栏保留简介 (0.377004ms)
+✔ parseEnvMarkdownParts：简介 / 组成 / 项目前测试 / Phase (1.335237ms)
+✔ parseEnvMarkdownParts：内嵌 Domain 与接口 Phase (1.696645ms)
+✔ parsePhases：Project 固定两 Phase (0.433248ms)
+✔ listLinkedEnvironments：由 declare environment 约定路径 (0.648427ms)
+✔ T004 loadWorkspaceDocs：Project 测试一张表；ENV 含内嵌 Domain (69.617527ms)
+✔ 私有阶段行为阅读界面保留声明种类，认领不依赖公开 Interface (0.263744ms)
+✔ parseEnvTypesMarkdown 按 ## Name 切段 (1.934577ms)
+✔ Pending Markdown is opaque, and nested documentation examples are not declarations (3.514742ms)
+✔ Pending Stage needs no invented Interface and still rejects missing parents and duplicate identities (15.140102ms)
+✔ Pure Markdown Pending Environment, Domain and internal file remain navigable without completion errors (36.33964ms)
+✔ Removing Pending restores ordinary document requirements (1.944905ms)
+✔ Pending fragment does not waive errors in established Stage contracts (2.532759ms)
+✔ Pending internal implementation remains prose; a ready caller cannot treat it as completed (15.802091ms)
+✔ stepsToPseudo：调用、数据处理与分支都保留为可读流程 (2.880748ms)
+✔ extractDomainDocs：字段段拆成 fields + state 表 (4.847685ms)
+✔ extractDomainDocs：# 说明在上方，$ 是伪代码 (0.990896ms)
+✔ extractDomainInterfaceBodies：抽出接口体，忽略 flow-tests (1.043736ms)
+✔ extractStructureMeta：docs/test/ 整文件；[x]/[ ]/[!] 三态 (10.586238ms)
+✔ extractStructureMeta：标题状态不被后续 in/out 字段覆盖 (0.579363ms)
+✔ T004：从 docs/test/ 加载；out 皆可观测 (73.227421ms)
+✔ Stage 覆盖检测逐条 warning，但不伪造流程 (3.454782ms)
+✔ T004 validateWorkspaceDocs：无硬错误 (180.468948ms)
+✔ 工作台 docs：结构零错误，未编排公开 Interface 诚实告警 (330.39672ms)
+✔ 所有自动化测试都位于 Environment/test，不进入 src (2.112235ms)
+✔ 工作台每个公开 Interface 都对应一份内部设计文件 (62.745093ms)
+✔ Domain 主文件只描述；Interface 体来自内部设计 (50.668542ms)
+✔ 工作台内部设计遵守统一文件格式 (50.676244ms)
+✔ 前端源码归属投影只包含唯一的真实文件，不暴露 glob (45.427784ms)
+✔ 源码归属携带真实行数并按行数降序稳定排列 (50.317547ms)
+✔ Domain 主文件参与源码归属索引 (25.807086ms)
+✔ HTTP 项目入口属于 Compiler，不冒充 Catalog 路径边界 (39.18179ms)
+✔ 实现 Skill 必须落在 Agent/skills/<name>/SKILL.md (0.448715ms)
+✔ Domain 主文件与内部设计认领同一路径时必须报错 (1.55827ms)
+✔ 同一 owner 的精确路径与 glob 重叠也必须报错 (1.896143ms)
+✔ Environment 源码只能由同名 Environment 的内部设计认领 (0.100233ms)
+✔ 根 src 源码必须作为无 Environment 归属硬错误 (0.509964ms)
+✔ 内部设计不得认领其他 Environment 的源码 (0.681727ms)
+✔ 内部设计只能认领自己的 Domain 目录 (0.517358ms)
+✔ 内部设计不得认领 Environment 根部公共源码 (0.427079ms)
+✔ 源码首级目录必须是已声明 Domain (0.426281ms)
+✔ UI 组件 PresentWorkspace 必须从 app 入口可达 (13.392811ms)
+✔ CallStructure：加载入口为 Compiler.loadProject (89.523484ms)
+✔ interfaceBodySteps：loadProject 含可读步骤与 App Message (29.087391ms)
+✔ docs 面板：loadWorkspaceDocs 挂载 callTree (120.177252ms)
+✔ CallStructure：同一 Interface 的两次调用是两个独立 callSite (0.519173ms)
+✔ CallStructure：Event 是通信输入输出，不在接口体内冒充 Call (1.140506ms)
+✔ CallStructure：项目回程不凭空建立独立接纳 Interface (36.868962ms)
+✔ 折叠前后跨 env hop 的 messageMorphKeys 稳定（可 FLIP） (63.082571ms)
+✔ 折叠 Web UI：主线上 Client/FrontNet/View 消息消失，跨 env hop 接到 stub (9.881516ms)
+✔ 折叠投影纯函数：同 env 内部线删除，跨 env 改写 stub (0.525443ms)
+✔ 折叠 Backend · Start：Connect 与 Profile 边界 hop 都在；无 Session/BackNet Note (11.902304ms)
+✔ 折叠 Backend · Main Tick：stub→FrontNet Snapshot；无 Session Note (25.908546ms)
+✔ 折叠 UI：通过分支的 ProjectSnapshot 接到 UI stub (76.345163ms)
+✔ 折叠 Backend：阶段 Note 与 Message 改写到 stub (28.187627ms)
+✔ 折叠 Environment：stub 原位替换 Domain，不改变其余 actor 顺序 (44.855135ms)
+✔ T004 Connect hop 带 event Http.In (75.888468ms)
+✔ T004 Profile 回程与交付保留不同 Message 语义 (35.481821ms)
+✔ T004 awaitSpans 与 sequenceModel 消息下标一致 (29.570902ms)
+✔ 工作台 docs 编译 Backend、UI 与 Agent 的分离职责 (66.157447ms)
+✔ 生命层 Stage：Start / Update / End 各自只有一个阶段入口 (21.710693ms)
+✔ Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate (46.254256ms)
+✔ Build Stage：只从 Agent.Build 进入 (51.524901ms)
+✔ Backend Interface 展开步骤来自 CallStructure (37.587231ms)
+✔ deriveStayEdges：Plan 形 — Agent 根边 + await；Compiler 两段线性 (5.079797ms)
+✔ deriveStayEdges：合法 interface 端点由 L3 明确给出，接收方可止于 interface (1.039085ms)
+✔ deriveStayEdges：只有立即离开的 switch 可作为末端 (0.383181ms)
+✔ deriveStayEdges：Human 与自环不产生 stay (1.206616ms)
+✔ deriveStayEdges：从 sequenceModel rows 取消息序 (0.74815ms)
+✔ env 阅读序：UI → Backend → Agent (2.464673ms)
+✔ envVisualRank：族内关键字 (0.375835ms)
+✔ 执行树保留显式 callSite 嵌套、步骤和编译时消息顺序 (3.799463ms)
+✔ choice 和 parallel 由编译作用域明确区分，不能靠布局判断 (0.998388ms)
+✔ 实际 Stage / Event / 折叠 / Interface 展开的树完整覆盖可见消息且顺序不变 (237.714154ms)
+✔ 本仓 Plan 控制脊：McpServer 穿透到 Compiler (213.570504ms)
+✔ 断裂脊：只有 McpServer 菱形时必须报错 (0.498887ms)
+✔ 文档声明了返回值时，本仓投影应出现 Compiler→McpServer 回程 (38.59813ms)
+✔ T004 parse → 稳定 IR 快照（无 graph / 无 UI 过滤） (67.641084ms)
+✔ parse 不接受 activeStages；同源两次 IR 一致 (28.355829ms)
+✔ project 标记结束最后一个 Environment 上下文 (3.302291ms)
+✔ await-cross 与 leadCall 平铺；netEntry 来自尾巴 event (11.451565ms)
+✔ emit awaitSpans：条从 connect call 到 Profile 交付；无 await/open Note (25.244248ms)
+✔ Main 三 event：Tick含Push；Play只发；Frame独立读snapshot (60.488701ms)
+✔ sequenceOps：loadProject 含步骤与唯一 ProjectSnapshot drive (147.973701ms)
+✔ sequenceOps：展开 emit 挂载同一投影 (65.168458ms)
+✔ emit 直接产出 Plan sequenceModel（无需再 parse graph） (40.784633ms)
+✔ Interface 展开：步骤只进入 overlay 数据，不进入时序行 (50.349819ms)
+✔ Stage containment supports arbitrary names, three levels and forward parent declarations (18.465253ms)
+✔ Stage containment rejects a missing parent, duplicate names and cycles (2.708056ms)
+✔ Adding containment preserves original Stage inputs, expanded calls and tab identities (137.368569ms)
+✔ 严格规范：合法 Interface、Call 与返回值通过 (26.310503ms)
+✔ 严格规范：非空返回值不能被调用方丢弃 (2.439834ms)
+✔ 严格规范：Event 只能绑定已声明 Interface (1.126268ms)
+✔ 严格规范：Interface 不允许只有签名 (1.403003ms)
+✔ 严格规范：返回值 Type 必须与声明一致 (1.930209ms)
+✔ 严格规范：alt 空分支被拒绝 (0.99126ms)
+✔ 严格规范：孤立 Interface 被拒绝 (0.701504ms)
+✔ 严格规范：Stage 只能有一个阶段入口 (3.333595ms)
+✔ 严格规范：分段由 projectNoteSegments 唯一推导 (7.448147ms)
+✔ 严格规范：switch/case/return 都是图结构分隔符 (0.53322ms)
+✔ 严格规范：$ 若 无 switch/case 被拒绝 (1.881122ms)
+✔ 严格规范：有 switch 时允许叙述性步骤 (1.027106ms)
+✔ 严格规范：同 Domain 两个 Interface 在所有调用点永远连续时拒绝 (1.426356ms)
+✔ 严格规范：同 Domain Interface 存在独立 Event 入口时不误报连续调用 (0.952996ms)
+✔ 严格规范：Interface 内部固定且独占调用同 Domain Interface 时拒绝 (0.632432ms)
+✔ 严格规范：自指项目文档通过严格检测 (63.707336ms)
+✔ 工作台 Start 只注册控制器，不等待快照、问答或批注读取 (2.450256ms)
+✔ 工作台 Update 使用独立事件，项目/问答/批注各有真实消息链 (1.15026ms)
+✔ 工作台 End 释放两个持续控制器，没有网络调用或额外阶段出口 (0.318938ms)
+✔ Update 阅读选择仅投影一条事件，保留回程且不增加 Stage 入口 (78.378758ms)
+✔ 普通 Update 事件没有 End 出口，只有关闭事件投影结束出口 (49.440186ms)
+✔ 每个运行期事件均能独立投影，不产生缺失接收方或回程冲突 (162.035858ms)
+✔ Update 每个事件的 stay 与消息共享同一动画路径身份 (120.488884ms)
+✔ Layout 项目请求与接纳是 Update 内部步骤，不创建公开调用边界 (26.472091ms)
+✔ Update 是私有 StageScope，两个触发事件的 result 属于各自请求续体 (11.533236ms)
+✔ 私有阶段行为不能普通调用、公开绑定或以 in 冒充公开入口 (28.626919ms)
+✔ result 必须匹配 await，不能独立触发或绑定接纳接口 (19.799939ms)
+(node:581107) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/visibleInterfaces.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 文档 Interface 只匹配当前 Scene 中真实可见的接口 (4.860693ms)
+✔ Scene 失去 expand 投影时展开状态必须失效 (1.730893ms)
+(node:581112) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Present/present/polling.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Present polling：pending 保持 800ms (1.400643ms)
+✔ Present polling：无会话指数退避并封顶 (0.307368ms)
+(node:581126) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Review/annotationLayout.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Annotation layout：多条卡片不重叠且不越界 (2.878899ms)
+✔ Annotation layout：手动位置先占位，自动卡片为它让路 (0.512854ms)
+✔ Annotation layout：使用内容实测高度布局且长卡片不互相覆盖 (0.467872ms)
+✔ Annotation connector：中心连线分别截取两个矩形的最近边缘 (4.252718ms)
+✔ Annotation connector：斜向和中心重合时端点有限且位于边界 (0.537375ms)
+✔ Annotation connector：终点使用外扩虚线高亮框而不是真实目标框 (0.437602ms)
+✔ Annotation connector：圆角区域使用圆弧交点和径向法线 (0.344635ms)
+(node:581142) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Review/pendingNavigation.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Pending 文件揭示只请求文档位置，不推断业务 Stage (2.854035ms)
+✔ Pending Stage 携带真实 Stage，Project 文件不伪造 Domain (0.333336ms)
+✔ 历史 UI Domain 映射不修改 Backend Annotation 身份 (0.402098ms)
+(node:581148) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Layout/workspace/model.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 唯一 Focus 只有到达 Interface 层时才投影图展开 (5.298331ms)
+✔ 批注导航把短内部文件 id 规范化，并补齐 Interface 所属 Stage/tab (1.171693ms)
+✔ 批注导航把 UI 别名解析为真实 UI ENV 身份 (3.684602ms)
+✔ 旧批注目标仅在旧 UI Domain 不存在时迁移，其他项目保留同名 Domain (0.340708ms)
+(node:581149) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Layout/workspace/persistWorkspace.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sanitizeViewState：丢弃失效 Stage/ENV，保留合法折叠与展开 (4.963354ms)
+✔ resolveViewOnAccept：同名重载用内存；换项目读默认（无持久化） (1.58656ms)
+✔ sanitizeViewState：切到生命层且 IR 无 Stage 时 openStages 可空 (0.563802ms)
+✔ viewStorageKey 与布局分割夹紧 (0.993955ms)
+✔ 下横线到限不挤概览；上横线冻结 CONTROL (0.422724ms)
+✔ 运行期事件阅读选择重载保留，失效身份回退到首个事件 (0.612738ms)
+✔ Pending Stage with an arbitrary name is viewable without invented Interface tabs (0.590933ms)
+✔ Stage directory defaults to a root and preserves a child selection independently of old layers (0.29956ms)
+(node:581161) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/acceptFlowProjection.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 缺少服务端执行树时明确拒绝，不回退到前端编译 (1.603394ms)
+✔ 接纳服务端模型时保持执行树原样，不产生另一棵树 (0.339799ms)
+(node:581162) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/morphGeometry.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ FLIP starts at the old screen position at reduced and enlarged SVG scales (1.646281ms)
+✔ FLIP vector handles a transformed parent without adding its translation (0.319503ms)
+(node:581163) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/overlayRouter.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ routeOverlayCurve
+  ✔ keeps the route cubic and selects a corridor around a blocking node (6.578074ms)
+  ✔ uses one cubic when the direct curve is clear (0.99464ms)
+  ✔ keeps a right-facing first tangent for pseudo-code connectors (0.805207ms)
+  ✔ keeps every routed curve inside the supplied page bounds (1.023339ms)
+  ✔ keeps a local connector inside its endpoint span (0.814461ms)
+  ✔ uses rounded-boundary normals for the first and last tangents (2.054331ms)
+  ✔ keeps remote obstacles from creating a long V-shaped detour (1.026108ms)
+  ✔ keeps the previous route topology across near-tie geometry jitter (1.053684ms)
+✔ routeOverlayCurve (16.943248ms)
+(node:581181) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/palette.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 全项目十六色色相拉开：Domain 十二 + 语义四，互不占用 (1.36401ms)
+(node:581182) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/pathSpark.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ lead 严格使用 Backend children 顺序，即使 Y 和 DOM 顺序相反 (3.88518ms)
+✔ 改变 Backend 树就改变播放顺序，不从画面重建 (0.679879ms)
+✔ 没有执行树就不播放，即使 DOM 有完整消息和激活段 (0.264428ms)
+✔ 嵌套 Interface invocation 保留 Backend 指定的顺序 (0.427234ms)
+✔ 仅 Backend 明确 parallel 才产出并行分枝 (0.739289ms)
+✔ choice 的已选臂由 Backend selectedChildId 决定 (2.263214ms)
+✔ stay 只在树指定位置播放，不使用 seq 或几何推断消息 (0.490608ms)
+✔ hover 仅按编译 Event 身份选择路径 (0.402925ms)
+(node:581197) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/awaitBars.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ awaitBars：activation 贴 start/end 的 y (1.995845ms)
+✔ awaitBars：两处 Client→X: · 时靠 msg-N 选对起点 (0.417579ms)
+(node:581203) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/render/primitives.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ splitHopLabel：载荷 / Port · event (1.99279ms)
+✔ formatHopLine：单行 Port: payload (0.427662ms)
+✔ 跨 Environment hop 不渲染边界圆圈 (0.474243ms)
+✔ 折叠后跨 env hop 标签仍含载荷 Type（L3 图文） (55.983513ms)
+(node:581211) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/layout/expandInterfaceInScene.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ filterExpandSteps
+  ✔ keeps every non-empty Interface step before grouping (1.569988ms)
+✔ filterExpandSteps (2.945749ms)
+▶ expandInterfaceInScene fuse
+  ✔ keeps cross-Domain fanout in the expanded interface (4.886363ms)
+  ✔ uses L3 message→step links even when message labels cannot be Type-matched (0.649774ms)
+  ✔ groups file steps by call boundaries without moving the timeline (1.472324ms)
+✔ expandInterfaceInScene fuse (7.415758ms)
+(node:581212) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/layout/parseSequenceGraph.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ parseSequenceGraph：actor / box / message / stage (2.454411ms)
+✔ emit sequenceModel：Plan stage 可布局语义齐全 (83.17784ms)
+(node:581224) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/layout/rhythm.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ uniformVerticalRhythm：菱形占真实时序行，夹在上下内容之间 (5.699328ms)
+(node:581230) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/layout/stageRail.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Stage rail overlay：不挤占主 Scene，只绑定 scene 锚点 (3.441074ms)
+✔ 事件结束出口从关闭事件离开，不锚到此前的阶段 Interface (0.692924ms)
+(node:581231) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/layout/tightenActors.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Environment 框始终以成员 Domain 车道为中心 (1.931279ms)
+✔ 水平压缩为宽控制器接口留下调用通道 (0.833254ms)
+(node:581233) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/litTimeline.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ buildLitTimelineSegments from stayEdges
+  ✔ L3 stay 树投影：T004 Start 贯穿 Client 与 Backend (45.978538ms)
+  ✔ 无 stayEdges → 不点亮（不再几何猜） (0.296203ms)
+  ✔ 直接投影 L3 interface / switch 端点，不按附近距离猜 (0.297071ms)
+✔ buildLitTimelineSegments from stayEdges (48.25963ms)
+(node:581239) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/scene/render/layers/messageLabelPlace.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 贴 interface 时载荷在框顶之上、端口在框底之下，X 偏向开阔侧 (1.589305ms)
+(node:581250) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/zlh/projects/010-my-ai-workspace/UI%20ENV/src/Diagram/stageMapModel.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-workspace/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ StageMap：Plan 暴露入口与推导出口，不依赖 stage 尾代码 out (156.906233ms)
+✔ StageMap 线性：ELK Start → 入口端口 (10.50135ms)
+✔ StageMap：真实 Start Stage 不得与虚拟 entry 身份碰撞 (24.180701ms)
+✔ StageMap scope 根保留阶段行为身份，不增加事件输入口 (27.134486ms)
+✔ Stage containment pages keep original sibling transitions and separate the parent graph (26.510178ms)
+ℹ tests 211
+ℹ suites 5
+ℹ pass 211
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1218.585378

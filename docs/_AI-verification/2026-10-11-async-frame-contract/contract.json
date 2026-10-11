@@ -1,0 +1,77 @@
+{
+  "actors": [
+    {
+      "name": "Worker",
+      "envName": "Service ENV"
+    }
+  ],
+  "rows": [
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Worker"
+        ],
+        "text": "async/open coroutine Worker outer",
+        "id": "note-0",
+        "role": "async-open",
+        "displayText": "async/open coroutine Worker outer",
+        "mountBoundary": true,
+        "asyncFrame": {
+          "kind": "coroutine",
+          "domain": "Worker",
+          "label": "coroutine Worker outer",
+          "closeNoteId": "note-3"
+        }
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Worker"
+        ],
+        "text": "async/open thread Worker inner",
+        "id": "note-1",
+        "role": "async-open",
+        "displayText": "async/open thread Worker inner",
+        "mountBoundary": true,
+        "asyncFrame": {
+          "kind": "thread",
+          "domain": "Worker",
+          "label": "thread Worker inner",
+          "closeNoteId": "note-2"
+        }
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Worker"
+        ],
+        "text": "async/close Worker",
+        "id": "note-2",
+        "role": "async-close",
+        "displayText": "async/close Worker",
+        "mountBoundary": false
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Worker"
+        ],
+        "text": "async/close Worker",
+        "id": "note-3",
+        "role": "async-close",
+        "displayText": "async/close Worker",
+        "mountBoundary": false
+      }
+    }
+  ],
+  "environmentOrder": [
+    "Service ENV"
+  ]
+}

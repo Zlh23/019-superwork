@@ -4,8 +4,6 @@
 
 实现 Skill：`document-first-change`
 
-## 简要描述
-
 一次 Plan 调用只完成一次可追踪的规划迭代：Agent 先修改正式文档，再经 MCP 请求 Backend Validate，并把检测结论写进返回的 Plan。
 
 ## 文档修改
@@ -37,6 +35,6 @@ Plan() → {{Plan}}
       $ return {{Plan}} : SKILL.md
     case 通过 => Build : SKILL.md
       $ 生成 status=ready 的 Plan，固定本轮已通过的文档版本 : SKILL.md
-      $ Backend 已 App.out ProjectSnapshot；先完成 UI 同步与渲染，再离开本 Stage : SKILL.md
+      $ Backend已发布项目刷新通知；当前实现不等待UI重新请求及渲染完成，ready表示文档验证通过 : SKILL.md
       $ return {{Plan}} : SKILL.md
 ```

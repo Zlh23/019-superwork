@@ -2,7 +2,13 @@
 
 ## 简介
 
-PresentStore 是本机单用户问答会话。它允许 UI 轮询当前问题并提交预设或自定义答案。
+PresentStore 是旧单用户问答协议的兼容服务。独立 Present UI 已弃用，当前工作台不轮询或提交答案；现行沟通归 Review。API 暂留给旧调用方，完整去除仍 OPEN。
+
+## 维护状态
+
+1. 当前进程内的问答 session 与回答进度。
+
+2. 等待者列表；新问题替换未完成会话，进程重启后丢失。此能力为旧协议兼容。
 
 ## to do
 
@@ -26,7 +32,7 @@ PresentStore 是本机单用户问答会话。它允许 UI 轮询当前问题并
 
 - 同一时刻只有一个当前 session；题目只按既定顺序推进一次。
 - 回答必须绑定当前 `sessionId + questionId`，过期回答不能修改状态。
-- Store 拥有会话真相；浏览器经 App Bridge 的 `/api/present` 读写，Agent 经 McpServer 的 `present` 工具阻塞等待。
+- Store 拥有会话真相；浏览器经 App Bridge 的 `/api/present` 读写，Agent 经 Gateway 的 `present` 工具阻塞等待。
 
 ### 内部模型
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const {
   reserveStageRailSpace,
   connectStageRail,
-} = await import("../../../../../src/Diagram/scene/layout/stageRail.ts");
+} = await import("../../../../../src/Diagram/geometry/layout/stageRailGeometry.ts");
 
 function fixture() {
   return {
@@ -30,8 +30,8 @@ function fixture() {
       { id: "m0", fromId: "Catalog", toId: "Layout", label: "ProjectCatalog", y: 180, x1: 180, x2: 380, kind: "call", dashed: false },
     ],
     notes: [
-      { id: "in", text: "interface listProjects", actorId: "Catalog", box: { x: 140, y: 90, width: 80, height: 24 }, role: "interface" },
-      { id: "out", text: "interface loadProject", actorId: "Layout", box: { x: 340, y: 280, width: 90, height: 24 }, role: "interface" },
+      { id: "in", text: "different display", interfaceTarget:{domain:"Catalog",interface:"listProjects",envName:"Backend"}, actorId: "Catalog", box: { x: 140, y: 90, width: 80, height: 24 }, role: "interface" },
+      { id: "out", text: "different display", interfaceTarget:{domain:"Layout",interface:"loadProject",envName:"UI"}, actorId: "Layout", box: { x: 340, y: 280, width: 90, height: 24 }, role: "interface" },
     ],
     stages: [], substages: [], tabGroups: [], frames: [], activations: [], decisions: [], source: "",
   };
@@ -40,8 +40,8 @@ function fixture() {
 const meta = {
   stages: ["发现"], active: new Set(["发现"]),
   stageIOName: "发现",
-  stageInputs: [{ domain: "Catalog", interface: "listProjects" }],
-  stageOutputs: [{ domain: "Layout", interface: "loadProject" }],
+  stageInputs: [{ domain: "Catalog", interface: "listProjects", anchor:{kind:"interface",id:"in"} }],
+  stageOutputs: [{ domain: "Layout", interface: "loadProject", anchor:{kind:"interface",id:"out"} }],
 };
 
 test("Stage rail overlay：不挤占主 Scene，只绑定 scene 锚点", () => {
@@ -97,11 +97,71 @@ test("Stage rail overlay：不挤占主 Scene，只绑定 scene 锚点", () => {
 
 test("事件结束出口从关闭事件离开，不锚到此前的阶段 Interface", () => {
   const scene = fixture();
-  scene.notes.push({id: "closing", text: "in-event WorkspaceClosing", actorId: "Layout", role: "event-in", box: {x: 340, y: 320, width: 100, height: 24}});
-  const closingMeta = {...meta, stageOutputs: [{domain: "Layout", interface: "endWorkspace", sourceDomain: "Layout", sourceEvent: "WorkspaceClosing"}]};
+  scene.notes.push({id: "closing", text: "changed display", eventName:"WorkspaceClosing", actorId: "Layout", role: "event-in", box: {x: 340, y: 320, width: 100, height: 24}});
+  const closingMeta = {...meta, stageOutputs: [{domain: "Layout", interface: "endWorkspace", sourceDomain: "Layout", sourceEvent: "WorkspaceClosing", anchor:{kind:"interface",id:"closing"}}]};
   reserveStageRailSpace(scene, closingMeta);
   connectStageRail(scene, closingMeta);
   const curve = scene.stageRail.curves.find((c) => c.kind === "out");
   assert.equal(curve.sceneEnd.y, 350);
   assert.equal(curve.sceneEnd.x, 446);
+});
+
+test("同名Interface属于不同Domain时入口按契约Domain定位", () => {
+  const scene=fixture();
+  scene.notes.unshift({id:"wrong",text:"interface listProjects",actorId:"Layout",role:"interface",interfaceTarget:{domain:"Layout",interface:"listProjects",envName:"UI"},box:{x:340,y:40,width:90,height:24}});
+  reserveStageRailSpace(scene,meta);connectStageRail(scene,meta);
+  const curve=scene.stageRail.curves.find(curve=>curve.kind==='in');
+  assert.equal(curve.sceneEnd.y,84);
+});
+
+test("续行出口使用编译端点，即使其他Interface显示在更低位置", () => {
+  const scene=fixture();
+  scene.decisions=[{id:"decision",cx:180,cy:100,rx:20,ry:15,cases:[{target:"loadProject",label:"continue",immediate:false}],continuationAnchor:{kind:"message",id:"m0"}}];
+  const bound={...meta,stageOutputs:[{...meta.stageOutputs[0],decisionAnchor:{id:"decision",immediate:false,label:"continue"}}]};
+  reserveStageRailSpace(scene,bound);connectStageRail(scene,bound);
+  const output=scene.stageRail.curves.find(curve=>curve.kind==='out');
+  assert.equal(output.sceneEnd.y,180);
+});
+
+test("普通出口使用后端终止锚点，不把转移目标接口当作当前终点", () => {
+  const scene=fixture();
+  const declared={...meta,stageOutputs:[{domain:"Layout",interface:"loadProject",anchor:{kind:"message",id:"m0"}}]};
+  reserveStageRailSpace(scene,declared);connectStageRail(scene,declared);
+  assert.equal(scene.stageRail.curves.find(curve=>curve.kind==='out').sceneEnd.y,180);
+  const missing={...meta,stageOutputs:[{domain:"Layout",interface:"loadProject"}]};
+  reserveStageRailSpace(scene,missing);connectStageRail(scene,missing);
+  assert.equal(scene.stageRail.curves.some(curve=>curve.kind==='out'),false);
+  assert.equal(scene.stageRail.outputs.length,1);
+});
+
+test("出口只定位后端声明的决策，忽略前面无关决策", () => {
+ const scene=fixture();
+ scene.decisions=[{id:"wrong",cx:50,cy:50,rx:20,ry:15,cases:[]},{id:"right",cx:180,cy:100,rx:20,ry:15,cases:[]}];
+ const bound={...meta,stageOutputs:[{...meta.stageOutputs[0],decisionAnchor:{id:"right",immediate:true,label:"ready"}}]};
+ reserveStageRailSpace(scene,bound);connectStageRail(scene,bound);
+ assert.deepEqual(scene.stageRail.curves.find(x=>x.kind==='out').sceneEnd,{x:200,y:100});
+ bound.stageOutputs[0].decisionAnchor.id="missing";
+ connectStageRail(scene,bound);
+ assert.equal(scene.stageRail.curves.some(x=>x.kind==='out'),false);
+});
+test("同源多个出口分开孔位而不移动源端点", () => {
+ const scene=fixture(); const bound={...meta,stageOutputs:[meta.stageOutputs[0],{...meta.stageOutputs[0],interface:"other"}]};
+ reserveStageRailSpace(scene,bound);connectStageRail(scene,bound);
+ const curves=scene.stageRail.curves.filter(x=>x.kind==='out');
+ assert.deepEqual(curves.map(x=>x.sceneEnd),[{x:436,y:310},{x:436,y:310}]);
+ assert.notEqual(curves[0].y1,curves[1].y1);
+});
+
+test("输入缺少编译端点时保留孔，不连接同名接口", () => {
+ const scene=fixture();const bound={...meta,stageInputs:[{domain:"Catalog",interface:"listProjects"}]};
+ reserveStageRailSpace(scene,bound);connectStageRail(scene,bound);
+ assert.equal(scene.stageRail.curves.some(x=>x.kind==='in'),false);
+ assert.equal(scene.stageRail.inputs.length,1);
+});
+
+test("Stage IO curve binds its declared socket explicitly",()=>{
+ const scene=fixture();
+ reserveStageRailSpace(scene,meta);connectStageRail(scene,meta);
+ assert.equal(scene.stageRail.curves.length,2);
+ for(const curve of scene.stageRail.curves) assert.ok((curve.kind==='in'?scene.stageRail.inputs:scene.stageRail.outputs).some(socket=>socket.id===curve.socketId));
 });

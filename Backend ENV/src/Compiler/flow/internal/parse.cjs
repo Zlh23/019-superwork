@@ -117,10 +117,13 @@ function buildIr(source) {
   let declaredEventBind = {};
   let declaredInterfaceBodies = {};
   let declaredInterfaceIo = {};
+  const pendingDesigns = [];
   let blocks = [];
   let moduleEnv = {};
 
+  const inlinePending = require("../../../ProjectDocuments/structureMeta.cjs").extractPendingDesigns(source);
   flow = extractFlow(source);
+  if (inlinePending.length) flow = (flow || "") + "\n" + inlinePending.map(item => "pending-design " + encodeURIComponent(JSON.stringify(item))).join("\n");
   if (flow == null) {
     return { hasFlow: false, warnings: ["没有 controlled-flow 块"], stages: [], alts: [], tabGroups: [], callOwners, humans: [] };
   }
@@ -150,6 +153,17 @@ function buildIr(source) {
     let { depth, line } = splitIndent(raw);
     let isBehaviorDeclaration = false;
     if (!line || line.startsWith("%%")) continue;
+
+    if (line.startsWith("pending-design ")) {
+      const item = JSON.parse(decodeURIComponent(line.slice(15)));
+      pendingDesigns.push(item);
+      if (item.kind === "stage") {
+        const pendingBlock = {label:item.name, parent:item.parent || undefined, pending:true, children:[], inputs:[], outputs:[]};
+        const index = item.parent ? blocks.findIndex(block => block.parent === item.parent) : -1;
+        if (index < 0) blocks.push(pendingBlock); else blocks.splice(index,0,pendingBlock);
+      }
+      continue;
+    }
 
     // loadProjectSource 会先拼各 Environment，再拼 Project。Project 标记必须
     // 结束最后一个 Environment 的解析上下文，否则 Project 的 import/bridge
@@ -526,7 +540,9 @@ function buildIr(source) {
       env = null;
       currentModule = null;
       currentIsExport = false;
-      block = { label: match[1].trim(), children: [], inputs: [], outputs: [] };
+      const declaration = match[1].trim().match(/^(.+?)\s+parent\s+(.+)$/);
+      block = { label: declaration ? declaration[1].trim() : match[1].trim(), children: [], inputs: [], outputs: [] };
+      if (declaration) block.parent = declaration[2].trim();
       blocks.push(block);
       stack = [];
       continue;
@@ -1056,7 +1072,8 @@ function buildIr(source) {
           tabs,
           domains: [...domains],
           stage: stageLabel || "",
-          mode: "alt",
+          displayFrame: true,
+        mode: "alt",
         });
       } else if (node.kind === "par") {
         for (const arm of node.arms || []) stampAlts(arm.children, stageLabel, fromIface);
@@ -1108,6 +1125,7 @@ function buildIr(source) {
       hasFlow: true,
       warnings: warnings.slice(),
       stages: blocks.map((item) => item.label),
+      stageParents: Object.fromEntries(blocks.filter((item) => item.parent).map((item) => [item.label, item.parent])),
       tabGroups: allTabGroups,
       handlerGroups: collectStageHandlerGroups(blocks),
       tabs: allTabGroups.flatMap((g) => g.tabs.map((t) => t.id)),
@@ -1133,6 +1151,7 @@ function buildIr(source) {
       declaredInterfaces: Object.fromEntries(Object.entries(declaredInterfaces).map(([domain, signatures]) => [domain, signatures.filter(sig => !(declaredBehaviors[domain] || []).includes(sig.split("(")[0]))])),
       callOwners,
     };
+  ir.pendingDesigns = pendingDesigns;
   ir.stageScopes = blocks.map(block => {
     const root = block.children.find(node => node.kind === "call" && node._stageRole === "in");
     return { stage: block.label, rootKind: root?._scopeRoot ? "scope" : "in", owner: root?.module || "", behavior: root?.interface || "",

@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const Flow = require("../../../src/flow.cjs");
+const Flow = require("../../../src/Compiler/flow.cjs");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/Compiler/loadProjectSource.cjs");
+const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 const loadProjectSource = (dir) => {
  const actual=loadRealProjectSource(dir);
  if(!actual.includes("```state-model"))return actual;

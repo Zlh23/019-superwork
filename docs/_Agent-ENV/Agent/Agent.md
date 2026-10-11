@@ -4,6 +4,12 @@
 
 Agent 把人与 AI 对项目的规划变成正式文档，再依据已经通过检测的文档构建项目。`Plan()` 只执行一次规划迭代；是否继续迭代由它返回的 Plan 状态决定。
 
+## 维护状态
+
+1. 每次规划迭代的用户意图、文档变更、ValidationResult 和新 Plan。
+
+2. 构建阶段的 ready Plan 与 BuildResult；属于协作记录，不是产品运行期共享状态。
+
 ## to do
 
 每次规划迭代持有用户意图、当前文档差异、ValidationResult 和一个新的 Plan。Build 只读取状态为 `ready` 的 Plan 与其对应文档，不使用聊天记录代替设计。
@@ -36,10 +42,14 @@ Plan 记录本轮目标、文档差异、检测状态和 diagnostics；Validatio
 
 ### 执行管线
 
-Plan：理解要求 → 修改 docs → Validate → 有错误则立刻返回 revise；通过则先让 UI 同步最新文档，再返回 ready。
+Plan：理解要求 → 修改 docs → Validate → 有错误则立刻返回 revise；通过则返回 ready；Backend发布刷新通知，UI重新请求最新文档。当前没有等待UI渲染完成的确认协议。
 
 Build：读取 `ready` Plan 与正式文档 → 修改系统 → 执行文档规定的验证 → 返回 BuildResult。
 
 ### 策略与约束
 
 Skill 把用户要求提炼成稳定项目事实，而不是逐句保存对话。Compiler diagnostics 只决定机械上是否通过；Agent 仍负责判断设计是否忠实于用户意图，并核对每项实现是否拥有 Domain、内部设计、Type 与测试归属。
+
+## 协作空闲状态
+
+Update 的初始子状态为 Idle，与 Plan、Build 同级。Idle 表示没有进行规划或构建，同时 Update 的其他运行期行为继续存在。Idle 的进入与转移契约尚待确定，见 [[idle.md]]；不以等待接口代替状态。

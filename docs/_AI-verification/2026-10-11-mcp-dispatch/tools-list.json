@@ -1,0 +1,236 @@
+{
+  "jsonrpc": "2.0",
+  "id": "refactor-readonly",
+  "result": {
+    "tools": [
+      {
+        "name": "present",
+        "description": "向工作台 UI 弹出选项问题并阻塞等待人答完。返回问答全文。每题末尾有自定义答案。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "问题包标题"
+            },
+            "questions": {
+              "type": "array",
+              "description": "问题列表；每题至少一个预设选项，UI 会自动追加自定义",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "prompt",
+                  "options"
+                ]
+              }
+            },
+            "timeoutMs": {
+              "type": "number",
+              "description": "最长等待毫秒，默认 30 分钟"
+            }
+          },
+          "required": [
+            "questions"
+          ]
+        }
+      },
+      {
+        "name": "validate_project",
+        "description": "重新读取项目目录中的 docs，执行完整文档与 controlled-flow 检测；通过后通知已打开的工作台刷新。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "projects 根目录下的项目目录名"
+            },
+            "iterationId": {
+              "type": "string",
+              "description": "本次 Plan Invocation 的稳定身份"
+            }
+          },
+          "required": [
+            "project",
+            "iterationId"
+          ]
+        }
+      },
+      {
+        "name": "annotate_workspace",
+        "description": "在 My AI Workspace 提交一组空间批注。目标必须使用 Environment/Domain/内部文件/Interface/Stage 等语义身份，不能提交像素坐标。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "项目目录名"
+            },
+            "title": {
+              "type": "string",
+              "description": "本轮批注集合标题"
+            },
+            "annotations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "debug",
+                      "description"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "suggestion",
+                      "warning"
+                    ]
+                  },
+                  "placement": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "top",
+                      "right",
+                      "bottom",
+                      "left"
+                    ]
+                  },
+                  "solutions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "description"
+                      ]
+                    }
+                  },
+                  "target": {
+                    "type": "object",
+                    "properties": {
+                      "environment": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "internalFile": {
+                        "type": "string"
+                      },
+                      "interface": {
+                        "type": "string"
+                      },
+                      "stage": {
+                        "type": "string"
+                      },
+                      "elementId": {
+                        "type": "string"
+                      },
+                      "flowElementId": {
+                        "type": "string",
+                        "description": "Control Flow 元素的稳定语义 id；必须同时提供 stage"
+                      },
+                      "stepId": {
+                        "type": "string",
+                        "description": "Interface 原始步骤的稳定 id；必须同时提供 Environment/Domain/Interface"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "message",
+                  "target"
+                ]
+              }
+            }
+          },
+          "required": [
+            "project",
+            "annotations"
+          ]
+        }
+      },
+      {
+        "name": "clear_workspace_annotations",
+        "description": "清除指定 My AI Workspace 项目的当前空间批注集合。操作幂等，不影响其他项目。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "项目目录名"
+            }
+          },
+          "required": [
+            "project"
+          ]
+        }
+      },
+      {
+        "name": "read_workspace_annotation_selections",
+        "description": "读取指定项目当前空间批注、候选解决方案和 Human 已选择的方案。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "project"
+          ]
+        }
+      }
+    ]
+  }
+}

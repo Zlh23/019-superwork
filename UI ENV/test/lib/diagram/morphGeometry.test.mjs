@@ -19,3 +19,23 @@ test("FLIP vector handles a transformed parent without adding its translation", 
   assert.equal(matrix.a * delta.dx + matrix.c * delta.dy, 30);
   assert.equal(matrix.b * delta.dx + matrix.d * delta.dy, -20);
 });
+
+import { executionRevealRanks } from '../../../src/Diagram/morphGeometry.ts';
+test('reveal index follows backend order and distinguishes stays from equal element IDs', () => {
+  let reads=0;
+  const element=data=>({getAttribute:name=>{reads++;return data[name]||null;}});
+  const second=element({'data-id':'b'}),first=element({'data-id':'a'}),duplicate=element({'data-id':'a'}),stay=element({'data-stay-id':'a'});
+  const tree={kind:'sequence',id:'root',children:[{kind:'message',id:'a'},{kind:'stay',id:'a'},{kind:'message',id:'b'}]};
+  const ranks=executionRevealRanks([second,stay,duplicate,first],tree);
+  assert.deepEqual([ranks.get(first),ranks.get(duplicate),ranks.get(stay),ranks.get(second)],[0,0,1,2]);
+  assert.equal(reads,8,'属性只读取一次索引，不随执行节点反复扫描');
+});
+
+import { groupRevealRanks } from '../../../src/Diagram/morphGeometry.ts';
+test('reveal batches preserve all targets including unranked decorations', () => {
+  const first={},same={},other={},decoration={};
+  const grouped=groupRevealRanks(new Map([[first,0],[other,1],[same,0],[decoration,Infinity]]));
+  assert.deepEqual(grouped.get(0),[first,same]);
+  assert.deepEqual(grouped.get(1),[other]);
+  assert.deepEqual(grouped.get(Infinity),[decoration]);
+});

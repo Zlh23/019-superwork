@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLitTimelineSegments } from "../../../../src/Diagram/scene/litTimeline.ts";
+import { buildLitTimelineSegments } from "../../../../src/Diagram/geometry/litTimeline.ts";
 
 const require = createRequire(import.meta.url);
-const Flow = require("../../../../../Backend ENV/src/flow.cjs");
-const { loadProjectSource } = require("../../../../../Backend ENV/src/Compiler/loadProjectSource.cjs");
+const Flow = require("../../../../../Backend ENV/src/Compiler/flow.cjs");
+const { loadProjectSource } = require("../../../../../Backend ENV/src/ProjectDocuments/loadProjectSource.cjs");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const docs = path.resolve(HERE, "../../../../../../T004/docs");
 
@@ -126,4 +126,18 @@ describe("buildLitTimelineSegments from stayEdges", () => {
     // interface 终点用外包围底边：240+20，不是中心 250
     assert.equal(lits[0].box.height, 140);
   });
+});
+
+it('missing stay origin cannot be supplied by a nearby interface or event label',()=>{
+ const messages=[{id:'msg-0',fromId:'Agent',toId:'Remote',y:120}];
+ const notes=[{id:'near',actorId:'Agent',role:'interface',box:{x:0,y:60,width:40,height:20}},{id:'event',actorId:'Agent',role:'event-in',text:'in-event request',box:{x:0,y:80,width:40,height:20}}];
+ const edges=[{id:'stay',seq:1,actorId:'Agent',fromEvent:'request',toAnchor:{kind:'message',id:'msg-0'}}];
+ assert.deepEqual(buildLitTimelineSegments(messages,notes,[agent],[],[],edges),[]);
+});
+it('collapsed actor does not invent a stay by pairing inbound and outbound coordinates',()=>{
+ const stub={...agent,id:'__env__:Remote',name:'Remote',envId:'Remote',kind:'env-stub'};
+ const messages=[{id:'in',fromId:'Agent',toId:stub.id,y:100},{id:'out',fromId:stub.id,toId:'Agent',y:140}];
+ const edges=[{id:'other',seq:1,actorId:'Agent',fromAnchor:{kind:'message',id:'in'},toAnchor:{kind:'message',id:'out'}}];
+ const result=buildLitTimelineSegments(messages,[],[agent,stub],[],[],edges);
+ assert.equal(result.length,1);assert.equal(result[0].stayId,'other');
 });

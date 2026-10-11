@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --background: #18181b;
+  --foreground: #f4f4f5;
+  --flow-motion: 200ms;
+  --flow-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 文档 Markdown 与 Flow 图共用正文字号 */
+  --ui-font-size: 15px;
+  /* 语义色（与 src/Diagram/palette.ts 对齐；从十六色主表拎出） */
+  --semantic-status-pass: #39d98a;
+  --semantic-status-fail: #ef4444;
+  --semantic-select: #0ea5e9;
+  --semantic-stage-in: #0ea5e9;
+  --semantic-stage-out: #fbbf24;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  height: 100%;
+  max-height: 100%;
+  overflow: visible;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  margin: 0;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* 只锁工作台根；portal 浮层挂在 body 上，不能被一并 overflow:hidden */
+
+/* 所有可滚动区域使用不透明的深色滚动槽，避免滚动条看起来漂浮在透明背景上。 */
+* {
+  scrollbar-color: #343c46 #15181d;
+  scrollbar-width: auto;
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #15181d;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid #15181d;
+  border-radius: 8px;
+  background: #343c46;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #4b5664;
+}
+

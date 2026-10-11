@@ -51,15 +51,19 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
   const exportNames = new Set(ir.exportNames || []);
   const declaredInterfaces = Object.assign({}, ir.declaredInterfaces || {});
   const declaredEvents = Object.assign({}, ir.declaredEvents || {});
+  const projectionSource = structuredClone({
+    declaredInterfaceBodies: ir.declaredInterfaceBodies || {},
+    callStructure: ir.callStructure || null,
+  });
   const declaredEventBodies = cloneBlocks(ir.declaredEventBodies || {});
   const declaredEventBind = cloneBlocks(ir.declaredEventBind || {});
-  const declaredInterfaceBodies = cloneBlocks(ir.declaredInterfaceBodies || {});
+  const declaredInterfaceBodies = projectionSource.declaredInterfaceBodies;
   const declaredInterfaceIo = cloneBlocks(ir.declaredInterfaceIo || {});
   const blocks = cloneBlocks(ir.blocks || []);
   const moduleEnv = Object.assign({}, ir.moduleEnv || {});
 
   const callStructure =
-    ir.callStructure ||
+    projectionSource.callStructure ||
     buildCallStructure(
       {
         declaredInterfaceBodies,

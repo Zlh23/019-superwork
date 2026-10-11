@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const {
   extractStructureMeta,
   phasesToDocPhases,
-} = require("../../../src/Compiler/docs/structureMeta.cjs");
+} = require("../../../src/ProjectDocuments/structureMeta.cjs");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -65,7 +65,7 @@ test("extractStructureMeta：标题状态不被后续 in/out 字段覆盖", () =
 
 test("T004：从 docs/test/ 加载；out 皆可观测", () => {
   const docs = path.resolve(__dirname, "../../../../../T004/docs");
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const { projectDoc, environments } = loadWorkspaceDocs(docs);
   assert.match(projectDoc.testPath || "", /docs\/test\/__Project/);
   assert.ok(projectDoc.phases[0].rows.length >= 1);

@@ -1,7 +1,7 @@
 /**
  * 画面上每一个可动画单元都是 Element：
  * - 必须带 data-element="1"
- * - data-kind / data-morph-base 由 markElement 写入
+ * - 绘制层写入 binding，场景登记写入后端身份
  * morph 只认 [data-element]，不再维护白名单特例。
  */
 
@@ -30,7 +30,6 @@ export function markElement(
   el.setAttribute("data-element", "1");
   el.setAttribute("data-kind", kind);
   el.setAttribute("data-id", id);
-  el.setAttribute("data-morph-base", `${kind}|${id}`);
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {
       if (v != null && v !== "") el.setAttribute(k, v);
@@ -38,57 +37,33 @@ export function markElement(
   }
 }
 
-/** 给已有 data-kind 的节点补上 data-element / morph-base（兜底） */
-export function ensureElementMark(el: Element): void {
-  const kind = el.getAttribute("data-kind") || "";
-  if (!kind || DECORATION_KINDS.has(kind)) {
-    el.removeAttribute("data-element");
-    el.removeAttribute("data-morph-base");
-    return;
-  }
-  if (el.closest("[data-element=\"1\"]") && el.getAttribute("data-element") !== "1") {
-    // 已在某个元素组内部的装饰子节点，不单独动画
-    const parent = el.parentElement;
-    if (parent?.getAttribute("data-element") === "1" && parent !== el) {
-      el.removeAttribute("data-element");
-      el.removeAttribute("data-morph-base");
-      return;
+/** Bind final backend drawing parts once. Morph never stamps or repairs nodes. */
+export function stampAllElements(root: ParentNode, declarations?: import("@/Diagram/geometry/drawingElements").DrawingElement[]): void {
+  if (!declarations) throw new Error("服务端场景缺少绘制身份");
+  const bindings = new Map(declarations.map(part => [JSON.stringify([part.kind, part.bindingId]), part]));
+  const seen = new Set<string>();
+  for (const node of root.querySelectorAll<Element>("[data-kind]")) {
+    const kind = node.getAttribute("data-kind") || "";
+    const id = node.getAttribute("data-id");
+    const part = id ? bindings.get(JSON.stringify([kind, id])) : undefined;
+    if (!part) {
+      node.removeAttribute("data-element");
+      node.removeAttribute("data-morph-base");
+      if (id && !DECORATION_KINDS.has(kind)) throw new Error(`绘制对象未声明：${kind}/${id}`);
+      continue;
     }
-  }
-  const id =
-    el.getAttribute("data-id") ||
-    el.getAttribute("data-actor") ||
-    el.getAttribute("data-stage") ||
-    "";
-  const baseExtra = [
-    el.getAttribute("data-from") || "",
-    el.getAttribute("data-to") || "",
-    el.getAttribute("data-note-role") || "",
-    el.getAttribute("data-await-type") || "",
-    el.getAttribute("data-message-kind") || "",
-  ]
-    .filter(Boolean)
-    .join(":");
-  const morphId = id || baseExtra || kind;
-  el.setAttribute("data-element", "1");
-  if (!el.getAttribute("data-morph-base")) {
-    el.setAttribute(
-      "data-morph-base",
-      baseExtra ? `${kind}|${morphId}|${baseExtra}` : `${kind}|${morphId}`,
-    );
-  }
-}
-
-export function stampAllElements(root: ParentNode): void {
-  for (const el of root.querySelectorAll<Element>("[data-kind]")) {
-    ensureElementMark(el);
-  }
-  // 去掉嵌套：若祖先已是 element，则子 element 取消独立动画（避免双重位移）
-  for (const el of root.querySelectorAll<Element>('[data-element="1"]')) {
-    const ancestor = el.parentElement?.closest('[data-element="1"]');
-    if (ancestor && ancestor !== el) {
-      el.removeAttribute("data-element");
-      el.removeAttribute("data-morph-base");
+    if (seen.has(part.identity)) throw new Error(`绘制实例重复：${part.identity}`);
+    seen.add(part.identity);
+    node.setAttribute("data-drawing-id", part.identity);
+    node.setAttribute("data-animation-role", part.role);
+    node.setAttribute("data-env", part.envId);
+    if (part.role === "reveal") {
+      node.removeAttribute("data-element");
+      node.removeAttribute("data-morph-base");
+    }
+    if (part.role === "morph") {
+      node.setAttribute("data-element", "1");
+      node.setAttribute("data-morph-base", part.identity);
     }
   }
 }

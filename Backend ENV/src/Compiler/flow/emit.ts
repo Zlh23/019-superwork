@@ -2,7 +2,7 @@ import type { ExecutionTreeNode, FlowIR, ViewState } from "./types";
 
 // flow.cjs 为纯 JS（UMD），客户端与 Node 均可加载
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Flow = require("../../flow.cjs") as {
+const Flow = require("../flow.cjs") as {
   emitGraph: (
     ir: FlowIR,
     openStages: Set<string> | string[] | null,
@@ -11,7 +11,6 @@ const Flow = require("../../flow.cjs") as {
     expandedInterface?: ViewState["expandedInterface"],
   ) => {
     hasFlow?: boolean;
-    graph: string;
     warnings: string[];
     stages?: string[];
     tabGroups?: FlowIR["tabGroups"];
@@ -20,7 +19,7 @@ const Flow = require("../../flow.cjs") as {
     callOwners?: Record<string, string | string[]>;
     humanLabels?: Array<string | { domain: string; label: string }>;
     selfEvents?: string[];
-    projectedStageOutputs?: Array<{ stage: string; domain: string; interface: string; sourceDomain?: string; sourceEvent?: string }>;
+    projectedStageOutputs?: Array<{ stage: string; pathId?: string; domain: string; interface: string; sourceDomain?: string; sourceEvent?: string }>;
     awaitSpans?: Array<{
       id: string;
       waitDomain: string;
@@ -43,7 +42,7 @@ const Flow = require("../../flow.cjs") as {
 
 export type EmitResult = ReturnType<typeof Flow.emitGraph>;
 
-/** 投影序列图文本；折叠/stage/tab 在此生效 */
+/** 投影执行序列；折叠/stage/tab 在此生效 */
 export function emitFromView(ir: FlowIR, view: ViewState): EmitResult {
   return Flow.emitGraph(
     ir,

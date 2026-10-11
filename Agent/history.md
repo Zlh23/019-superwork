@@ -8,7 +8,7 @@
 
 ### AI 判断与决定
 
-1. 按契约「每份对应真实设计单位」收成：workbench（壳+分栏）、project-selection（项目+ViewState）、docs-surface（左栏读面，认领 renderDocs）。
+1. 按契约「每份对应真实设计单位」收成：workbench（壳+分栏）、project-selection（项目+ViewState）、docs-surface（左栏阅读界面，认领 renderDocs）。
 2. 保留 Layout.md + types.md；删除其余碎文件并改交叉引用。
 
 ### 文件变更
@@ -124,7 +124,7 @@
 
 1. 去掉「内部设计 | 对外接口」双 type 与左列表布局。
 2. 内容框 = 设计 DocTabs + 正文；底部实现按钮；点击 stretch 展开 Interface/验证，再点收起。
-3. 文档改为 Domain 读面「设计包含接口」；Compiler 仍保留一份 Interface 一份设计归属。
+3. 文档改为 Domain 阅读界面「设计包含接口」；Compiler 仍保留一份 Interface 一份设计归属。
 
 ### 文件变更
 
@@ -161,7 +161,7 @@
 
 ### 用户输入
 
-- Domain 读面内部也不用开关栏，改中间分隔线；对外接口与内部设计合并同一框，变成两个 type。
+- Domain 阅读界面内部也不用开关栏，改中间分隔线；对外接口与内部设计合并同一框，变成两个 type。
 
 ### AI 判断与决定
 

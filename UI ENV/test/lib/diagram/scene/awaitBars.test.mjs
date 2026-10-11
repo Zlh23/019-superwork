@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { buildAwaitActivations } = await import(
-  pathToFileURL(path.join(__dirname, "../../../../src/Diagram/scene/awaitBars.ts")).href
+  pathToFileURL(path.join(__dirname, "../../../../src/Diagram/geometry/awaitBars.ts")).href
 );
 
 test("awaitBars：activation 贴 start/end 的 y", () => {

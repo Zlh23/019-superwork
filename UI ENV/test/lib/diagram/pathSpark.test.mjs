@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTourSteps, pathIdsForEventChip } from '../../../src/Diagram/pathSpark.ts';
+import { buildTourSteps } from '../../../src/Diagram/pathSpark.ts';
 globalThis.CSS ||= { escape: s => s };
 const attrs = data => ({getAttribute:n=>data[n]??null,hasAttribute:n=>data[n]!=null});
 function fixture(tree, reversed=false) {
   const messages=[['m0',100,300,200],['m1',300,100,80]].map(([id,x1,x2,y])=>{
     const line=attrs({x1:String(x1),x2:String(x2),y1:String(y),stroke:'#fff','marker-end':'url(#arrow)'});
-    return {...attrs({'data-id':id,'data-path-id':'p','data-from':x1===100?'A':'B','data-to':x2===100?'A':'B','data-message-kind':'call'}),querySelector:q=>q==='line'?line:null,querySelectorAll:()=>[line]};
+    return {...attrs({'data-kind':'message','data-id':id,'data-path-id':'p','data-from':x1===100?'A':'B','data-to':x2===100?'A':'B','data-message-kind':'call','data-self-loop':'false'}),querySelector:q=>q==='line'?line:null,querySelectorAll:()=>[line]};
   });
   const edges=[{...attrs({'data-stay-id':'s0','data-path-id':'p','data-kind':'timeline-lit','data-path-seq':'999',x:'98',width:'4',y:'20',height:'50',fill:'#fff'}),closest:()=>attrs({'data-actor':'A'})}];
   return { messages, svg:{getAttribute:n=>n==='data-execution-tree'&&tree?JSON.stringify(tree):null,
-    querySelectorAll:q=>q.includes('timeline-lit')?edges:q.includes('data-kind="message"')?(reversed?[...messages].reverse():messages):q==='[data-id]'?messages:[],
+    querySelectorAll:q=>q.includes('timeline-lit')?edges:q.includes('data-kind="message"')?(reversed?[...messages].reverse():messages):q==='[data-id]'?messages:q==='[data-kind], [data-id]'?[...messages,...edges]:[],
     querySelector:q=>attrs({x:q.includes('data-actor="A"')?'98':'298',width:'4'})}};
 }
 const tree=children=>({kind:'sequence',id:'execution',children:[{kind:'sequence',id:'path',pathId:'p',children}]});
@@ -46,7 +46,38 @@ test('stay 只在树指定位置播放，不使用 seq 或几何推断消息',()
   assert.equal(steps[1].el.getAttribute('data-stay-id'),'s0');
   assert.deepEqual(messageOrder(steps),['m1','m0']);
 });
-test('hover 仅按编译 Event 身份选择路径',()=>{
-  const chip=attrs({'data-stage':'Start','data-event-label':'ClickStart','data-anchor-domain':'Client','data-id':'Start|Client.ClickStart'});
-  assert.deepEqual(pathIdsForEventChip(chip,['Start\x1fStart|Client.ClickStart','Main\x1fMain|View.Frame']),['Start\x1fStart|Client.ClickStart']);
+test('decorative SVG paths do not turn a compiled call into a self-loop',()=>{
+  const {svg,messages}=fixture(tree([{kind:'message',id:'m0'}]));
+  const previous=messages[0].querySelector;
+  messages[0].querySelector=q=>q==='path'?{getBBox:()=>({x:0,y:0,width:20,height:20})}:previous(q);
+  assert.equal(buildTourSteps(svg,'p')[0].kind,'move');
+});
+test('compiled self-loop plays as pulse independently of drawn shape',()=>{
+  const {svg,messages}=fixture(tree([{kind:'message',id:'m0'}]));
+  const previous=messages[0].getAttribute;
+  messages[0].getAttribute=name=>name==='data-self-loop'?'true':previous(name);
+  messages[0].getBBox=()=>({x:100,y:200,width:20,height:20});
+  assert.equal(buildTourSteps(svg,'p')[0].kind,'pulse');
+});
+
+test('morph text cannot create a missing execution path',()=>{
+  const {svg,messages}=fixture(tree([{kind:'message',id:'m0'}]));
+  const previous=messages[0].getAttribute;
+  messages[0].getAttribute=name=>name==='data-path-id'?null:name==='data-morph-base'?'m\x1fp\x1f_':previous(name);
+  assert.deepEqual(buildTourSteps(svg,'p'),[]);
+});
+
+test('replaying the same scene reuses execution steps without DOM scans or reparsing',()=>{
+  const {svg}=fixture(tree([{kind:'message',id:'m0'},{kind:'stay',id:'s0'}]));
+  let scans=0;
+  let reads=0;
+  const query=svg.querySelectorAll;
+  const attribute=svg.getAttribute;
+  svg.querySelectorAll=q=>{scans++;return query(q);};
+  svg.getAttribute=n=>{if(n==='data-execution-tree')reads++;return attribute(n);};
+  const first=buildTourSteps(svg,'p');
+  const initialScans=scans;
+  assert.equal(buildTourSteps(svg,'p'),first);
+  assert.equal(scans,initialScans);
+  assert.equal(reads,1);
 });

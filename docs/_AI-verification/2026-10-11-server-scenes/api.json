@@ -1,0 +1,75 @@
+[
+  {
+    "request": {
+      "name": "010-my-ai-workspace",
+      "viewState": {
+        "openStages": [
+          "Plan"
+        ],
+        "activeTabs": null,
+        "collapsedEnvs": []
+      }
+    },
+    "status": 200,
+    "modelVersion": 3,
+    "sceneMessages": 4,
+    "stageBoxes": [],
+    "parentStage": null,
+    "error": null
+  },
+  {
+    "request": {
+      "name": "010-my-ai-workspace",
+      "viewKind": "stageMap",
+      "stages": [
+        "Idle",
+        "Plan",
+        "Build"
+      ],
+      "parentStage": "Update"
+    },
+    "status": 200,
+    "modelVersion": 3,
+    "sceneMessages": 0,
+    "stageBoxes": [
+      "Idle",
+      "Plan",
+      "Build"
+    ],
+    "parentStage": "Update",
+    "error": null
+  },
+  {
+    "request": {
+      "name": "010-my-ai-workspace",
+      "viewKind": "stageMap",
+      "stages": [
+        "Fake"
+      ]
+    },
+    "status": 422,
+    "modelVersion": null,
+    "sceneMessages": 0,
+    "stageBoxes": [],
+    "parentStage": null,
+    "error": "StageMap页面不属于当前项目"
+  },
+  {
+    "request": {
+      "name": "010-my-ai-workspace",
+      "viewKind": "stageMap",
+      "stages": [
+        "Idle",
+        "Plan",
+        "Build"
+      ],
+      "parentStage": "Start"
+    },
+    "status": 422,
+    "modelVersion": null,
+    "sceneMessages": 0,
+    "stageBoxes": [],
+    "parentStage": null,
+    "error": "父Stage与查看页面不匹配"
+  }
+]

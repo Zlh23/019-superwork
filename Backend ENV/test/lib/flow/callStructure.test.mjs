@@ -6,8 +6,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const Flow = require("../../../src/flow.cjs");
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/Compiler/loadProjectSource.cjs");
+const Flow = require("../../../src/Compiler/flow.cjs");
+const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 const loadProjectSource = (dir) => {
  const actual=loadRealProjectSource(dir);
  if(!actual.includes("```state-model"))return actual;
@@ -55,7 +55,7 @@ test("interfaceBodySteps：loadProject 含可读步骤与 App Message", () => {
 });
 
 test("docs 面板：loadWorkspaceDocs 挂载 callTree", () => {
-  const { loadWorkspaceDocs } = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
   const docs = loadWorkspaceDocs(docsDir);
   const backend = docs.environments.find((e) => e.name === "Backend ENV");
   assert.ok(backend);

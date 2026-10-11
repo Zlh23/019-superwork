@@ -11,11 +11,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // primitives.ts 经 strip-types 直接测纯函数
 const {
   splitHopLabel,
-  formatHopLine,
 } = await import("../../../../src/Diagram/scene/render/primitives.ts");
 
-const Flow = require("../../../../../Backend ENV/src/flow.cjs");
-const { loadProjectSource } = require("../../../../../Backend ENV/src/Compiler/loadProjectSource.cjs");
+const Flow = require("../../../../../Backend ENV/src/Compiler/flow.cjs");
+const { loadProjectSource } = require("../../../../../Backend ENV/src/ProjectDocuments/loadProjectSource.cjs");
 const T004_DOCS = path.resolve(HERE, "../../../../../../T004/docs");
 const t004Source = () => loadProjectSource(T004_DOCS);
 
@@ -26,17 +25,9 @@ test("splitHopLabel：载荷 / Port · event", () => {
   assert.equal(s?.event, "Http.In");
 });
 
-test("formatHopLine：单行 Port: payload", () => {
-  const line = formatHopLine({ payload: "«Snapshot»", port: "Http" });
-  assert.equal(line.portPart, "Http: ");
-  assert.equal(line.payloadPart, "«Snapshot»");
-  assert.equal(line.line, "Http: «Snapshot»");
-  assert.ok(!/\n/.test(line.line));
-});
-
 test("跨 Environment hop 不渲染边界圆圈", () => {
   const source = fs.readFileSync(
-    path.join(HERE, "../../../../src/Diagram/scene/render/layers/messages.ts"),
+    path.join(HERE, "../../../../src/Diagram/scene/render/layers/calls.ts"),
     "utf8",
   );
   assert.doesNotMatch(source, /appendChild\(port\(/);
@@ -65,10 +56,7 @@ test("折叠后跨 env hop 标签仍含载荷 Type（L3 图文）", () => {
   for (const l of withType) {
     const split = splitHopLabel(l.split("·")[0].trim());
     if (!split) continue;
-    const formatted = formatHopLine({
-      payload: split.payload,
-      port: split.port,
-    });
-    assert.match(formatted.line, /^Http: «/);
+    assert.equal(split.port, "Http");
+    assert.match(split.payload, /^«/);
   }
 });

@@ -3,14 +3,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import {
-  stripControlledFlowFence,
-  parseEnvMarkdownParts,
-  listLinkedEnvironments,
-  parsePhases,
-} from "../../../src/Compiler/docs/parseDocParts.ts";
-
 const require = createRequire(import.meta.url);
+const { stripControlledFlowFence, parseEnvMarkdownParts, listLinkedEnvironments, parsePhases } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
 const {
   loadWorkspaceDocs,
   loadDomainDocuments,
@@ -18,11 +12,11 @@ const {
   implementedInterfaces,
   implementationFiles,
   implementationSkills,
-} = require("../../../src/Compiler/docs/loadWorkspaceDocs.cjs");
+} = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
 const {
   extractDomainDocs,
   splitImplementationFile,
-} = require("../../../src/Compiler/docs/extractInterfaceBodies.cjs");
+} = require("../../../src/ProjectDocuments/extractInterfaceBodies.cjs");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const T004_DOCS = path.resolve(HERE, "../../../../../T004/docs");
@@ -57,20 +51,14 @@ test("loadDomainDocuments：Domain 内部文档进入前端模型，排除主文
     "_UI-ENV/_UI-ENV.md",
     "Diagram",
   );
-  assert.deepEqual(docs.map((doc) => doc.id).sort(), [
-    "animation.md",
-    "scene-layout.md",
-    "sequence-flow.md",
-    "stage-map.md",
-    "viewport.md",
-  ]);
+  assert.deepEqual(docs.map(doc => doc.id).sort(), ["flow-animation.md", "geometry-control-scene.md", "geometry-stage-map.md", "overlay-routing.md", "sequence-flow.md", "stage-map.md"]);
   assert.deepEqual(docs.flatMap((doc) => doc.implementedInterfaces).sort(), [
     "acceptFlowProjection()",
     "renderStageMap()",
     "renderSequence()",
   ].sort());
   const sequence = docs.find((doc) => doc.id === "sequence-flow.md");
-  assert.equal(sequence.title, "时序 Flow 主流程");
+  assert.equal(sequence.title, "Control Flow 绘制与交互");
   assert.match(sequence.markdown, /sequenceModel/);
   assert.equal(sequence.path, "_UI-ENV/Diagram/sequence-flow.md");
 });
@@ -369,7 +357,7 @@ test("T004 loadWorkspaceDocs：Project 测试一张表；ENV 含内嵌 Domain", 
 });
 
 
-test("私有阶段行为读面保留声明种类，认领不依赖公开 Interface", () => {
+test("私有阶段行为阅读界面保留声明种类，认领不依赖公开 Interface", () => {
   const parts = extractDomainDocs("```controlled-flow\ndeclare environment UI ENV\n  domain Layout\n    behavior updateWorkspace()\n      $ 响应项目选择 : useWorkspace.ts\n```");
   assert.equal(parts.domains[0].interfaces[0].declarationKind, "stage-behavior");
   assert.deepEqual(implementedInterfaces("实现 Stage Behavior：`updateWorkspace()`"), ["updateWorkspace()"]);

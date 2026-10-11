@@ -10,12 +10,12 @@ projects root
       → parse → resolve → compile
       → loadWorkspaceDocs
           → Domain Interface + InternalDesign
-  → ProjectSnapshot / App Bridge
-  → Layout state
-      ├─ 左栏文档读面 + 右上项目概览 + 右下图槽（Layout）
+  → Backend 独立 HTTP 服务
+  → ProjectSnapshot / App Bridge（HTTP / JSON）
+  → Context state
+      ├─ Layout 组合，Context 统一快照与 Focus，Documents 呈现文档
       ├─ Diagram（STAGES/CONTROL）：FlowIR → 自制图 / overlay
-      ├─ Floating：PresentView ↔ Human answer
-      └─ Annotation：AnnotationView → 语义目标 → 工具条 + 空间 overlay
+      └─ Review：通知/Pending + AnnotationView → 语义目标 → 工具条 + 空间 overlay
 
 Formal docs
   → Backend.loadProject()
@@ -26,39 +26,52 @@ Formal docs
 
 ## Backend ENV 实现映射
 
+### Environment 运行与依赖边界
+
+- 根目录的 `package.json` 只负责启动、构建、测试和类型检查编排，不声明产品依赖。
+- `Backend ENV/package.json` 与 `UI ENV/package.json` 各自维护依赖、锁文件和安装目录；不使用 npm workspaces 或根目录依赖提升。
+- Backend 运行独立 Node HTTP 服务；UI Next.js API Route 只代理同路径请求，不直接导入 Backend 源码。
+- UI 与 Backend 的唯一运行时边界是 App Bridge 的 HTTP/JSON 契约。Backend 不依赖 Next.js/React，UI 不依赖 Backend 内部模块。
+
 ### Catalog
 
-- `Backend ENV/src/projects.ts`：Catalog Domain 的集合出口。
+- `Backend ENV/src/Catalog/projects.ts`：Catalog Domain 的集合出口。
 - `Backend ENV/src/Catalog/catalogRoot.ts`：Catalog 共享的 `PROJECTS_ROOT`。
 - `Backend ENV/src/Catalog/projectDiscovery.ts`：`listProjects()`。
 - `Backend ENV/src/Catalog/projectPath.ts`：`safeProjectDir()`。
-- `UI ENV/src/app/page.tsx`：服务端首屏读取项目目录并传给 Workbench。
-- `UI ENV/src/app/api/projects/route.ts`：项目列表 JSON 薄入口；真实处理位于 Backend HTTP 边界。
+- `Backend ENV/src/Catalog/`：项目目录枚举和路径安全。
+- `UI ENV/app/page.tsx`：读取 UI 自身声明的启动目录状态并传给 Workbench，不直接访问 Backend 源码。
+- `UI ENV/app/api/**/route.ts`：同源 HTTP 代理，转发到 Backend 服务。
+
+### FileRules
+
+- `docs/_Backend-ENV/FileRules/`：文件规则唯一正式来源；无运行时 Interface。
+- Compiler 执行机械校验，规则定义与执行实现分别归属，不复制规则。
 
 ### Compiler
 
 - `Backend ENV/src/Compiler/compileProject.ts`：ProjectRequest 的唯一文档编译入口。
-- `Backend ENV/src/Compiler/projectRoute.ts`：ProjectRequest 的 HTTP 处理与 ProjectSnapshot 响应；`UI ENV/src/app/api/project/route.ts` 仅负责 Next 路由导出。
-- `Backend ENV/src/McpServer/mcpRoute.ts`：`validate_project` 的 MCP 边界与 ValidationResult 响应；`UI ENV/src/app/api/mcp/route.ts` 仅负责 Next 路由导出。
-- `Backend ENV/src/McpServer/projectUpdates.ts`、`Backend ENV/src/McpServer/projectUpdatesRoute.ts`：Validate 通过后的 UI 更新发布与 SSE 处理；`UI ENV/src/app/api/project/updates/route.ts` 是薄入口。
-- `Backend ENV/src/Compiler/loadProjectSource.cjs`：按 Project 声明组合 Bridge、Environment、Domain 源。
-- `Backend ENV/src/Compiler/docs/loadWorkspaceDocs.cjs`：Project/Environment/Domain/Type/测试面板模型。
-- `Backend ENV/src/Compiler/docs/validateWorkspaceDocs.cjs`：文档和计划语义联合检测。
+- `Backend ENV/src/Gateway/projectRoute.ts`：与框架无关的 ProjectRequest HTTP 处理与 ProjectSnapshot 响应，由独立 HTTP 服务挂载。
+- `Backend ENV/src/Gateway/mcpRoute.ts`：`validate_project` 的 MCP 边界与 ValidationResult 响应，由独立 HTTP 服务挂载。
+- `Backend ENV/src/Gateway/projectUpdates.ts`、`Backend ENV/src/Gateway/projectUpdatesRoute.ts`：Validate 通过后的 UI 更新发布与 SSE 处理。
+- `Backend ENV/src/ProjectDocuments/loadProjectSource.cjs`：按 Project 声明组合 Bridge、Environment、Domain 源。
+- `Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs`：Project/Environment/Domain/Type/测试面板模型。
+- `Backend ENV/src/FileRules/validateWorkspaceDocs.cjs`：文档和计划语义联合检测。
 - `Backend ENV/src/Compiler/flow/internal/{parse,resolve,validatePlan,callStructure}.cjs`：FlowIR 语义核。
 
-### PresentStore
+### PresentStore（兼容服务，当前 UI 弃用）
 
 - `Backend ENV/src/PresentStore/store.ts`：进程内会话、等待者、回答、超时和清理。
-- `Backend ENV/src/PresentStore/presentRoute.ts`：浏览器读写 PresentView；`UI ENV/src/app/api/present/route.ts` 是薄入口。
+- `Backend ENV/src/Gateway/presentRoute.ts`：保留兼容 PresentView API；当前 UI 不再调用，由独立 HTTP 服务挂载。
 
 ### AnnotationStore
 
-- `Backend ENV/src/AnnotationStore/store.ts`：按项目原子保存最新 AnnotationSet。
-- `Backend ENV/src/AnnotationStore/annotationRoute.ts`：浏览器读取/清空 AnnotationView；`UI ENV/src/app/api/annotations/route.ts` 是薄入口。
+- `Backend ENV/src/DesignReview/store.ts`：按项目原子保存最新 AnnotationSet。
+- `Backend ENV/src/DesignReview/annotationRoute.ts`：浏览器读取/清空 AnnotationView，由独立 HTTP 服务挂载。
 
 ### McpServer
 
-- `Backend ENV/src/McpServer/mcpRoute.ts`：本项目 MCP 的唯一 JSON-RPC 处理与工具面。
+- `Backend ENV/src/Gateway/mcpRoute.ts`：本项目 MCP 的唯一 JSON-RPC 处理与工具面。
 - 工具 `validate_project` 委托 Compiler；`present` 委托 PresentStore；`annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections` 委托 AnnotationStore。
 - Bridge `_Mcp-Bridge.md` 只声明跨 ENV Type；实现规矩见 `docs/_Backend-ENV/McpServer/`。
 
@@ -66,11 +79,19 @@ Formal docs
 
 ### Layout
 
-- `UI ENV/src/Layout/workspace/{model,useWorkspace,useWorkbenchLayout,useDocsPanelLayout,persistWorkspace}.ts`
-- `UI ENV/src/Layout/components/FlowWorkbench.tsx`：整页组合壳。
-- `ProjectDockBar` / `ProjectOverviewCard`：右上项目概览。
-- `EnvironmentPanel` / `DocTabs` / `OverviewSectionsView`：左栏文档读面。
-- `PseudoDiagramConnectors`：左栏伪代码 → 图上 expand 锚点虚线（引线属 Diagram overlay 语义，宿主在 Layout）。
+- `UI ENV/src/Layout/components/FlowWorkbench.tsx`：页面组合和分栏宿主。
+- `UI ENV/src/Layout/workspace/useWorkbenchLayout.ts` 与 `layoutSettings.ts`：chrome 几何、夹紧和持久化。
+
+### Context
+
+- `UI ENV/src/Context/{model,useContextController,persistContext,useContextLifecycle,useContextFocus,legacyNavigation}.ts`：项目快照、请求一致性、阅读状态、目录导航与唯一 Focus。
+- `UI ENV/src/Context/ProjectDockBar.tsx`：项目选择表面。
+
+### Documents
+
+- `UI ENV/src/Documents/components/`：项目概览、Environment / Domain / 内部设计、类型、源码与分布。
+- `PseudoDiagramConnectors`：文档伪代码到图形展开锚点的展示连线。
+- `useDocsPanelLayout.ts`：文档内部三条分栏，使用 Layout 的 chrome 存储。
 
 ### Diagram
 
@@ -93,13 +114,9 @@ sequenceModel + awaitSpans
 
 `message / interface / switch` 是唯一合法激活端点。L4 不得用坐标、距离或 Domain 名恢复缺失语义。
 
-### Floating
+### Review
 
-- `ItemBar.tsx`：屏幕正中问答浮层。
-- `UI ENV/src/Floating/present/polling.ts`：pending 800ms；idle/error 5s→10s→20s→30s；focus 立即检查。
-
-### Annotation
-
+- `ReviewWorkspace.tsx`：汇总通知与批注，Context 提交唯一导航状态。
 - `AnnotationWorkspace.tsx`：轮询集合、解析语义目标、驱动唯一 Workspace Focus、渲染工具条与 Overlay。
 - `annotationLayout.ts`：在统一障碍快照内放置全部卡片；手动相对偏移优先，自动卡片避让。
 - 箭头复用 Diagram `overlayRouter`；目标、卡片或宿主几何改变时重算，但不建立第二套滚动状态。
@@ -112,12 +129,12 @@ Agent annotate_workspace
   → AnnotationStore 原子替换项目当前集合
   → App AnnotationView 只读轮询
   → Annotation 顶部索引
-      ├─ 目标不可见：暗标签 → Layout.revealAnnotation → Workspace Focus / Stage
+      ├─ 目标不可见：暗标签 → Context.revealAnnotation → Workspace Focus / Stage
       └─ 目标可见：目标框 + 卡片 + 避障箭头
   → DOM/SVG 几何变化 → 重新布局与路由
 ```
 
-AnnotationSet、浏览器视图状态和瞬时几何是三个不同层级：Backend 不保存 UI 选中与拖动偏移，UI 不把当前坐标写回语义目标，Layout 仍是唯一页面导航所有者；产品没有批注隐藏操作。
+AnnotationSet、浏览器视图状态和瞬时几何是三个不同层级：Backend 不保存 UI 选中与拖动偏移，UI 不把当前坐标写回语义目标，Context 是唯一页面导航所有者；产品没有批注隐藏操作。
 
 ## Agent ENV 设计映射
 
@@ -131,7 +148,7 @@ AnnotationSet、浏览器视图状态和瞬时几何是三个不同层级：Back
 ## 层级不变量
 
 1. docs 是语义源；FlowIR 是编译结果；ViewState 不是第二份语义。
-2. Environment 主文件声明公开 Interface；Domain 主文件负责概览、公开接口的责任边界与总体契约；内部设计负责具体算法、伪代码与私有源码认领，两者不重复展开同一实现。
+2. 文件职责遵循 [FileRules 文档格式](./_Backend-ENV/FileRules/document-format.md)。
 3. parse 不画图；emit 不计算最终坐标；layout 不推断调用；组件不补契约。
 4. Interface 父子关系只来自 CallStructure；Environment/Domain/坐标不能决定嵌套。
 5. sequenceModel 是时序布局的唯一输入；Mermaid/graph 文本不参与产品主链。
@@ -140,15 +157,22 @@ AnnotationSet、浏览器视图状态和瞬时几何是三个不同层级：Back
 8. PresentStore 是进程内单用户状态；重启后不保证保留会话。
 9. `Plan()` 的每次调用都是独立 Invocation；失败通过返回 revise Plan 进入下一次迭代，不画成无身份的自循环。
 10. Agent 的意图理解与交付评价不进入 Compiler；Compiler 只处理机械可判定规则。
-11. 任何设计决定必须归入 Project、Architecture、Environment、Domain 契约、内部设计、Type 或 test；
-    Progress、聊天、代码注释和测试名称不能成为唯一记录。
-12. 每个 Environment 的内部实现按 Domain 一级目录组织；内部设计不得跨 Domain 认领源码。`src/` 根文件是公共装配面，由所属 Domain 主文件认领，不属于内部设计；UI `src/app/**` 仅是 Next.js 公共薄入口，由 Layout 主文件唯一认领。
+11. 正式设计归属遵循 [FileRules 文档格式](./_Backend-ENV/FileRules/document-format.md)。
+12. 源码布局与认领遵循 [FileRules 源码规则](./_Backend-ENV/FileRules/source-layout.md)。
 13. Agent 批注只保存语义身份，不保存绝对像素；Annotation UI 的目标可见性、坐标、选中和拖动偏移属于视图状态或几何投影，不能回写语义目标。
 
-Diagram 的几何、视口与动画分别见 [`scene-layout.md`](./_UI-ENV/Diagram/scene-layout.md)、[`viewport.md`](./_UI-ENV/Diagram/viewport.md) 与 [`animation.md`](./_UI-ENV/Diagram/animation.md)。
+Diagram 的 Control Flow 由[绘制与交互](./_UI-ENV/Diagram/sequence-flow.md)、[动画](./_UI-ENV/Diagram/flow-animation.md)及[视口与 Overlay](./_UI-ENV/Diagram/overlay-routing.md)三个内部设计共同承担；[StageMap](./_UI-ENV/Diagram/stage-map.md)独立。主图布局归 Backend Compiler.presentation；宿主屏幕映射与 Overlay 曲线避让归 UI，UI 不生成流程场景。
 
 ## 目标边界与当前实现差异
 
-Environment 边界与上述分层不变量是目标契约。当前兼容实现仍有跨层引用：Backend 的 `Compiler/flow/render.ts` 使用 UI Diagram scene 和 DOM/SVG，UI 的 FlowDiagram 与其他组件通过 Backend flow 入口引用投影及内部工具。该历史链尚未完成归属拆分，本轮保持行为，不把文档认领通过视为依赖隔离已经完成。后续拆分与验收见 [问题审计 STRUCT-06](./__Problem-Audit.md)。
+浏览器布局、绘制和投影请求已归UI Diagram；Backend的旧render.ts与present.ts已移除。UI只提交阅读选择并消费服务端FlowViewModel，没有引用Compiler内部步骤分组算法。仍需收口的是StageMap的旧顶层Call入口兼容、标签配对等拓扑适配，以及持久稳定元素身份；不能把当前目录与认领检查通过等同于所有流程语义已完成。后续工作见 [问题审计](./__Problem-Audit.md)。
 
 生命层的 Start 只建立空工作台和持续控制器；Update 是独立事件作用域，分别表达项目选择/重载、快照接纳、文档与图投影、问答和批注；关闭事件进入 End。End 清理浏览器资源并撤销迟到响应提交权，不删除持久化事实。
+
+## 当前工程检查配置
+
+
+
+根 `tsconfig.json` 维护共同严格选项与路径别名；根类型检查只纳入实际 `UI ENV/src`、`Backend ENV/src`、`UI ENV/next-env.d.ts` 与 `UI ENV/.next` 的生成类型。旧根 `.next` 产物不再进入检查，避免已废弃根工程生成的路由类型干扰实际 UI 工程。
+
+`UI ENV/tsconfig.json` 继承根配置的共同选项，只使用自己的源码与构建产物。整理后的配置必须同时通过 `npx tsc --noEmit` 与 `npx tsc -p 'UI ENV/tsconfig.json' --noEmit`；配置不承担业务行为变更。

@@ -4,8 +4,6 @@
 
 实现 Skill：`document-first-change`
 
-## 简要描述
-
 Build 读取已经通过 Validate 的 Plan 与正式文档，并以它们作为系统修改的唯一需求来源。
 
 ## 构建边界

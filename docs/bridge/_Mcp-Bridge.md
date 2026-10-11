@@ -3,7 +3,7 @@
 Agent ENV 与 Backend ENV 之间的通信边界。本文件只声明跨 Environment 的 Type 与方向，
 **不**描述本项目 MCP 服务如何实现、暴露哪些工具或 JSON-RPC 细节。
 
-本项目的 MCP 实现与规矩见 Backend Domain：[[../_Backend-ENV/McpServer/McpServer.md]]。
+本项目的 MCP 实现与规矩见 Backend Domain：[[../_Backend-ENV/Gateway/Gateway.md]]。
 
 | Type | 方向 | 含义 |
 | --- | --- | --- |

@@ -1,0 +1,4 @@
+<!-- pending -->
+# Sketch Domain
+
+职责和公开边界尚未确定。

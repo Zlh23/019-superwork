@@ -15,15 +15,11 @@ import {
   splitOverviewStages,
   splitStagesControl,
   writePersistedLayout,
-} from "./persistWorkspace";
+} from "../layoutSettings";
 
 export type LayoutDragEdge = "main" | "stages" | "control";
 
-/**
- * 左文档 | 右上项目概览 / 右中 STAGES / 右下 CONTROL。
- * stagesSplit=概览高度；controlSplit=STAGES 高度；CONTROL 占剩余。
- * 上横线只改概览|STAGES；下横线只改 STAGES|CONTROL（到限即停，不挤第三格）。
- */
+/** 左文档 | 右侧项目选择、STAGES、CONTROL；旧概览比例仅用于持久化兼容。 */
 export function useWorkbenchLayout() {
   const [mainSplit, setMainSplitState] = useState(0.5);
   const [stagesSplit, setStagesSplitState] = useState(0.22);
@@ -72,7 +68,7 @@ export function useWorkbenchLayout() {
   /** 下横线：冻结概览，只在 STAGES 与 CONTROL 之间分配。 */
   const dragStagesControl = useCallback((y: number) => {
     const { overview } = rightRatios.current;
-    const next = splitStagesControl(y, overview);
+    const next = splitStagesControl(overview + y * (1 - overview), overview);
     rightRatios.current = next;
     setStagesSplitState(next.overview);
     setControlSplitState(next.stages);

@@ -1,10 +1,13 @@
 # Domain Catalog
 
-实现文件：`Backend ENV/src/projects.ts`、`Backend ENV/src/Catalog/catalogRoot.ts`
 
 ## 简介
 
 Catalog 负责项目发现和路径安全。它只承认 projects 根目录下包含 `docs/__Project.md` 的目录。
+
+## 维护状态
+
+1. 不维护跨调用状态，也不缓存项目目录；每次调用重新枚举文件系统或校验路径。
 
 ## to do
 

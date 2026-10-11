@@ -1,0 +1,580 @@
+{
+  "sourceCount": 168,
+  "coveredCount": 168,
+  "errors": [],
+  "domains": [
+    {
+      "environment": "Backend ENV",
+      "domain": "FileRules",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "document-format.md",
+          "title": "文档格式与内容归属",
+          "sourceFiles": [],
+          "lineCount": 0
+        },
+        {
+          "id": "source-layout.md",
+          "title": "源码布局与唯一认领",
+          "sourceFiles": [],
+          "lineCount": 0
+        },
+        {
+          "id": "controlled-flow.md",
+          "title": "Controlled Flow 语言",
+          "sourceFiles": [],
+          "lineCount": 0
+        },
+        {
+          "id": "pending.md",
+          "title": "Pending 渐进设计",
+          "sourceFiles": [],
+          "lineCount": 0
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "Catalog",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "project-discovery.md",
+          "title": "项目发现",
+          "sourceFiles": [
+            "Backend ENV/src/Catalog/projectDiscovery.ts",
+            "Backend ENV/src/Catalog/projectsRoute.ts"
+          ],
+          "lineCount": 30
+        },
+        {
+          "id": "path-safety.md",
+          "title": "项目路径边界",
+          "sourceFiles": [
+            "Backend ENV/src/Catalog/projectPath.ts"
+          ],
+          "lineCount": 12
+        },
+        {
+          "id": "catalog-entry.md",
+          "title": "目录配置与公共出口",
+          "sourceFiles": [
+            "Backend ENV/src/Catalog/catalogRoot.ts",
+            "Backend ENV/src/projects.ts"
+          ],
+          "lineCount": 10
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "Compiler",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "compile-pipeline.md",
+          "title": "项目编译管线",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/flow/types.ts",
+            "Backend ENV/src/Compiler/flow/project.ts",
+            "Backend ENV/src/Compiler/compileProject.ts",
+            "Backend ENV/src/Compiler/flow/render.ts",
+            "Backend ENV/src/Compiler/flow/testModel.cjs",
+            "Backend ENV/src/Compiler/flow/flowLayers.ts",
+            "Backend ENV/src/Compiler/flow/emit.ts",
+            "Backend ENV/src/Compiler/flow/present.ts",
+            "Backend ENV/src/Compiler/projectRoute.ts",
+            "Backend ENV/src/Compiler/flow/index.ts",
+            "Backend ENV/src/Compiler/flow/parse.ts"
+          ],
+          "lineCount": 879
+        },
+        {
+          "id": "semantic-validation.md",
+          "title": "语义与文档校验",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/flow/internal/validatePlan.cjs",
+            "Backend ENV/src/Compiler/flow/internal/judge.cjs",
+            "Backend ENV/src/Compiler/flow/internal/validateControlSpine.cjs"
+          ],
+          "lineCount": 984
+        },
+        {
+          "id": "compiler-entry.md",
+          "title": "编译器兼容出口",
+          "sourceFiles": [
+            "Backend ENV/src/flow.cjs"
+          ],
+          "lineCount": 7
+        },
+        {
+          "id": "call-structure.md",
+          "title": "调用结构展开",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/flow/internal/callStructure.cjs"
+          ],
+          "lineCount": 442
+        },
+        {
+          "id": "flow-projection.md",
+          "title": "控制流执行投影",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs",
+            "Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs",
+            "Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitWalk.cjs",
+            "Backend ENV/src/Compiler/flow/internal/collapse.cjs",
+            "Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emit.cjs",
+            "Backend ENV/src/Compiler/flow/internal/stayTree.cjs",
+            "Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs",
+            "Backend ENV/src/Compiler/flow/internal/executionTree.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitWires.cjs",
+            "Backend ENV/src/Compiler/flow/internal/index.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs",
+            "Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs"
+          ],
+          "lineCount": 3758
+        },
+        {
+          "id": "syntax-resolution.md",
+          "title": "流程解析与引用解析",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/flow/internal/shared.cjs",
+            "Backend ENV/src/Compiler/flow/internal/parse.cjs",
+            "Backend ENV/src/Compiler/flow/internal/resolve.cjs"
+          ],
+          "lineCount": 2618
+        },
+        {
+          "id": "documentation-contract.md",
+          "title": "文档检查执行",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/docs/validateWorkspaceDocs.cjs",
+            "Backend ENV/src/Compiler/docs/sourceOwnership.cjs"
+          ],
+          "lineCount": 634
+        },
+        {
+          "id": "source-assembly.md",
+          "title": "文档源装配",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/loadProjectSource.cjs"
+          ],
+          "lineCount": 347
+        },
+        {
+          "id": "document-projection.md",
+          "title": "阅读文档投影",
+          "sourceFiles": [
+            "Backend ENV/src/Compiler/docs/loadWorkspaceDocs.cjs",
+            "Backend ENV/src/Compiler/docs/structureMeta.cjs",
+            "Backend ENV/src/Compiler/docs/parseDocParts.ts",
+            "Backend ENV/src/Compiler/docs/extractInterfaceBodies.cjs",
+            "Backend ENV/src/Compiler/docs/stepsToPseudo.cjs",
+            "Backend ENV/src/Compiler/docs/overviewSections.ts",
+            "Backend ENV/src/Compiler/docs/typeRefs.ts",
+            "Backend ENV/src/Compiler/docs/parseTypeDoc.ts",
+            "Backend ENV/src/Compiler/docs/parseEnvTypes.cjs",
+            "Backend ENV/src/Compiler/docs/domainRefs.ts"
+          ],
+          "lineCount": 2319
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "PresentStore",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "answer-lifecycle.md",
+          "title": "回答与会话推进",
+          "sourceFiles": [
+            "Backend ENV/src/PresentStore/store.ts"
+          ],
+          "lineCount": 314
+        },
+        {
+          "id": "session-view.md",
+          "title": "会话读取投影",
+          "sourceFiles": [
+            "Backend ENV/src/PresentStore/presentRoute.ts"
+          ],
+          "lineCount": 76
+        },
+        {
+          "id": "wait-and-replacement.md",
+          "title": "等待、替换与清理",
+          "sourceFiles": [],
+          "lineCount": 0
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "AnnotationStore",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "annotation-session.md",
+          "title": "批注集合存取",
+          "sourceFiles": [
+            "Backend ENV/src/AnnotationStore/store.ts",
+            "Backend ENV/src/AnnotationStore/targetValidation.ts",
+            "Backend ENV/src/AnnotationStore/annotationRoute.ts"
+          ],
+          "lineCount": 231
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "McpServer",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "annotation-tool.md",
+          "title": "annotate_workspace 工具",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpAnnotationTool.ts"
+          ],
+          "lineCount": 92
+        },
+        {
+          "id": "clear-annotation-tool.md",
+          "title": "clear_workspace_annotations 工具",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpClearAnnotationsTool.ts"
+          ],
+          "lineCount": 43
+        },
+        {
+          "id": "present-tool.md",
+          "title": "present 工具",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpPresentTool.ts"
+          ],
+          "lineCount": 68
+        },
+        {
+          "id": "read-annotation-selections.md",
+          "title": "read_workspace_annotation_selections 工具",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpAnnotationSelectionsTool.ts"
+          ],
+          "lineCount": 24
+        },
+        {
+          "id": "validate-tool.md",
+          "title": "validate_project 工具",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpValidateTool.ts",
+            "Backend ENV/src/McpServer/projectUpdatesRoute.ts",
+            "Backend ENV/src/McpServer/projectUpdates.ts"
+          ],
+          "lineCount": 89
+        },
+        {
+          "id": "json-rpc-surface.md",
+          "title": "JSON-RPC 传输面",
+          "sourceFiles": [
+            "Backend ENV/src/McpServer/mcpRoute.ts"
+          ],
+          "lineCount": 143
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Layout",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "workbench.md",
+          "title": "工作台组合与分栏",
+          "sourceFiles": [
+            "UI ENV/src/Layout/layout.css",
+            "UI ENV/src/Layout/layoutSettings.ts",
+            "UI ENV/src/Layout/components/FlowWorkbench.tsx",
+            "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts"
+          ],
+          "lineCount": 784
+        },
+        {
+          "id": "framework-entry.md",
+          "title": "Next 框架装配",
+          "sourceFiles": [
+            "UI ENV/src/app/globals.css",
+            "UI ENV/src/app/layout.tsx",
+            "UI ENV/src/app/page.tsx",
+            "UI ENV/src/app/api/mcp/route.ts",
+            "UI ENV/src/app/api/present/route.ts",
+            "UI ENV/src/app/api/annotations/route.ts",
+            "UI ENV/src/app/api/project/updates/route.ts",
+            "UI ENV/src/app/api/project/route.ts",
+            "UI ENV/src/app/api/projects/route.ts"
+          ],
+          "lineCount": 147
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Context",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "project-context.md",
+          "title": "项目上下文与统一 Focus",
+          "sourceFiles": [
+            "UI ENV/src/Context/useContextController.ts",
+            "UI ENV/src/Context/persistContext.ts",
+            "UI ENV/src/Context/model.ts",
+            "UI ENV/src/Context/useContextFocus.ts",
+            "UI ENV/src/Context/useContextLifecycle.ts",
+            "UI ENV/src/Context/documentNavigation.ts",
+            "UI ENV/src/Context/legacyNavigation.ts"
+          ],
+          "lineCount": 935
+        },
+        {
+          "id": "project-selection.md",
+          "title": "项目选择与视图",
+          "sourceFiles": [
+            "UI ENV/src/Context/context.css",
+            "UI ENV/src/Context/ProjectDockBar.tsx"
+          ],
+          "lineCount": 82
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Documents",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "docs-surface.md",
+          "title": "文档阅读界面",
+          "sourceFiles": [
+            "UI ENV/src/Documents/documents.css",
+            "UI ENV/src/Documents/components/EnvironmentPanel.tsx",
+            "UI ENV/src/Documents/components/TypeHover.tsx",
+            "UI ENV/src/Documents/components/PhaseTestsTable.tsx",
+            "UI ENV/src/Documents/components/MarkdownView.tsx",
+            "UI ENV/src/Documents/components/DocTabs.tsx",
+            "UI ENV/src/Documents/components/TypeRichText.tsx",
+            "UI ENV/src/Documents/components/OverviewSectionsView.tsx",
+            "UI ENV/src/Documents/useDocsPanelLayout.ts",
+            "UI ENV/src/Documents/components/ProjectOverviewCard.tsx"
+          ],
+          "lineCount": 4144
+        },
+        {
+          "id": "design-distribution.md",
+          "title": "分布",
+          "sourceFiles": [
+            "UI ENV/src/Documents/components/DomainDesignDistribution.tsx"
+          ],
+          "lineCount": 91
+        },
+        {
+          "id": "source-tree.md",
+          "title": "源码树",
+          "sourceFiles": [
+            "UI ENV/src/Documents/components/SourceTree.tsx"
+          ],
+          "lineCount": 58
+        },
+        {
+          "id": "interface-pseudocode.md",
+          "title": "Interface 伪代码阅读界面",
+          "sourceFiles": [
+            "UI ENV/src/Documents/components/PseudoDiagramConnectors.tsx",
+            "UI ENV/src/Documents/components/InterfaceExplanation.tsx"
+          ],
+          "lineCount": 333
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Diagram",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "sequence-flow.md",
+          "title": "时序 Flow 主流程",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/FlowDiagram.tsx",
+            "UI ENV/src/Diagram/ControlFlowPanel.tsx",
+            "UI ENV/src/Diagram/scene/index.ts",
+            "UI ENV/src/Diagram/acceptFlowProjection.ts"
+          ],
+          "lineCount": 358
+        },
+        {
+          "id": "stage-map.md",
+          "title": "StageMap 文件设计",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/stageMapModel.ts",
+            "UI ENV/src/Diagram/StageMap.tsx",
+            "UI ENV/src/Diagram/panels.css",
+            "UI ENV/src/Diagram/StageMapPanel.tsx"
+          ],
+          "lineCount": 1470
+        },
+        {
+          "id": "public-entry.md",
+          "title": "图形公共出口",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/index.ts"
+          ],
+          "lineCount": 22
+        },
+        {
+          "id": "scene-layout.md",
+          "title": "Control Flow 空间布局",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/scene/layout/fromGraph.ts",
+            "UI ENV/src/Diagram/scene/layout/stageRail.ts",
+            "UI ENV/src/Diagram/scene/layout/expandInterfaceInScene.ts",
+            "UI ENV/src/Diagram/scene/layout/tightenActors.ts",
+            "UI ENV/src/Diagram/scene/types.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/tabs.ts",
+            "UI ENV/src/Diagram/scene/layout/rhythm.ts",
+            "UI ENV/src/Diagram/scene/layout/frames/human.ts",
+            "UI ENV/src/Diagram/scene/layout/frames/async.ts",
+            "UI ENV/src/Diagram/scene/layout/parseSequenceGraph.ts",
+            "UI ENV/src/Diagram/scene/buildMeta.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/colors.ts",
+            "UI ENV/src/Diagram/scene/layout/reserveEnvLabelSpace.ts",
+            "UI ENV/src/Diagram/scene/visibleInterfaces.ts",
+            "UI ENV/src/Diagram/scene/layout/overlayGeometry.ts",
+            "UI ENV/src/Diagram/scene/awaitBars.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/notes.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/substages.ts",
+            "UI ENV/src/Diagram/scene/layout/reserveEventChipSpace.ts",
+            "UI ENV/src/Diagram/scene/layout/index.ts"
+          ],
+          "lineCount": 3282
+        },
+        {
+          "id": "scene-rendering.md",
+          "title": "Control Flow SVG 绘制",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/scene/render/stageRailOverlay.ts",
+            "UI ENV/src/Diagram/scene/render/primitives.ts",
+            "UI ENV/src/Diagram/scene/render/layers/messages.ts",
+            "UI ENV/src/Diagram/diagram.css",
+            "UI ENV/src/Diagram/scene/render/interfaceExpandOverlay.ts",
+            "UI ENV/src/Diagram/scene/materialize/index.ts",
+            "UI ENV/src/Diagram/scene/render/layers/environments.ts",
+            "UI ENV/src/Diagram/messageSemantics.ts",
+            "UI ENV/src/Diagram/scene/render/layers/stageRail.ts",
+            "UI ENV/src/Diagram/scene/render/layers/notes.ts",
+            "UI ENV/src/Diagram/scene/render/layers/lifelines.ts",
+            "UI ENV/src/Diagram/scene/render/element.ts",
+            "UI ENV/src/Diagram/envLabelStyle.ts",
+            "UI ENV/src/Diagram/scene/render/index.ts",
+            "UI ENV/src/Diagram/palette.ts",
+            "UI ENV/src/Diagram/scene/render/layers/decisions.ts",
+            "UI ENV/src/Diagram/scene/render/chrome.ts",
+            "UI ENV/src/Diagram/scene/render/layers/frames.ts",
+            "UI ENV/src/Diagram/scene/render/layers/actors.ts",
+            "UI ENV/src/Diagram/scene/render/layers/messageLabelPlace.ts",
+            "UI ENV/src/Diagram/scene/render/layers/activations.ts",
+            "UI ENV/src/Diagram/scene/render/handlers.ts",
+            "UI ENV/src/Diagram/scene/render/layers/tabWraps.ts",
+            "UI ENV/src/Diagram/scene/render/viewport.ts",
+            "UI ENV/src/Diagram/scene/envDisplay.ts"
+          ],
+          "lineCount": 4125
+        },
+        {
+          "id": "animation.md",
+          "title": "Flow 动画设计",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/morphSvg.ts",
+            "UI ENV/src/Diagram/pathSpark.ts",
+            "UI ENV/src/Diagram/scene/litTimeline.ts",
+            "UI ENV/src/Diagram/morphGeometry.ts",
+            "UI ENV/src/Diagram/litPathKey.ts"
+          ],
+          "lineCount": 1852
+        },
+        {
+          "id": "viewport.md",
+          "title": "Flow 阅读视口",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/fitSvg.ts"
+          ],
+          "lineCount": 91
+        },
+        {
+          "id": "overlay-routing.md",
+          "title": "Overlay 曲线避让",
+          "sourceFiles": [
+            "UI ENV/src/Diagram/overlayRouter.ts"
+          ],
+          "lineCount": 209
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Review",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "annotation-surface.md",
+          "title": "批注工具条与空间层",
+          "sourceFiles": [
+            "UI ENV/src/Review/components/AnnotationWorkspace.tsx",
+            "UI ENV/src/Review/annotationLayout.ts",
+            "UI ENV/src/Review/annotation.css"
+          ],
+          "lineCount": 631
+        },
+        {
+          "id": "notification-surface.md",
+          "title": "评审汇总与通知",
+          "sourceFiles": [
+            "UI ENV/src/Review/notifications.css",
+            "UI ENV/src/Review/components/ReviewNotifications.tsx",
+            "UI ENV/src/Review/ReviewWorkspace.tsx",
+            "UI ENV/src/Review/pendingNavigation.ts"
+          ],
+          "lineCount": 176
+        }
+      ]
+    },
+    {
+      "environment": "Agent ENV",
+      "domain": "Agent",
+      "mainClaims": [],
+      "designs": [
+        {
+          "id": "build-from-plan.md",
+          "title": "按规划构建",
+          "sourceFiles": [],
+          "lineCount": 0
+        },
+        {
+          "id": "plan-iteration.md",
+          "title": "单次规划迭代",
+          "sourceFiles": [],
+          "lineCount": 0
+        },
+        {
+          "id": "idle.md",
+          "title": "空闲子状态",
+          "sourceFiles": [],
+          "lineCount": 0
+        }
+      ]
+    }
+  ]
+}

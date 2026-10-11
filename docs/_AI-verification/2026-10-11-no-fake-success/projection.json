@@ -1,0 +1,272 @@
+{
+  "actors": [
+    {
+      "name": "Compiler",
+      "isHuman": false,
+      "envName": "Backend ENV"
+    },
+    {
+      "name": "McpServer",
+      "isHuman": false,
+      "envName": "Backend ENV"
+    },
+    {
+      "name": "Agent",
+      "isHuman": false,
+      "envName": "Agent ENV"
+    }
+  ],
+  "rows": [
+    {
+      "kind": "stage",
+      "label": "Plan",
+      "executionScope": {
+        "stage": "_",
+        "eventKey": "_",
+        "callSiteId": null,
+        "callSites": [],
+        "branches": []
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Agent"
+        ],
+        "text": "interface Plan",
+        "id": "note-0",
+        "role": "interface",
+        "displayText": "interface Plan",
+        "interfaceLabel": "Plan",
+        "interfaceTarget": {
+          "envName": "Agent ENV",
+          "domain": "Agent",
+          "interface": "Plan"
+        }
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "execution-step",
+      "step": {
+        "id": "execution-step:0",
+        "text": "读取用户要求、当前项目文档和上一次 Plan 的 diagnostics"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "execution-step",
+      "step": {
+        "id": "execution-step:1",
+        "text": "修改项目目录中的正式文档文件"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "message",
+      "message": {
+        "from": "Agent",
+        "to": "McpServer",
+        "label": "«ValidationRequest» / Mcp",
+        "dashed": false,
+        "id": "msg-0",
+        "selfLoop": false,
+        "kind": "hop",
+        "callSiteId": "op-226",
+        "role": "call",
+        "targetInterfaceNoteId": "note-1"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "McpServer"
+        ],
+        "text": "interface serveValidate",
+        "id": "note-1",
+        "role": "interface",
+        "displayText": "interface serveValidate",
+        "interfaceLabel": "serveValidate",
+        "interfaceTarget": {
+          "envName": "Backend ENV",
+          "domain": "McpServer",
+          "interface": "serveValidate"
+        }
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "message",
+      "message": {
+        "from": "McpServer",
+        "to": "Compiler",
+        "label": "·",
+        "dashed": false,
+        "id": "msg-1",
+        "selfLoop": false,
+        "kind": "call",
+        "callSiteId": "op-226",
+        "role": "call",
+        "targetInterfaceNoteId": "note-2"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "note",
+      "note": {
+        "actors": [
+          "Compiler"
+        ],
+        "text": "interface validatePlan",
+        "id": "note-2",
+        "role": "interface",
+        "displayText": "interface validatePlan",
+        "interfaceLabel": "validatePlan",
+        "interfaceTarget": {
+          "envName": "Backend ENV",
+          "domain": "Compiler",
+          "interface": "validatePlan"
+        }
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      },
+      "kind": "switch",
+      "decision": {
+        "actor": "Compiler",
+        "expression": "ok",
+        "cases": [
+          {
+            "label": "有错误",
+            "target": "Plan",
+            "immediate": true
+          },
+          {
+            "label": "通过",
+            "target": "Build",
+            "immediate": false
+          }
+        ],
+        "id": "switch-0"
+      }
+    },
+    {
+      "kind": "message",
+      "message": {
+        "from": "Compiler",
+        "to": "McpServer",
+        "label": "«ValidationResult»",
+        "dashed": true,
+        "id": "msg-2",
+        "selfLoop": false,
+        "kind": "return",
+        "callSiteId": "op-226",
+        "role": "payload"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    },
+    {
+      "kind": "message",
+      "message": {
+        "from": "McpServer",
+        "to": "Agent",
+        "label": "«ValidationResult» / Mcp",
+        "dashed": true,
+        "id": "msg-3",
+        "selfLoop": false,
+        "kind": "hop",
+        "callSiteId": "op-226",
+        "role": "call"
+      },
+      "executionScope": {
+        "stage": "Plan",
+        "eventKey": "_",
+        "callSiteId": "call-223",
+        "callSites": [
+          "call-223"
+        ],
+        "branches": []
+      }
+    }
+  ],
+  "environmentOrder": [
+    "Backend ENV",
+    "Agent ENV"
+  ]
+}

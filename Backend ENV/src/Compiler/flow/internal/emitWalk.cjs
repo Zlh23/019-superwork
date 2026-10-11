@@ -138,6 +138,7 @@ function stampAlts(nodes, stageLabel, fromIface, state) {
         tabs,
         domains: [...domains],
         stage: stageLabel || "",
+        displayFrame: true,
         mode: "alt",
       });
     } else if (node.kind === "par") {

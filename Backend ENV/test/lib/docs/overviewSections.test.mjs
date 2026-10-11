@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseOverviewSections } from "../../../src/Compiler/docs/overviewSections.ts";
+import { parseOverviewSections } from "../../../src/ProjectDocuments/overviewSections.ts";
 
 describe("parseOverviewSections", () => {
   it("parses 简介 / to do / 历史 / 测试", () => {

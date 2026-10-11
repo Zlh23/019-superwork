@@ -4,8 +4,6 @@
 
 实现文件：`Backend ENV/src/Catalog/projectPath.ts`
 
-## 简要描述
-
 项目名称必须先经过安全边界才能转换成本地目录；调用者不能直接拼接文件路径。路径边界读取 Domain 统一提供的 projects 根目录，不自行定义第二份 root。HTTP 与 MCP 入口只是调用者，不属于本设计的实现文件。
 
 ## 约束

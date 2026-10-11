@@ -11,9 +11,9 @@
   Finished TypeScript in 2.0s ...
   Collecting page data using 11 workers ...
   Generating static pages using 11 workers (0/5) ...
-  Generating static pages using 11 workers (1/5) 
-  Generating static pages using 11 workers (2/5) 
-  Generating static pages using 11 workers (3/5) 
+  Generating static pages using 11 workers (1/5)
+  Generating static pages using 11 workers (2/5)
+  Generating static pages using 11 workers (3/5)
 ✓ Generating static pages using 11 workers (5/5) in 417ms
 Turbopack build encountered 7 warnings:
 ./Backend ENV/src/Compiler/docs/loadWorkspaceDocs.cjs:514:10
@@ -220,4 +220,3 @@ Route (app)
 
 ○  (Static)   prerendered as static content
 ƒ  (Dynamic)  server-rendered on demand
-

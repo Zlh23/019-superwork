@@ -1,7 +1,6 @@
 # App Bridge
 
-Backend 与浏览器 UI 的应用边界。实现可以是 Server Component props 或 `/api/*` JSON，
-但文档统一以 Type 描述，不把传输方式伪装成业务 Domain。
+Backend 与 UI 的独立进程边界。产品请求使用 HTTP/JSON 与 SSE；浏览器通过 UI 的同源 `/api/*` 代理访问 Backend。UI 不导入 Backend 源码，双方不共享 npm 安装目录或第三方依赖。
 
 | Type | 方向 | 含义 |
 | --- | --- | --- |
@@ -18,6 +17,8 @@ Backend 与浏览器 UI 的应用边界。实现可以是 Server Component props
 | AnnotationSelection | UI → Backend | project、setId、annotationId、solutionId；同一 solutionId 再次提交表示取消当前选择 |
 
 AnnotationPoll 是只读投影；AnnotationSelection 写回 Debug 方案选择。标签导航、拖动偏移与瞬时布局不回写 Backend，产品没有右键隐藏。新评审只能由 MCP Bridge 原子提交新的 AnnotationSet。
+
+UI 自己维护 wire DTO 与文档展示辅助代码，位于 `UI ENV/src/shared/bridge/`；这些文件表达 UI 对本 Bridge 响应的消费契约，不作为 Backend 源码导入。接口字段变更必须同步更新本契约、UI DTO 与跨进程回归测试。
 
 ```controlled-flow
 declare bridge App

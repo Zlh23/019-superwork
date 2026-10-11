@@ -1,0 +1,468 @@
+{
+  "sourceCount": 162,
+  "coveredCount": 162,
+  "errors": [],
+  "domains": [
+    {
+      "environment": "Backend ENV",
+      "domain": "FileRules",
+      "designs": [
+        {
+          "id": "document-format.md",
+          "files": []
+        },
+        {
+          "id": "source-layout.md",
+          "files": []
+        },
+        {
+          "id": "controlled-flow.md",
+          "files": []
+        },
+        {
+          "id": "pending.md",
+          "files": []
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "Catalog",
+      "designs": [
+        {
+          "id": "project-discovery.md",
+          "files": [
+            "Backend ENV/src/Catalog/projectDiscovery.ts",
+            "Backend ENV/src/Catalog/projectsRoute.ts"
+          ]
+        },
+        {
+          "id": "path-safety.md",
+          "files": [
+            "Backend ENV/src/Catalog/projectPath.ts"
+          ]
+        },
+        {
+          "id": "catalog-entry.md",
+          "files": [
+            "Backend ENV/src/Catalog/catalogRoot.ts",
+            "Backend ENV/src/Catalog/projects.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "Compiler",
+      "designs": [
+        {
+          "id": "compile-pipeline.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow/types.ts",
+            "Backend ENV/src/Compiler/flow/project.ts",
+            "Backend ENV/src/Compiler/compileProject.ts",
+            "Backend ENV/src/Compiler/flow/render.ts",
+            "Backend ENV/src/Compiler/flow/testModel.cjs",
+            "Backend ENV/src/Compiler/flow/flowLayers.ts",
+            "Backend ENV/src/Compiler/flow/emit.ts",
+            "Backend ENV/src/Compiler/flow/present.ts",
+            "Backend ENV/src/Compiler/projectRoute.ts",
+            "Backend ENV/src/Compiler/flow/index.ts",
+            "Backend ENV/src/Compiler/flow/parse.ts"
+          ]
+        },
+        {
+          "id": "semantic-validation.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow/internal/validatePlan.cjs",
+            "Backend ENV/src/Compiler/flow/internal/judge.cjs",
+            "Backend ENV/src/Compiler/flow/internal/validateControlSpine.cjs"
+          ]
+        },
+        {
+          "id": "compiler-entry.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow.cjs"
+          ]
+        },
+        {
+          "id": "call-structure.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow/internal/callStructure.cjs"
+          ]
+        },
+        {
+          "id": "flow-projection.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs",
+            "Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs",
+            "Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitWalk.cjs",
+            "Backend ENV/src/Compiler/flow/internal/collapse.cjs",
+            "Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emit.cjs",
+            "Backend ENV/src/Compiler/flow/internal/stayTree.cjs",
+            "Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs",
+            "Backend ENV/src/Compiler/flow/internal/executionTree.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitWires.cjs",
+            "Backend ENV/src/Compiler/flow/internal/index.cjs",
+            "Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs",
+            "Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs"
+          ]
+        },
+        {
+          "id": "syntax-resolution.md",
+          "files": [
+            "Backend ENV/src/Compiler/flow/internal/shared.cjs",
+            "Backend ENV/src/Compiler/flow/internal/parse.cjs",
+            "Backend ENV/src/Compiler/flow/internal/resolve.cjs"
+          ]
+        },
+        {
+          "id": "documentation-contract.md",
+          "files": [
+            "Backend ENV/src/Compiler/docs/validateWorkspaceDocs.cjs",
+            "Backend ENV/src/Compiler/docs/sourceOwnership.cjs"
+          ]
+        },
+        {
+          "id": "source-assembly.md",
+          "files": [
+            "Backend ENV/src/Compiler/loadProjectSource.cjs"
+          ]
+        },
+        {
+          "id": "document-projection.md",
+          "files": [
+            "Backend ENV/src/Compiler/docs/loadWorkspaceDocs.cjs",
+            "Backend ENV/src/Compiler/docs/structureMeta.cjs",
+            "Backend ENV/src/Compiler/docs/parseDocParts.ts",
+            "Backend ENV/src/Compiler/docs/extractInterfaceBodies.cjs",
+            "Backend ENV/src/Compiler/docs/stepsToPseudo.cjs",
+            "Backend ENV/src/Compiler/docs/overviewSections.ts",
+            "Backend ENV/src/Compiler/docs/typeRefs.ts",
+            "Backend ENV/src/Compiler/docs/parseTypeDoc.ts",
+            "Backend ENV/src/Compiler/docs/parseEnvTypes.cjs",
+            "Backend ENV/src/Compiler/docs/domainRefs.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "PresentStore",
+      "designs": [
+        {
+          "id": "answer-lifecycle.md",
+          "files": [
+            "Backend ENV/src/PresentStore/store.ts"
+          ]
+        },
+        {
+          "id": "session-view.md",
+          "files": [
+            "Backend ENV/src/PresentStore/presentRoute.ts"
+          ]
+        },
+        {
+          "id": "wait-and-replacement.md",
+          "files": []
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "AnnotationStore",
+      "designs": [
+        {
+          "id": "annotation-session.md",
+          "files": [
+            "Backend ENV/src/AnnotationStore/store.ts",
+            "Backend ENV/src/AnnotationStore/targetValidation.ts",
+            "Backend ENV/src/AnnotationStore/annotationRoute.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "Backend ENV",
+      "domain": "McpServer",
+      "designs": [
+        {
+          "id": "annotation-tool.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpAnnotationTool.ts"
+          ]
+        },
+        {
+          "id": "clear-annotation-tool.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpClearAnnotationsTool.ts"
+          ]
+        },
+        {
+          "id": "present-tool.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpPresentTool.ts"
+          ]
+        },
+        {
+          "id": "read-annotation-selections.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpAnnotationSelectionsTool.ts"
+          ]
+        },
+        {
+          "id": "validate-tool.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpValidateTool.ts",
+            "Backend ENV/src/McpServer/projectUpdatesRoute.ts",
+            "Backend ENV/src/McpServer/projectUpdates.ts"
+          ]
+        },
+        {
+          "id": "json-rpc-surface.md",
+          "files": [
+            "Backend ENV/src/McpServer/mcpRoute.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Layout",
+      "designs": [
+        {
+          "id": "workbench.md",
+          "files": [
+            "UI ENV/src/Layout/layout.css",
+            "UI ENV/src/Layout/layoutSettings.ts",
+            "UI ENV/src/Layout/components/FlowWorkbench.tsx",
+            "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts"
+          ]
+        },
+        {
+          "id": "framework-entry.md",
+          "files": [
+            "UI ENV/src/Layout/framework/globals.css",
+            "UI ENV/src/Layout/framework/layout.tsx",
+            "UI ENV/src/Layout/framework/page.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Context",
+      "designs": [
+        {
+          "id": "project-context.md",
+          "files": [
+            "UI ENV/src/Context/useContextController.ts",
+            "UI ENV/src/Context/persistContext.ts",
+            "UI ENV/src/Context/model.ts",
+            "UI ENV/src/Context/useContextFocus.ts",
+            "UI ENV/src/Context/useContextLifecycle.ts",
+            "UI ENV/src/Context/documentNavigation.ts",
+            "UI ENV/src/Context/legacyNavigation.ts"
+          ]
+        },
+        {
+          "id": "project-selection.md",
+          "files": [
+            "UI ENV/src/Context/context.css",
+            "UI ENV/src/Context/ProjectDockBar.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Documents",
+      "designs": [
+        {
+          "id": "docs-surface.md",
+          "files": [
+            "UI ENV/src/Documents/documents.css",
+            "UI ENV/src/Documents/components/EnvironmentPanel.tsx",
+            "UI ENV/src/Documents/components/TypeHover.tsx",
+            "UI ENV/src/Documents/components/PhaseTestsTable.tsx",
+            "UI ENV/src/Documents/components/MarkdownView.tsx",
+            "UI ENV/src/Documents/components/DocTabs.tsx",
+            "UI ENV/src/Documents/components/TypeRichText.tsx",
+            "UI ENV/src/Documents/components/OverviewSectionsView.tsx",
+            "UI ENV/src/Documents/useDocsPanelLayout.ts",
+            "UI ENV/src/Documents/components/ProjectOverviewCard.tsx"
+          ]
+        },
+        {
+          "id": "design-distribution.md",
+          "files": [
+            "UI ENV/src/Documents/components/DomainDesignDistribution.tsx"
+          ]
+        },
+        {
+          "id": "source-tree.md",
+          "files": [
+            "UI ENV/src/Documents/components/SourceTree.tsx"
+          ]
+        },
+        {
+          "id": "interface-pseudocode.md",
+          "files": [
+            "UI ENV/src/Documents/components/PseudoDiagramConnectors.tsx",
+            "UI ENV/src/Documents/components/InterfaceExplanation.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Diagram",
+      "designs": [
+        {
+          "id": "sequence-flow.md",
+          "files": [
+            "UI ENV/src/Diagram/FlowDiagram.tsx",
+            "UI ENV/src/Diagram/ControlFlowPanel.tsx",
+            "UI ENV/src/Diagram/scene/index.ts",
+            "UI ENV/src/Diagram/acceptFlowProjection.ts"
+          ]
+        },
+        {
+          "id": "stage-map.md",
+          "files": [
+            "UI ENV/src/Diagram/stageMapModel.ts",
+            "UI ENV/src/Diagram/StageMap.tsx",
+            "UI ENV/src/Diagram/panels.css",
+            "UI ENV/src/Diagram/StageMapPanel.tsx"
+          ]
+        },
+        {
+          "id": "public-entry.md",
+          "files": [
+            "UI ENV/src/Diagram/index.ts"
+          ]
+        },
+        {
+          "id": "scene-layout.md",
+          "files": [
+            "UI ENV/src/Diagram/scene/layout/fromGraph.ts",
+            "UI ENV/src/Diagram/scene/layout/stageRail.ts",
+            "UI ENV/src/Diagram/scene/layout/expandInterfaceInScene.ts",
+            "UI ENV/src/Diagram/scene/layout/tightenActors.ts",
+            "UI ENV/src/Diagram/scene/types.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/tabs.ts",
+            "UI ENV/src/Diagram/scene/layout/rhythm.ts",
+            "UI ENV/src/Diagram/scene/layout/frames/human.ts",
+            "UI ENV/src/Diagram/scene/layout/frames/async.ts",
+            "UI ENV/src/Diagram/scene/layout/parseSequenceGraph.ts",
+            "UI ENV/src/Diagram/scene/buildMeta.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/colors.ts",
+            "UI ENV/src/Diagram/scene/layout/reserveEnvLabelSpace.ts",
+            "UI ENV/src/Diagram/scene/visibleInterfaces.ts",
+            "UI ENV/src/Diagram/scene/layout/overlayGeometry.ts",
+            "UI ENV/src/Diagram/scene/awaitBars.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/notes.ts",
+            "UI ENV/src/Diagram/scene/layout/extract/substages.ts",
+            "UI ENV/src/Diagram/scene/layout/reserveEventChipSpace.ts",
+            "UI ENV/src/Diagram/scene/layout/index.ts"
+          ]
+        },
+        {
+          "id": "scene-rendering.md",
+          "files": [
+            "UI ENV/src/Diagram/scene/render/stageRailOverlay.ts",
+            "UI ENV/src/Diagram/scene/render/primitives.ts",
+            "UI ENV/src/Diagram/scene/render/layers/messages.ts",
+            "UI ENV/src/Diagram/diagram.css",
+            "UI ENV/src/Diagram/scene/render/interfaceExpandOverlay.ts",
+            "UI ENV/src/Diagram/scene/materialize/index.ts",
+            "UI ENV/src/Diagram/scene/render/layers/environments.ts",
+            "UI ENV/src/Diagram/messageSemantics.ts",
+            "UI ENV/src/Diagram/scene/render/layers/stageRail.ts",
+            "UI ENV/src/Diagram/scene/render/layers/notes.ts",
+            "UI ENV/src/Diagram/scene/render/layers/lifelines.ts",
+            "UI ENV/src/Diagram/scene/render/element.ts",
+            "UI ENV/src/Diagram/envLabelStyle.ts",
+            "UI ENV/src/Diagram/scene/render/index.ts",
+            "UI ENV/src/Diagram/palette.ts",
+            "UI ENV/src/Diagram/scene/render/layers/decisions.ts",
+            "UI ENV/src/Diagram/scene/render/chrome.ts",
+            "UI ENV/src/Diagram/scene/render/layers/frames.ts",
+            "UI ENV/src/Diagram/scene/render/layers/actors.ts",
+            "UI ENV/src/Diagram/scene/render/layers/messageLabelPlace.ts",
+            "UI ENV/src/Diagram/scene/render/layers/activations.ts",
+            "UI ENV/src/Diagram/scene/render/handlers.ts",
+            "UI ENV/src/Diagram/scene/render/layers/tabWraps.ts",
+            "UI ENV/src/Diagram/scene/render/viewport.ts",
+            "UI ENV/src/Diagram/scene/envDisplay.ts"
+          ]
+        },
+        {
+          "id": "animation.md",
+          "files": [
+            "UI ENV/src/Diagram/morphSvg.ts",
+            "UI ENV/src/Diagram/pathSpark.ts",
+            "UI ENV/src/Diagram/scene/litTimeline.ts",
+            "UI ENV/src/Diagram/morphGeometry.ts",
+            "UI ENV/src/Diagram/litPathKey.ts"
+          ]
+        },
+        {
+          "id": "viewport.md",
+          "files": [
+            "UI ENV/src/Diagram/fitSvg.ts"
+          ]
+        },
+        {
+          "id": "overlay-routing.md",
+          "files": [
+            "UI ENV/src/Diagram/overlayRouter.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "UI ENV",
+      "domain": "Review",
+      "designs": [
+        {
+          "id": "annotation-surface.md",
+          "files": [
+            "UI ENV/src/Review/components/AnnotationWorkspace.tsx",
+            "UI ENV/src/Review/annotationLayout.ts",
+            "UI ENV/src/Review/annotation.css"
+          ]
+        },
+        {
+          "id": "notification-surface.md",
+          "files": [
+            "UI ENV/src/Review/notifications.css",
+            "UI ENV/src/Review/components/ReviewNotifications.tsx",
+            "UI ENV/src/Review/ReviewWorkspace.tsx",
+            "UI ENV/src/Review/pendingNavigation.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "Agent ENV",
+      "domain": "Agent",
+      "designs": [
+        {
+          "id": "build-from-plan.md",
+          "files": []
+        },
+        {
+          "id": "plan-iteration.md",
+          "files": []
+        },
+        {
+          "id": "idle.md",
+          "files": []
+        }
+      ]
+    }
+  ]
+}

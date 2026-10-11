@@ -1,0 +1,86 @@
+{
+  "errors": [],
+  "sourceCount": 161,
+  "diagram": [
+    {
+      "id": "sequence-flow.md",
+      "files": [
+        "UI ENV/src/Diagram/morphSvg.ts",
+        "UI ENV/src/Diagram/scene/render/stageRailOverlay.ts",
+        "UI ENV/src/Diagram/scene/render/primitives.ts",
+        "UI ENV/src/Diagram/pathSpark.ts",
+        "UI ENV/src/Diagram/scene/layout/fromGraph.ts",
+        "UI ENV/src/Diagram/scene/layout/stageRailGeometry.ts",
+        "UI ENV/src/Diagram/scene/layout/expandInterfaceInScene.ts",
+        "UI ENV/src/Diagram/scene/render/layers/messages.ts",
+        "UI ENV/src/Diagram/scene/layout/tightenActors.ts",
+        "UI ENV/src/Diagram/diagram.css",
+        "UI ENV/src/Diagram/FlowDiagram.tsx",
+        "UI ENV/src/Diagram/scene/types.ts",
+        "UI ENV/src/Diagram/scene/litTimeline.ts",
+        "UI ENV/src/Diagram/scene/render/interfaceExpandOverlay.ts",
+        "UI ENV/src/Diagram/scene/layout/extract/tabs.ts",
+        "UI ENV/src/Diagram/scene/materialize/materializeScene.ts",
+        "UI ENV/src/Diagram/scene/render/layers/environments.ts",
+        "UI ENV/src/Diagram/scene/layout/rhythm.ts",
+        "UI ENV/src/Diagram/messageSemantics.ts",
+        "UI ENV/src/Diagram/scene/render/layers/stageRailShapes.ts",
+        "UI ENV/src/Diagram/scene/layout/frames/human.ts",
+        "UI ENV/src/Diagram/scene/render/layers/noteShapes.ts",
+        "UI ENV/src/Diagram/scene/layout/frames/async.ts",
+        "UI ENV/src/Diagram/scene/render/layers/lifelines.ts",
+        "UI ENV/src/Diagram/scene/buildMeta.ts",
+        "UI ENV/src/Diagram/scene/render/element.ts",
+        "UI ENV/src/Diagram/envLabelStyle.ts",
+        "UI ENV/src/Diagram/fitSvg.ts",
+        "UI ENV/src/Diagram/scene/render/renderScene.ts",
+        "UI ENV/src/Diagram/scene/layout/extract/colors.ts",
+        "UI ENV/src/Diagram/renderControlFlow.ts",
+        "UI ENV/src/Diagram/palette.ts",
+        "UI ENV/src/Diagram/scene/render/layers/decisions.ts",
+        "UI ENV/src/Diagram/scene/layout/reserveEnvLabelSpace.ts",
+        "UI ENV/src/Diagram/scene/render/chrome.ts",
+        "UI ENV/src/Diagram/scene/render/layers/frames.ts",
+        "UI ENV/src/Diagram/ControlFlowPanel.tsx",
+        "UI ENV/src/Diagram/scene/render/layers/actors.ts",
+        "UI ENV/src/Diagram/requestControlFlow.ts",
+        "UI ENV/src/Diagram/scene/visibleInterfaces.ts",
+        "UI ENV/src/Diagram/scene/layout/overlayGeometry.ts",
+        "UI ENV/src/Diagram/scene/render/layers/messageLabelPlace.ts",
+        "UI ENV/src/Diagram/scene/render/layers/activations.ts",
+        "UI ENV/src/Diagram/scene/awaitBars.ts",
+        "UI ENV/src/Diagram/scene/render/handlers.ts",
+        "UI ENV/src/Diagram/scene/render/layers/tabWraps.ts",
+        "UI ENV/src/Diagram/scene/layout/extract/substages.ts",
+        "UI ENV/src/Diagram/diagramExports.ts",
+        "UI ENV/src/Diagram/scene/render/viewport.ts",
+        "UI ENV/src/Diagram/scene/layout/reserveEventChipSpace.ts",
+        "UI ENV/src/Diagram/scene/sceneExports.ts",
+        "UI ENV/src/Diagram/morphGeometry.ts",
+        "UI ENV/src/Diagram/scene/layout/extract/noteGeometry.ts",
+        "UI ENV/src/Diagram/acceptFlowProjection.ts",
+        "UI ENV/src/Diagram/litPathKey.ts",
+        "UI ENV/src/Diagram/scene/envDisplay.ts",
+        "UI ENV/src/Diagram/scene/layout/layoutExports.ts"
+      ],
+      "lines": 9646
+    },
+    {
+      "id": "stage-map.md",
+      "files": [
+        "UI ENV/src/Diagram/stageMapModel.ts",
+        "UI ENV/src/Diagram/StageMap.tsx",
+        "UI ENV/src/Diagram/panels.css",
+        "UI ENV/src/Diagram/StageMapPanel.tsx"
+      ],
+      "lines": 1470
+    },
+    {
+      "id": "overlay-routing.md",
+      "files": [
+        "UI ENV/src/Diagram/overlayRouter.ts"
+      ],
+      "lines": 209
+    }
+  ]
+}

@@ -64,14 +64,17 @@ function buildExecutionTree({ sequenceModel, stayEdges = [], callStructure }) {
       continue;
     }
     if (row.kind === 'message') {
-      anchor = { kind: 'message', id: `msg-${messageIndex++}` };
+      anchor = { kind: 'message', id: row.message.id || `msg-${messageIndex}` };
+      messageIndex++;
       leaf = { kind: 'message', id: anchor.id };
     } else if (row.kind === 'note') {
       if (stages.has(row.note.text)) continue;
-      anchor = { kind: 'interface', id: `note-${noteIndex++}` };
+      anchor = { kind: 'interface', id: row.note.id || `note-${noteIndex}` };
+      noteIndex++;
       leaf = { kind: 'element', id: anchor.id };
     } else if (row.kind === 'switch') {
-      anchor = { kind: 'switch', id: `switch-${switchIndex++}` };
+      anchor = { kind: 'switch', id: row.decision.id || `switch-${switchIndex}` };
+      switchIndex++;
       leaf = { kind: 'element', id: anchor.id };
     } else continue;
     const stays = stayEdges.filter(e => !seenStays.has(e.id) && e.toAnchor?.kind === anchor.kind && e.toAnchor?.id === anchor.id);
@@ -84,4 +87,31 @@ function buildExecutionTree({ sequenceModel, stayEdges = [], callStructure }) {
   }
   return root;
 }
-module.exports = { buildExecutionTree };
+/** Explicit compiled ownership; unrelated neighbouring rows never imply membership. */
+function projectExpansionMembership({ sequenceModel, callStructure, rootCallSiteId, steps = [] }) {
+  const stepIds = new Set(steps.map(step => step.stepId).filter(Boolean));
+  const stepMessageIds = Object.fromEntries([...stepIds].map(id => [id, []]));
+  const messageIds = [];
+  const ancestors = (id) => {
+    const chain = new Set();
+    while (id && !chain.has(id)) {
+      chain.add(id);
+      id = callStructure?.nodes?.[id]?.parentId;
+    }
+    return chain;
+  };
+  for (const row of sequenceModel.rows || []) {
+    if (row.kind !== 'message') continue;
+    const scope = row.executionScope || {};
+    const chain = ancestors(scope.callSiteId);
+    for (const id of scope.callSites || []) for (const parent of ancestors(id)) chain.add(parent);
+    const direct = row.message.callSiteId;
+    for (const parent of ancestors(direct)) chain.add(parent);
+    const owners = [...stepIds].filter(id => chain.has(id) || direct === id);
+    if (!owners.length && !(rootCallSiteId && chain.has(rootCallSiteId))) continue;
+    messageIds.push(row.message.id);
+    for (const id of owners) stepMessageIds[id].push(row.message.id);
+  }
+  return { messageIds, stepMessageIds };
+}
+module.exports = { buildExecutionTree, projectExpansionMembership };

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replaceAnnotationSet, selectAnnotationSolution } from "../../src/AnnotationStore/store.ts";
-import { serveAnnotationSelections } from "../../src/McpServer/mcpAnnotationSelectionsTool.ts";
+import { replaceAnnotationSet, selectAnnotationSolution } from "../../src/DesignReview/store.ts";
+import { serveAnnotationSelections } from "../../src/Gateway/mcpAnnotationSelectionsTool.ts";
 
 const payload = (response) => JSON.parse(response.result.content[0].text);
 

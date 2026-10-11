@@ -1,3 +1,5 @@
+import { sceneIndex } from "./scene/render/sceneIndex";
+import {waitForAnimation as wait, waitForFrames} from "./animationWait.ts";
 /**
  * 统一 Element 动画：只认 [data-element="1"]。
  * - 仍存在 → FLIP：按最终坐标/形状，从旧盒 invert 到新盒（位移+变形一次完成）
@@ -8,8 +10,7 @@
  * Domain lifeline 与 env-timeline 分属不同身份前缀，折叠时不互相 FLIP。
  */
 
-import { screenDeltaToLocal } from "./morphGeometry";
-import { stampAllElements } from "./scene/render/element";
+import { screenDeltaToLocal, executionRevealRanks, groupRevealRanks } from "./morphGeometry";
 import { compiledExecutionTree, playStageRevealTour } from "./pathSpark";
 import { prepareStageIoReveal } from "./scene/render/stageRailOverlay";
 
@@ -65,59 +66,10 @@ function measureBox(el: Element): Box {
   };
 }
 
-function continuityKey(el: Element): string {
-  const kind = el.getAttribute("data-kind") || "";
-  const id = el.getAttribute("data-id") || "";
-  const actor =
-    el.getAttribute("data-actor") ||
-    (kind === "actor" || kind === "lifeline" ? id : "");
-
-  if (kind === "env-timeline") {
-    // 折叠中线只认 env，禁止和 Domain lifeline 糊成同一身份
-    const env = el.getAttribute("data-env") || id;
-    return `env-timeline|${env}`;
-  }
-  if (kind === "lifeline") {
-    return `lifeline|${actor || id}`;
-  }
-  if (kind === "message") {
-    return el.getAttribute("data-morph-base") || `message|${id}`;
-  }
-  if (kind === "actor-header" || kind === "actor-footer") {
-    return `${kind}|${actor || id}`;
-  }
-  if (
-    kind === "env-frame" ||
-    kind === "env-label-top" ||
-    kind === "env-label-bottom"
-  ) {
-    return `${kind}|${id}`;
-  }
-  if (kind === "await-bar") {
-    const base = el.getAttribute("data-morph-base");
-    if (base) return base;
-    const t = el.getAttribute("data-await-type") || "";
-    return `await-bar|${actor || id.split("|")[0] || ""}|${t}`;
-  }
-  if (kind === "timeline-lit") {
-    return "";
-  }
-  if (
-    kind === "actor" ||
-    kind === "environment" ||
-    kind === "stage" ||
-    kind === "event-chip" ||
-    kind === "substage"
-  ) {
-    return `${kind}|${id}`;
-  }
-  return el.getAttribute("data-morph-base") || `${kind}|${id}`;
-}
-
-function collectItems(root: ParentNode): MorphItem[] {
+function collectItems(root: SVGSVGElement): MorphItem[] {
   const out: MorphItem[] = [];
-  for (const el of root.querySelectorAll<HTMLElement>('[data-element="1"]')) {
-    const base = continuityKey(el);
+  for (const el of sceneIndex(root).drawings) {
+    const base = el.getAttribute("data-drawing-id") || "";
     if (!base || base.endsWith("|")) continue;
     out.push({ el, base, box: measureBox(el) });
   }
@@ -125,49 +77,9 @@ function collectItems(root: ParentNode): MorphItem[] {
 }
 
 function pairItems(prevItems: MorphItem[], nextItems: MorphItem[]): Pair[] {
-  const prevGroups = new Map<string, MorphItem[]>();
-  const nextGroups = new Map<string, MorphItem[]>();
-  for (const it of prevItems) {
-    const bag = prevGroups.get(it.base) || [];
-    bag.push(it);
-    prevGroups.set(it.base, bag);
-  }
-  for (const it of nextItems) {
-    const bag = nextGroups.get(it.base) || [];
-    bag.push(it);
-    nextGroups.set(it.base, bag);
-  }
-
-  const pairs: Pair[] = [];
-  for (const base of new Set([...prevGroups.keys(), ...nextGroups.keys()])) {
-    const prevs = prevGroups.get(base) || [];
-    const nexts = nextGroups.get(base) || [];
-    const n = Math.min(prevs.length, nexts.length);
-    for (let i = 0; i < n; i++) {
-      pairs.push({ prev: prevs[i], next: nexts[i] });
-    }
-    for (let i = n; i < prevs.length; i++) pairs.push({ prev: prevs[i] });
-    for (let i = n; i < nexts.length; i++) pairs.push({ next: nexts[i] });
-  }
-  return pairs;
-}
-
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal?.aborted) {
-      resolve();
-      return;
-    }
-    const t = window.setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        window.clearTimeout(t);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  const previous = new Map(prevItems.map(item => [item.base, item]));
+  const next = new Map(nextItems.map(item => [item.base, item]));
+  return [...new Set([...previous.keys(), ...next.keys()])].map(identity => ({prev: previous.get(identity), next: next.get(identity)}));
 }
 
 function forceReflow(el: Element): void {
@@ -240,22 +152,22 @@ function animateTransform(
   });
 }
 
-function stagePathIds(root: ParentNode): Set<string> {
+function stagePathIds(root: SVGSVGElement): Set<string> {
   return new Set(
-    [...root.querySelectorAll<Element>('[data-kind="message"][data-path-id]')]
+    (sceneIndex(root).byKind.get("message") || [])
       .map((el) => el.getAttribute("data-path-id") || "")
       .filter(Boolean),
   );
 }
 
-function isStageExpansion(prev: ParentNode, next: ParentNode): boolean {
+function isStageExpansion(prev: SVGSVGElement, next: SVGSVGElement): boolean {
   // 切 stage / 顶层 event 时 path-id 集合出现新成员 → 走光点+发光展开 tour
   const before = stagePathIds(prev);
   const after = stagePathIds(next);
   return [...after].some((id) => !before.has(id));
 }
 
-function revealRank(root: ParentNode, items: MorphItem[]): Map<HTMLElement, number> {
+function revealRank(root: SVGSVGElement, items: MorphItem[]): Map<HTMLElement, number> {
   const revealKinds = new Set([
     "message",
     "note",
@@ -264,35 +176,12 @@ function revealRank(root: ParentNode, items: MorphItem[]): Map<HTMLElement, numb
     "event-in-tag",
     "event-out-tag",
   ]);
-  const candidates = items
-    .filter((item) => revealKinds.has(item.el.getAttribute("data-kind") || ""))
-    .map((item) => ({ el: item.el, box: item.box }));
-  // timeline-lit 嵌在 lifeline 内，不是独立 morph Element；仍必须参加流水展开。
-  for (const el of root.querySelectorAll<HTMLElement>('[data-kind="timeline-lit"]')) {
-    candidates.push({ el, box: measureBox(el) });
-  }
-  // 边界 tag 也可能不在 collectItems 里，补扫
-  for (const kind of ["event-in-tag", "event-out-tag"] as const) {
-    for (const el of root.querySelectorAll<HTMLElement>(`[data-kind="${kind}"]`)) {
-      if (!candidates.some((c) => c.el === el)) {
-        candidates.push({ el, box: measureBox(el) });
-      }
-    }
-  }
-  const ranks = new Map<HTMLElement, number>(candidates.map(item => [item.el, Infinity]));
-  const tree = compiledExecutionTree(root as SVGSVGElement);
-  let rank = 0;
-  const visit = (node: NonNullable<ReturnType<typeof compiledExecutionTree>>) => {
-    if ("children" in node) { for (const child of node.children) visit(child); return; }
-    for (const item of candidates) {
-      const id = node.kind === "stay" ? item.el.getAttribute("data-stay-id") : item.el.getAttribute("data-id");
-      if (id === node.id) ranks.set(item.el, rank);
-    }
-    rank++;
-  };
-  if (tree) visit(tree);
-
-  return ranks;
+  const candidates = new Set(items
+    .filter(item => revealKinds.has(item.el.getAttribute("data-kind") || ""))
+    .map(item => item.el));
+  for (const kind of ["timeline-lit", "event-in-tag", "event-out-tag"])
+    for (const el of sceneIndex(root).byKind.get(kind) || []) candidates.add(el as HTMLElement);
+  return executionRevealRanks(candidates, compiledExecutionTree(root as SVGSVGElement));
 }
 
 function directionalReveal(
@@ -375,27 +264,16 @@ function textCounterFrom(f: Flip): string {
   return `scale(${ix}, ${iy})`;
 }
 
-function prepareTextCounter(el: HTMLElement, f: Flip): HTMLElement[] {
-  const texts = [...el.querySelectorAll<HTMLElement>("text")];
-  const from = textCounterFrom(f);
-  for (const t of texts) {
-    t.style.transformBox = "fill-box";
-    t.style.transformOrigin = "center";
-    t.style.transform = from;
-  }
-  return texts;
-}
-
 function isEnvLabelKind(kind: string): boolean {
   return kind === "env-label-top" || kind === "env-label-bottom";
 }
 
 /** 折叠态 env 集合（标签 data-collapsed=1） */
-function collapsedEnvIds(root: ParentNode): Set<string> {
+function collapsedEnvIds(root: SVGSVGElement): Set<string> {
   const out = new Set<string>();
-  for (const el of root.querySelectorAll<Element>(
-    '[data-kind="env-label-top"][data-collapsed="1"], [data-kind="env-label-bottom"][data-collapsed="1"]',
-  )) {
+  const index = sceneIndex(root);
+  for (const el of [...(index.byKind.get("env-label-top") || []), ...(index.byKind.get("env-label-bottom") || [])]) {
+    if (el.getAttribute("data-collapsed") !== "1") continue;
     const env = el.getAttribute("data-env") || el.getAttribute("data-id") || "";
     if (env) out.add(env);
   }
@@ -403,7 +281,7 @@ function collapsedEnvIds(root: ParentNode): Set<string> {
 }
 
 /** 本轮开/关了哪些 Environment（对称差） */
-function toggledEnvIds(prevRoot: ParentNode, nextRoot: ParentNode): Set<string> {
+function toggledEnvIds(prevRoot: SVGSVGElement, nextRoot: SVGSVGElement): Set<string> {
   const a = collapsedEnvIds(prevRoot);
   const b = collapsedEnvIds(nextRoot);
   const out = new Set<string>();
@@ -484,38 +362,15 @@ function leaveTransform(
   return `translate(${dx}px, 0px) scale(0, 1)`;
 }
 
-function enterTransform(
-  entering: MorphItem,
-  prevItems: MorphItem[],
-  toggled: Set<string>,
-): { from: string } {
+function enterTransform(entering: MorphItem, prevItems: MorphItem[]): string {
   const kind = entering.el.getAttribute("data-kind") || "";
-  if (kind === "env-frame") {
-    return { from: "scale(0, 1)" };
-  }
-  if (kind === "env-timeline") {
-    return { from: "scale(0, 1)" };
-  }
-  if (isEnvLabelKind(kind)) {
-    return { from: "scale(0)" };
-  }
-  // Environment 打开：内部新建连线 / Domain 等从 stub 中线一起长出来
-  if (isEnvTogglePart(entering, toggled)) {
-    const fromX = envCenterX(itemEnvId(entering), prevItems);
-    if (fromX != null) {
-      const { dx } = localDelta(entering.el, fromX - entering.box.cx, 0);
-      return { from: `translate(${dx}px, 0px) scale(0, 1)` };
-    }
-  }
+  if (kind === "env-frame" || kind === "env-timeline") return "scale(0, 1)";
+  if (isEnvLabelKind(kind)) return "scale(0)";
   const env = itemEnvId(entering);
-  if (env) {
-    const fromX = envCenterX(env, prevItems);
-    if (fromX != null) {
-      const { dx } = localDelta(entering.el, fromX - entering.box.cx, 0);
-      return { from: `translate(${dx}px, 0px) scale(0, 1)` };
-    }
-  }
-  return { from: "scale(0)" };
+  const fromX = env ? envCenterX(env, prevItems) : null;
+  if (fromX == null) return "scale(0)";
+  const { dx } = localDelta(entering.el, fromX - entering.box.cx, 0);
+  return `translate(${dx}px, 0px) scale(0, 1)`;
 }
 
 function nearlySame(prev: Box, next: Box): boolean {
@@ -527,10 +382,16 @@ function nearlySame(prev: Box, next: Box): boolean {
   );
 }
 
-let morphGeneration = 0;
-let morphChain: Promise<void> = Promise.resolve();
-/** 当前展开 tour；新 morph 进来时 abort，让用户能立刻切 tab/stage。 */
-let activeRevealAbort: AbortController | null = null;
+type AnimationSession = { generation: number; chain: Promise<void>; controller: AbortController | null };
+const sessions = new WeakMap<HTMLElement, AnimationSession>();
+function animationSession(host: HTMLElement): AnimationSession {
+  let session = sessions.get(host);
+  if (!session) {
+    session = { generation: 0, chain: Promise.resolve(), controller: null };
+    sessions.set(host, session);
+  }
+  return session;
+}
 
 function hideStayPrev(el: HTMLElement): void {
   el.style.opacity = "0";
@@ -552,12 +413,12 @@ async function morphFlowSvgUnlocked(
   nextSvg: SVGSVGElement,
   refit: ((svg: SVGSVGElement) => void) | undefined,
   myGen: number,
+  session: AnimationSession,
   interrupt: AbortSignal,
   onMorphPlay?: (svg: SVGSVGElement) => void,
 ): Promise<void> {
   const reduced = prefersReducedMotion();
   nextSvg.classList.add("flow-scene-svg");
-  stampAllElements(nextSvg);
 
   const stacked = [
     ...host.querySelectorAll<SVGSVGElement>("svg.flow-scene-svg"),
@@ -582,11 +443,13 @@ async function morphFlowSvgUnlocked(
   const prevHostOverflowY = host.style.overflowY;
   host.style.overflow = "visible";
 
+  const tracked = new Set<Animation>();
+  const cancel = () => cancelAnims([...tracked]);
+  const track = (animation: Animation) => { tracked.add(animation); return animation; };
+  interrupt.addEventListener("abort", cancel, {once:true});
   try {
-    stampAllElements(prev);
     freezeSvgInPlace(prev, host);
     const prevItems = collectItems(prev);
-    for (const it of prevItems) it.box = measureBox(it.el);
 
     nextSvg.style.visibility = "hidden";
     nextSvg.style.pointerEvents = "none";
@@ -594,16 +457,9 @@ async function morphFlowSvgUnlocked(
     nextSvg.style.overflow = "visible";
     host.appendChild(nextSvg);
     refit?.(nextSvg);
-    await new Promise<void>((r) =>
-      requestAnimationFrame(() => {
-        refit?.(nextSvg);
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => r());
-        });
-      }),
-    );
+    await waitForFrames(3, interrupt);
 
-    if (myGen !== morphGeneration || interrupt.aborted) {
+    if (myGen !== session.generation || interrupt.aborted) {
       nextSvg.remove();
       return;
     }
@@ -616,49 +472,50 @@ async function morphFlowSvgUnlocked(
     const stageRevealRanks = stageExpanding
       ? revealRank(nextSvg, nextItems)
       : new Map<HTMLElement, number>();
+    const revealGroups = groupRevealRanks(stageRevealRanks);
     const pairs = pairItems(prevItems, nextItems);
     const anims: Animation[] = [];
 
-    for (const p of pairs) {
-      if (p.prev && p.next) {
-        hideStayPrev(p.prev.el);
-        const el = p.next.el;
-        // 同名方法/消息可能跨 Stage 得到稳定 morph key，但它仍属于新 Stage 的
-        // 流程内容，必须等待光点抵达，不能按“持续存在元素”提前显示。
-        if (stageRevealRanks.has(el)) {
-          el.classList.add("flow-morph-ready");
-          el.style.opacity = "0";
-          el.style.visibility = "";
-          el.style.transform = "";
+    // Prepare each transform once; playback consumes exactly these endpoints.
+    const transforms: Array<{
+      el: HTMLElement; from: string; to: string;
+      opacity?: { from: number; to: number };
+    }> = [];
+    const identity = "translate(0px, 0px) scale(1, 1)";
+    const prepare = (el: HTMLElement, from: string, to = identity,
+      opacity?: { from: number; to: number }) => {
+      el.classList.add("flow-morph-ready");
+      el.style.visibility = "";
+      el.style.transform = from;
+      el.style.opacity = String(opacity?.from ?? 1);
+      transforms.push({ el, from, to, opacity });
+    };
+    for (const { prev: old, next } of pairs) {
+      if (old && next) hideStayPrev(old.el);
+      if (next && stageRevealRanks.has(next.el)) {
+        next.el.style.opacity = "0";
+        next.el.style.visibility = "";
+        next.el.style.transform = "";
+      } else if (old && next) {
+        if (nearlySame(old.box, next.box)) {
+          next.el.style.opacity = "1";
+          next.el.style.visibility = "";
+          next.el.style.transform = "";
           continue;
         }
-        if (nearlySame(p.prev.box, p.next.box)) {
-          el.style.opacity = "1";
-          el.style.visibility = "";
-          el.style.transform = "";
-          continue;
+        const flip = flipOf(old.box, next.box, next.el);
+        prepare(next.el, flipFrom(flip));
+        for (const text of next.el.querySelectorAll<HTMLElement>("text")) {
+          text.style.transformBox = "fill-box";
+          text.style.transformOrigin = "center";
+          prepare(text, textCounterFrom(flip), "scale(1, 1)");
         }
-        const f = flipOf(p.prev.box, p.next.box, p.next.el);
-        el.classList.add("flow-morph-ready");
-        el.style.opacity = "1";
-        el.style.visibility = "";
-        el.style.transform = flipFrom(f);
-        prepareTextCounter(el, f);
-      } else if (p.next) {
-        const el = p.next.el;
-        const { from } = enterTransform(p.next, prevItems, toggled);
-        el.classList.add("flow-morph-ready");
-        el.style.transform = stageRevealRanks.has(el) ? "" : from;
-        // env 开合：内部件连同新连线一起从中线长出（不先全透明）
-        el.style.opacity = isEnvTogglePart(p.next, toggled) ? "1" : "0";
-        if (stageRevealRanks.has(el)) el.style.opacity = "0";
-        el.style.visibility = "";
-      } else if (p.prev) {
-        const el = p.prev.el;
-        el.classList.add("flow-morph-ready");
-        el.style.transform = "translate(0px, 0px) scale(1)";
-        el.style.opacity = "1";
-        el.style.visibility = "";
+      } else if (next) {
+        prepare(next.el, enterTransform(next, prevItems), identity,
+          isEnvTogglePart(next, toggled) ? undefined : { from: 0, to: 1 });
+      } else if (old) {
+        prepare(old.el, identity, leaveTransform(old, nextItems, toggled),
+          { from: 1, to: isEnvTogglePart(old, toggled) ? 0.15 : 0 });
       }
     }
 
@@ -679,18 +536,17 @@ async function morphFlowSvgUnlocked(
     } catch {
       /* ignore camera hook errors */
     }
-    const superseded = () => myGen !== morphGeneration || interrupt.aborted;
+    const superseded = () => myGen !== session.generation || interrupt.aborted;
     const revealAnims: Animation[] = [];
     const revealed = new Set<HTMLElement>();
-    const revealEventTag = (el: HTMLElement) => {
+    const revealElement = (el: HTMLElement) => {
       if (revealed.has(el)) return;
       revealed.add(el);
-      const kind = el.getAttribute("data-kind") || "";
-      const anim = directionalReveal(el, kind, 0);
-      if (anim) revealAnims.push(anim);
+      const anim = directionalReveal(el, el.getAttribute("data-kind") || "", 0);
+      if (anim) revealAnims.push(track(anim));
       else {
         el.style.opacity = "1";
-        el.style.transform = "translate(0px, 0px) scale(1, 1)";
+        el.style.transform = identity;
       }
     };
     const revealRow = (trigger: Element) => {
@@ -698,29 +554,24 @@ async function morphFlowSvgUnlocked(
       const triggerKind = trigger.getAttribute("data-kind") || "";
       // 入口 in-tag 作为 tour 树根被 pulse 时，直接揭示自身
       if (triggerKind === "event-in-tag" || triggerKind === "event-out-tag") {
-        revealEventTag(trigger as HTMLElement);
+        revealElement(trigger as HTMLElement);
       }
       const triggerRank = stageRevealRanks.get(trigger as HTMLElement);
       if (triggerRank == null) return;
-      for (const [el, rank] of stageRevealRanks) {
-        if (rank !== triggerRank || revealed.has(el)) continue;
+      for (const el of revealGroups.get(triggerRank) || []) {
+        if (revealed.has(el)) continue;
         const kind = el.getAttribute("data-kind") || "";
         // await 由光点 Y 连续拉长，不在这里整段弹出。
         if (kind === "await-bar") continue;
         // event tag：只由编译树对应的 pulse 揭示
         if (kind === "event-in-tag" || kind === "event-out-tag") continue;
-        revealed.add(el);
         // lit 的 clip 由同一光点帧逐像素推进，不能再启动独立定时动画。
         if (kind === "timeline-lit") {
+          revealed.add(el);
           el.style.opacity = "1";
           continue;
         }
-        const anim = directionalReveal(el, kind, 0);
-        if (anim) revealAnims.push(anim);
-        else {
-          el.style.opacity = "1";
-          el.style.transform = "translate(0px, 0px) scale(1, 1)";
-        }
+        revealElement(el);
       }
     };
     const stageIo = stageExpanding ? prepareStageIoReveal(host) : null;
@@ -734,82 +585,17 @@ async function morphFlowSvgUnlocked(
         )
       : Promise.resolve();
 
-    for (const p of pairs) {
+    for (const { el, from, to, opacity } of transforms) {
       if (superseded()) break;
-      if (p.prev && p.next) {
-        if (stageRevealRanks.has(p.next.el)) continue;
-        if (nearlySame(p.prev.box, p.next.box)) continue;
-        const el = p.next.el;
-        const f = flipOf(p.prev.box, p.next.box, p.next.el);
+      const anim = animateTransform(el, from, to, opacity);
+      if (anim) anims.push(track(anim));
+      else {
+        const properties = opacity ? ["transform", "opacity"] : ["transform"];
+        el.style.transition = properties.map(property =>
+          `${property} ${MORPH_MS}ms ${EASING}`).join(", ");
         forceReflow(el);
-        const from = flipFrom(f);
-        const anim = animateTransform(
-          el,
-          from,
-          "translate(0px, 0px) scale(1, 1)",
-        );
-        if (anim) anims.push(anim);
-        else {
-          el.style.transition = `transform ${MORPH_MS}ms ${EASING}`;
-          forceReflow(el);
-          el.style.transform = "translate(0px, 0px) scale(1, 1)";
-        }
-        const textFrom = textCounterFrom(f);
-        for (const t of el.querySelectorAll<HTMLElement>("text")) {
-          const ta = animateTransform(t, textFrom, "scale(1, 1)");
-          if (ta) anims.push(ta);
-          else {
-            t.style.transition = `transform ${MORPH_MS}ms ${EASING}`;
-            forceReflow(t);
-            t.style.transform = "scale(1, 1)";
-          }
-        }
-      } else if (p.next) {
-        const el = p.next.el;
-        const envPart = isEnvTogglePart(p.next, toggled);
-        const { from } = enterTransform(p.next, prevItems, toggled);
-        const revealIndex = stageRevealRanks.get(el);
-        const revealDelay = 0;
-        forceReflow(el);
-        const kind = el.getAttribute("data-kind") || "";
-        // 流程内容由光点抵达时直接触发；这里不再启动第二套独立时钟。
-        if (revealIndex != null) continue;
-        const anim = revealIndex == null
-          ? animateTransform(
-              el,
-              from,
-              "translate(0px, 0px) scale(1, 1)",
-              envPart ? undefined : { from: 0, to: 1 },
-              revealDelay,
-            )
-          : directionalReveal(el, kind, revealDelay);
-        if (anim) anims.push(anim);
-        else {
-          el.style.transition = envPart
-            ? `transform ${MORPH_MS}ms ${EASING} ${revealDelay}ms`
-            : `transform ${MORPH_MS}ms ${EASING} ${revealDelay}ms, opacity ${MORPH_MS}ms ${EASING} ${revealDelay}ms`;
-          forceReflow(el);
-          el.style.transform = "translate(0px, 0px) scale(1, 1)";
-          el.style.opacity = "1";
-        }
-      } else if (p.prev) {
-        const el = p.prev.el;
-        const envPart = isEnvTogglePart(p.prev, toggled);
-        const to = leaveTransform(p.prev, nextItems, toggled);
-        forceReflow(el);
-        const anim = animateTransform(
-          el,
-          "translate(0px, 0px) scale(1, 1)",
-          to,
-          envPart ? { from: 1, to: 0.15 } : { from: 1, to: 0 },
-        );
-        if (anim) anims.push(anim);
-        else {
-          el.style.transition = `transform ${MORPH_MS}ms ${EASING}, opacity ${MORPH_MS}ms ${EASING}`;
-          forceReflow(el);
-          el.style.transform = to;
-          el.style.opacity = "0";
-        }
+        el.style.transform = to;
+        if (opacity) el.style.opacity = String(opacity.to);
       }
     }
 
@@ -825,15 +611,11 @@ async function morphFlowSvgUnlocked(
       await wait(MORPH_MS + 20, interrupt);
     }
     if (superseded()) {
-      cancelAnims(anims);
-      cancelAnims(revealAnims);
       nextSvg.remove();
       return;
     }
     await revealTour;
     if (superseded()) {
-      cancelAnims(anims);
-      cancelAnims(revealAnims);
       nextSvg.remove();
       return;
     }
@@ -851,20 +633,20 @@ async function morphFlowSvgUnlocked(
     ].sort((a, b) => a - b);
     for (const rank of remainingRanks) {
       if (superseded()) break;
-      const trigger = [...stageRevealRanks].find(([, r]) => r === rank)?.[0];
+      const group = revealGroups.get(rank) || [];
+      const trigger = group[0];
       if (trigger) revealRow(trigger);
       // event tag 若光点未扫到，兜底弹出
-      for (const [el, r] of stageRevealRanks) {
-        if (r !== rank || revealed.has(el)) continue;
+      for (const el of group) {
+        if (revealed.has(el)) continue;
         const kind = el.getAttribute("data-kind") || "";
         if (kind === "event-in-tag" || kind === "event-out-tag") {
-          revealEventTag(el);
+          revealElement(el);
         }
       }
       await wait(90, interrupt);
     }
     if (superseded()) {
-      cancelAnims(revealAnims);
       nextSvg.remove();
       return;
     }
@@ -872,7 +654,7 @@ async function morphFlowSvgUnlocked(
       await Promise.all(revealAnims.map((a) => a.finished.catch(() => undefined)));
     }
 
-    if (myGen !== morphGeneration) {
+    if (superseded()) {
       nextSvg.remove();
       return;
     }
@@ -894,7 +676,9 @@ async function morphFlowSvgUnlocked(
     }
     refit?.(nextSvg);
   } finally {
-    if (myGen === morphGeneration) {
+    interrupt.removeEventListener("abort", cancel);
+    cancel();
+    if (myGen === session.generation) {
       host.style.overflow = prevHostOverflow;
       host.style.overflowX = prevHostOverflowX;
       host.style.overflowY = prevHostOverflowY;
@@ -907,6 +691,7 @@ async function morphFlowSvgUnlocked(
 export type MorphFlowOptions = {
   /** 元素 FLIP 开播瞬间回调（布局已量完、next 已可见）— 用于与 morph 同拍开镜头 */
   onMorphPlay?: (svg: SVGSVGElement) => void;
+  signal?: AbortSignal;
 };
 
 export function morphFlowSvg(
@@ -915,20 +700,27 @@ export function morphFlowSvg(
   refit?: (svg: SVGSVGElement) => void,
   opts?: MorphFlowOptions,
 ): Promise<void> {
-  const myGen = ++morphGeneration;
-  activeRevealAbort?.abort();
+  const session = animationSession(host);
+  const myGen = ++session.generation;
+  session.controller?.abort();
   const interrupt = new AbortController();
-  activeRevealAbort = interrupt;
-  const run = () =>
-    morphFlowSvgUnlocked(
-      host,
-      nextSvg,
-      refit,
-      myGen,
-      interrupt.signal,
-      opts?.onMorphPlay,
-    );
-  const p = morphChain.then(run, run);
-  morphChain = p.catch(() => undefined);
-  return p;
+  session.controller = interrupt;
+  const cancel = () => interrupt.abort();
+  if (opts?.signal?.aborted) cancel();
+  else opts?.signal?.addEventListener("abort", cancel, { once: true });
+  const run = async () => {
+    try {
+      if (!interrupt.signal.aborted) {
+        await morphFlowSvgUnlocked(host, nextSvg, refit, myGen, session,
+          interrupt.signal, opts?.onMorphPlay);
+      }
+    } finally {
+      interrupt.abort();
+      opts?.signal?.removeEventListener("abort", cancel);
+      if (session.controller === interrupt) session.controller = null;
+    }
+  };
+  const result = session.chain.then(run, run);
+  session.chain = result.catch(() => undefined);
+  return result;
 }

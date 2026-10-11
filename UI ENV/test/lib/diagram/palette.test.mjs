@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const { PROJECT_PALETTE, DOMAIN_PALETTE, SEMANTIC } = await import(
-  "../../../src/Diagram/palette.ts"
+  "../../../src/shared/palette.ts"
 );
 
 test("全项目十六色色相拉开：Domain 十二 + 语义四，互不占用", () => {

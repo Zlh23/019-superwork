@@ -1,20 +1,21 @@
 "use client";
+import {stageRailPortOrder} from "./stageMapModel";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { present, type FlowIR, type ViewState } from "@backend/Compiler/flow";
+import { present } from "./requestControlFlow";
+import type { FlowIR, ViewState } from "../shared/bridge/Compiler/flow";
 import { fitSvgToHost } from "@/Diagram/fitSvg";
 import { morphFlowSvg } from "@/Diagram/morphSvg";
-import { bindPathSparkHover } from "@/Diagram/pathSpark";
-import { finalizeSvgViewport } from "@/Diagram/scene";
+import { finalizeSvgViewport } from "@/Diagram/scene/render/renderScene";
 import {
   mountStageRailOverlay,
   railOverlayPads,
 } from "@/Diagram/scene/render/stageRailOverlay";
+import { captureSceneMapper } from "./scene/render/viewport";
 import { mountInterfaceExpandOverlay } from "@/Diagram/scene/render/interfaceExpandOverlay";
-import { stageRailPortOrder } from "@/Diagram/scene/layout/stageRail";
+
 import type { FlowScene } from "@/Diagram/scene/types";
 import {
-  sceneHasExpandedInterface,
   visibleInterfacesFromScene,
 } from "@/Diagram/scene/visibleInterfaces";
 import type { ExpandedInterface } from "@/Diagram/scene/render/handlers";
@@ -47,11 +48,7 @@ type Props = {
     domain: string;
     interface: string;
   }>) => void;
-  onExpandedInterfacePresenceChange?: (present: boolean) => void;
   expandedInterface?: ExpandedInterface | null;
-  getInterfaceExpandSteps?: (
-    target: ExpandedInterface,
-  ) => Array<{ kind: "pseudo" | "call" | "note"; text: string; depth?: number }>;
   /** Control IO 栏上→下序，供 StageMap 对齐 */
   onStagePortOrder?: (order: ControlPortOrder | null) => void;
 };
@@ -65,7 +62,7 @@ function pulseHit(target: EventTarget | null): Promise<void> {
   const el = target as Element | null;
   const hit =
     el?.closest?.(
-      '[data-kind="environment"],[data-kind="env-frame"],[data-kind="env-label-top"],[data-kind="env-label-bottom"],[data-kind="substage"],[data-kind="actor-header"],[data-kind="actor-footer"],[data-kind="note"][data-note-role="interface"],[data-interface-expand="1"]',
+      '[data-kind="environment"],[data-kind="env-frame"],[data-kind="env-label-top"],[data-kind="env-label-bottom"],[data-kind="actor-header"],[data-kind="actor-footer"],[data-kind="note"][data-note-role="interface"],[data-interface-expand="1"]',
     ) || null;
   if (!hit || prefersReducedMotion()) return Promise.resolve();
   hit.classList.remove("flow-hit--press");
@@ -86,9 +83,7 @@ export function FlowDiagram({
   onDomainSelect,
   onInterfaceSelect,
   onVisibleInterfacesChange,
-  onExpandedInterfacePresenceChange,
   expandedInterface = null,
-  getInterfaceExpandSteps,
   onStagePortOrder,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -100,10 +95,6 @@ export function FlowDiagram({
   interfaceSelectRef.current = onInterfaceSelect;
   const visibleInterfacesRef = useRef(onVisibleInterfacesChange);
   visibleInterfacesRef.current = onVisibleInterfacesChange;
-  const expandedPresenceRef = useRef(onExpandedInterfacePresenceChange);
-  expandedPresenceRef.current = onExpandedInterfacePresenceChange;
-  const getExpandStepsRef = useRef(getInterfaceExpandSteps);
-  getExpandStepsRef.current = getInterfaceExpandSteps;
   const portOrderRef = useRef(onStagePortOrder);
   portOrderRef.current = onStagePortOrder;
   const [error, setError] = useState("");
@@ -125,7 +116,7 @@ export function FlowDiagram({
     if (mode !== "render") return;
     const gen = ++genRef.current;
     let cancelled = false;
-    const sparkUnbind = { current: undefined as (() => void) | undefined };
+    const requestController = new AbortController();
     setError("");
     const host = hostRef.current;
     if (!host || !ir?.hasFlow) return;
@@ -146,9 +137,10 @@ export function FlowDiagram({
       // 展开框/锚点可能落在主 SVG 外侧，允许画出宿主盒
       hostRef.current.style.overflow = "visible";
       if (lastScene) {
-        // 右栏 IO；接口展开只画虚线框与锚点（伪代码在左栏 Layout 读面）
-        mountStageRailOverlay(hostRef.current, svg, lastScene);
-        mountInterfaceExpandOverlay(hostRef.current, svg, lastScene);
+        // 右栏 IO；接口展开只画虚线框与锚点（伪代码在左栏 Layout 阅读界面）
+        const map = captureSceneMapper(svg, hostRef.current);
+        mountStageRailOverlay(hostRef.current, svg, lastScene, {map});
+        mountInterfaceExpandOverlay(hostRef.current, svg, lastScene, map);
         portOrderRef.current?.(stageRailPortOrder(lastScene));
       }
     };
@@ -165,15 +157,7 @@ export function FlowDiagram({
       try {
         const stableScrollLeft = host.scrollLeft;
         const stableScrollTop = host.scrollTop;
-        const expandSteps = expandedInterface
-          ? getExpandStepsRef.current?.(expandedInterface) || []
-          : [];
-        const projectedViewState = {
-          ...viewState,
-          expandedInterface: expandedInterface
-            ? { ...expandedInterface, steps: expandSteps }
-            : null,
-        };
+        const projectedViewState = { ...viewState, expandedInterface };
         const presented = await present(
           projectName,
           projectedViewState,
@@ -187,37 +171,28 @@ export function FlowDiagram({
             onInterfaceSelect: (target, ev) => {
               void wrapHandler(interfaceSelectRef.current)(target, ev);
             },
-            expandedInterface,
           },
-          source,
+          requestController.signal,
         );
         if (cancelled || gen !== genRef.current) return;
         const scene = presented.scene;
         if (!scene) throw new Error("FlowScene 未生成");
         lastScene = scene;
         visibleInterfacesRef.current?.(visibleInterfacesFromScene(scene));
-        if (expandedInterface) {
-          expandedPresenceRef.current?.(
-            sceneHasExpandedInterface(scene, expandedInterface),
-          );
-        }
         const { svg } = presented;
 
-        await morphFlowSvg(host, svg, layoutFit);
+        await morphFlowSvg(host, svg, layoutFit, { signal: requestController.signal });
 
         if (cancelled || gen !== genRef.current) return;
         host.scrollLeft = stableScrollLeft;
         host.scrollTop = stableScrollTop;
 
-        const cur = hostRef.current?.querySelector(
-          "svg.flow-scene-svg",
-        ) as SVGSVGElement | null;
-        if (cur && hostRef.current) {
-          sparkUnbind.current?.();
-          sparkUnbind.current = bindPathSparkHover(cur);
-        }
       } catch (err) {
         if (!cancelled && gen === genRef.current) {
+          lastScene = null;
+          host.replaceChildren();
+          visibleInterfacesRef.current?.([]);
+          portOrderRef.current?.(null);
           setError(String((err as Error).message || err));
         }
       }
@@ -239,7 +214,7 @@ export function FlowDiagram({
 
     return () => {
       cancelled = true;
-      sparkUnbind.current?.();
+      requestController.abort();
       ro.disconnect();
       window.removeEventListener("resize", onWinResize);
     };
@@ -257,7 +232,7 @@ export function FlowDiagram({
       onContextMenu={toggleMode}
     >
       {error && mode === "render" ? (
-        <p className="mb-3 shrink-0 text-sm text-red-300">图渲染失败：{error}</p>
+        <p role="alert" className="mb-3 shrink-0 text-sm text-red-300">图渲染失败：{error}</p>
       ) : null}
       {mode === "source" ? (
         <pre className="flow-source-view m-0 min-h-0 flex-1 overflow-auto rounded bg-zinc-950/60 p-3 text-[12px] leading-5 text-zinc-300">

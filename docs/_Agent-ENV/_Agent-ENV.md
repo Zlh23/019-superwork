@@ -1,17 +1,42 @@
 # Agent ENV
 
-运行时：与用户共同规划和构建项目的 Agent 会话。它通过 `document-first-change` Skill 先修改正式文档，再经 MCP 请求 Backend 检测，并只依据通过检测的文档构建系统。
+### 基础与依赖
 
-- 架构基线：Agent 负责需要语义判断的协作；Backend Compiler 负责确定性的格式与闭合检查。
-- 关键依赖：项目文档、`document-first-change` Skill、Compiler diagnostics 和测试/浏览器证据。
-- 通信边界：Human 提供意图与反馈；Agent 直接修改项目文件，通过 MCP 与 Backend Compiler 交换 ValidationRequest / ValidationResult。其他 MCP 工具不是 Plan Stage 的固定组成。
-- 数据生命周期：每次 `Plan()` 只产生一个 Plan；失败 Plan 作为下一次迭代输入，通过 Plan 才能进入 `Build()`。
-- 故障边界：无法确定设计归属、文档与实现冲突、验证失败时必须停止交付并继续诊断。
-- 所属 Domain：Agent。
-- 不负责：解析 controlled-flow、判定路径是否存在、计算 SVG 或替代 Compiler 的机械校验。
+1. **Agent 会话环境**
 
-类型：[[types.md]]  
-实现知识：[[Agent/Agent.md]]
+   与用户协作，不是浏览器或 Backend 内的运行代码。
+
+2. **正式文档与 Skill**
+
+   依据正式文档，使用 document-first-change Skill 先更新设计再构建。
+
+3. **验证依据**
+
+   使用 Compiler diagnostics、测试和浏览器证据；Agent 处理设计判断，Backend 执行机械检查。
+
+### 外部沟通
+
+1. **与人类沟通**
+
+   通过会话接收意图、确认与反馈。
+
+2. **与项目文件沟通**
+
+   直接修改正式文档和源码，不用聊天记录代替设计。
+
+3. **与 Backend 沟通**
+
+   通过 MCP Bridge 发送 ValidationRequest、接收 ValidationResult；其他工具按任务需要使用。
+
+4. **迭代与交付边界**
+
+   Plan 未通过时以新迭代继续规划，通过的 Plan 才是 Build 依据；设计无法确认或验证失败时不标记交付完成。
+
+### Domain 职责
+
+| Domain | 负责什么 |
+| --- | --- |
+| Agent | 规划文档变更，依据确认设计构建，并提供验证与交付证据。 |
 
 ```controlled-flow
 declare environment Agent ENV

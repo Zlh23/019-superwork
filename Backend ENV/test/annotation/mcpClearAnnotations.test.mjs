@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replaceAnnotationSet, getAnnotationSet } from "../../src/AnnotationStore/store.ts";
-import { CLEAR_WORKSPACE_ANNOTATIONS_TOOL, serveClearAnnotations } from "../../src/McpServer/mcpClearAnnotationsTool.ts";
+import { replaceAnnotationSet, getAnnotationSet } from "../../src/DesignReview/store.ts";
+import { CLEAR_WORKSPACE_ANNOTATIONS_TOOL, serveClearAnnotations } from "../../src/Gateway/mcpClearAnnotationsTool.ts";
 
 const payload = (response) => JSON.parse(response.result.content[0].text);
 

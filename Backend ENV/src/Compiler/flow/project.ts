@@ -8,6 +8,8 @@ import type {
   ViewState,
 } from "./types";
 
+const {projectOutputDecision, projectOutputTerminal, projectInputAnchor} = require("./internal/sequenceModel.cjs");
+
 function asSet(v: Set<string> | string[] | null | undefined): Set<string> {
   if (v instanceof Set) return v;
   return new Set(v || []);
@@ -23,7 +25,6 @@ export function project(ir: FlowIR, viewState: ViewState): FlowViewModel {
       hasFlow: false,
       stageScopes: [],
       warnings: ir?.warnings || [],
-      graph: "",
       sequenceModel: null,
       stages: [],
       openStages: [],
@@ -100,7 +101,7 @@ export function project(ir: FlowIR, viewState: ViewState): FlowViewModel {
     (ir.blocks || []) as Array<{
       label?: string;
       inputs?: Array<{ domain?: string; interface?: string }>;
-      outputs?: Array<{ domain?: string; interface?: string; condition?: string }>;
+      outputs?: Array<{ domain?: string; interface?: string; condition?: string; switchExpression?: string; pathId?: string; sourceDomain?: string; sourceEvent?: string }>;
     }>
   ).find((b) => b.label === stageName);
   const stageIO = stageName
@@ -111,15 +112,28 @@ export function project(ir: FlowIR, viewState: ViewState): FlowViewModel {
           .map((x) => ({
             domain: String(x.domain),
             interface: String(x.interface),
+            anchor: projectInputAnchor(sequenceModel, stageName, x),
           })),
         outputs: (stageBlock?.outputs || [])
           .filter((x) => x.domain && x.interface)
-          .filter((x) => !ir.handlerGroups?.some((g) => g.stage === stageName) || (emitted.projectedStageOutputs || []).some((o) => o.stage === stageName && o.domain === x.domain && o.interface === x.interface))
+          .flatMap(x => {
+            const matches = (emitted.projectedStageOutputs || []).filter(o => o.stage === stageName && o.domain === x.domain && o.interface === x.interface);
+            const sources = [...new Map(matches.map(o => [o.pathId, o])).values()];
+            if (sources.length) return sources.map(source => ({...x, ...source}));
+            return ir.handlerGroups?.some(g => g.stage === stageName) ? [] : [x];
+          })
           .map((x) => ({
             domain: String(x.domain),
             interface: String(x.interface),
             condition: String(x.condition || ""),
-            ...((emitted.projectedStageOutputs || []).find((o) => o.stage === stageName && o.domain === x.domain && o.interface === x.interface) || {}),
+            ...("pathId" in x ? {pathId: x.pathId} : {}),
+            ...(x.sourceDomain ? {sourceDomain: x.sourceDomain, sourceEvent: x.sourceEvent} : {}),
+            decisionAnchor: projectOutputDecision(sequenceModel, ir.blocks, stageName, x).anchor,
+            anchor: (() => {
+              const decision = projectOutputDecision(sequenceModel, ir.blocks, stageName, x);
+              if (decision.anchor || decision.ambiguous) return undefined;
+              return projectOutputTerminal(sequenceModel, stageName, x);
+            })(),
           })),
       }
     : null;
@@ -128,11 +142,10 @@ export function project(ir: FlowIR, viewState: ViewState): FlowViewModel {
     hasFlow: true,
     stageScopes: ir.stageScopes || [],
     warnings: [...(ir.warnings || []), ...(emitted.warnings || [])],
-    graph: emitted.graph || "",
     sequenceModel,
     stages: ir.stages,
     openStages: [...openStages],
-    tabGroups: ir.tabGroups || emitted.tabGroups || [],
+    tabGroups: emitted.tabGroups || ir.tabGroups || [],
     tabLabels: ir.tabLabels || emitted.tabLabels || {},
     activeTabs: emitted.activeTabs || [],
     collapsedEnvs: [...collapsedEnvs],

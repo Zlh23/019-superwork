@@ -1,13 +1,22 @@
 # Domain Diagram
 
-实现文件：`UI ENV/src/Diagram/index.ts`
 
 ## 简介
 
 Diagram 只回答一件事：**自制流程图怎么画**——StageMap、控制脊时序 SVG、Stage IO overlay、
-Interface 展开框/锚点、伪代码引线 overlay、morph 与光点。它不负责整页怎么摆（Layout），也不负责问答浮层（Floating）。
+Interface 展开框/锚点、伪代码引线 overlay、morph 与光点。它不负责整页怎么摆（Layout），也不负责通知和批注（Review）。
 
-图放在 Layout 右卡片的 STAGES / CONTROL 槽位里；选择结果只回写 Layout 的文档焦点。
+图放在 Layout 右卡片的 STAGES / CONTROL 槽位里；选择结果交给 Context 管理统一 Focus。
+
+## 维护状态
+
+1. 每个图实例的场景索引与绘制代次。
+
+2. 宿主几何与 StageMap 异步布局结果。
+
+3. 动画会话与清理资源；均为瞬时显示状态，不是业务流程状态。
+
+4. Focus 由 Context 提供，不在 Diagram 独立保存。
 
 ## to do
 
@@ -30,31 +39,30 @@ Interface 展开框/锚点、伪代码引线 overlay、morph 与光点。它不�
 ### 目标与不变量
 
 - StageMap 与时序图共享 FlowIR，但分别算几何。
-- sequenceModel 是 CONTROL 唯一输入；坐标不能反向决定调用。
+- 后端 FlowViewModel 统一交付 sequenceModel、executionTree、最终 scene 与绘制身份；CONTROL 不在浏览器重新布局或解释流程，坐标不能反向决定调用。
 - Stage IO 与伪代码引线都是 **overlay**：关心如何锚到 scene、如何绕障画贝塞尔虚线（见 `overlayRouter`）。
-- Interface 展开只增虚线框与 expand 锚点；不画 exit 假注释；伪代码正文在 Layout 左栏。
+- Interface 展开只增虚线框与 expand 锚点；不画 exit 假注释；伪代码正文在 Documents 阅读界面。
 
-### Overlay 路由契约
+### Overlay 依赖
 
-Control Flow 布局完成后，Diagram 必须保留最终的 `overlayObstacles` 快照，供所有后绘制 overlay 使用。快照只包含真实占位元素：Domain/Interface 节点、标签、activation 与消息线；Environment、Frame、Interface 展开括号是容器边界，不得把它们当成封闭障碍。
-
-所有 overlay 曲线统一经过 `routeOverlayCurve`：
-
-- 起点必须从所属元素边缘向外法线离开；伪代码卡片优先从右边缘向右离开。
-- 跨栏伪代码线只能在卡片右缘与目标 `interface-expand-anchor` 之间的局部范围内弯曲，不得绕到目标背面或整张图外围。
-- Stage input/output 与伪代码线均受宿主可视边界限制，不得越出页面。
-- 已绘制曲线的采样点会加入后续障碍，曲线之间不得重叠或复用同一通道。
-- 输出必须是连续三次贝塞尔路径；不能退化成直角折线，也不能用曲线越界来“绕开”布局冲突。
-
-这套契约属于 Diagram 的内部实现契约，不由组件自行发明避让规则。
+布局提供最终占位快照，Documents 引线与 Stage IO 共用 [曲线避让内部设计](overlay-routing.md)。具体候选、端点和碰撞算法不在 Domain 主文件重复。
 
 ### 关注点
 
 | 关心 | 不关心 |
 | --- | --- |
 | 自制流程图元素、activation、Stage rail、overlay 曲线怎么画 | 左右卡片如何分割、项目如何加载 |
-| morph / 光点 / reveal 时间轴 | Floating 问答浮层 |
+| morph / 光点 / reveal 时间轴 | Present 问答浮层 |
 
 ### Interface 落地
 
 `acceptFlowProjection()` 接收 `App.In.FlowProjection`，只验证并返回服务端 FlowViewModel，缺少模型或 executionTree 时明确报错；不能调用浏览器编译器补齐。
+
+### 内部功能单位
+
+- [Control Flow 绘制与交互](sequence-flow.md)：场景接收、SVG、身份登记与交互。
+- [Flow 动画](flow-animation.md)：变形、揭示、光点和取消。
+- [StageMap](stage-map.md)：状态目录、包含关系与转移的展示。
+- [视口与 Overlay](overlay-routing.md)：缩放、IO、展开锚点和跨面板曲线避让。
+
+Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；不新增 Domain 或公开 Interface。源码数量不能代替边界判断；UI 不再次解释编译文案。所有身份稳定性和旧语义缺口以 Problem Audit 为准。

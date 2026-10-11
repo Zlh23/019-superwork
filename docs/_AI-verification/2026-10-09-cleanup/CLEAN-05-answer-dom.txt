@@ -58,10 +58,10 @@
           - columnheader "Domain"
           - columnheader "关心什么"
       - rowgroup:
-        - row "Layout 整个项目工作台如何布局（分栏、文档读面、项目加载与 ViewState）":
+        - row "Layout 整个项目工作台如何布局（分栏、文档阅读界面、项目加载与 ViewState）":
           - cell "Layout":
             - strong: Layout
-          - cell "整个项目工作台如何布局（分栏、文档读面、项目加载与 ViewState）"
+          - cell "整个项目工作台如何布局（分栏、文档阅读界面、项目加载与 ViewState）"
         - row "Diagram 自制流程图与 overlay 如何画（StageMap、时序、Stage IO、展开锚点、引线）":
           - cell "Diagram":
             - strong: Diagram
@@ -109,7 +109,7 @@
     - paragraph:
       - text: Layout 管
       - strong: 整个工作台怎么摆
-      - text: ：左右卡片、右三层（项目概览 / STAGES / CONTROL）、分栏比例、 左栏文档读面、项目加载与唯一 ViewState。它不回答「图上一条线怎么画」——那是 Diagram； 也不回答「问答浮层怎么出现」——那是 Floating。
+      - text: ：左右卡片、右三层（项目概览 / STAGES / CONTROL）、分栏比例、 左栏文档阅读界面、项目加载与唯一 ViewState。它不回答「图上一条线怎么画」——那是 Diagram； 也不回答「问答浮层怎么出现」——那是 Floating。
     - heading "Domain 源码" [level=4]
     - generic "该 Domain 认领的源码":
       - code:
@@ -148,7 +148,7 @@
       - generic "外弧：源码文件数量；内圆：源码行数":
       - generic "工作台壳"
       - generic: 603 行 · 5 文件
-      - generic "文档读面"
+      - generic "文档阅读界面"
       - generic: 4311 行 · 8 文件
       - generic "项目选择与视图"
       - generic: 1050 行 · 4 文件
@@ -156,22 +156,22 @@
       - generic: 86 行 · 1 文件
       - generic "源码树"
       - generic: 58 行 · 1 文件
-      - generic "Interface 伪代码读面"
+      - generic "Interface 伪代码阅读界面"
       - generic: 333 行 · 2 文件
     - separator "拖动调整 Domain 概览与内容高度占比"
     - tablist:
       - tab "工作台壳":
         - generic: 工作台壳
-      - tab "文档读面":
-        - generic: 文档读面
+      - tab "文档阅读界面":
+        - generic: 文档阅读界面
       - tab "项目选择与视图" [selected]:
         - generic: 项目选择与视图
       - tab "内部设计分布":
         - generic: 内部设计分布
       - tab "源码树":
         - generic: 源码树
-      - tab "Interface 伪代码读面":
-        - generic: Interface 伪代码读面
+      - tab "Interface 伪代码阅读界面":
+        - generic: Interface 伪代码阅读界面
     - tabpanel:
       - heading "简要描述" [level=2]
       - paragraph:

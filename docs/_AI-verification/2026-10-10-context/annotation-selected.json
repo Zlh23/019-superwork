@@ -1,0 +1,38 @@
+{
+  "set": {
+    "id": "annotations-1791644800643-1",
+    "project": "010-my-ai-workspace",
+    "title": "Context navigation verification",
+    "createdAt": 1791644800643,
+    "annotations": [
+      {
+        "id": "context-focus-test",
+        "title": "Context Focus 验收",
+        "message": "临时验收批注：打开 Context 生命周期文档及 Start 图。",
+        "kind": "debug",
+        "target": {
+          "environment": "UI ENV",
+          "domain": "Context",
+          "internalFile": "",
+          "interface": "startWorkspace",
+          "stage": "Start",
+          "elementId": "",
+          "flowElementId": "",
+          "stepId": ""
+        },
+        "severity": "suggestion",
+        "placement": "auto",
+        "solutions": [
+          {
+            "id": "confirmed",
+            "title": "已核对",
+            "description": "临时验收选择"
+          }
+        ]
+      }
+    ],
+    "selections": {
+      "context-focus-test": "confirmed"
+    }
+  }
+}

@@ -15,12 +15,12 @@ Agent 规划与构建时必须文档先行：没有通过 Backend Validate 的�
 
 ## 工作约定
 
-1. 把用户要求归入拥有该事实的 Project、Environment、Domain、Interface、内部设计、Type 或测试文档。
+1. 按 [FileRules 文档格式](../../../docs/_Backend-ENV/FileRules/document-format.md)确定正式设计归属。
 2. 每次修改完成设计覆盖核对：行为归属 Domain、共同契约或内部机制、Type、验收场景、源码认领；任一项答不上则 Plan 保持 `revise`。
 3. 修改磁盘上的正式文档后，经 MCP 发送 ValidationRequest；以 ValidationResult 写入返回的 Plan。
 4. `revise`：保留 diagnostics，结束本次 Invocation。`ready`：固定已通过文档版本，再允许 Build。
 5. Build 只读取 `ready` Plan 与对应正式文档，不从聊天记录补充隐藏需求。
-6. 不得用 Progress、代码注释或对话代替正式设计。
+6. 文件规则只引用 [Backend FileRules](../../../docs/_Backend-ENV/FileRules/FileRules.md)，不在 Skill 中维护副本。
 
 ## 适配层与回程（必须在文档里设计）
 

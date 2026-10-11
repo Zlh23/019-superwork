@@ -1,10 +1,8 @@
 # 回答与会话推进
 
-实现 Interface：`answerPresent()`
+实现 Interface：`answerPresent()`、`readPresent()`
 
 实现文件：`Backend ENV/src/PresentStore/store.ts`
-
-## 简要描述
 
 Human 回答是推进会话的唯一写入口。过期题目、无效选项和空自定义答案都不能改变 session。
 
@@ -24,5 +22,10 @@ answerPresent()
   $ 校验 choiceId；自定义答案必须含非空 customText : store.ts
   $ 记录问题全文与答案文案并推进 index : store.ts
   $ 最后一题完成时标记 done 并释放同 session waiter : store.ts
+  App.out PresentView : store.ts
+
+readPresent()
+  $ 读取当前 session；无会话时返回空 PresentView : store.ts
+  $ pending 时返回当前题与进度；done 时 current 为空并保留 resultText : store.ts
   App.out PresentView : store.ts
 ```

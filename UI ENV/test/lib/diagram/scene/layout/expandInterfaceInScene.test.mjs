@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  filterExpandSteps,
-  expandInterfaceInScene,
-} from "../../../../../src/Diagram/scene/layout/expandInterfaceInScene.ts";
+  expandInterfaceInScene as drawExpandedInterface,
+  findExpandedInterfaceNote,
+} from "../../../../../src/Diagram/geometry/layout/expandInterfaceInScene.ts";
 
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { projectNoteSteps, projectNoteSegments } = require("../../../../../../Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs");
+function expandInterfaceInScene(scene,target,content) {
+  scene.messages.forEach((message,index) => {message.callSiteId = content.messageCallSites?.[index] || null;});
+  const steps=projectNoteSteps(content.steps);
+  const stepMessageIds=Object.fromEntries(steps.map(step=>[step.stepId,scene.messages.filter(message=>message.callSiteId===step.stepId).map(message=>message.id)]));
+  const membership={messageIds:scene.messages.filter(message=>steps.some(step=>step.stepId===message.callSiteId)).map(message=>message.id),stepMessageIds};
+  return drawExpandedInterface(scene,target,{...content,steps,segmentation:projectNoteSegments(steps),membership});
+}
 const geometryOf = (scene) => JSON.stringify({
   width: scene.width,
   height: scene.height,
@@ -12,20 +22,6 @@ const geometryOf = (scene) => JSON.stringify({
   messages: scene.messages.map((message) => ({ x1: message.x1, x2: message.x2, y: message.y })),
   notes: scene.notes.map((note) => ({ id: note.id, box: note.box })),
   environments: scene.environments.map((env) => env.box),
-});
-
-describe("filterExpandSteps", () => {
-  it("keeps every non-empty Interface step before grouping", () => {
-    const input = [
-      { kind: "pseudo", text: "—— 阶段 1：对齐 ——" },
-      { kind: "pseudo", text: "思考问题" },
-      { kind: "call", text: "Mcp.cross({{Prompt}}).await({{Answer}})" },
-      { kind: "call", text: "handle Agent.Mcp.In" },
-      { kind: "pseudo", text: "若未通过：再问" },
-      { kind: "call", text: "Mcp.cross({{Check}}).await({{Verdict}})" },
-    ];
-    assert.deepEqual(filterExpandSteps(input).map((s) => s.text), input.map((s) => s.text));
-  });
 });
 
 describe("expandInterfaceInScene fuse", () => {
@@ -44,13 +40,14 @@ describe("expandInterfaceInScene fuse", () => {
         { id: "msg-1", fromId: "Peer", toId: "Agent", label: "return", y: 320, x1: 350, x2: 200, kind: "return", dashed: true },
       ],
       notes: [
-        { id: "iface-a", text: "interface run", actorId: "Agent", box: { x: 170, y: 80, width: 60, height: 24 }, role: "interface" },
+        { id: "iface-a", text: "interface run", interfaceTarget:{envName:"Agent ENV",domain:"Agent",interface:"run"}, actorId: "Agent", box: { x: 170, y: 80, width: 60, height: 24 }, role: "interface", interfaceLabel:"run" },
         { id: "local-step", text: "prepare", actorId: "Agent", box: { x: 160, y: 120, width: 80, height: 18 }, role: "interface-step", interfaceStepId: "m|step-0" },
-        { id: "iface-b", text: "interface independent", actorId: "Agent", box: { x: 150, y: 220, width: 100, height: 24 }, role: "interface" },
+        { id: "iface-b", text: "interface independent", interfaceTarget:{envName:"Agent ENV",domain:"Agent",interface:"independent"}, actorId: "Agent", box: { x: 150, y: 220, width: 100, height: 24 }, role: "interface" },
         { id: "local-step-2", text: "finish", actorId: "Agent", box: { x: 160, y: 370, width: 80, height: 18 }, role: "interface-step", interfaceStepId: "m|step-2" },
       ],
       stages: [], substages: [], tabGroups: [], frames: [], activations: [], source: "",
     };
+    scene.messages.push({id:"unrelated",fromId:"Agent",toId:"Peer",label:"independent",y:550,x1:200,x2:350,kind:"call",dashed:false});
     const before = geometryOf(scene);
     const note = expandInterfaceInScene(
       scene,
@@ -67,6 +64,7 @@ describe("expandInterfaceInScene fuse", () => {
     assert.ok(note?.expand);
     assert.equal(note.expand.segments.length, 1);
     assert.ok(note.expand.segments[0].y + note.expand.segments[0].height >= 320);
+    assert.ok(note.expand.segments[0].y + note.expand.segments[0].height < 550, "独立消息不得因其位于接口之后被吞入展开外框");
     assert.equal(scene.notes.some((n) => n.id === "iface-b"), true);
     assert.equal(geometryOf(scene), before, "展开只能增加 overlay 元数据，不能改变时序布局");
   });
@@ -85,7 +83,7 @@ describe("expandInterfaceInScene fuse", () => {
         { id: "msg-0", fromId: "Agent", toId: "Peer", label: "same", y: 130, x1: 200, x2: 350, kind: "call", dashed: false },
         { id: "msg-1", fromId: "Peer", toId: "Agent", label: "same", y: 190, x1: 350, x2: 200, kind: "return", dashed: true },
       ],
-      notes: [{ id: "iface", text: "interface run", actorId: "Agent", box: { x: 170, y: 80, width: 60, height: 24 }, role: "interface" }],
+      notes: [{ id: "iface", text: "interface run", interfaceTarget:{envName:"Agent ENV",domain:"Agent",interface:"run"}, actorId: "Agent", box: { x: 170, y: 80, width: 60, height: 24 }, role: "interface" }],
       stages: [], substages: [], tabGroups: [], frames: [], activations: [], source: "",
     };
     const before = geometryOf(scene);
@@ -181,7 +179,7 @@ describe("expandInterfaceInScene fuse", () => {
       notes: [
         {
           id: "n-iface",
-          text: "interface buildDocs",
+          text: "interface buildDocs", interfaceTarget:{envName:"Agent ENV",domain:"Agent",interface:"buildDocs"},
           actorId: "Agent",
           box: { x: 150, y: 80, width: 100, height: 24 },
           role: "interface",
@@ -265,4 +263,15 @@ describe("expandInterfaceInScene fuse", () => {
     assert.equal(geometryOf(scene), before, "展开前后所有原始坐标必须完全一致");
   });
 
+});
+
+it("rejects a missing backend grouping contract rather than deriving groups", () => {
+  const scene={actors:[{id:"A",name:"A",envId:"E",kind:"module"}],notes:[{id:"n",actorId:"A",role:"interface",text:"interface run",interfaceTarget:{envName:"E",domain:"A",interface:"run"},box:{x:0,y:0,width:1,height:1}}]};
+  assert.throws(()=>drawExpandedInterface(scene,{envName:"E",domain:"A",interface:"run"},{steps:[]}),/服务端尚未提供展开分组/);
+});
+
+it("展开使用完整编译归属而非actor展示名",()=>{
+ const scene={actors:[{id:"lane",name:"显示别名",envId:"显示环境",kind:"module"}],notes:[{id:"wrong",actorId:"lane",role:"interface",interfaceTarget:{envName:"Other",domain:"A",interface:"run"}},{id:"right",actorId:"lane",role:"interface",interfaceTarget:{envName:"E",domain:"A",interface:"run"}}]};
+ assert.equal(findExpandedInterfaceNote(scene,{envName:"E",domain:"A",interface:"run"})?.id,"right");
+ assert.equal(findExpandedInterfaceNote(scene,{envName:"E",domain:"B",interface:"run"}),null);
 });

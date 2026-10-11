@@ -5,9 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const Flow = require("../../../src/flow.cjs");
+const Flow = require("../../../src/Compiler/flow.cjs");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/Compiler/loadProjectSource.cjs");
+const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 const loadProjectSource = (dir) => {
  const actual=loadRealProjectSource(dir);
  if(!actual.includes("```state-model"))return actual;
@@ -108,4 +108,34 @@ test("Interface 展开：步骤只进入 overlay 数据，不进入时序行", (
   assert.equal(rowIds.length, 0, "伪代码不能作为真实时序元素改变布局");
   assert.ok(ids.length > 0);
   assert.equal(new Set(ids).size, ids.length, "overlay 中不得重复发射 step");
+});
+
+test("Stage出口决策按真实目标Stage的输入契约定位，歧义不按序兜底", () => {
+ const {projectOutputDecision}=require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
+ const blocks=[{label:"Destination",inputs:[{domain:"Worker",interface:"begin"}]}];
+ const row=(id,stage="Source")=>({kind:"switch",executionScope:{stage},decision:{id,expression:"result",cases:[{label:"ready",target:"Destination",immediate:false}]}});
+ const output={domain:"Worker",interface:"begin",condition:"ready"};
+ assert.deepEqual(projectOutputDecision({rows:[row("unrelated","Other"),row("right")]},blocks,"Source",output),{ambiguous:false,anchor:{id:"right",immediate:false,label:"ready"}});
+ assert.equal(projectOutputDecision({rows:[row("a"),row("b")]},blocks,"Source",output).ambiguous,true);
+ assert.equal(projectOutputDecision({rows:[row("a"),row("b")]},blocks,"Source",output).anchor,undefined);
+ assert.equal(projectOutputDecision({rows:[row("a")]},blocks,"Source",{...output,domain:"Other"}).anchor,undefined);
+});
+
+test("同Stage的事件出口使用自己的终止路径，缺少唯一归属时不接第一条", () => {
+ const {projectOutputTerminal,projectOutputDecision}=require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
+ const model={pathTerminals:{["Run\x1fClick"]:{kind:"message",id:"click-return"},["Run\x1fTick"]:{kind:"message",id:"tick-return"}}};
+ assert.equal(projectOutputTerminal(model,"Run",{pathId:"Run\x1fTick"}).id,"tick-return");
+ assert.equal(projectOutputTerminal(model,"Run",{}),undefined);
+ assert.equal(projectOutputTerminal(model,"Run",{pathId:"Run\x1fMissing"}),undefined);
+ model.rows=[{kind:"switch",executionScope:{stage:"Run",eventKey:"Click"},decision:{id:"click",cases:[{target:"End",label:"done"}]}}];
+ assert.equal(projectOutputDecision(model,[{label:"End",inputs:[{domain:"UI",interface:"close"}]}],"Run",{domain:"UI",interface:"close",pathId:"Run\x1fTick"}).anchor,undefined);
+});
+
+test("Stage入口排除同名事件接口与其他Stage，歧义不取首个", () => {
+ const {projectInputAnchor}=require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
+ const input={domain:"UI",interface:"start"};
+ const row=(id,stage="Root",eventKey="_")=>({kind:"note",executionScope:{stage,eventKey},note:{id,role:"interface",interfaceTarget:input}});
+ assert.deepEqual(projectInputAnchor({rows:[row("event","Root","Click"),row("other","Other"),row("entry")]},"Root",input),{kind:"interface",id:"entry"});
+ assert.equal(projectInputAnchor({rows:[row("a"),row("b")]},"Root",input),undefined);
+ assert.equal(projectInputAnchor({rows:[row("a")]},"Root",{...input,domain:"Other"}),undefined);
 });

@@ -1,24 +1,42 @@
 # UI ENV
 
-运行时：浏览器 React 工作台；由 Next.js Server Component 提供首屏项目列表。
+### 基础与依赖
 
-UI 分四个 Domain：
+1. **独立 React 与 Next.js 工程**
 
-| Domain | 关心什么 |
+   浏览器工作台使用 UI ENV 自己安装的 React 与 Next.js；API Route 仅作为同源 HTTP 代理，转发 Backend 请求。UI 不导入 Backend 源码；UI 与 Backend 分别维护依赖清单、锁文件和安装目录。
+
+2. **流程图绘制**
+
+   StageMap 使用 ELK 布局；Control Flow 消费 Backend 场景，由仓内 SVG 与 Overlay 组件绘制。
+
+3. **Markdown 展示**
+
+   使用 react-markdown 与 remark-gfm。
+
+### 外部沟通
+
+1. **与人类沟通**
+
+   通过项目选择、文档导航、流程图和 Review 通知／批注操作工作台。
+
+2. **与 Backend 沟通**
+
+   经 App Bridge 请求项目和流程投影、接收快照更新、读取批注并提交方案选择。
+
+3. **数据与兼容边界**
+
+   Backend 保存项目和批注事实；浏览器保存阅读状态与布局比例，计算瞬时几何。旧 Present UI 已弃用。
+
+### Domain 职责
+
+| Domain | 负责什么 |
 | --- | --- |
-| **Layout** | 整个项目工作台如何布局（分栏、文档读面、项目加载与 ViewState） |
-| **Diagram** | 自制流程图与 overlay 如何画（StageMap、时序、Stage IO、展开锚点、引线） |
-| **Floating** | 正中问答浮层（原 PresentBar） |
-| **Annotation** | Agent 空间批注工具条、目标解析、卡片布局、拖动与 overlay |
-
-- 关键依赖：React、ELK（仅 StageMap）与仓内 SVG / overlay renderer。
-- 通信边界：App Bridge 请求项目、接收快照更新、读写 Present 会话与读取/选择 Annotation；Backend 保存批注事实，浏览器只维护视图与瞬时几何。
-- 数据生命周期：ProjectSnapshot 替换；ViewState 与分栏 chrome 经 `localStorage` 保留（键 `my-ai-workspace:layout` / `my-ai-workspace:view:<name>`）。
-- 故障边界：请求失败、FlowIR 错误、render 异常和 Present 冲突必须在 UI 可见。
-- 不负责：文件系统枚举、controlled-flow 语义修复、服务端会话持久化。
-
-类型：[[types.md]]  
-实现知识：[[Layout/Layout.md]] · [[Diagram/Diagram.md]] · [[Floating/Floating.md]] · [[Annotation/Annotation.md]]
+| Layout | 组合页面，调整分栏与布局比例。 |
+| Context | 管理项目快照、阅读位置、Stage 导航和当前 Focus。 |
+| Documents | 展示文档、类型、源码和设计分布。 |
+| Diagram | 绘制 StageMap、Control Flow、动画和图形 Overlay。 |
+| Review | 展示错误、警告、Pending 和批注，处理定位与方案选择。 |
 
 ```controlled-flow
 declare environment UI ENV
@@ -26,20 +44,24 @@ declare environment UI ENV
   import bridge App [[../bridge/_App-Bridge.md]]
 
   domain Layout
+
+  domain Context
     event WorkspaceMounted → startWorkspace()
     event WorkspaceClosing → endWorkspace()
     event ProjectSelected
     event ProjectReloadRequested
     event App.In.ProjectCatalog → showCatalog()
     event App.In.ProjectSnapshot
-    event DocsHostReady → renderDocs()
     event AnnotationRevealRequested → revealAnnotation()
     showCatalog()
-    renderDocs()
     revealAnnotation({{AnnotationTarget}})
     startWorkspace()
     behavior updateWorkspace()
     endWorkspace()
+
+  domain Documents
+    event DocsHostReady → renderDocs()
+    renderDocs()
 
   domain Diagram
     event StageMapHostReady → renderStageMap()
@@ -49,15 +71,9 @@ declare environment UI ENV
     renderSequence() [App.out FlowProjectionRequest, App.in FlowProjection]
     acceptFlowProjection()
 
-  domain Floating
-    event WorkspaceMounted → runPresent()
-    event PresentPollRequested → pollPresent()
-    event PresentAnswerSubmitted → answerPresent()
-    runPresent()
-    pollPresent() [App.out PresentPoll, App.in PresentView]
-    answerPresent() [App.out PresentAnswer, App.in PresentView]
-
-  domain Annotation
+  domain Review
+    event ReviewHostReady → renderReview()
+    renderReview()
     event WorkspaceMounted → runAnnotations()
     event AnnotationPollRequested → readAnnotations()
     event AnnotationRevealRequested → revealAnnotation()
@@ -78,4 +94,4 @@ declare environment UI ENV
 | UI-POST-01 | 切换 Plan / Build | Stage 与下栏投影一致 | - [ ] |
 | UI-POST-02 | 折叠 ENV、展开 Interface、切文档 tab | ViewState 重投影且语义顺序不变 | - [x] 2026-10-04 浏览器：env-label `data-collapsed=1`；interface `data-interface-expand=1` |
 | UI-POST-04 | 折叠/展开/切 Stage 后刷新或 SSE 重载 | ViewState 与分栏比例恢复到操作前 | - [ ] |
-| UI-POST-03 | 轮询并回答 Present 浮层 | pending 快轮询、idle 退避、回答可提交 | - [x] 2026-10-04 浏览器：seed-env 后 `.present-overlay` 显示题干与 4 选项 |
+| UI-POST-03 | 旧 Present 问答阅读界面 | 已弃用，由 Review 评审阅读界面承担现行沟通 | 历史验收不代表当前入口 |

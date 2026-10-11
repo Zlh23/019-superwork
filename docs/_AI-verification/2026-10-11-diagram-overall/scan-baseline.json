@@ -1,0 +1,22 @@
+{
+  "before": {
+    "initial": {
+      "scans": 3,
+      "trees": 1
+    },
+    "secondPlayback": {
+      "scans": 3,
+      "trees": 1
+    }
+  },
+  "after": {
+    "initial": {
+      "scans": 1,
+      "trees": 1
+    },
+    "secondPlayback": {
+      "scans": 0,
+      "trees": 0
+    }
+  }
+}

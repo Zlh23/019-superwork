@@ -2,9 +2,7 @@
 
 实现 Interface：`listProjects()`
 
-实现文件：`Backend ENV/src/Catalog/projectDiscovery.ts`、`Backend ENV/src/Catalog/projectsRoute.ts`
-
-## 简要描述
+实现文件：`Backend ENV/src/Catalog/projectDiscovery.ts`
 
 Catalog 从 Domain 提供的固定 projects 根目录发现可打开的项目。目录枚举只产生项目名称，不读取项目正文，也不把主机路径交给 UI。
 
@@ -24,5 +22,5 @@ listProjects()
   $ 丢弃隐藏目录和缺少 docs/__Project.md 的目录 : projectDiscovery.ts
   $ 按 locale 排序目录名；枚举失败时保留 error : projectDiscovery.ts
   $ 组装 ProjectCatalog : projectDiscovery.ts
-  App.out ProjectCatalog : projectsRoute.ts
+  App.out ProjectCatalog : projectDiscovery.ts
 ```

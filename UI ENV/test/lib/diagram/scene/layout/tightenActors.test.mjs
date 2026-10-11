@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { refitEnvironmentBoxes, compressHorizontalGaps } = await import("../../../../../src/Diagram/scene/layout/tightenActors.ts");
+const { refitEnvironmentBoxes, compressHorizontalGaps } = await import("../../../../../src/Diagram/geometry/layout/tightenActors.ts");
 
 const actor = (id, envId, centerX) => ({
   id,
@@ -22,22 +22,22 @@ test("Environment 框始终以成员 Domain 车道为中心", () => {
     height: 500,
     actors: [
       actor("UI", "UI ENV", 100),
-      actor("McpServer", "Backend ENV", 250),
+      actor("Gateway", "Backend ENV", 250),
       actor("Agent", "Agent ENV", 400),
       actor("Builder", "Agent ENV", 550),
       actor("Tester", "Agent ENV", 700),
     ],
     environments: [
       { id: "UI ENV", name: "UI ENV", box: { x: 60, y: 0, width: 80, height: 460 }, actorIds: ["UI"], exportIds: [] },
-      { id: "Backend ENV", name: "Backend ENV", box: { x: 210, y: 0, width: 80, height: 460 }, actorIds: ["McpServer"], exportIds: [] },
+      { id: "Backend ENV", name: "Backend ENV", box: { x: 210, y: 0, width: 80, height: 460 }, actorIds: ["Gateway"], exportIds: [] },
       { id: "Agent ENV", name: "Agent ENV", box: { x: 360, y: 0, width: 380, height: 460 }, actorIds: ["Agent", "Builder", "Tester"], exportIds: [] },
     ],
     messages: [
-      { id: "backend-to-agent", fromId: "McpServer", toId: "Agent", label: "Prompt", y: 160, x1: 250, x2: 400, kind: "call", dashed: false },
+      { id: "backend-to-agent", fromId: "Gateway", toId: "Agent", label: "Prompt", y: 160, x1: 250, x2: 400, kind: "call", dashed: false },
     ],
     notes: [
       // 接口外缘必须在边界端口内侧。
-      { id: "backend-interface", text: "onPresent", actorId: "McpServer", box: { x: 140, y: 100, width: 240, height: 28 }, role: "interface" },
+      { id: "backend-interface", text: "onPresent", actorId: "Gateway", box: { x: 140, y: 100, width: 240, height: 28 }, role: "interface" },
       { id: "agent-interface", text: "buildDocs", actorId: "Agent", box: { x: 350, y: 100, width: 100, height: 28 }, role: "interface" },
     ],
     stages: [],
@@ -69,7 +69,7 @@ test("Environment 框始终以成员 Domain 车道为中心", () => {
     );
   }
 
-  const backend = scene.actors.find((item) => item.id === "McpServer");
+  const backend = scene.actors.find((item) => item.id === "Gateway");
   const backendEnv = scene.environments.find((item) => item.name === "Backend ENV");
   const backendNote = scene.notes.find((item) => item.id === "backend-interface");
   const agent = scene.actors.find((item) => item.id === "Agent");

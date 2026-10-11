@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { interfaceSelectionFromFocus, resolveAnnotationNavigation } from "../../../src/Layout/workspace/model.ts";
+import { interfaceSelectionFromFocus, resolveAnnotationNavigation } from "../../../src/Context/model.ts";
 
 const expanded = {
   envName: "UI ENV",
@@ -46,7 +46,7 @@ const project = {
         interfaces: [{ sig: "renderDocs()" }],
         documents: [{
           id: "docs-surface",
-          title: "文档读面",
+          title: "文档阅读界面",
           path: "Layout/docs-surface.md",
           implementedInterfaces: ["renderDocs()"],
         }],
@@ -83,4 +83,11 @@ test("批注导航把 UI 别名解析为真实 UI ENV 身份", () => {
   assert.equal(navigation.focus?.envName, "UI ENV");
   assert.equal(navigation.focus?.internalFile, "__document__:docs-surface");
   assert.equal(navigation.focus?.interface, "renderDocs()");
+});
+
+test("旧批注目标仅在旧 UI Domain 不存在时迁移，其他项目保留同名 Domain",()=>{
+ const review={environments:[{name:"UI ENV",parts:{domains:[{name:"Review",interfaces:[],documents:[]}]}}],ir:{tabGroups:[]}};
+ assert.equal(resolveAnnotationNavigation(review,{envName:"UI ENV",domain:"Annotation"}).focus.domain,"Review");
+ review.environments[0].parts.domains.push({name:"Annotation",interfaces:[],documents:[]});
+ assert.equal(resolveAnnotationNavigation(review,{envName:"UI ENV",domain:"Annotation"}).focus.domain,"Annotation");
 });

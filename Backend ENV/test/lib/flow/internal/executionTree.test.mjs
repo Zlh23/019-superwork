@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {buildExecutionTree}=require('../../../../src/Compiler/flow/internal/executionTree.cjs');
-const {loadProjectSource}=require('../../../../src/Compiler/loadProjectSource.cjs');
+const {loadProjectSource}=require('../../../../src/ProjectDocuments/loadProjectSource.cjs');
 const Flow=require('../../../../src/Compiler/flow/internal/index.cjs');
 const leaves=n=>n.children?n.children.flatMap(leaves):[n];
 const groups=n=>n.children?[n,...n.children.flatMap(groups)]:[];
@@ -32,5 +32,55 @@ test('实际 Stage / Event / 折叠 / Interface 展开的树完整覆盖可见�
     const stayIds=leaves(out.executionTree).filter(n=>n.kind==='stay').map(n=>n.id);
     assert.equal(new Set(stayIds).size,stayIds.length);
     assert.deepEqual([...stayIds].sort(),out.stayEdges.map(e=>e.id).sort());
+  }
+});
+
+test('execution tree consumes compiled element identities', () => {
+  const result = buildExecutionTree({sequenceModel:{rows:[
+    {kind:'message',message:{id:'request:custom',from:'A',to:'B'}},
+    {kind:'note',note:{id:'interface:custom',actors:['B'],text:'interface work'}},
+    {kind:'switch',decision:{id:'decision:custom'}},
+  ]}});
+  assert.deepEqual(leaves(result).map(n=>n.id), ['request:custom','interface:custom','decision:custom']);
+});
+
+test('expansion membership includes nested returns but excludes adjacent independent calls', () => {
+  const {projectExpansionMembership} = require('../../../../src/Compiler/flow/internal/executionTree.cjs');
+  const callStructure={nodes:{root:{parentId:null},step:{parentId:'root'},nested:{parentId:'step'},other:{parentId:null}}};
+  const rows=[
+    {kind:'message',message:{id:'request',callSiteId:'step'},executionScope:{callSites:['root']}},
+    {kind:'message',message:{id:'nested-return'},executionScope:{callSiteId:'nested'}},
+    {kind:'message',message:{id:'root-return'},executionScope:{callSiteId:'root'}},
+    {kind:'message',message:{id:'unrelated'},executionScope:{callSiteId:'other'}},
+  ];
+  assert.deepEqual(projectExpansionMembership({sequenceModel:{rows},callStructure,rootCallSiteId:'root',steps:[{stepId:'step'}]}),{
+    messageIds:['request','nested-return','root-return'],stepMessageIds:{step:['request','nested-return']}
+  });
+});
+
+test('Plan compatibility AST links its request and return to the resolved cross op without mutating FlowIR', () => {
+  const ir=Flow.parseFlow(loadProjectSource('./docs'));
+  const before=JSON.stringify(ir);
+  const target={envName:'Agent ENV',domain:'Agent',interface:'Plan'};
+  const compile=()=>Flow.emitGraph(ir,new Set(['Plan']),null,new Set(),target);
+  const first=compile();
+  const step=first.interfaceExpansion.steps.find(step=>step.text.startsWith('Mcp.cross('));
+  assert.ok(step);
+  const messages=first.sequenceModel.rows.filter(row=>row.kind==='message');
+  const requestReturn=messages.slice(0,4);
+  assert.deepEqual(first.interfaceExpansion.membership.stepMessageIds[step.stepId],requestReturn.map(row=>row.message.id));
+  assert.ok(requestReturn.every(row=>row.message.callSiteId===step.stepId));
+  assert.deepEqual(compile().interfaceExpansion.membership,first.interfaceExpansion.membership);
+  assert.equal(JSON.stringify(ir),before,'投影不能把运行标记写回源FlowIR');
+});
+
+test('real document expansion matches repeated body text to distinct op identities', () => {
+  const docs=require('../../../../src/ProjectDocuments/loadWorkspaceDocs.cjs').loadWorkspaceDocs('./docs');
+  const ir=Flow.parseFlow(loadProjectSource('./docs'));
+  for (const env of docs.environments) for (const domain of env.parts.domains) for (const iface of domain.interfaces) {
+    const out=Flow.emitGraph(ir,new Set(['Plan']),null,new Set(),{envName:env.name,domain:domain.name,interface:iface.sig,steps:iface.steps||[]});
+    assert.equal(out.interfaceExpansion.segmentation.ok,true,env.name+'/'+domain.name+'/'+iface.sig+': '+out.interfaceExpansion.segmentation.errors.join(';'));
+    const ids=out.interfaceExpansion.steps.map(step=>step.stepId);
+    assert.equal(new Set(ids).size,ids.length);
   }
 });

@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { parseEnvTypesMarkdown } = require("../../../src/Compiler/docs/parseEnvTypes.cjs");
+const { parseEnvTypesMarkdown } = require("../../../src/ProjectDocuments/parseEnvTypes.cjs");
 
 test("parseEnvTypesMarkdown 按 ## Name 切段", () => {
   const types = parseEnvTypesMarkdown(

@@ -55,7 +55,7 @@ To eliminate this warning, add "type": "module" to /home/zlh/projects/010-my-ai-
 ✔ parsePhases：Project 固定两 Phase (0.794404ms)
 ✔ listLinkedEnvironments：由 declare environment 约定路径 (1.584699ms)
 ✔ T004 loadWorkspaceDocs：Project 测试一张表；ENV 含内嵌 Domain (101.645709ms)
-✔ 私有阶段行为读面保留声明种类，认领不依赖公开 Interface (2.406552ms)
+✔ 私有阶段行为阅读界面保留声明种类，认领不依赖公开 Interface (2.406552ms)
 ✔ parseEnvTypesMarkdown 按 ## Name 切段 (2.668542ms)
 ✔ stepsToPseudo：调用、数据处理与分支都保留为可读流程 (2.494389ms)
 ✔ extractDomainDocs：字段段拆成 fields + state 表 (2.131474ms)

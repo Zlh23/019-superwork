@@ -1,0 +1,23 @@
+{
+  "stage": "Update",
+  "inputs": [
+    {
+      "domain": "Context",
+      "interface": "updateWorkspace"
+    }
+  ],
+  "outputs": [
+    {
+      "domain": "Context",
+      "interface": "endWorkspace",
+      "condition": "",
+      "stage": "Update",
+      "sourceDomain": "Context",
+      "sourceEvent": "WorkspaceClosing",
+      "anchor": {
+        "kind": "interface",
+        "id": "note-26"
+      }
+    }
+  ]
+}

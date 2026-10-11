@@ -20,7 +20,7 @@ environment UI ENV
       [x] 接纳后工作台重绘
         in: WorkspaceProject + ViewState
         out: 左卡片文档 + 右卡片概览/图槽读同一快照
-        note: 内部接纳步骤只写状态；不 Call Diagram.render* / Floating.runPresent
+        note: 内部接纳步骤只写状态；不 Call Diagram.render* / Present.runPresent
       [ ] 刷新或 SSE 后视图仍在
         in: 已折叠 ENV / 展开 Interface / 已调分栏比例
         out: 重载后同一 ViewState；左右卡片与右三层比例保留
@@ -50,7 +50,7 @@ environment UI ENV
         in: Build → Plan Stage 切换
         out: lit 由光点进度逐帧拉开，await 随光点 Y 增长
 
-  domain Floating
+  domain Present
     runPresent()
       [x] 自适应轮询并答题
         in: PresentPoll / Human answer
@@ -60,3 +60,11 @@ environment UI ENV
         in: PresentView
         out: question/result/error overlay
         note: 原 PresentBar；自定义答案在预设选项之后
+
+## UI-COMPILER-BOUNDARY
+
+浏览器 UI 模块不得运行时导入 Compiler 的 Flow 解析、投影或装配入口；公共类型可使用 type import，纯 flowLayers 阅读兼容工具暂保留。接口展开只提交目标身份，服务端生成展开步骤；实际点击 validatePlan 时左侧设计、三个分组锚点和连线必须保留。生产包不得包含旧 Compiler 主入口的 controlled-flow 编译诊断实现。
+
+## SERVER-SCENE-BOUNDARY
+
+UI 不运行布局、路由、激活或接口展开算法，允许导入纯类型及共同颜色／尺寸。缺少或版本过时的服务器 scene 必须拒绝。20 种真实投影通过 JSON 往返后与服务器场景相同，导航及绘图消费同一份坐标与语义。

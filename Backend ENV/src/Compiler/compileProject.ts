@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { parse } from "@backend/Compiler/flow/parse";
-import { safeProjectDir } from "@backend/projects";
+import { safeProjectDir } from "@backend/Catalog/projects";
 
 const require = createRequire(import.meta.url);
-const { loadProjectSource } = require("@backend/Compiler/loadProjectSource.cjs");
-const { loadWorkspaceDocs } = require("@backend/Compiler/docs/loadWorkspaceDocs.cjs");
-const { validateWorkspaceDocs } = require("@backend/Compiler/docs/validateWorkspaceDocs.cjs");
+const { loadProjectSource } = require("@backend/ProjectDocuments/loadProjectSource.cjs");
+const { loadWorkspaceDocs } = require("@backend/ProjectDocuments/loadWorkspaceDocs.cjs");
+const { validateWorkspaceDocs } = require("@backend/Compiler/validateWorkspaceDocs.cjs");
 const { expandDeclaredEventBodies, cloneBlocks } = require("@backend/Compiler/flow/internal/shared.cjs");
 const { judgeExternals, judgeSelfCalls, judgeAwaitVariableClash } = require("@backend/Compiler/flow/internal/judge.cjs");
 
@@ -16,7 +16,13 @@ export type CompiledProject = {
   body: Record<string, unknown>;
 };
 
+const { withCompilationFiles } = require("../shared/compilationFiles.cjs");
+
 export function compileProject(name: string): CompiledProject {
+  return withCompilationFiles(() => compileProjectFromFiles(name));
+}
+
+function compileProjectFromFiles(name: string): CompiledProject {
   const dir = safeProjectDir(name);
   if (!dir) return { status: 400, body: { error: "非法项目名" } };
 
@@ -30,10 +36,9 @@ export function compileProject(name: string): CompiledProject {
   }
 
   let source: string;
-  let workspace: ReturnType<typeof loadWorkspaceDocs>;
+
   try {
     source = loadProjectSource(docsDir);
-    workspace = loadWorkspaceDocs(docsDir);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -43,7 +48,8 @@ export function compileProject(name: string): CompiledProject {
   }
 
   const ir = parse(source);
-  const docCheck = validateWorkspaceDocs(docsDir);
+  const workspace = loadWorkspaceDocs(docsDir, { ir });
+  const docCheck = validateWorkspaceDocs(docsDir, { source, ir, workspace });
   const blocks = cloneBlocks(ir.blocks || []) as Array<{ children?: unknown[] }>;
   for (const block of blocks) {
     expandDeclaredEventBodies(
@@ -74,6 +80,7 @@ export function compileProject(name: string): CompiledProject {
       errors,
       warnings,
       ir,
+      testTree: workspace.testTree,
       projectDoc: workspace.projectDoc,
       environments: workspace.environments,
     },

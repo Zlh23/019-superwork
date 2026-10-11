@@ -233,11 +233,29 @@ function validatePlanIR(ir) {
   errors.push(...(ir.warnings || []));
   errors.push(...(ir.resolveErrors || []));
 
+  const stageNames = new Set();
+  for (const block of ir.blocks || []) {
+    if (stageNames.has(block.label)) errors.push(`重复 Stage：${block.label}`);
+    stageNames.add(block.label);
+  }
+  const parents = ir.stageParents || {};
+  for (const [child, parent] of Object.entries(parents)) {
+    if (!stageNames.has(parent)) errors.push(`Stage「${child}」的父 Stage「${parent}」不存在`);
+    const seen = new Set([child]);
+    let cursor = parent;
+    while (cursor) {
+      if (seen.has(cursor)) { errors.push(`Stage 包含关系存在循环：${child}`); break; }
+      seen.add(cursor);
+      cursor = parents[cursor];
+    }
+  }
+
   const usesExplicitStageInputs = (ir.blocks || []).some(
     (block) => (block.inputs || []).length > 0,
   );
   if (usesExplicitStageInputs) {
     for (const block of ir.blocks || []) {
+      if (block.pending) continue;
       const inputs = block.inputs || [];
       if (inputs.length !== 1) {
         errors.push(
@@ -260,6 +278,11 @@ function validatePlanIR(ir) {
     });
   }
 
+  for (const item of ir.pendingDesigns || []) {
+    if (item.kind === "interface" && (called.has(item.name) || bound.has(item.name))) {
+      errors.push(`Pending 执行边界：${item.name} 的实现设计尚未确定（${item.file}），不能作为完整流程投影`);
+    }
+  }
   for (const [domain, signatures] of Object.entries(declarations)) {
     const seen = new Set();
     for (const sig of signatures || []) {
@@ -272,6 +295,7 @@ function validatePlanIR(ir) {
       seen.add(iface);
 
       const key = domain + "." + iface;
+      if ((ir.pendingDesigns || []).some(item => item.kind === "interface" && item.name === key)) continue;
       if (!called.has(key) && !bound.has(key)) {
         errors.push(`${domain}.${iface}: 孤立 Interface（未被 Event 绑定、Stage 暴露或调用）`);
       }

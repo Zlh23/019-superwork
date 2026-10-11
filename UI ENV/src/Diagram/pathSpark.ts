@@ -1,19 +1,20 @@
+import { sceneIndex } from "./scene/render/sceneIndex.ts";
+import { drawSpark } from "./scene/render/primitives.ts";
+import {waitForAnimation as wait, animateFrames} from "./animationWait.ts";
 /**
- * 悬停 event 芯片：光点沿**激活条（lit）**游览。
+ * 光点沿后端执行路径和激活条游览。
  * Backend executionTree 确定完整顺序与调用嵌套；
  * 这里只按语义 ID 读取最终几何，不另推走法。
  * 亮斑只在光点附近的短线段上（局部 mask），不点亮文字标签。
  */
 
-import type { ExecutionTreeNode } from "@backend/Compiler/flow/types";
-import { litPathKeyFromMorph } from "./litPathKey.ts";
+import type { ExecutionTreeNode } from "../shared/bridge/Compiler/flow/types";
 
 const NS = "http://www.w3.org/2000/svg";
 const PX_PER_MS = 0.45;
 const MIN_MS = 100;
 const MAX_MS = 700;
 const PULSE_MS = 90;
-const SPARK_R = 4.5;
 /** 光点附近线段发亮的半窗长（px）；像跟着光点走的 mask */
 const SPOT_HALF = 36;
 
@@ -38,7 +39,6 @@ type MsgHit = {
   x1: number;
   x2: number;
   self: boolean;
-  isReturn: boolean;
   pathId: string;
   color: string;
 };
@@ -104,10 +104,8 @@ function actorColor(svg: SVGSVGElement, actorId: string): string {
 
 function collectMessages(svg: SVGSVGElement): MsgHit[] {
   const out: MsgHit[] = [];
-  for (const el of svg.querySelectorAll<SVGGElement>('[data-kind="message"]')) {
-    const morph = el.getAttribute("data-morph-base") || "";
-    const pathId =
-      el.getAttribute("data-path-id") || litPathKeyFromMorph(morph) || "";
+  for (const el of sceneIndex(svg).byKind.get('message') || []) {
+    const pathId = el.getAttribute("data-path-id") || "";
     if (!pathId) continue;
     const fromId = el.getAttribute("data-from") || "";
     const toId = el.getAttribute("data-to") || "";
@@ -115,14 +113,7 @@ function collectMessages(svg: SVGSVGElement): MsgHit[] {
     let x1 = line ? parseFloat(line.getAttribute("x1") || "") : NaN;
     let x2 = line ? parseFloat(line.getAttribute("x2") || "") : NaN;
     let y = line ? parseFloat(line.getAttribute("y1") || "") : NaN;
-    const kind = el.getAttribute("data-message-kind") || "";
-    const self = fromId === toId || !!el.querySelector("path");
-    const isReturn =
-      !self &&
-      (kind === "return" ||
-        (!!line &&
-          line.getAttribute("stroke-dasharray") === "4 3" &&
-          kind !== "hop"));
+    const self = el.getAttribute("data-self-loop") === "true";
     if (self || !Number.isFinite(y)) {
       const ring = el.querySelector("path, circle");
       try {
@@ -150,7 +141,6 @@ function collectMessages(svg: SVGSVGElement): MsgHit[] {
       x1,
       x2,
       self,
-      isReturn: kind === "return" || isReturn,
       pathId,
       color,
     });
@@ -164,9 +154,7 @@ export function collectLitEdges(
   pathId?: string,
 ): LitEdge[] {
   const out: LitEdge[] = [];
-  for (const el of svg.querySelectorAll<SVGRectElement>(
-    '[data-kind="timeline-lit"]',
-  )) {
+  for (const el of sceneIndex(svg).byKind.get('timeline-lit') || []) {
     const pid = el.getAttribute("data-path-id") || "";
     if (pathId != null && pid !== pathId) continue;
     if (!pid) continue;
@@ -205,43 +193,30 @@ export function collectLitEdges(
   return out;
 }
 
-/** 芯片 → 种子路径（本 event）；pathId 已是顶层入口 event */
-export function pathIdsForEventChip(
-  chip: Element,
-  allPathIds: string[],
-): string[] {
-  const stage = chip.getAttribute("data-stage") || "";
-  const label = chip.getAttribute("data-event-label") || "";
-  const domain = chip.getAttribute("data-anchor-domain") || "";
-  const seed = chip.getAttribute("data-id") || "";
-  return allPathIds.filter((pid) => {
-    const [st, ek = ""] = pid.split("\x1f");
-    if (stage && st !== stage) return false;
-    if (seed && (ek === seed || ek.endsWith(seed) || seed.endsWith(ek))) {
-      return true;
-    }
-    if (domain && label && ek.includes(`${domain}.${label}`)) return true;
-    if (label && (ek.endsWith(`.${label}`) || ek.includes(`.${label}`))) {
-      return true;
-    }
-    return false;
-  });
-}
-
 /** 从 hop 标签抽出 Type：{{Connect}} / «Connect» */
 /** Backend supplies every child and its order; DOM only supplies geometry. */
 export function compiledExecutionTree(svg: SVGSVGElement): ExecutionTreeNode | null {
-  const raw = svg.getAttribute("data-execution-tree");
-  if (!raw) return null;
-  try { return JSON.parse(raw) as ExecutionTreeNode; } catch { return null; }
+  return sceneIndex(svg).tree;
 }
 
+const tours = new WeakMap<SVGSVGElement, Map<string, TourStep[]>>();
+const geometry = new WeakMap<SVGSVGElement, {edges: Map<string | undefined, LitEdge>; messages: Map<string | null, MsgHit>}>();
+
 export function buildTourSteps(svg: SVGSVGElement, pathId: string): TourStep[] {
+  let paths = tours.get(svg);
+  if (!paths) { paths = new Map(); tours.set(svg, paths); }
+  const cached = paths.get(pathId);
+  if (cached) return cached;
   const tree = compiledExecutionTree(svg);
   if (!tree || tree.kind !== "sequence") return [];
-  const edges = new Map(collectLitEdges(svg).map((e) => [e.stayId, e]));
-  const messages = new Map(collectMessages(svg).map((m) => [m.el.getAttribute("data-id"), m]));
-  const elements = new Map(Array.from(svg.querySelectorAll('[data-id]')).map((el) => [el.getAttribute("data-id"), el]));
+  let hits = geometry.get(svg);
+  if (!hits) {
+    hits = {edges: new Map(collectLitEdges(svg).map(e => [e.stayId, e])),
+      messages: new Map(collectMessages(svg).map(m => [m.el.getAttribute("data-id"), m]))};
+    geometry.set(svg, hits);
+  }
+  const {edges, messages} = hits;
+  const elements = sceneIndex(svg).elements;
   let steps: TourStep[] = [];
   const visit = (node: ExecutionTreeNode) => {
     if (node.kind === "sequence") {
@@ -275,9 +250,9 @@ export function buildTourSteps(svg: SVGSVGElement, pathId: string): TourStep[] {
       if (el) steps.push({kind:"pulse",el});
     }
   };
-  for (const child of tree.children) {
-    if (child.kind === "sequence" && child.pathId === pathId) visit(child);
-  }
+  const path = sceneIndex(svg).executionPaths.get(pathId);
+  if (path) visit(path);
+  paths.set(pathId, steps);
   return steps;
 }
 
@@ -303,23 +278,7 @@ function durationFor(dist: number): number {
   return Math.min(MAX_MS, Math.max(MIN_MS, Math.abs(dist) / PX_PER_MS));
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const t = window.setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        window.clearTimeout(t);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
+
 
 async function pulseMark(el: Element, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
@@ -343,16 +302,20 @@ type AwaitTrack = {
 };
 
 /** await 条跟光点 Y：从起点被「拉」到光点当前位置，不整段弹出。 */
+const awaitTracks = new WeakMap<SVGSVGElement, AwaitTrack[]>();
 function collectAwaitTracks(svg: SVGSVGElement): AwaitTrack[] {
+  const cached = awaitTracks.get(svg);
+  if (cached) return cached;
   const out: AwaitTrack[] = [];
-  for (const g of svg.querySelectorAll<HTMLElement>('[data-kind="await-bar"]')) {
+  for (const g of sceneIndex(svg).byKind.get('await-bar') || []) {
     const rect = g.querySelector("rect");
     if (!rect) continue;
     const y0 = parseFloat(rect.getAttribute("y") || "");
     const fullH = parseFloat(rect.getAttribute("height") || "");
     if (![y0, fullH].every(Number.isFinite) || fullH < 1) continue;
-    out.push({ g, rect, y0, fullH });
+    out.push({ g: g as HTMLElement, rect, y0, fullH });
   }
+  awaitTracks.set(svg, out);
   return out;
 }
 
@@ -382,98 +345,48 @@ function elementCenterY(el: Element): number | null {
   return Number.isFinite(y) ? y : null;
 }
 
-function animateMove(
+async function animateMove(
   layer: SVGGElement,
   step: Extract<TourStep, { kind: "move" }>,
   signal: AbortSignal,
   speed = 1,
   onSparkY?: (y: number) => void,
 ): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
+  if (signal.aborted) return;
+
+  const dx = step.x1 - step.x0;
+  const dy = step.y1 - step.y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+
+  const { spot, particle: g, remove } = drawSpark(layer, step.color, "flow-spark-glow");
+
+  const ms = Math.max(70, durationFor(len) * speed);
+
+  const place = (u: number) => {
+    const along = u * len;
+    const x = step.x0 + dx * u;
+    const y = step.y0 + dy * u;
+    const a = Math.max(0, along - SPOT_HALF);
+    const b = Math.min(len, along + SPOT_HALF);
+    spot.setAttribute("x1", String(step.x0 + ux * a));
+    spot.setAttribute("y1", String(step.y0 + uy * a));
+    spot.setAttribute("x2", String(step.x0 + ux * b));
+    spot.setAttribute("y2", String(step.y0 + uy * b));
+    g.setAttribute("transform", `translate(${x} ${y})`);
+    g.setAttribute("opacity", u < 0.04 || u > 0.96 ? "0.4" : "1");
+    spot.setAttribute("opacity", u < 0.04 || u > 0.96 ? "0.35" : "0.85");
+    if (step.el?.getAttribute("data-kind") === "timeline-lit") {
+      const lit = step.el as HTMLElement;
+      lit.style.opacity = "1";
+      lit.style.visibility = "";
+      lit.style.clipPath = `inset(0 0 ${Math.max(0, (1 - u) * 100)}% 0)`;
     }
-
-    const dx = step.x1 - step.x0;
-    const dy = step.y1 - step.y0;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
-
-    const spot = document.createElementNS(NS, "line");
-    spot.setAttribute("class", "flow-spark-spot");
-    spot.setAttribute("stroke", step.color);
-    spot.setAttribute("stroke-width", "3.5");
-    spot.setAttribute("stroke-linecap", "round");
-    spot.setAttribute("opacity", "0.85");
-    spot.style.filter = `drop-shadow(0 0 3px ${step.color})`;
-    layer.appendChild(spot);
-
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("class", "flow-spark");
-    const glow = document.createElementNS(NS, "circle");
-    glow.setAttribute("class", "flow-spark-glow");
-    glow.setAttribute("r", String(SPARK_R * 1.6));
-    glow.setAttribute("cx", "0");
-    glow.setAttribute("cy", "0");
-    glow.setAttribute("fill", step.color);
-    glow.setAttribute("opacity", "0.28");
-    const core = document.createElementNS(NS, "circle");
-    core.setAttribute("r", String(SPARK_R));
-    core.setAttribute("cx", "0");
-    core.setAttribute("cy", "0");
-    core.setAttribute("fill", "#f4f4f5");
-    core.setAttribute("stroke", step.color);
-    core.setAttribute("stroke-width", "1.2");
-    g.appendChild(glow);
-    g.appendChild(core);
-    layer.appendChild(g);
-
-    const ms = Math.max(70, durationFor(len) * speed);
-    const t0 = performance.now();
-
-    const place = (u: number) => {
-      const along = u * len;
-      const x = step.x0 + dx * u;
-      const y = step.y0 + dy * u;
-      const a = Math.max(0, along - SPOT_HALF);
-      const b = Math.min(len, along + SPOT_HALF);
-      spot.setAttribute("x1", String(step.x0 + ux * a));
-      spot.setAttribute("y1", String(step.y0 + uy * a));
-      spot.setAttribute("x2", String(step.x0 + ux * b));
-      spot.setAttribute("y2", String(step.y0 + uy * b));
-      g.setAttribute("transform", `translate(${x} ${y})`);
-      g.setAttribute("opacity", u < 0.04 || u > 0.96 ? "0.4" : "1");
-      spot.setAttribute("opacity", u < 0.04 || u > 0.96 ? "0.35" : "0.85");
-      if (step.el?.getAttribute("data-kind") === "timeline-lit") {
-        const lit = step.el as HTMLElement;
-        lit.style.opacity = "1";
-        lit.style.visibility = "";
-        lit.style.clipPath = `inset(0 0 ${Math.max(0, (1 - u) * 100)}% 0)`;
-      }
-      onSparkY?.(y);
-    };
-    place(0);
-
-    let raf = 0;
-    const finish = () => {
-      if (raf) cancelAnimationFrame(raf);
-      spot.remove();
-      g.remove();
-      resolve();
-    };
-    signal.addEventListener("abort", finish, { once: true });
-
-    const tick = (now: number) => {
-      if (signal.aborted) return;
-      const u = Math.min(1, (now - t0) / ms);
-      place(u);
-      if (u < 1) raf = requestAnimationFrame(tick);
-      else finish();
-    };
-    raf = requestAnimationFrame(tick);
-  });
+    onSparkY?.(y);
+  };
+  try { await animateFrames(ms, signal, place); }
+  finally { remove(); }
 }
 
 async function playSteps(
@@ -526,10 +439,7 @@ export async function playStageRevealTour(
     stageIo?.finish?.();
     return;
   }
-  const tree = compiledExecutionTree(svg);
-  const allPathIds = tree?.kind === "sequence"
-    ? tree.children.flatMap((child) => child.kind === "sequence" && child.pathId ? [child.pathId] : [])
-    : [];
+  const allPathIds = sceneIndex(svg).paths;
 
   const awaits = collectAwaitTracks(svg);
   let maxSparkY = -Infinity;
@@ -561,84 +471,4 @@ export async function playStageRevealTour(
     clearSparks(svg);
     stageIo?.finish?.();
   }
-}
-
-export async function playEventTour(
-  svg: SVGSVGElement,
-  pathIds: string[],
-  signal: AbortSignal,
-): Promise<void> {
-  if (prefersReducedMotion() || !pathIds.length) return;
-  const layer = ensureSparkLayer(svg);
-  // 悬停期间只编一次步骤；每圈重放同一份，避免第二圈重算时像「从下一节点起」
-  const tours = pathIds
-    .map((pathId) => buildTourSteps(svg, pathId))
-    .filter((steps) => steps.length > 0);
-  if (!tours.length) return;
-
-  while (!signal.aborted) {
-    clearSparks(svg);
-    for (const steps of tours) {
-      if (signal.aborted) break;
-      await playSteps(layer, steps, signal);
-    }
-    if (signal.aborted) break;
-    await wait(300, signal);
-  }
-  clearSparks(svg);
-}
-
-/** 绑定 event 芯片悬停 → 光点沿 lit 游览 */
-export function bindPathSparkHover(svg: SVGSVGElement): () => void {
-  let ctrl: AbortController | null = null;
-  let activeKey = "";
-
-  const stop = () => {
-    ctrl?.abort();
-    ctrl = null;
-    activeKey = "";
-    clearSparks(svg);
-  };
-
-  const onEnter = (ev: Event) => {
-    const t = ev.target as Element | null;
-    const chip = t?.closest?.('[data-kind="event-chip"]') as Element | null;
-    if (!chip) return;
-    const key =
-      chip.getAttribute("data-id") ||
-      chip.getAttribute("data-event-label") ||
-      "";
-    if (!key || key === activeKey) return;
-
-    const tree = compiledExecutionTree(svg);
-    const allPathIds = tree?.kind === "sequence"
-      ? tree.children.flatMap((child) => child.kind === "sequence" && child.pathId ? [child.pathId] : [])
-      : [];
-    const seeds = pathIdsForEventChip(chip, allPathIds);
-    const pathIds = seeds;
-    if (!pathIds.length) return;
-
-    stop();
-    activeKey = key;
-    ctrl = new AbortController();
-    void playEventTour(svg, pathIds, ctrl.signal);
-  };
-
-  const onLeave = (ev: Event) => {
-    const t = ev.target as Element | null;
-    const chip = t?.closest?.('[data-kind="event-chip"]');
-    if (!chip) return;
-    const related = (ev as PointerEvent).relatedTarget as Element | null;
-    if (related && chip.contains(related)) return;
-    stop();
-  };
-
-  svg.addEventListener("pointerover", onEnter);
-  svg.addEventListener("pointerout", onLeave);
-
-  return () => {
-    stop();
-    svg.removeEventListener("pointerover", onEnter);
-    svg.removeEventListener("pointerout", onLeave);
-  };
 }

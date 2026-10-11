@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateAnnotationTarget } from "../../src/AnnotationStore/targetValidation.ts";
+import { validateAnnotationTarget } from "../../src/DesignReview/targetValidation.ts";
 
 const project = {
   ir: { stages: ["Plan"] },

@@ -238,7 +238,7 @@ declare environment Runtime
 test("严格规范：自指项目文档通过严格检测", () => {
   const path = require("node:path");
   const { fileURLToPath } = require("node:url");
-  const { loadProjectSource: loadRealProjectSource } = require("../../../src/Compiler/loadProjectSource.cjs");
+  const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 const loadProjectSource = (dir) => {
  const actual=loadRealProjectSource(dir);
  if(!actual.includes("```state-model"))return actual;

@@ -1,4 +1,3 @@
-import type { FrameNode } from "../types";
 
 export const NS = "http://www.w3.org/2000/svg";
 export const LABEL_BG = "#181c21";
@@ -13,7 +12,8 @@ export const HOP_STROKE = "#a1a1aa";
 export const HOP_PAYLOAD = "#a1a1aa";
 /** 跨 ENV 边界埠：圆环外半径 */
 /** 与文档 Markdown（--ui-font-size）统一 */
-export const UI_FONT_SIZE = 15;
+export {UI_FONT_SIZE, estimateLabelWidth, fitActorTagBox} from "../../geometry/metrics.ts";
+import {UI_FONT_SIZE, estimateLabelWidth} from "../../geometry/metrics.ts";
 
 export function solidTint(color: string): string {
   return `color-mix(in srgb, ${color} 30%, #000)`;
@@ -33,14 +33,10 @@ export function eventSelfRing(cx: number, cy: number, color: string): SVGElement
   const g = el("g");
   g.setAttribute("data-kind", "event-self-ring");
   const bulge = 12;
-  const path = el("path");
-  path.setAttribute(
-    "d",
-    `M ${cx + 1} ${cy - 6} C ${cx + bulge + 8} ${cy - 8}, ${cx + bulge + 8} ${cy + 8}, ${cx + 1} ${cy + 6}`,
-  );
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", color);
-  path.setAttribute("stroke-width", "1.75");
+  const path = el("path", {
+    "d": `M ${cx + 1} ${cy - 6} C ${cx + bulge + 8} ${cy - 8}, ${cx + bulge + 8} ${cy + 8}, ${cx + 1} ${cy + 6}`,
+    "fill": "none", "stroke": color, "stroke-width": "1.75",
+  });
   g.appendChild(path);
   const tip = el("polygon");
   tip.setAttribute(
@@ -53,10 +49,6 @@ export function eventSelfRing(cx: number, cy: number, color: string): SVGElement
 }
 
 /** 估算标签文字宽（与方法方块同量级） */
-export function estimateLabelWidth(text: string, fontSize = UI_FONT_SIZE): number {
-  return Math.max(String(text || "").length * (fontSize * 0.58), fontSize * 1.6);
-}
-
 /**
  * 输入 event tag：六边形长条（两端尖，像领形）。白色，不随 Domain。
  * 文案居中；返回整组，调用方挂 data-element。
@@ -75,7 +67,7 @@ export function eventInTag(
   const h = Math.max(fs + 8, 20);
   const tip = Math.max(8, h * 0.45);
   let textW = estimateLabelWidth(label, fs);
-  let innerW = textW + padX * 2;
+  const innerW = textW + padX * 2;
   fs = fitTagFontSize(label, innerW, baseFs);
   textW = estimateLabelWidth(label, fs);
   const w = textW + padX * 2 + tip * 2;
@@ -94,28 +86,7 @@ export function eventInTag(
     "Z",
   ].join(" ");
 
-  const g = el("g");
-  g.setAttribute("data-kind", "event-in-tag");
-  g.setAttribute("data-io", "in");
-  const path = el("path");
-  path.setAttribute("d", d);
-  path.setAttribute("fill", TAG_FILL);
-  path.setAttribute("stroke", TAG_STROKE);
-  path.setAttribute("stroke-width", "1.25");
-  g.appendChild(path);
-  if (label) {
-    const t = el("text");
-    t.setAttribute("x", String(cx));
-    t.setAttribute("y", String(cy));
-    t.setAttribute("text-anchor", "middle");
-    t.setAttribute("dominant-baseline", "middle");
-    t.setAttribute("fill", TAG_TEXT);
-    t.setAttribute("font-size", String(fs));
-    t.setAttribute("font-weight", "600");
-    t.textContent = label;
-    g.appendChild(t);
-  }
-  return g;
+  return boundaryTag("in", cx, cy, label, fs, d);
 }
 
 function fitTagFontSize(
@@ -171,7 +142,7 @@ export function eventOutTag(
   const padX = 10;
   let textW = estimateLabelWidth(label, fs);
   const h = Math.max(fs + 8, 20);
-  let pinch = Math.max(3, (textW + padX * 2) * 0.05);
+  const pinch = Math.max(3, (textW + padX * 2) * 0.05);
   let w = textW + padX * 2;
   fs = fitTagFontSize(label, w - pinch * 2, baseFs);
   textW = estimateLabelWidth(label, fs);
@@ -179,222 +150,24 @@ export function eventOutTag(
 
   const d = hourglassPathD(cx, cy, w, h);
 
-  const g = el("g");
-  g.setAttribute("data-kind", "event-out-tag");
-  g.setAttribute("data-io", "out");
-  const path = el("path");
-  path.setAttribute("d", d);
-  path.setAttribute("fill", TAG_FILL);
-  path.setAttribute("stroke", TAG_STROKE);
-  path.setAttribute("stroke-width", "1.25");
-  g.appendChild(path);
+  return boundaryTag("out", cx, cy, label, fs, d);
+}
 
+function boundaryTag(io: "in" | "out", cx: number, cy: number, label: string, fontSize: number, d: string) {
+  const group = el("g", { "data-kind": `event-${io}-tag`, "data-io": io });
+  group.appendChild(el("path", { d, fill: TAG_FILL, stroke: TAG_STROKE, "stroke-width": "1.25" }));
   if (label) {
-    const t = el("text");
-    t.setAttribute("x", String(cx));
-    t.setAttribute("y", String(cy));
-    t.setAttribute("text-anchor", "middle");
-    t.setAttribute("dominant-baseline", "middle");
-    t.setAttribute("fill", TAG_TEXT);
-    t.setAttribute("font-size", String(fs));
-    t.setAttribute("font-weight", "600");
-    t.textContent = label;
-    g.appendChild(t);
+    const text = el("text", {
+      x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "middle",
+      fill: TAG_TEXT, "font-size": fontSize, "font-weight": "600",
+    });
+    text.textContent = label;
+    group.appendChild(text);
   }
-  return g;
-}
-
-export function drawFragmentFrame(frame: FrameNode): SVGGElement {
-  const g = el("g") as SVGGElement;
-  g.setAttribute("data-kind", "frame");
-  g.setAttribute("data-id", frame.id);
-  g.setAttribute("data-frame-kind", frame.kind);
-  g.setAttribute("data-element", "1");
-  g.setAttribute("data-morph-base", `frame|${frame.id}`);
-
-  const { x, y, width: w, height: h } = frame.box;
-  const stroke = "rgba(200, 206, 214, 0.75)";
-
-  const rect = el("rect");
-  setBox(rect, frame.box);
-  rect.setAttribute("fill", "none");
-  rect.setAttribute("stroke", stroke);
-  rect.setAttribute("stroke-width", "1.5");
-  rect.setAttribute("stroke-dasharray", "6 4");
-  rect.style.pointerEvents = "none";
-  g.appendChild(rect);
-
-  // 左上角 kind 标签底（alt / opt …）
-  const kindLabel = frame.kind === "other" ? frame.label.split(/\s+/)[0] : frame.kind;
-  const pillW = Math.max(36, kindLabel.length * 8 + 14);
-  const pillH = 22;
-  const pill = el("rect");
-  pill.setAttribute("x", String(x));
-  pill.setAttribute("y", String(y));
-  pill.setAttribute("width", String(pillW));
-  pill.setAttribute("height", String(pillH));
-  pill.setAttribute("fill", "rgba(63,63,70,0.95)");
-  pill.setAttribute("stroke", stroke);
-  pill.setAttribute("stroke-width", "1");
-  g.appendChild(pill);
-
-  const kindText = el("text");
-  kindText.setAttribute("x", String(x + pillW / 2));
-  kindText.setAttribute("y", String(y + pillH / 2 + 1));
-  kindText.setAttribute("text-anchor", "middle");
-  kindText.setAttribute("dominant-baseline", "middle");
-  kindText.setAttribute("fill", "#e8eaed");
-  kindText.setAttribute("font-size", String(UI_FONT_SIZE));
-  kindText.setAttribute("font-weight", "600");
-  kindText.textContent = kindLabel;
-  g.appendChild(kindText);
-
-  // 条件标签 + else 分割线
-  const sections = frame.sections || [];
-  for (let i = 0; i < sections.length; i++) {
-    const sec = sections[i];
-    if (i > 0) {
-      const div = el("line");
-      div.setAttribute("x1", String(x));
-      div.setAttribute("y1", String(sec.y));
-      div.setAttribute("x2", String(x + w));
-      div.setAttribute("y2", String(sec.y));
-      div.setAttribute("stroke", stroke);
-      div.setAttribute("stroke-width", "1.25");
-      div.setAttribute("stroke-dasharray", "6 4");
-      div.style.pointerEvents = "none";
-      g.appendChild(div);
-    }
-    if (!sec.label) continue;
-    const label = el("text");
-    const lx = i === 0 ? x + pillW + 8 : x + 10;
-    const ly = i === 0 ? y + pillH / 2 + 1 : sec.y - 6;
-    label.setAttribute("x", String(lx));
-    label.setAttribute("y", String(ly));
-    if (i === 0) {
-      label.setAttribute("dominant-baseline", "middle");
-    }
-    label.setAttribute("fill", "#c5cad3");
-    label.setAttribute("font-size", String(UI_FONT_SIZE));
-    label.textContent = sec.label;
-    g.appendChild(label);
-  }
-
-  return g;
-}
-
-export function drawPillFrame(opts: {
-  kind: string;
-  id: string;
-  box: { x: number; y: number; width: number; height: number };
-  label: string;
-  color: string;
-  dashed?: boolean;
-  frameKind?: string;
-}): SVGGElement {
-  const g = el("g") as SVGGElement;
-  g.setAttribute("data-kind", opts.kind);
-  g.setAttribute("data-id", opts.id);
-  if (opts.frameKind) g.setAttribute("data-frame-kind", opts.frameKind);
-  g.setAttribute("data-element", "1");
-  g.setAttribute("data-morph-base", `${opts.kind}|${opts.id}`);
-
-  const { x, y, width: w, height: h } = opts.box;
-  const c = opts.color;
-  const r = 8;
-  const pillPadX = 10;
-  const pillPadY = 4;
-  const fontSize = UI_FONT_SIZE;
-  const tw = Math.max(40, opts.label.length * (fontSize * 0.62));
-  const th = fontSize + 2;
-  const pillW = tw + pillPadX * 2;
-  const pillH = th + pillPadY * 2;
-  const pillCenterX = Math.min(
-    x + w - pillW / 2 - 4,
-    Math.max(x + pillW / 2 + 4, x + w / 2),
-  );
-  const pillX = pillCenterX - pillW / 2;
-  const pillY = y - pillH / 2;
-  const gapL = pillX - 2;
-  const gapR = pillX + pillW + 2;
-
-  // 顶边中间留缺口给 pill（旧 async 框画法）
-  const d = [
-    `M ${gapR} ${y}`,
-    `H ${x + w - r}`,
-    `Q ${x + w} ${y} ${x + w} ${y + r}`,
-    `V ${y + h - r}`,
-    `Q ${x + w} ${y + h} ${x + w - r} ${y + h}`,
-    `H ${x + r}`,
-    `Q ${x} ${y + h} ${x} ${y + h - r}`,
-    `V ${y + r}`,
-    `Q ${x} ${y} ${x + r} ${y}`,
-    `H ${gapL}`,
-  ].join(" ");
-
-  const frame = el("path");
-  frame.setAttribute("d", d);
-  frame.setAttribute("fill", "none");
-  frame.setAttribute("stroke", c);
-  frame.setAttribute("stroke-width", "1.75");
-  if (opts.dashed) frame.setAttribute("stroke-dasharray", "7 5");
-  frame.setAttribute("stroke-linecap", "round");
-  frame.setAttribute("stroke-linejoin", "round");
-  frame.style.pointerEvents = "none";
-  g.appendChild(frame);
-
-  const pill = el("rect");
-  pill.setAttribute("x", String(pillX));
-  pill.setAttribute("y", String(pillY));
-  pill.setAttribute("width", String(Math.min(pillW, w - 8)));
-  pill.setAttribute("height", String(pillH));
-  pill.setAttribute("rx", "8");
-  pill.setAttribute("fill", solidTint(c));
-  pill.setAttribute("stroke", c);
-  pill.setAttribute("stroke-width", "1.25");
-  g.appendChild(pill);
-
-  const label = el("text");
-  label.setAttribute("x", String(pillCenterX));
-  label.setAttribute("y", String(pillY + pillH / 2 + 0.5));
-  label.setAttribute("text-anchor", "middle");
-  label.setAttribute("dominant-baseline", "middle");
-  label.setAttribute("fill", c);
-  label.setAttribute("font-size", String(fontSize));
-  label.setAttribute("font-weight", "600");
-  label.textContent = opts.label;
-  g.appendChild(label);
-
-  return g;
+  return group;
 }
 
 /** Domain 标签几何（略小于 Mermaid 默认，底边/顶边对齐以便接生命线） */
-export function fitActorTagBox(
-  box: { x: number; y: number; width: number; height: number },
-  name: string,
-  centerX: number,
-  role: "header" | "footer",
-): { x: number; y: number; width: number; height: number } {
-  const tagH = 26;
-  const tagW = Math.max(52, Math.min(box.width, name.length * 8.6 + 20));
-  if (role === "header") {
-    // 底边贴原盒底 → 与 lineY1 相接
-    return {
-      x: centerX - tagW / 2,
-      y: box.y + Math.max(0, box.height - tagH),
-      width: tagW,
-      height: tagH,
-    };
-  }
-  // footer：顶边贴原盒顶 → 与 lineY2 相接
-  return {
-    x: centerX - tagW / 2,
-    y: box.y,
-    width: tagW,
-    height: tagH,
-  };
-}
-
 /** 画出独立可 morph 的 Domain 标签（头/脚分离，避免整列高盒当原点） */
 export function drawActorBox(
   parent: SVGElement,
@@ -419,7 +192,6 @@ export function drawActorBox(
   g.setAttribute("data-actor", opts.actorId);
   if (opts.envId) g.setAttribute("data-env", opts.envId);
   if (opts.domain) g.setAttribute("data-domain", opts.domain);
-  g.setAttribute("data-morph-base", `${kind}|${opts.actorId}`);
   if (opts.onClick || opts.onDblClick) {
     g.style.cursor = "pointer";
   }
@@ -441,14 +213,10 @@ export function drawActorBox(
   head.setAttribute("stroke-width", "1.5");
   g.appendChild(head);
 
-  const text = el("text");
-  text.setAttribute("x", String(centerX));
-  text.setAttribute("y", String(box.y + box.height / 2 + 1));
-  text.setAttribute("text-anchor", "middle");
-  text.setAttribute("dominant-baseline", "middle");
-  text.setAttribute("fill", color);
-  text.setAttribute("font-size", String(fontSize));
-  text.setAttribute("font-weight", "600");
+  const text = el("text", {
+    "x": centerX, "y": box.y + box.height / 2 + 1, "text-anchor": "middle",
+    "dominant-baseline": "middle", "fill": color, "font-size": fontSize, "font-weight": "600",
+  });
   text.textContent = name;
   g.appendChild(text);
   parent.appendChild(g);
@@ -470,7 +238,6 @@ export function drawHumanFigure(
   g.setAttribute("data-id", opts.actorId);
   g.setAttribute("data-actor", opts.actorId);
   g.setAttribute("data-actor-type", "human");
-  g.setAttribute("data-morph-base", `${kind}|${opts.actorId}`);
 
   const cx = centerX;
   const stroke = color || "#e8eaed";
@@ -481,65 +248,47 @@ export function drawHumanFigure(
   const hipY = neckY + 16;
   const footY = hipY + 12;
 
-  const head = el("circle");
-  head.setAttribute("cx", String(cx));
-  head.setAttribute("cy", String(headCy));
-  head.setAttribute("r", String(r));
-  head.setAttribute("fill", "none");
-  head.setAttribute("stroke", stroke);
-  head.setAttribute("stroke-width", "1.5");
+  const head = el("circle", {
+    "cx": cx, "cy": headCy, "r": r, "fill": "none", "stroke": stroke, "stroke-width": "1.5",
+  });
   g.appendChild(head);
 
-  const torso = el("line");
-  torso.setAttribute("x1", String(cx));
-  torso.setAttribute("y1", String(neckY));
-  torso.setAttribute("x2", String(cx));
-  torso.setAttribute("y2", String(hipY));
-  torso.setAttribute("stroke", stroke);
-  torso.setAttribute("stroke-width", "1.5");
-  torso.setAttribute("stroke-linecap", "round");
+  const torso = el("line", {
+    "x1": cx, "y1": neckY, "x2": cx, "y2": hipY, "stroke": stroke, "stroke-width": "1.5",
+    "stroke-linecap": "round",
+  });
   g.appendChild(torso);
 
   const armY = neckY + 5;
-  const arms = el("line");
-  arms.setAttribute("x1", String(cx - 11));
-  arms.setAttribute("y1", String(armY));
-  arms.setAttribute("x2", String(cx + 11));
-  arms.setAttribute("y2", String(armY));
-  arms.setAttribute("stroke", stroke);
-  arms.setAttribute("stroke-width", "1.5");
-  arms.setAttribute("stroke-linecap", "round");
+  const arms = el("line", {
+    "x1": cx - 11, "y1": armY, "x2": cx + 11, "y2": armY, "stroke": stroke, "stroke-width": "1.5",
+    "stroke-linecap": "round",
+  });
   g.appendChild(arms);
 
   const leg = (dx: number) => {
-    const ln = el("line");
-    ln.setAttribute("x1", String(cx));
-    ln.setAttribute("y1", String(hipY));
-    ln.setAttribute("x2", String(cx + dx));
-    ln.setAttribute("y2", String(footY));
-    ln.setAttribute("stroke", stroke);
-    ln.setAttribute("stroke-width", "1.5");
-    ln.setAttribute("stroke-linecap", "round");
+    const ln = el("line", {
+      "x1": cx, "y1": hipY, "x2": cx + dx, "y2": footY, "stroke": stroke, "stroke-width": "1.5",
+      "stroke-linecap": "round",
+    });
     g.appendChild(ln);
   };
   leg(-9);
   leg(9);
 
-  const text = el("text");
-  text.setAttribute("x", String(cx));
-  text.setAttribute("y", String(box.y - 4));
-  text.setAttribute("text-anchor", "middle");
-  text.setAttribute("dominant-baseline", "auto");
-  text.setAttribute("fill", stroke);
-  text.setAttribute("font-size", String(UI_FONT_SIZE - 1));
-  text.setAttribute("font-weight", "600");
+  const text = el("text", {
+    "x": cx, "y": box.y - 4, "text-anchor": "middle", "dominant-baseline": "auto", "fill": stroke,
+    "font-size": UI_FONT_SIZE - 1, "font-weight": "600",
+  });
   text.textContent = name;
   g.appendChild(text);
   parent.appendChild(g);
 }
 
-export function el(name: string): SVGElement {
-  return document.createElementNS(NS, name);
+export function el(name: string, attributes: Record<string, string | number | boolean> = {}): SVGElement {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+  return node;
 }
 
 export function setBox(
@@ -553,14 +302,10 @@ export function setBox(
 }
 
 export function arrowMarker(id: string, color: string): SVGMarkerElement {
-  const marker = el("marker") as SVGMarkerElement;
-  marker.setAttribute("id", id);
-  marker.setAttribute("viewBox", "0 0 10 10");
-  marker.setAttribute("refX", "9");
-  marker.setAttribute("refY", "5");
-  marker.setAttribute("markerWidth", "7");
-  marker.setAttribute("markerHeight", "7");
-  marker.setAttribute("orient", "auto-start-reverse");
+  const marker = el("marker", {
+    "id": id, "viewBox": "0 0 10 10", "refX": "9", "refY": "5", "markerWidth": "7", "markerHeight": "7",
+    "orient": "auto-start-reverse",
+  }) as SVGMarkerElement;
   const tip = el("path");
   tip.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
   tip.setAttribute("fill", color);
@@ -590,15 +335,6 @@ export function splitHopLabel(
   return { payload, port: m[2], event: eventName || undefined };
 }
 
-/** 跨 env 标签单行文案：`Http: «Snapshot»`（Port 正体、载荷斜体由渲染层分 tspan） */
-export function formatHopLine(
-  split: { payload: string; port: string },
-): { portPart: string; payloadPart: string; line: string } {
-  const portPart = split.payload ? `${split.port}: ` : split.port;
-  const payloadPart = split.payload || "";
-  return { portPart, payloadPart, line: portPart + payloadPart };
-}
-
 /** Domain 生命线 ↔ 埠外侧；直线。入站可带箭头（指向真实 Domain，不指 port） */
 export function stub(
   x1: number,
@@ -611,14 +347,10 @@ export function stub(
   g.setAttribute("data-kind", "hop-stub");
   const dx = x2 - x1;
   if (Math.abs(dx) < 2) return g;
-  const line = el("line");
-  line.setAttribute("x1", String(x1));
-  line.setAttribute("y1", String(y1));
-  line.setAttribute("x2", String(x2));
-  line.setAttribute("y2", String(y2));
-  line.setAttribute("stroke", HOP_STROKE);
-  line.setAttribute("stroke-width", "3");
-  line.setAttribute("stroke-linecap", "round");
+  const line = el("line", {
+    "x1": x1, "y1": y1, "x2": x2, "y2": y2, "stroke": HOP_STROKE, "stroke-width": "3",
+    "stroke-linecap": "round",
+  });
   if (opts?.arrow) {
     line.setAttribute("marker-end", "url(#arrow-hop)");
   }
@@ -628,22 +360,27 @@ export function stub(
 }
 
 /** stub 旁短标签：出站 send / 入站 event */
-export function stubCaption(
-  parent: SVGElement,
-  x: number,
-  y: number,
-  text: string,
-  color: string,
-): void {
-  const t = el("text");
-  t.setAttribute("data-kind", "hop-stub-caption");
-  t.setAttribute("x", String(x));
-  t.setAttribute("y", String(y));
-  t.setAttribute("text-anchor", "middle");
-  t.setAttribute("dominant-baseline", "auto");
-  t.setAttribute("fill", color);
-  t.setAttribute("font-size", String(UI_FONT_SIZE));
-  t.textContent = text;
-  t.style.pointerEvents = "none";
-  parent.appendChild(t);
+
+/** Shared light particle for straight calls and curved Stage IO edges. */
+export function drawSpark(layer: SVGElement, color: string, glowClass = "") {
+  const spot = el("line", {
+    "class": "flow-spark-spot", "stroke": color, "stroke-width": "3.5", "stroke-linecap": "round",
+    "opacity": "0.85",
+  });
+  spot.style.filter = `drop-shadow(0 0 3px ${color})`;
+  const particle = el("g");
+  particle.setAttribute("class", "flow-spark");
+  const glow = el("circle");
+  if (glowClass) glow.setAttribute("class", glowClass);
+  glow.setAttribute("r", String(4.5 * 1.6));
+  glow.setAttribute("cx", "0");
+  glow.setAttribute("cy", "0");
+  glow.setAttribute("fill", color);
+  glow.setAttribute("opacity", "0.28");
+  const core = el("circle", {
+    "r": "4.5", "cx": "0", "cy": "0", "fill": "#f4f4f5", "stroke": color, "stroke-width": "1.2",
+  });
+  particle.append(glow, core);
+  layer.append(spot, particle);
+  return { spot, particle, remove: () => { spot.remove(); particle.remove(); } };
 }
