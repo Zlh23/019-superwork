@@ -22,7 +22,7 @@ test('choice 和 parallel 由编译作用域明确区分，不能靠布局判断
   assert.deepEqual(result.children[0].children.map(n=>n.children.length),[2,2]);
 });
 test('实际 Stage / Event / 折叠 / Interface 展开的树完整覆盖可见消息且顺序不变',()=>{
-  const source=loadProjectSource('./docs');const ir=Flow.parseFlow(source);
+  const source=loadProjectSource('./_docs');const ir=Flow.parseFlow(source);
   const scenarios=[['Start',null],['End',null],...(ir.handlerGroups.find(g=>g.stage==='Update').tabs.map(t=>['Update',t.id]))];
   for(const [stage,event] of scenarios) for(const folded of [false,true]) {
     const out=Flow.emitGraph(ir,new Set([stage]),event?new Set([event]):null,folded?new Set(['Backend ENV']):new Set(),!folded&&stage==='Update'?{envName:'Backend ENV',domain:'Compiler',interface:'loadProject'}:null);
@@ -59,7 +59,7 @@ test('expansion membership includes nested returns but excludes adjacent indepen
 });
 
 test('Plan compatibility AST links its request and return to the resolved cross op without mutating FlowIR', () => {
-  const ir=Flow.parseFlow(loadProjectSource('./docs'));
+  const ir=Flow.parseFlow(loadProjectSource('./_docs'));
   const before=JSON.stringify(ir);
   const target={envName:'Agent ENV',domain:'Agent',interface:'Plan'};
   const compile=()=>Flow.emitGraph(ir,new Set(['Plan']),null,new Set(),target);
@@ -75,8 +75,8 @@ test('Plan compatibility AST links its request and return to the resolved cross 
 });
 
 test('real document expansion matches repeated body text to distinct op identities', () => {
-  const docs=require('../../../../src/ProjectDocuments/loadWorkspaceDocs.cjs').loadWorkspaceDocs('./docs');
-  const ir=Flow.parseFlow(loadProjectSource('./docs'));
+  const docs=require('../../../../src/ProjectDocuments/loadWorkspaceDocs.cjs').loadWorkspaceDocs('./_docs');
+  const ir=Flow.parseFlow(loadProjectSource('./_docs'));
   for (const env of docs.environments) for (const domain of env.parts.domains) for (const iface of domain.interfaces) {
     const out=Flow.emitGraph(ir,new Set(['Plan']),null,new Set(),{envName:env.name,domain:domain.name,interface:iface.sig,steps:iface.steps||[]});
     assert.equal(out.interfaceExpansion.segmentation.ok,true,env.name+'/'+domain.name+'/'+iface.sig+': '+out.interfaceExpansion.segmentation.errors.join(';'));

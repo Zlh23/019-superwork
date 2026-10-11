@@ -19,7 +19,7 @@ const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
-const docsDir = path.join(root, "docs");
+const docsDir = path.join(root, "_docs");
 
 test("CallStructure：加载入口为 Compiler.loadProject", () => {
   const source = loadProjectSource(docsDir);

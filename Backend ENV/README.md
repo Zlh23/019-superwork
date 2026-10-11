@@ -1,7 +1,8 @@
 # Backend ENV
 
-Backend Environment 的源码根目录。
+独立 Node HTTP 服务。运行时源码位于 `src/`，自动化测试位于 `test/`，依赖只安装在本 Environment。
+服务入口为 `src/Gateway/server.ts`；它挂载 Catalog、Compiler、Projection、DesignReview、PresentStore 与 Gateway 提供的处理器。
 
-运行时实现位于 `src/`，自动化测试位于 `test/`。Domain 为 Catalog、Compiler、PresentStore、AnnotationStore、McpServer；Next API 薄入口位于 UI ENV，业务处理器位于本 Environment。
-
-设计入口：[`../docs/_Backend-ENV/_Backend-ENV.md`](../docs/_Backend-ENV/_Backend-ENV.md)。源码归属与目标依赖边界见 [`../docs/__Source-Layout.md`](../docs/__Source-Layout.md)；当前浏览器投影兼容链尚未隔离，见 STRUCT-06。当前证据与问题只维护在 docs 的 Progress / Problem-Audit。
+设计入口：[`_Backend-ENV`](../_docs/_Backend-ENV/_Backend-ENV.md)。全仓文件与 Controlled Flow 规则统一由
+[`FileRules`](../_docs/_Backend-ENV/FileRules/FileRules.md) 定义。当前状态与问题分别见
+[`Progress`](../_docs/__Progress.md) 和 [`Problem Audit`](../_docs/__Problem-Audit.md)。

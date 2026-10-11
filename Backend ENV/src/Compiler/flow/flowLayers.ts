@@ -1,5 +1,5 @@
 /**
- * StageMap 顶层流程层（产品契约，与 docs/__Project.md 对齐）。
+ * StageMap 顶层流程层（产品契约，与 _docs/__Project.md 对齐）。
  * 层间无 Stage 转移边；切层只改可见森林。
  */
 

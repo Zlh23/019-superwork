@@ -14,7 +14,7 @@ const loadProjectSource = (dir) => {
  return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
 };
 
-const AI_DOCS = path.resolve(HERE, "../../../docs");
+const AI_DOCS = path.resolve(HERE, "../../../_docs");
 const aiSource = () => loadProjectSource(AI_DOCS);
 
 test("sequenceOps：loadProject 含步骤与唯一 ProjectSnapshot drive", () => {

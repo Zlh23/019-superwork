@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -9,13 +9,13 @@ const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const projectRoot = path.resolve(backendRoot, "..");
 const readJson = (file) => JSON.parse(readFileSync(path.join(projectRoot, file), "utf8"));
 
-test("UI and Backend install independently; the root has no product dependencies", () => {
-  const root = readJson("package.json");
+test("UI and Backend keep independent npm projects; the repository root has no npm project", () => {
   const backend = readJson("Backend ENV/package.json");
   const ui = readJson("UI ENV/package.json");
 
-  assert.deepEqual(root.dependencies || {}, {});
-  assert.deepEqual(root.devDependencies || {}, {});
+  assert.equal(existsSync(path.join(projectRoot, "package.json")), false);
+  assert.equal(existsSync(path.join(projectRoot, "package-lock.json")), false);
+  assert.equal(existsSync(path.join(projectRoot, "scripts")), false);
   assert.equal(backend.dependencies?.next, undefined);
   assert.equal(backend.dependencies?.react, undefined);
   assert.equal(ui.dependencies?.next, "16.3.5");

@@ -6,7 +6,7 @@
     "dev": "tsx watch src/Gateway/server.ts",
     "start": "tsx src/Gateway/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node ../scripts/workspace.mjs test-backend"
+    "test": "node test/run-tests.mjs"
   },
   "dependencies": {
     "tsx": "^4.20.0"

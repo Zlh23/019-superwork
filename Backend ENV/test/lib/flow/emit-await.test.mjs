@@ -15,7 +15,7 @@ const loadProjectSource = (dir) => {
 };
 
 const T004_DOCS = path.resolve(HERE, "../../../../../T004/docs");
-const WORKSPACE_DOCS = path.resolve(HERE, "../../../docs");
+const WORKSPACE_DOCS = path.resolve(HERE, "../../../_docs");
 const t004Source = () => loadProjectSource(T004_DOCS);
 const workspaceSource = () => loadProjectSource(WORKSPACE_DOCS);
 

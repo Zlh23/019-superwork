@@ -18,7 +18,7 @@ declare environment Backend ENV
     event ServerRender → listProjects()
     listProjects() [App.out ProjectCatalog]
       $ 读取 projects 根目录的直接子目录 : projectDiscovery.ts
-      $ 丢弃隐藏目录和缺少 docs/__Project.md 的目录 : projectDiscovery.ts
+      $ 丢弃隐藏目录和缺少 _docs/__Project.md 的目录 : projectDiscovery.ts
       $ 按 locale 排序目录名；枚举失败时保留 error : projectDiscovery.ts
       $ 组装 ProjectCatalog : projectDiscovery.ts
       App.out ProjectCatalog : projectsRoute.ts
@@ -36,7 +36,7 @@ declare environment Backend ENV
       switch 项目装载前置条件 : compileProject.ts
         case 路径非法 : compileProject.ts
           $ 组装包含路径错误的 ProjectSnapshot 并结束 : compileProject.ts
-        case docs/__Project.md 缺失 : compileProject.ts
+        case _docs/__Project.md 缺失 : compileProject.ts
           $ 组装 404 ProjectSnapshot 并结束 : compileProject.ts
         case 可以编译 : compileProject.ts
           $ 按 Project 声明读取 Bridge、Environment 和内部设计文档并合并 source : compileProject.ts

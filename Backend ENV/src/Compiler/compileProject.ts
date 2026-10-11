@@ -26,12 +26,12 @@ function compileProjectFromFiles(name: string): CompiledProject {
   const dir = safeProjectDir(name);
   if (!dir) return { status: 400, body: { error: "非法项目名" } };
 
-  const docsDir = path.join(dir, "docs");
+  const docsDir = path.join(dir, "_docs");
   const projectPath = path.join(docsDir, "__Project.md");
   if (!fs.existsSync(projectPath)) {
     return {
       status: 404,
-      body: { error: "没有 docs/__Project.md", name, hasFlow: false, errors: [], warnings: [], source: "", ir: null, projectDoc: null, environments: [] },
+      body: { error: "没有 _docs/__Project.md", name, hasFlow: false, errors: [], warnings: [], source: "", ir: null, projectDoc: null, environments: [] },
     };
   }
 

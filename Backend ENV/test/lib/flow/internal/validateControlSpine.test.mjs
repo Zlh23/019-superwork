@@ -16,7 +16,7 @@ const loadProjectSource = (dir) => {
 
 const { parseFlow } = require("../../../../src/Compiler/flow/internal/parse.cjs");
 
-const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../docs");
+const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../_docs");
 
 test("本仓 Plan 控制脊：Gateway 穿透到 Compiler", () => {
   const source = loadProjectSource(docsDir);

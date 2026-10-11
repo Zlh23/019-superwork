@@ -1,0 +1,199 @@
+# 控制流执行投影
+
+实现文件：`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
+
+
+从解析后的调用结构生成消息、等待、激活端点、执行树及可见性投影；顺序和因果属于 Compiler，不属于 UI 几何。
+
+## Stage 内独立事件的阅读投影
+
+从 Stage 唯一入口接口体的直接 `handle` 节点生成 `handlerGroups`。它与 `tabGroups` 分开：前者选择本阶段要阅读的运行期事件，后者仍表达 Stage 入口；不得因此给 StageMap 增加入口或端口。身份为 Stage + Domain + Event，不使用绘图顺序。
+
+L3 仅在提供 ViewState 时选择一个独立事件（没有有效选择默认第一项）；完整编译和覆盖校验仍保留全部事件。选中事件内部的 Bridge 入站处理不得再次被阅读过滤截断。切换事件只改变投影，不触发真实请求或改变生命周期。
+
+回归验证：Update 两个不同事件分别只发射自己的请求，并保留各自回程；StageMap inputs 数量不变；handlerGroups 不进入图形页签几何。
+
+显式 await 回程内已经声明同 Environment/Bridge/Type 的 handle 接收时，不再自动注入同一入站处理器。否则一次请求会同时具有 await 与常驻 on，产生冲突并重复呈现接纳。检查必须匹配接收 Environment、Bridge 和 Type，不豁免其他消息处理器。
+
+sequenceOps 的 cross drive 只保留 await 下 Event 的回程标签，不重复执行 Event 体；接纳体由已展开的 CallStructure 操作发射一次。
+
+## 动画路径身份契约
+
+`deriveStayEdges` 必须继承最终投影消息的 Stage / 顶层 Event 身份。以消息作为任一端点的 stay，其 pathId 与该消息 messageMorphKeys 的因果路径一致；Interface 末段继承入站消息路径。不能对含 Event 的消息输出默认 `_` 路径，否则 UI 无法构造完整动画。UI 仅按端点 ID 与此路径连接，不负责修补编译身份。
+
+
+## Control Flow 执行树
+
+编译器在 Interface / CallStructure 展开时记录 Stage、顶层 Event 和 callSite 作用域；L3 在可见性投影后产出 `executionTree`。树的 sequence children 数组是唯一播放顺序，Interface invocation 节点保留 callSite 身份与嵌套。叶节点仅引用 message、note、switch、stay 的语义 ID，不含坐标。消息、Interface 展开、await 回程都按同一编译轨迹排序；独立 Event 保留独立路径，不自动视为并行。
+
+stay 叶在它的 toAnchor 所属步骤前推进；Interface 末段在所属接口揭示后完成。折叠只裁剪可见步骤，不能重排剩余步骤。不存在 executionTree 时 UI 不得回退到坐标、标签或 DOM 排序生成执行顺序。
+
+执行树的 callSite 链使用编译时实际嵌套的调用作用域，包括 Bridge 引出的对端 Invocation；不能只用各 Domain 独立声明根拼成目录。step 节点保留伪代码顺序且不制造绘图行。choice / parallel 来自显式 AST 分支作用域，选择来自投影视图，不从相同起点推断并行。
+
+
+## StageScope / Event 分类编译
+
+Environment 的 `behavior name()` 声明私有阶段行为；Project 的 `scope Domain.name()` 引用它。Compiler 保留 declaredCallables 作为全部实现索引，declaredInterfaces 仅包含公开能力，declaredBehaviors 仅包含私有阶段行为。Stage scope 与兼容 in 均由一个根投影，StageScope 是有效行为范围，不能被普通 Call 或 Event bind 使用。
+
+trigger / notification 是阶段内独立事件；result 仅位于匹配 Bridge 与 Type 的 await 续体中。无 await、Type 不匹配和公开 Event 绑定 result 均拒绝。StageScope.handlers 只列阶段直接 handler，不把嵌套 result 列成可独立触发入口。执行树注明 stageScope，分路径表达各事件；不把文档排列当作运行期先后顺序。
+
+
+CallStructure 私有根种类为 stageScope，并在 scopeRoots 中索引；执行树的范围节点携带 scopeId / behavior，不用 callSiteId / interface 冒充一次公开调用。interfaceRoots 兼容索引保留全部实现供旧阅读界面寻址，是否公开只能读取 declaredInterfaces，不能由该兼容索引推定。
+
+## Stage 包含目录
+
+解析 `stage Child parent Parent` 为原 Stage label 和独立 parent 属性，向 FlowIR 输出 stageParents；校验父级存在、名称唯一和无包含环。包含目录不参与 CallStructure 或生成新调用。
+
+## 渐进设计 Pending
+
+Pending Stage 只校验稳定名称和包含关系，不要求根 Interface；执行投影不得补造其流程。Pending Control 只保留说明，正式部分保持严格校验。
+
+## 激活端点契约
+
+本节是激活语义的权威契约。`deriveStayEdges` 实现 L3 语义，`buildLitTimelineSegments`
+只把稳定端点投影为几何；二者冲突时视为实现错误。
+
+### lit（细亮条）
+
+- **含义**：控制权正在该 Domain 生命线上推进（该 Domain 是当前因果主线的执行方）。
+- **形态**：与生命线同轴的细亮段；颜色 = Domain 色。
+- **不是**：不是「曾经参与过消息」就整段亮；不是 Stage IO 外栏线；不是 switch case 文案的一部分。
+
+### await bar（宽条）
+
+- **含义**：该 Domain 已发出请求并在等待回程（`.await`）；等待期间**不用** lit 表示推进。
+- **形态**：同轴宽条；覆盖从等待起点消息到回程消息的区间。
+- **互斥**：同一 Domain 同一时刻 lit 与 await 互斥——await 区间内只画 await bar。
+
+### 合法端点
+
+可作为 lit/await 端点的可见物（按控制脊时间序）：
+
+1. 跨 Domain 消息（call / hop / return）
+2. 该 Domain 上的 `interface` 注记
+3. 该 Domain 上的离开 `switch` 菱形（占时序行）
+
+纯 `$` 步骤、Interface 展开框、Stage IO 孔**不**作为端点。
+
+### L3 端点契约
+
+`StayEdge` 必须携带 `fromAnchor / toAnchor`，端点类型只能是 `message`、`interface` 或
+`switch`，并引用 sequenceModel 投影后仍稳定的元素 id。兼容字段 `fromMessageId /
+toMessageId` 只服务旧消费者，不能成为新的语义源。
+
+- 根段只有在 L3 看见明确的 interface 时生成；缺少合法起点就不点亮。
+- 收到消息但没有后续出站时，只有后方存在对应 interface 才生成末段。
+- 全部分支都立即离开的 switch 可以成为末端；存在继续分支时，lit 穿过菱形接到后续出站。
+- L4 找不到端点 id 时跳过该段并暴露实现错误，不得搜索“附近的 note”补救。
+
+### lit 起止规则
+
+按 Domain、按时间序：
+
+| 情况 | lit 行为 |
+|------|----------|
+| 入口 Domain 从本 Stage 的 interface 开始工作 | 自 **interface 外包围顶边** 亮到其第一条出站消息（根段；不用框中心） |
+| 收到入站后开始工作 | 自 **入站消息** 亮到下一条结束本段工作的出站（return 或续跑出站） |
+| 出站后继续在本 Domain 推进（线性续跑） | 自上一条出站亮到下一条出站 |
+| 进入 await | 出站消息处结束 lit；其后到回程由 await bar 覆盖 |
+| await 结束且还有本 Domain 后续推进 | 自回程消息起重新点 lit |
+| 只收不发（存在真实公开接收 Interface 时） | 自入站消息亮到该 Domain 上对应 **interface 外包围底边**（若无 interface 则不点 lit） |
+| 离开 switch：立刻离开 | lit 在菱形处结束（不再向下续跑） |
+| 离开 switch：继续 | lit 穿过菱形向下，接到后续续跑出站 |
+
+控制脊是否压缩对端**不得**改变规则：图上出现了哪些端点，就按上表点亮。禁止按 Domain 名或「是否 opaque」特判。Human 默认不点 Domain 色 lit。
+
+无满足规则的 lit 区间时不点亮；无 `awaitSpans` 时不画等待条。不得用布局 Y 在缺 L3 端点时猜激活。
+
+
+## UI 展示字段
+
+完成折叠投影后，为每条 note 提供 role、displayText、interfaceStepId；使用同一后端 Environment 排序函数提供 environmentOrder。保留原始 text 供现有编译消费者使用，UI 不重新解析这些展示字段。字段补齐发生在最终投影之后，避免折叠丢失。
+
+## 展开分组交付
+
+InterfaceExpansion 在服务端过滤合法步骤后，使用 projectNoteSegments 一次计算 segmentation（groups、separators、errors）。WorkspaceDocs 的 Interface 使用同一函数生成同形 segmentation；浏览器不能引用内部函数，也不能从伪代码重新分段。group.stepIndexes 是当前步骤数组的寻址位置，不作为持久语义身份。缺少 segmentation 的投影不得猜测分组，应显示明确诊断。
+
+## 图形目标与连接契约
+
+最终 SequenceModel 的 note/message/decision 带编译元素 id；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。箭头关联接口由后端按编译行关系确定，不读取几何距离。投影与执行树共同使用这些元素 id。旧 ordinal 字符串可暂作后端投影局部 id，不等同于稳定持久身份，相关审计保持 OPEN。
+
+执行树引用同一 SequenceModel 的消息、接口与决策身份，不重新分配图元素身份；旧版未标注的中间模型仅保留显式兼容编号。
+
+### 展开消息归属
+
+InterfaceExpansion.membership 明确提供 messageIds 与按 stepId 分组的 stepMessageIds。后端依据编译 executionScope 的调用路径、CallStructure 祖先关系与显式步骤回链计算；返回和子调用保留所属根。不同独立入口的消息不得因相邻或高度重叠被纳入。UI只从这些ID读取几何范围；空成员只显示接口和说明锚点，不吞并后续消息。
+
+### 兼容AST路径回链
+
+兼容投影仍需驱动原AST的节点时，从当前CallStructure调用实例中的原AST引用索引取得op身份；不得按显示文本或消息位置匹配。进入嵌套调用优先采用该op声明的childCallSiteId，退出后恢复父调用与父步骤。无对应op的原语保留根归属，不伪造步骤。
+
+投影上下文对Interface声明与CallStructure作同一次保留引用关系的复制；外部Interface入口读取正式声明体，避免使用旧灌入副本丢失op身份。重复投影不得修改源FlowIR。
+
+### 成功路径不得补造通知
+
+离开switch只投影正式声明的分支与目标。禁止根据Build、ready、通过等名称生成ProjectSnapshot消息或默认Layout.acceptProject。跨Environment通知必须来自已解析cross及其明确接收者；压缩对端未投影的通知作为投影限制登记，不把语义注释当调用声明。
+
+旧步骤读取适配按出现次数一对一匹配相同kind/text的CallStructure操作；已匹配操作不得重复分配。此兼容映射不是持久稳定身份，重复正文仍必须对应不同调用位置。
+
+### 协程外框与挂载边界
+
+后端为async-open交付asyncFrame的kind/domain/label/closeNoteId；按编译顺序在同一Domain内以嵌套栈配对，未闭合不补造结束。mountBoundary标明人类范围绘制的真实边界。UI不解析标签、不按Y寻找匹配close；端点ID映射后只计算盒子。
+
+消息pathId由后端executionScope使用统一stayPathId生成，与执行树/激活段一致。前端不从morph字符串解码Stage/Event，也不通过该字符串重建路径；缺少路径身份的消息不进入光点播放。
+
+Stage IO定位Interface采用编译interfaceTarget的Domain与Interface；事件出口采用编译eventName。UI不解析note正文来取得身份，文案可改变而不改变连接对象。
+
+决策的continuationAnchor由后端同一执行路径的后续可见消息/接口序列给出；其他Event的元素不能作为续行端点。UI映射该ID到几何，不按决策下方元素Y排序。没有后续可见元素时只绘制决策边界端点。
+
+普通Stage出口的anchor由后端选择当前执行路径的终止可见元素；明确关闭事件使用该事件节点。转移目标Interface不是源流程终点。UI仅映射anchor身份；缺少契约不画伪造连接，输出孔仍显示。
+
+每个实际Stage out保留源执行pathId。同目标的不同事件出口分别投影，不能合并为首个事件。普通出口从其pathId读取终止anchor；缺少显式路径时仅在当前Stage恰好只有一个终止路径时提供端点，否则保持未连接，不使用首个路径或事件入口替代完成点。决策出口同样限制源路径。
+
+StageMap拓扑在服务端生成：页面按Stage目录与旧层读取选择预先投影，包含入口、出口及转移；目标按完整Domain/Interface契约定位，不按短名称选择首个状态。旧顶层Call入口与线性兼容仅在此适配。UI消费拓扑，只测量、排序孔位和ELK排版；缺少页面投影不能在浏览器重建。
+
+StageMap节点、端口、出口与边的展示身份由服务端用完整元组JSON编码生成，不用替换符号的字符串拼接或边数组序号。UI仅查找交付的身份；无关Stage插入不改变已有元组的身份。同Stage同名契约的短标签区分另行校验，不宣称编码代替契约闭合。
+
+Stage输入按Domain/Interface去重，不按短名称合并。短名称冲突时显示Domain.Interface；仍冲突时显示完整契约元组。ID始终编码Stage与完整契约，因此添加同名端口只改变必要显示文字，不改变已有端口和转移的身份。
+
+Stage输入导航交付完整Domain/Interface及唯一对应tabId。匹配同时验证接口与Domain归属，不以显示标签回退到首个Tab；无法唯一对应时不提供tabId，仍可交付真实文档契约。
+
+阶段标记 note 由后端提供 role=stage；它属于阶段边界，不作为普通说明绘制。UI不得用 note 正文与Stage名称相等来推断分类。既有文本适配仅在后端最终投影完成。
+
+参与者在最终投影提供kind（human、port、export、module、unknown）。折叠端口使用collapsedStubs真实集合识别，不依赖名称中的双下划线；Human按声明识别。UI消费kind与envName，不按标签猜角色。
+
+## 折叠投影归属
+
+编译后的 SequenceModel 为折叠参与者显式声明 collapsed=true；UI 不再根据 Environment 名称或演员别名猜测 stub。投影交付的 tabGroups.anchorDomain 已映射到对应折叠参与者身份，客户端不再二次投影页签归属。数据语义与别名适配留在 Compiler；UI 折叠层只落实框尺寸、颜色和边界端点。
+
+tabGroups 投影包含 displayFrame：事件目录继续提供导航与选择，只有可视区域参与场景范围框布局。
+
+删除 emit 兼容产物中始终为空的 substages/activeSubstages/substageLabels；真正的 Stage 包含关系仍使用 FlowIR.stageParents 和 StageMap 页面拓扑，不影响父子状态查看。
+
+## 逻辑查看模型边界
+
+Backend 返回调用、消息、参与者、激活语义、展开归属、执行树、Stage 拓扑和语义身份；不返回车道坐标、端点坐标、宽高、文字位置、绘图颜色、障碍矩形或浏览器场景。UI Diagram 用这些逻辑关系计算 StageMap 与 Control Flow 的几何并绘制。几何只决定如何呈现，不能参与调用归属、控制流顺序或身份生成。
+
+### 激活条无推断投影
+
+激活语义只记录明确的 fromAnchor/toAnchor（兼容明确 message ID），坐标映射由 UI 完成。不得按附近 Interface、Event 文字或折叠消息距离补起点；缺少端点时不生成激活段，不得用几何顺序补控制权关系，折叠同样遵循已有 stay。
+
+## 绘制身份边界
+
+逻辑模型可提供明确的元素 kind、局部语义 ID、所属 Environment 与动画所需角色；同一调用的不同语义部件应有可区分身份。身份不能由标签文字、数组位置或当前折叠状态推断。UI 将语义身份绑定到浏览器生成的 SVG 元素；绘制元素和几何坐标不是新的 Backend 流程事实。
+
+
+### 空 graph 兼容字段清理
+
+旧 emitGraph 名称仍是内部调用入口，但产物中的 graph 已长期固定为空字符串，没有浏览器或服务端消费者。删除 emit 结果、FlowViewModel 和项目投影返回中的该字段；执行序列与调用结构仍由同一条编译链产生。公开项目读取与投影入口保持，不恢复图文本双写。
+
+
+### 旧平面 Stage 的入口身份闭合
+
+无显式 out 的旧格式仍按原有兼容规则显示入口和线性关系。已有真实入口标签时，删除为无 in 情况预留的空占位，不能同时保留空孔与真实入口。兼容连线使用该真实入口的已编译身份，不从空标签回退到 Stage 名制造不存在的孔。含显式 out 的新格式不受此规则影响。
+
+重复消息的绘制身份使用编译调用路径、具体步骤与分支归属区分；不以事件内消息序号区分。同标签跨 Environment 消息也必须保留调用位置，折叠仅替换端点，不改变该身份。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
+
+## IO 曲线与孔绑定
+
+StageRailCurve 显式携带 socketId，指向同一 rail 的真实输入或输出孔；UI 不从 curve ID 前缀反解孔身份。该字段只补充绘制绑定，不改变端点、路由或执行顺序。

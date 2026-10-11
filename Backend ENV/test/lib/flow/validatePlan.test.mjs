@@ -245,7 +245,7 @@ const loadProjectSource = (dir) => {
  return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
 };
 
-  const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../docs");
+  const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../_docs");
   const ir = parseFlow(loadProjectSource(docsDir));
   const result = validatePlanIR(ir);
   assert.equal(result.ok, true, result.errors.join("\n"));

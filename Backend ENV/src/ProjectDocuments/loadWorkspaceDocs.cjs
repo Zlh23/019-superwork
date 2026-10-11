@@ -572,7 +572,7 @@ function siblingTestDir(docsDir) {
 }
 
 function readSiblingTest(docsDir, fileName) {
-  // 测试文件仍按「ENV 说明文件名」放在 docs/test/（可用 basename）
+  // 测试文件仍按「ENV 说明文件名」放在 _docs/test/（可用 basename）
   const base = path.basename(String(fileName || ""));
   const full = path.join(siblingTestDir(docsDir), base);
   if (!fs.existsSync(full)) return "";
@@ -598,9 +598,9 @@ function pickProjectDoc(docsDir) {
     const meta = extractStructureMeta(testRaw || raw);
     const flowPhases = phasesToDocPhases(meta.projectPhases || []);
     return {
-      path: "docs/" + name,
+      path: "_docs/" + name,
       pending: isPendingDocument(raw),
-      testPath: testRaw ? "docs/test/__Project.md" : "",
+      testPath: testRaw ? "_docs/test/__Project.md" : "",
       markdown: markdown || "",
       headText: headText || markdown || "",
       phases: flowPhases.length ? flowPhases : mdPhases,
@@ -704,7 +704,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       name,
       file,
       pending: isPendingDocument(raw),
-      testPath: testRaw ? "docs/test/" + file : "",
+      testPath: testRaw ? "_docs/test/" + file : "",
       markdown,
       parts,
       types: loadEnvTypes(docsDir, file, name),

@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * 测试用例解析（文件在 `docs/test/`，与 ENV/Project 同名镜像）。
+ * 测试用例解析（文件在 `_docs/test/`，与 ENV/Project 同名镜像）。
  *
  * 不分阶段。用例与 CF 同形：
  *   [ ] 大义标题
@@ -28,7 +28,7 @@ function extractFlowTestsBlocks(source) {
     blocks.push(m[1]);
   }
   if (blocks.length) return blocks.join("\n");
-  // docs/test/ 整文件即用例（无围栏）
+  // _docs/test/ 整文件即用例（无围栏）
   return text;
 }
 

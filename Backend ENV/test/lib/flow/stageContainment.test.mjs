@@ -22,7 +22,7 @@ test("Stage containment rejects a missing parent, duplicate names and cycles", (
 
 test("Adding containment preserves original Stage inputs, expanded calls and tab identities", () => {
   const load = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
-  const current = load("./docs");
+  const current = load("./_docs");
   const flat = current.replace(/stage (Idle|Plan|Build) parent Update/g, "stage $1").replace(/"parent":"Update"/g, '"parent":""');
   const before = Flow.parseFlow(flat);
   const after = Flow.parseFlow(current);
