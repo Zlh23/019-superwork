@@ -1,3 +1,9 @@
+# 2026-10-12 · 删除未消费的 deferredWires 队列
+
+`emitRuntime` 的 deferredWires 只在 cross 分支被 push，没有任何读取或 drain；检查全部内部调用点也没有数组创建或非空传入路径。实际发射始终由 SequenceOps `drive` 就地调用 AST emitter，cross 的消息顺序由当前序列决定。已删除 push-and-return 分支，并从 `emitSeq`、`emit`、`emitCore`、SequenceOps 播放和分支发射中移除整条空参数传递链。`astOpsBySite` 保留：它为 AST drive 恢复稳定 CallStructure op 身份，不是 deferred wire 逻辑。Compiler 投影设计同步说明即时发射语义。
+
+本组 Backend `src` 11,541→11,537 行、Compiler 7,573→7,569 行；`emitRuntime.cjs` 1,499→1,495 行，净删 4 行，无代码迁移。Backend 全测 164/164、严格类型检查通过；测试包含 Backend 静态依赖无环及真实 Plan/cross/await/event 投影。文档校验 0 error、7 条真实 Stage 覆盖 warning；分类见 Problem Audit。无 UI/API 契约变化。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · cross 后续离开 switch 单次累积
 
 `emitSeq()` 原先对每个 cross 都复制剩余兄弟数组，再递归查找第一个后续离开 switch；多个 cross 会重复扫描共同后缀。现从序列末尾逆序维护最近遇到的深度优先离开 switch，再按原顺序发射节点。对于每个兄弟序列，后继目标只需随序列遍历一次，不分配切片；await 自身续体的 switch 仍优先于同级后继。正式投影设计明确首个匹配和优先级；真实 Plan 测试检查 decision 仍位于 await 的回程消息之前。

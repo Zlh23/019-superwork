@@ -573,7 +573,7 @@ function runEmitRuntime(ctx) {
   /**
    * 按序投影子节点；给 cross 挂上下一个离开 switch（await 的 sibling，不在 aw.children 里）。
    */
-  function emitSeq(kids, caller, deferredWires, waitDomain) {
+  function emitSeq(kids, caller, waitDomain) {
     const list = kids || [];
     let followingLeavingSwitch = null;
     for (let i = list.length - 1; i >= 0; i--) {
@@ -583,7 +583,7 @@ function runEmitRuntime(ctx) {
       followingLeavingSwitch = findLeavingSwitch([child]) || followingLeavingSwitch;
     }
     for (const child of list) {
-      emit(child, caller, deferredWires, waitDomain);
+      emit(child, caller, waitDomain);
     }
   }
 
@@ -634,7 +634,7 @@ function runEmitRuntime(ctx) {
         callStructure.interfaceRoots[ifaceKey(entry, bound)];
       const cont = waitDom || entry;
       if (rootId) {
-        emitOpsOfCallSite(rootId, null, cont, {
+        emitOpsOfCallSite(rootId, cont, {
           skipNote: false,
           isExpandedRoot: false,
         });
@@ -646,7 +646,7 @@ function runEmitRuntime(ctx) {
     const cont = waitDom || entry;
     for (const child of handler.node.children || []) {
       if (child.kind === "event") emit(child, entry);
-      else emit(child, cont, null, cont);
+      else emit(child, cont, cont);
     }
     inboundDepth -= 1;
     emitEnv = prevEnv;
@@ -656,7 +656,7 @@ function runEmitRuntime(ctx) {
    * 播放 sequenceOps（由 CallStructure 投影）。
    * cross/ask 的 hop 几何仍经 drive→emit(ast)；嵌套只来自 enterSite。
    */
-  function emitOpsOfCallSite(siteId, deferredWires, waitDom, opts) {
+  function emitOpsOfCallSite(siteId, waitDom, opts) {
     const site = callStructure.nodes[siteId];
     if (!site || !["callSite", "stageScope"].includes(site.kind)) return;
     const skipNote = !!(opts && opts.skipNote);
@@ -676,7 +676,7 @@ function runEmitRuntime(ctx) {
       activeInterfaceStepId = null;
     }
     try {
-      playSequenceOps(seq, deferredWires, waitDom);
+      playSequenceOps(seq, waitDom);
     } finally {
       executionSiteId = savedExecutionSite;
       executionInvocationPath = savedInvocationPath;
@@ -686,7 +686,7 @@ function runEmitRuntime(ctx) {
     }
   }
 
-  function playSequenceOps(seq, deferredWires, waitDom) {
+  function playSequenceOps(seq, waitDom) {
     for (const item of seq || []) {
       if (item.callSiteId) executionSiteId = item.callSiteId;
       if (item.opId) activeInterfaceStepId = item.opId;
@@ -723,7 +723,7 @@ function runEmitRuntime(ctx) {
       if (item.kind === "drive" && item.ast) {
         // sequenceOps 已经确定当前 op/callSite 身份；直接驱动具体语义，
         // 不再经过任何第二套 Interface 展开状态机。
-        emitCore(item.ast, item.domain, deferredWires, waitDom);
+        emitCore(item.ast, item.domain, waitDom);
       }
     }
   }
@@ -742,7 +742,7 @@ function runEmitRuntime(ctx) {
     for (const id of site.ops) visit(id);
     astOpsBySite.set(site.id, index);
   }
-  function emit(node, caller, deferredWires, waitDomain) {
+  function emit(node, caller, waitDomain) {
     const op = astOpsBySite.get(executionSiteId)?.get(node);
     const previousStep = activeInterfaceStepId;
     if (op) activeInterfaceStepId = op.id;
@@ -753,7 +753,7 @@ function runEmitRuntime(ctx) {
       executionSiteId = siteId;
       executionInvocationPath = [...executionInvocationPath, siteId];
     }
-    try { return emitCore(node, caller, deferredWires, waitDomain); }
+    try { return emitCore(node, caller, waitDomain); }
     finally {
       executionSiteId = previousSite;
       executionInvocationPath = previousPath;
@@ -761,20 +761,20 @@ function runEmitRuntime(ctx) {
     }
   }
 
-  function emitExecutionArm(id, kind, arm, index, caller, deferredWires, selected = false) {
+  function emitExecutionArm(id, kind, arm, index, caller, selected = false) {
     executionBranches.push({ id, kind, armId: `${id}:arm-${index}`, label: arm.label || "", atSiteId: executionSiteId, selected });
-    try { for (const child of arm.children || []) emit(child, caller, deferredWires); }
+    try { for (const child of arm.children || []) emit(child, caller); }
     finally { executionBranches.pop(); }
   }
 
-  function emitCore(node, caller, deferredWires, waitDomain) {
+  function emitCore(node, caller, waitDomain) {
     if (node.kind === "env") {
       if (!envNames.has(node.envName)) warnings.push("env 找不到 Environment：" + node.envName);
       // 折叠只做末尾投影；再次扫描 AST 边界会重复 cross→on 已展开的回程，破坏人机 await。
       if (collapsedEnvs.has(node.envName)) collapsedStubId(node.envName);
       const prev = emitEnv;
       emitEnv = node.envName;
-      for (const child of node.children || []) emit(child, caller, deferredWires);
+      for (const child of node.children || []) emit(child, caller);
       emitEnv = prev;
       return;
     }
@@ -819,17 +819,17 @@ function runEmitRuntime(ctx) {
         declaredInterfaces,
         moduleEnv,
         warnings,
-        (child, dom) => emit(child, dom || caller, deferredWires),
+        (child, dom) => emit(child, dom || caller),
       );
       return;
     }
     if (node.kind === "loop") {
       // Project 大同步不画 loop/opt/alt 框；分支语义留在 Domain 内，此处只下行
-      for (const child of node.children || []) emit(child, caller, deferredWires);
+      for (const child of node.children || []) emit(child, caller);
       return;
     }
     if (node.kind === "opt") {
-      for (const child of node.children || []) emit(child, caller, deferredWires);
+      for (const child of node.children || []) emit(child, caller);
       return;
     }
     if (node.kind === "switch") {
@@ -848,7 +848,7 @@ function runEmitRuntime(ctx) {
         return;
       }
       const branchId = `branch-${executionBranchIndex++}`;
-      for (let i = 0; i < arms.length; i++) emitExecutionArm(branchId, "choice", arms[i], i, caller, deferredWires);
+      for (let i = 0; i < arms.length; i++) emitExecutionArm(branchId, "choice", arms[i], i, caller);
       return;
     }
     // 直接 Stage out 只属于 StageMap 拓扑；Control Flow 不画选择或假 exit 节点。
@@ -869,7 +869,7 @@ function runEmitRuntime(ctx) {
         return;
       }
       if (node.kind === "par") {
-        for (let i = 0; i < arms.length; i++) emitExecutionArm(branchId, "parallel", arms[i], i, caller, deferredWires);
+        for (let i = 0; i < arms.length; i++) emitExecutionArm(branchId, "parallel", arms[i], i, caller);
         return;
       }
       // Interface 体内 alt（无 stage tab altKey）：画出全部臂（各一次）
@@ -882,14 +882,14 @@ function runEmitRuntime(ctx) {
           if (lab) {
             emitNote(actorOf(over), tag + " " + lab, { role: "plain" });
           }
-          emitExecutionArm(branchId, "choice", arm, ai, caller, deferredWires);
+          emitExecutionArm(branchId, "choice", arm, ai, caller);
         }
         return;
       }
       const activeKey = pickTabKey(arms);
       for (const arm of arms) {
         if (arm.altKey !== activeKey) continue;
-        emitExecutionArm(branchId, "choice", arm, arms.indexOf(arm), caller, deferredWires, true);
+        emitExecutionArm(branchId, "choice", arm, arms.indexOf(arm), caller, true);
       }
       return;
     }
@@ -961,12 +961,12 @@ function runEmitRuntime(ctx) {
           callStructure.interfaceRoots[ifaceKey(node.domain, boundInterface)];
         // 顶层 event：接口体只从 CallStructure.ops 投影（不再灌 AST kids）
         if (rootId && inboundDepth === 0) {
-        emitOpsOfCallSite(rootId, deferredWires, evWait, {
+        emitOpsOfCallSite(rootId, evWait, {
             skipNote: true,
             isExpandedRoot: boundIsExpanded,
           });
         } else {
-          for (const child of kids) emit(child, node.domain, deferredWires, evWait);
+          for (const child of kids) emit(child, node.domain, evWait);
         }
       } finally {
         if (boundIsExpanded) {
@@ -981,10 +981,6 @@ function runEmitRuntime(ctx) {
     }
 
     if (node.kind === "cross") {
-      if (deferredWires) {
-        deferredWires.push({ caller, node });
-        return;
-      }
       if (!caller) {
         warnings.push("cross 不能作为外部开头：" + node.exportName);
         return;
@@ -1153,7 +1149,7 @@ function runEmitRuntime(ctx) {
             finishAwaitSpan();
             aw._emittedPortIn = true;
             for (const child of aw.children || []) {
-              emit(child, w, deferredWires, waitDomain);
+              emit(child, w, waitDomain);
             }
           } else {
             emitPortInHandler(peer.handler, peerEntry);
@@ -1320,7 +1316,7 @@ function runEmitRuntime(ctx) {
       if (!node._stageJump && canonicalBody) callKids = canonicalBody;
       // 外部入口：只在本 Domain 上画 interface 方块
       emitInterfaceNote(node.module, interfaceLabel);
-      emitSeq(callKids, node.module, deferredWires);
+      emitSeq(callKids, node.module);
       return;
     }
 
@@ -1346,7 +1342,7 @@ function runEmitRuntime(ctx) {
       emitInterfaceNote(node.module, interfaceLabel);
     }
     // 被调 Domain 方法体不继承外层 waitDomain（否则子代理 MCP await 会被记成主代理）
-    emitSeq(callKids, node.module, deferredWires);
+    emitSeq(callKids, node.module);
     if (node.returns && caller !== node.module) {
       emitMessage(actorOf(node.module), actorOf(caller), node.returns, true);
     } else if (node.returns && caller === node.module) {
