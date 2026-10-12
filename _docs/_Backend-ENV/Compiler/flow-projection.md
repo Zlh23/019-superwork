@@ -38,6 +38,8 @@ CallSite 播放身份由被播放根 `siteId` 和序列项携带的 `callSiteId`
 
 离开 `switch` 的分支行为只根据已声明的 Stage 目标关系投影：目标为当前 Stage 时，出口锚在决策点；目标为其他 Stage 时，出口沿用该执行路径的后续可见锚点，若不存在则使用决策后的中性落点。Compiler 不解析分支文案、Type 名或产品 Stage 名来推断延后行为。带类型限定的 switch 表达式只按通用限定名语法缩短显示，不绑定特定 Type。
 
+跨端 `cross.await` 后的离开 switch 取后续同级序列中深度优先遇到的第一个离开 switch；若 await 自身续体内已有离开 switch，则优先使用续体内的声明。生成 sibling continuation 时按序列逆序累积后继目标，不为每个 cross 复制并重扫剩余后缀；遍历顺序与选中的 switch 必须保持不变。
+
 ## Stage 内独立事件的阅读投影
 
 从 Stage 唯一入口接口体的直接 `handle` 节点生成 `handlerGroups`。它与 `tabGroups` 分开：前者选择本阶段要阅读的运行期事件，后者仍表达 Stage 入口；不得因此给 StageMap 增加入口或端口。身份为 Stage + Domain + Event，不使用绘图顺序。

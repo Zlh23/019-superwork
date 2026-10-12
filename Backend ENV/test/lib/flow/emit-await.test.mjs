@@ -128,6 +128,13 @@ test("离开 switch 的投影不依赖产品 Stage 名、Type 名或分支文案
       {label: "advance", target: "Publish", immediate: false},
     ],
   );
+  const awaitSpan = result.awaitSpans.find((span) => span.waitDomain === "Agent");
+  const decisionIndex = result.sequenceModel.rows.indexOf(decision);
+  const returnIndex = result.sequenceModel.rows.findIndex(
+    (row) => row.kind === "message" && row.message.id === awaitSpan?.endMessageId,
+  );
+  assert.ok(awaitSpan, "the cross request keeps its await span");
+  assert.ok(returnIndex > decisionIndex, "the following leaving switch remains inside the await continuation");
 });
 
 test("Build Stage：只从 Agent.Build 进入", () => {

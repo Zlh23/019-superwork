@@ -575,11 +575,14 @@ function runEmitRuntime(ctx) {
    */
   function emitSeq(kids, caller, deferredWires, waitDomain) {
     const list = kids || [];
-    for (let i = 0; i < list.length; i++) {
+    let followingLeavingSwitch = null;
+    for (let i = list.length - 1; i >= 0; i--) {
       const child = list[i];
-      if (child && child.kind === "cross") {
-        child._followingLeavingSwitch = findLeavingSwitch(list.slice(i + 1));
-      }
+      if (!child) continue;
+      if (child.kind === "cross") child._followingLeavingSwitch = followingLeavingSwitch;
+      followingLeavingSwitch = findLeavingSwitch([child]) || followingLeavingSwitch;
+    }
+    for (const child of list) {
       emit(child, caller, deferredWires, waitDomain);
     }
   }

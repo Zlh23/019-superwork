@@ -1,3 +1,9 @@
+# 2026-10-12 · cross 后续离开 switch 单次累积
+
+`emitSeq()` 原先对每个 cross 都复制剩余兄弟数组，再递归查找第一个后续离开 switch；多个 cross 会重复扫描共同后缀。现从序列末尾逆序维护最近遇到的深度优先离开 switch，再按原顺序发射节点。对于每个兄弟序列，后继目标只需随序列遍历一次，不分配切片；await 自身续体的 switch 仍优先于同级后继。正式投影设计明确首个匹配和优先级；真实 Plan 测试检查 decision 仍位于 await 的回程消息之前。
+
+本组 Backend `src` 11,538→11,541 行、Compiler 7,570→7,573 行（+3）；`emitRuntime.cjs` 1496→1499 行。没有源码搬移或净删除；用常数状态逆序累积换掉按 cross 重扫后缀的实现。Backend 全测 164/164、严格类型检查通过；全测含静态依赖无环。文档校验 0 error、7 条真实 Stage 覆盖 warning；分类见 Problem Audit。无 UI/API 契约变化。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 退役 Link.Api request DSL
 
 当前 `_docs` 和项目 controlled-flow 中没有 `request Link.Api(...)` 用法；Parser、judge 与 emitter 仍保留完整的旧 request AST 与 Link API 发射链。按 Controlled Flow 设计退役该语法：Parser 给出明确迁移 warning，将文本留作非执行步骤，不再生成 request 节点；emitter、异步帧遍历及两处语义遍历不再处理 request。`~>` 的独立位置诊断同步改为要求位于 cross 下。旧语法测试同时确认不会生成 FlowIR request 节点或 wire message。当前 cross 的 requestType/result 续体语义保留，Link 声明继续用于推导 cross 对端 Environment。
