@@ -86,7 +86,7 @@ export function eventInTag(
     "Z",
   ].join(" ");
 
-  return boundaryTag("in", cx, cy, label, fs, d);
+  return boundaryTag(cx, cy, label, fs, d);
 }
 
 function fitTagFontSize(
@@ -101,60 +101,8 @@ function fitTagFontSize(
   return fs;
 }
 
-/**
- * 浅沙漏 path（腰内收约 5% 宽）— 与 out-tag / 展开图 OUT 共用。
- */
-export function hourglassPathD(
-  cx: number,
-  cy: number,
-  w: number,
-  h: number,
-): string {
-  const pinch = Math.max(3, w * 0.05);
-  const left = cx - w / 2;
-  const right = cx + w / 2;
-  const top = cy - h / 2;
-  const bot = cy + h / 2;
-  return [
-    `M ${left} ${top}`,
-    `L ${right} ${top}`,
-    `L ${right - pinch} ${cy}`,
-    `L ${right} ${bot}`,
-    `L ${left} ${bot}`,
-    `L ${left + pinch} ${cy}`,
-    "Z",
-  ].join(" ");
-}
-
-/**
- * 输出边界 tag：浅沙漏（腰只略收）。白色，不随 Domain。
- */
-export function eventOutTag(
-  cx: number,
-  cy: number,
-  text: string,
-  _color: string,
-  opts?: { fontSize?: number },
-): SVGElement {
-  const baseFs = opts?.fontSize ?? UI_FONT_SIZE;
-  const label = String(text || "").trim();
-  let fs = baseFs;
-  const padX = 10;
-  let textW = estimateLabelWidth(label, fs);
-  const h = Math.max(fs + 8, 20);
-  const pinch = Math.max(3, (textW + padX * 2) * 0.05);
-  let w = textW + padX * 2;
-  fs = fitTagFontSize(label, w - pinch * 2, baseFs);
-  textW = estimateLabelWidth(label, fs);
-  w = textW + padX * 2;
-
-  const d = hourglassPathD(cx, cy, w, h);
-
-  return boundaryTag("out", cx, cy, label, fs, d);
-}
-
-function boundaryTag(io: "in" | "out", cx: number, cy: number, label: string, fontSize: number, d: string) {
-  const group = el("g", { "data-kind": `event-${io}-tag`, "data-io": io });
+function boundaryTag(cx: number, cy: number, label: string, fontSize: number, d: string) {
+  const group = el("g", { "data-kind": "event-in-tag", "data-io": "in" });
   group.appendChild(el("path", { d, fill: TAG_FILL, stroke: TAG_STROKE, "stroke-width": "1.25" }));
   if (label) {
     const text = el("text", {

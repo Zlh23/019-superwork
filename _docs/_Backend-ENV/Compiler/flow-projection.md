@@ -32,7 +32,7 @@ CallSite 播放身份由被播放根 `siteId` 和序列项携带的 `callSiteId`
 
 ### 序列身份与语义角色
 
-消息、说明和决策在写入 SequenceModel 时即分配行身份；说明同时写入明确的语义角色（如 `interface`、`event-in`、`event-out`、`mount` 或 `plain`）。Interface 目标、事件名称和显示文字在对应语义节点创建时提供，后续投影不得通过解析说明正文来重新分类，也不得再次按数组遍历顺序重建同一组 ID。
+消息、说明和决策在写入 SequenceModel 时即分配行身份；说明同时写入明确的语义角色（如 `interface`、`event-in`、`mount` 或 `plain`）。Interface 目标、入站事件名称和显示文字在对应语义节点创建时提供，后续投影不得通过解析说明正文来重新分类，也不得再次按数组遍历顺序重建同一组 ID。已退役的 `tag.out` 不生成序列角色或事件出口说明。
 
 `deriveStayEdges()` 只消费最终 SequenceModel 中的消息 ID、说明角色和决策 ID；消息索引、接口锚点身份与执行顺序来自同一组结构化行。折叠投影保留存活行的身份和元数据；若折叠移除消息，折叠适配同步重映射消息 ID 与 await 端点。消息列表独立入口没有仓内调用方，不保留第二套兼容算法。
 
@@ -181,7 +181,7 @@ InterfaceExpansion.membership 明确提供 messageIds 与按 stepId 分组的 st
 
 消息pathId由后端executionScope使用统一stayPathId生成，与执行树/激活段一致。前端不从morph字符串解码Stage/Event，也不通过该字符串重建路径；缺少路径身份的消息不进入光点播放。
 
-Stage IO定位Interface采用编译interfaceTarget的Domain与Interface；事件出口采用编译eventName。UI不解析note正文来取得身份，文案可改变而不改变连接对象。
+Stage IO 定位 Interface 采用编译 `interfaceTarget` 的 Domain 与 Interface；入站事件锚点采用编译 `eventName`。UI 不解析 note 正文来取得身份，文案可改变而不改变连接对象。事件出口标签已退役；Stage 离开锚点来自已声明的转移语义。
 
 决策的continuationAnchor由后端同一执行路径的后续可见消息/接口序列给出；其他Event的元素不能作为续行端点。UI映射该ID到几何，不按决策下方元素Y排序。没有后续可见元素时只绘制决策边界端点。
 

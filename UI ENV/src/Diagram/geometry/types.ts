@@ -97,7 +97,7 @@ export type NoteNode = {
   actorId: string | null;
   box: Rect;
   /** human / mount / async 等语义，影响画法 */
-  role: "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "event-out" | "interface" | "interface-step" | "tabs-group" | "plain";
+  role: "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "interface" | "interface-step" | "tabs-group" | "plain";
   /** L3 发射的稳定方法步骤身份。 */
   interfaceStepId?: string;
   /** 方法就地展开：归属本方法的虚线框 + 内联 `$` 步 */

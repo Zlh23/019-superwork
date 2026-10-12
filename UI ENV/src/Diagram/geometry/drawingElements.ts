@@ -32,7 +32,7 @@ export function drawingElements(scene: FlowScene): DrawingElement[] {
     const env = from?.envId === to?.envId ? from?.envId : from?.kind === 'human' ? to?.envId : to?.kind === 'human' ? from?.envId : '';
     add('message', message.id, env || '', 'morph', message.morphId || message.id);
   }
-  for (const note of scene.notes) add(note.role === 'event-in' ? 'event-in-tag' : note.role === 'event-out' ? 'event-out-tag' : 'note', note.id, actors.get(note.actorId || '')?.envId);
+  for (const note of scene.notes) add(note.role === 'event-in' ? 'event-in-tag' : 'note', note.id, actors.get(note.actorId || '')?.envId);
   for (const frame of scene.frames) add('frame', frame.id, actors.get(frame.domainId || '')?.envId);
   for (const decision of scene.decisions) add('decision', decision.id, actors.get(decision.actorId)?.envId);
   for (const group of scene.tabGroups) add('tabs', group.id);

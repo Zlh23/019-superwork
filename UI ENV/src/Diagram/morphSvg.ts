@@ -174,12 +174,11 @@ function revealRank(root: SVGSVGElement, items: MorphItem[]): Map<HTMLElement, n
     "await-bar",
     "activation",
     "event-in-tag",
-    "event-out-tag",
   ]);
   const candidates = new Set(items
     .filter(item => revealKinds.has(item.el.getAttribute("data-kind") || ""))
     .map(item => item.el));
-  for (const kind of ["timeline-lit", "event-in-tag", "event-out-tag"])
+  for (const kind of ["timeline-lit", "event-in-tag"])
     for (const el of sceneIndex(root).byKind.get(kind) || []) candidates.add(el as HTMLElement);
   return executionRevealRanks(candidates, compiledExecutionTree(root as SVGSVGElement));
 }
@@ -553,7 +552,7 @@ async function morphFlowSvgUnlocked(
       if (superseded()) return;
       const triggerKind = trigger.getAttribute("data-kind") || "";
       // 入口 in-tag 作为 tour 树根被 pulse 时，直接揭示自身
-      if (triggerKind === "event-in-tag" || triggerKind === "event-out-tag") {
+      if (triggerKind === "event-in-tag") {
         revealElement(trigger as HTMLElement);
       }
       const triggerRank = stageRevealRanks.get(trigger as HTMLElement);
@@ -564,7 +563,7 @@ async function morphFlowSvgUnlocked(
         // await 由光点 Y 连续拉长，不在这里整段弹出。
         if (kind === "await-bar") continue;
         // event tag：只由编译树对应的 pulse 揭示
-        if (kind === "event-in-tag" || kind === "event-out-tag") continue;
+        if (kind === "event-in-tag") continue;
         // lit 的 clip 由同一光点帧逐像素推进，不能再启动独立定时动画。
         if (kind === "timeline-lit") {
           revealed.add(el);
@@ -640,7 +639,7 @@ async function morphFlowSvgUnlocked(
       for (const el of group) {
         if (revealed.has(el)) continue;
         const kind = el.getAttribute("data-kind") || "";
-        if (kind === "event-in-tag" || kind === "event-out-tag") {
+        if (kind === "event-in-tag") {
           revealElement(el);
         }
       }

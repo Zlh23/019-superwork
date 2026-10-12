@@ -240,7 +240,7 @@ export type NoteSegmentation = {
   errors: string[];
 };
 
-export type SequenceNoteRole = "stage" | "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "event-out" | "interface" | "interface-step" | "tabs-group" | "plain";
+export type SequenceNoteRole = "stage" | "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "interface" | "interface-step" | "tabs-group" | "plain";
 
 export type StageDecisionAnchor = {id: string; immediate: boolean; label: string};
 

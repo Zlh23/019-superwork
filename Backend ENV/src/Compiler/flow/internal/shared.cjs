@@ -151,15 +151,6 @@ function parseFlowLine(line, envs) {
   }
   match = line.match(/^await\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)$/);
   if (match) return { kind: "await", args: match[1], children: [] };
-  match = line.match(/^tag\.out\s+(\S+)(?:\s*=>\s*([A-Za-z_]\w*))?$/);
-  if (match) {
-    return {
-      kind: "tagOut",
-      label: match[1].trim(),
-      toActor: match[2] || "",
-      children: [],
-    };
-  }
   // 内置 Human：ask Human {{Out}}.await({{In}})
   match = line.match(
     /^ask\s+([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\.await\s*\(\s*(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)\s*\))?$/,
@@ -281,7 +272,6 @@ function isValidFlowNode(node) {
   if ((node.kind === "mount" || node.kind === "unmount") && (!node.domain || !node.label)) return false;
   if (node.kind === "annotate" && (!node.module || !node.text)) return false;
   if (node.kind === "event" && (!node.domain || !node.event)) return false;
-  if (node.kind === "tagOut" && !node.label) return false;
   if (node.kind === "env" && !node.envName) return false;
   if (node.kind === "port-in" && (!node.portName || !node.args)) return false;
   if (node.kind === "await" && !node.args) return false;
@@ -422,6 +412,10 @@ function desugarCStatement(line, envs) {
     if (match[3] && node) node._awaitTail = true;
     return node;
   }
+
+  // Retired event-output tag syntax must not fall through to Bridge.out.
+  match = text.match(/^tag\.out\s+\S+(?:\s*=>\s*.+)?$/);
+  if (match) return { kind: "step", text, children: [] };
 
   // Bridge.out Type  （新语法；等价于 Bridge.cross({{Type}})）
   match = text.match(

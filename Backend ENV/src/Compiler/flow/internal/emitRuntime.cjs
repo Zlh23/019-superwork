@@ -768,21 +768,6 @@ function runEmitRuntime(ctx) {
       // 普通遍历不展开；由 cross 按 Type 接到对端 on
       return;
     }
-    if (node.kind === "tagOut") {
-      if (!caller && !node.toActor) {
-        warnings.push("tag.out 需要在 Domain 方法体内：" + node.label);
-        return;
-      }
-      if (!emitEventKey) {
-        warnings.push("tag.out 应在已展开的 stage event 内：" + node.label);
-        return;
-      }
-      const who = node.toActor
-        ? actorOf(node.toActor)
-        : actorOf(caller);
-      emitNote(who, "out-event " + node.label, { role: "event-out", eventName: node.label });
-      return;
-    }
     if (node.kind === "mount" || node.kind === "unmount") {
       if (!moduleEnv[node.domain]) {
         warnings.push(node.kind + " 找不到 Domain：" + node.domain);

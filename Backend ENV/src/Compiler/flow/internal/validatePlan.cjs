@@ -24,7 +24,6 @@ const ALLOWED_BODY_KINDS = new Set([
   "await",
   "ask-human",
   "event",
-  "tagOut",
   "alt",
   "switch",
   "opt",

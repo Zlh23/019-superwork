@@ -60,13 +60,6 @@ function formatAstStep(node) {
   if (node.kind === "await") {
     return { kind: "call", text: "await(" + (node.args || "") + ")" };
   }
-  if (node.kind === "tagOut") {
-    return {
-      kind: "note",
-      text:
-        "tag.out " + node.label + (node.toActor ? " => " + node.toActor : ""),
-    };
-  }
   if (node.kind === "annotate") {
     return { kind: "note", text: String(node.text || "").trim() };
   }
@@ -304,19 +297,6 @@ function buildCallStructure(ir, root) {
         continue;
       }
 
-      if (n.kind === "tagOut") {
-        const id = nextId("emit");
-        pushOp(parentId, {
-          id,
-          kind: "emit",
-          text: formatAstStep(n).text,
-          children: [],
-          parentId,
-          ast: n,
-        });
-        continue;
-      }
-
       if (n.arms) {
         for (const arm of n.arms) {
           walkBody(arm.children || [], ownerDomain, parentId, stack);
@@ -390,7 +370,7 @@ function interfaceBodySteps(ir, domain, iface) {
         }
         continue;
       }
-      if (node.kind === "tagOut" || node.kind === "annotate") {
+      if (node.kind === "annotate") {
         const s = formatAstStep(node);
         if (s.text) steps.push(s);
         continue;

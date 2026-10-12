@@ -43,6 +43,8 @@ Stage 尾代码只声明入口或作用域。`behavior name()` 在 Environment �
 
 跨 Environment 请求使用当前 Bridge/Port 语法 `Bridge.out Type`（或其等价 `Bridge.cross({{Type}})`），接收端由 bind 与 `~>` 订阅解析。旧 `request Link.Api(Type)` 不再有专门语法分支或发射语义；若文本仍出现在接口体中，只按普通非执行 Step 处理，不会创建请求节点或消息。`Link` 声明仍用于在 cross 未显式指定目标时解析连接方向，不能据此恢复旧 API 请求语义。
 
+`tag.out Name [=> Actor]` 已退役，不再是受支持的 controlled-flow 语法，也不生成序列说明或事件出口锚点。事件只通过 `event` / `handle` 声明和接纳；Stage 离开仍由 Interface 的 `out` 转移语义表达。遗留文本按普通非执行 Step 处理。
+
 `export` 继续表示跨 Environment 可见的 Domain 边界，但不再是独立的传输通道。旧 `cross ExportName {{Type}}` 加 `~> ExportName.Interface(...)` 的 Export→Export 发射路线已退役；当前 cross 必须命名本 Environment 声明的 Bridge port，运行时通过 bind、port-facing Domain 与接收 Event/Interface 解析对端。旧 Export cross 会得到迁移诊断且不发射消息；迁移到 `declare bridge` / `import bridge`、`Bridge.out Type` 与接收端 `on`。
 
 ## 编译管道

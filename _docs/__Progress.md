@@ -1,3 +1,9 @@
+# 2026-10-12 · 退役 tag.out 事件出口整条实现链
+
+旧 `tag.out` 输出事件标签此前仍留有 Parser 的专用 AST 校验、CallStructure 与运行时发射代码，以及 Backend/UI 两份角色类型、SVG 绘制和 morph 动画支持。删除整条 `event-out` 路径；在通用 `Bridge.out` 识别前，将 `tag.out Name [=> Actor]` 明确降为非执行文字，避免它被误解析为跨 Environment 消息。`event-in` 与 Stage 的 `out` 转移保持原语义。先更新 Controlled Flow 与 Compiler 投影设计，再同步实现和回归用例。
+
+Backend `src` 11,400→11,358 行，Compiler 7,432→7,390 行；生产源码删除 48 行、增加 6 行，净减 42 行；没有迁移或合并代码。Backend 全测 166/166、UI 全测 135/135；双方严格类型检查、UI 生产构建、Backend 静态依赖无环检查通过。独立文档校验 0 error / 7 条 Stage coverage warning：项目列表读取与 HTTP 入口 2 条、Gateway 批注外部请求入口 3 条、UI 目录事件 1 条、Review 用户操作事件 1 条；均为真实按需/事件入口，未伪造调用。`git diff --check` 通过。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 删除旧 request DSL 专用识别分支
 
 旧 `request Link.Api(...)` 语法此前已不生成请求节点或消息，但 Parser 仍保留专用识别、退役 warning 和专属参数传递。当前 Project 文档没有该语法，按其已退役状态删除识别与 warning 分支；文本仅走普通非执行 Step fallback。负向回归仍验证没有 request 节点或 wire，正式语法文档不再承诺旧格式诊断。

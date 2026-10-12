@@ -94,6 +94,35 @@ stage Main
   );
 });
 
+test("retired tag.out syntax is plain non-executable text with no output-event projection", () => {
+  const source = `\`\`\`controlled-flow
+declare environment Runtime
+  domain Service
+    event Changed → update()
+    update()
+      tag.out Changed => Service
+stage Main
+  in Service.update()
+\`\`\``;
+  const ir = Flow.parseFlow(source);
+  const nodes = [];
+  const visit = (items) => {
+    for (const node of items || []) {
+      nodes.push(node);
+      visit(node.children);
+      for (const arm of node.arms || []) visit(arm.children);
+    }
+  };
+  for (const block of ir.blocks || []) visit(block.children);
+  assert.equal(nodes.some((node) => node.kind === "tagOut"), false);
+  assert.ok(nodes.some((node) => node.kind === "step" && /tag\.out Changed/.test(node.text || "")));
+  const projection = Flow.emitGraph(ir, null, null, new Set());
+  assert.equal(
+    projection.sequenceModel.rows.some((row) => row.kind === "note" && row.note.role === "event-out"),
+    false,
+  );
+});
+
 test("解析警告在组合编译结果中只报告一次", () => {
   const source = `\`\`\`controlled-flow
 declare environment Runtime
