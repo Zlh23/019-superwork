@@ -1,3 +1,9 @@
+# 2026-10-12 · 解析与投影警告去重
+
+用缺失 Event Domain 的最小受控流程确认重复扫描：`parseFlow()` 已报告 `event 找不到 Domain：Missing`，`emitFromIr()` 的第二次 AST 遍历又报告一次，`compileFlow()` 组合后返回两条相同警告。解析阶段已在事件展开、PortIn 注入后完成该项静态校验；投影不重复校验。删除 emitWalk 中整段重复 `walkAsyncFrames()`、emit 的导入和调用，在 parse.test 增加回归，验证解析结果与组合编译各只返回一条诊断。正式编译管线文档同步归属。
+
+相对 `683b106`：Backend `src` 11,873→11,837 行，Compiler 7,905→7,869 行；发射辅助文件减少 32 行，发射器减少 4 行；测试新增 18 行。Backend 测试 162/162、严格类型检查通过；文档校验 0 error、7 条真实 Stage 覆盖 warning；依赖无环测试通过。无 UI/API 契约变化。尚未提交或推送。
+
 # 2026-10-12 · 删除未使用的 Await Type 文案规范化
 
 `bareTypeLabel()` 在 `emitRuntime` 内只有定义，没有调用点；await span 保存的是裁剪空白后的输入 Type，Type 展示文本由对应消息字段承载。删除这段无调用格式化实现，并在正式投影设计说明 span 与消息的职责，避免保留第二套没有消费者的 Type 文案转换。

@@ -1,42 +1,11 @@
 "use strict";
 
 /**
- * emit 前的树遍历：校验、页签、port-in 索引。
+ * emit 前的树遍历：页签与 port-in 索引。
  */
 
 const { isFrameBox, isAsyncFrame, typeKey, collectStageEventGroups } = require("./shared.cjs");
 
-
-function walkAsyncFrames(nodes, moduleEnv, declaredEvents, warnings) {
-  for (const node of nodes || []) {
-    if (isAsyncFrame(node.kind) || node.kind === "mount" || node.kind === "unmount") {
-      if (!moduleEnv[node.domain])
-        warnings.push(
-          (node.kind === "mount" || node.kind === "unmount" ? node.kind + " " : "") +
-            (node.asyncKind || node.kind) +
-            " 找不到 Domain：" +
-            node.domain,
-        );
-    }
-    if (node.kind === "event") {
-      if (!moduleEnv[node.domain]) warnings.push("event 找不到 Domain：" + node.domain);
-      else {
-        const bag = declaredEvents[node.domain] || [];
-        if (bag.length && !bag.includes(node.event)) {
-          warnings.push(node.domain + " 未声明 event " + node.event);
-        }
-      }
-    }
-    if (isFrameBox(node.kind) || node.kind === "mount" || node.kind === "unmount" || node.kind === "event")
-      walkAsyncFrames(node.children, moduleEnv, declaredEvents, warnings);
-    else if (node.kind === "request" || node.kind === "cross" || node.kind === "call" || node.kind === "sub")
-      walkAsyncFrames(node.children, moduleEnv, declaredEvents, warnings);
-    else if (node.kind === "alt" || node.kind === "par" || node.kind === "switch") {
-      for (const arm of node.arms || [])
-        walkAsyncFrames(arm.children, moduleEnv, declaredEvents, warnings);
-    }
-  }
-}
 
 function collectDomains(nodes, into) {
   for (const node of nodes || []) {
@@ -211,7 +180,6 @@ function entryDomainOf(nodes) {
 }
 
 module.exports = {
-  walkAsyncFrames,
   collectDomains,
   findAnchorDomain,
   collectEnvs,

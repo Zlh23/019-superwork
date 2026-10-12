@@ -15,6 +15,8 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 5. 校验声明、返回值、分支、入口和变量时间轴。
 6. 返回 FlowIR、流程错误与警告；图表逻辑模型由 `projectFlow()` 按阅读选择生成。
 
+解析阶段负责报告 AST 中的 Event、Environment 与异步帧声明警告。`emitFromIr()` 消费已有 FlowIR，只报告逻辑投影诊断，不重复遍历并重报解析警告；组合编译结果时同一诊断只出现一次。
+
 ## 失败语义
 
 流程语法与语义错误由 Compiler 返回诊断，不读取路径或构造快照。路径非法、Project 缺失和文档装配失败由 Workspace 分别处理为 400、404 或带诊断的失败快照。

@@ -12,7 +12,6 @@ const {
 } = S;
 const { buildCallStructure } = require("./callStructure.cjs");
 const {
-  walkAsyncFrames,
   buildTabGroups,
   buildPortInIndex,
 } = require("./emitWalk.cjs");
@@ -101,9 +100,6 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
     declaredInterfaceBodies,
     stageExposed,
   );
-
-  for (const block of blocks)
-    walkAsyncFrames(block.children, moduleEnv, declaredEvents, warnings);
 
   const allTabGroups = buildTabGroups(blocks, exportNames);
   const portInIndex = buildPortInIndex(blocks, warnings);

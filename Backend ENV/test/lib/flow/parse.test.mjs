@@ -66,6 +66,24 @@ stage Main
   assert.deepEqual(ir.binds, []);
 });
 
+test("解析警告在组合编译结果中只报告一次", () => {
+  const source = `\`\`\`controlled-flow
+declare environment Runtime
+  domain A
+    event Start → start()
+    start()
+      handle Missing.Unknown
+        $ handle event
+stage Main
+  in A.start()
+\`\`\``;
+  const warning = "event 找不到 Domain：Missing";
+  const parsed = Flow.parseFlow(source);
+  const compiled = Flow.compileFlow(source);
+  assert.equal(parsed.warnings.filter((item) => item === warning).length, 1);
+  assert.equal(compiled.warnings.filter((item) => item === warning).length, 1);
+});
+
 test("event 声明拒绝旧式缩进处理体", () => {
   const ir = Flow.parseFlow(`\`\`\`controlled-flow
 declare environment Runtime
