@@ -381,16 +381,11 @@ function ioTagsEqual(a, b) {
   return true;
 }
 
-function desugarCStatement(line, envs, warnings) {
+function desugarCStatement(line, envs) {
 
   let text = String(line || "").replace(/\/\/.*$/, "").trim();
   if (!text || text === "{" || text === "}") return null;
   text = text.replace(/^[A-Za-z_]\w*\s*:=\s*/, "");
-
-  if (/^request\s+[A-Za-z_]\w*\.[A-Za-z_]\w*(?:\s*\(|\s*->|$)/.test(text)) {
-    warnings.push("旧 request Link.Api(...) 语法已退役；请使用 Bridge.out Type 与接收端 ~> 订阅");
-    return { kind: "step", text, children: [] };
-  }
 
   // $ 伪代码步骤：进入接口体 AST（CallStructure / 展开用）
   if (text.startsWith("$")) {
@@ -594,7 +589,7 @@ function desugarIndentEntries(entries, envs, warnings, where) {
     // alt：只收更深缩进；同层 Message/Call 不吸收（避免错臂）
     if (/^alt\s+/.test(head)) {
       let headNode = parseFlowLine(head, envs);
-      if (!isValidFlowNode(headNode)) headNode = desugarCStatement(head, envs, warnings);
+      if (!isValidFlowNode(headNode)) headNode = desugarCStatement(head, envs);
       const kids = desugarIndentEntries(childEntries, envs, warnings, where);
       headNode.arms[0].children = kids;
       flat.push(headNode);
@@ -603,7 +598,7 @@ function desugarIndentEntries(entries, envs, warnings, where) {
 
     let headNode = parseFlowLine(head, envs);
     if (!isValidFlowNode(headNode)) {
-      headNode = desugarCStatement(head, envs, warnings);
+      headNode = desugarCStatement(head, envs);
     }
     if (!isValidFlowNode(headNode)) {
       if (warnings) warnings.push((where || "方法体") + " 无法解析：" + head);

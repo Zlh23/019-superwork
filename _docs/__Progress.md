@@ -1,3 +1,9 @@
+# 2026-10-12 · 删除旧 request DSL 专用识别分支
+
+旧 `request Link.Api(...)` 语法此前已不生成请求节点或消息，但 Parser 仍保留专用识别、退役 warning 和专属参数传递。当前 Project 文档没有该语法，按其已退役状态删除识别与 warning 分支；文本仅走普通非执行 Step fallback。负向回归仍验证没有 request 节点或 wire，正式语法文档不再承诺旧格式诊断。
+
+本组 Backend `src` 11,405→11,400 行、Compiler 7,437→7,432 行；生产代码净删 5 行，无搬移。Backend 全测 165/165、严格类型检查通过；文档校验 0 error / 7 条原有 Stage coverage warning，分类见 Problem Audit。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 移除 Interface 体旧结构吞行过滤
 
 `shared.cjs` 曾在 Interface 体进入 Flow 解析前，静默丢弃 `phase` / `pretest` 子树及 `ai` / `human` 标题行；全仓当前只有独立 `_docs/test` 场景文件使用 `pretest`，生产 Interface 体没有这些旧包装。按 Controlled Flow 设计移除此过滤器与内部导出，Interface 语句直接交给当前 Flow/Step 解析；测试前置条件归 `_docs/test`，Human 参与者使用 `declare human`。

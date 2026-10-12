@@ -66,7 +66,7 @@ stage Main
   assert.deepEqual(ir.binds, []);
 });
 
-test("retired request Link.Api syntax is diagnosed and never becomes an executable node", () => {
+test("retired request Link.Api syntax has no dedicated parser path or executable node", () => {
   const ir = Flow.parseFlow(`\`\`\`controlled-flow
 declare environment Runtime
   domain Client
@@ -75,7 +75,7 @@ declare environment Runtime
 stage Main
   in Client.send()
 \`\`\``);
-  assert.ok(ir.warnings.includes("旧 request Link.Api(...) 语法已退役；请使用 Bridge.out Type 与接收端 ~> 订阅"));
+  assert.equal(ir.warnings.some((warning) => warning.includes("request Link.Api")), false);
   const nodes = [];
   const visit = (items) => {
     for (const node of items || []) {

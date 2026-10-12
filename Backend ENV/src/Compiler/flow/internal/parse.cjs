@@ -669,7 +669,7 @@ function buildIr(source) {
     const node = parseFlowLine(line, envs);
     if (!isValidFlowNode(node)) {
       // 尝试 C 语句（stage 内平铺）
-      const cnode = desugarCStatement(line, envs, warnings);
+      const cnode = desugarCStatement(line, envs);
       if (isValidFlowNode(cnode)) {
         if (cnode.kind === "call" || cnode.kind === "sub") {
           rememberOwner(callOwners, cnode.interface + "(" + cnode.args + ")", cnode.module);
