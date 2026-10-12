@@ -28,6 +28,8 @@ projectFlow() → {{FlowProjection}}
 
 `deriveStayEdges()` 只消费最终 SequenceModel 中的消息 ID、说明角色和决策 ID；消息索引、接口锚点身份与执行顺序来自同一组结构化行。折叠投影保留存活行的身份和元数据；若折叠移除消息，折叠适配同步重映射消息 ID 与 await 端点。消息列表独立入口没有仓内调用方，不保留第二套兼容算法。
 
+离开 `switch` 的分支行为只根据已声明的 Stage 目标关系投影：目标为当前 Stage 时，出口锚在决策点；目标为其他 Stage 时，出口沿用该执行路径的后续可见锚点，若不存在则使用决策后的中性落点。Compiler 不解析分支文案、Type 名或产品 Stage 名来推断延后行为。带类型限定的 switch 表达式只按通用限定名语法缩短显示，不绑定特定 Type。
+
 ## Stage 内独立事件的阅读投影
 
 从 Stage 唯一入口接口体的直接 `handle` 节点生成 `handlerGroups`。它与 `tabGroups` 分开：前者选择本阶段要阅读的运行期事件，后者仍表达 Stage 入口；不得因此给 StageMap 增加入口或端口。身份为 Stage + Domain + Event，不使用绘图顺序。
@@ -155,7 +157,7 @@ InterfaceExpansion.membership 明确提供 messageIds 与按 stepId 分组的 st
 
 ### 成功路径不得补造通知
 
-离开switch只投影正式声明的分支与目标。禁止根据Build、ready、通过等名称生成ProjectSnapshot消息或默认Layout.acceptProject。跨Environment通知必须来自已解析cross及其明确接收者；压缩对端未投影的通知作为投影限制登记，不把语义注释当调用声明。
+离开 switch 只投影正式声明的分支与目标。分支目标和文案不能用来合成 Message、调用或通知；跨 Environment 通知必须来自已解析的 cross 及其明确接收者。压缩对端未投影的通知作为投影限制登记，不把语义注释当调用声明。
 
 旧步骤读取适配按出现次数一对一匹配相同kind/text的CallStructure操作；已匹配操作不得重复分配。此兼容映射不是持久稳定身份，重复正文仍必须对应不同调用位置。
 

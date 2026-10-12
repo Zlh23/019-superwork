@@ -477,7 +477,7 @@ function runEmitRuntime(ctx) {
       String((node && node.label) || "ok")
         .replace(/\{\{|\}\}/g, "")
         .replace(/[«»]/g, "")
-        .replace(/^ValidationResult\.?/i, "")
+        .replace(/^[A-Z][A-Za-z0-9_]*\./, "")
         .replace(/^\./, "")
         .trim() || "ok"
     );
@@ -489,10 +489,7 @@ function runEmitRuntime(ctx) {
       const label = String(arm.label || "")
         .replace(/^文档/, "")
         .trim();
-      // 通过/Build：先续跑后续任务再离开；有错误：从菱形立刻离开。
-      const immediate = !(
-        target === "Build" || /通过|成功|ready/i.test(label)
-      );
+      const immediate = target === emitStage;
       return { label, target, immediate };
     });
   }

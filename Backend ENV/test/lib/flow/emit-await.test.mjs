@@ -96,6 +96,26 @@ test("Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate", () => 
   );
 });
 
+test("离开 switch 的投影不依赖产品 Stage 名、Type 名或分支文案", () => {
+  const source = workspaceSource()
+    .replace("stage Plan parent Update", "stage ReviewDocs parent Update")
+    .replace("stage Build parent Update", "stage Publish parent Update")
+    .replace("case 有错误 => Plan", "case retry => ReviewDocs")
+    .replace("case 通过 => Build", "case advance => Publish")
+    .replace("switch ok", "switch ValidationResult.state");
+  const ir = Flow.parseFlow(source);
+  const result = Flow.emitGraph(ir, new Set(["ReviewDocs"]), null, new Set());
+  const decision = result.sequenceModel.rows.find((row) => row.kind === "switch");
+  assert.equal(decision.decision.expression, "state");
+  assert.deepEqual(
+    decision.decision.cases.map(({label, target, immediate}) => ({label, target, immediate})),
+    [
+      {label: "retry", target: "ReviewDocs", immediate: true},
+      {label: "advance", target: "Publish", immediate: false},
+    ],
+  );
+});
+
 test("Build Stage：只从 Agent.Build 进入", () => {
   const result = Flow.compileFlow(workspaceSource(), new Set(["Build"]), null, new Set());
   const text = Flow.serializeSequenceModel(result.sequenceModel);

@@ -877,3 +877,9 @@ Diagram 认领源码由 43 文件 / 6282 行降至 42 文件 / 5830 行，净减
 先更新 ProjectDocuments、FileRules、Compiler、UI Context/Diagram/Review 的正式设计，再同步实现、类型与测试。删除的废弃流程层实现共 114 行；StayTree 从 146 行收敛到 7 行，仅保留现行 `stayPathId`；UI 不再把持久化的旧 `Annotation` Domain 或旧页签 ID 映射到 `Review`；其余主要变化是删除解析回退并让无声明拓扑保持为空。旧平铺 Environment 项目必须迁移到 `_X-ENV/_X-ENV.md`，其余被删除的输入格式也不再受本仓解析器支持；本轮没有修改 `/home/zlh/projects` 下其他项目。
 
 验证：Backend 160/160、UI 135/135；双方严格类型检查通过，UI 生产构建通过；静态依赖图无环；文档校验 0 error / 7 warnings。7 条 Stage 覆盖 warning 逐条分类为：Backend 项目列表读取与 HTTP/MCP 入口 5 条（`Workspace.listProjects`、`Gateway.serveProjects`、三项批注读写/选择查询），UI 目录显示事件 1 条（`Context.showCatalog`），Review 用户操作事件 1 条（`Review.runAnnotations`）；它们由外部请求或 UI 事件驱动，不构成 Stage 流程调用，因此保留告警且未伪造调用。生产源码当前实测 11,949 行，Compiler 7,981 行；此前 12,860 / 8,684 是较早重构记录，因本轮开始时工作树已有大量修改，不能把两个快照之差全归入本次旧兼容删除，也不把迁移文档和被移除 fixture 计作生产源码删除。`git diff --check` 通过。未提交或推送。
+
+## 2026-10-12 · Compiler Stage 出口投影通用化
+
+移除 `emitRuntime` 对 `Build`、分支“成功/ready”文案及 `ValidationResult` 的特殊处理。离开 switch 的出口时序现在只由 Stage 目标关系决定：回到当前 Stage 时锚在决策点，转向其他 Stage 时使用该执行路径的后续可见锚点；带限定名的表达式按通用 Type 语法缩短。当前 Plan→Plan 与 Plan→Build 的 UI 行为保持一致，任意 Stage 名和分支文案也得到同一语义。
+
+Compiler 投影设计先明确该规则。新增回归把 Plan / Build 改为 ReviewDocs / Publish、把分支文案换成无业务含义标签，并使用新的 Type 限定表达式，验证结果不依赖产品名称。Backend 161/161、UI 135/135 测试通过；双方严格类型检查、UI 生产构建通过；文档 0 error / 7 条真实 Stage 覆盖 warning，依赖图无环，`git diff --check` 通过。未改变 HTTP、MCP 或 App Bridge 结构。
