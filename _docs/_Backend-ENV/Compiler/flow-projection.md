@@ -24,6 +24,8 @@ projectFlow() → {{FlowProjection}}
 
 SequenceOps 的 `enterSite` / `leaveSite` 是结构边界标记，不单独发射流程行；播放器在处理每个序列项时按其 `callSiteId` 更新调用作用域。PortIn 重复接纳索引只属于解析与索引阶段，运行时发射器不维护一份无消费者的副本。
 
+CallSite 播放身份由被播放根 `siteId` 和序列项携带的 `callSiteId` 建立；不要另传未参与决策的 caller Domain 或重复 root id。
+
 事件接纳的接口身份优先取 Event 子树显式调用的 Interface，否则取 `declaredEventBind` 声明。完整入站播放与 opaque 对端表面投影必须使用同一解析规则，避免两条投影路径对同一接纳事件得出不同接口身份。
 
 ### 序列身份与语义角色

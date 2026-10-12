@@ -1,3 +1,9 @@
+# 2026-10-12 · 删除序列播放器的冗余上下文参数
+
+`emitOpsOfCallSite()` 的 `callerDomain` 参数没有读取点；`playSequenceOps()` 接收的 `opts.rootSiteId` 也没有读取点。根 callSite 已由 `emitOpsOfCallSite(siteId, ...)` 设置，嵌套身份由序列项的 `callSiteId` 更新，因此删除两个未使用参数及其传递对象，正式设计明确身份来源。无流程行为或契约变化。
+
+相对 `51cbedb`：`emitRuntime.cjs` 1,663→1,660 行，Backend `src` 11,916→11,913 行，Compiler 7,948→7,945 行，净删除 3 行，无新增或迁移。Backend 测试 161/161、严格类型检查通过；文档结构与静态依赖检查由 Backend 全量测试覆盖。无 UI/API 契约改动。尚未提交或推送。
+
 # 2026-10-12 · 统一 Event 接纳接口解析
 
 审查 cross/await 接纳链后确认 AST 驱动路径与 CallStructure 序列路径仍各有职责；真实 Plan 路径依赖控制脊下的对端表面投影，不能删除。删除其中两处重复的 Event→Interface 解析：显式 Event 子调用优先、`declaredEventBind` 回退；完整 on 入站播放与 opaque 对端表面现在共用同一解析逻辑，次序和 fallback 行为不变。正式 Compiler 投影设计同步记录该规则。

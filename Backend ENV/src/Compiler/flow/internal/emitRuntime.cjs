@@ -641,7 +641,7 @@ function runEmitRuntime(ctx) {
         callStructure.interfaceRoots[ifaceKey(entry, bound)];
       const cont = waitDom || entry;
       if (rootId) {
-        emitOpsOfCallSite(rootId, entry, null, cont, {
+        emitOpsOfCallSite(rootId, null, cont, {
           skipNote: false,
           isExpandedRoot: false,
         });
@@ -663,7 +663,7 @@ function runEmitRuntime(ctx) {
    * 播放 sequenceOps（由 CallStructure 投影）。
    * cross/ask 的 hop 几何仍经 drive→emit(ast)；嵌套只来自 enterSite。
    */
-  function emitOpsOfCallSite(siteId, callerDomain, deferredWires, waitDom, opts) {
+  function emitOpsOfCallSite(siteId, deferredWires, waitDom, opts) {
     const site = callStructure.nodes[siteId];
     if (!site || !["callSite", "stageScope"].includes(site.kind)) return;
     const skipNote = !!(opts && opts.skipNote);
@@ -683,10 +683,7 @@ function runEmitRuntime(ctx) {
       activeInterfaceStepId = null;
     }
     try {
-      playSequenceOps(seq, deferredWires, waitDom, {
-        isExpandedRoot,
-        rootSiteId: siteId,
-      });
+      playSequenceOps(seq, deferredWires, waitDom);
     } finally {
       executionSiteId = savedExecutionSite;
       executionInvocationPath = savedInvocationPath;
@@ -696,7 +693,7 @@ function runEmitRuntime(ctx) {
     }
   }
 
-  function playSequenceOps(seq, deferredWires, waitDom, opts) {
+  function playSequenceOps(seq, deferredWires, waitDom) {
     for (const item of seq || []) {
       if (item.callSiteId) executionSiteId = item.callSiteId;
       if (item.opId) activeInterfaceStepId = item.opId;
@@ -1001,7 +998,7 @@ function runEmitRuntime(ctx) {
           callStructure.interfaceRoots[ifaceKey(node.domain, boundInterface)];
         // 顶层 event：接口体只从 CallStructure.ops 投影（不再灌 AST kids）
         if (rootId && inboundDepth === 0) {
-          emitOpsOfCallSite(rootId, node.domain, deferredWires, evWait, {
+        emitOpsOfCallSite(rootId, deferredWires, evWait, {
             skipNote: true,
             isExpandedRoot: boundIsExpanded,
           });
