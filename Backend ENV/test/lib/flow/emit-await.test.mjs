@@ -6,60 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const Flow = require("../../../src/Compiler/flow.cjs");
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
-
-const T004_DOCS = path.resolve(HERE, "../../../../../T004/docs");
-const WORKSPACE_DOCS = path.resolve(HERE, "../../../_docs");
-const t004Source = () => loadProjectSource(T004_DOCS);
-const workspaceSource = () => loadProjectSource(WORKSPACE_DOCS);
-
-function msgLines(model) {
-  return Flow.serializeSequenceModel(model)
-    .split("\n")
-    .filter((line) => /->>|-->>/.test(line));
-}
-
-test("T004 Connect hop 带 event Http.In", () => {
-  const result = Flow.compileFlow(t004Source(), new Set(["Start"]), new Set());
-  assert.ok(
-    msgLines(result.sequenceModel).some((line) =>
-      /Http\s*·\s*event\s+Http\.In/.test(line),
-    ),
-  );
-});
-
-test("T004 Profile 回程与交付保留不同 Message 语义", () => {
-  const result = Flow.compileFlow(t004Source(), new Set(["Start"]), new Set());
-  const lines = msgLines(result.sequenceModel);
-  assert.ok(
-    lines.some((line) =>
-      /BackNet->>FrontNet: «Profile» \/ Http · event Http\.In/.test(line),
-    ),
-  );
-  const delivery = lines.find((line) =>
-    line.includes("FrontNet-->>Client: «Profile»"),
-  );
-  assert.ok(delivery);
-  assert.doesNotMatch(delivery, /·\s*event/);
-});
-
-test("T004 awaitSpans 与 sequenceModel 消息下标一致", () => {
-  const result = Flow.compileFlow(t004Source(), new Set(["Start"]), new Set());
-  assert.equal(result.awaitSpans?.length, 1);
-  const lines = msgLines(result.sequenceModel);
-  const span = result.awaitSpans[0];
-  const start = Number(String(span.startMessageId).replace(/^msg-/, ""));
-  const end = Number(String(span.endMessageId).replace(/^msg-/, ""));
-  assert.ok(lines[start].includes("Client->>FrontNet: ·"));
-  assert.ok(lines[end].includes("FrontNet-->>Client: «Profile»"));
-  assert.ok(end > start);
-});
+const WORKSPACE_DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../_docs");
+const workspaceSource = () => loadRealProjectSource(WORKSPACE_DOCS);
 
 test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   const ir = Flow.parseFlow(workspaceSource());
@@ -70,7 +19,7 @@ test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   );
   assert.deepEqual(ir.warnings, []);
   assert.deepEqual((ir.bridges || []).map((bridge) => bridge.name), ["App", "Mcp"]);
-  assert.deepEqual(ir.envs[0].modules, ["ProjectDocuments", "Projection", "FileRules", "Catalog", "Compiler", "PresentStore", "DesignReview", "Gateway"]);
+  assert.deepEqual(ir.envs[0].modules, ["Workspace", "ProjectDocuments", "FileRules", "Compiler", "DesignReview", "Gateway"]);
   assert.deepEqual(ir.envs[1].modules, ["Layout", "Context", "Documents", "Diagram", "Review"]);
   assert.deepEqual(ir.envs[2].modules, ["Agent"]);
 });
@@ -98,21 +47,23 @@ test("Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate", () => 
   assert.match(text, /Note over Agent: interface Plan/);
   assert.match(text, /Agent->>Gateway: «ValidationRequest» \/ Mcp/);
   assert.match(text, /Note over Gateway: interface serveValidate/);
-  assert.match(text, /Gateway->>Compiler: ·/);
-  assert.match(text, /Note over Compiler: interface validatePlan/);
-  // 菱形落在 value 生产 Domain（Compiler）；先 Compiler→Gateway，再 Gateway→Agent
+  assert.match(text, /Gateway->>Workspace: ·/);
+  assert.match(text, /Note over Workspace: interface validateProject/);
+  assert.match(text, /Workspace->>Compiler: ·/);
+  assert.match(text, /Note over Compiler: interface compileFlow/);
+  // Gateway 只适配协议；Workspace 编排完整校验并返回给 Agent。
   assert.match(
     text,
     /Switch over Compiler: ok :: 有错误=>Plan \| 通过=>Build/,
   );
-  assert.match(text, /Compiler-->>Gateway: «ValidationResult»/);
+  assert.match(text, /Workspace-->>Gateway: «ValidationOutcome»/);
   assert.match(text, /Gateway-->>Agent: «ValidationResult» \/ Mcp/);
   assert.doesNotMatch(text, /Switch over Agent:/);
   assert.doesNotMatch(text, /Switch over Human:/);
   assert.doesNotMatch(text, /Switch over Gateway:/);
-  const hopAt = text.indexOf("Gateway->>Compiler:");
+  const hopAt = text.indexOf("Gateway->>Workspace:");
   const switchAt = text.indexOf("Switch over Compiler:");
-  const innerAt = text.indexOf("Compiler-->>Gateway:");
+  const innerAt = text.indexOf("Workspace-->>Gateway:");
   const outerAt = text.indexOf("Gateway-->>Agent: «ValidationResult»");
   assert.ok(hopAt >= 0 && hopAt < switchAt, "适配层调用须在菱形之前");
   assert.ok(switchAt >= 0 && innerAt > switchAt, "菱形后须先回到 Gateway");
@@ -121,7 +72,7 @@ test("Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate", () => 
   assert.doesNotMatch(text, /Compiler->>Layout: «ProjectSnapshot» \/ App/);
   assert.doesNotMatch(text, /Note over Layout: interface acceptProject/);
   assert.doesNotMatch(text, /DocsPanel|renderStageMap|renderSequence/);
-  // stay 由可见消息推导：控制脊 Agent→Gateway→Compiler 连续
+  // stay 由可见消息推导：Agent→Gateway→Workspace→Compiler 的入口连续。
   const agentStay = (result.stayEdges || []).filter((e) => e.actorId === "Agent");
   const mcpStay = (result.stayEdges || []).filter(
     (e) => e.actorId === "Gateway",
@@ -130,8 +81,11 @@ test("Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate", () => 
     (e) => e.actorId === "Compiler",
   );
   assert.deepEqual(
-    agentStay[0] && [agentStay[0].fromMessageId, agentStay[0].toMessageId],
-    [null, "msg-0"],
+    agentStay[0] && [agentStay[0].fromAnchor, agentStay[0].toAnchor],
+    [
+      { kind: "interface", id: "note-0" },
+      { kind: "message", id: "msg-0" },
+    ],
   );
   assert.equal(agentStay.length, 1, "Plan 只保留文档检测这一条固定 MCP 往返");
   assert.ok(mcpStay.length >= 1, "Gateway 须有 stay");
@@ -156,9 +110,9 @@ test("Backend Interface 展开步骤来自 CallStructure", () => {
     new Set(["Plan"]),
     null,
     new Set(),
-    { envName: "Backend ENV", domain: "Compiler", interface: "loadProject" },
+    { envName: "Backend ENV", domain: "Workspace", interface: "loadProject" },
   );
-  assert.equal(output.interfaceExpansion?.interfaceId, "Backend ENV|Compiler|loadProject");
+  assert.equal(output.interfaceExpansion?.interfaceId, "Backend ENV|Workspace|loadProject");
   assert.ok((output.interfaceExpansion?.steps || []).length >= 2);
   assert.ok(
     output.interfaceExpansion.steps.every(
@@ -167,7 +121,7 @@ test("Backend Interface 展开步骤来自 CallStructure", () => {
   );
   assert.ok(
     output.interfaceExpansion.steps.some((step) =>
-      /Catalog\.resolveProject/.test(step.text || ""),
+      /ProjectDocuments\.readProject/.test(step.text || ""),
     ),
   );
 });

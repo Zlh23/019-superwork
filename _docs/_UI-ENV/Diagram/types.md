@@ -12,10 +12,8 @@ Diagram 消费 Bridge 的 `FlowViewModel` 与其中的 `SequenceModel`，再在 
 | seq | number | 序列顺序 |
 | pathId | string | 执行路径身份 |
 | actorId | string | 参与者身份 |
-| fromMessageId | string \| null | fromMessageId |
-| toMessageId | string \| null | toMessageId |
-| fromAnchor? | { kind: "message" \| "interface" \| "switch"; id: string } \| null | 权威控制端点；旧 message 字段仅保留兼容。 |
-| toAnchor? | object | 内嵌结构 |
+| fromAnchor | { kind: "message" \| "interface" \| "switch"; id: string } \| null | 控制起点；null 表示从入口开始。 |
+| toAnchor | { kind: "message" \| "interface" \| "switch"; id: string } | 控制终点 |
 | toAnchor.kind | "message" \| "interface" \| "switch" | toAnchor.kind |
 | toAnchor.id | string | toAnchor.id |
 | parentId | string \| null | 父节点身份 |

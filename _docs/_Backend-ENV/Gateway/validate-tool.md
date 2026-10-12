@@ -19,8 +19,7 @@
 
 ## 回程
 
-本工具需要 `ValidationResult` 才能回复 Agent，因此 Interface 体必须写  
-`Compiler.validatePlan() → {{ValidationResult}}`，再 `Mcp.out ValidationResult`。  
+Workspace 返回与协议无关的 `ValidationOutcome`；Gateway 加入 iterationId 并合并 diagnostics，形成 ValidationResult 后回复 Agent。
 这是设计选择，不是投影器自动补的箭头；若将来改为异步/单向投递，应删掉返回值声明并改文档。
 
 ## 伪代码
@@ -28,7 +27,8 @@
 ```pseudo
 serveValidate()
   $ 完成 JSON-RPC 参数校验与响应包装 : mcpValidateTool.ts
-  Compiler.validatePlan() → {{ValidationResult}} : mcpValidateTool.ts
+  Workspace.validateProject() → {{ValidationOutcome}} : mcpValidateTool.ts
+  $ 添加 iterationId 并合并 errors / warnings 为 ValidationResult : mcpValidateTool.ts
   $ ok=true 时发布 project-update，载荷只有项目名；UI据此重新请求快照，不直接接收ProjectSnapshot : mcpValidateTool.ts
   Mcp.out ValidationResult : mcpValidateTool.ts
 ```

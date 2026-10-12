@@ -1,8 +1,8 @@
-import { compileProject } from "@backend/Compiler/compileProject";
-import { projectRequest } from "@backend/Projection/projectRequest";
+import { loadProject } from "@backend/Workspace/compileProject";
+import { projectRequest } from "@backend/Workspace/projectRequest";
 
 export async function GET(request: Request) {
-  const result = compileProject(new URL(request.url).searchParams.get("name") || "");
+  const result = loadProject(new URL(request.url).searchParams.get("name") || "");
   return Response.json(result.body, { status: result.status });
 }
 

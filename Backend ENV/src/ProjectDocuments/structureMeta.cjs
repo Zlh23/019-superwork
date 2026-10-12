@@ -17,7 +17,7 @@
  * 旧 `in:` / `out:`、以及 `phase …` 仍可解析。
  */
 
-const { splitIndent } = require("../Compiler/flow/internal/shared.cjs");
+const { splitIndent } = require("../shared/controlledFlowText.cjs");
 
 function extractFlowTestsBlocks(source) {
   const text = String(source || "");

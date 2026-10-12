@@ -9,9 +9,6 @@ Backend 与 UI 的独立进程边界。产品请求使用 HTTP/JSON 与 SSE；�
 | FlowProjection | Backend → UI | 已编译 FlowViewModel 与 executionTree |
 | ProjectRequest | UI → Backend | 用户选择的项目名 |
 | ProjectSnapshot | Backend → UI | source、FlowIR、文档面板与 diagnostics；Validate 通过时 Backend 经 SSE 发布项目名通知，UI 再请求最新快照 |
-| PresentPoll | UI → Backend | 读取当前 PresentView |
-| PresentView | Backend → UI | 当前问题、进度、回答与状态 |
-| PresentAnswer | UI → Backend | 当前题目的选项或自定义文本 |
 | AnnotationPoll | UI → Backend | 按项目读取当前完整批注集合；轮询不改变集合 |
 | AnnotationView | Backend → UI | `{set: AnnotationSet \| null}`；只传批注事实与语义目标，不传可见性、隐藏、坐标或路径 |
 | AnnotationSelection | UI → Backend | project、setId、annotationId、solutionId；同一 solutionId 再次提交表示取消当前选择 |

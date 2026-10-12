@@ -29,10 +29,10 @@ note
     assert.match(out.tests, /note/);
   });
 
-  it("maps legacy 状态 to todo", () => {
+  it("does not treat 状态 as an alias for to do", () => {
     const out = parseOverviewSections(`## 简介\n\ni\n\n## 状态\n\ns\n`);
     assert.equal(out.structured, true);
-    assert.equal(out.todo.trim(), "s");
+    assert.equal(out.todo, "");
   });
 
   it("falls back whole body to intro when unstructured", () => {

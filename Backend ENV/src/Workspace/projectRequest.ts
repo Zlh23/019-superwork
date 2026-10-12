@@ -1,6 +1,6 @@
 import { project } from "@backend/Compiler/flow/project";
 import type { FlowIR, ViewState } from "@backend/Compiler/flow/types";
-import { compileProject } from "@backend/Compiler/compileProject";
+import { loadProject } from "@backend/Workspace/compileProject";
 
 function response(body: unknown, options: {status?:number} = {}) { return {body, status: options.status || 200}; }
 
@@ -10,7 +10,7 @@ export async function projectRequest(input: unknown) {
   if ((input as {viewKind?:string}).viewKind === "stageMap") {
     const selection=input as {stages?:unknown;parentStage?:unknown;controlPortOrder?:{stage:string;inputs:string[];outputs:Array<{eventLabel:string;condition:string}>}|null};
     if (typeof name !== "string" || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
-    const result=compileProject(name);
+    const result=loadProject(name);
     if (result.status !== 200 || !result.body.ir || (Array.isArray(result.body.errors) && result.body.errors.length)) return response({error:"项目未通过编译检查"},{status:422});
     const ir=result.body.ir as FlowIR;
     const stages=selection.stages as string[];
@@ -39,7 +39,7 @@ export async function projectRequest(input: unknown) {
     if (!target || typeof target !== "object" || ![target.envName, target.domain, target.interface].every(x => typeof x === "string")) return response({ error: "Interface 展开目标无效" }, { status: 400 });
     expandedInterface = { envName: String(target.envName), domain: String(target.domain), interface: String(target.interface), steps: [] };
   }
-  const result = compileProject(name);
+  const result = loadProject(name);
   if (result.status !== 200 || !result.body.ir) return response(result.body, { status: result.status === 200 ? 422 : result.status });
   if (Array.isArray(result.body.errors) && result.body.errors.length) return response({ error: "项目文档未通过编译检查", errors: result.body.errors }, { status: 422 });
   if (expandedInterface) {

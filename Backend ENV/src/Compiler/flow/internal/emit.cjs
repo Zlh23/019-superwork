@@ -5,7 +5,7 @@ const { resetActorRemap, mapActor } = require("./emitWires.cjs");
 const S = require("./shared.cjs");
 const {
   cloneBlocks,
-  expandDeclaredEventBodies,
+  expandDeclaredEvents,
   injectFineEventPortIns,
   collectStageExposedInterfaces,
   collectStageHandlerGroups,
@@ -55,7 +55,6 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
     declaredInterfaceBodies: ir.declaredInterfaceBodies || {},
     callStructure: ir.callStructure || null,
   });
-  const declaredEventBodies = cloneBlocks(ir.declaredEventBodies || {});
   const declaredEventBind = cloneBlocks(ir.declaredEventBind || {});
   const declaredInterfaceBodies = projectionSource.declaredInterfaceBodies;
   const declaredInterfaceIo = cloneBlocks(ir.declaredInterfaceIo || {});
@@ -86,9 +85,8 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
     for (const o of item.outputs || []) {
       if (o.domain && o.interface) stageOuts.add(o.domain + "." + o.interface);
     }
-    expandDeclaredEventBodies(
+    expandDeclaredEvents(
       item.children,
-      declaredEventBodies,
       declaredEventBind,
       declaredInterfaceBodies,
       stageOuts,
@@ -120,7 +118,6 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
     exportNames,
     declaredInterfaces,
     declaredEvents,
-    declaredEventBodies,
     declaredEventBind,
     declaredInterfaceBodies,
     declaredInterfaceIo,

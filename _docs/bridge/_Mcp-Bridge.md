@@ -9,8 +9,6 @@ Agent ENV 与 Backend ENV 之间的通信边界。本文件只声明跨 Environm
 | --- | --- | --- |
 | ValidationRequest | Agent → Backend | 请求检测当前项目磁盘上的文档 |
 | ValidationResult | Backend → Agent | 本次检测是否通过及 diagnostics |
-| PresentAsk | Agent → Backend | 经 MCP 发起本机问答并等待 Human |
-| PresentBundle | Backend → Agent | 整包问答结果或失败原因 |
 | AnnotationSet | Agent → Backend | 针对一个项目提交的完整、有序语义批注快照；新提交原子替换旧集合 |
 | AnnotationReceipt | Backend → Agent | 成功时返回 setId 与数量；失败时返回 reason，且旧集合保持不变 |
 | AnnotationClearRequest | Agent → Backend | 指定 project，清除该项目当前批注集合 |

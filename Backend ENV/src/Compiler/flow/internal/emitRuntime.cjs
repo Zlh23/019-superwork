@@ -1,11 +1,11 @@
 "use strict";
 
 /**
- * emit 运行时：emitLine / env box / port-in / sequenceOps / emitCore / stage 发射。
+ * emit 运行时：结构化序列 / port-in / sequenceOps / emitCore / stage 发射。
  */
 
 const { applyCollapsedEnvProjection } = require("./collapse.cjs");
-const { createStayRecorder, stayPathId } = require("./stayTree.cjs");
+const { stayPathId } = require("./stayTree.cjs");
 const { deriveStayEdges } = require("./deriveStayEdges.cjs");
 const { projectNoteSteps, projectNoteSegments } = require("./projectNoteSegments.cjs");
 const { buildExecutionTree, projectExpansionMembership } = require("./executionTree.cjs");
@@ -58,19 +58,62 @@ function runEmitRuntime(ctx) {
   const callOwners = ctx.callOwners;
   const expandedInterfaceInput = ctx.expandedInterfaceInput;
 
-  const bridgeRuleIds = (name) => {
-    const b = bridges.find((x) => x.name === name);
-    return new Set((b && b.rules ? b.rules : []).map((r) => r.id));
+  // 投影声明在本次发射期间不变：先建立局部索引，避免各参与者与消息
+  // 重复扫描 Environment / bind / Bridge / tab group 原数组。
+  const envByName = new Map(envs.map((item) => [item.name, item]));
+  const envIndex = new Map(envs.map((item, index) => [item.name, index]));
+  const bridgeRulesByName = new Map();
+  for (const bridge of bridges) {
+    if (!bridgeRulesByName.has(bridge.name)) {
+      bridgeRulesByName.set(bridge.name, new Set((bridge.rules || []).map((rule) => rule.id)));
+    }
+  }
+  const emptyRuleIds = new Set();
+  const bindsByPort = new Map();
+  const bindsByExport = new Map();
+  const boundExports = new Map();
+  const tabGroupsByEvent = new Map();
+  const portKey = (envName, portName) => JSON.stringify([envName, portName]);
+  const addPortPeer = (envName, portName, peerEnv, peerPort) => {
+    const key = portKey(envName, portName);
+    const peers = bindsByPort.get(key);
+    const peer = { peerEnv, peerPort };
+    if (peers) peers.push(peer);
+    else bindsByPort.set(key, [peer]);
   };
+  const addExportPeer = (envName, exportName, peerEnv, peerExport) => {
+    const key = portKey(envName, exportName);
+    const peers = bindsByExport.get(key);
+    const peer = { peerEnv, peerPort: peerExport };
+    if (peers) peers.push(peer);
+    else bindsByExport.set(key, [peer]);
+  };
+  for (const bind of binds) {
+    addPortPeer(bind.aEnv, bind.aPort || bind.aExport, bind.bEnv, bind.bPort || bind.bExport);
+    addPortPeer(bind.bEnv, bind.bPort || bind.bExport, bind.aEnv, bind.aPort || bind.aExport);
+    addExportPeer(bind.aEnv, bind.aExport, bind.bEnv, bind.bExport);
+    addExportPeer(bind.bEnv, bind.bExport, bind.aEnv, bind.aExport);
+    if (bind.aExport && bind.bExport) {
+      let peers = boundExports.get(bind.aExport);
+      if (!peers) boundExports.set(bind.aExport, (peers = new Set()));
+      peers.add(bind.bExport);
+      peers = boundExports.get(bind.bExport);
+      if (!peers) boundExports.set(bind.bExport, (peers = new Set()));
+      peers.add(bind.aExport);
+    }
+  }
+  for (const group of [...allTabGroups, ...(ctx.handlerGroups || [])]) {
+    for (const tab of group.tabs || []) {
+      if (!tabGroupsByEvent.has(tab.id)) tabGroupsByEvent.set(tab.id, group);
+    }
+  }
 
   function exportsAreBound(a, b) {
     if (!a || !b || a === b) return false;
-    return binds.some(
-      (item) =>
-        (item.aExport === a && item.bExport === b) ||
-        (item.aExport === b && item.bExport === a),
-    );
+    return boundExports.get(a)?.has(b) || false;
   }
+
+  const bridgeRuleIds = (name) => bridgeRulesByName.get(name) || emptyRuleIds;
 
   const emittedPortIns = new Set();
   const projectedStageOutputs = [];
@@ -141,15 +184,6 @@ function runEmitRuntime(ctx) {
     : [];
   let activeInterfaceStepId = null;
   let expandedSequenceOps = null;
-  /** 折叠前后端点都映射到 env 名，hop 才能 FLIP 而不是消失重建 */
-  function morphEndpoint(name) {
-    const n = String(name || "");
-    if (moduleEnv[n]) return moduleEnv[n];
-    for (const [envName, stub] of Object.entries(collapsedStubByEnv)) {
-      if (stub === n) return envName;
-    }
-    return n;
-  }
   let executionSiteId = null;
   let executionInvocationPath = [];
   const executionBranches = [];
@@ -171,47 +205,64 @@ function runEmitRuntime(ctx) {
   };
 
   const seqRec = createSequenceRecorder();
-  /** 唯一出图口：写 sequenceModel，并同步 morphKeys / stay */
-  function emitLine(line) {
-    if (typeof line !== "string") return;
-    seqRec.ingest(line, executionScope());
-    if (!/->>|-->>/.test(line)) return;
+  /** 唯一消息出口：直接写结构模型，并同步消息身份 / stay 元数据。 */
+  function emitMessage(from, to, label, dashed) {
+    if (!from || !to) return;
+    const scope = executionScope();
+    const normalizedLabel = String(label || "").trim();
+    const row = seqRec.addMessage(from, to, normalizedLabel, dashed, scope, {
+      callSiteId: activeInterfaceStepId,
+    });
     const idx = messageSeq++;
-    lastMsgId = "msg-" + idx;
-    const m = line.match(/^(\w+)(->>|-->>)(\w+):\s*(.*)$/);
-    const from = m ? m[1] : "";
-    const arrow = m ? m[2] : "";
-    const to = m ? m[3] : "";
-    const label = m ? String(m[4] || "").trim() : "";
-    const fromE = morphEndpoint(from);
-    const toE = morphEndpoint(to);
-    // 调用位置区分重复消息；ENV 折叠只改变端点表示。
+    lastMsgId = row.message.id;
+    const fromEnv = moduleEnv[from] || from;
+    const toEnv = moduleEnv[to] || to;
+    // 身份保留实际 Domain 端点；Environment 折叠只改绘制端点，不能把
+    // 保留 Environment 端点供折叠前后匹配，同时把真实 Domain 端点纳入
+    // 身份，避免同一跨域请求里的多个消息压成同一个 Environment → Environment 键。
     const keyParts = [
       "m",
       emitStage || "_",
       emitEventKey || "_",
-      fromE,
-      arrow,
-      toE,
-      label,
-      JSON.stringify([executionScope().callSites, activeInterfaceStepId, executionScope().branches]),
+      fromEnv,
+      dashed ? "-->>" : "->>",
+      toEnv,
+      normalizedLabel,
+      JSON.stringify([from, to, scope.callSites, activeInterfaceStepId, scope.branches]),
     ];
     messageMorphKeys.push(keyParts.join("\x1f"));
     messageCallSites.push(activeInterfaceStepId);
-    const callM = line.match(/^(\w+)->>(\w+):\s*·\s*$/);
-    if (callM) {
+    if (!dashed && normalizedLabel === "·") {
       lastCallMsgId = lastMsgId;
-      lastCallFrom = callM[1];
-      lastCallTo = callM[2];
+      lastCallFrom = from;
+      lastCallTo = to;
     }
-    // stay/lit 不再在 emitLine 挂边；见 deriveStayEdges（消息序列后处理）
+    // stay/lit 不在消息出口挂边；见 deriveStayEdges（消息序列后处理）。
+  }
+  function emitNote(actors, content, metadata) {
+    seqRec.addNote(actors, content, executionScope(), metadata);
+  }
+  function emitInterfaceNote(domain, interfaceLabel, suffix = "", metadata = {}) {
+    const label = String(interfaceLabel || "").replace(/\(.*$/, "").trim();
+    const content = "interface " + interfaceLabel + suffix;
+    emitNote(actorOf(domain), content, {
+      role: "interface",
+      interfaceLabel: label,
+      interfaceTarget: {
+        envName: moduleEnv[domain] || "",
+        domain,
+        interface: label,
+      },
+      mountBoundary: /·\s*(?:mount|unmount)\b/i.test(suffix),
+      ...metadata,
+    });
   }
   const placedEnvs = new Set();
   const collapsedStubByEnv = {};
   let collapsedStubSeq = 0;
-  // 内置 Human：Mermaid actor（人形），不进任何 Environment box
+  // 内置 Human 是独立参与者，不属于 Environment。
   for (const h of humans) {
-    emitLine("actor " + h);
+    seqRec.addActor(h, true, "");
   }
   function collapsedStubId(envName) {
     if (collapsedStubByEnv[envName]) return collapsedStubByEnv[envName];
@@ -222,7 +273,7 @@ function runEmitRuntime(ctx) {
   }
   function emitEnvBox(envName) {
     if (!envName || placedEnvs.has(envName)) return;
-    const item = envs.find((envItem) => envItem.name === envName);
+    const item = envByName.get(envName);
     if (!item) return;
     placedEnvs.add(envName);
     // 内置 Human：特殊 actor，可声明 Domain/event，但不画 Environment box
@@ -232,11 +283,9 @@ function runEmitRuntime(ctx) {
     }
     // 折叠只做投影：这里始终放出全部 Domain；末尾 applyCollapsedEnvProjection 再收成 stub
     if (collapsedEnvs.has(envName)) collapsedStubId(envName);
-    emitLine("box transparent " + item.name);
     for (const name of orderParticipantsForBox(item)) {
-      emitLine("participant " + name + " as " + name);
+      seqRec.addActor(name, false, item.name);
     }
-    emitLine("end");
   }
 
   /** 旧 export / 现 port 网侧 Domain 排到盒子朝向对端的边；中间放普通 Domain */
@@ -246,16 +295,13 @@ function runEmitRuntime(ctx) {
     const modulesOnly = item.modules.filter((name) => !expSet.has(name));
     const exportsOnly = item.modules.filter((name) => expSet.has(name));
 
-    const envIndex = {};
-    envs.forEach((envItem, index) => {
-      envIndex[envItem.name] = index;
-    });
-    const myIdx = envIndex[item.name];
+    const myIdx = envIndex.get(item.name);
 
     function faceForPeer(peerEnv) {
-      if (peerEnv == null || envIndex[peerEnv] == null) return null;
-      if (envIndex[peerEnv] < myIdx) return "left";
-      if (envIndex[peerEnv] > myIdx) return "right";
+      const peerIndex = envIndex.get(peerEnv);
+      if (peerEnv == null || peerIndex == null) return null;
+      if (peerIndex < myIdx) return "left";
+      if (peerIndex > myIdx) return "right";
       return null;
     }
 
@@ -265,11 +311,8 @@ function runEmitRuntime(ctx) {
       for (const exp of exportsOnly) {
         let faceLeft = false;
         let faceRight = false;
-        for (const b of binds) {
-          let peer = null;
-          if (b.aExport === exp && b.aEnv === item.name) peer = b.bEnv;
-          if (b.bExport === exp && b.bEnv === item.name) peer = b.aEnv;
-          const face = faceForPeer(peer);
+        for (const { peerEnv } of bindsByExport.get(portKey(item.name, exp)) || []) {
+          const face = faceForPeer(peerEnv);
           if (face === "left") faceLeft = true;
           if (face === "right") faceRight = true;
         }
@@ -297,13 +340,8 @@ function runEmitRuntime(ctx) {
     for (const portName of ports) {
       let faceLeft = false;
       let faceRight = false;
-      for (const b of binds) {
-        const aPort = b.aPort || b.aExport;
-        const bPort = b.bPort || b.bExport;
-        let peer = null;
-        if (aPort === portName && b.aEnv === item.name) peer = b.bEnv;
-        if (bPort === portName && b.bEnv === item.name) peer = b.aEnv;
-        const face = faceForPeer(peer);
+      for (const peer of bindsByPort.get(portKey(item.name, portName)) || []) {
+        const face = faceForPeer(peer.peerEnv);
         if (face === "left") faceLeft = true;
         if (face === "right") faceRight = true;
       }
@@ -339,19 +377,6 @@ function runEmitRuntime(ctx) {
    * 禁止单槽覆盖：否则外层 Agent 等待条会被内层 Human 等待冲掉。
    */
   const awaitSpanStack = [];
-  const stay = createStayRecorder({
-    getStage: () => emitStage,
-    getEventKey: () => emitEventKey,
-  });
-  {
-    const wrap = (fn) => (id, ...rest) => fn(actorOf(id), ...rest);
-    stay.pushFrame = wrap(stay.pushFrame.bind(stay));
-    stay.popFrame = wrap(stay.popFrame.bind(stay));
-    stay.onInbound = wrap(stay.onInbound.bind(stay));
-    stay.onOutbound = wrap(stay.onOutbound.bind(stay));
-    stay.onAwaitBegin = wrap(stay.onAwaitBegin.bind(stay));
-    stay.onAwaitEnd = wrap(stay.onAwaitEnd.bind(stay));
-  }
   const edges = [];
   /** >0 = 正在展开 on/await 入站处理；其下的 event 不是自检测 */
   let inboundDepth = 0;
@@ -367,7 +392,7 @@ function runEmitRuntime(ctx) {
   /** stage 顶层 event：同组必须且最多展开一个 */
   function isStageEventExpanded(eventKey) {
     if (openedTabs == null) return true;
-    const group = [...allTabGroups, ...(ctx.handlerGroups || [])].find((g) => g.tabs.some((t) => t.id === eventKey));
+    const group = tabGroupsByEvent.get(eventKey);
     if (!group) return true;
     if (group.tabs.length <= 1) return true;
     const hit = group.tabs.find((t) => openedTabs.has(t.id));
@@ -534,21 +559,16 @@ function runEmitRuntime(ctx) {
     for (const item of items || []) {
       if (item.kind === "interface") {
         if (item.domain && item.interface && !humans.includes(actorOf(item.domain))) {
-          emitLine(
-            "Note over " +
-              actorOf(item.domain) +
-              ": interface " +
-              item.interface,
-          );
+          emitInterfaceNote(item.domain, item.interface);
         }
         continue;
       }
       if (item.kind === "callHop") {
-        emitLine(actorOf(item.from) + "->>" + actorOf(item.to) + ": ·");
+        emitMessage(actorOf(item.from), actorOf(item.to), "·", false);
         continue;
       }
       if (item.kind === "callReturn") {
-        emitWireType(emitLine, item.from, item.to, item.label || "·", true);
+        emitWireType(emitMessage, item.from, item.to, item.label || "·", true);
       }
     }
   }
@@ -598,7 +618,7 @@ function runEmitRuntime(ctx) {
       const retType = String(handler.node.args || "").trim() || "·";
       const cur = currentAwaitSpan();
       if (waitDom && entry && waitDom !== entry) {
-        emitLine(entry + "-->>" + waitDom + ": " + retType);
+        emitMessage(entry, waitDom, retType, true);
         if (cur) cur.endMessageId = lastMsgId;
       } else if (cur && lastMsgId) {
         cur.endMessageId = lastMsgId;
@@ -624,15 +644,12 @@ function runEmitRuntime(ctx) {
         bound &&
         callStructure.interfaceRoots &&
         callStructure.interfaceRoots[ifaceKey(entry, bound)];
-      stay.pushFrame(entry, rootId || null);
-      if (lastMsgId) stay.onInbound(entry, lastMsgId);
       const cont = waitDom || entry;
       if (rootId) {
         emitOpsOfCallSite(rootId, entry, null, cont, {
           skipNote: false,
           isExpandedRoot: false,
         });
-        stay.popFrame(entry);
         inboundDepth -= 1;
         emitEnv = prevEnv;
         return;
@@ -643,7 +660,6 @@ function runEmitRuntime(ctx) {
       if (child.kind === "event") emit(child, entry);
       else emit(child, cont, null, cont);
     }
-    if (!isAwait && entry) stay.popFrame(entry);
     inboundDepth -= 1;
     emitEnv = prevEnv;
   }
@@ -692,12 +708,7 @@ function runEmitRuntime(ctx) {
 
       if (item.kind === "interface") {
         if (!humans.includes(actorOf(item.domain))) {
-          emitLine(
-            "Note over " +
-              actorOf(item.domain) +
-              ": interface " +
-              item.interface,
-          );
+          emitInterfaceNote(item.domain, item.interface);
         }
         continue;
       }
@@ -710,38 +721,27 @@ function runEmitRuntime(ctx) {
       }
 
       if (item.kind === "callHop") {
-        emitLine(actorOf(item.from) + "->>" + actorOf(item.to) + ": ·");
+        emitMessage(actorOf(item.from), actorOf(item.to), "·", false);
         continue;
       }
 
       if (item.kind === "enterSite") {
-        stay.pushFrame(item.domain, item.childCallSiteId);
         if (item.crossDomain && lastMsgId) {
-          stay.onInbound(item.domain, lastMsgId);
         }
         continue;
       }
 
       if (item.kind === "leaveSite") {
-        stay.popFrame(item.domain);
         continue;
       }
 
       if (item.kind === "callReturn") {
-        emitLine(
-          actorOf(item.from) +
-            "-->>" +
-            actorOf(item.to) +
-            ": " +
-            item.label,
-        );
+        emitMessage(actorOf(item.from), actorOf(item.to), item.label, true);
         continue;
       }
 
       if (item.kind === "callReturnNote") {
-        emitLine(
-          "Note over " + actorOf(item.domain) + ": → " + item.label,
-        );
+        emitNote(actorOf(item.domain), "→ " + item.label);
         continue;
       }
 
@@ -849,7 +849,7 @@ function runEmitRuntime(ctx) {
       const who = node.toActor
         ? actorOf(node.toActor)
         : actorOf(caller);
-      emitLine("Note over " + who + ": out-event " + node.label);
+      emitNote(who, "out-event " + node.label, { role: "event-out", eventName: node.label });
       return;
     }
     if (node.kind === "mount" || node.kind === "unmount") {
@@ -860,24 +860,16 @@ function runEmitRuntime(ctx) {
       const meth = interfaceBoxName(node.interface || node.label);
       // mount/unmount：挂载标注，不是 coroutine/thread 自环入口（后者只用于 stage 里的 coroutine/thread 块）
       if (caller && caller !== node.domain) {
-        emitLine(caller + "->>" + node.domain + ": ·");
+        emitMessage(caller, node.domain, "·", false);
       }
-      emitLine(
-        "Note over " +
-          node.domain +
-          ": interface " +
-          meth +
-          " · " +
-          node.kind +
-          " " +
-          node.asyncKind,
-      );
+      emitInterfaceNote(node.domain, meth, " · " + node.kind + " " + node.asyncKind, { mountBoundary: true });
       return;
     }
     if (isAsyncFrame(node.kind)) {
       // 协程/线程：自环时间点 + 方法方块；体内按书写序发射（不再把 cross 抬到体外）
       emitAsyncFrameAsSelfTick(
-        emitLine,
+        emitMessage,
+        emitNote,
         node,
         declaredInterfaces,
         moduleEnv,
@@ -943,9 +935,7 @@ function runEmitRuntime(ctx) {
           const tag = ai === 0 ? "alt" : "else";
           const lab = String(arm.label || "").trim();
           if (lab) {
-            emitLine(
-              "Note over " + actorOf(over) + ": " + tag + " " + lab,
-            );
+            emitNote(actorOf(over), tag + " " + lab, { role: "plain" });
           }
           emitExecutionArm(branchId, "choice", arm, ai, caller, deferredWires);
         }
@@ -995,9 +985,7 @@ function runEmitRuntime(ctx) {
         }
         emitEventKey = prevEventKey ? prevEventKey + ">" + leafKey : leafKey;
         // 边界 tag：本 event 块的外部输入（stay 树根，不是事后装饰）
-        emitLine(
-          "Note over " + actorOf(node.domain) + ": in-event " + node.event,
-        );
+        emitNote(actorOf(node.domain), "in-event " + node.event, { role: "event-in", eventName: node.event });
       }
       if (inboundDepth !== 0) {
         emitEventKey = prevEventKey ? prevEventKey + ">" + leafKey : leafKey;
@@ -1005,7 +993,7 @@ function runEmitRuntime(ctx) {
       // 内部入站：仍挂 hop · event（L4 不把它们画成 tag）
       // Human 只送出 event：不画 interface 方块
       if (boundInterface && !humans.includes(actorOf(node.domain))) {
-        emitLine("Note over " + actorOf(node.domain) + ": interface " + boundInterface);
+        emitInterfaceNote(node.domain, boundInterface);
       }
       const evWait = waitDomain || node.domain;
       // 入站 on 已由 emitPortInHandler 压帧；此处只给 stage 自入口压帧
@@ -1015,8 +1003,6 @@ function runEmitRuntime(ctx) {
           boundInterface &&
           callStructure.interfaceRoots &&
           callStructure.interfaceRoots[ifaceKey(node.domain, boundInterface)];
-        stay.pushFrame(node.domain, entrySiteId || null);
-        stay.markEntryEvent(node.domain, node.event);
       }
       // event→interface 的薄绑定已在上面解包，root call 不会再经过 emit wrapper；
       // 在这里显式开启同一方法作用域，保证子调用发射的消息仍带 stepId。
@@ -1052,7 +1038,6 @@ function runEmitRuntime(ctx) {
           activeInterfaceStepId = savedStep;
         }
       }
-      if (stayHere) stay.popFrame(node.domain);
       emitEventKey = prevEventKey;
       emitEnv = prevEnv;
       return;
@@ -1069,7 +1054,7 @@ function runEmitRuntime(ctx) {
       }
       const portName = node.portName || node.exportName;
       const callerEnv = moduleEnv[caller];
-      const callerEnvItem = envs.find((item) => item.name === callerEnv);
+      const callerEnvItem = envByName.get(callerEnv);
       const isPortCross = !!(callerEnvItem && (callerEnvItem.ports || []).includes(portName));
 
       if (isPortCross) {
@@ -1109,16 +1094,7 @@ function runEmitRuntime(ctx) {
           portInIndex[aKey] = { node: aw, envName: fromEnv, stageLabel: emitStage || "" };
         }
         const peerCandidates = [];
-        for (const b of binds) {
-          let peerEnv = null;
-          let peerPort = null;
-          if (b.aEnv === fromEnv && b.aExport === portName) {
-            peerEnv = b.bEnv;
-            peerPort = b.bExport;
-          } else if (b.bEnv === fromEnv && b.bExport === portName) {
-            peerEnv = b.aEnv;
-            peerPort = b.aExport;
-          }
+        for (const { peerEnv, peerPort } of bindsByExport.get(portKey(fromEnv, portName)) || []) {
           if (!peerEnv) continue;
           if (node.toEnv && peerEnv !== node.toEnv) continue;
           const key = (emitStage || "") + "\0" + peerEnv + "\0" + peerPort + "\0" + typeKey(outType);
@@ -1140,10 +1116,10 @@ function runEmitRuntime(ctx) {
           return;
         }
         const peer = peerCandidates[0];
-        // 出站箭头：有 port face 且 await 挂在 face 的 lead call 上 → 仍从 face 画（T004 FrontNet）
+        // 出站箭头：有 port face 且 await 挂在 face 的 lead call 上时，仍从 face 画。
         // 否则从实际 caller 画（Agent 各角色自己 send）
         const fromEnvName = emitEnv || moduleEnv[caller];
-        const fromEnvItem = envs.find((e) => e.name === fromEnvName);
+        const fromEnvItem = envByName.get(fromEnvName);
         const face = fromEnvItem && fromEnvItem.portFaces && fromEnvItem.portFaces[portName];
         const leadMod = node._awaitLeadCall && node._awaitLeadCall.module;
         const wireFrom =
@@ -1177,7 +1153,7 @@ function runEmitRuntime(ctx) {
         const awaitDom = peer.handler.node._isAwait
           ? peer.handler.node._awaitDomain
           : null;
-        const peerEnvItem = envs.find((e) => e.name === peer.peerEnv);
+        const peerEnvItem = envByName.get(peer.peerEnv);
         const peerFace =
           peerEnvItem &&
           peerEnvItem.portFaces &&
@@ -1203,7 +1179,7 @@ function runEmitRuntime(ctx) {
           warnings.push("on " + peer.peerPort + " " + outType + " 下缺少 Domain 入口");
           return;
         }
-        emitWireType(emitLine, wireFrom, peerEntry, outType + " / " + portName, false);
+        emitWireType(emitMessage, wireFrom, peerEntry, outType + " / " + portName, false);
         if (awaitNodes.length === 1 && caller) {
           const w = caller;
           const aw = awaitNodes[0];
@@ -1217,7 +1193,7 @@ function runEmitRuntime(ctx) {
               : lastMsgId;
           beginAwaitSpan(w, aw.args, startMsgId);
           // 控制脊：调用方同层已有离开 switch 时，不对端整树展开。
-          // 普通跨 ENV 流程（如 T004 Http）仍完整展开对端。
+          // 普通跨 Environment 流程仍完整展开对端。
           const spineOpaque = interfaceBodyHasLeavingSwitch(w);
           if (spineOpaque) {
             let peerBound = "";
@@ -1243,7 +1219,7 @@ function runEmitRuntime(ctx) {
             }
             emitOpaqueSurfaceItems(surfaced.returns);
             const retType = String(aw.args || "").trim() || "·";
-            emitWireType(emitLine, peerEntry, w, retType + " / " + portName, true);
+            emitWireType(emitMessage, peerEntry, w, retType + " / " + portName, true);
             const cur = currentAwaitSpan();
             if (cur) cur.endMessageId = lastMsgId;
             finishAwaitSpan();
@@ -1264,7 +1240,7 @@ function runEmitRuntime(ctx) {
           emitPortInHandler(peer.handler, peerEntry);
         }
         for (const part of otherParts) {
-          if (part.kind === "annotate") emitAnnotate(emitLine, caller, part, moduleEnv, warnings);
+          if (part.kind === "annotate") emitAnnotate(emitMessage, caller, part, moduleEnv, warnings);
         }
         return;
       }
@@ -1310,11 +1286,11 @@ function runEmitRuntime(ctx) {
         warnings.push("~> " + target.module + "." + target.interface + " 的输入必须是 Type：" + inType);
         return;
       }
-      emitWireType(emitLine, wireFrom, target.module, outType, false);
+      emitWireType(emitMessage, wireFrom, target.module, outType, false);
       for (const nested of target.children || []) emit(nested, target.module);
       function emitCrossClient(part) {
         if (part.kind === "annotate") {
-          emitAnnotate(emitLine, wireFrom, part, moduleEnv, warnings);
+          emitAnnotate(emitMessage, wireFrom, part, moduleEnv, warnings);
           return;
         }
         if (part.kind === "sub") {
@@ -1326,7 +1302,7 @@ function runEmitRuntime(ctx) {
             warnings.push("~> " + part.module + "." + part.interface + " 必须带 Type");
             return;
           }
-          emitWireType(emitLine, target.module, part.module, subType, true);
+          emitWireType(emitMessage, target.module, part.module, subType, true);
           for (const nested of part.children || []) emit(nested, part.module);
           return;
         }
@@ -1394,27 +1370,19 @@ function runEmitRuntime(ctx) {
         warnings.push("~> " + target.module + "." + target.interface + " 的输出必须是 Type（写成 {{Type}}）：" + target.returns);
         return;
       }
-      emitWireType(emitLine, caller, target.module, outType, false);
+      emitWireType(emitMessage, caller, target.module, outType, false);
       // 网络层非阻塞：只画出站载荷，不画 Ack，不 activate
       for (const nested of target.children || []) emit(nested, target.module);
       function emitClientPart(part) {
         if (part.kind === "mount" || part.kind === "unmount") {
           const meth = interfaceBoxName(part.interface || part.label);
-          emitLine(
-            "Note over " +
-              part.domain +
-              ": interface " +
-              meth +
-              " · " +
-              part.kind +
-              " " +
-              part.asyncKind,
-          );
+          emitInterfaceNote(part.domain, meth, " · " + part.kind + " " + part.asyncKind, { mountBoundary: true });
           return;
         }
         if (isAsyncFrame(part.kind)) {
           emitAsyncFrameAsSelfTick(
-        emitLine,
+            emitMessage,
+            emitNote,
             part,
             declaredInterfaces,
             moduleEnv,
@@ -1447,12 +1415,12 @@ function runEmitRuntime(ctx) {
             return;
           }
           // 回程到达：只画线，不等待条（网络层非阻塞）
-          emitWireType(emitLine, target.module, part.module, subType, true);
+          emitWireType(emitMessage, target.module, part.module, subType, true);
           for (const nested of part.children || []) emit(nested, part.module);
           return;
         }
         if (part.kind === "annotate") {
-          emitAnnotate(emitLine, caller, part, moduleEnv, warnings);
+          emitAnnotate(emitMessage, caller, part, moduleEnv, warnings);
           return;
         }
         if (part.kind === "call") {
@@ -1469,7 +1437,7 @@ function runEmitRuntime(ctx) {
           if (!isLinkTypeLabel(ret)) {
             warnings.push("request " + node.link + "." + node.api + " 的回程必须是 Type（写成 {{Type}}）：" + ret);
           } else {
-            emitWireType(emitLine, target.module, caller, ret, true);
+            emitWireType(emitMessage, target.module, caller, ret, true);
           }
         }
       }
@@ -1480,7 +1448,7 @@ function runEmitRuntime(ctx) {
       return;
     }
     if (node.kind === "annotate") {
-      emitAnnotate(emitLine, caller, node, moduleEnv, warnings);
+      emitAnnotate(emitMessage, caller, node, moduleEnv, warnings);
       return;
     }
     if (node.kind === "ask-human") {
@@ -1499,20 +1467,17 @@ function runEmitRuntime(ctx) {
         return;
       }
       const awaitNodes = (node.children || []).filter((c) => c.kind === "await");
-      emitLine(actorOf(caller) + "->>" + human + ": " + outType);
+      emitMessage(actorOf(caller), human, outType, false);
       // Human 是 stay 树一环（被问方），不是跳过
-      stay.pushFrame(human);
-      if (lastMsgId) stay.onInbound(human, lastMsgId);
       if (awaitNodes.length === 1) {
         const aw = awaitNodes[0];
         const inType = String(aw.args || "").trim();
         if (!inType || !isLinkTypeLabel(inType)) {
           warnings.push("ask Human 的 await 必须带 Type（写成 {{Type}}）");
-          stay.popFrame(human);
           return;
         }
         beginAwaitSpan(caller, inType, lastMsgId);
-        emitLine(human + "-->>" + actorOf(caller) + ": " + inType);
+        emitMessage(human, actorOf(caller), inType, true);
         const cur = currentAwaitSpan();
         if (cur) {
           cur.endMessageId = lastMsgId;
@@ -1520,7 +1485,6 @@ function runEmitRuntime(ctx) {
         }
         for (const child of aw.children || []) emit(child, caller);
       }
-      stay.popFrame(human);
       return;
     }
     if (node.kind === "step") {
@@ -1546,10 +1510,8 @@ function runEmitRuntime(ctx) {
       const canonicalBody = interfaceBodyOf(declaredInterfaceBodies, node.module, interfaceLabel);
       if (!node._stageJump && canonicalBody) callKids = canonicalBody;
       // 外部入口：只在本 Domain 上画 interface 方块
-      emitLine("Note over " + actorOf(node.module) + ": interface " + interfaceLabel);
-      stay.pushFrame(node.module);
+      emitInterfaceNote(node.module, interfaceLabel);
       emitSeq(callKids, node.module, deferredWires);
-      stay.popFrame(node.module);
       return;
     }
 
@@ -1566,27 +1528,21 @@ function runEmitRuntime(ctx) {
     } else if (fromEnv && toEnv && fromEnv === toEnv && exportNames.size && !exportNames.has(node.module) && exportNames.has(caller) === false) {
       // same env domain→domain OK
     }
-    let callMsgId = null;
     if (caller === node.module) {
       // 自调用：无独立 event 时只画 interface 方块（不画空自箭头）
-      emitLine("Note over " + actorOf(node.module) + ": interface " + interfaceLabel);
+      emitInterfaceNote(node.module, interfaceLabel);
     } else {
       // 箭头不写方法名（无 event/信息则空标签）；方法归属画在目标 Domain 方块上
-      emitLine(actorOf(caller) + "->>" + actorOf(node.module) + ": ·");
-      callMsgId = lastMsgId;
-      emitLine("Note over " + actorOf(node.module) + ": interface " + interfaceLabel);
+      emitMessage(actorOf(caller), actorOf(node.module), "·", false);
+      emitInterfaceNote(node.module, interfaceLabel);
     }
     // 被调 Domain 方法体不继承外层 waitDomain（否则子代理 MCP await 会被记成主代理）
-    stay.pushFrame(node.module);
-    if (callMsgId) stay.onInbound(node.module, callMsgId);
     emitSeq(callKids, node.module, deferredWires);
     if (node.returns && caller !== node.module) {
-      emitLine(actorOf(node.module) + "-->>" + actorOf(caller) + ": " + node.returns);
-      // return 出站已由 push 钩子记 stay；不再整段 call→return 糊过 await
+      emitMessage(actorOf(node.module), actorOf(caller), node.returns, true);
     } else if (node.returns && caller === node.module) {
-      emitLine("Note over " + actorOf(node.module) + ": → " + node.returns);
+      emitNote(actorOf(node.module), "→ " + node.returns);
     }
-    stay.popFrame(node.module);
   }
 
   const liveNames = [];
@@ -1601,25 +1557,20 @@ function runEmitRuntime(ctx) {
     }
   }
   const names = liveNames;
-  const left = names[0];
-  const right = names[names.length - 1];
-  const span = left && right && left !== right ? left + "," + right : left;
 
   for (const item of blocks) {
-    if (!span) {
+    if (!names.length) {
       warnings.push("阶段没有可定位的模块：" + item.label);
       continue;
     }
     // 未打开的 stage 不再画空壳 rect；切换靠上层 StageMap，图上只留当前 stage 内容。
     if (!opened.has(item.label)) continue;
-    emitLine("rect rgb(35, 35, 35)");
-    emitLine("Note over " + span + ": " + item.label);
     emitStage = item.label;
+    seqRec.addStage(item.label, executionScope());
     emittedPortIns.clear();
     for (const child of item.children) emit(child, null);
     // Stage out 由 Stage rail / switch 出口表达，不再画图上「exit」假注释
     emitStage = null;
-    emitLine("end");
   }
 
   const defaultTabs = allTabGroups.map((g) => (g.tabs[0] && g.tabs[0].id) || "").filter(Boolean);
@@ -1639,7 +1590,7 @@ function runEmitRuntime(ctx) {
   }
 
   const mergedModuleEnv = Object.assign({}, moduleEnv, stubModuleEnv);
-  const projected = applyCollapsedEnvProjection("", {
+  const projected = applyCollapsedEnvProjection({
     moduleEnv: mergedModuleEnv,
     collapsedEnvs,
     collapsedStubs: collapsedStubByEnv,
@@ -1733,7 +1684,6 @@ function runEmitRuntime(ctx) {
     binds,
     exportNames: [...exportNames],
     declaredEvents: ctx.declaredEvents,
-    declaredEventBodies: ctx.declaredEventBodies,
     declaredEventBind,
     declaredInterfaceBodies,
     declaredInterfaceIo: ctx.declaredInterfaceIo,

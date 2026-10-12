@@ -20,7 +20,10 @@ test("emit sequenceModel：Plan stage 可布局语义齐全", () => {
   assert.equal(m.actors.some((a) => a.name === "Layout"), false, "未声明的UI调用不得保留假参与者");
   assert.ok(m.rows.some((r) => r.kind === "stage"));
   const messages = m.rows.filter((r) => r.kind === "message");
-  assert.equal(messages.length, 4);
+  assert.equal(messages.length, 10, "完整 Plan 调用链包含 Gateway、Workspace、ProjectDocuments、FileRules 与 Compiler 的请求和回程");
+  assert.ok(messages.some((row) => row.message?.from === "Workspace" && row.message?.to === "ProjectDocuments"));
+  assert.ok(messages.some((row) => row.message?.from === "Workspace" && row.message?.to === "FileRules"));
+  assert.ok(messages.some((row) => row.message?.from === "Workspace" && row.message?.to === "Compiler"));
   assert.ok(
     m.rows.some((r) => r.kind === "switch" && r.decision?.cases?.some((c) => c.immediate === false && c.target === "Build")),
   );
@@ -36,9 +39,9 @@ test("emit sequenceModel：Plan stage 可布局语义齐全", () => {
       (r) =>
         r.kind === "message" &&
         r.message?.from === "Gateway" &&
-        r.message?.to === "Compiler",
+        r.message?.to === "Workspace",
     ),
-    "控制脊须含 Gateway→Compiler 适配调用",
+    "Gateway 将验证用例交给 Workspace 编排",
   );
   const graphMsgs = String(Flow.serializeSequenceModel(out.sequenceModel) || "")
     .split("\n")

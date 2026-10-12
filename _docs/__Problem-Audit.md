@@ -134,20 +134,19 @@ path spark 共用 StayEdge 和逐帧进度，awaitSpans 单独表达等待。验
 
 UI-CLICK-JITTER 复查结论：连续采样确认投影等待期间的空 Scene resize 清除旧图 IO padding，造成 50.5px 横跳。修复后 Interface、Domain、再次 Interface 操作连续 70 帧无横跳，最大差 0.015625px。原截图与单次最终位置不足以证明通过，本次以连续记录替代。证据保存在 [_AI-verification/2026-10-10-click-recording](./_AI-verification/2026-10-10-click-recording/)。
 
-## Stage 覆盖 warning 分类（2026-10-10，Context 拆分后）
+## Stage 覆盖 warning 分类（2026-10-12，Backend Domain 收敛后）
 
-当前 9 条 warning；不修改覆盖规则，不制造调用。
+当前 7 条 warning；不修改覆盖规则，不制造调用。
 
-- **Catalog.listProjects()**：首屏 ServerRender / GET /api/projects 的按需目录能力，责任 Catalog，不属于浏览器 Start 同步调用。
+- **Workspace.listProjects()**：首屏 ServerRender / GET /api/projects 的按需目录能力，不属于浏览器 Start 同步调用。
+- **Gateway.serveProjects()**：项目目录 HTTP 适配能力，按 UI 请求触发，不属于固定生命周期调用。
 - **Context.showCatalog()**：首屏 props 的目录呈现能力，责任 Context；没有人为添加生命周期调用。
-- **PresentStore.readPresent() / answerPresent()**：独立 Present UI 已弃用；保留兼容 API，当前产品流程不覆盖。责任 Backend PresentStore，属于待清理兼容能力。
-- **Gateway.servePresent()**：保留旧 Agent Present 工具兼容，不是现行 UI 沟通入口，责任 Gateway。
-- **Gateway.serveAnnotations() / serveClearAnnotations() / serveAnnotationSelections()**：外部 Agent 按需提交、清理与读取选择，不是固定 Plan 步骤，责任 Gateway。
+- **Gateway.serveAnnotations() / serveClearAnnotations() / serveAnnotationSelections()**：外部 Agent 按需提交、清理与读取选择，不是固定 Plan 步骤。
 - **Review.runAnnotations()**：真实 Start mount / End unmount；检测器只统计 Call，属于覆盖检测限制，不改成同步调用。
 
-## UI-PRESENT-COMPAT · OPEN
+## UI-PRESENT-COMPAT · RESOLVED · 2026-10-12
 
-独立 Present UI、轮询与目录已移除；Backend PresentStore、MCP present 和旧 Bridge/API 暂保留兼容。后续确认外部 Agent 使用方后决定删除或迁移；不能将其标为已完成全系统清理。复查：当前页面不挂载 Present、不请求 /api/present，Review 通知和批注仍可用。
+用户已确认 Review 取代 Present。Backend 的 PresentStore 会话、`/api/present`、MCP `present` 工具与对应 Bridge 类型已整体移除；未知旧调用现在按普通 404 / 未知工具错误处理。当前人机评审入口统一由 Review 通知与批注承担。
 
 ## UI-PROJECTION-LEGACY · OPEN
 
@@ -206,22 +205,42 @@ T004 的空入口占位身份错误和重复消息绘制身份冲突已修复并
 2026-10-11 Control Flow三份设计整理：正常完成、外部cancel、abort及预先取消的Web Animation释放有回归；IO双面板别名和未使用逐Y出口揭示已移除，现有前后缀顺序保留。DIAGRAM-OVERALL-ACCEPTANCE的跨项目浏览器、减少动画和完整卸载场景仍OPEN，本次设计拆分和301项测试不作为关闭依据。
 
 
-## BACKEND-REFACTOR-01 · OPEN · 重构后的边界收敛
+## BACKEND-REFACTOR-01 · RESOLVED · Backend Domain 边界与调用方向 · 2026-10-12
 
-本次已迁移源码与归属；完整校验编排已归 Compiler，Gateway 投影组合已归 Projection。ProjectDocuments 仍使用 Compiler 语法工具。后续应将规范检查与流程检查分开编排，并收敛请求 DTO 与语义工具契约，不把目录迁移当成流程模型简化。复查：独立校验、HTTP/MCP、跨项目加载及图表投影。
+Catalog 和 Projection 不再是 Domain：项目发现与安全路径进入 Workspace，流程查看请求也由 Workspace 编排；Compiler 只消费 source 编译 FlowIR / CallStructure，并将其投影为逻辑流程数据。ProjectDocuments 提供单一 `readProject()`，包含 source 与文档阅读模型；不再导入 Compiler 或 FileRules。MCP 校验由 Gateway 适配 Workspace 的 `validateProject()`，校验结果与 iterationId 的协议组合留在 Gateway。
+
+跨 Domain 静态依赖图已增加无环回归；当前方向为 Gateway → Workspace → 文档、规则与编译，Gateway 单独委托 DesignReview。Workspace 只经 `ProjectDocuments.readProject()`、`FileRules` 校验入口和 `Compiler` 编译／投影入口调用，不穿透到其他 Domain 的 `internal` 文件。Compiler 与 ProjectDocuments 共用 Backend/shared 纯文本函数。Compiler 的通用投影检查不再特判本项目的 `Plan`、`Gateway` 或 `Workspace`，本项目关键调用链由本项目集成测试检查。运行时源码均按新 Domain 唯一认领，同一 Project 的 Environment 共享全局 Domain 名称空间，Backend 未重用 UI 的 Documents / Review 名称。Present 兼容链路于 2026-10-12 整体移除。独立检查、MCP/HTTP 入口与跨项目装配已由 Backend 全量测试覆盖；UI 场景几何与身份闭合问题仍由 PROJECTION-01 单独跟踪。
 
 
 ## PROJECTION-01 · OPEN · 场景投影复杂度与身份闭合
 
 证据：layout/fromGraph.finalizeScene 多轮 fitInterfaceNoteBoxes/realignLaneAnchors，并分临时与最终 await 激活；projectScene 解析 hop 显示标签计算宽度；overlayGeometry 为 activation 使用数组序号；展开在 Overlay 障碍快照之后；Compiler 类型引用 Projection 场景类型。影响分别为重复计算、显示语义脆弱、障碍身份不稳定、展开避让待核对和类型耦合。
 
+2026-10-12 复查修复一项：消息 morph 身份此前把实际 Domain 端点提前归并成 Environment 名，导致一条 MCP 请求经过多个 Backend Domain 时身份重复。身份键现在保留真实 Domain 端点，Environment 折叠只改变绘制端点；Plan、Build 及本仓、UI 示例、请求响应样例的身份回归通过。该修复不关闭本问题中的几何重复计算、Overlay 快照时序与其余稳定身份债务。
+
 后续顺序：结构化标签字段与身份 → 场景处理依赖分析 → 合并重复几何修正 → 展开与障碍快照一致性 → 类型边界。每项须比较折叠/展开、长标签、异步、人类范围和 Stage IO 的几何结果，不直接删除看似重复的计算。当前仅完成审计与设计归属，不标记实现已修复。
 
 ## TYPE-01 · 标量与联合别名尚未统一结构化 · 2026-10-12
 
 - Status: OPEN
-- Owner: Backend Catalog / Gateway 与 Environment 通信契约。
+- Owner: Backend Workspace / Gateway 与 Environment 通信契约。
 - Expected: 业务数据以可核对的字段结构定义；类型目录不以流程说明替代字段。
-- Evidence: ProjectPath 实际为校验后的 string；AppPayload/McpPayload 是传输联合，并不存在独立包装结构。FlowIR 的 AST 字段仍为 unknown[]，不能声称完整字段校验已实现。
-- Repair: 根据真实使用决定保留明确分类的别名或设计统一信封，再同步调用者与通信格式；本轮未伪造字段或修改载荷。
+- Evidence: `ProjectPath` 标量项已从公开类型目录移除，作为 Workspace 内部路径事实使用；AppPayload/McpPayload 是传输联合，并不存在独立包装结构。FlowIR 的 AST 字段仍为 unknown[]，不能声称完整字段校验已实现。
+- Repair: 根据真实使用决定保留明确分类的传输联合或设计统一信封，再同步调用者与通信格式；本轮未伪造字段或修改载荷。
 - Recheck: 标量路径调用、各 MCP 工具的成功/失败分支与 AST 的实际节点定义。结构体字段表和标题修正已完成，不等于此项关闭。
+
+## BACKEND-EMIT-LOOKUPS · RESOLVED · 发射时重复扫描静态声明 · 2026-10-12
+
+- Owner: Backend Compiler / `runEmitRuntime()`。
+- Evidence: Environment box、export/port 朝向计算、port cross 对端匹配、Bridge `same_party` 判断和 Stage event tab 选择均在一次发射中重复查找不变声明；部分 bind 扫描嵌套于参与者循环，Bridge 查找每次还重新创建 rule Set。
+- Change: 每次发射开头建立只读、请求内 Environment、bind/export、Bridge rule 与 tab group 索引。保留原数组遍历顺序、重复候选判断和首个 group 兼容行为；不增加跨请求状态。
+- Verification: Backend 170/170、严格类型检查通过；依赖图无环；文档 0 error、Stage coverage 7 warnings 逐条分类于“Stage 覆盖 warning 分类”。
+- Limit: `emitRuntime.cjs` 1692→1712 行，净新增 20 行；本项以减少重复工作为目标，没有减少源代码行数。Compiler 的 `emitRuntime.cjs`（1712 行）、`parse.cjs`（1197 行）与 `shared.cjs`（1198 行）仍是大文件，职责及结构化简化仍需基于后续代码证据单独审计，不能标记为已完成。
+
+## BACKEND-SEQUENCE-METADATA · RESOLVED · 结构化流程身份重复推断 · 2026-10-12
+
+- Owner: Backend Compiler / SequenceModel 与 stay 投影。
+- Evidence: 结构化行在发射后才由 `annotateSequencePresentation()` 从说明正文推断角色、接口目标和 ID；`deriveStayEdges()` 又独立重建 message/note/switch ID，并用正文正则识别 Interface 端点。
+- Change: 发射时写入消息、说明和决策身份；接口目标、接口角色及事件角色在产生对应行时写入。折叠只对可见消息压紧身份并同步引用；stay 投影直接读取结构化字段。仓内生产调用全部使用 SequenceModel，因此删除未被使用的消息列表旧算法与 `extractMessages()`；展示文字仍保留为显示值。
+- Verification: Backend 170/170，严格类型检查通过；静态 Domain 依赖图无环，文档 0 error。7 条真实 Stage 覆盖 warning 保持并分类于“Stage 覆盖 warning 分类”。UI 140/140、严格类型和生产构建在本组改动前刚通过；本组未改变通信契约或 UI 输入。
+- Limit: Backend 源码 12,816→12,795 行，Compiler 8,677→8,656 行；删除 68 行、显式元数据与 ID 同步新增 47 行，净减 21 行，无代码搬移。`emitRuntime.cjs`（1,732 行）与 Compiler 其他大文件仍需后续独立审查；本项不代表整体后端重构完成。

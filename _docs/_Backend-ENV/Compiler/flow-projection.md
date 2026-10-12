@@ -1,9 +1,32 @@
 # 控制流执行投影
 
-实现文件：`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
+实现 Interface：`projectFlow() → {{FlowProjection}}`
+
+实现文件：`Backend ENV/src/Compiler/flow/project.ts`、`Backend ENV/src/Compiler/flow/emit.ts`、`Backend ENV/src/Compiler/flow/index.ts`、`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
 
 
 从解析后的调用结构生成消息、等待、激活端点、执行树及可见性投影；顺序和因果属于 Compiler，不属于 UI 几何。
+
+## 伪代码
+
+```pseudo
+projectFlow() → {{FlowProjection}}
+  $ 校验 Stage、Event、Environment 折叠与 Interface 展开选择 : project.ts
+  $ 依据 FlowIR 与 CallStructure 生成 sequenceModel、stayEdges 和 executionTree : project.ts
+  $ 输出逻辑流程数据；不读取屏幕尺寸或计算几何 : project.ts
+```
+
+## 结构化序列产出
+
+`SequenceModel` 是 Control Flow 的唯一流程表示。L3 必须直接写入具型别的参与者、消息、注释、决策、阶段边界和执行步骤；不能先拼接 Mermaid 文本，再用正则把文本解析回 `SequenceModel`。消息身份、调用位置、执行作用域与路径身份在创建对应结构节点时写入。测试可以为断言生成可读文本，但运行时不依赖序列图文本格式，外部响应也不提供第二份文本图。
+
+`emitRuntime` 负责按 CallStructure 的调用与事件顺序驱动结构化写入；`sequenceModel` 只负责创建、投影与裁剪结构数据。Gateway 和 UI 的字段契约保持不变，UI 继续根据逻辑序列计算几何。Stage 非空检查只验证投影是否包含逻辑行，不检查项目特定的 Domain 路径；每个产品的关键链路由其集成测试验证。
+
+### 序列身份与语义角色
+
+消息、说明和决策在写入 SequenceModel 时即分配行身份；说明同时写入明确的语义角色（如 `interface`、`event-in`、`event-out`、`mount` 或 `plain`）。Interface 目标、事件名称和显示文字在对应语义节点创建时提供，后续投影不得通过解析说明正文来重新分类，也不得再次按数组遍历顺序重建同一组 ID。
+
+`deriveStayEdges()` 只消费最终 SequenceModel 中的消息 ID、说明角色和决策 ID；消息索引、接口锚点身份与执行顺序来自同一组结构化行。折叠投影保留存活行的身份和元数据；若折叠移除消息，折叠适配同步重映射消息 ID 与 await 端点。消息列表独立入口没有仓内调用方，不保留第二套兼容算法。
 
 ## Stage 内独立事件的阅读投影
 
@@ -78,8 +101,8 @@ Pending Stage 只校验稳定名称和包含关系，不要求根 Interface；�
 ### L3 端点契约
 
 `StayEdge` 必须携带 `fromAnchor / toAnchor`，端点类型只能是 `message`、`interface` 或
-`switch`，并引用 sequenceModel 投影后仍稳定的元素 id。兼容字段 `fromMessageId /
-toMessageId` 只服务旧消费者，不能成为新的语义源。
+`switch`，并引用 sequenceModel 投影后仍稳定的元素 id。消息端点也只通过这组权威 Anchor
+字段表达。
 
 - 根段只有在 L3 看见明确的 interface 时生成；缺少合法起点就不点亮。
 - 收到消息但没有后续出站时，只有后方存在对应 interface 才生成末段。
@@ -150,7 +173,7 @@ Stage IO定位Interface采用编译interfaceTarget的Domain与Interface；事件
 
 每个实际Stage out保留源执行pathId。同目标的不同事件出口分别投影，不能合并为首个事件。普通出口从其pathId读取终止anchor；缺少显式路径时仅在当前Stage恰好只有一个终止路径时提供端点，否则保持未连接，不使用首个路径或事件入口替代完成点。决策出口同样限制源路径。
 
-StageMap拓扑在服务端生成：页面按Stage目录与旧层读取选择预先投影，包含入口、出口及转移；目标按完整Domain/Interface契约定位，不按短名称选择首个状态。旧顶层Call入口与线性兼容仅在此适配。UI消费拓扑，只测量、排序孔位和ELK排版；缺少页面投影不能在浏览器重建。
+StageMap拓扑在服务端生成：页面按Stage目录关系预先投影，包含显式入口、出口及可解析转移；目标按完整Domain/Interface契约定位，不按短名称选择首个状态。Compiler 不从顶层 Call、产品 Stage 名称或 Stage 顺序合成拓扑。UI消费拓扑，只测量、排序孔位和ELK排版；缺少页面投影不能在浏览器重建。
 
 StageMap节点、端口、出口与边的展示身份由服务端用完整元组JSON编码生成，不用替换符号的字符串拼接或边数组序号。UI仅查找交付的身份；无关Stage插入不改变已有元组的身份。同Stage同名契约的短标签区分另行校验，不宣称编码代替契约闭合。
 
@@ -165,6 +188,8 @@ Stage输入导航交付完整Domain/Interface及唯一对应tabId。匹配同时
 ## 折叠投影归属
 
 编译后的 SequenceModel 为折叠参与者显式声明 collapsed=true；UI 不再根据 Environment 名称或演员别名猜测 stub。投影交付的 tabGroups.anchorDomain 已映射到对应折叠参与者身份，客户端不再二次投影页签归属。数据语义与别名适配留在 Compiler；UI 折叠层只落实框尺寸、颜色和边界端点。
+
+折叠投影只消费 SequenceModel，不提供旧 graph 单行解析适配。Stage 输出键只在有实际调用的流程中按需计算，不保留独立的未使用查询导出。
 
 tabGroups 投影包含 displayFrame：事件目录继续提供导航与选择，只有可视区域参与场景范围框布局。
 
@@ -182,17 +207,21 @@ Backend 返回调用、消息、参与者、激活语义、展开归属、执行
 
 逻辑模型可提供明确的元素 kind、局部语义 ID、所属 Environment 与动画所需角色；同一调用的不同语义部件应有可区分身份。身份不能由标签文字、数组位置或当前折叠状态推断。UI 将语义身份绑定到浏览器生成的 SVG 元素；绘制元素和几何坐标不是新的 Backend 流程事实。
 
+### 发射查询索引
+
+一次 `runEmitRuntime()` 投影先从已解析的 Environment、bind、Bridge 与 tab group 声明建立局部查询索引。参与者排序、port cross 对端匹配、same_party 规则判断及事件页签选择共用这些索引，不在消息或参与者循环中反复遍历声明数组。索引只读且作用域限于本次发射；原声明顺序仍用于输出排序，候选多解诊断仍按完整候选集判定。索引不得缓存到请求之外，也不得用名称短化或首项选择消除歧义。
+
 
 ### 空 graph 兼容字段清理
 
 旧 emitGraph 名称仍是内部调用入口，但产物中的 graph 已长期固定为空字符串，没有浏览器或服务端消费者。删除 emit 结果、FlowViewModel 和项目投影返回中的该字段；执行序列与调用结构仍由同一条编译链产生。公开项目读取与投影入口保持，不恢复图文本双写。
 
 
-### 旧平面 Stage 的入口身份闭合
+### StageMap 只投影显式流程
 
-无显式 out 的旧格式仍按原有兼容规则显示入口和线性关系。已有真实入口标签时，删除为无 in 情况预留的空占位，不能同时保留空孔与真实入口。兼容连线使用该真实入口的已编译身份，不从空标签回退到 Stage 名制造不存在的孔。含显式 out 的新格式不受此规则影响。
+StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时输出空拓扑；不从标签、顶层 Call、顺序或产品 Stage 名称补造入口与边。
 
-重复消息的绘制身份使用编译调用路径、具体步骤与分支归属区分；不以事件内消息序号区分。同标签跨 Environment 消息也必须保留调用位置，折叠仅替换端点，不改变该身份。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
+重复消息的绘制身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的身份键。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
 
 ## IO 曲线与孔绑定
 

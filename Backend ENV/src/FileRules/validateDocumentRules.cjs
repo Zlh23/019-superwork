@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * T004 / ENV 文档验收：Type 闭环、字段有 Type、若分支出菱形。
+ * Environment 文档验收：Type 闭环、字段有 Type、若分支出菱形。
  */
 
 const fs = require("node:fs");
@@ -183,6 +183,22 @@ function validateStageInterfaceCoverage(environments, blocks) {
   return warnings;
 }
 
+function validateGlobalDomainNames(environments) {
+  const owners = new Map();
+  const errors = [];
+  for (const environment of environments || []) {
+    for (const domain of environment.parts?.domains || []) {
+      const previous = owners.get(domain.name);
+      if (previous) {
+        errors.push(`Domain 名称必须在 Project 内全局唯一：「${domain.name}」同时属于 ${previous} 与 ${environment.name}`);
+      } else {
+        owners.set(domain.name, environment.name);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * @param {string} docsDir
  * @returns {{ ok: boolean, errors: string[], warnings: string[] }}
@@ -191,12 +207,18 @@ function validateDocumentRules(docsDir, compiled) {
   return withCompilationFiles(() => validateDocumentRulesFromFiles(docsDir, compiled));
 }
 
+/** Build the source-ownership contract used by Workspace without exposing FileRules internals. */
+function prepareSourceOwnership(projectDir, environments, options = {}) {
+  return buildSourceOwnershipIndex(projectDir, environments, options);
+}
+
 function validateDocumentRulesFromFiles(docsDir, compiled) {
   const errors = [];
   const warnings = [];
   const { environments } = compiled.workspace;
+  errors.push(...validateGlobalDomainNames(environments));
   const projectDir = path.dirname(fs.realpathSync(path.resolve(docsDir)));
-  const ownership = buildSourceOwnershipIndex(projectDir, environments, { enforceDomainLayout: true });
+  const ownership = compiled.ownership || buildSourceOwnershipIndex(projectDir, environments, { enforceDomainLayout: true });
   const runtimeSources = ownership.sourceFiles;
   const coveredSources = ownership.coveredCanonicalPaths;
   const reachableSources = reachableRuntimeSources(projectDir);
@@ -297,9 +319,10 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
 
     for (const domain of env.parts?.domains || []) {
       if (env.pending || domain.pending) continue;
-      // 旧式 Environment 内嵌 Domain 没有独立 Domain 文件；保留读取兼容。
-      // 一旦采用独立 Domain 文件，就必须完成实现契约，不能只留外部 Interface 壳。
-      if (!String(domain.implMarkdown || "").trim()) continue;
+      if (!String(domain.implMarkdown || "").trim()) {
+        errors.push(`${env.name}/${domain.name}: 缺少独立 Domain 主文件`);
+        continue;
+      }
       if (/```(?:controlled-flow|pseudo(?:code)?)\b/i.test(String(domain.implMarkdown || ""))) {
         errors.push(`${env.name}/${domain.name}: Domain 主文件只能描述整体，不能包含 Interface 体或伪代码`);
       }
@@ -432,6 +455,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
 
 module.exports = {
   validateDocumentRules,
+  prepareSourceOwnership,
   collectTypeNames,
   skillExists,
   reachableRuntimeSources,
@@ -440,4 +464,5 @@ module.exports = {
   interfaceNameFromSignature,
   collectStageInterfaceCoverage,
   validateStageInterfaceCoverage,
+  validateGlobalDomainNames,
 };

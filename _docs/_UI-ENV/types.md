@@ -25,7 +25,6 @@
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | openStages | string[] | 正在查看的 Stage |
-| activeFlowLayer | string \| null | StageMap 顶层流程层（协作 / 生命） |
 | activeTabs | string[] | 当前入口页签 |
 | collapsedEnvs | string[] | 折叠的 Environment |
 | focus | WorkspaceFocus \| null | 统一阅读焦点 |

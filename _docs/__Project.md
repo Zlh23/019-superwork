@@ -8,7 +8,7 @@ Stage 描述状态及其包含关系，Control Flow 描述一次进入或事件�
 
 当前文档包含三个 Environment：
 
-- **Backend ENV**：项目发现与路径安全、ProjectDocuments、Compiler、Projection 请求适配、FileRules、Gateway、DesignReview 与兼容 PresentStore。
+- **Backend ENV**：Workspace 用例编排、ProjectDocuments 文档读取、FileRules 规则检查、Compiler 语义编译、DesignReview 批注管理与 Gateway 协议接入。
 - **UI ENV**：Context 与 Focus、Documents、Diagram、Review 及 Layout。
 - **Agent ENV**：执行 Plan 与 Build；通过文件修改文档，并与 Backend 协作。
 
@@ -32,13 +32,11 @@ Stage 的当前声明以本文件下方的 Controlled Flow 为准。Update 可�
 
 ```text
 Backend ENV
-├─ Catalog          项目发现与路径安全
+├─ Workspace        项目发现、用例编排与响应组装
 ├─ ProjectDocuments 文档读取与项目文档模型
 ├─ FileRules        文档及源码规则与机械检查
 ├─ Compiler         声明解析、FlowIR、调用结构与编译结果
-├─ Projection       流程查看请求校验与编译结果适配
 ├─ DesignReview     批注目标与方案选择
-├─ PresentStore     兼容问答会话
 └─ Gateway          HTTP、MCP 与 SSE 接入
 
 UI ENV
@@ -50,6 +48,8 @@ UI ENV
 
 Agent ENV 是协作层的文档定义，不属于浏览器或 Backend 的产品运行时。
 ```
+
+Domain 名称在同一 Project 的所有 Environment 中全局唯一。Backend 的 `ProjectDocuments`、`DesignReview` 等名称不得与 UI 的 `Documents`、`Review` 冲突；新 Domain 必须通过 FileRules 的跨 Environment 名称校验。
 
 ```controlled-flow
 project: My AI Workspace

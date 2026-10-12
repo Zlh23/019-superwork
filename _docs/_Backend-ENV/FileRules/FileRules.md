@@ -4,6 +4,8 @@
 
 文件与文档规则的唯一正式来源，统一文档格式、源码归属、Controlled Flow 语言与 Pending 渐进设计契约。适用于项目中的全部 Environment；Backend FileRules 执行机械检查，各 Domain 维护自己的业务设计。
 
+同一 Project 内所有 Environment 的 Domain 名称必须全局唯一，名称不能因所属 Environment 不同而重复。规则校验消费文档模型或文件快照，不通过回调访问 ProjectDocuments。
+
 ## 维护状态
 
 1. 不维护运行期可变状态；规则以正式文档保存，由 FileRules 执行文件规范检查，流程语义委托 Compiler。

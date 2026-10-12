@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url);
 const {extractPendingDesigns,isPendingDocument}=require('../../../src/ProjectDocuments/structureMeta.cjs');
 const {loadProjectSource}=require('../../../src/ProjectDocuments/loadProjectSource.cjs');
 const {loadWorkspaceDocs}=require('../../../src/ProjectDocuments/loadWorkspaceDocs.cjs');
-const {validateWorkspaceDocs}=require('../../../src/Compiler/validateWorkspaceDocs.cjs');
+const {validateWorkspaceDocs}=require('../../../src/Workspace/validateWorkspaceDocs.cjs');
 const Flow=require('../../../src/Compiler/flow.cjs');
 function fixture(t, files) {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'workspace-pending-'));const docs=path.join(root,'_docs');
@@ -23,13 +23,18 @@ test('Pending Markdown is opaque, and nested documentation examples are not decl
  assert.deepEqual(extractPendingDesigns(example),[]);
  assert.deepEqual(extractPendingDesigns('```pending stage Rest parent Work\n**Undecided**\n```','__Project.md'),[{kind:'stage',name:'Rest',parent:'Work',markdown:'**Undecided**',file:'__Project.md'}]);
 });
-test('Pending Stage needs no invented Interface and still rejects missing parents and duplicate identities',()=>{
- const source='```controlled-flow\nstage Work\n```\n```pending stage Rest parent Work\nNo executable design yet\n```';
+test('ProjectDocuments passes Pending Stage metadata to Compiler without invented Interfaces',t=>{
+ const docs=fixture(t,{
+  '__Project.md':'# Test\n```controlled-flow\nstage Work\n```\n```pending stage Rest parent Work\nNo executable design yet\n```'
+ });
+ const source=loadProjectSource(docs);
  const ir=Flow.parseFlow(source);
  assert.equal(ir.blocks.find(b=>b.label==='Rest').inputs.length,0);
  assert.equal(Flow.validatePlanIR(ir).ok,true);
- assert.equal(Flow.validatePlanIR(Flow.parseFlow(source.replace('parent Work','parent Missing'))).ok,false);
- assert.equal(Flow.validatePlanIR(Flow.parseFlow(source+'\n```pending stage Rest parent Work\nOther\n```')).ok,false);
+ fs.writeFileSync(path.join(docs,'__Project.md'),fs.readFileSync(path.join(docs,'__Project.md'),'utf8').replace('parent Work','parent Missing'));
+ assert.equal(Flow.validatePlanIR(Flow.parseFlow(loadProjectSource(docs))).ok,false);
+ fs.writeFileSync(path.join(docs,'__Project.md'),fs.readFileSync(path.join(docs,'__Project.md'),'utf8').replace('parent Missing','parent Work')+'\n```pending stage Rest parent Work\nOther\n```');
+ assert.equal(Flow.validatePlanIR(Flow.parseFlow(loadProjectSource(docs))).ok,false);
 });
 test('Pure Markdown Pending Environment, Domain and internal file remain navigable without completion errors',t=>{
  const docs=fixture(t,{

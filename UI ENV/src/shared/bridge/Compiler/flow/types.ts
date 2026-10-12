@@ -104,8 +104,6 @@ export type FlowIR = {
   declaredBehaviors?: Record<string, string[]>;
   declaredCallables?: Record<string, string[]>;
   stageScopes?: Array<{stage: string; rootKind: "scope" | "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}>;
-  /** Domain → event → 准备体 AST */
-  declaredEventBodies?: Record<string, Record<string, unknown[]>>;
   /** Domain → event → interface 名 */
   declaredEventBind?: Record<string, Record<string, string>>;
   /** Domain → interface → 接口体 AST */
@@ -288,11 +286,9 @@ export type StayEdge = {
   seq: number;
   pathId: string;
   actorId: string;
-  fromMessageId: string | null;
-  toMessageId: string | null;
-  /** 权威控制端点；旧 message 字段仅保留兼容。 */
-  fromAnchor?: { kind: "message" | "interface" | "switch"; id: string } | null;
-  toAnchor?: { kind: "message" | "interface" | "switch"; id: string };
+  /** 唯一的控制端点表示；坐标映射由 UI 完成。 */
+  fromAnchor: { kind: "message" | "interface" | "switch"; id: string } | null;
+  toAnchor: { kind: "message" | "interface" | "switch"; id: string };
   parentId: string | null;
   children: string[];
   /** 根边：无 from 消息时挂在顶层 in-event 名上（L4 投影到 in-tag） */

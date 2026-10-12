@@ -28,7 +28,6 @@
 | declaredBehaviors? | Record<string, string[]> | declaredBehaviors |
 | declaredCallables? | Record<string, string[]> | declaredCallables |
 | stageScopes? | Array<{stage: string; rootKind: "scope" \| "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}> | stageScopes |
-| declaredEventBodies? | Record<string, Record<string, unknown[]>> | Domain → event → 准备体 AST |
 | declaredEventBind? | Record<string, Record<string, string>> | Domain → event → interface 名 |
 | declaredInterfaceBodies? | Record<string, Record<string, unknown[]>> | Domain → interface → 接口体 AST |
 | declaredInterfaceIo? | Record<string, Record<string, Array<{ port: string; dir: string; type: string }>>> | Domain → interface → 按时序 I/O 标记 |

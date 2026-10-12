@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const { readCompilationFile } = require("../shared/compilationFiles.cjs");
 const { isPendingDocument, extractPendingDesigns } = require("./structureMeta.cjs");
 const path = require("node:path");
-const { extractFlow, splitIndent } = require("../Compiler/flow/internal/shared.cjs");
+const { extractFlow, splitIndent } = require("../shared/controlledFlowText.cjs");
 
 /** 去掉 Project 里的 declare environment 块（含缩进子行），保留 bind / stage */
 function stripDeclareEnvironmentBlocks(flow) {
@@ -27,11 +27,7 @@ function stripDeclareEnvironmentBlocks(flow) {
   return out.join("\n");
 }
 
-/**
- * Environment 文档所在目录（相对 docsDir）。
- * - 新：`_UI-ENV/_UI-ENV.md` → `_UI-ENV`
- * - 旧：`_UI-ENV.md` → `_UI-ENV`
- */
+/** Environment 文档所在目录（相对 docsDir）。 */
 function envDirForFile(envFile) {
   const normalized = String(envFile || "").replace(/\\/g, "/").replace(/^\.\//, "");
   if (!normalized) return "";
@@ -109,19 +105,11 @@ function extractImplBodies(domainFlow) {
   return result;
 }
 
-/**
- * ENV 声明（domain / event / Interface 签名）+ Domain 文件中的 Interface 实现体 → 单一 flow。
- * 若 ENV 尚无 domain 块（旧文档整包写在 ENV），则回退为顺序拼接。
- */
+/** ENV 声明与 Domain 内部设计中的 Interface 实现体合并为单一 flow。 */
 function mergeEnvWithDomainImpls(envFlow, domainFlows) {
   const env = String(envFlow || "").trim();
   const impls = (domainFlows || []).map((s) => String(s || "").trim()).filter(Boolean);
   if (!impls.length) return env;
-
-  const hasDomainDecl = /(^|\n)\s*domain\s+\S+/m.test(env);
-  if (!hasDomainDecl) {
-    return [env, ...impls].filter(Boolean).join("\n\n");
-  }
 
   /** @type {Map<string, Map<string, Array<{rel:number,text:string}>>>} */
   const allBodies = new Map();
@@ -221,24 +209,14 @@ function loadDomainFlowsForEnv(docsDir, envFile) {
   return flows;
 }
 
-/**
- * Environment 名 → 文档相对路径约定：
- * - 优先 `_UI-ENV/_UI-ENV.md`
- * - 兼容旧平铺 `_UI-ENV.md`
- */
+/** Environment 名 → 唯一文档相对路径约定：`_UI-ENV/_UI-ENV.md`. */
 function envStemFromName(envName) {
   return "_" + String(envName || "").trim().replace(/\s+/g, "-");
 }
 
 function resolveEnvDocFile(docsDir, envName) {
   const stem = envStemFromName(envName);
-  const nestedRel = `${stem}/${stem}.md`;
-  const flatRel = `${stem}.md`;
-  if (docsDir) {
-    if (fs.existsSync(path.join(docsDir, nestedRel))) return nestedRel;
-    if (fs.existsSync(path.join(docsDir, flatRel))) return flatRel;
-  }
-  return nestedRel;
+  return `${stem}/${stem}.md`;
 }
 
 /** 从 Project 的 declare environment / import bridge 列出要注入的文档（不再要 @link） */
@@ -280,7 +258,7 @@ function loadProjectSource(docsDir) {
         if (isPendingDocument(markdown)) {
           pendingDesigns.push({kind:"document", name:file, parent:"", markdown, file});
           const domain = path.basename(path.dirname(full));
-          for (const match of markdown.matchAll(/^(?:实现|认领)\s*(?:Interface|Stage\s+Behavior)\s*[：:]\s*`?([A-Za-z_]\w*)\(/gm)) {
+          for (const match of markdown.matchAll(/^实现\s*(?:Interface|Stage\s+Behavior)\s*[：:]\s*`?([A-Za-z_]\w*)\(/gm)) {
             pendingDesigns.push({kind:"interface", name:domain + "." + match[1], parent:"", markdown, file});
           }
         }

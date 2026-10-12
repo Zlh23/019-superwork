@@ -1,8 +1,10 @@
 # 文档检查执行
 
+实现 Interface：`validateDocumentRules() → {{FileRuleReport}}`
+
 实现文件：`Backend ENV/src/FileRules/validateDocumentRules.cjs`、`Backend ENV/src/FileRules/sourceOwnership.cjs`
 
-FileRules 执行文件规范的机械检查；兼容完整校验入口委托 Compiler 执行流程语义检查，输出可定位的 error 与 warning；Agent 的设计判断不由检查器代替。
+FileRules 执行文件规范的机械检查；Workspace 提供完整文档模型并委托 Compiler 执行流程语义检查，最后组合可定位的 error 与 warning；Agent 的设计判断不由检查器代替。Workspace 通过本 Domain 的 `validateDocumentRules.cjs` 门面取得源码归属索引，不直接导入 `sourceOwnership.cjs` 实现。
 
 ## 检查输入与归属
 
@@ -26,4 +28,13 @@ Domain 主文件的实现文件声明无条件报错，Pending 也不豁免。�
 
 src 一级只允许声明的 Domain 或 shared；根部源码拒绝。内部设计只能认领自身目录或本 Environment/shared。UI ENV/app 单独检查：仅允许 import、直接 export 与静态 dynamic/runtime 配置，禁止函数体；可达检查从工程根 app 开始。
 
-规范检查只接收已装载 workspace，缺失输入拒绝，不自行调用 Compiler 或解析流程。完整校验入口归 Compiler。
+规范检查只接收已装载 workspace，缺失输入拒绝，不自行调用 Compiler 或解析流程。完整校验入口归 Workspace。
+
+## 伪代码
+
+```pseudo
+validateDocumentRules() → {{FileRuleReport}}
+  $ 校验 Domain 名称、文档格式与 Pending 规则 : validateDocumentRules.cjs
+  $ 建立源码唯一归属索引并检查目录边界 : sourceOwnership.cjs
+  $ 返回 ok、errors 与 warnings : validateDocumentRules.cjs
+```

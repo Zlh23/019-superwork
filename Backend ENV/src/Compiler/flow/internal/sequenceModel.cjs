@@ -16,10 +16,9 @@ function createSequenceRecorder() {
   const actors = [];
   const seen = Object.create(null);
   const rows = [];
-  let boxEnv = "";
-  let stageDepth = 0;
-  let pendingStageLabel = "";
-
+  let messageIndex = 0;
+  let noteIndex = 0;
+  let decisionIndex = 0;
   function addActor(name, isHuman, envName) {
     if (!name || seen[name]) return;
     seen[name] = true;
@@ -30,86 +29,59 @@ function createSequenceRecorder() {
     });
   }
 
-  function ingest(line, executionScope) {
-    const start = rows.length;
-    ingestRaw(line);
-    for (let i = start; i < rows.length; i++) rows[i].executionScope = { ...executionScope };
+  function addMessage(from, to, label, dashed, executionScope, metadata = {}) {
+    const sender = String(from || "").trim();
+    const receiver = String(to || "").trim();
+    if (!sender || !receiver) return;
+    rows.push({
+      kind: "message",
+      message: {
+        id: `msg-${messageIndex++}`,
+        from: sender,
+        to: receiver,
+        label: normalizeTypeLabel(String(label || "").trim()),
+        dashed: !!dashed,
+        pathId: require("./stayTree.cjs").stayPathId(executionScope?.stage, executionScope?.eventKey),
+        ...(metadata.callSiteId ? { callSiteId: metadata.callSiteId } : {}),
+      },
+      executionScope: { ...executionScope },
+    });
+    addActor(sender, false, "");
+    addActor(receiver, false, "");
+    return rows[rows.length - 1];
   }
 
-  function ingestRaw(line) {
-    const raw = String(line || "").trim();
-    if (!raw) return;
-    if (/^sequenceDiagram\b/i.test(raw)) return;
+  function addNote(actorsIn, content, executionScope, metadata = {}) {
+    const actorsForNote = (Array.isArray(actorsIn) ? actorsIn : [actorsIn])
+      .map((actor) => String(actor || "").trim())
+      .filter(Boolean);
+    if (!actorsForNote.length) return;
+    const text = normalizeTypeLabel(String(content || "").trim());
+    const role = metadata.role || "plain";
+    const note = {
+      ...(role === "stage" ? {} : { id: `note-${noteIndex++}` }),
+      role,
+      actors: actorsForNote,
+      text,
+      displayText: metadata.displayText || text,
+      ...(metadata.eventName ? { eventName: metadata.eventName } : {}),
+      ...(metadata.interfaceLabel ? { interfaceLabel: metadata.interfaceLabel } : {}),
+      ...(metadata.interfaceTarget ? { interfaceTarget: { ...metadata.interfaceTarget } } : {}),
+      ...(metadata.interfaceStepId ? { interfaceStepId: metadata.interfaceStepId } : {}),
+      ...(metadata.mountBoundary ? { mountBoundary: true } : {}),
+    };
+    rows.push({
+      kind: "note",
+      note,
+      executionScope: { ...executionScope },
+    });
+    for (const actor of actorsForNote) addActor(actor, false, "");
+  }
 
-    const actorM = raw.match(/^actor\s+(\S+)/i);
-    if (actorM) {
-      addActor(actorM[1], true, "");
-      return;
-    }
-
-    const boxM = raw.match(/^box\s+(?:transparent\s+)?(.+)$/i);
-    if (boxM) {
-      boxEnv = boxM[1].trim();
-      return;
-    }
-    if (/^end\b/i.test(raw)) {
-      if (stageDepth > 0) {
-        stageDepth -= 1;
-        return;
-      }
-      boxEnv = "";
-      return;
-    }
-
-    const partM = raw.match(/^participant\s+(\S+)(?:\s+as\s+(\S+))?/i);
-    if (partM) {
-      addActor(partM[2] || partM[1], false, boxEnv);
-      return;
-    }
-
-    if (/^rect\b/i.test(raw)) {
-      stageDepth += 1;
-      pendingStageLabel = "";
-      return;
-    }
-
-    const noteM = raw.match(/^Note\s+over\s+([^:]+):\s*(.*)$/i);
-    if (noteM) {
-      const span = noteM[1]
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const text = normalizeTypeLabel(String(noteM[2] || "").trim());
-      if (
-        stageDepth > 0 &&
-        !pendingStageLabel &&
-        span.length >= 2 &&
-        !/^(?:in-event|out-event|interface|interface-step|event)\b/i.test(text)
-      ) {
-        pendingStageLabel = text;
-        rows.push({ kind: "stage", label: text });
-        return;
-      }
-      rows.push({ kind: "note", note: { actors: span, text } });
-      return;
-    }
-
-    const msgM = raw.match(/^(\w+)\s*(-->>|->>)\s*(\w+)\s*:\s*(.*)$/);
-    if (msgM) {
-      const from = msgM[1];
-      const to = msgM[3];
-      rows.push({
-        kind: "message",
-        message: {
-          from,
-          to,
-          label: normalizeTypeLabel(String(msgM[4] || "").trim()),
-          dashed: msgM[2] === "-->>",
-        },
-      });
-      addActor(from, false, "");
-      addActor(to, false, "");
-    }
+  function addStage(label, executionScope) {
+    const name = String(label || "").trim();
+    if (!name) return;
+    rows.push({ kind: "stage", label: name, executionScope: { ...executionScope } });
   }
 
   function snapshot() {
@@ -149,13 +121,13 @@ function createSequenceRecorder() {
       }))
       .filter((item) => item.label);
     if (!owner || !value || !branches.length) return;
-    rows.push({ executionScope: { ...executionScope }, kind: "switch", decision: { actor: owner, expression: value, cases: branches } });
+    rows.push({ executionScope: { ...executionScope }, kind: "switch", decision: { id: `switch-${decisionIndex++}`, actor: owner, expression: value, cases: branches } });
   }
 
   function addExecutionStep(step, executionScope) {
     rows.push({ kind: "execution-step", step: { id: step.opId, text: step.text || "" }, executionScope: { ...executionScope } });
   }
-  return { ingest, snapshot, addActor, annotateLastPortHop, addSwitch, addExecutionStep };
+  return { snapshot, addActor, addMessage, addNote, addStage, annotateLastPortHop, addSwitch, addExecutionStep };
 }
 
 /**
@@ -277,7 +249,7 @@ function projectSequenceModel(model, opts) {
         rows.push({
           ...row,
           kind: "note",
-          note: { actors: names, text: row.note.text },
+          note: { ...row.note, actors: names },
         });
         continue;
       }
@@ -297,7 +269,7 @@ function projectSequenceModel(model, opts) {
       rows.push({
         ...row,
         kind: "note",
-        note: { actors: span, text: row.note.text },
+        note: { ...row.note, actors: span },
       });
       continue;
     }
@@ -309,6 +281,7 @@ function projectSequenceModel(model, opts) {
         ...row,
         kind: "switch",
         decision: {
+          ...row.decision,
           actor,
           expression: row.decision.expression,
           cases: (row.decision.cases || []).map((item) => ({ ...item })),
@@ -335,13 +308,31 @@ function projectSequenceModel(model, opts) {
         ...row,
         kind: "message",
         message: {
+          ...row.message,
           from,
           to,
-          label: row.message.label,
-          dashed: !!row.message.dashed,
         },
       });
     }
+  }
+
+  // 折叠可能移除消息；只在该投影边界压紧消息序号，并同步结构锚点。
+  // 未折叠的消息身份从创建时起保持不变。
+  const messageIds = new Map();
+  let messageIndex = 0;
+  for (const row of rows) {
+    if (row.kind !== "message" || !row.message) continue;
+    const previous = row.message.id;
+    const next = `msg-${messageIndex++}`;
+    if (previous) messageIds.set(previous, next);
+    row.message.id = next;
+  }
+  for (const row of rows) {
+    const anchor = row.kind === "switch" ? row.decision?.continuationAnchor : null;
+    if (anchor?.kind !== "message") continue;
+    const next = messageIds.get(anchor.id);
+    if (next) anchor.id = next;
+    else delete row.decision.continuationAnchor;
   }
 
   return { actors, rows };
@@ -436,42 +427,34 @@ function annotateSequencePresentation(model, humanLabels = [], messageCallSites 
     actor.kind = actor.isHuman ? "human" : ports.has(actor.name) ? "port" : exports.has(actor.name) ? "export" : actor.envName ? "module" : "unknown";
   }
   model.environmentOrder = sortEnvNamesForSequence([...new Set(model.actors.map(a => a.envName).filter(Boolean))]);
-  const roles = [[/^async\/open\b/i,"async-open"],[/^async\/close\b/i,"async-close"],[/^await\/open\b/i,"await-open"],[/^await\/close\b/i,"await-close"],[/^(?:mount|unmount)\b/i,"mount"],[/^in-event\s+/i,"event-in"],[/^out-event\s+/i,"event-out"],[/^event\s+/i,"event"],[/^interface-step\s+/i,"interface-step"],[/^interface\s+/i,"interface"],[/^tabs\/group\s+/i,"tabs-group"]];
   const envByActor = new Map([...Object.entries(moduleEnv), ...model.actors.map(actor => [actor.name, actor.envName])]);
-  let messageIndex = 0, noteIndex = 0, decisionIndex = 0;
-  const stages = new Set(model.rows.filter(row => row.kind === "stage").map(row => row.label));
+  let messageIndex = 0;
+  let noteIndex = 0;
+  let decisionIndex = 0;
   for (const row of model.rows) {
     if (row.kind === "message") {
       const message = row.message;
-      message.id = "msg-" + messageIndex;
-      message.pathId = require("./stayTree.cjs").stayPathId(row.executionScope?.stage, row.executionScope?.eventKey);
+      message.id ||= "msg-" + messageIndex;
+      message.pathId ||= require("./stayTree.cjs").stayPathId(row.executionScope?.stage, row.executionScope?.eventKey);
       message.selfLoop = message.from === message.to || /^event\s+/i.test(message.label) || /^(coroutine|thread)\s*$/i.test(message.label.trim());
       const payloadHead = message.label.replace(/\s*·\s*event\s+.+$/i, "").split(/\s*\/\s*/)[0].trim();
       const payload = /^«[^»]+»$/.test(payloadHead) || /^\{\{/.test(payloadHead) || /^\$\{/.test(payloadHead);
       const cross = envByActor.get(message.from) && envByActor.get(message.to) && envByActor.get(message.from) !== envByActor.get(message.to);
       message.kind = payload && cross ? "hop" : message.dashed ? "return" : message.label ? "call" : "other";
-      message.callSiteId = messageCallSites[messageIndex++] || null;
+      message.callSiteId ||= messageCallSites[messageIndex] || null;
+      messageIndex += 1;
       const raw = String(message.label || "").trim();
       const plain = raw.replace(/\{\{\s*([A-Z][A-Za-z0-9_]*)\s*\}\}|«([A-Z][A-Za-z0-9_]*)»|__TYPE_([A-Z][A-Za-z0-9_]*)__/g, (_, a,b,c) => a||b||c).replace(/\s+/g," ");
       message.role = /^[#＃]/.test(raw) ? "annotate" : /^request\s+/i.test(raw) ? "request" : /^~>\s*/.test(raw) ? "sub" : /^return\s+/i.test(raw) ? "return" : /^[A-Z][A-Za-z0-9_]*$/.test(plain) || /^\{\{/.test(raw) ? "payload" : "call";
       continue;
     }
-    if (row.kind === "switch") { row.decision.id = "switch-" + decisionIndex++; continue; }
+    if (row.kind === "switch") { row.decision.id ||= "switch-" + decisionIndex++; continue; }
     if (row.kind !== "note") continue;
-    if (!stages.has(row.note.text)) row.note.id = "note-" + noteIndex++;
-    const note = row.note, raw = note.text;
-    note.role = stages.has(raw) ? "stage" : roles.find(([pattern]) => pattern.test(raw))?.[1] || (humans.has(raw) || humans.has(raw.replace(/\(\)\s*$/, "").trim()) ? "human" : /^(?:start|finish|play|frame|tick)\(\)$/i.test(raw) ? "interface" : "plain");
-    if (["event-in", "event-out", "event"].includes(note.role)) note.eventName = raw.replace(/^(?:in-event|out-event|event)\s+/i, "").trim();
-    const match = raw.match(/^interface-step\s+(\S+)\s+::\s+([\s\S]+)$/i);
-    note.displayText = match ? match[2].trim() : raw;
-    if (note.role === "interface") {
-      note.interfaceLabel = raw.replace(/^(?:interface|method)\s+/i, "").replace(/\s*·\s*.*$/, "").trim();
-      const domain = note.actors[0];
-      note.interfaceTarget = { envName: envByActor.get(domain) || "", domain, interface: note.interfaceLabel.replace(/\(.*$/, "").trim() };
-    }
-    if (match) {
-      try { note.interfaceStepId = decodeURIComponent(match[1]); } catch { note.interfaceStepId = match[1]; }
-    }
+    const note = row.note;
+    if (!note.id && note.role !== "stage") note.id = "note-" + noteIndex;
+    noteIndex += 1;
+    note.role ||= "plain";
+    note.displayText ??= note.text;
   }
   const { stayPathId } = require("./stayTree.cjs");
   model.rows.forEach((row, index) => {
@@ -494,8 +477,7 @@ function annotateSequencePresentation(model, humanLabels = [], messageCallSites 
   for (const row of model.rows) {
     if (row.kind !== "note") continue;
     const note = row.note;
-    note.mountBoundary = ["mount", "async-open", "human-close"].includes(note.role)
-      || (note.role === "interface" && /·\s*(?:mount|unmount)\b/i.test(note.text));
+    note.mountBoundary = note.mountBoundary || ["mount", "async-open", "human-close"].includes(note.role);
     if (note.role === "async-open") {
       const parsed = note.text.match(/^async\/open\s+(coroutine|thread)\s+([A-Za-z_]\w*)\s+(.+)$/i);
       if (!parsed) continue;

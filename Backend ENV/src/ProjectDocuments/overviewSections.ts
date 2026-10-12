@@ -1,6 +1,5 @@
 /**
- * 概览 UI 只显示简介。保留旧 To-Do、历史和测试段解析，
- * 使历史记录不会混入简介；未完成设计与评审由 Pending / Review 承担。
+ * 概览 UI 只显示正式简介与明确分段；未完成设计与评审由 Pending / Review 承担。
  */
 
 export type OverviewSectionId = "intro" | "todo" | "history" | "tests";
@@ -13,10 +12,10 @@ export type OverviewSections = {
   tests: string;
 };
 
-const INTRO_ALIASES = new Set(["简介", "introduction", "intro"]);
-const TODO_ALIASES = new Set(["to do", "todo", "to-do", "TODO", "状态"]);
-const HISTORY_ALIASES = new Set(["历史", "history", "History"]);
-const TESTS_ALIASES = new Set(["测试", "tests", "Tests", "验证"]);
+const INTRO_ALIASES = new Set(["简介"]);
+const TODO_ALIASES = new Set(["to do"]);
+const HISTORY_ALIASES = new Set(["历史"]);
+const TESTS_ALIASES = new Set(["测试"]);
 
 function normalizeHeading(raw: string): OverviewSectionId | null {
   const h = String(raw || "").trim();

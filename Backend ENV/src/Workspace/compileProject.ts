@@ -1,25 +1,34 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { parse } from "@backend/Compiler/flow/parse";
-import { safeProjectDir } from "@backend/Catalog/projects";
+import { safeProjectDir } from "@backend/Workspace/projects";
 
 const require = createRequire(import.meta.url);
-const { loadProjectSource } = require("@backend/ProjectDocuments/loadProjectSource.cjs");
-const { loadWorkspaceDocs } = require("@backend/ProjectDocuments/loadWorkspaceDocs.cjs");
-const { validateWorkspaceDocs } = require("@backend/Compiler/validateWorkspaceDocs.cjs");
-const { expandDeclaredEventBodies, cloneBlocks } = require("@backend/Compiler/flow/internal/shared.cjs");
-const { judgeExternals, judgeSelfCalls, judgeAwaitVariableClash } = require("@backend/Compiler/flow/internal/judge.cjs");
+const { readProject } = require("@backend/ProjectDocuments/readProject.cjs");
+const { validateWorkspaceDocs } = require("@backend/Workspace/validateWorkspaceDocs.cjs");
+const { prepareWorkspaceModel } = require("./prepareWorkspaceModel.cjs");
+const { compileFlow } = require("@backend/Compiler/compileFlow.cjs");
 
 export type CompiledProject = {
   status: number;
   body: Record<string, unknown>;
 };
 
+export type ValidationOutcome = { ok: boolean; errors: string[]; warnings: string[] };
+
 const { withCompilationFiles } = require("../shared/compilationFiles.cjs");
 
-export function compileProject(name: string): CompiledProject {
+export function loadProject(name: string): CompiledProject {
   return withCompilationFiles(() => compileProjectFromFiles(name));
+}
+
+export function validateProject(name: string): ValidationOutcome {
+  const loaded = loadProject(name);
+  const errors = Array.isArray(loaded.body.errors)
+    ? loaded.body.errors as string[]
+    : [String(loaded.body.error || "项目无法读取")];
+  const warnings = Array.isArray(loaded.body.warnings) ? loaded.body.warnings as string[] : [];
+  return { ok: loaded.status === 200 && errors.length === 0, errors, warnings };
 }
 
 function compileProjectFromFiles(name: string): CompiledProject {
@@ -36,9 +45,12 @@ function compileProjectFromFiles(name: string): CompiledProject {
   }
 
   let source: string;
+  let workspace;
 
   try {
-    source = loadProjectSource(docsDir);
+    const { source: projectSource, ...documents } = readProject(docsDir);
+    source = projectSource;
+    workspace = documents;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -47,26 +59,15 @@ function compileProjectFromFiles(name: string): CompiledProject {
     };
   }
 
-  const ir = parse(source);
-  const workspace = loadWorkspaceDocs(docsDir, { ir });
-  const docCheck = validateWorkspaceDocs(docsDir, { source, ir, workspace });
-  const blocks = cloneBlocks(ir.blocks || []) as Array<{ children?: unknown[] }>;
-  for (const block of blocks) {
-    expandDeclaredEventBodies(
-      block.children || [],
-      ir.declaredEventBodies,
-      ir.declaredEventBind,
-      ir.declaredInterfaceBodies,
-    );
-  }
+  const compiledFlow = compileFlow(source);
+  const { ir } = compiledFlow;
+  const ownership = prepareWorkspaceModel(docsDir, workspace, ir);
+  const docCheck = validateWorkspaceDocs(docsDir, { source, ir, workspace, ownership, compiledFlow });
   const errors = [
     ...(docCheck.errors || []).map((text: string) => `docs: ${text}`),
-    ...judgeExternals(blocks),
-    ...judgeSelfCalls(blocks),
-    ...judgeAwaitVariableClash(blocks, ir.declaredInterfaceBodies),
   ];
   const warnings = [
-    ...(ir.warnings || []),
+    ...(compiledFlow.warnings || []),
     ...(docCheck.warnings || []).map((text: string) => `docs: ${text}`),
   ];
 

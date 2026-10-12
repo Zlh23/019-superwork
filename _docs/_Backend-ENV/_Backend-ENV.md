@@ -6,9 +6,9 @@
 
    作为独立进程运行，使用文件系统读取本机 projects 目录，通过 HTTP/JSON 与 UI、MCP 调用方通信。不依赖 Next.js、React 或 UI ENV 的模块安装。
 
-2. **仓内 Compiler**
+2. **仓内代码职责**
 
-   ProjectDocuments 装载文档，FileRules 执行文件规范检查，Compiler 编译语义；Projection 校验查看请求并适配 Compiler 的逻辑模型。浏览器生成场景几何与布局；Gateway 组合外部协议入口。
+   Workspace 编排项目用例；ProjectDocuments 读取并解析项目文档；FileRules 执行文件规则；Compiler 编译语义并生成 StageMap 与 Control Flow 的逻辑模型；DesignReview 管理批注；Gateway 适配外部协议。浏览器生成场景几何与布局。
 
 ### 外部沟通
 
@@ -18,22 +18,20 @@
 
 2. **与 Agent 沟通**
 
-   MCP Bridge 交换文档校验、批注和兼容 Present 会话载荷，由 Gateway 提供入口。
+   MCP Bridge 交换文档校验与批注载荷，由 Gateway 提供入口。
 
-3. **与人类及兼容调用方沟通**
+3. **与人类沟通**
 
-   人类主要通过 UI 使用服务。旧 Present API 保留兼容，会话仅存在于当前进程；批注按项目管理。
+   人类通过 UI 查看项目状态并与 Agent 协作；Backend 保存按项目组织的批注，不提供独立问答会话。
 
 ### Domain 职责
 
 | Domain | 负责什么 |
 | --- | --- |
-| ProjectDocuments | 读取与解析文档、类型、源码认领和阅读模型。 |
-| Projection | 生成图表逻辑查看模型。 |
+| Workspace | 编排项目读取、校验、编译、流程查看与响应组装。 |
+| ProjectDocuments | 读取项目文档并解析文档模型。 |
 | FileRules | 统一定义文档格式、源码归属和渐进设计规则。 |
-| Catalog | 发现项目并校验项目路径。 |
-| Compiler | 编译调用与事件语义，组合项目快照。 |
-| PresentStore | 保留旧问答会话的读取与回答能力。 |
+| Compiler | 编译调用与事件语义，生成逻辑流程模型。 |
 | DesignReview | 管理批注、目标校验与用户方案选择。 |
 | Gateway | HTTP、MCP 协议适配与项目更新通知。 |
 
@@ -43,29 +41,21 @@ declare environment Backend ENV
   import bridge App [[../bridge/_App-Bridge.md]]
   import bridge Mcp [[../bridge/_Mcp-Bridge.md]]
 
-  domain ProjectDocuments
+  domain Workspace
+    listProjects() → {{ProjectCatalog}}
+    loadProject() → {{ProjectSnapshot}}
+    projectFlow() → {{FlowProjection}}
+    validateProject() → {{ValidationOutcome}}
 
-  domain Projection
+  domain ProjectDocuments
+    readProject() → {{ProjectDocumentModel}}
 
   domain FileRules
-
-  domain Catalog
-    event ServerRender → listProjects()
-    listProjects() [App.out ProjectCatalog]
-    resolveProject() → {{ProjectPath}}
+    validateDocumentRules() → {{FileRuleReport}}
 
   domain Compiler
-    event App.In.ProjectRequest → loadProject()
-    event App.In.FlowProjectionRequest → projectFlow()
-    loadProject() [App.out ProjectSnapshot]
-    projectFlow() [App.out FlowProjection]
-    validatePlan() → {{ValidationResult}}
-
-  domain PresentStore
-    event App.In.PresentPoll → readPresent()
-    event App.In.PresentAnswer → answerPresent()
-    readPresent() [App.out PresentView]
-    answerPresent() [App.out PresentView]
+    compileFlow() → {{CompiledFlow}}
+    projectFlow() → {{FlowProjection}}
 
   domain DesignReview
     event App.In.AnnotationPoll → readAnnotations()
@@ -74,17 +64,23 @@ declare environment Backend ENV
     selectAnnotation() [App.out AnnotationView]
 
   domain Gateway
+    event ServerRender → serveProjects()
+    event App.In.ProjectRequest → serveProject()
+    event App.In.FlowProjectionRequest → serveFlowProjection()
     event Mcp.In.ValidationRequest → serveValidate()
-    event Mcp.In.PresentAsk → servePresent()
     event Mcp.In.AnnotationSet → serveAnnotations()
     event Mcp.In.AnnotationClearRequest → serveClearAnnotations()
     event Mcp.In.AnnotationSelectionQuery → serveAnnotationSelections()
+    serveProjects() [App.out ProjectCatalog]
+    serveProject() [App.out ProjectSnapshot]
+    serveFlowProjection() [App.out FlowProjection]
     serveValidate() [Mcp.out ValidationResult]
-    servePresent() [Mcp.out PresentBundle]
     serveAnnotations() [Mcp.out AnnotationReceipt]
     serveClearAnnotations() [Mcp.out AnnotationClearReceipt]
     serveAnnotationSelections() [Mcp.out AnnotationSelectionView]
 ```
+
+同一 Project 的全部 Environment 共享一个 Domain 名称空间；Backend 与 UI 的 Domain 名称必须全局唯一。跨域职责无法区分时，重命名具体 Domain，不能以 Environment 前缀为由保留重名。
 
 ## 验证记录
 

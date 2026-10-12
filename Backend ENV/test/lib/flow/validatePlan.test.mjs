@@ -238,18 +238,13 @@ declare environment Runtime
 test("严格规范：自指项目文档通过严格检测", () => {
   const path = require("node:path");
   const { fileURLToPath } = require("node:url");
-  const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
+  const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 
   const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../_docs");
   const ir = parseFlow(loadProjectSource(docsDir));
   const result = validatePlanIR(ir);
   assert.equal(result.ok, true, result.errors.join("\n"));
-  const ops = interfaceOps(ir.callStructure, "Compiler", "loadProject");
+  const ops = interfaceOps(ir.callStructure, "Workspace", "loadProject");
   const segments = projectNoteSegments(ops);
   assert.equal(segments.ok, true, segments.errors.join("\n"));
   assert.ok(ops.length >= 1);

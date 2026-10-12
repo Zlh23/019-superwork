@@ -1,47 +1,33 @@
 # 项目编译管线
 
-实现 Interface：`loadProject()`、`projectFlow()`
+实现 Interface：`compileFlow() → {{CompiledFlow}}`
 
-实现文件：`Backend ENV/src/Compiler/compileProject.ts`、`Backend ENV/src/Compiler/validateWorkspaceDocs.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`、`Backend ENV/src/Compiler/flow/*.ts`、`Backend ENV/src/Compiler/flow/*.cjs`
+实现文件：`Backend ENV/src/Compiler/compileFlow.cjs`、`Backend ENV/src/Compiler/flow/parse.ts`、`Backend ENV/src/Compiler/flow/types.ts`
 
-Compiler 的公开入口协调 Catalog 路径解析、源装配、FlowIR 解析、严格检测和文档投影，并把结果组合成一次性的 ProjectSnapshot。`/api/project` 是这个入口的 HTTP 适配面，不实现 Catalog 的路径规则。
+Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名称解析、严格检测及逻辑投影。项目路径、源装配、完整文档校验和 ProjectSnapshot 由 Workspace 协调；`/api/project` 是 Gateway 的 HTTP 适配面。
 
 ## 管线顺序
 
-1. 接收 Catalog 已确认安全的 ProjectPath。
-2. 检查 `_docs/__Project.md`，再装配唯一 controlled-flow source。
-3. 解析 source，并展开用于结构检查的 Interface/Event 体副本。
-4. WorkspaceDocs 与文档校验消费同一 source、FlowIR 和 CallStructure，不重新装配或解析。文档模型不反向修改 FlowIR。
-5. 合并语法、计划、结构与文档 diagnostics。
+1. 接收 Workspace 提供的唯一 controlled-flow source。
+2. 解析 ProjectDocuments 装配的 source 与显式 `pending-design` 标记；Compiler 不识别 Markdown 语法。
+3. 展开用于结构检查的 Interface/Event 体副本。
+4. 从 FlowIR 构造 CallStructure 和稳定调用身份。
+5. 校验声明、返回值、分支、入口和变量时间轴。
+6. 返回 FlowIR、流程错误与警告；图表逻辑模型由 `projectFlow()` 按阅读选择生成。
 
 ## 失败语义
 
-路径非法、Project 缺失和文档装配失败分别返回 400、404 或带诊断的失败快照。失败时不伪造成功 IR；能够安全保留的 source 和文档位置仍应返回。
+流程语法与语义错误由 Compiler 返回诊断，不读取路径或构造快照。路径非法、Project 缺失和文档装配失败由 Workspace 分别处理为 400、404 或带诊断的失败快照。
 
 ## 伪代码
 
 ```pseudo
-loadProject()
-  Catalog.resolveProject() → {{ProjectPath}} : compileProject.ts
-  switch 项目装载前置条件 : compileProject.ts
-    case 路径非法 : compileProject.ts
-      $ 组装包含路径错误的 ProjectSnapshot 并结束 : compileProject.ts
-    case _docs/__Project.md 缺失 : compileProject.ts
-      $ 组装 404 ProjectSnapshot 并结束 : compileProject.ts
-    case 可以编译 : compileProject.ts
-      $ 按 Project 声明读取 Bridge、Environment 和内部设计文档并合并 source : compileProject.ts
-      $ parse 声明与 Interface 体；resolve Call、Event 与 Bridge；生成 CallStructure : project.ts
-      $ validatePlanIR 拒绝孤立 Interface、错误返回、空分支和歧义调用 : project.ts
-      $ loadWorkspaceDocs 生成 Project/Environment/Domain/Type/测试面板 : compileProject.ts
-      $ 合并 parse warnings、文档 errors 与结构 judge 结果 : compileProject.ts
-      $ 组装 ProjectSnapshot；失败时保留 source 与 diagnostics，不伪造成功 IR : compileProject.ts
-  App.out ProjectSnapshot : project.ts
-
-projectFlow()
-  $ 按项目名安全读取 docs，复用内部源装配与 L2 编译函数；不接收客户端 IR/source : project.ts
-  $ 验证 ViewState 形状；只保留 Stage/Event/折叠选择与 Interface 目标，忽略客户端 steps : project.ts
-  $ project 由 CallStructure/sequenceOps 投影 sequenceModel、stayEdges、executionTree 和展开步骤 : project.ts
-  App.out FlowProjection : project.ts
+compileFlow() → {{CompiledFlow}}
+  $ 接收唯一 controlled-flow source 并 parse 语法与声明 : compileFlow.cjs
+  $ resolve Domain、Interface、Event、Type 和 Message 引用 : compileFlow.cjs
+  $ 构建 CallStructure 与稳定调用身份 : compileFlow.cjs
+  $ 执行严格语义检查并返回 diagnostics : compileFlow.cjs
+  $ 生成 FlowIR；逻辑投影由 projectFlow() 消费 : compileFlow.cjs
 ```
 
 ## Control 事件出口
@@ -55,7 +41,7 @@ FlowViewModel 必须交付后端生成的 executionTree，与 sequenceModel、st
 
 ## 服务端流程投影
 
-`POST /api/project` 接收 FlowProjectionRequest（项目名、ViewState 的 Stage/Event/折叠选择与 Interface 展开目标）。服务端重新读取该项目 docs，建立 FlowIR，再生成 FlowViewModel 与 executionTree；UI 根据逻辑数据生成 FlowScene；客户端不能上传 IR、source 或展开步骤替换编译事实。请求失败返回显式诊断，不回退到浏览器编译。
+`POST /api/project` 接收 FlowProjectionRequest（项目名、ViewState 的 Stage/Event/折叠选择与 Interface 展开目标）。Gateway 交给 Workspace；Workspace 在本次请求内读取 docs、调用 `compileFlow()`，再调用 `projectFlow()` 生成 FlowViewModel 与 executionTree。UI 根据逻辑数据生成 FlowScene；客户端不能上传 IR、source 或展开步骤替换编译事实。请求失败返回显式诊断，不回退到浏览器编译。
 
 ## 浏览器边界
 
@@ -73,10 +59,10 @@ Stage输入投影交付唯一interface anchor：候选必须属于当前Stage的
 
 ## 请求内编译上下文
 
-一次编译的文件读取在请求内按绝对路径复用 UTF-8 内容；作用域结束即释放，不跨请求缓存，不改写 fs。源装配与解析各执行一次，文档投影消费该 IR 的 CallStructure，校验接收已有 workspace/source/ir。独立校验入口自行建立相同作用域。Stage 控制脊检查仍逐 Stage 投影，但直接消费已有 IR，不再逐 Stage parse；覆盖检查也消费该 IR 的投影。HTTP、MCP 入口和诊断规则保持。
+一次编译的文件读取在请求内按绝对路径复用 UTF-8 内容；作用域结束即释放，不跨请求缓存，不改写 fs。源装配与解析各执行一次，文档投影消费该 IR 的 CallStructure，校验接收已有 workspace/source/ir。独立校验入口自行建立相同作用域。Stage 非空检查逐 Stage 投影，但直接消费已有 IR，不再逐 Stage parse；覆盖检查也消费该 IR 的投影。Compiler 不硬编码特定项目的 Stage、Domain 或调用链名称；项目专属链路由项目集成测试负责。
 
 HTTP 的 App Bridge 返回与请求形状校验由 Gateway 适配；上述入口伪代码描述组合契约，具体协议实现见 Gateway 内部设计。
 
 ## 校验编排
 
-Compiler.validateWorkspaceDocs 统一装配 source/ir/workspace，组合 FileRules.validateDocumentRules 与 Compiler 流程检查。FileRules 不再装配流程、不依赖 Compiler。HTTP/MCP 复用同一完整校验；控制脊与覆盖告警保持。
+Workspace.validateProject 统一装配 source/ir/workspace，组合 FileRules.validateDocumentRules 与 Compiler 流程检查。`compileFlow.cjs` 门面提供 `validateFlowProjection(ir)`，返回通用 Stage 非空诊断与单次逻辑投影；Workspace 不直接调用 `flow/internal/`。`projectInterfaceReadModel(ir, domain, interface, steps)` 统一返回伪代码分段与调用树摘要。FileRules 不装配流程、不依赖 Compiler。HTTP/MCP 复用同一完整校验；Stage 非空检查与覆盖告警保持。

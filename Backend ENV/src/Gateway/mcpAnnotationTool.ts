@@ -3,7 +3,7 @@ import {
   type AgentAnnotation,
 } from "@backend/DesignReview/store";
 import { validateAnnotationTarget } from "@backend/DesignReview/targetValidation";
-import { compileProject } from "@backend/Compiler/compileProject";
+import { loadProject } from "@backend/Workspace/compileProject";
 
 type JsonRpcId = string | number | null;
 
@@ -67,7 +67,7 @@ export function serveAnnotations(id: JsonRpcId, args: {
 }) {
   try {
     const project = String(args.project || "").trim();
-    const compiled = compileProject(project);
+    const compiled = loadProject(project);
     if (compiled.status !== 200) throw new Error(String(compiled.body.error || `项目无法读取: ${project}`));
     for (const [index, annotation] of (args.annotations || []).entries()) {
       const annotationId = String(annotation.id || `annotation-${index + 1}`);

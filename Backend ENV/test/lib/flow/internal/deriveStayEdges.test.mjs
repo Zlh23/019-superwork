@@ -6,11 +6,6 @@ const require = createRequire(import.meta.url);
 const { deriveStayEdges } = require("../../../../src/Compiler/flow/internal/deriveStayEdges.cjs");
 
 test("deriveStayEdges：Plan 形 — Agent 根边 + await；Compiler 两段线性", () => {
-  const messages = [
-    { id: "msg-0", from: "Agent", to: "Compiler" },
-    { id: "msg-1", from: "Compiler", to: "Agent" },
-    { id: "msg-2", from: "Compiler", to: "Layout" },
-  ];
   const awaitSpans = [
     {
       waitDomain: "Agent",
@@ -19,15 +14,23 @@ test("deriveStayEdges：Plan 形 — Agent 根边 + await；Compiler 两段线�
     },
   ];
   const edges = deriveStayEdges({
-    messages,
+    sequenceModel: {
+      actors: [{name:"Agent"},{name:"Compiler"},{name:"Layout"}],
+      rows: [
+        {kind:"note",note:{id:"note-0",role:"interface",actors:["Agent"],text:"interface Plan"}},
+        {kind:"message",message:{id:"msg-0",from:"Agent",to:"Compiler"}},
+        {kind:"message",message:{id:"msg-1",from:"Compiler",to:"Agent"}},
+        {kind:"message",message:{id:"msg-2",from:"Compiler",to:"Layout"}},
+      ],
+    },
     awaitSpans,
     humans: ["Human"],
     stage: "Plan",
   });
   const byActor = (name) =>
     edges.filter((e) => e.actorId === name).map((e) => [
-      e.fromMessageId,
-      e.toMessageId,
+      e.fromAnchor?.kind === "message" ? e.fromAnchor.id : null,
+      e.toAnchor.kind === "message" ? e.toAnchor.id : null,
     ]);
   assert.deepEqual(byActor("Agent"), [[null, "msg-0"]]);
   assert.deepEqual(byActor("Compiler"), [
@@ -47,13 +50,13 @@ test("deriveStayEdges：合法 interface 端点由 L3 明确给出，接收方�
       ],
       rows: [
         { kind: "stage", label: "Plan" },
-        { kind: "note", note: { actors: ["Agent"], text: "interface Plan" } },
-        { kind: "message", message: { from: "Agent", to: "Compiler" } },
-        { kind: "note", note: { actors: ["Compiler"], text: "interface validatePlan" } },
-        { kind: "switch", decision: { actor: "Compiler", expression: "ok", cases: [{ label: "通过", target: "Build", immediate: false }] } },
-        { kind: "message", message: { from: "Compiler", to: "Agent" } },
-        { kind: "message", message: { from: "Compiler", to: "Layout" } },
-        { kind: "note", note: { actors: ["Layout"], text: "interface acceptProject" } },
+        { kind: "note", note: { id: "note-0", role: "interface", actors: ["Agent"], text: "interface Plan" } },
+        { kind: "message", message: { id: "msg-0", from: "Agent", to: "Compiler" } },
+        { kind: "note", note: { id: "note-1", role: "interface", actors: ["Compiler"], text: "interface validatePlan" } },
+        { kind: "switch", decision: { id: "switch-0", actor: "Compiler", expression: "ok", cases: [{ label: "通过", target: "Build", immediate: false }] } },
+        { kind: "message", message: { id: "msg-1", from: "Compiler", to: "Agent" } },
+        { kind: "message", message: { id: "msg-2", from: "Compiler", to: "Layout" } },
+        { kind: "note", note: { id: "note-2", role: "interface", actors: ["Layout"], text: "interface acceptProject" } },
       ],
     },
     awaitSpans: [{ waitDomain: "Agent", startMessageId: "msg-0", endMessageId: "msg-1" }],
@@ -80,8 +83,8 @@ test("deriveStayEdges：只有立即离开的 switch 可作为末端", () => {
     sequenceModel: {
       actors: [{ name: "Compiler", isHuman: false }],
       rows: [
-        { kind: "message", message: { from: "Caller", to: "Compiler" } },
-        { kind: "switch", decision: { actor: "Compiler", expression: "ok", cases: [{ label: "错误", target: "Plan", immediate: true }] } },
+        { kind: "message", message: { id: "msg-0", from: "Caller", to: "Compiler" } },
+        { kind: "switch", decision: { id: "switch-0", actor: "Compiler", expression: "ok", cases: [{ label: "错误", target: "Plan", immediate: true }] } },
       ],
     },
   });
@@ -93,18 +96,21 @@ test("deriveStayEdges：只有立即离开的 switch 可作为末端", () => {
 
 test("deriveStayEdges：Human 与自环不产生 stay", () => {
   const edges = deriveStayEdges({
-    messages: [
-      { id: "msg-0", from: "Human", to: "Agent" },
-      { id: "msg-1", from: "Agent", to: "Agent" },
-      { id: "msg-2", from: "Agent", to: "Compiler" },
-    ],
+    sequenceModel: {
+      actors: [{name:"Human",isHuman:true},{name:"Agent"},{name:"Compiler"}],
+      rows: [
+        {kind:"message",message:{id:"msg-0",from:"Human",to:"Agent"}},
+        {kind:"message",message:{id:"msg-1",from:"Agent",to:"Agent"}},
+        {kind:"message",message:{id:"msg-2",from:"Agent",to:"Compiler"}},
+      ],
+    },
     awaitSpans: [],
     humans: ["Human"],
   });
   assert.ok(edges.every((e) => e.actorId !== "Human"));
-  assert.ok(!edges.some((e) => e.fromMessageId === "msg-1"));
+  assert.ok(!edges.some((e) => e.fromAnchor?.id === "msg-1"));
   assert.deepEqual(
-    edges.filter((e) => e.actorId === "Agent").map((e) => e.toMessageId),
+    edges.filter((e) => e.actorId === "Agent").map((e) => e.toAnchor.id),
     ["msg-2"],
   );
 });
@@ -119,18 +125,18 @@ test("deriveStayEdges：从 sequenceModel rows 取消息序", () => {
       rows: [
         {
           kind: "message",
-          message: { from: "Agent", to: "Compiler", label: "A", dashed: false },
+          message: { id: "msg-0", from: "Agent", to: "Compiler", label: "A", dashed: false },
         },
         {
           kind: "message",
-          message: { from: "Compiler", to: "Agent", label: "B", dashed: true },
+          message: { id: "msg-1", from: "Compiler", to: "Agent", label: "B", dashed: true },
         },
       ],
     },
     awaitSpans: [],
   });
   assert.deepEqual(
-    edges.map((e) => [e.actorId, e.fromMessageId, e.toMessageId]),
+    edges.map((e) => [e.actorId, e.fromAnchor?.id ?? null, e.toAnchor.id]),
     [
       ["Compiler", "msg-0", "msg-1"],
     ],

@@ -18,10 +18,10 @@ test('design prose precedes nested topics; fenced headings and pseudocode stay i
  assert.doesNotMatch(JSON.stringify(result),/run\(\)|实现文件/);
 });
 
-test('legacy introduction heading is hidden while later same title remains a topic',()=>{
+test('deprecated brief heading is retained as ordinary content',()=>{
  const result=projectDesignReading('# Old\n## 简要描述\n旧描述\n## 细节\n正文\n## 简要描述\n另一个主题');
- assert.equal(result.intro,'旧描述');
- assert.deepEqual(result.sections.map(s=>s.title),['细节','简要描述']);
+ assert.equal(result.intro,'');
+ assert.deepEqual(result.sections.map(s=>s.title),['简要描述','细节','简要描述']);
 });
 
 test('missing introductory prose cannot borrow the first topic or ownership metadata',()=>{

@@ -5,7 +5,7 @@
   - switch: `Plan.status`
   - case revise: out `Agent.Plan`
   - case ready: out `Agent.Build`
-  - evidence: Agent 修改 docs 后通过 MCP 请求 `Compiler.validatePlan`
+  - evidence: Agent 修改 docs 后通过 MCP 请求 `Gateway.serveValidate`，由 Workspace.validateProject 编排完整检查
   - evidence: 失败返回 revise Plan；通过返回 ready Plan，并向 UI 发布 ProjectSnapshot
 
 - [ ] Build stage

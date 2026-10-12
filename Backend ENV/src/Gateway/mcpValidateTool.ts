@@ -1,4 +1,4 @@
-import { compileProject } from "@backend/Compiler/compileProject";
+import { validateProject } from "@backend/Workspace/compileProject";
 import { publishProjectUpdate } from "@backend/Gateway/projectUpdates";
 
 type JsonRpcId = string | number | null;
@@ -29,10 +29,8 @@ export function serveValidate(
   const iterationId = String(args.iterationId || "").trim();
   if (!project || !iterationId) return invalid("validate_project 需要 project 与 iterationId");
 
-  const compiled = compileProject(project);
-  const errors = Array.isArray(compiled.body.errors) ? compiled.body.errors : [compiled.body.error].filter(Boolean);
-  const warnings = Array.isArray(compiled.body.warnings) ? compiled.body.warnings : [];
-  const ok = compiled.status === 200 && errors.length === 0;
+  const validation = validateProject(project);
+  const { errors, warnings, ok } = validation;
   if (ok) publishProjectUpdate(project);
   const result = { iterationId, ok, diagnostics: [...errors, ...warnings] };
   return rpcResult(id, {

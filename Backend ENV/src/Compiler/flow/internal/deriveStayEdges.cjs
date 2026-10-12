@@ -8,9 +8,9 @@ const { stayPathId } = require("./stayTree.cjs");
  *
  * 规则（每 Domain 独立）：
  * 1. 入站 → anchor = 该消息（await 等待期内除外）
- * 2. 出站 → 若有 anchor 则挂 stay(anchor→本消息)，否则根边(null→本消息)；然后 anchor = 本消息
+ * 2. 出站 → 只有已有明确 Interface / 消息起点时才挂 stay(anchor→本消息)；然后 anchor = 本消息
  * 3. await(waitDomain)：start 消息仍可出站挂边；其后至 end（含）内该 Domain 不再挂 lit 出站；end 时 anchor = end
- * 4. Human / 自环不产生 stay
+ * 4. Human / 自环不产生 stay；缺少 L3 起点时不合成根边
  */
 
 function msgIndex(id) {
@@ -18,59 +18,31 @@ function msgIndex(id) {
   return Number.isInteger(n) ? n : -1;
 }
 
-function extractMessages(sequenceModel, messageList) {
-  if (Array.isArray(messageList) && messageList.length) {
-    return messageList.map((m, i) => ({
-      id: m.id || "msg-" + i,
-      from: String(m.from || m.fromId || ""),
-      to: String(m.to || m.toId || ""),
-    }));
-  }
-  const out = [];
-  for (const row of (sequenceModel && sequenceModel.rows) || []) {
-    if (row.kind !== "message" || !row.message) continue;
-    out.push({
-      id: "msg-" + out.length,
-      from: String(row.message.from || ""),
-      to: String(row.message.to || ""),
-    });
-  }
-  return out;
-}
-
 function controlRows(sequenceModel) {
   const rows = (sequenceModel && sequenceModel.rows) || [];
-  const stageLabels = new Set(
-    rows.filter((r) => r.kind === "stage").map((r) => String(r.label || "")),
-  );
   const out = [];
-  let msgI = 0;
-  let noteI = 0;
-  let switchI = 0;
   for (const row of rows) {
     if (row.kind === "message" && row.message) {
+      const id = row.message.id;
       out.push({
         kind: "message",
-        id: `msg-${msgI++}`,
+        id,
         from: String(row.message.from || ""),
         to: String(row.message.to || ""),
-        messageIndex: msgI - 1,
+        messageIndex: msgIndex(id),
       });
       continue;
     }
     if (row.kind === "note" && row.note) {
-      const text = String(row.note.text || "");
-      if (stageLabels.has(text)) continue;
-      const id = `note-${noteI++}`;
-      if (!/^interface\s+/i.test(text)) continue;
+      if (row.note.role !== "interface" || !row.note.id) continue;
       const actor = String((row.note.actors || [])[0] || "");
-      if (actor) out.push({ kind: "interface", id, actor });
+      if (actor) out.push({ kind: "interface", id: row.note.id, actor });
       continue;
     }
     if (row.kind === "switch" && row.decision) {
       out.push({
         kind: "switch",
-        id: `switch-${switchI++}`,
+        id: row.decision.id,
         actor: String(row.decision.actor || ""),
         immediate: (row.decision.cases || []).length > 0 &&
           (row.decision.cases || []).every((c) => c.immediate !== false),
@@ -92,8 +64,7 @@ function humanSet(humans, sequenceModel) {
 
 /**
  * @param {{
- *   sequenceModel?: { actors?: any[], rows?: any[] },
- *   messages?: Array<{ id?: string, from?: string, to?: string, fromId?: string, toId?: string }>,
+ *   sequenceModel: { actors?: any[], rows?: any[] },
  *   awaitSpans?: Array<{ waitDomain: string, startMessageId: string, endMessageId: string }>,
  *   humans?: Array<string | { label: string }>,
  *   stage?: string,
@@ -102,7 +73,6 @@ function humanSet(humans, sequenceModel) {
  */
 function deriveStayEdges(opts) {
   const optsIn = opts || {};
-  const messages = extractMessages(optsIn.sequenceModel, optsIn.messages);
   const awaits = optsIn.awaitSpans || [];
   const humans = humanSet(optsIn.humans, optsIn.sequenceModel);
   const pathId = stayPathId(optsIn.stage || "_", optsIn.eventKey || "_");
@@ -157,8 +127,6 @@ function deriveStayEdges(opts) {
       seq: ++seq,
       pathId: pathForAnchor(toAnchor) || pathForAnchor(fromAnchor) || pathId,
       actorId,
-      fromMessageId: fromAnchor?.kind === "message" ? fromAnchor.id : null,
-      toMessageId: toAnchor.kind === "message" ? toAnchor.id : null,
       fromAnchor: fromAnchor || null,
       toAnchor,
       parentId: null,
@@ -170,9 +138,8 @@ function deriveStayEdges(opts) {
 
   // sequenceModel 提供 interface / switch 的真实时序端点。这里完成语义推导，
   // L4 只把稳定 id 映射为坐标，禁止再按距离猜端点。
-  if (optsIn.sequenceModel) {
-    const terminal = new Map();
-    for (const item of controlRows(optsIn.sequenceModel)) {
+  const terminal = new Map();
+  for (const item of controlRows(optsIn.sequenceModel)) {
       if (item.kind === "interface") {
         if (isHuman(item.actor)) continue;
         const point = anchorOf("interface", item.id);
@@ -202,48 +169,11 @@ function deriveStayEdges(opts) {
           terminal.delete(to);
         }
       }
-    }
-    for (const [actorId, toAnchor] of terminal) {
-      pushEdge(actorId, anchor.get(actorId) || null, toAnchor);
-    }
-    return edges;
   }
-
-  for (let i = 0; i < messages.length; i++) {
-    const m = messages[i];
-    const from = m.from;
-    const to = m.to;
-    if (!from || !to || from === to) continue;
-
-    // 出站方
-    if (!isHuman(from)) {
-      const waiting = awaitingAt(from, i);
-      if (!waiting) {
-        const prev = anchor.has(from) ? anchor.get(from) : null;
-        // 有 anchor（含显式 null 根之后已出过站）或首次：首次 prev 为 undefined
-        if (anchor.has(from)) {
-          pushEdge(from, prev ? anchorOf("message", prev) : null, anchorOf("message", m.id));
-        } else {
-          pushEdge(from, null, anchorOf("message", m.id));
-        }
-        anchor.set(from, m.id);
-      }
-    }
-
-    // 入站方
-    if (!isHuman(to)) {
-      if (isAwaitEnd(to, i)) {
-        anchor.set(to, m.id);
-      } else if (!awaitingAt(to, i)) {
-        anchor.set(to, m.id);
-      }
-    }
+  for (const [actorId, toAnchor] of terminal) {
+    pushEdge(actorId, anchor.get(actorId) || null, toAnchor);
   }
-
   return edges;
 }
 
-module.exports = {
-  deriveStayEdges,
-  extractMessages,
-};
+module.exports = { deriveStayEdges };

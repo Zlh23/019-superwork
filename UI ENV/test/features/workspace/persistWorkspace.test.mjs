@@ -49,7 +49,6 @@ test("sanitizeViewState：丢弃失效 Stage/ENV，保留合法折叠与展开",
     ir,
   );
   assert.deepEqual(view.openStages, ["Plan"]);
-  assert.equal(view.activeFlowLayer, "协作");
   assert.ok(view.activeTabs.includes("plan-tab"));
   assert.deepEqual(view.collapsedEnvs, ["Agent ENV"]);
   assert.equal(view.focus?.interface, "Plan");
@@ -60,7 +59,6 @@ test("sanitizeViewState：丢弃失效 Stage/ENV，保留合法折叠与展开",
 test("resolveViewOnAccept：同名重载用内存；换项目读默认（无持久化）", () => {
   const memory = {
     openStages: ["Build"],
-    activeFlowLayer: "协作",
     activeTabs: ["build-tab"],
     collapsedEnvs: ["UI ENV"],
     focus: null,
@@ -84,32 +82,10 @@ test("resolveViewOnAccept：同名重载用内存；换项目读默认（无持�
   assert.deepEqual(switched.collapsedEnvs, []);
 });
 
-test("sanitizeViewState：切到生命层且 IR 无 Stage 时 openStages 可空", () => {
-  const view = sanitizeViewState(
-    {
-      openStages: ["Plan"],
-      activeFlowLayer: "生命",
-      activeTabs: ["plan-tab"],
-      collapsedEnvs: [],
-      focus: null,
-    },
-    ir,
-  );
-  assert.equal(view.activeFlowLayer, "协作");
-  assert.deepEqual(view.openStages, ["Plan"]);
-
-  const emptyLife = sanitizeViewState(
-    {
-      openStages: [],
-      activeFlowLayer: "生命",
-      activeTabs: [],
-      collapsedEnvs: [],
-      focus: null,
-    },
-    ir,
-  );
-  assert.equal(emptyLife.activeFlowLayer, "生命");
-  assert.deepEqual(emptyLife.openStages, []);
+test("sanitizeViewState：Stage 选择不依赖产品层名称", () => {
+  const view = sanitizeViewState({ openStages: ["Build"], activeTabs: ["build-tab"] }, ir);
+  assert.deepEqual(view.openStages, ["Build"]);
+  assert.deepEqual(view.activeTabs, ["build-tab"]);
 });
 
 test("viewStorageKey 与布局分割夹紧", () => {
@@ -142,8 +118,8 @@ test("下横线到限不挤概览；上横线冻结 CONTROL", () => {
 
 test("运行期事件阅读选择重载保留，失效身份回退到首个事件", () => {
   const runtime = { ...ir, stages: ["Start", "Update", "End"], tabGroups: [{stage: "Update", tabs: [{ id: "update-entry", label: "updateWorkspace" }]}], handlerGroups: [{ stage: "Update", tabs: [{id: "Update|Context.ProjectSelected", label: "ProjectSelected"}, {id: "Update|Review.AnnotationPollRequested", label: "AnnotationPollRequested"}]}] };
-  const saved = { activeFlowLayer: "生命", openStages: ["Update"], activeTabs: ["update-entry", "Update|Review.AnnotationPollRequested"] };
-  assert.deepEqual(sanitizeViewState(saved, runtime).activeTabs, saved.activeTabs);
+  const saved = { openStages: ["Update"], activeTabs: ["update-entry", "Update|Review.AnnotationPollRequested", "Update|Annotation.AnnotationPollRequested"] };
+  assert.deepEqual(sanitizeViewState(saved, runtime).activeTabs, ["update-entry", "Update|Review.AnnotationPollRequested"]);
   assert.deepEqual(sanitizeViewState({...saved, activeTabs: ["update-entry", "removed-event"]}, runtime).activeTabs, ["update-entry", "Update|Context.ProjectSelected"]);
 });
 

@@ -50,20 +50,9 @@ environment UI ENV
         in: Build → Plan Stage 切换
         out: lit 由光点进度逐帧拉开，await 随光点 Y 增长
 
-  domain Present
-    runPresent()
-      [x] 自适应轮询并答题
-        in: PresentPoll / Human answer
-        out: PresentAnswer
-        note: pending 800ms，idle/error 退避且单请求在途
-      [x] 正中浮层显示会话
-        in: PresentView
-        out: question/result/error overlay
-        note: 原 PresentBar；自定义答案在预设选项之后
-
 ## UI-COMPILER-BOUNDARY
 
-浏览器 UI 模块不得运行时导入 Compiler 的 Flow 解析、投影或装配入口；公共类型可使用 type import，纯 flowLayers 阅读兼容工具暂保留。接口展开只提交目标身份，服务端生成展开步骤；实际点击 validatePlan 时左侧设计、三个分组锚点和连线必须保留。生产包不得包含旧 Compiler 主入口的 controlled-flow 编译诊断实现。
+浏览器 UI 模块不得运行时导入 Compiler 的 Flow 解析、投影或装配入口；公共类型可使用 type import。接口展开只提交目标身份，服务端生成展开步骤；实际点击 validatePlan 时左侧设计、三个分组锚点和连线必须保留。生产包不得包含旧 Compiler 主入口的 controlled-flow 编译诊断实现。
 
 ## SERVER-SCENE-BOUNDARY
 

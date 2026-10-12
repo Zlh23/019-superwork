@@ -8,7 +8,7 @@ Review 的汇总入口组合通知和批注。编译错误、警告、Pending �
 
 ## 导航契约
 
-Review 接收项目的 Environment 文档、诊断和 pendingDesigns 只读快照。文件目标解析成 Environment/Domain/内部设计身份，Stage/Control 目标携带 Stage。通过 onDocsFocus、onStageSelect、onAnnotationNavigate 三个端口请求 Context 更新唯一导航状态；文件定位不顺带选中业务 Stage。旧 UI Domain Floating/Annotation 在当前项目只有新名称且映射唯一时仅将 Annotation 规范化到 Review；Floating/Present 已弃用，不伪造目标，旧名称仍真实存在的其他项目不迁移；后端 Review 等名称不变。
+Review 接收项目的 Environment 文档、诊断和 pendingDesigns 只读快照。文件目标解析成 Environment/Domain/内部设计身份，Stage/Control 目标携带 Stage。通过 onDocsFocus、onStageSelect、onAnnotationNavigate 三个端口请求 Context 更新唯一导航状态；文件定位不顺带选中业务 Stage。导航目标使用当前快照中的真实 Environment、Domain 与 Tab 身份，不把旧 UI Domain 或旧 Tab ID 转换成新身份。
 
 ## 生命周期
 

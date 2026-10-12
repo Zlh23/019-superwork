@@ -1,3 +1,23 @@
+# 2026-10-12 · Compiler 语义行身份与激活投影
+
+重新接续时确认 Git 工作区已有多组未提交修改，涉及 Backend Domain 收敛、Present 退役、Compiler 和测试文档；全部保留并以当前工作树继续。开工基线：Backend 170/170、UI 140/140，双方严格类型检查通过，UI 生产构建通过；文档 0 error、7 条 Stage 覆盖 warning。源码基线按 Backend ENV/src 下 `.ts/.tsx/.js/.jsx/.cjs/.mjs` 行计：Backend 12,816，Compiler 8,677，Workspace 265、ProjectDocuments 2,437、FileRules 685、DesignReview 227、Gateway 490、shared 35。
+
+完成一组 Compiler 结构重构：消息、说明和决策在发射时获得 ID；接口说明直接写入 `interfaceTarget` / 角色，入站和出站事件直接写入事件角色与名称。折叠投影保留语义元数据，只对仍可见的消息压紧 ID，并同步决策锚点。激活投影现在消费结构行的 message ID、note role 和 switch ID，不再重新按行序分配三类身份，也不再用 `interface ` 正文前缀识别锚点。原说明文本用于展示的字段保持，HTTP/MCP/App Bridge 契约与 UI 几何未改；同步更新 Compiler 流程投影设计及语义单元测试。
+
+本组前后 Backend 源码 12,816→12,795 行，Compiler 8,677→8,656 行；其余 Domain/Shared 行数不变。`emitRuntime.cjs` 1715→1732，`sequenceModel.cjs` 523→553，`deriveStayEdges.cjs` 249→181。删除 68 行、显式元数据与折叠 ID 同步新增 47 行，净减 21 行；没有文件搬移或代码迁入其他 Domain。还删除了没有生产调用方的消息列表旧算法，stay 推导只留结构模型路径。Backend 170/170、严格类型检查通过，文档 0 error、7 条 warning；依赖图无环由 Backend 架构测试覆盖。UI 140/140、类型检查与生产构建在本组改动前刚通过；本组未改 UI 契约。未提交或推送。整体 Backend 重构仍未完成。
+
+# 2026-10-12 · Backend 结构化序列生成
+
+本轮目标是优化 Backend 实现代码，保留既有文档分层。Compiler 之前把流程拼成 Mermaid 风格字符串，再由 `createSequenceRecorder` 正则解析回 `SequenceModel`；`emitRuntime` 又解析同一字符串来抽取消息身份，控制脊校验还序列化模型后搜索文本。现已改为直接写入参与者、消息、注释、Stage 和执行结构，按结构节点维护消息身份；控制脊检查直接校验结构字段。可读序列化器仍供既有测试断言使用，不再位于生产编译链路。同步修订 Compiler 流程投影设计，明确这条实现契约，没有压缩或移除文档层级。
+
+Backend 运行时代码净减少 96 行（按本次修改文件统计，非搬移）：`emitRuntime.cjs` 1746→1699 行，`sequenceModel.cjs` 571→523 行，`validateControlSpine.cjs` 88→87 行，其余消息输出辅助代码一并迁移。该优化消除了运行时字符串构造与重复正则解析；未声称整体 Backend 重构完成。Backend 166/166 测试通过、严格类型检查通过；测试包含项目文档校验 0 error。未运行 UI 构建（无 UI 改动），未提交或推送。
+
+# 2026-10-12 · Compiler 发射查询索引
+
+基于 `emitRuntime` 的真实调用链，将 Environment 名称/顺序、bind 对端、Bridge rule 和事件 tab group 的只读索引限定在一次 `runEmitRuntime()` 内建立。参与者盒排序与 port cross 对端匹配不再在每个参与者或消息路径扫描全部 bind；Environment 查找和 same_party 检查也不再逐次扫描声明。tab group 只索引一次，保留原声明顺序和首个匹配规则，歧义仍通过完整候选集判定。索引不跨请求缓存，不改变协议、逻辑字段或 UI 几何职责。
+
+本轮触及 `emitRuntime.cjs`：开工时 1692 行，完成后 1712 行，净新增 20 行；移动 0 行、删除 0 行、新增 20 行。代码总量没有下降，改善来自将重复的线性查询改为一次建表后的常数时间查询。Backend 当前源码计数 12813 行；开工时全量精确计数未采集，进展基线约 12860 行，不能把该差额归因于本轮。Compiler 当前 8674 行，进度基线约 8684 行，同样包含开始前已有的未提交改动，不能归为本轮删除。Backend 170/170 测试、严格类型检查通过；文档 0 error、7 条 Stage 覆盖 warning（逐条分类见 Problem Audit），依赖图测试通过，`git diff --check` 通过。没有 UI API/DTO 改动，未运行 UI 检查。未提交或推送；本轮不代表 Compiler 大文件及全部 Backend 问题已解决。
+
 # 2026-10-12 · 清理项目根级 Agent 指路文件
 
 按项目目录约定删除根目录 `AGENTS.md` 与仅转发到它的 `CLAUDE.md`。正式文件规则仍以 `_docs/_Backend-ENV/FileRules/FileRules.md` 为准；UI Environment 自己的 `AGENTS.md` 与 `CLAUDE.md` 保留为环境级入口。根目录没有活动 Markdown 链接依赖这两个文件。
@@ -67,6 +87,14 @@ PresentStore 保留实际仍暴露的 API/MCP 兼容能力；未删除外部功�
 # 单一文档解析实现 · 2026-10-12
 
 删除 parseDocParts.ts 的重复运行时解析、Environment 发现与 Project 读取，仅保留静态数据契约；生产解析统一到 loadWorkspaceDocs.cjs。Project/Interface 的 Phase 分段共享同一算法，解析回归测试改为直接覆盖生产实现。本组 Backend 源码净减少 324 行，未搬移到 UI。307/307 测试、严格类型检查与生产构建通过。后续仍需收敛流程生成器与跨请求编译缓存，本组不标记这些完成。
+
+## 2026-10-12 · Backend 核心 Domain 收敛与旧问答退役
+
+保留少量、职责完整且名称全局唯一的 Backend Domain：`Workspace`、`ProjectDocuments`、`FileRules`、`Compiler`、`DesignReview`、`Gateway`。`ProjectDocuments` 与 UI `Documents` 不重名，`DesignReview` 与 UI `Review` 不重名；FileRules 的跨 Environment 唯一性检查有回归测试。Compiler 不再反向读取 ProjectDocuments 的 Markdown Pending 语法，Pending 只由 ProjectDocuments 装配为显式标记；这消除了一个跨 Domain 依赖。
+
+按用户已确定 Review 替代 Present，整体移除 PresentStore 会话、Backend `/api/present`、MCP `present` 工具、UI 代理路由及对应 Bridge / Domain 文档，共删除 452 行 Backend 运行时代码。MCP 与 App Bridge 当前只保留仍在用的项目、校验和批注能力。消息绘制身份保留 Environment 匹配键及具体 Domain 端点；同一请求经过多个 Backend Domain 时身份不再撞车，折叠后 morph 键仍稳定。Plan 图现在如实显示 `Gateway → Workspace → ProjectDocuments / FileRules / Compiler → Gateway` 调用链，不再沿用“Gateway 直连 Compiler”的旧断言。
+
+验证：Backend 168/168、UI 140/140 测试通过；两侧严格类型检查和 UI 生产构建通过。产物中不再有 `/api/present`。文档校验 0 error，7 条 Stage 覆盖 warning，均按项目目录能力、MCP 按需批注、首屏目录与 Review 生命周期分类；未制造 Stage 消除 warning。Domain 依赖图无环，源码认领与链接检查通过。当前改动未提交或推送。后续仍需收敛 Compiler 内部大文件及 Workspace 对 Compiler/FileRules 私有实现的调用边界，不将本组视为整个 Backend 重构完成。
 
 # 后端请求内编译复用 · 2026-10-12
 
@@ -811,3 +839,41 @@ Diagram 认领源码由 43 文件 / 6282 行降至 42 文件 / 5830 行，净减
 移除根目录中的 Next.js 工程配置、旧 `.next` 类型入口和共享 `node_modules` 依赖入口；根 `package.json` 仅保留跨 Environment 的协调脚本，不声明产品依赖。UI ENV 与 Backend ENV 各有自己的 package、lockfile、`node_modules` 和 TypeScript 配置。UI 使用 Next／React 等依赖；Backend 仅使用 Node HTTP API 与自己的 `tsx` 运行器，不依赖 Next／React。UI 与 Backend 通过 HTTP/JSON/SSE App Bridge 通信，UI 不导入 Backend 运行时代码；共享 wire DTO 归 UI Bridge 所有。旧回退目录已由用户删除，本仓不保留副本或失效入口。
 
 验证：Backend 与 UI 类型检查通过，生产构建通过；完整测试 306/306 通过（Backend 166、UI 140）；隔离架构测试确认根无产品依赖、两环境有独立锁文件且 UI 源码不导入 Backend 实现。回退目录路径在代码和文档中均无残留引用。尚未推送。
+
+## 2026-10-12 · Backend Domain 单向重构
+
+修正此前只搬目录、职责仍缠在一起的问题。项目发现、路径保护、快照加载、流程请求、完整校验与响应组合统一进入 Workspace；Catalog 和 Projection 不再作为 Domain。Compiler 被收敛为纯流程编译与逻辑投影，不再读磁盘或组装 ProjectSnapshot。ProjectDocuments 合并 source 装配与阅读模型为一个 `readProject()`；抽出共享的 Controlled Flow 围栏／缩进识别，避免 Compiler 与文档层各维护一份。Gateway 承担 HTTP/MCP 适配，MCP 校验调用 Workspace `validateProject()`，再在 Gateway 组合 iterationId 与 ValidationResult。FileRules 执行完整跨 Environment Domain 名称唯一规则；保留既有全项目名称，并避免与 UI 的 Documents / Review 重名。
+
+源码迁移后用静态依赖回归验证 Backend 模块无循环；ProjectDocuments 不导入 Compiler/FileRules，Compiler 不导入文档读取层，Workspace 是用例编排入口。PresentStore 仍作为旧兼容能力保留，本轮没有删除其外部接口。文档与源码认领同步更新，旧 Catalog/Projection 设计文件及旧源码路径已移除。
+
+验证：Backend 168/168 测试通过，严格类型检查通过，文档 0 error、10 条 Stage 覆盖 warning。10 条 warning 均为真实按需能力或事件驱动入口：项目列表、兼容 Present、MCP 批注读写与方案读取、UI 目录事件和 Review 观察器；没有为消除 warning 伪造 Stage。未修改 UI、未提交或推送。
+
+## 2026-10-12 · Backend Domain 入口收口与 Present 退役
+
+前一条记录是重构中途状态，当前结论以本节为准。Backend Domain 名称保持全局唯一：Backend 使用 Workspace、ProjectDocuments、FileRules、Compiler、DesignReview、Gateway，不与 UI 的 Documents / Review 重名。Present 已按用户此前确认整体退役，移除其 Store、HTTP 路由、MCP 工具和 UI 代理；Review 是唯一批注与交付评审入口。
+
+继续收回跨域内部引用：Workspace 通过 `ProjectDocuments.readProject()` 统一取得 source 与文档模型；文件规则、流程校验和 Interface 阅读投影分别经 FileRules / Compiler 入口调用。新增静态回归，禁止 Workspace 导入 ProjectDocuments、Compiler 或 FileRules 的实现内部，并检查 Backend 静态依赖无循环。未新增 Domain，也未用搬目录伪造代码精简。
+
+另外移除 Compiler 通用校验中对本项目 `Plan`、`Gateway`、`Workspace` 调用链的硬编码；通用规则只验证每个 Stage 的逻辑投影非空，本项目关键调用链仍由自己的集成测试核对。Backend 运行时源码按当前工作树统计为 7 个 Domain/Shared 目录、12,860 行；相对本轮开始时的 HEAD 13,470 行，净减少 610 行。Compiler 仍为 8,684 行，因此本轮只关闭了职责方向与循环依赖，不把 Compiler 体量问题标成完成。
+
+最终验证：Backend 170/170 测试、UI 140/140 测试、双方严格类型检查通过；UI 生产构建通过。文档校验 0 error、7 条 Stage 覆盖 warning，逐条仍属于按需能力或事件驱动入口；`git diff --check` 通过。旧 Present warning 已从当前分类移除。未提交或推送。
+
+## 2026-10-12 · Compiler 未使用兼容代码清理
+
+从 Compiler 折叠投影移除弃用的单行 graph 消息改写器，以及只被定义和导出的 Stage 输出键收集器；同时移除折叠入口不再使用的 graph 字符串参数。折叠仍只投影 SequenceModel，消息、await 与 stay 的既有投影语义不变。仓内搜索确认三个旧名称无残留调用；没有删除仍供 Compiler 生产链、测试或序列化断言使用的代码。
+
+本组删除 2 个未使用辅助函数及其导出，调用入口减少无用参数；正式流程投影设计已先记明结构模型是唯一折叠输入。Backend 170/170 测试、严格类型检查通过，测试内含文档校验；`git diff --check` 通过。未改 UI 契约，未提交或推送。
+
+## 2026-10-12 · Compiler 校验器死代码清理
+
+复查 `judge.cjs` 后删除未接入编译入口的旧 Project 文档目录扫描器、类型提取器、重复 Interface/调用一致性检查、空结果兼容包装、未调用的边检查器和空 builtin Type 表。实际校验入口由 `compileFlow()` 调用的 `validatePlanIR()` 及三项流程语义检查组成；Project/Domain/Type 与源码归属文档规则由 FileRules 执行。保留这两条现行路径，没有改变诊断行为或产品调用链。
+
+`judge.cjs` 从 449 行降至 191 行，删除 258 行；所有被删符号在源码和测试中都没有外部调用，文件仅经内部装配导出。Semantic Validation 设计先更新了校验职责边界。Backend 170/170 测试、严格类型检查和 `git diff --check` 通过；测试内含文档校验。未改 UI 契约，未提交或推送。
+
+## 2026-10-12 · 旧文档格式与流程兼容入口清理
+
+按用户确认删除本轮已识别的旧输入及投影路径：Environment 不再读取平铺文件；Environment 正文中的内嵌 Domain 不再解析；`module`、旧 Stage `link`、旧事件缩进处理体不再被接受；`认领 Interface`、状态标题和旧概览标题不再充当正式元数据；StageMap 不再从产品 Stage 名称、Stage 顺序或顶层调用合成入口与线性转移；UI 不再提供产品专属流程层；StayEdge 只消费权威锚点，不保留重复旧消息 ID。旧 T004 专用流程 fixture 与依赖该 fixture 的测试已从本仓验证入口移除。
+
+先更新 ProjectDocuments、FileRules、Compiler、UI Context/Diagram/Review 的正式设计，再同步实现、类型与测试。删除的废弃流程层实现共 114 行；StayTree 从 146 行收敛到 7 行，仅保留现行 `stayPathId`；UI 不再把持久化的旧 `Annotation` Domain 或旧页签 ID 映射到 `Review`；其余主要变化是删除解析回退并让无声明拓扑保持为空。旧平铺 Environment 项目必须迁移到 `_X-ENV/_X-ENV.md`，其余被删除的输入格式也不再受本仓解析器支持；本轮没有修改 `/home/zlh/projects` 下其他项目。
+
+验证：Backend 160/160、UI 135/135；双方严格类型检查通过，UI 生产构建通过；静态依赖图无环；文档校验 0 error / 7 warnings。7 条 Stage 覆盖 warning 逐条分类为：Backend 项目列表读取与 HTTP/MCP 入口 5 条（`Workspace.listProjects`、`Gateway.serveProjects`、三项批注读写/选择查询），UI 目录显示事件 1 条（`Context.showCatalog`），Review 用户操作事件 1 条（`Review.runAnnotations`）；它们由外部请求或 UI 事件驱动，不构成 Stage 流程调用，因此保留告警且未伪造调用。生产源码当前实测 11,949 行，Compiler 7,981 行；此前 12,860 / 8,684 是较早重构记录，因本轮开始时工作树已有大量修改，不能把两个快照之差全归入本次旧兼容删除，也不把迁移文档和被移除 fixture 计作生产源码删除。`git diff --check` 通过。未提交或推送。
