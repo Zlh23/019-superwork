@@ -569,6 +569,17 @@ function runEmitRuntime(ctx) {
     }
   }
 
+  function boundInterfaceForEvent(event, fallbackDomain) {
+    if (!event) return "";
+    const domain = event.domain || fallbackDomain;
+    const call = (event.children || []).find(
+      (child) => child.kind === "call" && child.module === domain,
+    );
+    if (call) return interfaceBoxName(call.interface);
+    const bound = ((declaredEventBind[event.domain] || {})[event.event]) || "";
+    return interfaceBoxName(bound);
+  }
+
   /**
    * 按序投影子节点；给 cross 挂上下一个离开 switch（await 的 sibling，不在 aw.children 里）。
    */
@@ -622,20 +633,8 @@ function runEmitRuntime(ctx) {
       finishAwaitSpan();
     } else if (entry) {
       // onXxx 入站方法：先解 CallStructure 根，再压 stay 帧（帧挂 callSiteId）
-      let bound = "";
       const ev = (handler.node.children || []).find((c) => c.kind === "event");
-      const wrap =
-        ev &&
-        (ev.children || []).find(
-          (c) => c.kind === "call" && c.module === (ev.domain || entry),
-        );
-      if (wrap) bound = interfaceBoxName(wrap.interface);
-      else if (ev) {
-        bound =
-          ((declaredEventBind[ev.domain] || {})[ev.event] &&
-            interfaceBoxName((declaredEventBind[ev.domain] || {})[ev.event])) ||
-          "";
-      }
+      const bound = boundInterfaceForEvent(ev, entry);
       const rootId =
         bound &&
         callStructure.interfaceRoots &&
@@ -1176,16 +1175,7 @@ function runEmitRuntime(ctx) {
           if (spineOpaque) {
             let peerBound = "";
             const peerEv = (peer.handler.node.children || []).find((c) => c.kind === "event");
-            if (peerEv) {
-              const wrap = (peerEv.children || []).find(
-                (c) => c.kind === "call" && c.module === (peerEv.domain || peerEntry),
-              );
-              peerBound = wrap
-                ? interfaceBoxName(wrap.interface)
-                : interfaceBoxName(
-                    ((declaredEventBind[peerEv.domain] || {})[peerEv.event]) || "",
-                  );
-            }
+            peerBound = boundInterfaceForEvent(peerEv, peerEntry);
             // 适配表面来自正式文档投影：先出站，再菱形，再文档声明的回程，最后 await 外回程。
             const surfaced = collectOpaquePeerSurface(peerEntry, peerBound);
             emitOpaqueSurfaceItems(surfaced.outbound);

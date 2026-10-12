@@ -1,3 +1,9 @@
+# 2026-10-12 · 统一 Event 接纳接口解析
+
+审查 cross/await 接纳链后确认 AST 驱动路径与 CallStructure 序列路径仍各有职责；真实 Plan 路径依赖控制脊下的对端表面投影，不能删除。删除其中两处重复的 Event→Interface 解析：显式 Event 子调用优先、`declaredEventBind` 回退；完整 on 入站播放与 opaque 对端表面现在共用同一解析逻辑，次序和 fallback 行为不变。正式 Compiler 投影设计同步记录该规则。
+
+相对 `4cd31f4`：`emitRuntime.cjs` 1,673→1,663 行，Backend `src` 11,926→11,916 行，Compiler 7,958→7,948 行。该组删除 23 行重复逻辑、新增 13 行共享判定，净减 10 行；无代码迁移。定向 Plan/await 投影测试 6/6、Backend 全量 161/161、严格类型检查通过；文档校验 0 error，7 条既有 Stage 覆盖 warning 原样保留。无 UI/API 契约改动。尚未提交或推送。
+
 # 2026-10-12 · emitRuntime 删除无效调用标记分支
 
 审查 `emitRuntime` 播放序列时发现并删除无效运行时状态与空分支：移除从未读写、仅在每个 Stage 清空的 PortIn Set；移除没有消费结果的入口 callSite 查询；移除 `enterSite` 上没有行为的条件，以及仅做空操作的 `enterSite` / `leaveSite` 分支。序列项的 `callSiteId` 仍在播放循环开头更新作用域，结构标记仍由 SequenceOps 产出。正式设计明确结构标记不单独发射流程行、PortIn 去重索引属于解析阶段。代码净删除 20 行，无迁移、合并或新增代码。
