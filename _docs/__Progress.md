@@ -1,3 +1,9 @@
+# 2026-10-12 · 退役 Export→Export 直连发射路线
+
+Controlled Flow 设计明确 `export` 仍声明跨 Environment 可见的 Domain 边界，但不再单独承担传输；跨 Environment 消息必须经当前 Bridge port 语义。删除 `emitRuntime` 中 Export→Export 直连的 bind 检查、订阅/回程拆分与 wire 发射分支，并保留 Bridge port 解析仍使用的 export 索引及 `export` 声明本身。旧 `cross ExportName {{Type}}` 现在给出迁移诊断且不发射消息；新增完整旧格式回归夹具验证解析通过、发射被拒绝。文档给出迁移到 Bridge port 的写法。
+
+本组 Backend `src` 11,537→11,452 行、Compiler 7,569→7,484 行；`emitRuntime.cjs` 1,495→1,410 行。实现删除 90 行、增加 5 行，净减 85 行；无搬移或合并。Backend 全测 165/165、严格类型检查通过；测试覆盖 Backend 静态依赖无环。独立文档校验 0 error / 7 条 Stage coverage warning：Workspace.listProjects 与 Gateway.serveProjects 是按需目录读取；Gateway 三项批注接口由外部 Agent 按需调用；Context.showCatalog 是首屏目录显示；Review.runAnnotations 是真实 mount/unmount 行为但覆盖检测只认 Call，详见 Problem Audit。无 HTTP、MCP、App Bridge 或 UI 契约变化。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 删除未消费的 deferredWires 队列
 
 `emitRuntime` 的 deferredWires 只在 cross 分支被 push，没有任何读取或 drain；检查全部内部调用点也没有数组创建或非空传入路径。实际发射始终由 SequenceOps `drive` 就地调用 AST emitter，cross 的消息顺序由当前序列决定。已删除 push-and-return 分支，并从 `emitSeq`、`emit`、`emitCore`、SequenceOps 播放和分支发射中移除整条空参数传递链。`astOpsBySite` 保留：它为 AST drive 恢复稳定 CallStructure op 身份，不是 deferred wire 逻辑。Compiler 投影设计同步说明即时发射语义。

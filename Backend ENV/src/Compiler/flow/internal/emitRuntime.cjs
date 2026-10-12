@@ -71,7 +71,6 @@ function runEmitRuntime(ctx) {
   const emptyRuleIds = new Set();
   const bindsByPort = new Map();
   const bindsByExport = new Map();
-  const boundExports = new Map();
   const tabGroupsByEvent = new Map();
   const portKey = (envName, portName) => JSON.stringify([envName, portName]);
   const addPortPeer = (envName, portName, peerEnv, peerPort) => {
@@ -93,24 +92,11 @@ function runEmitRuntime(ctx) {
     addPortPeer(bind.bEnv, bind.bPort || bind.bExport, bind.aEnv, bind.aPort || bind.aExport);
     addExportPeer(bind.aEnv, bind.aExport, bind.bEnv, bind.bExport);
     addExportPeer(bind.bEnv, bind.bExport, bind.aEnv, bind.aExport);
-    if (bind.aExport && bind.bExport) {
-      let peers = boundExports.get(bind.aExport);
-      if (!peers) boundExports.set(bind.aExport, (peers = new Set()));
-      peers.add(bind.bExport);
-      peers = boundExports.get(bind.bExport);
-      if (!peers) boundExports.set(bind.bExport, (peers = new Set()));
-      peers.add(bind.aExport);
-    }
   }
   for (const group of [...allTabGroups, ...(ctx.handlerGroups || [])]) {
     for (const tab of group.tabs || []) {
       if (!tabGroupsByEvent.has(tab.id)) tabGroupsByEvent.set(tab.id, group);
     }
-  }
-
-  function exportsAreBound(a, b) {
-    if (!a || !b || a === b) return false;
-    return boundExports.get(a)?.has(b) || false;
   }
 
   const bridgeRuleIds = (name) => bridgeRulesByName.get(name) || emptyRuleIds;
@@ -1169,82 +1155,11 @@ function runEmitRuntime(ctx) {
         return;
       }
 
-      if (!exportNames.has(node.exportName)) {
-        warnings.push("cross 未知 export/port：" + node.exportName);
-        return;
-      }
-      if (moduleEnv[caller] && moduleEnv[node.exportName] && moduleEnv[caller] !== moduleEnv[node.exportName]) {
-        warnings.push("cross " + node.exportName + " 必须从同 Environment 发起（当前 " + caller + "）");
-      }
-      const wireFrom = node.exportName;
-      const serverSubs = [];
-      const clientParts = [];
-      const fromEnv = moduleEnv[wireFrom];
-      for (const child of node.children || []) {
-        if (child.kind === "sub" && moduleEnv[child.module] && moduleEnv[child.module] !== fromEnv) {
-          serverSubs.push(child);
-        } else {
-          clientParts.push(child);
-        }
-      }
-      if (serverSubs.length !== 1) {
-        warnings.push("cross " + node.exportName + " 下必须恰好一个对端 ~> 订阅");
-        return;
-      }
-      const target = serverSubs[0];
-      if (!exportNames.has(target.module)) {
-        warnings.push("cross 对端必须是 export：" + target.module);
-        return;
-      }
-      if (!exportsAreBound(wireFrom, target.module)) {
-        warnings.push("cross " + wireFrom + " 与 " + target.module + " 没有 bind");
-        return;
-      }
-      const outType = String(node.args || "").trim();
-      const inType = String(target.args || "").trim() || outType;
-      if (!outType || !isLinkTypeLabel(outType)) {
-        warnings.push("cross " + node.exportName + " 必须带 Type（写成 {{Type}}）");
-        return;
-      }
-      if (!isLinkTypeLabel(inType)) {
-        warnings.push("~> " + target.module + "." + target.interface + " 的输入必须是 Type：" + inType);
-        return;
-      }
-      emitWireType(emitMessage, wireFrom, target.module, outType, false);
-      for (const nested of target.children || []) emit(nested, target.module);
-      function emitCrossClient(part) {
-        if (part.kind === "annotate") {
-          emitAnnotate(emitMessage, wireFrom, part, moduleEnv, warnings);
-          return;
-        }
-        if (part.kind === "sub") {
-          if (moduleEnv[part.module] && fromEnv && moduleEnv[part.module] !== fromEnv) {
-            warnings.push("客户端响应订阅 ~> " + part.module + "." + part.interface + " 应与发起 export 同 Environment");
-          }
-          const subType = String(part.args || part.returns || "").trim();
-          if (!subType || !isLinkTypeLabel(subType)) {
-            warnings.push("~> " + part.module + "." + part.interface + " 必须带 Type");
-            return;
-          }
-          emitWireType(emitMessage, target.module, part.module, subType, true);
-          for (const nested of part.children || []) emit(nested, part.module);
-          return;
-        }
-        if (part.kind === "cross") {
-          emit(part, wireFrom);
-          return;
-        }
-        if (part.kind === "call") {
-          warnings.push("cross 回程请用 ~>，不要 call");
-          return;
-        }
-        if (part.kind === "alt" || part.kind === "par" || part.kind === "switch" || part.kind === "opt" || part.kind === "loop" || isAsyncFrame(part.kind) || part.kind === "mount" || part.kind === "unmount") {
-          emit(part, wireFrom);
-          return;
-        }
-        warnings.push("cross 下无法解析的分支：" + part.kind);
-      }
-      for (const part of clientParts) emitCrossClient(part);
+      warnings.push(
+        exportNames.has(portName)
+          ? "cross " + portName + " 的旧 Export 直连语义已退役；请改用 Bridge port"
+          : "cross " + portName + " 未声明为当前 Environment 的 Bridge port",
+      );
       return;
     }
 

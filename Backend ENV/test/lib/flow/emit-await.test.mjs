@@ -38,6 +38,32 @@ test("projection reads parsed groups and returns isolated tab metadata", () => {
   assert.deepEqual(ir.tabGroups, parsedTabGroups, "projected tab metadata is isolated from FlowIR");
 });
 
+test("retired Export-to-Export cross reports migration and emits no wire", () => {
+  const source = `\`\`\`controlled-flow
+declare environment ClientEnv
+  export ClientOut
+  domain Client
+    send()
+      ClientOut.cross({{Payload}})
+        ~> ServerIn.receive({{Payload}})
+declare environment ServerEnv
+  export ServerIn
+    receive()
+bind ClientEnv.ClientOut to ServerEnv.ServerIn
+stage Main
+  in Client.send()
+\`\`\``;
+  const ir = Flow.parseFlow(source);
+  assert.deepEqual(ir.resolveErrors, []);
+  const emitted = Flow.emitGraph(ir, new Set(["Main"]), null, new Set());
+  assert.ok(emitted.warnings.includes("cross ClientOut 的旧 Export 直连语义已退役；请改用 Bridge port"));
+  assert.equal(
+    emitted.sequenceModel.rows.some((row) => row.kind === "message" && JSON.stringify(row.message).includes("Payload")),
+    false,
+    "retired Export transport does not produce a message",
+  );
+});
+
 test("生命层 Stage：Start / Update / End 各自只有一个阶段入口", () => {
   const ir = Flow.parseFlow(workspaceSource());
   const entries = new Map((ir.blocks || []).filter((block) => ir.stages.includes(block.label)).map((block) => [
