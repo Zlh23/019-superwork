@@ -66,6 +66,34 @@ stage Main
   assert.deepEqual(ir.binds, []);
 });
 
+test("retired request Link.Api syntax is diagnosed and never becomes an executable node", () => {
+  const ir = Flow.parseFlow(`\`\`\`controlled-flow
+declare environment Runtime
+  domain Client
+    send()
+      request Http.send({{Payload}})
+stage Main
+  in Client.send()
+\`\`\``);
+  assert.ok(ir.warnings.includes("旧 request Link.Api(...) 语法已退役；请使用 Bridge.out Type 与接收端 ~> 订阅"));
+  const nodes = [];
+  const visit = (items) => {
+    for (const node of items || []) {
+      nodes.push(node);
+      visit(node.children);
+      for (const arm of node.arms || []) visit(arm.children);
+    }
+  };
+  for (const block of ir.blocks || []) visit(block.children);
+  assert.equal(nodes.some((node) => node.kind === "request"), false);
+  const projection = Flow.emitGraph(ir, null, null, new Set());
+  assert.equal(
+    projection.sequenceModel.rows.some((row) => row.kind === "message" && row.message.type === "Payload"),
+    false,
+    "retired request syntax emits no wire message",
+  );
+});
+
 test("解析警告在组合编译结果中只报告一次", () => {
   const source = `\`\`\`controlled-flow
 declare environment Runtime

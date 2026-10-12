@@ -669,7 +669,7 @@ function buildIr(source) {
     const node = parseFlowLine(line, envs);
     if (!isValidFlowNode(node)) {
       // 尝试 C 语句（stage 内平铺）
-      const cnode = desugarCStatement(line, envs);
+      const cnode = desugarCStatement(line, envs, warnings);
       if (isValidFlowNode(cnode)) {
         if (cnode.kind === "call" || cnode.kind === "sub") {
           rememberOwner(callOwners, cnode.interface + "(" + cnode.args + ")", cnode.module);
@@ -877,7 +877,7 @@ function buildIr(source) {
         }
       }
       if (isFrameBox(node.kind) || node.kind === "mount" || node.kind === "unmount" || node.kind === "event") walkAsyncFrames(node.children);
-      else if (node.kind === "request" || node.kind === "cross" || node.kind === "call" || node.kind === "sub") walkAsyncFrames(node.children);
+      else if (node.kind === "cross" || node.kind === "call" || node.kind === "sub") walkAsyncFrames(node.children);
       else if (node.kind === "alt" || node.kind === "par" || node.kind === "switch") {
         for (const arm of node.arms || []) walkAsyncFrames(arm.children);
       }

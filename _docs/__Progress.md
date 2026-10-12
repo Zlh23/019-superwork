@@ -1,3 +1,9 @@
+# 2026-10-12 · 退役 Link.Api request DSL
+
+当前 `_docs` 和项目 controlled-flow 中没有 `request Link.Api(...)` 用法；Parser、judge 与 emitter 仍保留完整的旧 request AST 与 Link API 发射链。按 Controlled Flow 设计退役该语法：Parser 给出明确迁移 warning，将文本留作非执行步骤，不再生成 request 节点；emitter、异步帧遍历及两处语义遍历不再处理 request。`~>` 的独立位置诊断同步改为要求位于 cross 下。旧语法测试同时确认不会生成 FlowIR request 节点或 wire message。当前 cross 的 requestType/result 续体语义保留，Link 声明继续用于推导 cross 对端 Environment。
+
+相对本组开工 HEAD，Backend `src` 11,670→11,538 行，Compiler 7,702→7,570 行；净减少 132 行（emitRuntime -119、judge -6、shared -7；parse 行数不变），无迁移代码。新增退役诊断与解析回归测试，未更改 Domain、UI 或 HTTP/MCP/App Bridge 契约。定向解析测试 6/6、Backend 全测 164/164、严格类型检查通过；全测含静态依赖无环。文档校验 0 error、7 条真实 Stage 覆盖 warning，分类见 Problem Audit；`git diff --check` 通过。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 页签投影移除重复深拷贝
 
 `emitFromIr()` 原先深拷贝整个 `tabGroups` 与 `handlerGroups`；`runEmitRuntime()` 随后就地重映射 tab/group 的 Domain，组装返回值时又复制 group 和 tab。当前解析分组没有运行期标记，也没有运行时写入点，因此改为只读消费 IR：handlerGroup 与 tabGroup 索引直接引用解析产物，actor 映射和折叠锚点映射在返回投影时一次完成，并复制可变的 Domain/env 列表。blocks 仍保留深拷贝，因为投影会给其节点写入运行期标记。新增回归检查输入 groups 不变，且调用方修改 emitted tab 不会污染 IR；设计文档明确两类输入不同的隔离策略。

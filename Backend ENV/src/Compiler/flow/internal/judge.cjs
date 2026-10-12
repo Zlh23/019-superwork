@@ -40,11 +40,11 @@ function judgeExternals(blocks) {
         walk(node.children, caller, stage, state);
         continue;
       }
-      if (node.kind === "request" || node.kind === "cross") {
+      if (node.kind === "cross") {
         for (const child of node.children || []) {
           if (child.kind === "sub") walk(child.children, child.module, stage, state);
           else if (child.kind === "await") walk(child.children, caller, stage, state);
-          else if (child.kind === "cross") walk([child], node.kind === "cross" ? node.exportName : caller, stage, state);
+          else if (child.kind === "cross") walk([child], node.exportName, stage, state);
           else walk([child], caller, stage, state);
         }
         continue;
@@ -154,12 +154,6 @@ function judgeSelfCalls(blocks) {
         continue;
       }
       if (node.kind === "mount" || node.kind === "unmount") {
-        continue;
-      }
-      if (node.kind === "request") {
-        for (const child of node.children || []) {
-          if (child.kind === "sub") walk(child.children, child.module);
-        }
         continue;
       }
       if (node.kind === "sub") {

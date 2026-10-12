@@ -40,6 +40,7 @@ function runEmitRuntime(ctx) {
   const humans = ctx.humans;
   const binds = ctx.binds;
   const links = ctx.links;
+  const linkNames = ctx.linkNames;
   const exportNames = ctx.exportNames;
   const declaredInterfaces = ctx.declaredInterfaces;
   const declaredEventBind = ctx.declaredEventBind;
@@ -49,7 +50,6 @@ function runEmitRuntime(ctx) {
   const collapsedEnvs = ctx.collapsedEnvs;
   const callStructure = ctx.callStructure;
   const envNames = ctx.envNames;
-  const linkNames = ctx.linkNames;
   const bridges = ctx.bridges;
   const portInIndex = ctx.portInIndex;
   const allTabGroups = ctx.allTabGroups;
@@ -1249,127 +1249,8 @@ function runEmitRuntime(ctx) {
       return;
     }
 
-    if (node.kind === "request") {
-      if (deferredWires) {
-        deferredWires.push({ caller, node });
-        return;
-      }
-      if (!caller) {
-        warnings.push("request 不能作为外部开头：" + node.link + "." + node.api);
-        return;
-      }
-      if (!linkNames.has(node.link)) warnings.push("request 未知连接：" + node.link);
-      const awaiting = !!node.returns;
-      const callerEnv = moduleEnv[caller];
-      const serverSubs = [];
-      const clientParts = [];
-      for (const child of node.children || []) {
-        if (child.kind === "sub" && moduleEnv[child.module] && moduleEnv[child.module] !== callerEnv) {
-          serverSubs.push(child);
-        } else {
-          clientParts.push(child);
-        }
-      }
-      if (serverSubs.length !== 1) {
-        warnings.push("request " + node.link + "." + node.api + " 下必须恰好一个服务端 ~> 订阅（对端 Domain 订阅该 API）");
-        return;
-      }
-      const target = serverSubs[0];
-      // 图上不画 Link 列：两端 Domain 直接相邻，箭头只标 Type
-      const outType = String(node.args || "").trim();
-      const inType = String(target.args || "").trim() || outType;
-      const backType = String(target.returns || "").trim();
-      if (!outType) {
-        warnings.push("request " + node.link + "." + node.api + " 必须带输入 Type，例如 request Http.send({{Open}})");
-        return;
-      }
-      if (!isLinkTypeLabel(outType)) {
-        warnings.push("request " + node.link + "." + node.api + " 的输入必须是 Type（写成 {{Type}}）：" + outType);
-        return;
-      }
-      if (!isLinkTypeLabel(inType)) {
-        warnings.push("~> " + target.module + "." + target.interface + " 的输入必须是 Type（写成 {{Type}}）：" + inType);
-        return;
-      }
-      if (target.returns && !isLinkTypeLabel(backType)) {
-        warnings.push("~> " + target.module + "." + target.interface + " 的输出必须是 Type（写成 {{Type}}）：" + target.returns);
-        return;
-      }
-      emitWireType(emitMessage, caller, target.module, outType, false);
-      // 网络层非阻塞：只画出站载荷，不画 Ack，不 activate
-      for (const nested of target.children || []) emit(nested, target.module);
-      function emitClientPart(part) {
-        if (part.kind === "mount" || part.kind === "unmount") {
-          const meth = interfaceBoxName(part.interface || part.label);
-          emitInterfaceNote(part.domain, meth, " · " + part.kind + " " + part.asyncKind, { mountBoundary: true });
-          return;
-        }
-        if (isAsyncFrame(part.kind)) {
-          emitAsyncFrameAsSelfTick(
-            emitMessage,
-            emitNote,
-            part,
-            declaredInterfaces,
-            moduleEnv,
-            warnings,
-            (child, dom) => emitClientPart(child),
-          );
-          return;
-        }
-        if (part.kind === "loop" || part.kind === "opt") {
-          for (const child of part.children || []) emitClientPart(child);
-          return;
-        }
-        if (part.kind === "alt" || part.kind === "par" || part.kind === "switch") {
-          const arms = part.arms || [];
-          if (!arms.length) return;
-          for (const child of arms[0].children || []) emitClientPart(child);
-          return;
-        }
-        if (part.kind === "sub") {
-          if (moduleEnv[part.module] && callerEnv && moduleEnv[part.module] !== callerEnv) {
-            warnings.push("客户端响应订阅 ~> " + part.module + "." + part.interface + " 应与发起方同 Environment");
-          }
-          const subType = String(part.args || part.returns || "").trim();
-          if (!subType) {
-            warnings.push("~> " + part.module + "." + part.interface + " 必须带 Type（Http 箭头不能为空）");
-            return;
-          }
-          if (!isLinkTypeLabel(subType)) {
-            warnings.push("~> " + part.module + "." + part.interface + " 必须是 Type（写成 {{Type}}）：" + subType);
-            return;
-          }
-          // 回程到达：只画线，不等待条（网络层非阻塞）
-          emitWireType(emitMessage, target.module, part.module, subType, true);
-          for (const nested of part.children || []) emit(nested, part.module);
-          return;
-        }
-        if (part.kind === "annotate") {
-          emitAnnotate(emitMessage, caller, part, moduleEnv, warnings);
-          return;
-        }
-        if (part.kind === "call") {
-          warnings.push("响应到达后请用 ~> 订阅（如 ~> FrontNet.onSnapshot），不要 call；否则又变成同步等待");
-          return;
-        }
-        warnings.push("request 下无法解析的客户端分支：" + part.kind);
-      }
-      for (const part of clientParts) emitClientPart(part);
-      // 若 request 写了 -> Type（业务回程），画在嵌套之后
-      if (awaiting) {
-        const ret = backType || String(node.returns || "").trim();
-        if (ret) {
-          if (!isLinkTypeLabel(ret)) {
-            warnings.push("request " + node.link + "." + node.api + " 的回程必须是 Type（写成 {{Type}}）：" + ret);
-          } else {
-            emitWireType(emitMessage, target.module, caller, ret, true);
-          }
-        }
-      }
-      return;
-    }
     if (node.kind === "sub") {
-      warnings.push("~> 只能写在 request 下面：" + node.module + "." + node.interface);
+      warnings.push("~> 只能写在 cross 下面：" + node.module + "." + node.interface);
       return;
     }
     if (node.kind === "annotate") {
