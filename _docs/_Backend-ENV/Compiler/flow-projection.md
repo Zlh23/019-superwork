@@ -22,6 +22,8 @@ projectFlow() → {{FlowProjection}}
 
 `emitRuntime` 负责按 CallStructure 的调用与事件顺序驱动结构化写入；`sequenceModel` 只负责创建、投影与裁剪结构数据。Gateway 和 UI 的字段契约保持不变，UI 继续根据逻辑序列计算几何。Stage 非空检查只验证投影是否包含逻辑行，不检查项目特定的 Domain 路径；每个产品的关键链路由其集成测试验证。
 
+SequenceOps 的 `enterSite` / `leaveSite` 是结构边界标记，不单独发射流程行；播放器在处理每个序列项时按其 `callSiteId` 更新调用作用域。PortIn 重复接纳索引只属于解析与索引阶段，运行时发射器不维护一份无消费者的副本。
+
 ### 序列身份与语义角色
 
 消息、说明和决策在写入 SequenceModel 时即分配行身份；说明同时写入明确的语义角色（如 `interface`、`event-in`、`event-out`、`mount` 或 `plain`）。Interface 目标、事件名称和显示文字在对应语义节点创建时提供，后续投影不得通过解析说明正文来重新分类，也不得再次按数组遍历顺序重建同一组 ID。

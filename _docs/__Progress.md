@@ -1,3 +1,9 @@
+# 2026-10-12 · emitRuntime 删除无效调用标记分支
+
+审查 `emitRuntime` 播放序列时发现并删除无效运行时状态与空分支：移除从未读写、仅在每个 Stage 清空的 PortIn Set；移除没有消费结果的入口 callSite 查询；移除 `enterSite` 上没有行为的条件，以及仅做空操作的 `enterSite` / `leaveSite` 分支。序列项的 `callSiteId` 仍在播放循环开头更新作用域，结构标记仍由 SequenceOps 产出。正式设计明确结构标记不单独发射流程行、PortIn 去重索引属于解析阶段。代码净删除 20 行，无迁移、合并或新增代码。
+
+以本次修改前的 HEAD 逐个统计已跟踪源码并与当前工作树比较：Backend ENV/src 11,946→11,926 行；Compiler 7,978→7,958 行；`emitRuntime.cjs` 1,693→1,673 行。Backend 测试 161/161、严格类型检查通过；文档校验 0 error、7 条真实 Stage 覆盖 warning；Backend 静态依赖 DAG 测试通过。没有 UI/API 契约改动，因此未重跑 UI 构建。尚未提交或推送。本轮只清理 emitter 中已证实的无效复杂度，不代表整体 Backend 重构完成。
+
 # 2026-10-12 · Compiler 语义行身份与激活投影
 
 重新接续时确认 Git 工作区已有多组未提交修改，涉及 Backend Domain 收敛、Present 退役、Compiler 和测试文档；全部保留并以当前工作树继续。开工基线：Backend 170/170、UI 140/140，双方严格类型检查通过，UI 生产构建通过；文档 0 error、7 条 Stage 覆盖 warning。源码基线按 Backend ENV/src 下 `.ts/.tsx/.js/.jsx/.cjs/.mjs` 行计：Backend 12,816，Compiler 8,677，Workspace 265、ProjectDocuments 2,437、FileRules 685、DesignReview 227、Gateway 490、shared 35。

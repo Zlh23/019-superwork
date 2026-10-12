@@ -115,7 +115,6 @@ function runEmitRuntime(ctx) {
 
   const bridgeRuleIds = (name) => bridgeRulesByName.get(name) || emptyRuleIds;
 
-  const emittedPortIns = new Set();
   const projectedStageOutputs = [];
 
   /** 发射序消息 id：每条 ->> / -->> 一行一个 msg-N（与 layout 按 y 重编号对齐） */
@@ -722,16 +721,6 @@ function runEmitRuntime(ctx) {
         continue;
       }
 
-      if (item.kind === "enterSite") {
-        if (item.crossDomain && lastMsgId) {
-        }
-        continue;
-      }
-
-      if (item.kind === "leaveSite") {
-        continue;
-      }
-
       if (item.kind === "callReturn") {
         emitMessage(actorOf(item.from), actorOf(item.to), item.label, true);
         continue;
@@ -993,14 +982,6 @@ function runEmitRuntime(ctx) {
         emitInterfaceNote(node.domain, boundInterface);
       }
       const evWait = waitDomain || node.domain;
-      // 入站 on 已由 emitPortInHandler 压帧；此处只给 stage 自入口压帧
-      const stayHere = inboundDepth === 0;
-      if (stayHere) {
-        const entrySiteId =
-          boundInterface &&
-          callStructure.interfaceRoots &&
-          callStructure.interfaceRoots[ifaceKey(node.domain, boundInterface)];
-      }
       // event→interface 的薄绑定已在上面解包，root call 不会再经过 emit wrapper；
       // 在这里显式开启同一方法作用域，保证子调用发射的消息仍带 stepId。
       const boundIsExpanded = !!(
@@ -1564,7 +1545,6 @@ function runEmitRuntime(ctx) {
     if (!opened.has(item.label)) continue;
     emitStage = item.label;
     seqRec.addStage(item.label, executionScope());
-    emittedPortIns.clear();
     for (const child of item.children) emit(child, null);
     // Stage out 由 Stage rail / switch 出口表达，不再画图上「exit」假注释
     emitStage = null;
