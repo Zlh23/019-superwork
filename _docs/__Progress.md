@@ -1,3 +1,9 @@
+# 2026-10-12 · 删除未调用的 attachToChain
+
+Compiler `shared.cjs` 中的局部 `attachToChain()` 只有定义，没有任何调用，也未导出；当前 await/cross 链组合直接设置 AST children，不经过此函数。删除这段不可达的旧链拼接实现，不改变解析或投影行为。
+
+本组 Backend `src` 11,441→11,429 行、Compiler 7,473→7,461 行（净删 12 行，无搬移或新增）。Backend 全测 165/165、严格类型检查通过；独立文档校验 0 error / 7 条原有 Stage coverage warning，分类见 Problem Audit。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 退役 Export→Export 直连发射路线
 
 Controlled Flow 设计明确 `export` 仍声明跨 Environment 可见的 Domain 边界，但不再单独承担传输；跨 Environment 消息必须经当前 Bridge port 语义。删除 `emitRuntime` 中 Export→Export 直连的 bind 检查、订阅/回程拆分与 wire 发射分支，并保留 Bridge port 解析仍使用的 export 索引及 `export` 声明本身。同步删除 Parser 中仅供这条路线使用、且已无调用点的 `exportsAreBound()`。旧 `cross ExportName {{Type}}` 现在给出迁移诊断且不发射消息；新增完整旧格式回归夹具验证解析通过、发射被拒绝。文档给出迁移到 Bridge port 的写法。

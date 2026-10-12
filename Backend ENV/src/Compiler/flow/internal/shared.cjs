@@ -669,18 +669,6 @@ function desugarIndentEntries(entries, envs, warnings, where) {
     flat.push(headNode);
   }
 
-  function attachToChain(chainRoot, node) {
-    let cur = chainRoot;
-    while (
-      cur.children &&
-      cur.children.length === 1 &&
-      (cur.children[0].kind === "call" || cur.children[0].kind === "cross")
-    ) {
-      cur = cur.children[0];
-    }
-    (cur.children || (cur.children = [])).push(node);
-  }
-
   // 合并：同层 `Bridge.out T` + 随后 `await U` → 带 await 的 cross（不设 _awaitTail，避免吞掉后续同层语句）
   const merged = [];
   for (let j = 0; j < flat.length; j++) {
