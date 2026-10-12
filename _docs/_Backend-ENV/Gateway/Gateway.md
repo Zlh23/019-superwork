@@ -34,8 +34,10 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 - 本项目 MCP 的唯一 HTTP 入口是 `POST /api/mcp`；`GET /api/mcp` 只返回健康与工具名摘要。
 - 工具清单是产品契约：当前为 `validate_project`、`annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections`；未知工具必须 JSON-RPC 错误返回。
 - Bridge 只声明跨 Environment 的 Type；本 Domain 规定本项目如何实现与暴露这些能力。
-- 项目读取、校验与流程投影必须委托 Workspace；`serveAnnotations()` 必须把完整 AnnotationSet 原子交给 DesignReview；`serveClearAnnotations()` 只清除指定项目当前集合。
+- 项目读取、校验与流程投影必须委托 Workspace；`serveAnnotations()` 把已校验的 AnnotationSetRequest 交给 DesignReview 生成并原子替换 AnnotationSet；`serveClearAnnotations()` 只清除指定项目当前集合。
 - Backend 内只有本 Domain 对 MCP Bridge 做 `in`/`out`。
+- `server.ts` 注册 DesignReview 提供的批注 HTTP handlers；项目 HTTP handler 和 JSON-RPC 工具适配由 Gateway 自己负责。
+- App 路由与载荷导航见 [App Bridge 路由适配](./app-bridge.md)，SSE 项目通知载荷为 `{{ProjectUpdate}}`。
 
 ### 内部模型
 
@@ -43,7 +45,7 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 
 ### 执行管线
 
-接收 POST → 解析 JSON-RPC → `tools/list` 或 `tools/call` → 分发到 `serveValidate` / `serveAnnotations` / `serveClearAnnotations` → 包装结果。Accept 含 `text/event-stream` 时用 SSE 帧回传同一 JSON 体。
+接收 POST → 解析 JSON-RPC → `tools/list` 或 `tools/call` → 分发到 `serveValidate` / `serveAnnotations` / `serveClearAnnotations` / `serveAnnotationSelections` → 包装结果。Accept 含 `text/event-stream` 时用 SSE 帧回传同一 JSON 体。
 
 ### 策略与约束
 

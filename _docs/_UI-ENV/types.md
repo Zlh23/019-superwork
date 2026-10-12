@@ -126,6 +126,14 @@
 | projectDoc | ProjectDocView \| null | 项目文档模型 |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
+## ProjectUpdate
+
+App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新请求 ProjectSnapshot。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 已校验并发生更新的项目目录名 |
+
 
 ## AnnotationView
 
@@ -225,6 +233,48 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | parentTopology | StageMapTopology \| null | 父页逻辑 |
 | tabGroups | FlowTabGroup[] | 入口页签 |
 | controlPortOrder | ControlPortOrder \| null | 阅读顺序 |
+
+## AnnotationKind
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `debug` | 带候选方案的评审批注 |
+| `description` | 只提供说明正文的批注 |
+
+## AnnotationSeverity
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `note` | 一般提示 |
+| `suggestion` | 改进建议 |
+| `warning` | 风险提示 |
+
+## AnnotationPlacement
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `auto` | 由 UI 空间布局选择位置 |
+| `top` | 优先放在目标上方 |
+| `right` | 优先放在目标右侧 |
+| `bottom` | 优先放在目标下方 |
+| `left` | 优先放在目标左侧 |
+
+## AnnotationChoiceRequest
+
+App Bridge `POST /api/annotations` 的请求体；同一方案重复提交表示取消。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名 |
+| setId | string | 当前批注集合身份 |
+| annotationId | string | 批注身份 |
+| solutionId | string | 候选方案身份 |
 
 ## AnnotationSet
 

@@ -55,7 +55,7 @@ Annotation 只有两个阅读界面，二者共享同一个有序 AnnotationSet�
 
 批注只使用语义目标身份；最细身份优先，当前页面找不到目标只表示暂不可见。左键标签请求揭示目标，由 Context 统一解析并更新 Workspace Focus 与 Stage；Annotation 不建立第二套导航状态。同一目标的重复点击也必须触发新的揭示请求。
 
-产品没有隐藏操作。右键不得改变批注状态；目标可见时 Overlay 必须显示。目标规范化与匹配、几何观察、统一避障布局、端点和路由细节由 [批注工具条与空间层](./annotation-surface.md) 唯一维护；数据形状见 [types.md](./types.md)。
+产品没有隐藏操作。右键不得改变批注状态；目标可见时 Overlay 必须显示。目标规范化与匹配、几何观察、统一避障布局、端点和路由细节由 [批注工具条与空间层](./annotation-surface.md) 唯一维护；数据形状见 [types.md](./types.md)。方案选择请求使用 `{{AnnotationChoiceRequest}}`。
 
 ### 视觉语言
 

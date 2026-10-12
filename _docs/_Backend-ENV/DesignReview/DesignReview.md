@@ -28,7 +28,7 @@ DesignReview 保存 Agent 针对当前项目提交的最新一组空间批注。
 
 ## 实现契约
 
-集合生命周期与目标校验边界见[批注会话](./annotation-session.md)，字段定义见[Review Types](./types.md)。
+集合生命周期与目标校验边界见[批注会话](./annotation-session.md)，App Bridge 路由挂载现状见[Gateway 路由地图](../Gateway/app-bridge.md)，共享字段定义见[Backend Environment Types](../types.md)。
 
 ### 目标与不变量
 

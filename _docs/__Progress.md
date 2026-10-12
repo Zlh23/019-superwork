@@ -991,3 +991,9 @@ Diagram 认领源码由 43 文件 / 6282 行降至 42 文件 / 5830 行，净减
 移除 `emitRuntime` 对 `Build`、分支“成功/ready”文案及 `ValidationResult` 的特殊处理。离开 switch 的出口时序现在只由 Stage 目标关系决定：回到当前 Stage 时锚在决策点，转向其他 Stage 时使用该执行路径的后续可见锚点；带限定名的表达式按通用 Type 语法缩短。当前 Plan→Plan 与 Plan→Build 的 UI 行为保持一致，任意 Stage 名和分支文案也得到同一语义。
 
 Compiler 投影设计先明确该规则。新增回归把 Plan / Build 改为 ReviewDocs / Publish、把分支文案换成无业务含义标签，并使用新的 Type 限定表达式，验证结果不依赖产品名称。Backend 161/161、UI 135/135 测试通过；双方严格类型检查、UI 生产构建通过；文档 0 error / 7 条真实 Stage 覆盖 warning，依赖图无环，`git diff --check` 通过。未改变 HTTP、MCP 或 App Bridge 结构。
+
+## 2026-10-12 · Bridge 契约交叉核对
+
+对照 Gateway 路由注册、DesignReview handler、MCP 工具、SSE 发送端与 UI 消费端，补齐 App Bridge 的 `/api/project/updates` 路径、`project-update` 事件和 `{project}` 载荷；区分 Control Flow 与 StageMap 响应；补全 MCP 批注草稿、清除回执和方案查询分支。Backend Environment Types 集中维护共享批注与通知字段，删除 DesignReview 中重复的响应类型定义；UI 消费 Domain 镜像与 Bridge 名称同步。Gateway 路由地图标出批注 DELETE 当前没有 UI 调用方，并记录 `flowElementId` 目标存在性校验与稳定 stepId 的现有差距；修正 `validate_project` 实际委托 Workspace 的描述。未改运行时代码或协议行为。
+
+DSH Agent 只读审计提出 SSE 文档缺口及 MCP 类型核对结论；已独立对照源码验证并采纳。Backend 167/167 测试通过，严格类型检查通过；项目原生文档校验 0 error、7 条真实 Stage 覆盖 warning；Markdown 相对链接 0 断链，`git diff --check` 通过。通用 document-validation 脚本要求 `docs/`，本项目正式文档目录为 `_docs/`，因此以仓库原生校验作为文档验收依据。本轮未改 UI 运行时契约，无需 UI 构建。

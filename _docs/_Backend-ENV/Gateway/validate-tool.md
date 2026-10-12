@@ -4,7 +4,7 @@
 
 实现文件：`Backend ENV/src/Gateway/mcpValidateTool.ts`、`Backend ENV/src/Gateway/projectUpdates.ts`、`Backend ENV/src/Gateway/projectUpdatesRoute.ts`
 
-把 Agent 的 ValidationRequest 交给 Compiler 的项目编译入口，再把 ValidationResult 经 MCP 返回；只有通过时才通知 UI 刷新。Compiler 的实现不属于本工具，本设计只负责调用与刷新通知。
+把 Agent 的 ValidationRequest 交给 Workspace 的 `validateProject()` 完成项目级校验，再把 ValidationResult 经 MCP 返回；只有通过时才通知 UI 刷新。Compiler 编译与 FileRules 检查由 Workspace 编排，本设计只负责请求校验、协议回执与刷新通知。
 
 ## 参数
 
