@@ -1,3 +1,5 @@
+> 本文件是按时间倒序追加的工作记录，不是当前问题清单。行数、测试数与验证结果只适用于各条记录所述的那次基线；当前未完成项以 [Problem Audit](./__Problem-Audit.md) 为准。
+
 # 2026-10-12 · 修复 STRUCT-03 共享调用者误判
 
 复现确认：三个独立 Event 调用者 `first()`、`third()`、`fourth()` 各自固定调用同一 `second()` 时，旧检查因未保存调用者身份而错误要求三组 Interface 合并。先更新 Controlled Flow 连续性规则与 Compiler 语义校验设计，再在 `validatePlan.cjs` 为每个 AST 调用点保留所属 `Domain.Interface`；目标的调用点若由多个不同 Interface 发起，就不满足“独占”。原有单调用者固定独占与真正相邻调用拒绝规则保持。

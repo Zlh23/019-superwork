@@ -3,17 +3,15 @@
 
 ## 简介
 
-Compiler 负责解析与编译设计语义、调用关系、事件及稳定身份，并从同一编译结果生成 StageMap 与 Control Flow 的逻辑模型。Compiler 不负责项目发现、文件读取、文档阅读模型组装或协议适配。
+Compiler 负责解析与编译设计语义、调用关系和事件，并从同一编译结果生成 StageMap 与 Control Flow 的逻辑模型。调用位置、执行步骤和语义行身份属于不同身份契约；当前序列行 ID 仍由投影顺序编号，不能据此宣称跨文档编辑稳定。Compiler 不负责项目发现、文件读取、文档阅读模型组装或协议适配。
 
 ## 维护状态
 
-1. 每次请求独立持有 source、FlowIR、CallStructure 和文档模型。
-
-2. 每次请求独立持有 errors 与 warnings，不维护跨请求业务状态。
+每次请求独立持有 source、FlowIR、CallStructure、errors 与 warnings；不维护跨请求业务状态。文档模型由 ProjectDocuments / Workspace 持有，不属于 Compiler 请求上下文。
 
 ## to do
 
-无跨请求可变状态。每个请求持有独立 source、IR、errors、warnings 和文档模型。
+大文件职责与重复逻辑待逐项审计，当前证据与审计边界见 [COMPILER-SIZE-01](../../__Problem-Audit.md)。
 
 ## 历史
 
@@ -39,14 +37,14 @@ Compiler 负责解析与编译设计语义、调用关系、事件及稳定身�
 
 ### 内部模型
 
-一次请求持有 `controlled-flow source → parsed declarations → resolved FlowIR → CallStructure`；需要图表时，Workspace 再调用 `projectFlow()` 生成 StageMap 或 Control Flow 的逻辑投影。
+一次请求持有 `controlled-flow source → parsed declarations → resolved FlowIR → CallStructure`；文档阅读模型与项目快照由 Workspace 持有。需要图表时，Workspace 使用 Compiler 的投影入口生成 StageMap 或 Control Flow 逻辑数据。callSite / step 身份不等于消息、决策等序列行身份；行身份契约及批注稳定性问题见 [Problem Audit](../../__Problem-Audit.md)。
 每次 Interface 调用拥有独立 callSite 身份；Interface 声明、Event 绑定、Type 和 Bridge 分属不同索引，不靠名称猜归属。
 
 ### 执行管线
 
-1. 接收 Workspace 装配好的 ProjectDocumentModel，不扫描文件系统。
+1. 接收 Workspace 装配好的 controlled-flow source，不扫描文件系统。
 2. parse 建立语法与声明索引；resolve 闭合引用和跨 ENV Message。
-3. 构建 CallStructure 与 sequenceOps 所需稳定身份。
+3. 构建 CallStructure 与 sequenceOps 所需的调用位置身份；它不自动提供稳定的序列行或批注目标身份。
 4. validatePlanIR 和结构 judge 检查返回值、孤立 Interface、分支、入口与变量时间轴。
 5. `compileFlow()` 返回 FlowIR 与流程 diagnostics；`projectFlow()` 按当前阅读选择从同一 IR 生成图表逻辑模型。
 
@@ -56,7 +54,7 @@ Compiler 负责解析与编译设计语义、调用关系、事件及稳定身�
 
 ### Interface 落地
 
-Compiler 的 `compileFlow()` 接收文档模型并返回 CompiledFlow；文件读取、完整项目校验和 ProjectSnapshot 由 Workspace 编排。内部模块可以拆分，但不能形成额外 Domain，也不能循环调用。
+Compiler 的 `compileFlow()` 接收 controlled-flow source 并返回 FlowIR 与流程诊断；文件读取、完整项目校验和 ProjectSnapshot 由 Workspace 编排。内部模块可以拆分，但不能形成额外 Domain，也不能循环调用。
 
 `compileFlow()` 只接收已装配的 controlled-flow source，并返回 FlowIR 与流程诊断；磁盘读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。
 

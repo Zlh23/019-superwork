@@ -56,7 +56,7 @@
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及稳定步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及带 stepId 的步骤；消息通过 messageCallSites 直接回链。文档阅读快照尚未提供同一 stepId（STRUCT-07）。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |

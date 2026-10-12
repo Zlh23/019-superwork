@@ -117,8 +117,7 @@ Pending Stage 只校验稳定名称和包含关系，不要求根 Interface；�
 ### L3 端点契约
 
 `StayEdge` 必须携带 `fromAnchor / toAnchor`，端点类型只能是 `message`、`interface` 或
-`switch`，并引用 sequenceModel 投影后仍稳定的元素 id。消息端点也只通过这组权威 Anchor
-字段表达。
+`switch`，并引用同一份 SequenceModel 中的元素 ID。当前 message / switch ID 由投影顺序编号，属单次投影内部引用，不承诺跨文档修改稳定；持久批注身份仍是单独待解决的契约。消息端点也只通过这组权威 Anchor 字段表达。
 
 - 根段只有在 L3 看见明确的 interface 时生成；缺少合法起点就不点亮。
 - 收到消息但没有后续出站时，只有后方存在对应 interface 才生成末段。
@@ -155,7 +154,7 @@ InterfaceExpansion 在服务端过滤合法步骤后，使用 projectNoteSegment
 
 ## 图形目标与连接契约
 
-最终 SequenceModel 的 note/message/decision 带编译元素 id；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。箭头关联接口由后端按编译行关系确定，不读取几何距离。投影与执行树共同使用这些元素 id。旧 ordinal 字符串可暂作后端投影局部 id，不等同于稳定持久身份，相关审计保持 OPEN。
+最终 SequenceModel 的 note/message/decision 带单次投影内部的元素 id；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。当前 message / switch ID 由投影顺序生成，可用于同一响应内的箭头、stay 与 executionTree 关联，但不是稳定批注身份。投影与执行树共同使用同一组 ID；跨编辑稳定身份见 STRUCT-01/02/07。
 
 执行树引用同一 SequenceModel 的消息、接口与决策身份，不重新分配图元素身份；旧版未标注的中间模型仅保留显式兼容编号。
 
@@ -237,7 +236,7 @@ Backend 返回调用、消息、参与者、激活语义、展开归属、执行
 
 StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时输出空拓扑；不从标签、顶层 Call、顺序或产品 Stage 名称补造入口与边。
 
-重复消息的绘制身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的身份键。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
+重复消息的 morph 身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。它与 SequenceModel 的 `msg-N` 行 ID 是不同契约。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的 morph 身份键。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
 
 ## IO 曲线与孔绑定
 

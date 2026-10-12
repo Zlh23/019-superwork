@@ -173,7 +173,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | stageScopes? | FlowIR["stageScopes"] | stageScopes |
 | hasFlow | boolean | 是否包含有效流程 |
 | warnings | string[] | 非阻断诊断 |
-| sequenceModel | SequenceModel \| null | 布局用序列图文本（测试/调试）；Layout 主路径用 sequenceModel L3 结构化序列模型；Layout 只消费此字段 |
+| sequenceModel | SequenceModel \| null | L3 结构化序列模型；Layout 只消费此字段。message / switch 行 ID 是当前投影内按顺序编号的局部引用，不承诺跨编辑稳定 |
 | stages | string[] | 状态名称集合 |
 | openStages | string[] | 正在查看的 Stage |
 | tabGroups | FlowTabGroup[] | tabGroups |
@@ -190,7 +190,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及稳定步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。stepId 是否跨文档编辑稳定由 STRUCT-07 跟踪。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |

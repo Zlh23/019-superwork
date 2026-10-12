@@ -2,6 +2,10 @@
 
 这里只记录编译结构；执行规则归所属内部设计，浏览器几何不属于编译响应。
 
+## 编译结果
+
+`compileFlow(source)` 返回 `{ ir: FlowIR, errors: string[], warnings: string[] }`。这是 Compiler 的单次编译结果，不含 ProjectSnapshot、文件读取状态或协议响应包装；后者由 Workspace / Gateway 负责。
+
 ## FlowIR
 
 字段依据：`Backend ENV/src/Compiler/flow/types.ts`。
@@ -47,7 +51,7 @@
 | stageScopes? | FlowIR["stageScopes"] | stageScopes |
 | hasFlow | boolean | 是否包含有效流程 |
 | warnings | string[] | 非阻断诊断 |
-| sequenceModel | SequenceModel \| null | 布局用序列图文本（测试/调试）；Layout 主路径用 sequenceModel L3 结构化序列模型；Layout 只消费此字段 |
+| sequenceModel | SequenceModel \| null | L3 结构化序列模型；Layout 只消费此字段。其 message / switch 等行 ID 当前由各自投影顺序生成，不承诺无关文档增删后的稳定性 |
 | stages | string[] | 状态名称集合 |
 | openStages | string[] | 正在查看的 Stage |
 | tabGroups | FlowTabGroup[] | tabGroups |
@@ -60,11 +64,11 @@
 | humanLabels | string[] | humanLabels |
 | selfEvents | string[] | Domain.Event：无入站触发的入口 event（图上自环） |
 | awaitSpans | AwaitSpan[] | bar（await）语义区间：对齐发射序 msg-N，不靠 Mermaid activate |
-| messageMorphKeys | string[] | L3 消息 morph 身份：与 SequenceModel 消息一一对应（折叠后仍保留）。 UI / layout 只消费，不得重算。 |
+| messageMorphKeys | string[] | L3 消息 morph 身份：与 SequenceModel 消息一一对应（折叠后仍保留）。UI / layout 只消费，不得重算；它与 SequenceModel 的行 ID、批注目标 ID 是不同契约。 |
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及稳定步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及带 stepId 的步骤；消息通过 messageCallSites 直接回链。文档阅读快照尚未提供同一 stepId（STRUCT-07）。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |

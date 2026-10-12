@@ -1,10 +1,33 @@
-# Current Problem Audit
+# 问题审计
 
-2026-10-10：按用户要求撤回层级改造，恢复以下计划前问题状态。本轮 v2 的关闭结论不再适用于当前代码；原有 OPEN 项保持 OPEN。
+本文件是当前问题状态的唯一登记处。顶部索引给出当前开放项、依赖和先后顺序；后文保留每项证据与历史结论。旧日期下的证据只说明当时版本，不能覆盖当前状态。关闭问题必须更新本文件中的状态与验证证据；工作日志见 [Progress](./__Progress.md)。
 
-## 当前开放问题 · 2026-10-09
+## 当前问题索引 · 2026-10-12
 
-前轮整理结构、文档、配置与必要类型；本轮根据用户要求修正生命周期 Control Flow。以下问题已确认存在；各条保留当前状态，不因文档、源码认领或全量测试通过而关闭，也未获得 ACCEPTED_RISK。运行期统一归入 Update，不新增 Runtime Stage。
+### 已确认开放
+
+| 顺序 | 项目 | 当前范围 | 依赖 / 说明 |
+| --- | --- | --- | --- |
+| 1 | STRUCT-02、STRUCT-01、STRUCT-07 | 序列行、文档步骤和服务端批注目标的身份来源及存在性校验 | 应作为一个身份契约组设计；不要先单独改验证器或 UI ID |
+| 2 | STRUCT-04 | 连续调用门禁是否能从完整 CallStructure 证明独占关系 | STRUCT-03 的共享调用者误判已修复；此项需要具体正反例 |
+| 3 | STRUCT-11 | Stage / Event / Interface 语义迁移仍未覆盖全项目 | 按各 Stage 与公开 Interface 的真实契约逐项审查 |
+| 4 | UI-PROJECTION-LEGACY | 通知、请求续体与快照更新尚未形成完整投影契约 | 硬编码假调用已移除；剩余通知接纳链仍开放 |
+| 5 | STAGEMAP-PROJECTION | StageMap 端口及导航的剩余身份场景 | 当前为部分完成，剩余项见记录 |
+| 6 | DIAGRAM-SIMPLIFY、DIAGRAM-OVERALL-ACCEPTANCE | UI 绘制简化及跨项目、取消、逐帧验收 | 设计/自动化通过不代替缺失的真实场景验收 |
+| 7 | PROJECTION-01 | 几何处理依赖、重复修正、标签/身份耦合与 Overlay 快照时序 | 先建立处理依赖和不变量，再决定能否合并；不能仅凭重复调用删步骤 |
+| 8 | COMPILER-SIZE-01 | Compiler 大文件职责与重复逻辑审计 | 当前 Backend `src` 为 11,365 行，Compiler 为 7,397 行；长度是审计信号，不单独证明拆分或删除正确 |
+
+### 尚未确认是问题的候选
+
+| 候选 | 当前判断 | 转为开放问题所需证据 |
+| --- | --- | --- |
+| TYPE-01：把标量包装成对象、统一 payload 联合 | 当前没有名为 `ProjectPath` 或 `AppPayload` 的 Backend 类型；项目路径在 Workspace 中由字符串解析。`McpPayload` 是传输分支联合。不可把“统一结构”本身当目标 | 找到字段缺失、错误序列化、调用分支歧义或无法表达的真实场景；AST 的 `unknown[]` 可单独检查其实际消费边界 |
+
+本审计不把用户提出的改进建议自动升级为已确认缺陷。文档先明确实际契约、责任和证据；代码改动需等对应问题边界清楚后再开始。运行期事件归 Update，不新增 Runtime Stage。
+
+## 结构与流程语义问题记录
+
+以下条目保留完整证据和复查条件。当前状态以顶部索引及各条 Status 为准。
 
 ### STRUCT-01 · flowElementId 服务端存在性验证缺失
 
@@ -15,14 +38,14 @@
 - Repair: 先与 STRUCT-02 统一身份契约，再由编译产物建立 Stage 到合法元素 ID 的索引，写入时验证归属。本轮不修改验证器。
 - Recheck: 真实消息、决策与激活目标通过；不存在 ID、跨 Stage ID 拒绝；失败不替换旧集合。
 
-### STRUCT-02 · 图元素身份仍按 UI 序号生成
+### STRUCT-02 · 序列行身份仍由投影顺序生成
 
 - Status: OPEN
-- Owner: Compiler 投影 / UI Diagram；Annotation 为消费方。
-- Expected: 语义身份由编译层产出，UI 与服务端消费同一身份；视图变化不重新定义目标。
-- Actual / Evidence: `UI ENV/src/Diagram/scene/layout/fromGraph.ts` 生成 `msg-${idx}`、`switch-${decisions.length}`；`UI ENV/src/Diagram/scene/litTimeline.ts` 用 `litIndex` 生成激活 ID。前置插入可能改变原目标编号，跨版本稳定性尚未验证。
-- Repair: 设计 Invocation/步骤来源到元素身份的映射，覆盖消息、决策、激活及不同投影视图，与 STRUCT-01 同轮处理。
-- Recheck: 插入前置元素、切换 tab/Stage、折叠和重载后，既有批注仍指向相同语义目标；合法 ID 与实际 SVG 标识一致。
+- Owner: Compiler 投影 / UI Diagram；DesignReview 为消费方。
+- Expected: 批注目标使用可由服务端验证的语义身份；视图变化不能重新定义目标。调用位置、消息行 ID、morph key、UI 激活绘制 ID 是不同身份，不可混称“稳定 ID”。
+- Actual / Evidence: `Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs` 以 `msg-${messageIndex++}` 和 `switch-${decisionIndex++}` 生成序列行 ID；`executionTree.cjs` 在缺少行 ID 时也以遍历序号补位。UI `litTimeline.ts` 以数组长度生成临时几何激活 ID。结构化 callSite / step 身份和 messageMorphKeys 已存在，但它们不等于序列行或批注目标 ID。插入前置行后目标编号是否维持语义关联尚未保证。
+- Repair: 与 STRUCT-01/07 一起定义哪些身份需要跨编辑稳定、由哪一层生成、怎样映射到 SVG 与批注目标；避免把仅用于一次投影的局部 ID 扩大成持久身份。
+- Recheck: 插入前置行、切换 Stage/Event、折叠和重载后，既有批注仍指向同一语义目标；不存在 ID、跨 Stage ID 和跨 Interface step ID 被拒绝。
 
 ### STRUCT-03 · 连续 Interface 门禁误判共享被调用接口
 
@@ -64,7 +87,7 @@
 - Status: OPEN
 - Owner: Backend Compiler 文档投影 / DesignReview；UI Documents 为消费方。
 - Expected: ProjectSnapshot 的 Interface 原始步骤携带编译语义 stepId，服务端与阅读界面消费同一身份。
-- Actual / Evidence: CLEAN-08 原有能力复核失败。本轮独立生产预览 GET `/api/project?name=010-my-ai-workspace` 的 `UI ENV/Layout.loadProject().steps` 没有 stepId；保留响应于 `_docs/_AI-verification/2026-10-09-cleanup/backend-initial.json`。`callStructure.cjs` 会生成步骤身份，但当前文档模型未保留；实际 `targetValidation` 只在文档步骤中检查，不能验证这种缺失的细粒度目标。
+- Actual / Evidence: 当前 `ProjectDocuments/loadWorkspaceDocs.cjs` 只把 `kind`、`text`、`sourceFile`、`depth` 放入文档快照步骤，`Workspace/prepareWorkspaceModel.cjs` 只补分段和调用树，不补 `stepId`；`projectRequest.ts` 原样把这些步骤用于展开。`targetValidation.ts` 虽会检查传入的 `stepId` 是否属于目标 Interface，但当前快照没有可匹配的值。MCP 工具 schema 的 `stepId` 描述仍称其为“稳定 id”（`Gateway/mcpAnnotationTool.ts`），与当前快照事实不符。历史生产预览 GET `/api/project?name=010-my-ai-workspace` 保留于 `_docs/_AI-verification/2026-10-09-cleanup/backend-initial.json`。CallStructure 的调用节点身份不是文档步骤身份。
 - Repair: 后续将真实步骤身份贯通文档快照、写入校验与 UI；随 STRUCT-02/01 核对，不在本轮修改编译语义。
 - Recheck: 真实步骤 target 可提交且跨页面揭示；不存在/其他 Interface 步骤拒绝；每个分隔符和正文步骤的 DOM 标识与快照一致。
 
@@ -214,20 +237,19 @@ Catalog 和 Projection 不再是 Domain：项目发现与安全路径进入 Work
 
 ## PROJECTION-01 · OPEN · 场景投影复杂度与身份闭合
 
-证据：layout/fromGraph.finalizeScene 多轮 fitInterfaceNoteBoxes/realignLaneAnchors，并分临时与最终 await 激活；projectScene 解析 hop 显示标签计算宽度；overlayGeometry 为 activation 使用数组序号；展开在 Overlay 障碍快照之后；Compiler 类型引用 Projection 场景类型。影响分别为重复计算、显示语义脆弱、障碍身份不稳定、展开避让待核对和类型耦合。
+证据：`UI ENV/src/Diagram/geometry/layout/fromGraph.ts` 的 `finalizeScene()` 在多个布局阶段调用 `fitInterfaceNoteBoxes()` / `realignLaneAnchors()`，并在最终端点稳定前构建临时 await activations；`litTimeline.ts` 以当前数组长度生成几何激活 ID。重复调用是否能合并，需要先追踪坐标和端点依赖。此前记录的“Compiler 类型引用 Projection 场景类型”尚未在当前类型定义中复现，已从当前影响项移除。其他标签解析和 Overlay 快照时序待逐项复核，不预设为错误。
 
 2026-10-12 复查修复一项：消息 morph 身份此前把实际 Domain 端点提前归并成 Environment 名，导致一条 MCP 请求经过多个 Backend Domain 时身份重复。身份键现在保留真实 Domain 端点，Environment 折叠只改变绘制端点；Plan、Build 及本仓、UI 示例、请求响应样例的身份回归通过。该修复不关闭本问题中的几何重复计算、Overlay 快照时序与其余稳定身份债务。
 
 后续顺序：结构化标签字段与身份 → 场景处理依赖分析 → 合并重复几何修正 → 展开与障碍快照一致性 → 类型边界。每项须比较折叠/展开、长标签、异步、人类范围和 Stage IO 的几何结果，不直接删除看似重复的计算。当前仅完成审计与设计归属，不标记实现已修复。
 
-## TYPE-01 · 标量与联合别名尚未统一结构化 · 2026-10-12
+## TYPE-01 · 类型结构化建议待证实 · CANDIDATE
 
-- Status: OPEN
-- Owner: Backend Workspace / Gateway 与 Environment 通信契约。
-- Expected: 业务数据以可核对的字段结构定义；类型目录不以流程说明替代字段。
-- Evidence: `ProjectPath` 标量项已从公开类型目录移除，作为 Workspace 内部路径事实使用；AppPayload/McpPayload 是传输联合，并不存在独立包装结构。FlowIR 的 AST 字段仍为 unknown[]，不能声称完整字段校验已实现。
-- Repair: 根据真实使用决定保留明确分类的传输联合或设计统一信封，再同步调用者与通信格式；本轮未伪造字段或修改载荷。
-- Recheck: 标量路径调用、各 MCP 工具的成功/失败分支与 AST 的实际节点定义。结构体字段表和标题修正已完成，不等于此项关闭。
+- Status: CANDIDATE（尚未确认存在缺陷）。
+- Scope: 把 `ProjectPath` 等标量改为对象，以及把传输联合包装成统一结构。
+- Current evidence: 当前 Backend 没有名为 `ProjectPath` 或 `AppPayload` 的类型；项目路径作为字符串输入，由 Workspace 校验后解析。`McpPayload` 在文档中表示多个工具载荷的传输联合。FlowIR 的 AST 确有 `unknown[]` 字段，但它是否造成运行错误、漏检或调用困难，还没有具体反例。
+- Assessment: 单一文件系统路径用字符串表达本身没有结构缺失；联合类型描述互斥传输分支也不等于结构不完整。不要为了形式统一而新增包装。
+- Promote only if: 找到字段无法验证、序列化分支有歧义、错误载荷无法拒绝，或 AST unknown 导致一项可复现错误。届时应将具体字段、读写方和契约影响另行登记。
 
 ## BACKEND-EMIT-LOOKUPS · RESOLVED · 发射时重复扫描静态声明 · 2026-10-12
 
@@ -235,7 +257,7 @@ Catalog 和 Projection 不再是 Domain：项目发现与安全路径进入 Work
 - Evidence: Environment box、export/port 朝向计算、port cross 对端匹配、Bridge `same_party` 判断和 Stage event tab 选择均在一次发射中重复查找不变声明；部分 bind 扫描嵌套于参与者循环，Bridge 查找每次还重新创建 rule Set。
 - Change: 每次发射开头建立只读、请求内 Environment、bind/export、Bridge rule 与 tab group 索引。保留原数组遍历顺序、重复候选判断和首个 group 兼容行为；不增加跨请求状态。
 - Verification: Backend 170/170、严格类型检查通过；依赖图无环；文档 0 error、Stage coverage 7 warnings 逐条分类于“Stage 覆盖 warning 分类”。
-- Limit: `emitRuntime.cjs` 1692→1712 行，净新增 20 行；本项以减少重复工作为目标，没有减少源代码行数。Compiler 的 `emitRuntime.cjs`（1712 行）、`parse.cjs`（1197 行）与 `shared.cjs`（1198 行）仍是大文件，职责及结构化简化仍需基于后续代码证据单独审计，不能标记为已完成。
+- Limit: 当时记录的行数为 `emitRuntime.cjs` 1692→1712 行，净新增 20 行；本项以减少重复工作为目标，没有减少源代码行数。这组历史行数已被后续清理取代，当前文件规模见 COMPILER-SIZE-01。
 
 ## BACKEND-SEQUENCE-METADATA · RESOLVED · 结构化流程身份重复推断 · 2026-10-12
 
@@ -243,4 +265,12 @@ Catalog 和 Projection 不再是 Domain：项目发现与安全路径进入 Work
 - Evidence: 结构化行在发射后才由 `annotateSequencePresentation()` 从说明正文推断角色、接口目标和 ID；`deriveStayEdges()` 又独立重建 message/note/switch ID，并用正文正则识别 Interface 端点。
 - Change: 发射时写入消息、说明和决策身份；接口目标、接口角色及事件角色在产生对应行时写入。折叠只对可见消息压紧身份并同步引用；stay 投影直接读取结构化字段。仓内生产调用全部使用 SequenceModel，因此删除未被使用的消息列表旧算法与 `extractMessages()`；展示文字仍保留为显示值。
 - Verification: Backend 170/170，严格类型检查通过；静态 Domain 依赖图无环，文档 0 error。7 条真实 Stage 覆盖 warning 保持并分类于“Stage 覆盖 warning 分类”。UI 140/140、严格类型和生产构建在本组改动前刚通过；本组未改变通信契约或 UI 输入。
-- Limit: Backend 源码 12,816→12,795 行，Compiler 8,677→8,656 行；删除 68 行、显式元数据与 ID 同步新增 47 行，净减 21 行，无代码搬移。`emitRuntime.cjs`（1,732 行）与 Compiler 其他大文件仍需后续独立审查；本项不代表整体后端重构完成。
+- Limit: 当时记录的 Backend / Compiler 行数以及 `emitRuntime.cjs` 1,732 行只描述该次改动基线，已被后续清理取代；本项不代表整体后端重构完成。当前文件规模见 COMPILER-SIZE-01。
+
+## COMPILER-SIZE-01 · Compiler 大文件职责审计 · OPEN
+
+- Status: OPEN（文档审计已开始，职责结论未形成）。
+- Current count: 当前 `Backend ENV/src` 为 11,365 行，Compiler 为 7,397 行；`emitRuntime.cjs` 1,395 行、`parse.cjs` 1,104 行、`shared.cjs` 1,118 行。统计口径仅计 `src` 下 `.cjs`、`.js`、`.ts` 源码，不含测试、文档和生成文件。
+- Question: 每个大文件内部有哪些不同变化原因、重复推导、双重表示、死分支或同一事实的多次扫描？哪些代码只是复杂但语义必要？
+- Required audit output: 按函数/职责列出输入、输出、修改的数据、调用者、与相邻函数的重叠及可复现问题；分别标为保留、删除、合并、迁移或待证。文件长度本身不是迁移依据。
+- Gate: 先更新对应正式设计，明确纯语义、解析、CallStructure、序列发射、UI 几何之间的数据契约；再选一个闭合功能组实施。禁止只拆文件、加门面或按行数目标改结构。

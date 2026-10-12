@@ -11,7 +11,7 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 1. 接收 Workspace 提供的唯一 controlled-flow source。
 2. 解析 ProjectDocuments 装配的 source 与显式 `pending-design` 标记；Compiler 不识别 Markdown 语法。
 3. 展开用于结构检查的 Interface/Event 体副本。
-4. 从 FlowIR 构造 CallStructure 和稳定调用身份。
+4. 从 FlowIR 构造 CallStructure 和调用位置身份；这不等于稳定序列行或批注身份。
 5. 校验声明、返回值、分支、入口和变量时间轴。
 6. 返回 FlowIR、流程错误与警告；图表逻辑模型由 `projectFlow()` 按阅读选择生成。
 
@@ -31,7 +31,7 @@ TabGroup 与 handlerGroup 是投影输入，只读消费，不在发射过程中
 compileFlow() → {{CompiledFlow}}
   $ 接收唯一 controlled-flow source 并 parse 语法与声明 : compileFlow.cjs
   $ resolve Domain、Interface、Event、Type 和 Message 引用 : compileFlow.cjs
-  $ 构建 CallStructure 与稳定调用身份 : compileFlow.cjs
+  $ 构建 CallStructure 与调用位置身份 : compileFlow.cjs
   $ 执行严格语义检查并返回 diagnostics : compileFlow.cjs
   $ 生成 FlowIR；逻辑投影由 projectFlow() 消费 : compileFlow.cjs
 ```
