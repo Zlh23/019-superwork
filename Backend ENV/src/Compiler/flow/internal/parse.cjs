@@ -851,17 +851,6 @@ function buildIr(source) {
     declaredInterfaceBodies,
     stageExposed,
   );
-
-
-  function exportsAreBound(a, b) {
-    if (!a || !b || a === b) return false;
-    return binds.some(
-      (item) =>
-        (item.aExport === a && item.bExport === b) ||
-        (item.aExport === b && item.bExport === a)
-    );
-  }
-
   function walkAsyncFrames(nodes) {
     for (const node of nodes || []) {
       if (isAsyncFrame(node.kind) || node.kind === "mount" || node.kind === "unmount") {
