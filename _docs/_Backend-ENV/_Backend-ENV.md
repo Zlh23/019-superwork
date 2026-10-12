@@ -28,12 +28,12 @@
 
 | Domain | 负责什么 |
 | --- | --- |
-| Workspace | 编排项目读取、校验、编译、流程查看与响应组装。 |
-| ProjectDocuments | 读取项目文档并解析文档模型。 |
-| FileRules | 统一定义文档格式、源码归属和渐进设计规则。 |
-| Compiler | 编译调用与事件语义，生成逻辑流程模型。 |
-| DesignReview | 管理批注、目标校验与用户方案选择。 |
-| Gateway | HTTP、MCP 协议适配与项目更新通知。 |
+| Workspace | [项目用例编排](./Workspace/Workspace.md) |
+| ProjectDocuments | [文档读取与模型](./ProjectDocuments/ProjectDocuments.md) |
+| FileRules | [规则唯一来源与机械检查](./FileRules/FileRules.md) |
+| Compiler | [语义编译与流程投影](./Compiler/Compiler.md) |
+| DesignReview | [批注与方案选择](./DesignReview/DesignReview.md) |
+| Gateway | [HTTP / MCP / SSE 接入](./Gateway/Gateway.md) |
 
 ```controlled-flow
 declare environment Backend ENV
@@ -55,7 +55,7 @@ declare environment Backend ENV
 
   domain Compiler
     compileFlow() → {{CompiledFlow}}
-    projectFlow() → {{FlowProjection}}
+    project() → {{FlowViewModel}}
 
   domain DesignReview
     event App.In.AnnotationPoll → readAnnotations()

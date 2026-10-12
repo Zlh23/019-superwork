@@ -27,6 +27,8 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 
 ## 实现契约
 
+协议导航：[JSON-RPC 工具面](./json-rpc-surface.md)、[App Bridge](./app-bridge.md)、[Gateway Types](./types.md)；批注工具与部署迁移见下方 Interface 落地及对应设计页。
+
 ### 目标与不变量
 
 - 本项目 MCP 的唯一 HTTP 入口是 `POST /api/mcp`；`GET /api/mcp` 只返回健康与工具名摘要。

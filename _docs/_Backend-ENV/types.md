@@ -1,5 +1,7 @@
 # Backend · Types
 
+本文件是 Backend Environment 内跨 Domain 共享模型的权威定义。Domain 的 `types.md` 只补充本 Domain 独有的类型；同名条目按运行时合并规则由本文件覆盖，因此不要在 Domain 类型页重复定义这里已有的类型。
+
 ## ProjectCatalog
 
 | 字段 | 类型 | 含义 |

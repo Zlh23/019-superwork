@@ -1,6 +1,6 @@
 # 控制流执行投影
 
-实现 Interface：`projectFlow() → {{FlowProjection}}`
+实现 Interface：`project() → {{FlowViewModel}}`
 
 实现文件：`Backend ENV/src/Compiler/flow/project.ts`、`Backend ENV/src/Compiler/flow/emit.ts`、`Backend ENV/src/Compiler/flow/index.ts`、`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
 
@@ -10,7 +10,7 @@
 ## 伪代码
 
 ```pseudo
-projectFlow() → {{FlowProjection}}
+project() → {{FlowViewModel}}
   $ 校验 Stage、Event、Environment 折叠与 Interface 展开选择 : project.ts
   $ 依据 FlowIR 与 CallStructure 生成 sequenceModel、stayEdges 和 executionTree : project.ts
   $ 输出逻辑流程数据；不读取屏幕尺寸或计算几何 : project.ts

@@ -4,7 +4,7 @@
 
 实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`
 
-Workspace 是跨 Domain 的唯一用例编排者。列表用例委托项目发现；项目读取按固定次序请求文档模型、文件规则和编译结果；响应组装只组合这些结果，不重复实现其业务判断。项目路径只允许 projects 根目录的直接子目录，且必须具有 `_docs/__Project.md`；路径解析不能接受用户提供的绝对路径或目录分隔符。流程查看请求先验证 ViewState，再从编译结果选择合法 StageMap 页面或 Control Flow 投影；客户端不能提交 source、IR 或权威步骤。StageMap 的父页面拓扑来自同一已编译模型，所有几何由 UI 计算。跨域调用只使用 Compiler 的 `compileFlow.cjs` 与 FileRules 的 `validateDocumentRules.cjs` 门面；Workspace 不导入这些 Domain 的内部实现目录。
+Workspace 是跨 Domain 的唯一用例编排者。列表用例委托项目发现；项目读取按固定次序请求文档模型、文件规则和编译结果；响应组装只组合这些结果，不重复实现其业务判断。项目路径只允许 projects 根目录的直接子目录，且必须具有 `_docs/__Project.md`；路径解析不能接受用户提供的绝对路径或目录分隔符。流程查看请求先验证 ViewState，再从编译结果选择合法 StageMap 页面或 Control Flow 投影；客户端不能提交 source、IR 或权威步骤。StageMap 的父页面拓扑来自同一已编译模型，所有几何由 UI 计算。跨域调用只使用 Compiler 的受支持入口：`compileFlow.cjs` 提供编译、校验与阅读模型操作，`flow/project.ts` 提供 `project(ir, viewState)`；FileRules 通过 `validateDocumentRules.cjs` 提供校验。Workspace 不导入 `flow/internal/`。
 
 ## 伪代码
 
@@ -21,8 +21,8 @@ loadProject() → {{ProjectSnapshot}}
 
 projectFlow() → {{FlowProjection}}
   $ 复用本次请求的 ProjectSnapshot 与 FlowIR，校验阅读选择 : projectRequest.ts
-  Compiler.projectFlow() → {{FlowProjection}} : projectRequest.ts
-  $ 将逻辑投影交给 Gateway；浏览器自行计算场景几何 : projectRequest.ts
+  Compiler.project() → {{FlowViewModel}} : projectRequest.ts
+  $ 组合 FlowProjection 响应并交给 Gateway；浏览器自行计算场景几何 : projectRequest.ts
 
 validateProject() → {{ValidationOutcome}}
   ProjectDocuments.readProject() → {{ProjectDocumentModel}} : validateWorkspaceDocs.cjs

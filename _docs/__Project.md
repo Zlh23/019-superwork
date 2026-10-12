@@ -14,13 +14,13 @@ Stage 描述状态及其包含关系，Control Flow 描述一次进入或事件�
 
 Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment：各自维护 package manifest、lockfile 与 `node_modules`。UI 只能通过 HTTP / JSON 与 Backend 通信，不能导入 Backend 源码；Backend 不依赖 Next.js、React 或 UI 的构建包。根目录只保留不含产品依赖的工程编排和文档配置。Agent ENV 是流程文档，不与产品运行时共享依赖。
 
-Environment 与 Domain 的实现边界见 [Architecture](./__Architecture.md)。当前问题和状态只登记在 [Problem Audit](./__Problem-Audit.md)，工作过程与验证记录只登记在 [Progress](./__Progress.md)。文件格式、源码布局、语言与渐进设计的唯一规则来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
+全局 Environment 边界与依赖方向见 [Architecture](./__Architecture.md)；Environment 概览和 Domain 的具体契约从对应入口文档进入。当前问题和状态只登记在 [Problem Audit](./__Problem-Audit.md)，工作过程与验证记录只登记在 [Progress](./__Progress.md)。文件格式、源码布局、语言与渐进设计的唯一规则来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
 ## Stage 结构
 
 Stage 的当前声明以本文件下方的 Controlled Flow 为准。Update 可以包含 Plan / Build 等子状态；不要把不同层级描述成互不相干的状态机，也不要从 Interface 名称推断状态转移。相关语法和规则只维护在 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
-Domain 职责和依赖方向只在 [Architecture](./__Architecture.md) 维护。Domain 名称在同一 Project 的所有 Environment 中全局唯一；新 Domain 必须通过 FileRules 的跨 Environment 名称校验。
+Domain 名称在同一 Project 的所有 Environment 中全局唯一；新 Domain 必须通过 FileRules 的跨 Environment 名称校验。全局依赖方向见 Architecture，各 Domain 的实现边界见对应 Domain 主文档。
 
 ```controlled-flow
 project: My AI Workspace

@@ -13,7 +13,7 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 3. 展开用于结构检查的 Interface/Event 体副本。
 4. 从 FlowIR 构造 CallStructure 和调用位置身份；这不等于稳定序列行或批注身份。
 5. 校验声明、返回值、分支、入口和变量时间轴。
-6. 返回 FlowIR、流程错误与警告；图表逻辑模型由 `projectFlow()` 按阅读选择生成。
+6. 返回 FlowIR、流程错误与警告；图表逻辑模型由 Compiler 的 `project(ir, viewState)` 按阅读选择生成。
 
 解析阶段负责报告 AST 中的 Event、Environment 与异步帧声明警告。`emitFromIr()` 消费已有 FlowIR，只报告逻辑投影诊断，不重复遍历并重报解析警告；组合编译结果时同一诊断只出现一次。
 
@@ -33,8 +33,10 @@ compileFlow() → {{CompiledFlow}}
   $ resolve Domain、Interface、Event、Type 和 Message 引用 : compileFlow.cjs
   $ 构建 CallStructure 与调用位置身份 : compileFlow.cjs
   $ 执行严格语义检查并返回 diagnostics : compileFlow.cjs
-  $ 生成 FlowIR；逻辑投影由 projectFlow() 消费 : compileFlow.cjs
+  $ 返回 FlowIR 与 diagnostics : compileFlow.cjs
 ```
+
+后续逻辑投影由 `flow/project.ts` 的 `project(ir, viewState)` 消费。
 
 ## Control 事件出口
 
@@ -47,7 +49,7 @@ FlowViewModel 必须交付后端生成的 executionTree，与 sequenceModel、st
 
 ## 服务端流程投影
 
-`POST /api/project` 接收 FlowProjectionRequest（项目名、ViewState 的 Stage/Event/折叠选择与 Interface 展开目标）。Gateway 交给 Workspace；Workspace 在本次请求内读取 docs、调用 `compileFlow()`，再调用 `projectFlow()` 生成 FlowViewModel 与 executionTree。UI 根据逻辑数据生成 FlowScene；客户端不能上传 IR、source 或展开步骤替换编译事实。请求失败返回显式诊断，不回退到浏览器编译。
+`POST /api/project` 接收 FlowProjectionRequest（项目名、ViewState 的 Stage/Event/折叠选择与 Interface 展开目标）。Gateway 交给 Workspace；Workspace 在本次请求内读取 docs、调用 `compileFlow()`，再调用 Compiler `project(ir, viewState)` 生成 FlowViewModel 与 executionTree，并组装 FlowProjection 响应。UI 根据逻辑数据生成 FlowScene；客户端不能上传 IR、source 或展开步骤替换编译事实。请求失败返回显式诊断，不回退到浏览器编译。
 
 ## 浏览器边界
 
@@ -55,7 +57,7 @@ FlowViewModel 必须交付后端生成的 executionTree，与 sequenceModel、st
 
 ## 展开说明的权威输入
 
-projectFlow 从本次编译的 WorkspaceDocs 按 Environment/Domain/Interface 取得完整 steps，作为服务端展开输入；忽略客户端提供的 steps。目标不存在则拒绝，不回退为另一组步骤。CallStructure 的 ops 只用于关联调用实例，不能代替完整文档步骤（包括 mount、状态出口与控制结构）。
+Workspace 的 `projectFlow()` 先通过 `loadProject()` 取得 ProjectSnapshot 与文档模型，再按 Environment/Domain/Interface 从模型中解析完整 steps，作为 `project(ir, viewState)` 的服务端展开输入；客户端不能提供 steps。目标不存在则拒绝，不回退为另一组步骤。CallStructure 的 ops 只用于关联调用实例，不能代替完整文档步骤（包括 mount、状态出口与控制结构）。
 
 Stage输出投影明确交付decisionAnchor（决策id、是否立即离开、分支标签）。只匹配当前Stage内显式target与出口Interface一致、且声明条件一致的唯一分支；有歧义时不提供端点，不按数组顺序兜底。普通终止anchor与决策端点互斥。
 

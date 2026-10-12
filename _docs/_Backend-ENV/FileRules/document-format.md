@@ -119,4 +119,4 @@ Domain 主文件使用 `## 维护状态` 声明自己拥有的运行期或协作
 
 ## 类型引用闭环
 
-类型支持 `{{TypeName}}`、`«TypeName»` 与正文中完整的已声明类型名称引用；字段类型中的已声明名称也属于结构依赖。类型目录合并所属 Environment 与 Domain 的 types.md；同名本地条目优先 Environment 定义。检查实际文档文件及类型字段依赖，定义标题和对自身的引用不算使用；没有任何引用的类型报 error，不降级 warning。Pending 引用不作为已闭合使用依据。未定义的显式引用报 error。
+类型支持 `{{TypeName}}`、`«TypeName»` 与正文中完整的已声明类型名称引用；字段类型中的已声明名称也属于结构依赖。类型目录合并所属 Environment 与 Domain 的 types.md；同名条目由 Environment 定义覆盖。因此跨 Domain 共享类型只在 Environment 的 `types.md` 定义，Domain 的 `types.md` 只补充本 Domain 独有类型，避免维护会被覆盖的重复定义。检查实际文档文件及类型字段依赖，定义标题和对自身的引用不算使用；没有任何引用的类型报 error，不降级 warning。Pending 引用不作为已闭合使用依据。未定义的显式引用报 error。

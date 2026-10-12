@@ -36,7 +36,7 @@
 
 | Domain | 负责什么 |
 | --- | --- |
-| Agent | 规划文档变更，依据确认设计构建，并提供验证与交付证据。 |
+| Agent | [规划、构建与交付](./Agent/Agent.md) |
 
 ```controlled-flow
 declare environment Agent ENV

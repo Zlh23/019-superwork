@@ -1,55 +1,6 @@
 # Review · Types
 
-## AnnotationTarget
-
-字段依据：`Backend ENV/src/DesignReview/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| environment? | string | 所属 Environment |
-| domain? | string | 所属 Domain |
-| internalFile? | string | 内部设计身份 |
-| interface? | string | Interface 名称 |
-| stage? | string | 所属 Stage |
-| elementId? | string | 元素身份 |
-| flowElementId? | string | Control Flow 元素身份 |
-| stepId? | string | 内部步骤身份 |
-
-## AgentAnnotation
-
-字段依据：`Backend ENV/src/DesignReview/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 稳定身份 |
-| title | string | 标题 |
-| message | string | 说明正文 |
-| kind | AnnotationKind | 种类判别 |
-| solutions | AnnotationSolution[] | 候选解决方案 |
-| target | AnnotationTarget | 语义目标 |
-| severity | AnnotationSeverity | 严重程度 |
-| placement | AnnotationPlacement | 建议放置方位 |
-
-## AnnotationSet
-
-字段依据：`Backend ENV/src/DesignReview/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 稳定身份 |
-| project | string | 项目名称 |
-| title | string | 标题 |
-| createdAt | number | 创建时间戳 |
-| annotations | AgentAnnotation[] | 有序批注集合 |
-| selections | Record<string, string> | 批注身份到所选方案身份 |
-
-## AnnotationView
-
-依据 DesignReview/annotationRoute.ts 的实际响应。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| set | AnnotationSet \| null | 当前集合；没有集合时为 null |
+`AnnotationTarget`、`AgentAnnotation`、`AnnotationSet` 与 `AnnotationView` 是跨 Domain 共享契约，权威定义见 [Backend Environment Types](../types.md)。本文件只定义 Review 私有类型。
 
 ## AnnotationReceipt
 

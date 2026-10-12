@@ -31,6 +31,7 @@ Backend 监听 9765，UI 监听 9664。打开 <http://127.0.0.1:9664/?project=01
 
 - 产品与 Stage：[`_docs/__Project.md`](./_docs/__Project.md)
 - 实现边界：[`_docs/__Architecture.md`](./_docs/__Architecture.md)
+- Environment 入口：[Backend](_docs/_Backend-ENV/_Backend-ENV.md)、[UI](_docs/_UI-ENV/_UI-ENV.md)、[Agent](_docs/_Agent-ENV/_Agent-ENV.md)
 - 唯一规则入口：[Backend FileRules](_docs/_Backend-ENV/FileRules/FileRules.md)
 - 工作过程与当轮验证记录：[`_docs/__Progress.md`](./_docs/__Progress.md)
 - 未完成问题：[`_docs/__Problem-Audit.md`](./_docs/__Problem-Audit.md)

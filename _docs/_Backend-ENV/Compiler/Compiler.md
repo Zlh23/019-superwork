@@ -27,6 +27,8 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 
 ## 实现契约
 
+职责导航：语法与名称解析见[语法解析](./syntax-resolution.md)，调用身份见[调用结构](./call-structure.md)，规则见[语义校验](./semantic-validation.md)，组合顺序见[编译管线](./compile-pipeline.md)，共享响应字段以[Backend Environment Types](../types.md)为准，Compiler 独有类型索引见[Compiler Types](./types.md)，逻辑输出见[流程投影](./flow-projection.md)。
+
 ### 目标与不变量
 
 - docs 是唯一语义源，FlowIR 是其编译结果，不存在 graph/Mermaid 影子语义。
@@ -46,7 +48,7 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 2. parse 建立语法与声明索引；resolve 闭合引用和跨 ENV Message。
 3. 构建 CallStructure 与 sequenceOps 所需的调用位置身份；它不自动提供稳定的序列行或批注目标身份。
 4. validatePlanIR 和结构 judge 检查返回值、孤立 Interface、分支、入口与变量时间轴。
-5. `compileFlow()` 返回 FlowIR 与流程 diagnostics；`projectFlow()` 按当前阅读选择从同一 IR 生成图表逻辑模型。
+5. `compileFlow()` 返回 FlowIR 与流程 diagnostics；Compiler 的 `project(ir, viewState)` 按当前阅读选择从同一 IR 生成 FlowViewModel。
 
 ### 策略与约束
 
@@ -54,10 +56,6 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 
 ### Interface 落地
 
-Compiler 的 `compileFlow()` 接收 controlled-flow source 并返回 FlowIR 与流程诊断；文件读取、完整项目校验和 ProjectSnapshot 由 Workspace 编排。内部模块可以拆分，但不能形成额外 Domain，也不能循环调用。
+Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/project.ts` 提供 `project(ir, viewState) → FlowViewModel`。Workspace 可调用这两个受支持入口，不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
 
-`compileFlow()` 只接收已装配的 controlled-flow source，并返回 FlowIR 与流程诊断；磁盘读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。
-
-跨 Domain 调用只经过 `compileFlow.cjs` 的 Compiler 门面。Workspace 不得直接导入 `flow/internal/`；同一门面提供已编译流程检查与 Interface 阅读元数据投影，保持实现结构可调整而不扩散到编排层。
-
-`projectFlow()` 只消费 FlowIR 与阅读选择。L3 只裁剪可见范围，不改变文档定义的调用顺序。服务端生成完整 FlowViewModel 与执行树，前端只消费。
+`project()` 只消费 FlowIR 与阅读选择。L3 只裁剪可见范围，不改变文档定义的调用顺序；服务端生成完整 FlowViewModel 与 executionTree，前端只消费。

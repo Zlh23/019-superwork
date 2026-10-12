@@ -26,27 +26,17 @@ _docs/
 
 ### Backend ENV
 
-Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。其 Domain 分工如下：
-
-- Workspace：项目发现、路径边界、跨 Domain 用例编排及响应组装。
-- ProjectDocuments：读取 `_docs/`，装配唯一流程 source 与文档阅读模型。
-- FileRules：持有文档、源码目录与语言规则，并提供机械校验。
-- Compiler：只编译已装配的 source，或将 FlowIR 投影为 StageMap / Control Flow 逻辑数据；不读磁盘、不组装项目响应。
-- Gateway：挂载 HTTP、MCP 与 SSE 接口。
-- DesignReview：保存并校验批注及方案选择。
+Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。Domain 清单和本 Environment 的运行入口见 [Backend ENV 概览](./_Backend-ENV/_Backend-ENV.md)；各 Domain 主文档说明本地职责与实现契约。
 
 Backend 静态依赖无循环：Gateway → Workspace → ProjectDocuments / FileRules / Compiler；Gateway 另行调用 DesignReview。FileRules 只向 ProjectDocuments 读取文档表达辅助函数；Compiler 与 ProjectDocuments 共用 Backend/shared 的纯文本语法工具。没有被调用的 Domain 反向调用 Workspace。Domain 名称在同一 Project 的所有 Environment 中全局唯一。
 
 ### UI ENV
 
-UI 是独立 Next.js 应用，入口位于 `UI ENV/app/`，页面实现位于 `UI ENV/src/`。其 Domain 分工如下：
+UI 是独立 Next.js 应用，入口位于 `UI ENV/app/`，页面实现位于 `UI ENV/src/`。Domain 清单和运行入口见 [UI ENV 概览](./_UI-ENV/_UI-ENV.md)；各 Domain 主文档说明本地职责与实现契约。`src/shared/` 只放跨 UI Domain 复用的实现及 UI 自己维护的 Bridge 数据类型。
 
-- Context：持有项目快照、当前阅读位置和唯一 Focus。
-- Documents：呈现项目文档、类型、源码认领及分布信息。
-- Diagram：呈现服务端提供的 StageMap 与 Control Flow 数据。
-- Review：呈现诊断、Pending、批注和通知。
-- Layout：组合页面、工具栏和可调整面板。
-- `src/shared/`：只放跨 UI Domain 复用的实现及 UI 自己维护的 Bridge 数据类型。
+### Agent ENV
+
+Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan / Build 流程见 [Agent ENV 概览](./_Agent-ENV/_Agent-ENV.md) 与 Agent Domain 内部设计。
 
 ## Environment 通信与依赖
 
