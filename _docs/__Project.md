@@ -18,7 +18,7 @@ Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment
 
 ## to do
 
-运行期事件归 Update；批注流程身份、连续 Interface 证明和跨层依赖隔离尚未完成。当前开放问题与后续修复顺序见 [`__Problem-Audit.md`](./__Problem-Audit.md)。
+运行期事件归 Update；共享调用者导致的连续 Interface 误判已修复，稳定元素身份/服务端目标验证与完整 CallStructure 连续性证明仍开放。当前问题与后续顺序见 [`__Problem-Audit.md`](./__Problem-Audit.md)。
 
 ## 历史
 

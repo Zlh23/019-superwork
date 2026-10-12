@@ -21,6 +21,8 @@
 
 Project、Domain、Type 与源码归属的文档目录校验由 FileRules 执行。Compiler 不再维护第二套从 Controlled Flow 文本重建文档目录的校验器；它只对已解析的 FlowIR 执行流程语义检查和逻辑投影检查。
 
+同 Domain Interface 连续性规则必须保留每个调用点的所属调用者。只有被调用 Interface 的全部调用点都由同一个 Interface 发起时，才可据此证明其被固定且独占；多个 Interface 共享调用同一目标时，不得分别把该目标判为各自独占。入口绑定仍按 Event / Stage 契约单独排除。
+
 ## Workspace 校验用例
 
 Compiler 只接收已经由 ProjectDocuments 装配好的 source，并返回 IR、流程 errors 与 warnings。Workspace 将它与 FileRules 的文档检查组合成完整校验；`/api/project` 与 MCP 入口都走 Workspace 同一项目用例。errors 为空才发布 project-update；浏览器通过 SSE 收到当前项目名后重新装载 ProjectSnapshot。Compiler 不读磁盘、不触发通知、不创建 ProjectSnapshot。MCP 工具参数与传输面见 `Gateway/json-rpc-surface.md`。

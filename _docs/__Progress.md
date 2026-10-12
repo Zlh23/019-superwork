@@ -1,3 +1,9 @@
+# 2026-10-12 · 修复 STRUCT-03 共享调用者误判
+
+复现确认：三个独立 Event 调用者 `first()`、`third()`、`fourth()` 各自固定调用同一 `second()` 时，旧检查因未保存调用者身份而错误要求三组 Interface 合并。先更新 Controlled Flow 连续性规则与 Compiler 语义校验设计，再在 `validatePlan.cjs` 为每个 AST 调用点保留所属 `Domain.Interface`；目标的调用点若由多个不同 Interface 发起，就不满足“独占”。原有单调用者固定独占与真正相邻调用拒绝规则保持。
+
+Backend 全测 167/167，严格类型检查通过；文档校验 0 error / 7 条真实 Stage coverage warning，分类见 Problem Audit；`git diff --check` 通过。STRUCT-03 共享调用者误判已关闭；STRUCT-04 对完整 CallStructure 证明的剩余范围仍开放，STRUCT-02/01/07 仍待处理。本组未改 UI 或 HTTP/MCP/App Bridge 契约。
+
 # 2026-10-12 · 修正 UI hop 测试的源码文本断言
 
 当前自动化测试为 Backend 166 项、UI 135 项，分布于 57 个文件。数量本身与当前项目规模相称；主要维护问题是少数测试断言实现文本而非可观察行为，且文档校验测试文件达到 482 行、27 个用例，职责导航偏粗。本组先修一个确定的低质量断言：原 hop 测试只检查 `calls.ts` 是否包含某个旧函数调用字符串，不能验证实际 SVG。改为调用 `drawMessages()`，检查跨 Environment hop 的输出只有连线、没有边界圆圈。UI 全测 135 项通过，测试数量不变；全套测试整理尚未完成。

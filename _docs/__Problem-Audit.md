@@ -26,12 +26,12 @@
 
 ### STRUCT-03 · 连续 Interface 门禁误判共享被调用接口
 
-- Status: OPEN
+- Status: RESOLVED（2026-10-12，共享调用者误判）。更广的 CallStructure 完整证明仍由 STRUCT-04 跟踪。
 - Owner: Backend Compiler。
 - Expected: 固定且独占调用才要求合并；多个独立调用者共享一个能力不应判为独占。
-- Actual / Evidence: `Backend ENV/src/Compiler/flow/internal/validatePlan.cjs` 的 uses 只保存 prev/next，不保存调用者。只读复现：同 Domain 的 `first()`、`third()` 各有独立 Event，二者各自只调用 `second()`；检测同时返回“first 固定调用且独占 second”“third 固定调用且独占 second”。
-- Repair: 优先纠正独占证明，保留真正不可分接口的拒绝规则；本轮保留原实现。
-- Recheck: 共享 second 的多调用者反例通过；单调用者固定独占仍拒绝；独立 Event/Stage、分支、中间步骤及跨 Domain 的既有反例不误报。
+- Actual / Evidence: 原实现只保存每个被调接口的前后邻接，丢失调用者。三条独立 Event 路径分别由 `first()`、`third()`、`fourth()` 调用 `second()` 时，会错误产生三条“固定且独占”错误。
+- Repair: `validatePlan.cjs` 逐个记录 AST 调用点及所属 `Domain.Interface`；只有目标的全部调用点都由当前 Interface 发起且处于固定位置时，才判为独占。连续相邻调用规则与入口绑定检查保持不变。
+- Recheck: `Backend ENV/test/lib/flow/validatePlan.test.mjs` 的三调用者共享反例通过；单调用者固定独占仍拒绝；既有连续调用、独立 Event 入口反例通过。Backend 167 项测试、严格类型检查通过；文档 0 error / 7 条 Stage coverage warning。
 
 ### STRUCT-04 · 连续调用检查尚无完整 CallStructure 证明
 
@@ -71,7 +71,7 @@
 
 ## 后续修复顺序
 
-STRUCT-03 → STRUCT-02/01/07 → STRUCT-04。STRUCT-06 已关闭。当前 9 条覆盖 warning 有明确分类，包括首屏/按需能力以及 mount/unmount 覆盖检测限制；不通过伪造调用消除。
+STRUCT-03 的共享调用者误判已关闭；后续顺序为 STRUCT-02/01/07 → STRUCT-04。STRUCT-06 已关闭。当前 7 条覆盖 warning 分类为：项目列表读取与 HTTP 入口 2 条、Gateway 批注外部请求入口 3 条、UI 目录事件 1 条、Review 用户操作事件 1 条；均为按需或事件驱动能力，不通过伪造调用消除。
 
 STRUCT-07 为本轮真实验收新增发现，后续与 STRUCT-02/01 一并修复。
 
