@@ -68,8 +68,8 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
   const envNames = new Set(envs.map((item) => item.name));
   const linkNames = new Set(links.map((item) => item.name));
 
-  const allTabGroups = cloneBlocks(ir.tabGroups || []);
-  const handlerGroups = cloneBlocks(ir.handlerGroups || []);
+  const allTabGroups = ir.tabGroups || [];
+  const handlerGroups = ir.handlerGroups || [];
   const portInIndex = buildPortInIndex(blocks, warnings);
 
   return runEmitRuntime({

@@ -24,12 +24,18 @@ test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   assert.deepEqual(ir.envs[2].modules, ["Agent"]);
 });
 
-test("projection consumes parsed tab groups without rebuilding them", () => {
+test("projection reads parsed groups and returns isolated tab metadata", () => {
   const ir = Flow.parseFlow(workspaceSource());
   const parsedBlocks = structuredClone(ir.blocks);
+  const parsedTabGroups = structuredClone(ir.tabGroups);
+  const parsedHandlerGroups = structuredClone(ir.handlerGroups);
   const emitted = Flow.emitGraph(ir, null, null, new Set());
   assert.deepEqual(emitted.tabGroups, ir.tabGroups);
-  assert.deepEqual(ir.blocks, parsedBlocks, "projection leaves normalized FlowIR unchanged");
+  assert.deepEqual(ir.blocks, parsedBlocks, "projection leaves normalized blocks unchanged");
+  assert.deepEqual(ir.tabGroups, parsedTabGroups, "projection leaves parsed tab groups unchanged");
+  assert.deepEqual(ir.handlerGroups, parsedHandlerGroups, "projection leaves parsed handler groups unchanged");
+  emitted.tabGroups[0].tabs[0].label = "projection-only mutation";
+  assert.deepEqual(ir.tabGroups, parsedTabGroups, "projected tab metadata is isolated from FlowIR");
 });
 
 test("生命层 Stage：Start / Update / End 各自只有一个阶段入口", () => {

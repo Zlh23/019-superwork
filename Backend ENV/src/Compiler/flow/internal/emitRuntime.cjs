@@ -1525,19 +1525,6 @@ function runEmitRuntime(ctx) {
     sequenceModel: pruneIdleActors(seqRec.snapshot()),
   });
 
-  // Human ENV 的 Domain（如 Intent）出图落在 actor Human；芯片锚点一并 remap
-  for (const g of allTabGroups) {
-    for (const t of g.tabs || []) {
-      if (t.anchorDomain) t.anchorDomain = actorOf(t.anchorDomain);
-      if (Array.isArray(t.domains)) {
-        t.domains = t.domains.map((d) => actorOf(d));
-      }
-    }
-    if (Array.isArray(g.domains)) {
-      g.domains = g.domains.map((d) => actorOf(d));
-    }
-  }
-
   const sequenceModel = projected.sequenceModel || seqRec.snapshot();
   for (const row of sequenceModel.rows || []) {
     const site = callStructure?.nodes?.[row.executionScope?.callSiteId];
@@ -1558,14 +1545,22 @@ function runEmitRuntime(ctx) {
     hasFlow: true,
     warnings,
     stages: blocks.map((item) => item.label),
-    tabGroups: allTabGroups.map(group => ({
+    tabGroups: allTabGroups.map((group) => ({
       ...group,
       displayFrame: group.displayFrame !== false,
-      tabs: group.tabs.map(tab => {
-        const domain = tab.anchorDomain;
-        const env = domain && (moduleEnv[domain] || (collapsedStubByEnv[domain] ? domain : ""));
+      ...(Array.isArray(group.domains) ? { domains: group.domains.map(actorOf) } : {}),
+      tabs: (group.tabs || []).map((tab) => {
+        const anchorDomain = tab.anchorDomain ? actorOf(tab.anchorDomain) : tab.anchorDomain;
+        const env = anchorDomain && (moduleEnv[anchorDomain] || (collapsedStubByEnv[anchorDomain] ? anchorDomain : ""));
+        const projectedTab = {
+          ...tab,
+          ...(Array.isArray(tab.domains) ? { domains: tab.domains.map(actorOf) } : {}),
+          ...(Array.isArray(tab.envs) ? { envs: tab.envs.slice() } : {}),
+          ...(tab.anchorDomain ? { anchorDomain } : {}),
+        };
         return env && collapsedStubByEnv[env]
-          ? { ...tab, anchorDomain: collapsedStubByEnv[env] } : tab;
+          ? { ...projectedTab, anchorDomain: collapsedStubByEnv[env] }
+          : projectedTab;
       }),
     })),
     tabs: allTabGroups.flatMap((g) => g.tabs.map((t) => t.id)),

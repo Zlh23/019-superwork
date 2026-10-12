@@ -19,6 +19,8 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 
 `parseFlow()` 返回的 FlowIR 已完成 Stage 输出推导、Declared Event 展开、PortIn 注入、TabGroup 与 handlerGroup 生成。`emitFromIr()` 为隔离投影期运行标记而克隆 blocks，并消费解析阶段生成的分组；不得重复运行同一规范化流程。每次投影仍需从克隆后的 blocks 构建独立 PortIn 匹配索引。
 
+TabGroup 与 handlerGroup 是投影输入，只读消费，不在发射过程中改写 FlowIR。运行时索引直接引用解析分组；返回值只在输出边界复制组、页签及需要 actor 映射的 Domain 列表，并在那里应用 Human/折叠锚点映射。不得先深拷贝整组、改写副本，再为输出二次复制。blocks 与分组的隔离策略不同：blocks 会携带本次投影运行标记，仍须克隆；分组不带运行标记，只需构造独立的投影输出。
+
 ## 失败语义
 
 流程语法与语义错误由 Compiler 返回诊断，不读取路径或构造快照。路径非法、Project 缺失和文档装配失败由 Workspace 分别处理为 400、404 或带诊断的失败快照。

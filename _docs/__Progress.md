@@ -1,3 +1,9 @@
+# 2026-10-12 · 页签投影移除重复深拷贝
+
+`emitFromIr()` 原先深拷贝整个 `tabGroups` 与 `handlerGroups`；`runEmitRuntime()` 随后就地重映射 tab/group 的 Domain，组装返回值时又复制 group 和 tab。当前解析分组没有运行期标记，也没有运行时写入点，因此改为只读消费 IR：handlerGroup 与 tabGroup 索引直接引用解析产物，actor 映射和折叠锚点映射在返回投影时一次完成，并复制可变的 Domain/env 列表。blocks 仍保留深拷贝，因为投影会给其节点写入运行期标记。新增回归检查输入 groups 不变，且调用方修改 emitted tab 不会污染 IR；设计文档明确两类输入不同的隔离策略。
+
+以本组修改前 HEAD 为准，Backend `src` 11,675→11,670 行，Compiler 7,707→7,702 行；实现删除 20 行、增加 15 行，净减 5 行，没有搬移代码。测试新增 6 行，正式设计新增 2 行。Backend 163/163 测试、严格类型检查通过；全测含静态模块依赖无环。文档校验 0 error、7 条原有 Stage 覆盖 warning：Workspace/Gateway 项目目录为按需 HTTP 能力，Gateway 三个批注接口为 Agent 按需能力，Context.showCatalog 为首屏展示，Review.runAnnotations 为真实 mount/unmount 但覆盖检测只统计 Call；具体清单见 Problem Audit。无 UI/API 契约变化，未运行 UI 检查。`git diff --check` 通过。整体 Backend 重构仍未完成。
+
 # 2026-10-12 · 解析产物成为投影规范化权威
 
 审计确认 `parseFlow()` 已完成 Stage 输出推导、Declared Event 展开、PortIn 注入、TabGroup 与 handlerGroup 生成；所有生产 `emitFromIr()` / `emitGraph()` 调用接收该解析结果。发射阶段此前又重跑 Event 展开与 PortIn 注入，并通过 `buildTabGroups()` 重算同一组分组。实测工作台 FlowIR 的 blocks 经发射前重复规范化后深比较完全相等，解析与投影 tabGroups 也完全相等。现让发射器克隆规范化 blocks 以隔离投影期标记，直接消费解析分组，只保留每次投影必需的 PortIn 索引；删除 emitWalk 中重复的 Domain/Environment 扫描、TabGroup 构建及 emit 中重复规范化逻辑。新增真实工作台回归验证 tabGroups 一致且 FlowIR 未被改写。
