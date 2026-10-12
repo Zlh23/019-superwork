@@ -485,29 +485,6 @@ function desugarCStatement(line, envs, warnings) {
   };
 }
 
-/**
- * 顺序语句（缩进块）→ AST。嵌套靠更深缩进；await 后同层剩余语句挂到 await.children。
- * entries: [{ depth, line }] 或纯字符串（无嵌套容器时）。
- */
-function stripStructureEntries(entries) {
-  const out = [];
-  let skipBelow = null;
-  for (const e of entries || []) {
-    const t = String(e.line || "").trim();
-    if (skipBelow != null) {
-      if (e.depth > skipBelow) continue;
-      skipBelow = null;
-    }
-    if (/^phase\b/.test(t) || /^pretest\b/.test(t)) {
-      skipBelow = e.depth;
-      continue;
-    }
-    if (/^(ai|human)\b/.test(t)) continue;
-    out.push(e);
-  }
-  return out;
-}
-
 function desugarInterfaceStatements(rawLines, envs, warnings, where) {
   const entries = [];
   for (const raw of rawLines || []) {
@@ -523,7 +500,7 @@ function desugarInterfaceStatements(rawLines, envs, warnings, where) {
     }
   }
   return desugarIndentEntries(
-    stripStructureEntries(entries),
+    entries,
     envs,
     warnings,
     where,
@@ -1137,7 +1114,6 @@ module.exports = {
   ioTagsEqual,
   desugarCStatement,
   desugarInterfaceStatements,
-  stripStructureEntries,
   desugarIndentEntries,
   collectIndentedEntries,
   walkRememberOwners,
