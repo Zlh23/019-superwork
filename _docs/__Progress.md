@@ -1,3 +1,7 @@
+# 2026-10-12 · 修正 UI hop 测试的源码文本断言
+
+当前自动化测试为 Backend 166 项、UI 135 项，分布于 57 个文件。数量本身与当前项目规模相称；主要维护问题是少数测试断言实现文本而非可观察行为，且文档校验测试文件达到 482 行、27 个用例，职责导航偏粗。本组先修一个确定的低质量断言：原 hop 测试只检查 `calls.ts` 是否包含某个旧函数调用字符串，不能验证实际 SVG。改为调用 `drawMessages()`，检查跨 Environment hop 的输出只有连线、没有边界圆圈。UI 全测 135 项通过，测试数量不变；全套测试整理尚未完成。
+
 # 2026-10-12 · 退役 tag.out 事件出口整条实现链
 
 旧 `tag.out` 输出事件标签此前仍留有 Parser 的专用 AST 校验、CallStructure 与运行时发射代码，以及 Backend/UI 两份角色类型、SVG 绘制和 morph 动画支持。删除整条 `event-out` 路径；在通用 `Bridge.out` 识别前，将 `tag.out Name [=> Actor]` 明确降为非执行文字，避免它被误解析为跨 Environment 消息。`event-in` 与 Stage 的 `out` 转移保持原语义。先更新 Controlled Flow 与 Compiler 投影设计，再同步实现和回归用例。
