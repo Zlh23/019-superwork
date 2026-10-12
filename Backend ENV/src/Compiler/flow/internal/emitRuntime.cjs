@@ -735,35 +735,6 @@ function runEmitRuntime(ctx) {
     }
   }
 
-  /** 折叠 env：只投影边界 cross（下行扫 port-in/coroutine 等），内部 call/event/Note 不进模型 */
-  function emitCollapsedBoundary(nodes, stub) {
-    for (const node of nodes || []) {
-      if (node.kind === "alt") {
-        const arms = node.arms || [];
-        const activeKey = pickTabKey(arms);
-        for (const arm of arms) {
-          if (arm.altKey !== activeKey) continue;
-          emitCollapsedBoundary(arm.children, stub);
-        }
-        continue;
-      }
-      if (node.kind === "par") {
-        // 并行各臂都是边界视角：全部扫描（不只当前 tab）
-        for (const arm of node.arms || []) emitCollapsedBoundary(arm.children, stub);
-        continue;
-      }
-      if (node.kind === "cross") {
-        emit(node, stub);
-        continue;
-      }
-      // port-in / coroutine / thread / opt / loop / call…：只下行找 cross
-      if (node.children) emitCollapsedBoundary(node.children, stub);
-      if (node.arms) {
-        for (const arm of node.arms) emitCollapsedBoundary(arm.children, stub);
-      }
-    }
-  }
-
   // AST compatibility paths share the resolved instance identities with sequenceOps.
   const astOpsBySite = new Map();
   for (const site of Object.values(callStructure.nodes)) {
@@ -806,8 +777,7 @@ function runEmitRuntime(ctx) {
   function emitCore(node, caller, deferredWires, waitDomain) {
     if (node.kind === "env") {
       if (!envNames.has(node.envName)) warnings.push("env 找不到 Environment：" + node.envName);
-      // 折叠只做末尾投影。这里若走 emitCollapsedBoundary，会把已由 cross→on 展开过的
-      // 回程 cross 再用 stub 重画一遍（人机 await 语义也乱）。
+      // 折叠只做末尾投影；再次扫描 AST 边界会重复 cross→on 已展开的回程，破坏人机 await。
       if (collapsedEnvs.has(node.envName)) collapsedStubId(node.envName);
       const prev = emitEnv;
       emitEnv = node.envName;

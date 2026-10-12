@@ -1,3 +1,9 @@
+# 2026-10-12 · 删除未调用的折叠边界 AST 扫描
+
+确认 `emitCollapsedBoundary()` 在源码内只有自递归，没有任何调用方；它描述的旧路线会扫描 AST 并再次发射边界 cross。当前 cross/await 已完整发射一次，随后由 SequenceModel 折叠适配替换端点并裁剪内部行。删除整段无消费者递归实现，并将相邻注释改为现行流程；正式投影设计明确禁止恢复第二次 AST 边界扫描。
+
+相对 `9a2cafd`：Backend `src` 11,913→11,883 行，Compiler 7,945→7,915 行，`emitRuntime.cjs` 1,660→1,630 行。代码净删除 30 行，无迁移或新增实现。Backend 测试 161/161、严格类型检查通过，覆盖折叠、await 与依赖图；无 UI/API 契约改动。尚未提交或推送。
+
 # 2026-10-12 · 删除序列播放器的冗余上下文参数
 
 `emitOpsOfCallSite()` 的 `callerDomain` 参数没有读取点；`playSequenceOps()` 接收的 `opts.rootSiteId` 也没有读取点。根 callSite 已由 `emitOpsOfCallSite(siteId, ...)` 设置，嵌套身份由序列项的 `callSiteId` 更新，因此删除两个未使用参数及其传递对象，正式设计明确身份来源。无流程行为或契约变化。
