@@ -50,6 +50,8 @@ L3 仅在提供 ViewState 时选择一个独立事件（没有有效选择默认
 
 sequenceOps 的 cross drive 只保留 await 下 Event 的回程标签，不重复执行 Event 体；接纳体由已展开的 CallStructure 操作发射一次。
 
+`awaitSpans` 仅记录等待方、起止消息 ID 与裁剪空白后的输入 Type；消息 Type 的显示文本由消息本身提供，不在 await span 中再次规范化。
+
 ## 动画路径身份契约
 
 `deriveStayEdges` 必须继承最终投影消息的 Stage / 顶层 Event 身份。以消息作为任一端点的 stay，其 pathId 与该消息 messageMorphKeys 的因果路径一致；Interface 末段继承入站消息路径。不能对含 Event 的消息输出默认 `_` 路径，否则 UI 无法构造完整动画。UI 仅按端点 ID 与此路径连接，不负责修补编译身份。

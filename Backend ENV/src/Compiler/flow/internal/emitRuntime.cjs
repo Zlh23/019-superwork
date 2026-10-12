@@ -402,16 +402,6 @@ function runEmitRuntime(ctx) {
 
   let emitEnv = null;
 
-
-  function bareTypeLabel(value) {
-    return String(value || "")
-      .replace(/^\{\{\s*/, "")
-      .replace(/\s*\}\}$/, "")
-      .replace(/^«\s*/, "")
-      .replace(/\s*»$/, "")
-      .trim();
-  }
-
   function currentAwaitSpan() {
     return awaitSpanStack.length
       ? awaitSpanStack[awaitSpanStack.length - 1]
