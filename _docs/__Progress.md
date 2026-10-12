@@ -1,3 +1,9 @@
+# 2026-10-12 · 解析产物成为投影规范化权威
+
+审计确认 `parseFlow()` 已完成 Stage 输出推导、Declared Event 展开、PortIn 注入、TabGroup 与 handlerGroup 生成；所有生产 `emitFromIr()` / `emitGraph()` 调用接收该解析结果。发射阶段此前又重跑 Event 展开与 PortIn 注入，并通过 `buildTabGroups()` 重算同一组分组。实测工作台 FlowIR 的 blocks 经发射前重复规范化后深比较完全相等，解析与投影 tabGroups 也完全相等。现让发射器克隆规范化 blocks 以隔离投影期标记，直接消费解析分组，只保留每次投影必需的 PortIn 索引；删除 emitWalk 中重复的 Domain/Environment 扫描、TabGroup 构建及 emit 中重复规范化逻辑。新增真实工作台回归验证 tabGroups 一致且 FlowIR 未被改写。
+
+相对 `f7e3987`：Backend `src` 11,837→11,675 行，Compiler 7,869→7,707 行。`emitWalk.cjs` 减少 134 行、`emit.cjs` 减少 42 行；测试新增 8 行，设计新增 2 行。Backend 测试 163/163、严格类型检查通过；静态依赖无环；文档校验 0 error、7 条真实 Stage 覆盖 warning。HTTP/MCP/App Bridge/UI 契约未改。尚未提交或推送。
+
 # 2026-10-12 · 解析与投影警告去重
 
 用缺失 Event Domain 的最小受控流程确认重复扫描：`parseFlow()` 已报告 `event 找不到 Domain：Missing`，`emitFromIr()` 的第二次 AST 遍历又报告一次，`compileFlow()` 组合后返回两条相同警告。解析阶段已在事件展开、PortIn 注入后完成该项静态校验；投影不重复校验。删除 emitWalk 中整段重复 `walkAsyncFrames()`、emit 的导入和调用，在 parse.test 增加回归，验证解析结果与组合编译各只返回一条诊断。正式编译管线文档同步归属。

@@ -2,19 +2,9 @@
 
 /** L3：IR + viewState → sequenceModel / awaitSpans / stayEdges / stubs */
 const { resetActorRemap, mapActor } = require("./emitWires.cjs");
-const S = require("./shared.cjs");
-const {
-  cloneBlocks,
-  expandDeclaredEvents,
-  injectFineEventPortIns,
-  collectStageExposedInterfaces,
-  collectStageHandlerGroups,
-} = S;
+const { cloneBlocks } = require("./shared.cjs");
 const { buildCallStructure } = require("./callStructure.cjs");
-const {
-  buildTabGroups,
-  buildPortInIndex,
-} = require("./emitWalk.cjs");
+const { buildPortInIndex } = require("./emitWalk.cjs");
 const { runEmitRuntime } = require("./emitRuntime.cjs");
 
 function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfaceInput) {
@@ -78,34 +68,12 @@ function emitFromIr(ir, active, activeAlts, collapsedEnvsInput, expandedInterfac
   const envNames = new Set(envs.map((item) => item.name));
   const linkNames = new Set(links.map((item) => item.name));
 
-  const stageExposed = collectStageExposedInterfaces(blocks);
-  for (const item of blocks) {
-    const stageOuts = new Set();
-    for (const o of item.outputs || []) {
-      if (o.domain && o.interface) stageOuts.add(o.domain + "." + o.interface);
-    }
-    expandDeclaredEvents(
-      item.children,
-      declaredEventBind,
-      declaredInterfaceBodies,
-      stageOuts,
-      true,
-    );
-  }
-  injectFineEventPortIns(
-    blocks,
-    moduleEnv,
-    declaredEvents,
-    declaredEventBind,
-    declaredInterfaceBodies,
-    stageExposed,
-  );
-
-  const allTabGroups = buildTabGroups(blocks, exportNames);
+  const allTabGroups = cloneBlocks(ir.tabGroups || []);
+  const handlerGroups = cloneBlocks(ir.handlerGroups || []);
   const portInIndex = buildPortInIndex(blocks, warnings);
 
   return runEmitRuntime({
-    handlerGroups: collectStageHandlerGroups(blocks),
+    handlerGroups,
     warnings,
     envs,
     humans,

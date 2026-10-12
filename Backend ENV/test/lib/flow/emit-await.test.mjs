@@ -24,6 +24,14 @@ test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   assert.deepEqual(ir.envs[2].modules, ["Agent"]);
 });
 
+test("projection consumes parsed tab groups without rebuilding them", () => {
+  const ir = Flow.parseFlow(workspaceSource());
+  const parsedBlocks = structuredClone(ir.blocks);
+  const emitted = Flow.emitGraph(ir, null, null, new Set());
+  assert.deepEqual(emitted.tabGroups, ir.tabGroups);
+  assert.deepEqual(ir.blocks, parsedBlocks, "projection leaves normalized FlowIR unchanged");
+});
+
 test("生命层 Stage：Start / Update / End 各自只有一个阶段入口", () => {
   const ir = Flow.parseFlow(workspaceSource());
   const entries = new Map((ir.blocks || []).filter((block) => ir.stages.includes(block.label)).map((block) => [

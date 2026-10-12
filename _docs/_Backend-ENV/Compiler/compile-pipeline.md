@@ -17,6 +17,8 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 
 解析阶段负责报告 AST 中的 Event、Environment 与异步帧声明警告。`emitFromIr()` 消费已有 FlowIR，只报告逻辑投影诊断，不重复遍历并重报解析警告；组合编译结果时同一诊断只出现一次。
 
+`parseFlow()` 返回的 FlowIR 已完成 Stage 输出推导、Declared Event 展开、PortIn 注入、TabGroup 与 handlerGroup 生成。`emitFromIr()` 为隔离投影期运行标记而克隆 blocks，并消费解析阶段生成的分组；不得重复运行同一规范化流程。每次投影仍需从克隆后的 blocks 构建独立 PortIn 匹配索引。
+
 ## 失败语义
 
 流程语法与语义错误由 Compiler 返回诊断，不读取路径或构造快照。路径非法、Project 缺失和文档装配失败由 Workspace 分别处理为 400、404 或带诊断的失败快照。
