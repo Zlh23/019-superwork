@@ -40,4 +40,5 @@ Evidence:
 - Latest UI verification after fixing repeated-call drawing identity: 132 tests passed; `npm run build` passed and completed TypeScript validation.
 - Latest Backend verification: 165 tests passed; `npm run typecheck` passed.
 - `Alpha 1.0.001` remains unchanged because this fix changes internal drawing identity only; no App Bridge wire contract changed.
-- Git HEAD `164cca13b2b297d9dc993924a53b8028511a0b53`; branch `alpha-1.0.001-app-bridge`; dirty state recorded in the baseline report.
+- Roadmap 起始基线：HEAD `164cca13b2b297d9dc993924a53b8028511a0b53`，branch `alpha-1.0.001-app-bridge`；当时工作区状态见 baseline report。
+- 最新发布：commit `fb61b79c939df566c946ba0630d22e496061b306` 已推送到 `origin/alpha-1.0.001-app-bridge`。GitHub Actions 当前未返回该分支的运行记录。
