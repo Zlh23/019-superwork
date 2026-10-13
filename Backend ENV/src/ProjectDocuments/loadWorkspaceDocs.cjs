@@ -2,7 +2,6 @@
 
 const fs = require("node:fs");
 const { readCompilationFile, withCompilationFiles } = require("../shared/compilationFiles.cjs");
-const { isPendingDocument } = require("./structureMeta.cjs");
 const path = require("node:path");
 
 /**
@@ -236,7 +235,6 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
         path: path.relative(docsDir, path.join(dir, entry.name)).replace(/\\/g, "/"),
         markdown,
         reading: projectDesignReading(markdown),
-        pending: isPendingDocument(markdown),
         implementedInterfaces: implementedInterfaces(markdown),
         implementationFiles: implementationFiles(markdown),
         implementationSkills: implementationSkills(markdown),
@@ -287,7 +285,7 @@ function extractImplementationContract(markdown) {
   return { markdown: markdownOut, sections };
 }
 
-/** Domain 主文件概览：简介 / to do / 历史 / 边界。 */
+/** Domain 主文件概览：简介、边界与测试说明。 */
 function extractDomainOverview(markdown) {
   const prose = stripControlledFlowFence(markdown);
   const lines = String(prose || "").split(/\r?\n/);
@@ -295,8 +293,6 @@ function extractDomainOverview(markdown) {
   let active = false;
   const overviewHeadings = new Set([
     "简介",
-    "to do",
-    "历史",
     "边界",
     "测试",
   ]);
@@ -317,18 +313,9 @@ function extractDomainOverview(markdown) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function attachDomainImplDocs(parts, docsDir, envFile, parentPending = false) {
-  const dir = path.join(docsDir, envDirForFile(envFile));
-  if (fs.existsSync(dir)) for (const ent of fs.readdirSync(dir, {withFileTypes:true})) {
-    if (!ent.isDirectory() || (parts.domains || []).some(d => d.name === ent.name)) continue;
-    const main = path.join(dir, ent.name, `${ent.name}.md`);
-    if (fs.existsSync(main) && (parentPending || isPendingDocument(readCompilationFile(main,"utf8")))) {
-      (parts.domains ||= []).push({name:ent.name, intro:"", interfaces:[], fields:[]});
-    }
-  }
+function attachDomainImplDocs(parts, docsDir, envFile) {
   for (const d of parts.domains || []) {
     d.implMarkdown = loadDomainImplMarkdown(docsDir, envFile, d.name);
-    d.pending = parentPending || isPendingDocument(d.implMarkdown);
     d.implementationFiles = implementationFiles(d.implMarkdown);
     d.implementationSkills = implementationSkills(d.implMarkdown);
     d.overviewMarkdown = extractDomainOverview(d.implMarkdown);
@@ -452,7 +439,6 @@ function pickProjectDoc(docsDir) {
     const flowPhases = phasesToDocPhases(meta.projectPhases || []);
     return {
       path: "_docs/" + name,
-      pending: isPendingDocument(raw),
       testPath: testRaw ? "_docs/test/__Project.md" : "",
       markdown: markdown || "",
       headText: headText || markdown || "",
@@ -516,8 +502,8 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       loadDomainFlowsForEnv,
       mergeEnvWithDomainImpls,
     } = require("./loadProjectSource.cjs");
-    const envFlow = isPendingDocument(raw) ? `declare environment ${name}` : extractFlow(raw) || "";
-    const domainFlows = isPendingDocument(raw) ? [] : loadDomainFlowsForEnv(docsDir, file);
+    const envFlow = extractFlow(raw) || "";
+    const domainFlows = loadDomainFlowsForEnv(docsDir, file);
     const mergedFlow = mergeEnvWithDomainImpls(envFlow, domainFlows);
     const parts = applyStructureMetaToEnv(
       parseEnvMarkdownParts(markdown),
@@ -525,11 +511,10 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       meta,
       "```controlled-flow\n" + mergedFlow + "\n```",
     );
-    attachDomainImplDocs(parts, docsDir, file, isPendingDocument(raw));
+    attachDomainImplDocs(parts, docsDir, file);
     environments.push({
       name,
       file,
-      pending: isPendingDocument(raw),
       testPath: testRaw ? "_docs/test/" + file : "",
       markdown,
       parts,

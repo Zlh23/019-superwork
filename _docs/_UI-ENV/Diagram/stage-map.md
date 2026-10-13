@@ -17,7 +17,7 @@ StageMap 按父级逐页查看：根页显示无父级的 Stage；父 Stage 卡�
 - Project stage 尾代码只写 `in`；确定性 out 由 Domain Interface 内 `out TargetDomain.TargetInterface()` 推导为无条件边，真实选择才由 `case … => Stage` 推导为带条件边。
 - Interface 内部分支、switch 菱形、调用步骤、MCP 工具和时序 Message 不进入 StageMap；它们只进入下方 Control Flow。
 - StageMap 不是公开 Interface 目录。一个 Stage 使用了多少 Domain、Interface 或 Event，不改变它只有一个阶段入口这一事实。
-- layout pending 时使用无业务含义的中性占位，不能伪造 Stage。
+- 布局结果尚未就绪时使用无业务含义的中性占位，不能伪造 Stage。
 - 父子归属来自编译后的 stageParents（见 [`__Project.md`](../../__Project.md)），不得由 UI 从 Stage 名称猜层级。
 
 ## 布局与交互
@@ -40,7 +40,7 @@ StageMap 按 Project 声明的 Stage 及其包含关系展示；不按产品 Sta
 renderStageMap()
   $ 从 FlowIR 读取 Stage、in、out 与 tabGroups : stageMapModel.ts
   $ 请求服务端返回 StageMap 逻辑拓扑；UI 使用 ELK 计算浏览器布局 : stageMapModel.ts
-  $ layout pending 时显示无语义中性骨架 : StageMap.tsx
+  $ 布局结果尚未就绪时显示无语义中性骨架 : StageMap.tsx
   $ 按文档声明的 Stage 包含关系选择当前目录；绘制 Stage、in/out 与已声明转移；Stage 点击进入文档 : StageMap.tsx
 ```
 
@@ -54,14 +54,6 @@ StageMap 消费编译阶段根；scope 与 in 使用相同几何端口，但 sco
 打开子图时父 Stage 保留为包住所有直接子 Stage 的外框。外框显示父 Stage 的名字及编译模型中真实的输入／输出；不将父输入擅自接到某个子 Stage，也不把子 Stage 的输出当作父输出。父端口仍按其原 Stage/tab 定位文档与 Control Flow。
 
 点击父卡片的展开入口时，外框从该卡片的屏幕矩形平滑展开至容纳子图的范围，子图随后淡入。动画只改变几何和透明度，不能生成转移或触发业务。减少动画偏好下直接显示最终图。
-
-### 空闲子状态显示
-
-本项目 Update 子图为 Idle、Plan、Build，Idle 是尚待确定进入、退出和转移契约的 Pending 子状态，不能为其补造等待接口或转移。父框内不再绘制额外的虚拟 entry 圆点及其入口引线；根图仍保留虚拟 entry。Idle 的 Pending 卡片使用编译产物，已确定的 Plan / Build 转移保留原值，前端不把 entry 重命名为业务状态。
-
-## 渐进设计 Pending
-
-Pending Stage 卡片使用 SVG 斜线填充，展示 Pending，省略虚构 IO；对应 Control 阅读界面展示说明，不生成执行线。
 
 ## 上下文端口
 

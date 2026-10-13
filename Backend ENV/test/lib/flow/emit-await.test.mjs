@@ -12,7 +12,7 @@ const workspaceSource = () => loadRealProjectSource(WORKSPACE_DOCS);
 
 test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   const ir = Flow.parseFlow(workspaceSource());
-  assert.deepEqual(ir.stages, ["Idle", "Plan", "Build", "Start", "Update", "End"]);
+  assert.deepEqual(ir.stages, ["Plan", "Build", "Start", "Update", "End"]);
   assert.deepEqual(
     ir.envs.map((environment) => environment.name),
     ["Backend ENV", "UI ENV", "Agent ENV"],

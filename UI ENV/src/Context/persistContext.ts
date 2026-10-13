@@ -25,7 +25,7 @@ export function viewStorageKey(projectName: string): string {
 }
 
 export function usesStageDirectory(ir: FlowIR | null | undefined): boolean {
-  return Object.keys(ir?.stageParents || {}).length > 0 || Boolean(ir?.pendingDesigns?.some(item => item.kind === "stage"));
+  return Object.keys(ir?.stageParents || {}).length > 0;
 }
 
 export function defaultViewForIr(ir: FlowIR | null | undefined): WorkspaceViewState {

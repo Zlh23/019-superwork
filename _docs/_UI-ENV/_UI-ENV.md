@@ -83,7 +83,3 @@ declare environment UI ENV
     revealAnnotation()
     chooseAnnotation() [App.out AnnotationSelection, App.in AnnotationView]
 ```
-
-## 验证记录
-
-当前验证结果只记录在 [Progress](../__Progress.md)，未解决问题只记录在 [Problem Audit](../__Problem-Audit.md)。日期化的浏览器与测试证据保留在 `_AI-verification/`，作为历史记录，不代表当前代码状态。

@@ -87,7 +87,6 @@ export type FlowIR = {
   stages: string[];
   /** Explicit containment only; not a transition or runtime activation. */
   stageParents?: Record<string, string>;
-  pendingDesigns?: Array<{kind: string; name: string; parent: string; markdown: string; file: string}>;
   tabGroups: FlowTabGroup[];
   /** Independent callback reading choices; do not create StageMap inputs. */
   handlerGroups?: FlowTabGroup[];
@@ -251,13 +250,15 @@ export type SequenceModel = {
   environmentOrder?: string[];
   actors: Array<{ name: string; isHuman: boolean; envName: string; collapsed?: boolean; kind?: "human" | "port" | "export" | "module" | "unknown" }>;
   rows: Array<
-    | { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } }
-    | { kind: "stage"; label: string }
-    | { kind: "note"; note: { id?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } }
+    | { kind: "execution-step"; executionScope?: {stage?: string; eventKey?: string}; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } }
+    | { kind: "stage"; executionScope?: {stage?: string; eventKey?: string}; label: string }
+    | { kind: "note"; executionScope?: {stage?: string; eventKey?: string}; note: { id?: string; annotationId?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } }
     | {
         kind: "switch";
+        executionScope?: {stage?: string; eventKey?: string};
         decision: {
           id?: string;
+          annotationId?: string;
           continuationAnchor?: {kind:"message" | "interface";id:string};
           actor: string;
           expression: string;
@@ -266,7 +267,8 @@ export type SequenceModel = {
       }
     | {
         kind: "message";
-        message: { pathId?: string; selfLoop?: boolean; kind?: "call" | "return" | "hop" | "note-line" | "other"; id?: string; role?: SequenceMessageRole; callSiteId?: string | null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean };
+        executionScope?: {stage?: string; eventKey?: string};
+        message: { pathId?: string; selfLoop?: boolean; kind?: "call" | "return" | "hop" | "note-line" | "other"; id?: string; annotationId?: string; role?: SequenceMessageRole; callSiteId?: string | null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean };
       }
   >;
 };

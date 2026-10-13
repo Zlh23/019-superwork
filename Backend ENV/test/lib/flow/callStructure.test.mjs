@@ -88,6 +88,24 @@ test("CallStructure：同一 Interface 的两次调用是两个独立 callSite",
   assert.equal(cs.nodes[calls[1].childCallSiteId].interface, "work");
 });
 
+test("CallStructure：插入不同步骤不会改变已有步骤身份", () => {
+  const makeIr = (body) => ({
+    moduleEnv: { A: "E" },
+    declaredInterfaces: { A: ["root()"] },
+    declaredInterfaceBodies: { A: { root: body } },
+  });
+  const before = Flow.interfaceBodySteps(makeIr([
+    { kind: "step", text: "first" },
+    { kind: "step", text: "second" },
+  ]), "A", "root");
+  const after = Flow.interfaceBodySteps(makeIr([
+    { kind: "step", text: "new independent step" },
+    { kind: "step", text: "first" },
+    { kind: "step", text: "second" },
+  ]), "A", "root");
+  assert.deepEqual(after.slice(1).map((step) => step.stepId), before.map((step) => step.stepId));
+});
+
 test("CallStructure：Event 是通信输入输出，不在接口体内冒充 Call", () => {
   const ir = {
     moduleEnv: { A: "E" },

@@ -2,7 +2,6 @@
 
 const fs = require("node:fs");
 const { readCompilationFile } = require("../shared/compilationFiles.cjs");
-const { isPendingDocument, extractPendingDesigns } = require("./structureMeta.cjs");
 const path = require("node:path");
 const { extractFlow, splitIndent } = require("../shared/controlledFlowText.cjs");
 
@@ -183,14 +182,11 @@ function loadDomainFlowsForEnv(docsDir, envFile) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
     const domainDir = path.join(dir, ent.name);
-    const domainMain = path.join(domainDir, `${ent.name}.md`);
-    if (fs.existsSync(domainMain) && isPendingDocument(readCompilationFile(domainMain, "utf8"))) continue;
     const bodies = [];
     for (const file of fs.readdirSync(domainDir, { withFileTypes: true })) {
       if (!file.isFile() || !/\.md$/i.test(file.name)) continue;
       if ([`${ent.name}.md`, "types.md", "view.md"].includes(file.name)) continue;
       const raw = readCompilationFile(path.join(domainDir, file.name), "utf8");
-      if (isPendingDocument(raw)) continue;
       const pseudo = extractPseudoBody(raw);
       if (pseudo) bodies.push(pseudo);
     }
@@ -246,26 +242,6 @@ function loadProjectSource(docsDir) {
   const raw = readCompilationFile(projectPath, "utf8");
   const envLinks = listProjectEnvironments(raw, docsDir);
   const bridgeLinks = listProjectBridges(raw);
-  const pendingDesigns = [];
-  function collectPending(dir) {
-    for (const ent of fs.readdirSync(dir, {withFileTypes:true})) {
-      const full = path.join(dir, ent.name);
-      if (ent.isDirectory()) collectPending(full);
-      else if (/\.md$/i.test(ent.name)) {
-        const markdown = readCompilationFile(full,"utf8");
-        const file = path.relative(docsDir,full).replace(/\\/g,"/");
-        pendingDesigns.push(...extractPendingDesigns(markdown,file));
-        if (isPendingDocument(markdown)) {
-          pendingDesigns.push({kind:"document", name:file, parent:"", markdown, file});
-          const domain = path.basename(path.dirname(full));
-          for (const match of markdown.matchAll(/^实现\s*(?:Interface|Stage\s+Behavior)\s*[：:]\s*`?([A-Za-z_]\w*)\(/gm)) {
-            pendingDesigns.push({kind:"interface", name:domain + "." + match[1], parent:"", markdown, file});
-          }
-        }
-      }
-    }
-  }
-  collectPending(docsDir);
   const envFlows = [];
   for (const { name: envName, file } of envLinks) {
     const envPath = path.join(docsDir, file);
@@ -273,25 +249,12 @@ function loadProjectSource(docsDir) {
       throw new Error("缺少 Environment 文档：" + file + "（" + envName + "）");
     }
     const envRaw = readCompilationFile(envPath, "utf8");
-    const envFlow = isPendingDocument(envRaw) ? `declare environment ${envName}` : extractFlow(envRaw);
+    const envFlow = extractFlow(envRaw);
     if (!envFlow) {
       throw new Error("Environment 文档无 controlled-flow：" + file);
     }
-    const domainFlows = isPendingDocument(envRaw) ? [] : loadDomainFlowsForEnv(docsDir, file);
-    let skipDepth = null;
-    const establishedFlow = envFlow.split("\n").filter(line => {
-      const row = splitIndent(line);
-      if (!row.line) return true;
-      if (skipDepth !== null && row.depth > skipDepth) return false;
-      skipDepth = null;
-      const domain = row.line.match(/^domain\s+(\w+)$/);
-      if (domain) {
-        const main = path.join(docsDir,envDirForFile(file),domain[1],`${domain[1]}.md`);
-        if (fs.existsSync(main) && isPendingDocument(readCompilationFile(main,"utf8"))) skipDepth = row.depth;
-      }
-      return true;
-    }).join("\n");
-    envFlows.push(mergeEnvWithDomainImpls(establishedFlow.trim(), domainFlows));
+    const domainFlows = loadDomainFlowsForEnv(docsDir, file);
+    envFlows.push(mergeEnvWithDomainImpls(envFlow.trim(), domainFlows));
   }
   const bridgeFlows = [];
   for (const { name: bridgeName, file } of bridgeLinks) {
@@ -308,7 +271,7 @@ function loadProjectSource(docsDir) {
   const projectFlow = extractFlow(raw) || "";
   const rest = stripDeclareEnvironmentBlocks(projectFlow).trim();
   const body = [...bridgeFlows, ...envFlows, rest].filter(Boolean).join("\n\n");
-  return "```controlled-flow\n" + body + "\n" + pendingDesigns.map(item => "pending-design " + encodeURIComponent(JSON.stringify(item))).join("\n") + "\n```\n";
+  return "```controlled-flow\n" + body + "\n```\n";
 }
 
 module.exports = {

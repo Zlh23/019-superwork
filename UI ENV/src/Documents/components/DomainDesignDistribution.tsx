@@ -22,7 +22,7 @@ function openArcPath(cx: number, cy: number, radius: number, center: number, spa
 }
 
 type FileStat = {path: string; lineCount: number};
-type DistributionGroup = {id: string; title: string; stats: FileStat[]; color?:string; status?:"pending"|"pass"|"fail"; envName?:string; domain?:string; internalFile?:string};
+type DistributionGroup = {id: string; title: string; stats: FileStat[]; color?:string; envName?:string; domain?:string; internalFile?:string};
 function uniqueStats(stats: FileStat[]) { return [...new Map(stats.map(entry => [entry.path, entry])).values()]; }
 function domainStats(domain: EnvDomain) { return uniqueStats([...(domain.documents || []).flatMap(doc => doc.resolvedImplementationFileStats || [])]); }
 export function domainDistributionGroups(domain: EnvDomain): DistributionGroup[] {
@@ -33,7 +33,7 @@ export function projectDistributionGroups(environments: Array<{name:string;parts
 export function DesignDistribution({groups,activeId,onChange,label}: {groups:DistributionGroup[];activeId:string;onChange:(id:string)=>void;label:string}) {
   const legendRef=useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState<number[]>([]);
-  const groupKey = groups.map(group => `${group.id}:${group.title}:${group.status || ""}`).join("\u0000");
+  const groupKey = groups.map(group => `${group.id}:${group.title}`).join("\u0000");
   useLayoutEffect(() => {
     const legend = legendRef.current;
     if (!legend) return;

@@ -8,7 +8,7 @@
 
 ## 文档修改
 
-Agent 将用户要求归入拥有该事实的 Project、Environment、Domain、Interface、内部设计、Type 或测试文档。文件修改发生在项目目录中；聊天记录和 Progress 不能代替正式设计。
+Agent 将用户要求归入拥有该事实的 Project、Environment、Domain、Interface、内部设计、Type 或测试文档。文件修改发生在项目目录中；聊天记录或临时记录不能代替正式设计。
 
 每次修改必须完成设计覆盖核对：行为属于哪个 Domain、改变了哪个共同契约或内部机制、是否改变
 Type、由哪个可复现场景验收、真实源码由哪份内部设计认领。若无法回答其中任一项，本次 Plan

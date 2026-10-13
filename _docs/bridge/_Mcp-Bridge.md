@@ -16,7 +16,7 @@ Agent ENV 与 Backend ENV 之间的通信边界。本文件只声明跨 Environm
 | AnnotationSelectionQuery | Agent → Backend | 按 project 查询当前批注与选择 |
 | AnnotationSelectionView | Backend → Agent | 每条批注的全部方案与 selectedSolutionId 或 null |
 
-`annotate_workspace` 的目标不是自由文本。契约要求 Backend 校验完整语义链；无效目标返回 `{ ok:false, reason }`，其中 reason 指明 annotation id 和不存在的身份，不允许静默接收。当前实现仍有已知差距：`flowElementId` 只校验同时提供 Stage，尚未验证元素是否存在；文档快照也没有可供核对的稳定 `stepId`。这些差异分别跟踪在 [STRUCT-01/02/07](../__Problem-Audit.md)，不能把契约要求视为已实现保证。
+`annotate_workspace` 的目标不是自由文本。Backend 校验文档、Stage、Control Flow 行与 Interface 步骤身份；无效目标返回 `{ ok:false, reason }`，其中 reason 指明 annotation id 和不存在的身份，不允许静默接收。`flowElementId` 必须同时提供 Stage；`stepId` 必须同时提供 Environment、Domain 与 Interface。
 
 AnnotationSetRequest 只描述“要说明什么、指向什么”，不描述“画在哪里”。像素位置、DOM selector、可见性、卡片坐标和箭头路径均不得跨 MCP Bridge。
 

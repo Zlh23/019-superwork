@@ -19,7 +19,7 @@
 
 ## 源码对照与图上连接
 
-上面的稳定步骤身份是目标契约。当前 ProjectSnapshot 的 Interface 步骤尚未保留 `stepId`，阅读界面只消费字段，不能补造身份；实现差异与原始响应证据见 `_docs/__Problem-Audit.md` 的 STRUCT-07。
+ProjectSnapshot 为 Interface 步骤提供来自 Backend CallStructure 的 `stepId`；阅读界面只消费字段，不自行补造身份。
 
 每行实现文件名来自文档语义归属。阅读界面使用最左侧独立圆标与源码树编号对应，不重复文件路径，也不绘制源码到伪代码的连线。Interface 在 Control Flow 可见并展开时，`PseudoDiagramConnectors` 从正文组连接到对应激活段锚点；Scene 不含该 Interface 时不绘制连接。
 

@@ -116,7 +116,6 @@ function buildIr(source) {
   let declaredEventBind = {};
   let declaredInterfaceBodies = {};
   let declaredInterfaceIo = {};
-  const pendingDesigns = [];
   let blocks = [];
   let moduleEnv = {};
 
@@ -143,17 +142,6 @@ function buildIr(source) {
     if (skippedEventBodyDepth !== null) {
       if (depth > skippedEventBodyDepth) continue;
       skippedEventBodyDepth = null;
-    }
-
-    if (line.startsWith("pending-design ")) {
-      const item = JSON.parse(decodeURIComponent(line.slice(15)));
-      pendingDesigns.push(item);
-      if (item.kind === "stage") {
-        const pendingBlock = {label:item.name, parent:item.parent || undefined, pending:true, children:[], inputs:[], outputs:[]};
-        const index = item.parent ? blocks.findIndex(block => block.parent === item.parent) : -1;
-        if (index < 0) blocks.push(pendingBlock); else blocks.splice(index,0,pendingBlock);
-      }
-      continue;
     }
 
     // loadProjectSource 会先拼各 Environment，再拼 Project。Project 标记必须
@@ -1056,7 +1044,6 @@ function buildIr(source) {
       declaredInterfaces: Object.fromEntries(Object.entries(declaredInterfaces).map(([domain, signatures]) => [domain, signatures.filter(sig => !(declaredBehaviors[domain] || []).includes(sig.split("(")[0]))])),
       callOwners,
     };
-  ir.pendingDesigns = pendingDesigns;
   ir.stageScopes = blocks.map(block => {
     const root = block.children.find(node => node.kind === "call" && node._stageRole === "in");
     return { stage: block.label, rootKind: root?._scopeRoot ? "scope" : "in", owner: root?.module || "", behavior: root?.interface || "",

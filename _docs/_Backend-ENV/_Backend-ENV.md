@@ -81,7 +81,3 @@ declare environment Backend ENV
 ```
 
 同一 Project 的全部 Environment 共享一个 Domain 名称空间；Backend 与 UI 的 Domain 名称必须全局唯一。跨域职责无法区分时，重命名具体 Domain，不能以 Environment 前缀为由保留重名。
-
-## 验证记录
-
-当前验证结果只记录在 [Progress](../__Progress.md)，未解决问题只记录在 [Problem Audit](../__Problem-Audit.md)。日期化的浏览器与测试证据保留在 `_AI-verification/`，作为历史记录，不代表当前代码状态。

@@ -21,7 +21,7 @@ environment UI ENV
         in: WorkspaceProject + ViewState
         out: 左卡片文档 + 右卡片概览/图槽读同一快照
         note: 内部接纳步骤只写状态；不 Call Diagram.render* / Present.runPresent
-      [ ] 刷新或 SSE 后视图仍在
+      [x] 刷新或 SSE 后视图仍在
         in: 已折叠 ENV / 展开 Interface / 已调分栏比例
         out: 重载后同一 ViewState；左右卡片与右三层比例保留
         note: 项目 loading 中壳不消失

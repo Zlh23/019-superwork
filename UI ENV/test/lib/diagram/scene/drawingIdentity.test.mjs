@@ -10,6 +10,12 @@ test('same interface at different call sites binds distinct backend drawing iden
   assert.equal(b.attrs['data-drawing-id'],'call-site:second');
   assert.equal(a.attrs['data-env'],'Browser');
 });
+test('semantic flow target ids are stamped separately from projection-local drawing ids',()=>{
+  const target=node('msg-4');
+  stampAllElements({querySelectorAll:()=>[target]},[{...part('msg-4'),flowElementId:'flow-stable-id'}]);
+  assert.equal(target.attrs['data-id'],'msg-4');
+  assert.equal(target.attrs['data-flow-element-id'],'flow-stable-id');
+});
 test('missing and duplicate drawing bindings fail instead of pairing by array order',()=>{
   assert.throws(()=>stampAllElements({querySelectorAll:()=>[node('unknown')]},[]),/未声明/);
   assert.throws(()=>stampAllElements({querySelectorAll:()=>[node('first'),node('first')]},[part('first')]),/重复/);

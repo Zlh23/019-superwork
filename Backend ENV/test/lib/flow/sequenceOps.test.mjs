@@ -6,11 +6,31 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const Flow = require("../../../src/Compiler/flow.cjs");
+const { createSequenceRecorder } = require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 const AI_DOCS = path.resolve(HERE, "../../../_docs");
 const aiSource = () => loadProjectSource(AI_DOCS);
+
+test("SequenceModel annotationId survives unrelated insertion while row id remains projection-local", () => {
+  const emit = (withUnrelated) => {
+    const recorder = createSequenceRecorder();
+    if (withUnrelated) {
+      recorder.addMessage("Other", "Domain", "unrelated", false,
+        { stage: "Plan", eventKey: "Plan.Event", callSiteId: "other-call" },
+        { callSiteId: "other-call" });
+    }
+    recorder.addMessage("Agent", "Backend", "loadProject()", false,
+      { stage: "Plan", eventKey: "Plan.Event", callSiteId: "stable-call" },
+      { callSiteId: "stable-call" });
+    return recorder.snapshot().rows.filter((row) => row.kind === "message");
+  };
+  const before = emit(false)[0];
+  const after = emit(true)[1];
+  assert.equal(after.message.annotationId, before.message.annotationId);
+  assert.notEqual(after.message.id, before.message.id);
+});
 
 test("sequenceOps：loadProject 含步骤与唯一 ProjectSnapshot drive", () => {
   const ir = Flow.parseFlow(aiSource());

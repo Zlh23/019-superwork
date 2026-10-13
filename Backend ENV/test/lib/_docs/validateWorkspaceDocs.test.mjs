@@ -64,13 +64,13 @@ test("所有自动化测试都位于 Environment/test，不进入 src", () => {
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   for (const environment of ["Backend ENV", "UI ENV"]) {
     const sourceRoot = path.join(projectDir, environment, "src");
-    const pending = [sourceRoot];
-    while (pending.length) {
-      const directory = pending.pop();
+    const directories = [sourceRoot];
+    while (directories.length) {
+      const directory = directories.pop();
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
         if (entry.isSymbolicLink()) continue;
         const file = path.join(directory, entry.name);
-        if (entry.isDirectory()) pending.push(file);
+        if (entry.isDirectory()) directories.push(file);
         else assert.doesNotMatch(entry.name, /\.(?:test|spec)\./, file);
       }
     }
@@ -119,7 +119,6 @@ test("工作台内部设计遵守统一文件格式", () => {
   for (const environment of workspace.environments) {
     for (const domain of environment.parts.domains || []) {
       for (const document of domain.documents || []) {
-        if (document.pending) continue;
         assert.match(document.markdown, /^#\s+\S.+$/m, document.path);
         assert.ok(document.reading.intro.trim(), document.path);
         if (document.implementedInterfaces.length > 0) {
@@ -409,7 +408,7 @@ test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃�
   assert.equal(reachable.has("UI ENV/src/Layout/components/FlowWorkbench.tsx"), true);
 });
 
-test("Pending 与无内部设计均不能让 Domain 主文件持有源码", () => {
+test("无内部设计时 Domain 主文件仍不能持有源码", () => {
   const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-main-"));
   try {
@@ -417,7 +416,7 @@ test("Pending 与无内部设计均不能让 Domain 主文件持有源码", () =
       fs.mkdirSync(path.dirname(path.join(projectDir, source)), { recursive: true });
       fs.writeFileSync(path.join(projectDir, source), "export {};\n");
       const name = source.startsWith("UI") ? "UI ENV" : "Backend ENV";
-      const domain = { name: name === "UI ENV" ? "Layout" : "Compiler", pending: true, implementationFiles: [source], documents: [] };
+      const domain = { name: name === "UI ENV" ? "Layout" : "Compiler", implementationFiles: [source], documents: [] };
       const ownership = buildSourceOwnershipIndex(projectDir, [{name, parts:{domains:[domain]}}]);
       assert.ok(ownership.errors.some(error => error.includes("Domain 主文件不得认领源码")));
       assert.equal(ownership.coveredCanonicalPaths.size, 0);

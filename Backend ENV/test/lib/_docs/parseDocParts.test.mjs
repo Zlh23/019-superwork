@@ -67,7 +67,7 @@ test("extractDomainOverview：概览只包含正式段落", () => {
     "# Domain A",
     "## 简介",
     "负责 A。",
-    "## to do",
+    "## 待定事项",
     "持有 B。",
     "## 边界",
     "不负责 C。",
@@ -79,7 +79,7 @@ test("extractDomainOverview：概览只包含正式段落", () => {
   ].join("\n\n");
   const overview = extractDomainOverview(markdown);
   assert.match(overview, /负责 A/);
-  assert.match(overview, /持有 B/);
+  assert.doesNotMatch(overview, /持有 B/);
   assert.match(overview, /不负责 C/);
   assert.doesNotMatch(overview, /hidden|内部模型/);
 });

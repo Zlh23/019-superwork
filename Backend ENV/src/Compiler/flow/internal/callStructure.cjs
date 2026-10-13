@@ -1,5 +1,7 @@
 'use strict';
 
+const { createHash } = require("node:crypto");
+
 /**
  * CallStructure：名称解析后的调用结构。
  * - children：仅 Call 产生的子 callSite（树视图 / 嵌套唯一来源）
@@ -78,9 +80,24 @@ function buildCallStructure(ir, root) {
     scopeRoots: Object.create(null),
     errors: [],
   };
-  let seq = 0;
-  function nextId(prefix) {
-    return prefix + "-" + seq++;
+  const occurrences = new Map();
+  function nodeKey(node) {
+    if (!node || typeof node !== "object") return String(node || "");
+    return JSON.stringify([
+      node.kind || "", node.module || "", node.domain || "", node.interface || "",
+      node.portName || node.exportName || "", node.human || "", node.args || "",
+      node.text || "", node.label || "", node.condition || "", node.localId || "",
+    ]);
+  }
+  function stableId(prefix, scope, key) {
+    const occurrenceKey = String(scope) + "\0" + prefix + "\0" + key;
+    const occurrence = occurrences.get(occurrenceKey) || 0;
+    occurrences.set(occurrenceKey, occurrence + 1);
+    const digest = createHash("sha256")
+      .update(occurrenceKey + "\0" + occurrence)
+      .digest("hex")
+      .slice(0, 16);
+    return prefix + "-" + digest;
   }
   const stageExposed = collectStageExposedInterfaces(ir.blocks || []);
 
@@ -92,7 +109,7 @@ function buildCallStructure(ir, root) {
       return null;
     }
     const envName = (ir.moduleEnv && ir.moduleEnv[domain]) || "";
-    const siteId = nextId("call");
+    const siteId = stableId("call", parentId || "root", domain + "." + bare);
     const site = {
       id: siteId,
       kind: isRoot && (ir.declaredBehaviors?.[domain] || []).includes(bare) ? "stageScope" : isRoot || !stageExposed.has(key) ? "callSite" : "stageJump",
@@ -138,7 +155,7 @@ function buildCallStructure(ir, root) {
       const n = node;
 
       if (n.kind === "step") {
-        const id = nextId("step");
+        const id = stableId("step", parentId, nodeKey(n));
         pushOp(parentId, {
           id,
           kind: "step",
@@ -151,7 +168,7 @@ function buildCallStructure(ir, root) {
 
       if (n.kind === "call" || n.kind === "sub") {
         const hit = resolveDirectCall(ir, n.module, n.interface);
-        const opId = nextId("op");
+        const opId = stableId("op", parentId, nodeKey(n));
         let childId = null;
         if (!hit) {
           cs.errors.push(
@@ -189,7 +206,7 @@ function buildCallStructure(ir, root) {
       if (n.kind === "cross") {
         const hit = resolveCrossCall(ir, ownerDomain, n);
         const aw = (n.children || []).find((c) => c.kind === "await");
-        const opId = nextId("op");
+        const opId = stableId("op", parentId, nodeKey(n));
         const port = n.portName || n.exportName;
         const payloadType = typeKey(n.args);
         let childId = null;
@@ -230,7 +247,7 @@ function buildCallStructure(ir, root) {
       }
 
       if (n.kind === "ask-human") {
-        const id = nextId("ask");
+        const id = stableId("ask", parentId, nodeKey(n));
         const aw = (n.children || []).find((c) => c.kind === "await");
         pushOp(parentId, {
           id,
@@ -250,7 +267,7 @@ function buildCallStructure(ir, root) {
       }
 
       if (n.kind === "await") {
-        const id = nextId("await");
+        const id = stableId("await", parentId, nodeKey(n));
         pushOp(parentId, {
           id,
           kind: "await",
@@ -277,7 +294,7 @@ function buildCallStructure(ir, root) {
       }
 
       if (n.kind === "alt" || n.kind === "par" || n.kind === "switch") {
-        const id = nextId("branch");
+        const id = stableId("branch", parentId, nodeKey(n));
         const branch = {
           id,
           kind: "branch",
@@ -289,7 +306,7 @@ function buildCallStructure(ir, root) {
         };
         pushOp(parentId, branch);
         for(const arm of n.arms||[]){
-          const armId=nextId('branchArm');
+          const armId=stableId('branchArm',id,nodeKey({kind:'arm',label:arm.label,localId:arm.localId}));
           const armNode={id:armId,kind:'branchArm',text:String(arm.label||''),parentId:id,children:[],ops:[],ast:{kind:'arm',label:arm.label,localId:arm.localId}};
           cs.nodes[armId]=armNode;branch.children.push(armId);branch.ops.push(armId);
           walkBody(arm.children||[],ownerDomain,armId,stack);

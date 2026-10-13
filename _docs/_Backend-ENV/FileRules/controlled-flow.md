@@ -1,6 +1,6 @@
 # Controlled Flow 语言
 
-受支持的语法与语义约束统一供 Compiler、文档作者和视图消费。下述规则保留当前实现子集；已知执行缺口见[问题审计](../../__Problem-Audit.md)。
+受支持的语法与语义约束统一供 Compiler、文档作者和视图消费。下述规则保留当前实现子集。
 
 ## 语义对象
 
@@ -94,8 +94,3 @@ ViewState 只包含 `openStages`、`activeTabs`、`collapsedEnvs` 和全局唯�
 `stage Name parent ParentName` 明确声明 Sub Stage 的父 Stage；普通 `stage Name` 为顶层 Stage。每个 Stage 最多一个父级，父级必须存在，不允许重复名称、自包含或循环包含。声明顺序不影响关系。FlowIR 的 `stageParents` 保存子到父映射；Stage 的入口、出口、调用和身份保持原值。
 
 本轮只增加 Stage 目录包含关系和逐层查看，不新增执行器、并行区域、状态激活推演或转移的自动传播。父子关系不是一条转移边。StageMap 每页显示一个父级的直接子 Stage 和这一层已有合法边；父 Stage 可以打开子图，子图通过祖先目录返回。普通 Stage 不需要虚构子 Stage。
-
-
-## 未完成设计
-
-未确定的对象与片段使用 [Pending 契约](pending.md)，不伪造执行语义。

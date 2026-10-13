@@ -105,6 +105,7 @@ function buildRawScene(
     const textW = Math.min(220, Math.max(48, display.length * 7 + 16));
     const note: NoteNode = {
       id: row.note.id!,
+      annotationId: row.note.annotationId,
       asyncFrame: row.note.asyncFrame,
       mountBoundary: row.note.mountBoundary,
       eventName: row.note.eventName,
@@ -162,6 +163,7 @@ function buildRawScene(
       const rowH = Math.max(ROW_SEED + 12, ry * 2 + 20 + below);
       decisions.push({
         id: row.decision.id!,
+        annotationId: row.decision.annotationId,
         continuationAnchor: row.decision.continuationAnchor,
         actorId: row.decision.actor,
         expression: expr,
@@ -212,6 +214,7 @@ function buildRawScene(
 
       messages.push({
         id: row.message.id!,
+        annotationId: row.message.annotationId,
         role: row.message.role,
         callSiteId: row.message.callSiteId,
         morphId: meta.messageMorphKeys?.[idx] || row.message.id!,

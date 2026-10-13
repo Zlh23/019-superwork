@@ -16,9 +16,8 @@ Gateway 是 Backend 的 HTTP 入口和路由注册边界。项目路由在 Gatew
 | `GET /api/project/updates` | `projectUpdatesRoute.ts` | SSE `project-update`，`{{ProjectUpdate}}`；UI 收到后重新请求快照 |
 | `GET /api/annotations?project=...` | `DesignReview/annotationRoute.ts` | `{{AnnotationView}}` |
 | `POST /api/annotations` | `DesignReview/annotationRoute.ts` | 请求 `{{AnnotationChoiceRequest}}`，响应 `{{AnnotationView}}`；选择方案或再次提交以取消 |
-| `DELETE /api/annotations?project=...` | `DesignReview/annotationRoute.ts` | `{{AnnotationDeleteRequest}}` → `{{AnnotationDeleteReceipt}}`；目前没有 UI 调用方 |
 
-Gateway `server.ts` 注册所有路由；批注路由函数属于 DesignReview。DELETE 目前只有服务端实现和 UI 代理，尚未形成被 UI 使用的工作流。
+Gateway `server.ts` 注册所有路由；批注读取与方案选择由 DesignReview 提供。清空批注使用 MCP 的 `clear_workspace_annotations`，HTTP App Bridge 不暴露无调用方的删除路由。
 
 ## 伪代码
 

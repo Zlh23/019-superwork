@@ -6,12 +6,14 @@ const { judgeExternals, judgeSelfCalls, judgeAwaitVariableClash } = require("./f
 const { validatePlanIR } = require("./flow/internal/validatePlan.cjs");
 const { emitFromIr } = require("./flow/internal/emit.cjs");
 const { validateStageProjections } = require("./flow/internal/validateStageProjections.cjs");
-const { callTreeSummary } = require("./flow/internal/callStructure.cjs");
+const { callTreeSummary, interfaceOps } = require("./flow/internal/callStructure.cjs");
 const { projectNoteSegments } = require("./flow/internal/projectNoteSegments.cjs");
+const { buildStageTopologyPages } = require("./flow/internal/stageTopology.cjs");
 
 /** Compile controlled-flow text only. File access and document assembly belong to Workspace. */
 function compileFlow(source) {
   const ir = parseFlow(source);
+  ir.stageMapTopologies = buildStageTopologyPages(ir);
   const blocks = cloneBlocks(ir.blocks || []);
   for (const block of blocks) {
     expandDeclaredEvents(
@@ -41,8 +43,21 @@ function validateFlowProjection(ir) {
 function projectInterfaceReadModel(ir, domain, iface, steps) {
   const name = String(iface || "").trim();
   const bare = name.replace(/\(.*$/, "").trim();
+  const implementationSteps = ir?.callStructure
+    ? interfaceOps(ir.callStructure, domain, bare)
+    : [];
+  const matched = new Set();
+  const projectedSteps = (steps || []).map((step) => {
+    const index = implementationSteps.findIndex((candidate, candidateIndex) =>
+      !matched.has(candidateIndex) && candidate.kind === step.kind && candidate.text === step.text,
+    );
+    if (index < 0) return { ...step };
+    matched.add(index);
+    return { ...step, stepId: implementationSteps[index].stepId };
+  });
   return {
-    segmentation: projectNoteSegments(steps || []),
+    steps: projectedSteps,
+    segmentation: projectNoteSegments(projectedSteps),
     callTree: bare && ir?.callStructure
       ? callTreeSummary(ir.callStructure, domain, bare)
       : null,

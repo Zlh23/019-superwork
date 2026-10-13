@@ -8,13 +8,13 @@ FileRules 执行文件规范的机械检查；Workspace 提供完整文档模型
 
 ## 检查输入与归属
 
-[FileRules](../FileRules/FileRules.md)是文件规则唯一来源。[文档格式](../FileRules/document-format.md)定义章节与实现映射，[源码规则](../FileRules/source-layout.md)定义路径与唯一 owner，[语言规则](../FileRules/controlled-flow.md)定义解析语义，[Pending](../FileRules/pending.md)定义完成度豁免。
+[FileRules](../FileRules/FileRules.md)是文件规则唯一来源。[文档格式](../FileRules/document-format.md)定义章节与实现映射，[源码规则](../FileRules/source-layout.md)定义路径与唯一 owner，[语言规则](../FileRules/controlled-flow.md)定义解析语义。
 
-validateDocumentRules 可消费同次编译提供的 workspace/source/ir；独立调用时建立一次源装配和解析，再生成文档模型。各检查共享请求内文件内容，组合语义诊断，不重复构建 CallStructure。sourceOwnership 展开源码认领路径与 glob，按真实路径构建 owner 索引，检测重复、未认领和跨归属路径。Pending 完成度豁免在文档检查层执行，已有源码归属仍进入索引。
+validateDocumentRules 可消费同次编译提供的 workspace/source/ir；独立调用时建立一次源装配和解析，再生成文档模型。各检查共享请求内文件内容，组合语义诊断，不重复构建 CallStructure。sourceOwnership 展开源码认领路径与 glob，按真实路径构建 owner 索引，检测重复、未认领和跨归属路径。
 
 ## 覆盖提示与回归
 
-Stage 覆盖扫描当前以 Call 可达性为依据，不把 mount/unmount 自动计入；当前项目的分类和限制见[问题审计](../../__Problem-Audit.md)。生命周期语义回归使用 `Backend ENV/test/lib/flow/workspaceLifecycle.test.mjs`，检查编译产物，不以关键词匹配代替语义验证。规则存在与检查覆盖是两个事实，检查缺口保持 OPEN。
+Stage 覆盖扫描当前以 Call 可达性为依据，不把 mount/unmount 自动计入。生命周期语义回归使用 `Backend ENV/test/lib/flow/workspaceLifecycle.test.mjs`，检查编译产物，不以关键词匹配代替语义验证。规则存在与检查覆盖是两个事实。
 
 ## UI 可达性
 
@@ -22,7 +22,7 @@ Stage 覆盖扫描当前以 Call 可达性为依据，不把 mount/unmount 自�
 
 ## 源码 owner 门禁
 
-Domain 主文件的实现文件声明无条件报错，Pending 也不豁免。拒绝的主文件不计入覆盖和分布；公共出口移入所属 Domain；Next 工程根 app 清单独立检查，页面实现由 Layout 内部设计认领。全部运行时源码仍要求唯一 owner。
+Domain 主文件的实现文件声明无条件报错。拒绝的主文件不计入覆盖和分布；公共出口移入所属 Domain；Next 工程根 app 清单独立检查，页面实现由 Layout 内部设计认领。全部运行时源码仍要求唯一 owner。
 
 ## Domain 目录约束
 
@@ -34,7 +34,7 @@ src 一级只允许声明的 Domain 或 shared；根部源码拒绝。内部设�
 
 ```pseudo
 validateDocumentRules() → {{FileRuleReport}}
-  $ 校验 Domain 名称、文档格式与 Pending 规则 : validateDocumentRules.cjs
+  $ 校验 Domain 名称与文档格式 : validateDocumentRules.cjs
   $ 建立源码唯一归属索引并检查目录边界 : sourceOwnership.cjs
   $ 返回 ok、errors 与 warnings : validateDocumentRules.cjs
 ```

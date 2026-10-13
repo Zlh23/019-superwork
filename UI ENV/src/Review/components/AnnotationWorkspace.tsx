@@ -10,7 +10,6 @@ type Target = {
   internalFile?: string;
   interface?: string;
   stage?: string;
-  elementId?: string;
   flowElementId?: string;
   stepId?: string;
 };
@@ -59,13 +58,10 @@ function rectInRoot(element: Element, rootRect: DOMRect): Box | null {
 
 function targetCandidates(root: HTMLElement, target: Target): Element[] {
   if (target.flowElementId) {
-    return [...root.querySelectorAll(`.flow-svg-host [data-id="${esc(target.flowElementId)}"]` )];
+    return [...root.querySelectorAll(`.flow-svg-host [data-flow-element-id="${esc(target.flowElementId)}"]` )];
   }
   if (target.stepId) {
     return [...root.querySelectorAll(`[data-step-id="${esc(target.stepId)}"]` )];
-  }
-  if (target.elementId) {
-    return [...root.querySelectorAll(`[data-annotation-id="${esc(target.elementId)}"]` )];
   }
   const selectors: string[] = [];
   if (target.interface) selectors.push(`[data-interface]`);

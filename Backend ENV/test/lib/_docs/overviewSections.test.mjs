@@ -3,18 +3,18 @@ import { describe, it } from "node:test";
 import { parseOverviewSections } from "../../../src/ProjectDocuments/overviewSections.ts";
 
 describe("parseOverviewSections", () => {
-  it("parses 简介 / to do / 历史 / 测试", () => {
+  it("parses 简介 / 测试 and excludes unsupported planning/history sections", () => {
     const out = parseOverviewSections(`# X
 
 ## 简介
 
 hello
 
-## to do
+## 待办
 
 - a
 
-## 历史
+## 旧记录
 
 old
 
@@ -24,15 +24,14 @@ note
 `);
     assert.equal(out.structured, true);
     assert.match(out.intro, /hello/);
-    assert.match(out.todo, /a/);
-    assert.match(out.history, /old/);
+    assert.doesNotMatch(out.intro, /a|old/);
     assert.match(out.tests, /note/);
   });
 
-  it("does not treat 状态 as an alias for to do", () => {
+  it("does not project 状态 into the overview", () => {
     const out = parseOverviewSections(`## 简介\n\ni\n\n## 状态\n\ns\n`);
     assert.equal(out.structured, true);
-    assert.equal(out.todo, "");
+    assert.equal(out.intro, "i");
   });
 
   it("falls back whole body to intro when unstructured", () => {

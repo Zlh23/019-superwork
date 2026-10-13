@@ -14,7 +14,6 @@ Backend 与 UI 的独立进程边界。产品请求使用 HTTP/JSON 与 SSE；�
 | AnnotationPoll | UI → Backend | 按项目读取当前完整批注集合；轮询不改变集合 |
 | AnnotationView | Backend → UI | `{set: AnnotationSet \| null}`；只传批注事实与语义目标，不传可见性、隐藏、坐标或路径 |
 | AnnotationChoiceRequest | UI → Backend | project、setId、annotationId、solutionId；同一 solutionId 再次提交表示取消当前选择 |
-| AnnotationDeleteRequest / AnnotationDeleteReceipt | UI → Backend | DELETE 当前项目批注集合；该端点目前由 Backend 暴露，UI 代理存在但当前 UI 没有调用方 |
 
 AnnotationPoll 是只读投影；AnnotationChoiceRequest 写回 Debug 方案选择。标签导航、拖动偏移与瞬时布局不回写 Backend，产品没有右键隐藏。新评审只能由 MCP Bridge 原子提交新的 AnnotationSetRequest。ProjectUpdate 不是快照推送：SSE 只发送项目名，UI 收到后重新读取项目。
 

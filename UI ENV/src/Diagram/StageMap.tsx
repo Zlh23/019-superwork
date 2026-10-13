@@ -49,7 +49,6 @@ function renderSvg(
   activeStage: string | null,
   activeNorm: string,
   stageParents: Record<string, string>,
-  pendingStages: string[],
 ): string {
   if (!layout.width) return "";
   const framed = Boolean(layout.parentStage && layout.parentLayout);
@@ -60,12 +59,12 @@ function renderSvg(
     `<svg class="stage-map-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">`,
   );
   parts.push(
-    `<defs><pattern id="sm-pending" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(45)"><rect width="12" height="12" fill="#1c1f24"/><path d="M0 0 V12" stroke="#64748b" stroke-opacity=".5" stroke-width="2"/></pattern><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a1a1aa"/></marker></defs>`,
+    `<defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a1a1aa"/></marker></defs>`,
   );
 
   if (framed) {
     const parent = escapeXml(layout.parentStage || "");
-    parts.push(`<g class="stage-map-parent-shell" data-stage="${parent}"><rect class="stage-map-parent-border" x="20" y="16" width="${width - 40}" height="${height - 32}" rx="14" fill="${pendingStages.includes(layout.parentStage || "") ? "url(#sm-pending)" : "#17212b"}" stroke="#3b718f" stroke-width="1.5"/><text x="${width / 2}" y="39" text-anchor="middle" fill="#7dd3fc" font-size="14" font-weight="600">${parent}</text>`);
+    parts.push(`<g class="stage-map-parent-shell" data-stage="${parent}"><rect class="stage-map-parent-border" x="20" y="16" width="${width - 40}" height="${height - 32}" rx="14" fill="#17212b" stroke="#3b718f" stroke-width="1.5"/><text x="${width / 2}" y="39" text-anchor="middle" fill="#7dd3fc" font-size="14" font-weight="600">${parent}</text>`);
     for (const [index, port] of (layout.parentLayout?.ports || []).entries()) {
       const y = 60 + index * 22;
       parts.push(`<g class="stage-map-port" data-stage="${parent}" data-tab="${escapeXml(port.tabId || "")}" data-event="${escapeXml(port.eventLabel)}"><path d="M 2 ${y} H 20" stroke="${SEMANTIC.stageIn}" fill="none" marker-end="url(#sm-arrow)"/><circle cx="20" cy="${y}" r="5" fill="#15171a" stroke="${SEMANTIC.stageIn}"/><text x="31" y="${y + 4}" fill="#bae6fd" font-size="11">in · ${escapeXml(port.eventLabel)}</text></g>`);
@@ -78,7 +77,6 @@ function renderSvg(
   }
 
   for (const box of layout.boxes) {
-    const pending = pendingStages.includes(box.stage);
     const childCount = Object.values(stageParents).filter((parent) => parent === box.stage).length;
     const active = activeStage && box.stage === activeStage;
     const stroke = active ? SEMANTIC.select : "#596273";
@@ -88,18 +86,17 @@ function renderSvg(
       `<g class="stage-map-node" data-stage="${escapeXml(box.stage)}" style="cursor:pointer">`,
     );
     parts.push(
-      `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="10" ry="10" fill="${pending ? "url(#sm-pending)" : fill}" stroke="${stroke}" stroke-width="${strokeW}"/>`,
+      `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="10" ry="10" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"/>`,
     );
     parts.push(
       `<text x="${box.x + box.w / 2}" y="${box.y + 18}" text-anchor="middle" fill="#e8eaed" font-size="13" font-family="ui-sans-serif,system-ui,sans-serif">${escapeXml(box.stage)}</text>`,
     );
 
-    if (pending) parts.push(`<text x="${box.x + box.w / 2}" y="${box.y + 40}" text-anchor="middle" fill="#cbd5e1" font-size="11">Pending</text>`);
     if (childCount) {
       parts.push(`<g data-open-stage="${escapeXml(box.stage)}" role="button" tabindex="0" aria-label="展开 ${escapeXml(box.stage)} 的子 Stage" style="cursor:pointer"><rect x="${box.x + box.w - 36}" y="${box.y + 4}" width="32" height="22" rx="5" fill="#293440"/><text x="${box.x + box.w - 20}" y="${box.y + 19}" text-anchor="middle" fill="#7dd3fc" font-size="11">▸ ${childCount}</text></g>`);
     }
 
-    for (const p of layout.ports.filter((x) => !pending && x.stage === box.stage)) {
+    for (const p of layout.ports.filter((x) => x.stage === box.stage)) {
       const hit =
         activeNorm && p.eventLabel.replace(/\s+/g, "") === activeNorm;
       const sw = hit ? 2 : 1.25;
@@ -116,7 +113,7 @@ function renderSvg(
       parts.push(`</g>`);
     }
 
-    for (const x of layout.exits.filter((e) => !pending && e.stage === box.stage)) {
+    for (const x of layout.exits.filter((e) => e.stage === box.stage)) {
       const lab = x.emitsEvent || "·";
       parts.push(
         `<g class="stage-map-exit" data-stage="${escapeXml(x.stage)}" data-event="${escapeXml(x.emitsEvent)}">`,
@@ -147,7 +144,6 @@ function renderSvg(
   }
 
   for (const e of layout.edges) {
-    if (pendingStages.includes(e.targetStage)) continue;
     if (layout.parentStage && e.fromId === "__stage_map_entry__") continue;
     parts.push(
       `<path class="stage-map-edge" data-target-stage="${escapeXml(e.targetStage)}" data-event="${escapeXml(e.eventLabel)}" data-tab="${escapeXml(e.tabId || "")}" d="${pointsToPath(e.points)}" fill="none" stroke="#a1a1aa" stroke-width="1.5" marker-end="url(#sm-arrow)"/>`,
@@ -244,8 +240,8 @@ export function StageMap({
 
   const svgMarkup = useMemo(() => {
     if (!layout) return "";
-    return renderSvg(layout, activeStage, activeNorm, ir.stageParents || {}, (ir.pendingDesigns || []).filter(item => item.kind === "stage").map(item => item.name));
-  }, [layout, activeStage, activeNorm, ir.stageParents, ir.pendingDesigns]);
+    return renderSvg(layout, activeStage, activeNorm, ir.stageParents || {});
+  }, [layout, activeStage, activeNorm, ir.stageParents]);
 
   useEffect(() => {
     const host = hostRef.current;

@@ -89,10 +89,6 @@ Control 顶部在当前 Stage 含 handlerGroups 时提供“触发事件”选�
 
 消费 FlowIR.stageParents，在 StageMap 顶栏提供根与祖先路径，选择包含子 Stage 的卡片入口进入该父级的子图。目录查看位置与 Control Flow 的 Stage 选择分开；打开父级显示其原有 Control Flow，点击子 Stage 显示子级原有 Control Flow。外部批注打开一个子 Stage 时导航到其父级目录。没有包含关系时直接显示该视图收到的 Stage 集合，不合成流程分层。
 
-## Pending 导航
-
-含 Pending Stage 或包含关系的项目使用 Stage 目录，不以旧协作/生命名称过滤。默认查看第一个根 Stage；恢复时保留任何真实存在的选中 Stage，即使没有 Interface Tab。Pending Control 说明由后端 pendingDesigns 给出；切回正式 Stage 恢复原 Control Flow。
-
 ## 项目请求事件契约
 
 

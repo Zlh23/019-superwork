@@ -47,7 +47,6 @@ export type FocusInput = {
 
 export type AnnotationNavigationTarget = FocusInput & {
   stage?: string;
-  elementId?: string;
   flowElementId?: string;
   stepId?: string;
 };

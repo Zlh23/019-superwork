@@ -114,7 +114,6 @@ export type DomainInterface = {
 };
 
 export type EnvDomain = {
-  pending?: boolean;
   name: string;
   intro: string;
   desc?: string;
@@ -142,7 +141,6 @@ export type EnvDomain = {
   };
   /** Domain 目录内除主文件与 types.md 外、可直接阅读的内部文档。 */
   documents?: Array<{
-    pending?: boolean;
     id: string;
     title: string;
     path: string;
@@ -165,7 +163,6 @@ export type EnvDocParts = {
 };
 
 export type EnvironmentDoc = {
-  pending?: boolean;
   name: string;
   file: string;
   markdown: string;
@@ -323,11 +320,11 @@ export function EnvironmentPanel({
               <TypeHoverScope className="env-body-stack panel-main-scroll">
                 <div className="env-split-stack" ref={stackRef}>
                 <div
-                  className={`env-overview-slot ${env.pending ? "pending-design" : ""}`}
+                  className="env-overview-slot"
                   style={{ flexBasis: `${envSplit * 100}%` }}
                 >
                   <div className="env-overview-scroll">
-                    {env.pending ? <MarkdownView markdown={env.markdown} /> : <EnvironmentIntro key={env.name} markdown={[env.parts.intro, env.parts.composition].filter(Boolean).join("\n\n")} />}
+                    <EnvironmentIntro key={env.name} markdown={[env.parts.intro, env.parts.composition].filter(Boolean).join("\n\n")} />
                   </div>
                 </div>
 
@@ -560,11 +557,11 @@ export function DomainSection({
       ref={stackRef}
     >
       <div
-        className={`domain-overview-slot ${domain.pending ? "pending-design" : ""}`}
+        className="domain-overview-slot"
         style={{ flexBasis: `${domainSplit * 100}%` }}
       >
         <div className="domain-overview-scroll">
-          {domain.pending ? <MarkdownView markdown={domain.implMarkdown || ""} /> : <DomainOverview key={`${envName}:${domain.name}`} stateMarkdown={domain.implMarkdown || ""}
+          <DomainOverview key={`${envName}:${domain.name}`} stateMarkdown={domain.implMarkdown || ""}
             markdown={
               domain.overviewMarkdown ||
               (domain.intro ? `## 简介\n\n${domain.intro}` : "") ||
@@ -595,7 +592,7 @@ export function DomainSection({
                 </>
               ) : null
             }
-          />}
+          />
         </div>
       </div>
 
@@ -623,7 +620,7 @@ export function DomainSection({
             <DesignDistribution label="内部设计" groups={domainDistributionGroups(domain).map((group,index)=>({...group,...designItems[index],title:group.title}))}
               activeId={resolvedDesignTab} onChange={id=>{setExpandedIfaceSig("");onDesignTabChange(id);}} />
             <div
-              className={`doc-tabbed-panel domain-content-body domain-design-document ${activeDocument?.pending ? "pending-design" : ""}`}
+              className="doc-tabbed-panel domain-content-body domain-design-document"
               role="tabpanel"
               ref={designStackRef}
               data-env={envName}

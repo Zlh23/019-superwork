@@ -57,6 +57,7 @@ export function stampAllElements(root: ParentNode, declarations?: import("@/Diag
     node.setAttribute("data-drawing-id", part.identity);
     node.setAttribute("data-animation-role", part.role);
     node.setAttribute("data-env", part.envId);
+    if (part.flowElementId) node.setAttribute("data-flow-element-id", part.flowElementId);
     if (part.role === "reveal") {
       node.removeAttribute("data-element");
       node.removeAttribute("data-morph-base");

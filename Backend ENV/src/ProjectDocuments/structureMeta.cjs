@@ -381,50 +381,7 @@ function stripStructureEntries(entries) {
   return out;
 }
 
-/** Design completeness is separate from execution semantics. */
-function isPendingDocument(markdown) {
-  return /^\s*<!--\s*pending\s*-->/i.test(String(markdown || ""));
-}
-function extractPendingDesigns(markdown, file = "") {
-  const out = [];
-  let fence = null;
-  let body = [];
-  for (const line of String(markdown || "").split(/\r?\n/)) {
-    const mark = line.match(/^(`{3,}|~{3,})(.*)$/);
-    if (!fence) {
-      if (mark) { fence = {char:mark[1][0], length:mark[1].length, header:mark[2].trim()}; body = []; }
-    } else if (mark && mark[1][0] === fence.char && mark[1].length >= fence.length && !mark[2].trim()) {
-      if (/^pending(?:\s|$)/.test(fence.header)) {
-        const header = fence.header.replace(/^pending\s*/, "");
-        const target = header.match(/^(stage|control|environment|domain)\s+(.+?)(?:\s+parent\s+(.+))?$/);
-        out.push({kind:target?.[1] || "fragment", name:target?.[2] || header, parent:target?.[3] || "", markdown:body.join("\n").trim(), file});
-      }
-      fence = null;
-    } else body.push(line);
-  }
-  return out;
-}
-
-function stripPendingFragments(markdown) {
-  const out = [];
-  let fence = null;
-  for (const line of String(markdown || "").split(/\r?\n/)) {
-    const mark = line.match(/^(`{3,}|~{3,})(.*)$/);
-    if (!fence) {
-      if (mark) fence = {char:mark[1][0], length:mark[1].length, pending:/^pending(?:\s|$)/.test(mark[2].trim())};
-      if (!fence?.pending) out.push(line);
-    } else {
-      if (!fence.pending) out.push(line);
-      if (mark && mark[1][0] === fence.char && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
-    }
-  }
-  return out.join("\n");
-}
-
 module.exports = {
-  isPendingDocument,
-  stripPendingFragments,
-  extractPendingDesigns,
   extractFlowTestsBlocks,
   stripFlowTestsFence,
   extractStructureMeta,

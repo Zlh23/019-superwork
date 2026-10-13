@@ -21,4 +21,7 @@ test("standalone Backend HTTP process exposes the App Bridge without Next.js", a
 
   const legacyPresent = await fetch(`http://127.0.0.1:${address.port}/api/present`);
   assert.equal(legacyPresent.status, 404);
+
+  const unusedDeleteRoute = await fetch(`http://127.0.0.1:${address.port}/api/annotations?project=demo`, { method: "DELETE" });
+  assert.equal(unusedDeleteRoute.status, 404);
 });

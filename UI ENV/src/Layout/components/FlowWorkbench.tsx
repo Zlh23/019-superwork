@@ -47,7 +47,7 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
     <div ref={rootRef} className="workbench-root gap-2 p-3 text-zinc-100" data-lifecycle-stage={lifecycleStage}>
       <ReviewWorkspace
         focus={workspace.focus} projectName={workspace.selected} project={payload} rootRef={rootRef}
-        onDocsFocus={workspace.setDocsFocus} onStageSelect={workspace.openStageDocument}
+        onDocsFocus={workspace.setDocsFocus}
         onAnnotationNavigate={workspace.revealAnnotationTarget}
       />
 

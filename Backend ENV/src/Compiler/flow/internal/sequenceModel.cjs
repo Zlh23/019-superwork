@@ -1,5 +1,7 @@
 'use strict';
 
+const { createHash } = require("node:crypto");
+
 /**
  * SequenceModel：L3 结构化序列（Layout 唯一输入）。
  * emit 边推边记；collapse 直接投影；不再依赖 project 再 parse graph。
@@ -16,9 +18,17 @@ function createSequenceRecorder() {
   const actors = [];
   const seen = Object.create(null);
   const rows = [];
+  const idOccurrences = new Map();
   let messageIndex = 0;
   let noteIndex = 0;
   let decisionIndex = 0;
+  function stableRowId(prefix, semanticKey) {
+    const key = prefix + "\0" + semanticKey;
+    const occurrence = idOccurrences.get(key) || 0;
+    idOccurrences.set(key, occurrence + 1);
+    const digest = createHash("sha256").update(key + "\0" + occurrence).digest("hex").slice(0, 16);
+    return prefix + "-" + digest;
+  }
   function addActor(name, isHuman, envName) {
     if (!name || seen[name]) return;
     seen[name] = true;
@@ -33,13 +43,19 @@ function createSequenceRecorder() {
     const sender = String(from || "").trim();
     const receiver = String(to || "").trim();
     if (!sender || !receiver) return;
+    const normalizedLabel = normalizeTypeLabel(String(label || "").trim());
+    const semanticKey = JSON.stringify([
+      executionScope?.stage || "", executionScope?.eventKey || "",
+      metadata.callSiteId || "", sender, receiver, normalizedLabel, !!dashed,
+    ]);
     rows.push({
       kind: "message",
       message: {
         id: `msg-${messageIndex++}`,
+        annotationId: stableRowId("flow", semanticKey),
         from: sender,
         to: receiver,
-        label: normalizeTypeLabel(String(label || "").trim()),
+        label: normalizedLabel,
         dashed: !!dashed,
         pathId: require("./stayTree.cjs").stayPathId(executionScope?.stage, executionScope?.eventKey),
         ...(metadata.callSiteId ? { callSiteId: metadata.callSiteId } : {}),
@@ -58,8 +74,14 @@ function createSequenceRecorder() {
     if (!actorsForNote.length) return;
     const text = normalizeTypeLabel(String(content || "").trim());
     const role = metadata.role || "plain";
+    const semanticKey = JSON.stringify([
+      executionScope?.stage || "", executionScope?.eventKey || "",
+      executionScope?.callSiteId || "", role, actorsForNote, text,
+      metadata.eventName || "", metadata.interfaceTarget || null,
+      metadata.interfaceStepId || "", metadata.mountBoundary || false,
+    ]);
     const note = {
-      ...(role === "stage" ? {} : { id: `note-${noteIndex++}` }),
+      ...(role === "stage" ? {} : { id: `note-${noteIndex++}`, annotationId: stableRowId("flow", semanticKey) }),
       role,
       actors: actorsForNote,
       text,
@@ -121,7 +143,11 @@ function createSequenceRecorder() {
       }))
       .filter((item) => item.label);
     if (!owner || !value || !branches.length) return;
-    rows.push({ executionScope: { ...executionScope }, kind: "switch", decision: { id: `switch-${decisionIndex++}`, actor: owner, expression: value, cases: branches } });
+    const semanticKey = JSON.stringify([
+      executionScope?.stage || "", executionScope?.eventKey || "",
+      executionScope?.callSiteId || "", owner, value, branches,
+    ]);
+    rows.push({ executionScope: { ...executionScope }, kind: "switch", decision: { id: `switch-${decisionIndex++}`, annotationId: stableRowId("flow", semanticKey), actor: owner, expression: value, cases: branches } });
   }
 
   function addExecutionStep(step, executionScope) {

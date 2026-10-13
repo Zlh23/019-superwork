@@ -123,12 +123,6 @@ test("运行期事件阅读选择重载保留，失效身份回退到首个事�
   assert.deepEqual(sanitizeViewState({...saved, activeTabs: ["update-entry", "removed-event"]}, runtime).activeTabs, ["update-entry", "Update|Context.ProjectSelected"]);
 });
 
-test('Pending Stage with an arbitrary name is viewable without invented Interface tabs',()=>{
- const pending={...ir,stages:['Draft'],tabGroups:[{stage:'Draft',tabs:[]}],pendingDesigns:[{kind:'stage',name:'Draft',parent:'',markdown:'Undecided',file:'__Project.md'}]};
- assert.deepEqual(defaultViewForIr(pending).openStages,['Draft']);
- assert.deepEqual(sanitizeViewState({...defaultViewForIr(pending),openStages:['Draft']},pending).openStages,['Draft']);
- assert.deepEqual(defaultViewForIr(pending).activeTabs,[]);
-});
 test('Stage directory defaults to a root and preserves a child selection independently of old layers',()=>{
  const nested={...ir,stages:['Idle','Plan','Build','Start','Update','End'],stageParents:{Idle:'Update',Plan:'Update',Build:'Update'}};
  assert.deepEqual(defaultViewForIr(nested).openStages,['Start']);

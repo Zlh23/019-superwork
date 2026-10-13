@@ -68,7 +68,7 @@ test("折叠 UI：成功分支不得补造 ProjectSnapshot 与 UI Interface", ()
   const docs010 = path.resolve(HERE, "../../../_docs");
   const source = loadProjectSource(docs010);
   const ir = Flow.parseFlow(source);
-  assert.deepEqual(ir.stages, ["Idle", "Plan", "Build", "Start", "Update", "End"]);
+  assert.deepEqual(ir.stages, ["Plan", "Build", "Start", "Update", "End"]);
   const col = Flow.compileFlow(
     source,
     new Set(["Plan"]),

@@ -8,7 +8,7 @@
 
 controlled-flow 围栏负责可执行语义，围栏外 Markdown 负责给人阅读。Domain 主文件提供概览和公开 Interface 声明；同目录的其余 Markdown 每个都是一个内部设计页签，并在阅读界面中包含其所实现的 Interface。Environment 投影不套「设计包含接口」的 UI 嵌套。
 
-概览投影只向阅读表面提供简介及正式定义的 to do、历史与测试段，不维护已废弃别名的兼容读取。
+概览投影只向阅读表面提供简介及可选测试说明；过程历史不属于项目概览。
 
 ## 设计索引
 
@@ -17,10 +17,6 @@ controlled-flow 围栏负责可执行语义，围栏外 Markdown 负责给人阅
 `实现 Interface` 与 `实现文件` 是编译元数据。DocsPanel 不把原始行混入正文：前者投影为可跳转的 Interface 按钮，后者投影为源码归属信息；其余 Markdown 原样交给阅读表面。`认领 Interface` 不再作为 `实现 Interface` 的别名。
 
 源码归属投影同时读取每个已解析实现文件的实际行数，并输出 `{ path, lineCount }`。同一 owner 的源码必须按 `lineCount` 降序排列；行数相同时按路径稳定排序。行数由 Backend 对磁盘上的真实文件计算，UI 不自行读取源码或估算行数。
-
-## Pending 过渡设计
-
-structureMeta.cjs 统一解析 Pending 文件标记和局部围栏；loadWorkspaceDocs 保留 pending 标志与原始说明，使纯 Markdown 的 Pending Environment、Domain、内部设计进入导航。
 
 ## 内部设计读取
 
@@ -34,7 +30,7 @@ Domain 源码仅来自内部设计。历史 view.md 保留为链接页，不充�
 
 ## 内部设计描述投影
 
-loadWorkspaceDocs为每份内部设计提供reading：无标题intro与按Markdown标题层级组织的sections（title、markdown、children）。标题与实现元数据不进入intro。内部设计直接使用无标题正文；`简要描述` 不再被隐藏或视为简介标记。独立「伪代码」章节仍由方法阅读界面解析，从描述投影去除。围栏内的标题行保留为代码；跨段Markdown引用定义在分段后仍有效。描述结构是文档读取投影，不改变FlowIR、Interface体或源码归属。FileRules要求非Pending内部设计存在非空开头简述。
+loadWorkspaceDocs为每份内部设计提供reading：无标题intro与按Markdown标题层级组织的sections（title、markdown、children）。标题与实现元数据不进入intro。内部设计直接使用无标题正文；`简要描述` 不再被隐藏或视为简介标记。独立「伪代码」章节仍由方法阅读界面解析，从描述投影去除。围栏内的标题行保留为代码；跨段Markdown引用定义在分段后仍有效。描述结构是文档读取投影，不改变FlowIR、Interface体或源码归属。FileRules要求每份内部设计存在非空开头简述。
 
 ## Environment 简介段
 
@@ -44,7 +40,7 @@ overviewSections 按基础与依赖、外部沟通、Domain 职责三级标题�
 
 项目快照提供 testTree，按项目、Environment、Domain、Interface 组织全部已有测试声明。测试来自解析的 phases 与正式 Verification 表；无测试的 Domain 和 Interface 也保留节点。目录递归统计 passed/total，不从缺少记录推断通过。叶保存来源、输入、预期、说明与状态；已有文档验证不是实时执行结果。
 
-overviewSections 从 Domain 主文件的 `## 维护状态` 提取维护状态段，避免与旧状态待办别名混淆；围栏内标题不作为分隔。
+overviewSections 从 Domain 主文件的 `## 维护状态` 提取维护状态段；围栏内标题不作为分隔。
 
 ## 单一文档解析实现
 

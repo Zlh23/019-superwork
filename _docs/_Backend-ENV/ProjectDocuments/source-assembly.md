@@ -26,7 +26,3 @@ readProject() → {{ProjectDocumentModel}}
   $ 读取并投影 Project、Environment、Domain、Type、测试与内部设计模型 : readProject.cjs
   $ 将 source 与文档模型组合为 ProjectDocumentModel : readProject.cjs
 ```
-
-## Pending 过渡设计
-
-Pending 文件不注入其 controlled-flow 或 pseudo。ProjectDocuments 是 Markdown Pending 语法的唯一识别者：`loadProjectSource()` 收集局部 Pending 声明，并将其编码成 `pending-design` 编译标记。Compiler 只解析此标记，不读取 Markdown、不识别 Markdown 围栏，也不依赖 ProjectDocuments。Pending Environment 保留声明壳，Pending Domain 保留名称，未确定执行体不被补造。

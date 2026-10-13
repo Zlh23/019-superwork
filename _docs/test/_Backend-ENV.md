@@ -1,5 +1,5 @@
 environment Backend ENV
-  pretest Node 服务监听 9664
+  pretest Node 服务监听 9765
   pretest projects 根目录可读
   pretest 非法项目名被 safeProjectDir 拒绝
 
@@ -17,7 +17,7 @@ environment Backend ENV
 
   domain Gateway
     serveValidate()
-      [ ] validate_project 委托 Compiler 并在通过后刷新 UI
+      [x] validate_project 委托 Compiler 并在通过后刷新 UI
         in: ValidationRequest
         out: ValidationResult
         note: 失败不发布 project-update

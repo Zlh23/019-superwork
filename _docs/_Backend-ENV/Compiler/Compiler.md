@@ -9,14 +9,6 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 
 每次请求独立持有 source、FlowIR、CallStructure、errors 与 warnings；不维护跨请求业务状态。文档模型由 ProjectDocuments / Workspace 持有，不属于 Compiler 请求上下文。
 
-## to do
-
-大文件职责与重复逻辑待逐项审计，当前证据与审计边界见 [COMPILER-SIZE-01](../../__Problem-Audit.md)。
-
-## 历史
-
-（暂无）
-
 ## 边界
 
 负责流程语法解析、名称解析、严格检测、CallStructure 与逻辑流程投影；不负责文件发现、项目快照编排、文档阅读面板或 SVG 几何。
@@ -32,14 +24,14 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 ### 目标与不变量
 
 - docs 是唯一语义源，FlowIR 是其编译结果，不存在 graph/Mermaid 影子语义。
-- Compiler 只消费 ProjectDocuments 装配的 controlled-flow source；Markdown Pending 语法只由 ProjectDocuments 识别，Compiler 仅解析显式 `pending-design` 标记。
+- Compiler 只消费 ProjectDocuments 装配的 controlled-flow source。
 - 编译结果不依赖当前 Stage、折叠状态或其它 UI ViewState。
 - 检测器拒绝歧义；后续 emit、layout 和组件不得替文档补语义。
 - 即使失败，也要保留足够的 source 与 diagnostics 定位文档位置。
 
 ### 内部模型
 
-一次请求持有 `controlled-flow source → parsed declarations → resolved FlowIR → CallStructure`；文档阅读模型与项目快照由 Workspace 持有。需要图表时，Workspace 使用 Compiler 的投影入口生成 StageMap 或 Control Flow 逻辑数据。callSite / step 身份不等于消息、决策等序列行身份；行身份契约及批注稳定性问题见 [Problem Audit](../../__Problem-Audit.md)。
+一次请求持有 `controlled-flow source → parsed declarations → resolved FlowIR → CallStructure`；文档阅读模型与项目快照由 Workspace 持有。需要图表时，Workspace 使用 Compiler 的投影入口生成 StageMap 或 Control Flow 逻辑数据。callSite / step 身份不等于消息、决策等序列行身份。
 每次 Interface 调用拥有独立 callSite 身份；Interface 声明、Event 绑定、Type 和 Bridge 分属不同索引，不靠名称猜归属。
 
 ### 执行管线

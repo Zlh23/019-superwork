@@ -83,10 +83,6 @@ CallStructure 私有根种类为 stageScope，并在 scopeRoots 中索引；执�
 
 解析 `stage Child parent Parent` 为原 Stage label 和独立 parent 属性，向 FlowIR 输出 stageParents；校验父级存在、名称唯一和无包含环。包含目录不参与 CallStructure 或生成新调用。
 
-## 渐进设计 Pending
-
-Pending Stage 只校验稳定名称和包含关系，不要求根 Interface；执行投影不得补造其流程。Pending Control 只保留说明，正式部分保持严格校验。
-
 ## 激活端点契约
 
 本节是激活语义的权威契约。`deriveStayEdges` 实现 L3 语义，`buildLitTimelineSegments`
@@ -154,7 +150,7 @@ InterfaceExpansion 在服务端过滤合法步骤后，使用 projectNoteSegment
 
 ## 图形目标与连接契约
 
-最终 SequenceModel 的 note/message/decision 带单次投影内部的元素 id；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。当前 message / switch ID 由投影顺序生成，可用于同一响应内的箭头、stay 与 executionTree 关联，但不是稳定批注身份。投影与执行树共同使用同一组 ID；跨编辑稳定身份见 STRUCT-01/02/07。
+最终 SequenceModel 的 note/message/decision 带投影行 `id` 与稳定 `annotationId`；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。投影行 `id` 用于同一响应内的箭头、stay 与 executionTree 关联；`annotationId` 用于跨编辑批注身份。投影与执行树共同使用同一组行 ID。
 
 执行树引用同一 SequenceModel 的消息、接口与决策身份，不重新分配图元素身份；旧版未标注的中间模型仅保留显式兼容编号。
 
@@ -236,7 +232,7 @@ Backend 返回调用、消息、参与者、激活语义、展开归属、执行
 
 StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时输出空拓扑；不从标签、顶层 Call、顺序或产品 Stage 名称补造入口与边。
 
-重复消息的 morph 身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。它与 SequenceModel 的 `msg-N` 行 ID 是不同契约。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的 morph 身份键。旧文档调用位置缺少稳定声明的限制仍登记在 Problem Audit。
+重复消息的 morph 身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。它与 SequenceModel 的行 ID 是不同契约。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的 morph 身份键。
 
 ## IO 曲线与孔绑定
 

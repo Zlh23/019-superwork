@@ -9,14 +9,14 @@ _docs/
   → Gateway 接收 App / MCP 协议请求
   → Workspace 发现项目、协调一次请求并组装 ProjectSnapshot / ValidationOutcome
       ├─ ProjectDocuments 读取 source 与文档阅读模型
-      ├─ FileRules 校验文件、源码归属、Domain 全局唯一与 Pending 规则
+      ├─ FileRules 校验文件、源码归属与 Domain 全局唯一
       └─ Compiler 编译 FlowIR / CallStructure，并按阅读选择生成逻辑流程投影
   → Gateway 将 MCP 批注请求交给 DesignReview
   → Gateway 将项目快照与逻辑流程模型经 App Bridge 返回 UI
   → UI Context 管理当前项目、阅读位置与 Focus
       ├─ Documents 呈现文档、类型与源码索引
       ├─ Diagram 绘制 StageMap、Control Flow 与 Overlay
-      ├─ Review 呈现诊断、Pending 与批注
+      ├─ Review 呈现诊断与批注
       └─ Layout 组合工作台与面板
 ```
 
@@ -51,4 +51,3 @@ Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan /
 - Control Flow 消费编译后的调用、消息和执行顺序。
 - Stage 与调用语义由文档和 Backend 编译结果决定；UI 只计算屏幕几何并绘制。
 - 页面 Tab 是查看位置，不代表额外的运行状态；当前 Focus 由 Context 持有。
-- 当前未完成事项只登记在 [Problem Audit](./__Problem-Audit.md)，本轮验证状态只登记在 [Progress](./__Progress.md)。

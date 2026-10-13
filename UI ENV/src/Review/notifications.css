@@ -75,7 +75,6 @@
 .workspace-diagnostics-drag:active { cursor:grabbing; }
 .workspace-notice-target { width:100%; text-align:left; background:none; border:0; color:inherit; cursor:pointer; }
 .workspace-notice-target:hover { color:#fff; }
-.workspace-diagnostics-pending .workspace-diagnostics-body { color:#93c5fd; }
 .workspace-diagnostics-tabs button:nth-child(2) .workspace-diagnostics-count { color:#fca5a5; }
 .workspace-diagnostics-tabs button:nth-child(3) .workspace-diagnostics-count { color:#fcd34d; }
 .workspace-diagnostics-tabs button:nth-child(4) .workspace-diagnostics-count { color:#93c5fd; }

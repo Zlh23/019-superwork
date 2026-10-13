@@ -14,7 +14,7 @@ Stage 描述状态及其包含关系，Control Flow 描述一次进入或事件�
 
 Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment：各自维护 package manifest、lockfile 与 `node_modules`。UI 只能通过 HTTP / JSON 与 Backend 通信，不能导入 Backend 源码；Backend 不依赖 Next.js、React 或 UI 的构建包。根目录只保留不含产品依赖的工程编排和文档配置。Agent ENV 是流程文档，不与产品运行时共享依赖。
 
-全局 Environment 边界与依赖方向见 [Architecture](./__Architecture.md)；Environment 概览和 Domain 的具体契约从对应入口文档进入。当前问题和状态只登记在 [Problem Audit](./__Problem-Audit.md)，工作过程与验证记录只登记在 [Progress](./__Progress.md)。文件格式、源码布局、语言与渐进设计的唯一规则来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
+全局 Environment 边界与依赖方向见 [Architecture](./__Architecture.md)；Environment 概览和 Domain 的具体契约从对应入口文档进入。文件格式、源码布局与语言规则的唯一来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
 ## Stage 结构
 
@@ -45,10 +45,4 @@ stage Update
   scope Context.updateWorkspace()
 stage End
   in Context.endWorkspace()
-```
-
-## 尚待确定的空闲子状态
-
-```pending stage Idle parent Update
-Idle 表示 Update 内没有进行规划或构建。它是业务状态，不需要等待接口。进入、退出以及与 Plan / Build 的转移契约尚待讨论；此处不补造执行流程。
 ```

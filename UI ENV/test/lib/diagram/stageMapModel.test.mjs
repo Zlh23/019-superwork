@@ -70,12 +70,10 @@ test("Stage containment pages keep original sibling transitions and separate the
   const rootMap = await buildStageMapLayout(roots, ir.tabGroups, ir.blocks);
   const childMap = await buildStageMapLayout(children, ir.tabGroups, ir.blocks);
   assert.deepEqual(new Set(rootMap.boxes.map(box => box.stage)), new Set(["Start", "Update", "End"]));
-  assert.deepEqual(new Set(childMap.boxes.map(box => box.stage)), new Set(["Idle", "Plan", "Build"]));
+  assert.deepEqual(new Set(childMap.boxes.map(box => box.stage)), new Set(["Plan", "Build"]));
   assert.ok(rootMap.edges.some(edge => edge.targetStage === "Update"));
   assert.ok(childMap.edges.some(edge => edge.targetStage === "Build"));
-  assert.equal(ir.blocks.find(block => block.label === "Idle").pending, true);
-  assert.equal(ir.blocks.find(block => block.label === "Idle").inputs.length, 0);
-  assert.equal(children[0], "Idle");
+  assert.equal(children[0], "Plan");
 });
 
 test("StageMap目标按后端完整契约，跨Domain同名入口不取首个", () => {

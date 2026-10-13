@@ -34,13 +34,7 @@ function omitNode<T extends Record<string, unknown>>(props: T): Omit<T, "node"> 
 }
 
 const markdownComponents: Components = {
-  pre: ({ children, node, ...rest }) => {
-    const code = node?.children?.find(item => item.type === "element" && item.tagName === "code");
-    const classes = code && code.type === "element" ? code.properties?.className : [];
-    if (Array.isArray(classes) && classes.includes("language-pending")) {
-      const text = code && code.type === "element" ? code.children.map(item => item.type === "text" ? item.value : "").join("") : "";
-      return <section className="pending-design"><div className="pending-design-label">Pending · 待确定设计</div><MarkdownView markdown={text} /></section>;
-    }
+  pre: ({ children, ...rest }) => {
     return <pre className="md-code-block" {...omitNode(rest)}>{children}</pre>;
   },
   h1: ({ children, ...rest }) => (
@@ -113,10 +107,9 @@ export function MarkdownView({ markdown, className = "" }: Props) {
   );
 
   return (
-    <div className={`markdown-content leading-[1.55] text-zinc-300 ${/^\s*<!--\s*pending\s*-->/i.test(value) ? "pending-design" : ""} ${className}`}>
-      {/^\s*<!--\s*pending\s*-->/i.test(value) ? <div className="pending-design-label">Pending · 待确定设计</div> : null}
+    <div className={`markdown-content leading-[1.55] text-zinc-300 ${className}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {value.replace(/^\s*<!--\s*pending\s*-->/i, "")}
+        {value}
       </ReactMarkdown>
     </div>
   );

@@ -9,7 +9,7 @@ Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名�
 ## 管线顺序
 
 1. 接收 Workspace 提供的唯一 controlled-flow source。
-2. 解析 ProjectDocuments 装配的 source 与显式 `pending-design` 标记；Compiler 不识别 Markdown 语法。
+2. 解析 ProjectDocuments 装配的 source；Compiler 不识别 Markdown 语法。
 3. 展开用于结构检查的 Interface/Event 体副本。
 4. 从 FlowIR 构造 CallStructure 和调用位置身份；这不等于稳定序列行或批注身份。
 5. 校验声明、返回值、分支、入口和变量时间轴。

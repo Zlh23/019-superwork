@@ -47,13 +47,3 @@ declare environment Agent ENV
     Plan() → {{Plan}} [Mcp.out ValidationRequest, Mcp.in ValidationResult]
     Build() → {{BuildResult}}
 ```
-
-## Environment Verification
-
-| Test | Action | Expected evidence | Result |
-| --- | --- | --- | --- |
-| AG-PRE-01 | 给出会改变项目的用户意图 | `Plan()` 先修改正式文档并发出 ValidationRequest | - [ ] |
-| AG-PRE-02 | 文档存在机械错误 | Compiler diagnostics 阻止进入交付 | - [x] |
-| AG-POST-01 | Validate 失败 | 返回 revise Plan；下一次调用形成新的 iterationId | - [ ] |
-| AG-POST-02 | Validate 通过 | 返回 ready Plan，UI 收到新的 ProjectSnapshot | - [ ] |
-| AG-POST-03 | 执行 Build | BuildResult 可追溯到 ready Plan、正式文档与验证证据 | - [ ] |

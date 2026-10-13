@@ -15,6 +15,7 @@ export type ActorKind = "module" | "export" | "port" | "env-stub" | "human" | "u
 
 export type EnvNode = {
   id: string;
+  annotationId?: string;
   name: string;
   box: Rect;
   colors?: string[];
@@ -44,6 +45,7 @@ export type MessageNode = {
   role?: import("../../shared/bridge/Compiler/flow/types").SequenceMessageRole;
   callSiteId?: string | null;
   id: string;
+  annotationId?: string;
   /** L3 稳定 morph 身份；缺省时回退 id */
   morphId?: string;
   pathId?: string;
@@ -92,6 +94,7 @@ export type NoteNode = {
   interfaceTarget?: import("../../shared/bridge/Compiler/flow/types").SequenceInterfaceTarget;
   declarationKind?: "stage-behavior";
   id: string;
+  annotationId?: string;
   text: string;
   /** 归属参与者（按水平位置） */
   actorId: string | null;
@@ -112,6 +115,7 @@ export type StageNode = {
 
 export type DecisionNode = {
   id: string;
+  annotationId?: string;
   continuationAnchor?: {kind:"message" | "interface";id:string};
   actorId: string;
   expression: string;

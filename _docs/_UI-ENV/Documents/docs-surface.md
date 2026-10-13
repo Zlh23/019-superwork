@@ -32,7 +32,7 @@ Environment 简介仅提供依赖、通信、分工三个 Tab，在左侧竖向�
 
 简介不重复列出类型文件或 Domain 设计文件的指路文字，相关对象由现有导航访问。
 
-Project / Environment / Domain 概览只呈现简介正文与附属字段说明，不再提供简介、To-Do、历史页签，也不套标签内容框。Pending 承担未完成设计，Review 承担评审反馈。已有历史段继续兼容解析但不混入简介。分布图独立导航子对象，测试契约保留现有阅读界面。
+Project / Environment / Domain 概览只呈现简介正文与附属字段说明，不提供待办或历史页签，也不套标签内容框。Review 承担评审反馈。分布图独立导航子对象，测试契约保留现有阅读界面。
 
 ## 焦点同步
 
@@ -63,10 +63,6 @@ renderDocs()
   $ TypeRichText / PhaseTestsTable；焦点变化只滚动本面板，不改 FlowIR : EnvironmentPanel.tsx
 ```
 
-## Pending 过渡设计
-
-Pending 文档及局部 pending 围栏使用统一斜线背景和 Pending 标签展示 Markdown；Pending Control 直接显示说明，不绘制虚构调用。
-
 ## 唯一导航状态
 
 EnvironmentPanel 直接消费 Context 的文档导航投影，不再维护 active Environment / Domain / Interface / 内部文件的私有副本；仅保留几何、描述页签和方法展开等本地展示状态。点击回调更新 Context，挂载与刷新不回写默认 Focus。
@@ -85,7 +81,7 @@ EnvironmentPanel 的三层 doc-tabbed 容器各自承载统一边框；分布导
 
 ## 内部设计简述与主题卡片
 
-内部设计正文先常显无标题简述，随后按标题显示可展开／收起的主题卡片，标题前不显示展开三角形；使用细线外边框，不增加独立背景，默认收起，点击或键盘打开后显示该主题正文，嵌套标题保留嵌套卡片。主题开合是局部阅读界面状态，不修改Context Focus、不请求流程投影；切换设计后重新收起。Markdown列表、表格、代码、链接、Type引用和Pending背景保留；所有正文列表明确显示无序符号或有序编号，不受全局样式重置影响。源码树及Interface伪代码区域不参与折叠。
+内部设计正文先常显无标题简述，随后按标题显示可展开／收起的主题卡片，标题前不显示展开三角形；使用细线外边框，不增加独立背景，默认收起，点击或键盘打开后显示该主题正文，嵌套标题保留嵌套卡片。主题开合是局部阅读界面状态，不修改Context Focus、不请求流程投影；切换设计后重新收起。Markdown列表、表格、代码、链接和Type引用保留；所有正文列表明确显示无序符号或有序编号，不受全局样式重置影响。源码树及Interface伪代码区域不参与折叠。
 
 Backend交付reading.intro与层级sections，每个section含title、markdown、children；正文去除实现元数据、一级文件标题、旧简述标题及独立伪代码章节。标题只按正式Markdown主题解释，围栏中的标题不成为卡片。UI只消费此描述投影，使用原生details/summary，不在浏览器按正则重复分段。Markdown引用定义随各段提供，跨段引用不能失效。
 

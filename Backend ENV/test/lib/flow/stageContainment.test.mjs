@@ -23,11 +23,11 @@ test("Stage containment rejects a missing parent, duplicate names and cycles", (
 test("Adding containment preserves original Stage inputs, expanded calls and tab identities", () => {
   const load = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
   const current = load("./_docs");
-  const flat = current.replace(/stage (Idle|Plan|Build) parent Update/g, "stage $1").replace(/"parent":"Update"/g, '"parent":""');
+  const flat = current.replace(/stage (Plan|Build) parent Update/g, "stage $1").replace(/"parent":"Update"/g, '"parent":""');
   const before = Flow.parseFlow(flat);
   const after = Flow.parseFlow(current);
   assert.deepEqual(after.tabGroups, before.tabGroups);
   const shape = blocks => blocks.map(({parent, ...block}) => block).sort((a,b) => a.label.localeCompare(b.label));
   assert.deepEqual(shape(after.blocks), shape(before.blocks));
-  assert.deepEqual(after.stageParents, { Idle: "Update", Plan: "Update", Build: "Update" });
+  assert.deepEqual(after.stageParents, { Plan: "Update", Build: "Update" });
 });

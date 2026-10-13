@@ -1,43 +1,35 @@
 /**
- * 概览 UI 只显示正式简介与明确分段；未完成设计与评审由 Pending / Review 承担。
+ * Overview projection exposes the project introduction and optional test note.
  */
 
-export type OverviewSectionId = "intro" | "todo" | "history" | "tests";
+export type OverviewSectionId = "intro" | "tests";
 
 export type OverviewSections = {
   intro: string;
-  todo: string;
-  history: string;
   /** 可选：文档里 ## 测试 的补充说明；主测试表由 UI 注入 */
   tests: string;
 };
 
 const INTRO_ALIASES = new Set(["简介"]);
-const TODO_ALIASES = new Set(["to do"]);
-const HISTORY_ALIASES = new Set(["历史"]);
 const TESTS_ALIASES = new Set(["测试"]);
 
 function normalizeHeading(raw: string): OverviewSectionId | null {
   const h = String(raw || "").trim();
   if (INTRO_ALIASES.has(h)) return "intro";
-  if (TODO_ALIASES.has(h)) return "todo";
-  if (HISTORY_ALIASES.has(h)) return "history";
   if (TESTS_ALIASES.has(h)) return "tests";
   return null;
 }
 
 export type ParsedOverview = OverviewSections & {
-  /** 文档是否已用 ## 简介 / to do / 历史（/ 测试）结构化 */
+  /** 文档是否包含受支持的 ## 简介 或 ## 测试 标题 */
   structured: boolean;
 };
 
-/** 从 markdown 抽出固定段；无概览标题时整篇落入简介（structured=false）。 */
+/** 从 Markdown 抽取简介和测试说明；其他章节不进入概览。 */
 export function parseOverviewSections(markdown: string): ParsedOverview {
   const text = String(markdown || "").trim();
   const empty: ParsedOverview = {
     intro: "",
-    todo: "",
-    history: "",
     tests: "",
     structured: false,
   };
@@ -46,8 +38,6 @@ export function parseOverviewSections(markdown: string): ParsedOverview {
   const lines = text.split(/\r?\n/);
   const buckets: OverviewSections = {
     intro: "",
-    todo: "",
-    history: "",
     tests: "",
   };
   let active: OverviewSectionId | null = null;
@@ -81,12 +71,10 @@ export function parseOverviewSections(markdown: string): ParsedOverview {
   return { ...buckets, structured };
 }
 
-/** 拼回供旧路径使用的 overviewMarkdown（含标题）。 */
+/** 拼回概览 Markdown。 */
 export function formatOverviewMarkdown(sections: OverviewSections): string {
   const blocks: string[] = [];
   if (sections.intro) blocks.push(`## 简介\n\n${sections.intro}`);
-  if (sections.todo) blocks.push(`## to do\n\n${sections.todo}`);
-  if (sections.history) blocks.push(`## 历史\n\n${sections.history}`);
   if (sections.tests) blocks.push(`## 测试\n\n${sections.tests}`);
   return blocks.join("\n\n").trim();
 }

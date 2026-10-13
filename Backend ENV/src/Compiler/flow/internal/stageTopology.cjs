@@ -22,7 +22,7 @@ function collectStageIO(blocks) {
     const outs = new Map();
     for (const block of blocks || []) {
         const stage = String(block.label || "").trim();
-        if (!stage || block.pending)
+        if (!stage)
             continue;
         const inList = inputContracts(block).map(input => input.label);
         // 无 in 时仍留空 input 孔（Start 可接入）
@@ -48,11 +48,6 @@ function buildTopology(stages, tabGroups, blocks) {
     const stageIns = new Map();
     const stageOuts = new Map();
     for (const stage of stages) {
-        if ((blocks || []).some(block => block.label === stage && block.pending)) {
-            stageIns.set(stage, []);
-            stageOuts.set(stage, []);
-            continue;
-        }
         const inList = (ins.get(stage) || []).slice();
         const outList = (outs.get(stage) || []).slice();
         stageIns.set(stage, inList);
@@ -61,7 +56,7 @@ function buildTopology(stages, tabGroups, blocks) {
     const links = [];
     const seen = new Set();
     const addLink = (fromStage, toStage, eventLabel, condition = "", switchExpression = "") => {
-        if (!eventLabel || !toStage || (blocks || []).some(block => block.pending && (block.label === toStage || block.label === fromStage)))
+        if (!eventLabel || !toStage)
             return;
         const key = JSON.stringify([fromStage,toStage,contractIdentity(contractAt(blocks,toStage,eventLabel),eventLabel),condition]);
         if (seen.has(key))

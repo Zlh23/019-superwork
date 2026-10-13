@@ -59,7 +59,6 @@
 | warnings | string[] | 非阻断诊断 |
 | stages | string[] | 状态名称集合 |
 | stageParents? | Record<string, string> | Explicit containment only; not a transition or runtime activation. |
-| pendingDesigns? | Array<{kind: string; name: string; parent: string; markdown: string; file: string}> | pendingDesigns |
 | tabGroups | FlowTabGroup[] | tabGroups |
 | handlerGroups? | FlowTabGroup[] | Independent callback reading choices; do not create StageMap inputs. |
 | tabs? | string[] | tabs |
@@ -133,23 +132,6 @@ App Bridge `POST /api/annotations` 的请求体。它与 MCP 选择查询结果�
 | setId | string | 当前 AnnotationSet 身份；用于拒绝过期选择 |
 | annotationId | string | 要选择方案的批注身份 |
 | solutionId | string | 要选择或再次提交以取消的方案身份 |
-
-## AnnotationDeleteRequest
-
-`DELETE /api/annotations?project=...` 的查询参数；当前 UI 没有调用方。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| project | string | 要清空当前批注集合的项目目录名 |
-
-## AnnotationDeleteReceipt
-
-`DELETE /api/annotations` 当前成功响应。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| ok | true | 清理请求被处理 |
-| set | null | 清理后不再存在的集合 |
 
 ## ValidationRequest
 
@@ -340,7 +322,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | stageScopes? | FlowIR["stageScopes"] | stageScopes |
 | hasFlow | boolean | 是否包含有效流程 |
 | warnings | string[] | 非阻断诊断 |
-| sequenceModel | SequenceModel \| null | L3 结构化序列模型；Layout 只消费此字段。message / switch 行 ID 是当前投影内按顺序编号的局部引用，不承诺跨编辑稳定 |
+| sequenceModel | SequenceModel \| null | L3 结构化序列模型；Layout 只消费此字段。行 `id` 是投影内局部引用；note/message/decision 的 `annotationId` 是由语义身份生成的跨编辑批注目标 |
 | stages | string[] | 状态名称集合 |
 | openStages | string[] | 正在查看的 Stage |
 | tabGroups | FlowTabGroup[] | tabGroups |
@@ -357,7 +339,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。stepId 是否跨文档编辑稳定由 STRUCT-07 跟踪。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |
@@ -372,7 +354,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | pathTerminals? | Record<string, FlowElementAnchor> | pathTerminals |
 | environmentOrder? | string[] | environmentOrder |
 | actors | Array<{ name: string; isHuman: boolean; envName: string; collapsed?: boolean; kind?: "human" \| "port" \| "export" \| "module" \| "unknown" }> | 参与者集合 |
-| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
+| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; annotationId?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; annotationId?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; annotationId?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
 
 ## CallStructure
 
@@ -508,7 +490,6 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | internalFile? | string | 内部设计身份 |
 | interface? | string | Interface 名称 |
 | stage? | string | 所属 Stage |
-| elementId? | string | 元素身份 |
 | flowElementId? | string | Control Flow 元素身份 |
 | stepId? | string | 内部步骤身份 |
 

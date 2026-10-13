@@ -17,14 +17,6 @@ Diagram 负责把已编译的流程模型呈现为 StageMap 与 Control Flow，�
 
 4. Focus 由 Context 提供，不在 Diagram 独立保存。
 
-## to do
-
-不拥有业务状态；读取 Context 提供的查看状态并消费 Backend 的逻辑流程模型。组件只保存 render generation、宿主滚动、动画清理和浏览器端布局结果。
-
-## 历史
-
-（暂无）
-
 ## 边界
 
 消费 Backend 的逻辑流程模型，负责浏览器端几何、StageMap 布局、SVG、Overlay 曲线与动画；不读文档、不改 FlowIR、不持有项目选择、不管分栏比例。Backend 不提供浏览器尺寸或像素几何。
@@ -64,4 +56,4 @@ Diagram 负责把已编译的流程模型呈现为 StageMap 与 Control Flow，�
 - [StageMap](stage-map.md)：状态目录、包含关系与转移的展示。
 - [视口与 Overlay](overlay-routing.md)：缩放、IO、展开锚点和跨面板曲线避让。
 
-Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；不新增 Domain 或公开 Interface。源码数量不能代替边界判断；UI 不再次解释编译文案。所有身份稳定性和旧语义缺口以 Problem Audit 为准。
+Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；不新增 Domain 或公开 Interface。源码数量不能代替边界判断；UI 不再次解释编译文案。
