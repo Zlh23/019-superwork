@@ -73,6 +73,7 @@ const {
 } = require("./structureMeta.cjs");
 const { extractDomainDocs } = require("./extractInterfaceBodies.cjs");
 const { stepsToPseudo } = require("./stepsToPseudo.cjs");
+const { extractPseudoBody } = require("./loadProjectSource.cjs");
 
 /** Environment 文档所在目录（相对 docsDir）。 */
 function envDirForFile(envFile) {
@@ -454,6 +455,19 @@ function pickProjectDoc(docsDir) {
   };
 }
 
+/** 内部设计伪代码签名：包装方式与 FileRules 既有校验一致（declare environment / 缩进 domain / 缩进伪代码块）。 */
+function collectDesignPseudoSignatures(envName, domainName, pseudoMarkdown) {
+  const pseudo = extractPseudoBody(pseudoMarkdown || "");
+  if (!pseudo) return [];
+  const parsed = extractDomainDocs(
+    "```controlled-flow\n" +
+    `declare environment ${envName}\n  domain ${domainName}\n` +
+    pseudo.split("\n").map((line) => `    ${line}`).join("\n") +
+    "\n```",
+  );
+  return (parsed.domains?.[0]?.interfaces || []).map((iface) => iface.sig);
+}
+
 /**
  * @param {string} docsDir
  * @returns {{ projectDoc: object, environments: object[] }}
@@ -473,6 +487,8 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
   const callStructure = compiled?.ir?.callStructure || null;
 
   const environments = [];
+  // Backend 内部解析事实：原始 Environment 声明（不经过 merge）与各内部设计伪代码签名。
+  const documentFacts = { environmentDeclarations: [], designPseudoInterfaces: [] };
   const humanNames = new Set();
   for (const m of projectRaw.matchAll(/^declare human(?:\s+([A-Za-z_]\w*))?\s*$/gm)) {
     humanNames.add((m[1] || "Human").trim());
@@ -482,6 +498,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
     if (humanNames.has(name)) continue;
     const envPath = path.join(docsDir, file);
     if (!fs.existsSync(envPath)) {
+      documentFacts.environmentDeclarations.push({ environment: name, file, domains: [] });
       environments.push({
         name,
         file,
@@ -493,6 +510,25 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       continue;
     }
     const raw = readCompilationFile(envPath, "utf8");
+    const declared = extractDomainDocs(raw);
+    documentFacts.environmentDeclarations.push({
+      environment: name,
+      file,
+      domains: (declared.domains || []).map((d) => ({
+        name: d.name,
+        fields: d.fields || [],
+        interfaces: (d.interfaces || []).map((iface) => ({
+          name: iface.name,
+          sig: iface.sig,
+          steps: (iface.steps || []).map((s) => ({
+            kind: s.kind,
+            text: s.text,
+            sourceFile: s.sourceFile || "",
+            depth: s.depth,
+          })),
+        })),
+      })),
+    });
     const markdown = stripControlledFlowFence(raw);
     const testRaw = readSiblingTest(docsDir, file);
     const meta = extractStructureMeta(testRaw);
@@ -512,6 +548,16 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       "```controlled-flow\n" + mergedFlow + "\n```",
     );
     attachDomainImplDocs(parts, docsDir, file);
+    for (const domain of parts.domains || []) {
+      for (const document of domain.documents || []) {
+        documentFacts.designPseudoInterfaces.push({
+          environment: name,
+          domain: domain.name,
+          documentId: document.id,
+          signatures: collectDesignPseudoSignatures(name, domain.name, document.markdown),
+        });
+      }
+    }
     environments.push({
       name,
       file,
@@ -521,7 +567,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
       types: loadEnvTypes(docsDir, file, name),
     });
   }
-  return { projectDoc, environments, callStructure, testTree: buildTestTree(projectDoc, environments) };
+  return { projectDoc, environments, callStructure, documentFacts, testTree: buildTestTree(projectDoc, environments) };
 }
 
 module.exports = {
