@@ -4,12 +4,16 @@ import { loadProject } from "@backend/Workspace/compileProject";
 
 function response(body: unknown, options: {status?:number} = {}) { return {body, status: options.status || 200}; }
 
+function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]) {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
 export async function projectRequest(input: unknown) {
   if (!input || typeof input !== "object") return response({ error: "缺少流程投影请求" }, { status: 400 });
   const { name, viewState } = input as { name?: unknown; viewState?: unknown };
   if ((input as {viewKind?:string}).viewKind === "stageMap") {
     const selection=input as {stages?:unknown;parentStage?:unknown;controlPortOrder?:{stage:string;inputs:string[];outputs:Array<{eventLabel:string;condition:string}>}|null};
-    if (typeof name !== "string" || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
+    if (!hasOnlyKeys(input as Record<string, unknown>, ["name", "viewKind", "stages", "parentStage", "controlPortOrder"]) || typeof name !== "string" || name.length === 0 || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
     const result=loadProject(name);
     if (result.status !== 200 || !result.body.ir || (Array.isArray(result.body.errors) && result.body.errors.length)) return response({error:"项目未通过编译检查"},{status:422});
     const ir=result.body.ir as FlowIR;
@@ -19,7 +23,7 @@ export async function projectRequest(input: unknown) {
     if (!topology) return response({error:"StageMap页面不属于当前项目"},{status:422});
     try {
       const order=selection.controlPortOrder;
-      if (order && (typeof order.stage !== "string" || !Array.isArray(order.inputs) || !order.inputs.every(x=>typeof x === "string") || !Array.isArray(order.outputs) || !order.outputs.every(x=>x && typeof x.eventLabel === "string" && typeof x.condition === "string"))) return response({error:"端口阅读序无效"},{status:400});
+      if (order !== undefined && order !== null && (typeof order !== "object" || !hasOnlyKeys(order as unknown as Record<string, unknown>, ["stage", "inputs", "outputs"]) || typeof order.stage !== "string" || !Array.isArray(order.inputs) || !order.inputs.every(x=>typeof x === "string") || !Array.isArray(order.outputs) || !order.outputs.every(x=>x && hasOnlyKeys(x as unknown as Record<string, unknown>, ["eventLabel", "condition"]) && typeof x.eventLabel === "string" && typeof x.condition === "string"))) return response({error:"端口阅读序无效"},{status:400});
       const parent=selection.parentStage as string|null;
       if (parent && stages.some(stage=>ir.stageParents?.[stage] !== parent)) return response({error:"父Stage与查看页面不匹配"},{status:422});
       return response({modelVersion:4, stages, parentStage:parent || null, topology,
@@ -27,16 +31,16 @@ export async function projectRequest(input: unknown) {
         tabGroups:ir.tabGroups || [], controlPortOrder:order || null});
     } catch(error) {return response({error:error instanceof Error ? error.message : "StageMap投影失败"},{status:422});}
   }
-  if (typeof name !== "string" || !viewState || typeof viewState !== "object") return response({ error: "缺少项目名或阅读选择" }, { status: 400 });
+  if ((input as {viewKind?:unknown}).viewKind !== undefined || !hasOnlyKeys(input as Record<string, unknown>, ["name", "viewState"]) || typeof name !== "string" || name.length === 0 || !viewState || typeof viewState !== "object" || Array.isArray(viewState)) return response({ error: "缺少项目名或阅读选择" }, { status: 400 });
   const view = viewState as Record<string, unknown>;
   const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(x => typeof x === "string");
-  if (!strings(view.openStages) || !strings(view.collapsedEnvs) || !(view.activeTabs == null || strings(view.activeTabs))) {
+  if (!hasOnlyKeys(view, ["openStages", "activeTabs", "collapsedEnvs", "expandedInterface"]) || !strings(view.openStages) || !strings(view.collapsedEnvs) || !(view.activeTabs == null || strings(view.activeTabs))) {
     return response({ error: "Stage / Event / 折叠选择必须为字符串数组" }, { status: 400 });
   }
   let expandedInterface: ViewState["expandedInterface"] = null;
   if (view.expandedInterface != null) {
     const target = view.expandedInterface as Record<string, unknown>;
-    if (!target || typeof target !== "object" || ![target.envName, target.domain, target.interface].every(x => typeof x === "string")) return response({ error: "Interface 展开目标无效" }, { status: 400 });
+    if (!target || typeof target !== "object" || Array.isArray(target) || !hasOnlyKeys(target, ["envName", "domain", "interface"]) || ![target.envName, target.domain, target.interface].every(x => typeof x === "string")) return response({ error: "Interface 展开目标无效" }, { status: 400 });
     expandedInterface = { envName: String(target.envName), domain: String(target.domain), interface: String(target.interface), steps: [] };
   }
   const result = loadProject(name);

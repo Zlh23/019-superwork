@@ -1,6 +1,8 @@
 # Backend · Types
 
-本文件是 Backend Environment 内跨 Domain 共享模型的权威定义。Domain 的 `types.md` 只补充本 Domain 独有的类型；同名条目按运行时合并规则由本文件覆盖，因此不要在 Domain 类型页重复定义这里已有的类型。
+本文件说明 Backend Environment 内跨 Domain 共享模型。Domain 的 `types.md` 只补充本 Domain 独有的类型；同名条目按运行时合并规则由本文件覆盖，因此不要在 Domain 类型页重复定义这里已有的类型。
+
+**HTTP App Bridge 的唯一规范来源是 [`_docs/bridge/app-bridge.openapi.yaml`](../bridge/app-bridge.openapi.yaml)。** 下文中描述 HTTP 请求/响应的类型表只用于解释 Backend 代码模型，不能独立定义 wire 字段、状态码或兼容规则；如果表格与 OpenAPI 不一致，以 OpenAPI 为准并修正本文。
 
 ## ProjectCatalog
 
@@ -8,7 +10,7 @@
 | --- | --- | --- |
 | projects | string[] | 项目目录名 |
 | root | string | 项目根路径 |
-| error? | string | 枚举失败说明 |
+HTTP 操作和正式成功/错误 schema 见唯一规范 `app-bridge.openapi.yaml`。
 
 ## ProjectDocumentModel
 
@@ -21,6 +23,14 @@
 | environments | EnvironmentDoc[] | Environment、Domain、Interface、Type 与内部设计阅读模型 |
 | callStructure | CallStructure \| null | Workspace 在请求内附加的编译调用关系 |
 | testTree | TestDirectory | 测试目录投影 |
+| documentFacts | DocumentFacts | Backend 内部校验用的原始 Environment 声明和内部设计伪代码 Interface 签名；Workspace 不得放入 `ProjectSnapshot.environments` 或 App Bridge 响应 |
+
+### DocumentFacts
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| environmentDeclarations | Array<{ environment: string; file: string; domains: Array<{ name: string; fields: Array<{ name: string; typeName: string; typeRef: string; meaning: string }>; interfaces: Array<{ name: string; sig: string; steps: Array<{ kind: "pseudo" \| "call"; text: string; sourceFile: string; depth: number }> }> }> }> | 从每个原始 Environment 文件单独解析的 Domain/字段/Interface 声明，不包含从 Domain 内部设计合并来的步骤 |
+| designPseudoInterfaces | Array<{ environment: string; domain: string; documentId: string; signatures: string[] }> | 按所属 Environment、Domain 和内部设计文档记录的伪代码实际 Interface 签名 |
 
 ## FileRuleReport
 
@@ -50,7 +60,7 @@
 
 ## FlowIR
 
-字段依据：`Backend ENV/src/Compiler/flow/types.ts`。
+字段依据：`Backend ENV/src/Compiler/flow/types.ts`。wire 必填性以 `app-bridge.openapi.yaml` 的 `FlowIR` 为准：无 controlled-flow 块的源码只返回 `{hasFlow:false, warnings, stages, alts, tabGroups, humans, callOwners, stageMapTopologies}`，其余字段只在已编译流程中出现。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -60,42 +70,45 @@
 | stages | string[] | 状态名称集合 |
 | stageParents? | Record<string, string> | Explicit containment only; not a transition or runtime activation. |
 | tabGroups | FlowTabGroup[] | tabGroups |
+| alts? | string[] | 无 controlled-flow 块时唯一可观察的 tab 派生字段（与 tabGroups 同步） |
 | handlerGroups? | FlowTabGroup[] | Independent callback reading choices; do not create StageMap inputs. |
 | tabs? | string[] | tabs |
 | tabLabels? | Record<string, string> | tabLabels |
-| envs | FlowEnv[] | envs |
+| envs? | FlowEnv[] | envs |
 | humans? | string[] | 内置人形参与者（非 Environment） |
-| links | unknown[] | links |
-| binds | unknown[] | binds |
-| blocks | unknown[] | blocks |
-| exportNames | string[] | exportNames |
-| declaredEvents | Record<string, string[]> | declaredEvents |
+| links? | unknown[] | links |
+| binds? | unknown[] | binds |
+| bridges? | unknown[] | bridges |
+| blocks? | unknown[] | blocks |
+| exportNames? | string[] | exportNames |
+| declaredEvents? | Record<string, string[]> | declaredEvents |
 | declaredBehaviors? | Record<string, string[]> | declaredBehaviors |
 | declaredCallables? | Record<string, string[]> | declaredCallables |
 | stageScopes? | Array<{stage: string; rootKind: "scope" \| "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}> | stageScopes |
 | declaredEventBind? | Record<string, Record<string, string>> | Domain → event → interface 名 |
 | declaredInterfaceBodies? | Record<string, Record<string, unknown[]>> | Domain → interface → 接口体 AST |
-| declaredInterfaceIo? | Record<string, Record<string, Array<{ port: string; dir: string; type: string }>>> | Domain → interface → 按时序 I/O 标记 |
-| moduleEnv | Record<string, string> | moduleEnv |
-| declaredInterfaces | Record<string, string[]> | declaredInterfaces |
+| declaredInterfaceIo? | Record<string, Record<string, Array<{ port: string; dir: string; type: string; raw?: string; ok?: boolean }>>> | Domain → interface → 按时序 I/O 标记 |
+| moduleEnv? | Record<string, string> | moduleEnv |
+| declaredInterfaces? | Record<string, string[]> | declaredInterfaces |
+| declarationErrors? | string[] | 声明期诊断 |
 | callOwners | Record<string, string \| string[]> | callOwners |
 | resolveErrors? | string[] | 名称解析错误（CallStructure 构建时填充） |
 | callStructure? | CallStructure | 一等调用结构；图只投影它 |
 
 ## ProjectSnapshot
 
-字段依据：`Backend ENV/src/Workspace/compileProject.ts` 的成功响应与浏览器接收契约。
+`WorkspaceProject` 等内部接收状态可能在加载或失败时缺少 `path`、`testTree`，或将 `ir` 置为 `null`。HTTP 成功响应使用单独的非空 ProjectSnapshot 契约；读失败使用 ProjectReadError。两者的字段要求见唯一规范 `app-bridge.openapi.yaml`。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| testTree? | TestDirectory | 项目测试目录树 |
+| testTree? | TestDirectory | 内部接收状态中的项目测试目录树 |
 | name | string | 名称 |
-| path? | string | 文档路径 |
+| path? | string | 内部接收状态中的文档路径；成功线响应必填 |
 | source | string | 文档源文本 |
 | hasFlow | boolean | 是否包含有效流程 |
 | errors | string[] | 阻断诊断 |
 | warnings | string[] | 非阻断诊断 |
-| ir | FlowIR \| null | 编译后的流程语义 |
+| ir | FlowIR \| null | 内部接收状态中的编译流程；成功线响应要求非空 FlowIR |
 | error? | string | 请求失败说明 |
 | projectDoc | ProjectDocView \| null | 项目文档模型 |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
@@ -339,7 +352,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[] \| null; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |
@@ -516,7 +529,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| modelVersion | 4 | 协议版本 |
+| modelVersion | 4 | StageMap payload model version；App Bridge 产品版本另见 OpenAPI |
 | stages | string[] | 页面状态 |
 | parentStage | string \| null | 父状态 |
 | topology | StageMapTopology | 本页逻辑 |

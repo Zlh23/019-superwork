@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
+import type { ProjectSnapshotDTO, ProjectUpdateDTO } from "../shared/bridge/appBridge";
 import {resolveDocumentNavigation} from "./documentNavigation";
 import { mergeTypeCatalogs } from "../shared/bridge/ProjectDocuments/typeRefs";
 import {
@@ -91,7 +92,7 @@ export function useContextController(projects: string[]) {
     setLoading(true);
     try {
       const response = await fetch(`/api/project?${new URLSearchParams({ name })}`);
-      const data = await response.json();
+      const data = await response.json() as Partial<ProjectSnapshotDTO> & { error?: string };
       const ir = (data.ir || null) as FlowIR | null;
       const next: WorkspaceProject = {
         name,
@@ -145,7 +146,7 @@ export function useContextController(projects: string[]) {
     const updates = new EventSource("/api/project/updates");
     const onUpdate = (event: MessageEvent<string>) => {
       try {
-        const payload = JSON.parse(event.data) as { project?: string };
+        const payload = JSON.parse(event.data) as Partial<ProjectUpdateDTO>;
         if (payload.project === selected) void requestProjectSnapshot(selected);
       } catch { /* ignore malformed update events */ }
     };

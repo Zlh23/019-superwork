@@ -19,10 +19,13 @@ export type CallNode = {
     | "ask"
     | "emit"
     | "branch"
+    | "branchArm"
     | "other";
   domain?: string;
   interface?: string;
   envName?: string;
+  declarationKind?: "interface" | "stage-behavior";
+  stageJump?: boolean;
   text?: string;
   children: string[];
   parentId: string | null;
@@ -30,6 +33,10 @@ export type CallNode = {
   outboundEvent?: string;
   inboundEvent?: string;
   ops?: string[];
+  port?: string;
+  type?: string;
+  awaitType?: string;
+  toEnv?: string;
   ast?: unknown;
 };
 
@@ -66,6 +73,8 @@ export type FlowEnv = {
   modules: string[];
   exports?: string[];
   ports?: string[];
+  portFaces?: Record<string, string>;
+  importedBridges?: string[];
 };
 
 export type StageNavigationTarget = {domain:string;interface:string;tabId?:string};
@@ -76,7 +85,7 @@ export type StageMapTopology = {
  stages: string[];
  stageIns: Record<string,string[]>;
  exitsByStage: Record<string,string[]>;
- stageOuts: Record<string,Array<{eventLabel:string;condition:string;switchExpression:string}>>;
+ stageOuts: Record<string,Array<{eventLabel:string;condition:string;switchExpression:string;domain?:string;interface?:string}>>;
  links: Array<{fromStage:string|null;toStage:string;eventLabel:string;condition:string;switchExpression:string;edgeId:string}>;
 };
 
@@ -88,18 +97,21 @@ export type FlowIR = {
   /** Explicit containment only; not a transition or runtime activation. */
   stageParents?: Record<string, string>;
   tabGroups: FlowTabGroup[];
+  /** 无 controlled-flow 块时唯一可观察的 tab 派生字段（与 tabGroups 同步） */
+  alts?: string[];
   /** Independent callback reading choices; do not create StageMap inputs. */
   handlerGroups?: FlowTabGroup[];
   tabs?: string[];
   tabLabels?: Record<string, string>;
-  envs: FlowEnv[];
+  envs?: FlowEnv[];
   /** 内置人形参与者（非 Environment） */
   humans?: string[];
-  links: unknown[];
-  binds: unknown[];
-  blocks: unknown[];
-  exportNames: string[];
-  declaredEvents: Record<string, string[]>;
+  links?: unknown[];
+  binds?: unknown[];
+  bridges?: unknown[];
+  blocks?: unknown[];
+  exportNames?: string[];
+  declaredEvents?: Record<string, string[]>;
   declaredBehaviors?: Record<string, string[]>;
   declaredCallables?: Record<string, string[]>;
   stageScopes?: Array<{stage: string; rootKind: "scope" | "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}>;
@@ -108,9 +120,10 @@ export type FlowIR = {
   /** Domain → interface → 接口体 AST */
   declaredInterfaceBodies?: Record<string, Record<string, unknown[]>>;
   /** Domain → interface → 按时序 I/O 标记 */
-  declaredInterfaceIo?: Record<string, Record<string, Array<{ port: string; dir: string; type: string }>>>;
-  moduleEnv: Record<string, string>;
-  declaredInterfaces: Record<string, string[]>;
+  declaredInterfaceIo?: Record<string, Record<string, Array<{ port: string; dir: string; type: string; raw?: string; ok?: boolean }>>>;
+  moduleEnv?: Record<string, string>;
+  declaredInterfaces?: Record<string, string[]>;
+  declarationErrors?: string[];
   callOwners: Record<string, string | string[]>;
   /** 名称解析错误（CallStructure 构建时填充） */
   resolveErrors?: string[];
@@ -186,8 +199,8 @@ export type FlowViewModel = {
     steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>;
     segmentation: NoteSegmentation;
     membership: ExpansionMembership;
-    /** CallStructure → sequenceOps 投影（展开根） */
-    sequenceOps?: SequenceOp[];
+    /** CallStructure → sequenceOps 投影（展开根）；无展开根操作时为 null */
+    sequenceOps?: SequenceOp[] | null;
   } | null;
   /** 最近一次展开根的 sequenceOps；未展开时为 null */
   sequenceOps?: SequenceOp[] | null;

@@ -14,7 +14,9 @@ export function drawingElements(scene: FlowScene): DrawingElement[] {
   const actors = new Map(scene.actors.map(actor => [actor.id, actor]));
   const elements: DrawingElement[] = [];
   const add = (kind: string, bindingId: string, envId = '', role: DrawingElement['role'] = 'morph', semanticId = bindingId, flowElementId?: string) => {
-    elements.push({kind, bindingId, identity: JSON.stringify([kind, semanticId]), role, envId, flowElementId});
+    // A semantic morph key can be shared by repeated calls at the same execution
+    // site. Keep the Backend's stable flow element identity as the per-element key.
+    elements.push({kind, bindingId, identity: JSON.stringify([kind, semanticId, flowElementId || bindingId]), role, envId, flowElementId});
   };
   for (const env of scene.environments) {
     add('env-frame', env.id, env.id);

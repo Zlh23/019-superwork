@@ -35,6 +35,8 @@
 | DesignReview | [批注与方案选择](./DesignReview/DesignReview.md) |
 | Gateway | [HTTP / MCP / SSE 接入](./Gateway/Gateway.md) |
 
+跨 Domain 共用的无状态基础设施仅限 [`shared-contracts.md`](./shared-contracts.md) 明确列出的函数和调用方；shared 目录中的导出默认不构成公开契约。
+
 ```controlled-flow
 declare environment Backend ENV
 
@@ -51,7 +53,9 @@ declare environment Backend ENV
     readProject() → {{ProjectDocumentModel}}
 
   domain FileRules
+    prepareSourceOwnership() → {{SourceOwnershipContext}}
     validateDocumentRules() → {{FileRuleReport}}
+    validateStageInterfaceCoverage() → {{FileRuleWarnings}}
 
   domain Compiler
     compileFlow() → {{CompiledFlow}}

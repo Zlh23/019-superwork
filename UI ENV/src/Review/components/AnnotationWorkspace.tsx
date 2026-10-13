@@ -3,27 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { routeOverlayCurvePlan } from "@/Diagram/overlayRouter";
 import { annotationEdgeEndpoints, expandBox, layoutAnnotationCards, type AnnotationCardLayout, type Box } from "@/Review/annotationLayout";
+import type { AnnotationSelectionRequestDTO, AnnotationSetDTO, AnnotationTargetDTO, AnnotationDTO, AnnotationViewDTO, ErrorEnvelope } from "@/shared/bridge/appBridge";
 
-type Target = {
-  environment?: string;
-  domain?: string;
-  internalFile?: string;
-  interface?: string;
-  stage?: string;
-  flowElementId?: string;
-  stepId?: string;
-};
-type Annotation = {
-  id: string;
-  title: string;
-  message: string;
-  kind: "debug" | "description";
-  target: Target;
-  severity: "note" | "suggestion" | "warning";
-  placement: "auto" | "top" | "right" | "bottom" | "left";
-  solutions: Array<{ id: string; title: string; description: string }>;
-};
-type AnnotationSet = { id: string; project: string; title: string; annotations: Annotation[]; selections: Record<string, string> };
+type Target = AnnotationTargetDTO;
+type Annotation = AnnotationDTO;
+type AnnotationSet = AnnotationSetDTO;
 type Props = {
   project: string;
   domainAliases?: Record<string,string>;
@@ -271,12 +255,13 @@ export function AnnotationWorkspace({ project, rootRef, onNavigate, domainAliase
   const chooseSolution = useCallback(async (annotationId: string, solutionId: string) => {
     if (!set) return;
     const generation = ++selectionGeneration.current;
+    const request: AnnotationSelectionRequestDTO = { project, setId: set.id, annotationId, solutionId };
     const response = await fetch("/api/annotations", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project, setId: set.id, annotationId, solutionId }),
+      body: JSON.stringify(request),
     });
-    const body = await response.json() as { set?: AnnotationSet; error?: string };
+    const body = await response.json() as Partial<AnnotationViewDTO> & Partial<ErrorEnvelope>;
     if (generation === selectionGeneration.current && response.ok && body.set) setSet(body.set);
   }, [project, set]);
 

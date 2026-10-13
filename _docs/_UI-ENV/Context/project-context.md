@@ -12,7 +12,7 @@
 
 `updateWorkspace()` 是运行期工作台的私有阶段行为，由 Stage scope 引用，不是公开 Interface。项目选择、重载和 ProjectSnapshot 回程是该契约内的事件与异步续体；请求和接纳只服务本 Domain，不声明 `loadProject()` / `acceptProject()` 公开 Interface，也不绘制同 Domain 接口调用。项目选择和重载各自发送 ProjectRequest 并等待 ProjectSnapshot；它们是独立事件，不用一个线性的 I/O 列表伪装成顺序执行。`useContextController` 内的 `requestProjectSnapshot` 是复用的私有实现函数，组件回调不构成 Domain 公开边界。
 
-App Bridge 通过 HTTP/JSON 连接两个独立进程。UI 侧 wire DTO 与纯展示解析副本由 Context 下的 `src/shared/bridge/**` 认领；这些副本不能导入 Backend 文件，也不能含有服务端编译实现。Next API Route 仅调用 `proxyBackendRequest`，不 re-export Backend 处理器。
+App Bridge 通过 HTTP/JSON/SSE 连接两个独立进程。Alpha 1.0.001 的唯一线格式规范是 [`_docs/bridge/app-bridge.openapi.yaml`](../../bridge/app-bridge.openapi.yaml)：项目读取、两种流程投影、批注请求、错误状态与 SSE 事件均以该文件为准。UI 侧 wire DTO 与纯展示解析副本由 `src/shared/bridge/**` 认领；这些副本不能导入 Backend 文件，也不能含有服务端编译实现。Next API Route 仅调用 `proxyBackendRequest`，不 re-export Backend 处理器。`project-update` 只携带变更项目名，Context 随后重新请求完整快照；它不携带快照，也没有重放保证。
 
 ## 进入与完成条件
 

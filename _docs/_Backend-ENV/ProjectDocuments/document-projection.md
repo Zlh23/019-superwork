@@ -4,6 +4,8 @@
 
 `loadWorkspaceDocs.cjs` 从同一 docs 目录产生前端可阅读的 Project、Environment、Domain、Interface、Type、测试与内部设计模型。
 
+`readProject()` 在该阅读模型根部附带 Backend 内部 `documentFacts`，供 Workspace 转交 FileRules 校验：`environmentDeclarations` 从各 Environment 文件原文分别解析；`designPseudoInterfaces` 记录每份内部设计伪代码实际声明的 Interface 签名。`environment.parts.domains` 是把内部设计实现合并后生成的 UI 阅读投影，不能代替原始 Environment 声明。`documentFacts` 不得并入 `environment.parts`、Workspace 的 UI 响应模型、App Bridge payload 或 FlowIR。
+
 ## 投影边界
 
 controlled-flow 围栏负责可执行语义，围栏外 Markdown 负责给人阅读。Domain 主文件提供概览和公开 Interface 声明；同目录的其余 Markdown 每个都是一个内部设计页签，并在阅读界面中包含其所实现的 Interface。Environment 投影不套「设计包含接口」的 UI 嵌套。

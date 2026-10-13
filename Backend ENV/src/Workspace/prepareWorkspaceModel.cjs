@@ -2,12 +2,16 @@
 
 const path = require("node:path");
 const fs = require("node:fs");
-const { prepareSourceOwnership } = require("../FileRules/validateDocumentRules.cjs");
+const { prepareSourceOwnership } = require("../FileRules/public.cjs");
 const { projectInterfaceReadModel } = require("../Compiler/compileFlow.cjs");
 
 function prepareWorkspaceModel(docsDir, workspace, ir) {
   const projectDir = path.dirname(fs.realpathSync(path.resolve(docsDir)));
-  const ownership = prepareSourceOwnership(projectDir, workspace.environments, { enforceDomainLayout: true });
+  const ownership = prepareSourceOwnership({
+    projectDir,
+    environments: workspace.environments,
+    options: { enforceDomainLayout: true },
+  });
   const callStructure = ir?.callStructure || null;
   workspace.callStructure = callStructure;
   for (const environment of workspace.environments || []) {

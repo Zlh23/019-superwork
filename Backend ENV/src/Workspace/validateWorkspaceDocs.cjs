@@ -1,6 +1,6 @@
 "use strict";
 
-const rules = require("../FileRules/validateDocumentRules.cjs");
+const { validateDocumentRules, validateStageInterfaceCoverage } = require("../FileRules/public.cjs");
 const { withCompilationFiles } = require("../shared/compilationFiles.cjs");
 const { readProject } = require("../ProjectDocuments/readProject.cjs");
 const { prepareWorkspaceModel } = require("./prepareWorkspaceModel.cjs");
@@ -22,7 +22,7 @@ function validateWorkspaceDocs(docsDir, compiled) {
     }
     workspace ||= readProject(docsDir);
     const ownership = compiled?.ownership || prepareWorkspaceModel(docsDir, workspace, ir);
-    const documents = rules.validateDocumentRules(docsDir, { workspace, ownership });
+    const documents = validateDocumentRules(docsDir, { workspace, ownership });
     errors.push(...documents.errors);
     warnings.push(...documents.warnings);
     const environments = workspace.environments;
@@ -35,7 +35,8 @@ function validateWorkspaceDocs(docsDir, compiled) {
     if (!(flowResult?.errors || []).length && ir.hasFlow) {
       const { errors: spineErrors, projection } = validateFlowProjection(ir);
       errors.push(...spineErrors);
-      warnings.push(...rules.validateStageInterfaceCoverage(environments, projection.blocks));
+      const coverage = validateStageInterfaceCoverage({ environments, blocks: projection.blocks });
+      warnings.push(...coverage.warnings);
     }
   } catch (error) {
     errors.push(
@@ -47,4 +48,4 @@ function validateWorkspaceDocs(docsDir, compiled) {
   });
 }
 
-module.exports = { ...rules, validateWorkspaceDocs };
+module.exports = { validateWorkspaceDocs };

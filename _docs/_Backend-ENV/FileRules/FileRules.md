@@ -16,6 +16,9 @@
 
 ## 实现契约
 
+- FileRules 的跨 Domain facade 只包含明确声明的规则操作；内部 helper 不能因 CJS export 或宽泛 re-export 而成为可调用接口。
+- [源码归属索引](./source-ownership.md)定义 Workspace 可调用的 `prepareSourceOwnership()`。
+- [文档检查执行](./documentation-contract.md)定义 Workspace 可调用的 `validateDocumentRules()` 和 `validateStageInterfaceCoverage()`。
 - [文档格式与内容归属](document-format.md)
 - [源码布局与唯一认领](source-layout.md)
 - [Controlled Flow 语言](controlled-flow.md)

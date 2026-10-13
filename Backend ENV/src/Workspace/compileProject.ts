@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { safeProjectDir } from "@backend/Workspace/projects";
+import { safeProjectDir } from "./projectPath";
 
 const require = createRequire(import.meta.url);
 const { readProject } = require("@backend/ProjectDocuments/readProject.cjs");

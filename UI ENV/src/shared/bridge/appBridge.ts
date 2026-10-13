@@ -1,0 +1,109 @@
+/**
+ * UI-side wire DTOs for App Bridge Alpha 1.0.001.
+ * The normative field/status contract lives in _docs/bridge/app-bridge.openapi.yaml.
+ * Keep these types aligned with that document; do not import Backend runtime code.
+ */
+import type { EnvironmentDoc } from "@/Documents/components/EnvironmentPanel";
+import type { ProjectDocView as ProjectOverview } from "@/Documents/components/ProjectOverviewCard";
+import type { TestDirectory } from "@/Context/model";
+import type { FlowIR, FlowViewModel } from "./Compiler/flow/types";
+import type { StageMapTopology, FlowTabGroup } from "./Compiler/flow/types";
+
+export type AppBridgeVersion = "Alpha 1.0.001";
+export type ErrorEnvelope = { error: string; errors?: string[] };
+
+export type ProjectCatalogDTO = { projects: string[]; root: string };
+export type ProjectDocumentDTO = ProjectOverview & { testPath: string };
+export type EnvironmentDocumentDTO = EnvironmentDoc & { testPath: string };
+
+export type ProjectSnapshotDTO = {
+  name: string;
+  path: string;
+  source: string;
+  hasFlow: boolean;
+  errors: string[];
+  warnings: string[];
+  ir: FlowIR;
+  testTree: TestDirectory;
+  projectDoc: ProjectDocumentDTO;
+  environments: EnvironmentDocumentDTO[];
+};
+
+export type ProjectionViewStateDTO = {
+  openStages: string[];
+  activeTabs: string[] | null;
+  collapsedEnvs: string[];
+  expandedInterface?: { envName: string; domain: string; interface: string } | null;
+};
+
+export type ControlFlowProjectionRequestDTO = {
+  name: string;
+  viewState: ProjectionViewStateDTO;
+};
+
+export type StageMapProjectionRequestDTO = {
+  name: string;
+  viewKind: "stageMap";
+  stages: string[];
+  parentStage?: string | null;
+  controlPortOrder?: {
+    stage: string;
+    inputs: string[];
+    outputs: Array<{ eventLabel: string; condition: string }>;
+  } | null;
+};
+
+export type ControlFlowProjectionDTO = { viewModel: FlowViewModel };
+
+export type StageMapProjectionDTO = {
+  modelVersion: 4;
+  stages: string[];
+  parentStage: string | null;
+  topology: StageMapTopology;
+  parentTopology: StageMapTopology | null;
+  tabGroups: FlowTabGroup[];
+  controlPortOrder: {
+    stage: string;
+    inputs: string[];
+    outputs: Array<{ eventLabel: string; condition: string }>;
+  } | null;
+};
+
+export type ProjectUpdateDTO = { project: string };
+
+export type AnnotationTargetDTO = {
+  environment: string;
+  domain: string;
+  internalFile: string;
+  interface: string;
+  stage: string;
+  flowElementId: string;
+  stepId: string;
+};
+
+export type AnnotationSolutionDTO = { id: string; title: string; description: string };
+export type AnnotationDTO = {
+  id: string;
+  title: string;
+  message: string;
+  kind: "debug" | "description";
+  solutions: AnnotationSolutionDTO[];
+  target: AnnotationTargetDTO;
+  severity: "note" | "suggestion" | "warning";
+  placement: "auto" | "top" | "right" | "bottom" | "left";
+};
+export type AnnotationSetDTO = {
+  id: string;
+  project: string;
+  title: string;
+  createdAt: number;
+  annotations: AnnotationDTO[];
+  selections: Record<string, string>;
+};
+export type AnnotationViewDTO = { set: AnnotationSetDTO | null };
+export type AnnotationSelectionRequestDTO = {
+  project: string;
+  setId: string;
+  annotationId: string;
+  solutionId: string;
+};

@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { validateWorkspaceDocs } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
 
 test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
-  const { validateStageInterfaceCoverage } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const { validateStageInterfaceCoverage } = require("../../../src/FileRules/validateDocumentRules.cjs");
   const environments = [{
     name: "UI ENV",
     parts: { domains: [{
@@ -27,7 +27,7 @@ test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
 });
 
 test("Domain 名称在同一 Project 的所有 Environment 中全局唯一", () => {
-  const { validateGlobalDomainNames } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const { validateGlobalDomainNames } = require("../../../src/FileRules/validateDocumentRules.cjs");
   const domains = (names) => ({ parts: { domains: names.map((name) => ({ name })) } });
   assert.deepEqual(validateGlobalDomainNames([
     { name: "Backend ENV", ...domains(["Compiler", "ProjectDocuments"]) },
@@ -235,7 +235,7 @@ test("HTTP 项目入口属于 Gateway，业务编译仍归 Compiler", () => {
 });
 
 test("实现 Skill 必须落在 Agent/skills/<name>/SKILL.md", () => {
-  const { skillExists } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const { skillExists } = require("../../../src/FileRules/validateDocumentRules.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   assert.equal(skillExists(projectDir, "document-first-change"), true);
   assert.equal(skillExists(projectDir, "missing-skill-xyz"), false);
@@ -291,7 +291,7 @@ test("同一 owner 的精确路径与 glob 重叠也必须报错", () => {
 });
 
 test("Environment 源码只能由同名 Environment 的内部设计认领", () => {
-  const { sourceEnvironmentName } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const { sourceEnvironmentName } = require("../../../src/FileRules/validateDocumentRules.cjs");
   assert.equal(sourceEnvironmentName("Backend ENV/src/PresentStore/store.ts"), "Backend ENV");
   assert.equal(sourceEnvironmentName("UI ENV/src/Present/components/PresentWorkspace.tsx"), "UI ENV");
   assert.equal(sourceEnvironmentName("src/app/page.tsx"), "");
@@ -400,7 +400,7 @@ test("源码首级目录必须是已声明 Domain", () => {
 });
 
 test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃用 Present", () => {
-  const { reachableRuntimeSources } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const { reachableRuntimeSources } = require("../../../src/FileRules/validateDocumentRules.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const reachable = reachableRuntimeSources(projectDir);
   for (const source of ["Context/useContextController.ts", "Context/useContextFocus.ts", "Documents/components/EnvironmentPanel.tsx", "Diagram/StageMapPanel.tsx", "Diagram/ControlFlowPanel.tsx", "Review/ReviewWorkspace.tsx"]) assert.equal(reachable.has(`UI ENV/src/${source}`), true, source);

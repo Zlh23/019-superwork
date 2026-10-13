@@ -3,6 +3,7 @@ import { renderSceneSvg, type RenderHandlers } from "@/Diagram/scene/render/rend
 import type { FlowScene } from "@/Diagram/scene/types";
 import { acceptFlowProjection } from "@/Diagram/acceptFlowProjection";
 import type { FlowViewModel, ViewState } from "../shared/bridge/Compiler/flow/types";
+import type { ControlFlowProjectionRequestDTO, ControlFlowProjectionDTO, ErrorEnvelope } from "../shared/bridge/appBridge";
 
 export type PresentResult = {
   svg: SVGSVGElement;
@@ -23,22 +24,23 @@ export async function present(
   handlers: RenderHandlers = {},
   signal?: AbortSignal,
 ): Promise<PresentResult> {
+  const request: ControlFlowProjectionRequestDTO = { name: projectName, viewState: {
+    openStages: [...viewState.openStages],
+    activeTabs: viewState.activeTabs == null ? null : [...viewState.activeTabs],
+    collapsedEnvs: [...viewState.collapsedEnvs],
+    expandedInterface: viewState.expandedInterface ? {
+      envName: viewState.expandedInterface.envName,
+      domain: viewState.expandedInterface.domain,
+      interface: viewState.expandedInterface.interface,
+    } : null,
+  } };
   const response = await fetch("/api/project", {
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: projectName, viewState: {
-      openStages: [...viewState.openStages],
-      activeTabs: viewState.activeTabs == null ? null : [...viewState.activeTabs],
-      collapsedEnvs: [...viewState.collapsedEnvs],
-      expandedInterface: viewState.expandedInterface ? {
-        envName: viewState.expandedInterface.envName,
-        domain: viewState.expandedInterface.domain,
-        interface: viewState.expandedInterface.interface,
-      } : null,
-    } }),
+    body: JSON.stringify(request),
   });
-  const payload = await response.json();
+  const payload = await response.json() as ControlFlowProjectionDTO & Partial<ErrorEnvelope>;
   if (!response.ok) throw new Error(payload.error || "服务端流程投影失败");
   signal?.throwIfAborted();
   const viewModel = acceptFlowProjection(payload);

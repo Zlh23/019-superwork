@@ -1,8 +1,10 @@
 # UI · Types
 
+这里记录 UI 内部的消费类型和代码位置。UI↔Backend 的 HTTP/JSON/SSE 线格式唯一规范是 [`_docs/bridge/app-bridge.openapi.yaml`](../bridge/app-bridge.openapi.yaml)；本文件中的 App Bridge 表格为实现索引，不是第二份契约。遇到差异时先按 OpenAPI 修正文档/DTO，并在 `Alpha 1.0.001` 内保持 wire 行为不变。
+
 ## WorkspaceProject
 
-字段依据：`UI ENV/src/Context/model.ts`。
+字段依据：`UI ENV/src/Context/model.ts`。这是包含加载/失败状态的 UI 接收模型；成功的 HTTP ProjectSnapshot 要求 `path`、`testTree` 和非空 `ir`，错误使用独立的 ProjectReadError。线格式以唯一规范 `app-bridge.openapi.yaml` 为准。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -56,7 +58,7 @@
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及带 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[] \| null; } \| null | 当前展开接口及带 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |
@@ -110,20 +112,20 @@
 
 ## ProjectSnapshot
 
-字段依据：`UI ENV/src/Context/model.ts`。
+字段依据：UI 本地接收类型；HTTP 成功响应要求 `path`、`testTree`、`projectDoc` 和非空 `ir`，错误响应使用单独的 ProjectReadError schema。线格式以唯一规范 `app-bridge.openapi.yaml` 为准。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| testTree? | TestDirectory | 项目测试目录树 |
+| testTree | TestDirectory | 成功 wire snapshot 的项目测试目录树；UI 本地加载态可缺省 |
 | name | string | 名称 |
-| path? | string | 文档路径 |
+| path | string | 成功 wire snapshot 的文档路径；UI 本地加载态可缺省 |
 | source | string | 文档源文本 |
 | hasFlow | boolean | 是否包含有效流程 |
 | errors | string[] | 阻断诊断 |
 | warnings | string[] | 非阻断诊断 |
-| ir | FlowIR \| null | 编译后的流程语义 |
-| error? | string | 请求失败说明 |
-| projectDoc | ProjectDocView \| null | 项目文档模型 |
+| ir | FlowIR \| null | wire 成功响应为非空 FlowIR；UI 本地加载/失败态可为 null |
+| error? | string | UI 本地请求失败说明；服务端错误响应单独定义 |
+| projectDoc | ProjectDocView \| null | 成功 wire snapshot 为 ProjectDocument；UI 本地状态可为 null |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
 ## ProjectUpdate
@@ -225,7 +227,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| modelVersion | 4 | 协议版本 |
+| modelVersion | 4 | StageMap payload model version；App Bridge 产品版本另见 OpenAPI |
 | stages | string[] | 页面状态 |
 | parentStage | string \| null | 父状态 |
 | topology | StageMapTopology | 本页逻辑 |
