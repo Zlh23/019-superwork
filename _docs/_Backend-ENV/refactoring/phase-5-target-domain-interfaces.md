@@ -88,9 +88,9 @@ Any additional edge needs a specific public operation and documented reason; no 
 
 ## Cursor migration order
 
-Implementation is subdivided in [`cursor-atomic-execution-plan.md`](./cursor-atomic-execution-plan.md). Current accepted work: **BND-01** project catalog boundary and **BND-02** FileRules facade boundary. The remaining sequence is BND-03 model-first decoupling, BND-04 annotation APIs/orchestration/HTTP ownership, BND-06 Workspace facade naming, BND-07 architecture gate, then deletion/extraction cards only after their separate evidence gates.
+Implementation is subdivided by Domain internal design units in [`cursor-atomic-execution-plan.md`](./cursor-atomic-execution-plan.md). Current accepted work: **BND-01** project catalog boundary, **BND-02** FileRules facade boundary, and **BND-03-PD** ProjectDocuments model-first decoupling. Remaining units are BND-03-FR FileRules documentation rules; BND-04 DesignReview annotation session, Workspace project workflows (including BND-06), and Gateway protocol adapters; BND-07 architecture gate; then evidence-approved deprecation and internal-module work.
 
-Do not dispatch any parent item (for example “BND-03” or “Compiler split”) as a single Cursor task. The atomic plan lists one-file/one-behavior slices, their dependencies, focused commands, and main-Agent-only preparation work.
+Do not dispatch an entire roadmap phase or multiple independent Domain designs as one task. Within one design unit, include all related source, Type, test, and direct-call-site changes needed to finish that responsibility; file count is not a split criterion. Main-Agent-only preparation and unresolved product/compatibility decisions remain outside Cursor implementation tasks.
 
 ## Decision and escalation boundary
 

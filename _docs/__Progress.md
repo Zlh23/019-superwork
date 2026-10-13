@@ -1,6 +1,6 @@
 # Project Progress
 
-Current stage: Backend ENV Refactor Roadmap — Phase 2 boundary repairs are in progress. BND-01, BND-02, and BND-03-PD are accepted. Next is the single documentation card BND-03-DOC-FR. Phase 3–5 remain audit/design inputs, not completion claims.
+Current stage: Backend ENV Refactor Roadmap — the execution method has been revised to use one Environment/Domain internal design unit as the work unit, including its related docs, implementation, types, and behavior tests. BND-01, BND-02, and BND-03-PD are accepted. Next is the complete BND-03-FR FileRules documentation-contract design unit. Phase 3–5 remain audit/design inputs, not completion claims.
 
 Latest verified source checkpoint (2026-10-14): commit `46d6c62f1771a5acaa75d8753b5e9351209e3148` on `alpha-1.0.001-app-bridge`, matching `origin/alpha-1.0.001-app-bridge`; worktree was clean at that checkpoint. App Bridge Alpha 1.0.001 work is committed and pushed. Backend after BND-03-PD: 166/166 tests passed and typecheck passed. UI baseline: 132/132 tests, typecheck, and production build passed. Source inventory is in `refactoring/phase-0-baseline.md`.
 
@@ -26,7 +26,9 @@ Unsupported prerequisite or OPEN problem:
 Next action:
 
 - BND-03-DOC-PD is satisfied by `_docs/_Backend-ENV/ProjectDocuments/document-projection.md` and `_docs/_Backend-ENV/types.md` (introduced in `fb61b79`); BND-03-PD is accepted and pushed in `46d6c62`. Its regression fixture and full Backend checks passed.
-- Follow `_docs/_Backend-ENV/refactoring/cursor-atomic-execution-plan.md`, not parent phases as Cursor prompts. Next prepare and dispatch only BND-03-DOC-FR; after review, BND-03-FR can consume the accepted model. Workspace annotation orchestration is already confirmed.
+- The User asked to stop splitting work by file. `Agent/skills/document-first-change/SKILL.md`, `_docs/_Agent-ENV/Agent/plan-iteration.md`, `_docs/_Agent-ENV/Agent/build-from-plan.md`, the refactoring roadmap, Phase 2/5 notes, and the execution plan now describe a Domain internal design unit as the implementation and acceptance unit. The execution plan groups BND-04 by DesignReview, Workspace, and Gateway design responsibility; BND-06 is included in the Workspace workflow unit.
+- Current worktree has an uncommitted candidate change to `_docs/_Backend-ENV/FileRules/documentation-contract.md`. Preserve it and review it as part of the full BND-03-FR design unit with implementation and tests; it has not been accepted, committed, or pushed.
+- Next prepare the complete BND-03-FR FileRules documentation-contract unit from the revised execution plan. Workspace annotation orchestration remains the confirmed decision.
 
 Evidence:
 

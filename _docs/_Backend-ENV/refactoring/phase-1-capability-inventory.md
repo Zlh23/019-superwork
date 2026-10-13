@@ -113,4 +113,4 @@ Backend 生产运行时没有 Next.js/React 依赖；Backend 与 UI 分别持有
 
 ## 下一步
 
-阶段 1 的入口、消费者、实现和证据已记录；尚不能据此宣布某功能废弃。Domain 私有实现不得被其他 Domain 调用这一规则已由用户确认，不再作为偏好问题询问。Phase 2 边界迁移按 [`cursor-atomic-execution-plan.md`](./refactoring/cursor-atomic-execution-plan.md) 逐卡推进：BND-01/02 已验收；下一步是 BND-03 的 ProjectDocuments 模型卡，再是 FileRules 消费卡。跨域实现必须先完成主 Agent 的职责/接口判断，再派发窄任务。
+阶段 1 的入口、消费者、实现和证据已记录；尚不能据此宣布某功能废弃。Domain 私有实现不得被其他 Domain 调用这一规则已由用户确认，不再作为偏好问题询问。Phase 2 边界迁移按 [`cursor-atomic-execution-plan.md`](./refactoring/cursor-atomic-execution-plan.md) 逐设计单元推进：BND-01/02 已验收，BND-03-PD ProjectDocuments 模型单元已验收；下一步是完整的 BND-03-FR FileRules 文档契约单元。跨域实现必须先完成主 Agent 的职责/接口判断，再派发已闭合的设计单元。

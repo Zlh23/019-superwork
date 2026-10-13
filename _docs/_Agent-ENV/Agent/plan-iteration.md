@@ -6,6 +6,8 @@
 
 一次 Plan 调用只完成一次可追踪的规划迭代：Agent 先修改正式文档，再经 MCP 请求 Backend Validate，并把检测结论写进返回的 Plan。
 
+规划的实施单位是一个 Environment/Domain 内部设计单元。Plan 需锚定正式内部设计，并闭合其责任、行为、Type、源码认领、相关测试和跨 Domain Interface；同一设计的文档、实现和测试不得仅因文件数量被人为拆成不同任务。多个独立设计单元须明确依赖顺序。
+
 ## 文档修改
 
 Agent 将用户要求归入拥有该事实的 Project、Environment、Domain、Interface、内部设计、Type 或测试文档。文件修改发生在项目目录中；聊天记录或临时记录不能代替正式设计。

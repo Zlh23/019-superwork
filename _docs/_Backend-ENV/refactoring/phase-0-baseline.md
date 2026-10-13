@@ -27,7 +27,7 @@ Current reproducible `Backend ENV/src` inventory (source files only; excludes te
 | shared | 2 | 35 |
 | **Total** | **67** | **11,391** |
 
-The BND-03-DOC-PD contract is already present in the pushed docs (first included in `fb61b79`). BND-03-PD is accepted and pushed in `46d6c62`; its focused fixture, full Backend tests, typecheck, `readProject()` path, and Workspace response mapping were checked. The next bounded card is `BND-03-DOC-FR` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
+The BND-03-DOC-PD contract is already present in the pushed docs (first included in `fb61b79`). BND-03-PD is accepted and pushed in `46d6c62`; its focused fixture, full Backend tests, typecheck, `readProject()` path, and Workspace response mapping were checked. The next work is the complete BND-03-FR `FileRules/documentation-contract` design unit described in `cursor-atomic-execution-plan.md`; the current uncommitted change to that document must be preserved and reviewed with its implementation and tests. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every unit.
 
 ## Git 与工作区
 

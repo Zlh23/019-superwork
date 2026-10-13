@@ -1,39 +1,60 @@
 ---
 name: document-first-change
-description: 先改正式文档并经 Backend Validate，再进入 Build；用于 Agent Plan/Build 迭代。
+description: 以一个 Environment/Domain 内部设计单元为完整工作单位，先完成并验证正式设计，再实现其完整代码与测试闭环。
 ---
 
 # document-first-change
 
-Agent 规划与构建时必须文档先行：没有通过 Backend Validate 的文档变更不得进入 Build。
+规划与构建必须围绕一个完整的 **内部设计单元** 展开。工作单位由一项连贯的 Domain 职责及其正式内部设计决定，不由文件数量决定。
+
+一个内部设计单元通常包括：该设计文档定义的责任与行为、实现它的源码模块、关联 Type、覆盖行为的测试，以及源码认领和必要的 Domain Interface 引用。它们共同构成一个可实施、可验证、可交付的整体；不得为了控制文件数而把同一设计的人为拆成文档卡、实现卡和测试卡。
 
 ## 何时使用
 
-- 用户要求改变系统行为、数据形状、布局、验收或协作流程。
+- 用户要求改变系统行为、数据形状、内部职责、验收方式或协作流程。
 - 执行 Domain Agent 的 `Plan()` / `Build()`。
-- 需要把聊天意图落成可检测的正式设计。
+- 需要将一项内部设计从正式文档完整落实到实现和测试。
 
-## 工作约定
+## 工作单位与边界
 
-1. 按 [FileRules 文档格式](../../../_docs/_Backend-ENV/FileRules/document-format.md)确定正式设计归属。
-2. 每次修改完成设计覆盖核对：行为归属 Domain、共同契约或内部机制、Type、验收场景、源码认领；任一项答不上则 Plan 保持 `revise`。
-3. 修改磁盘上的正式文档后，经 MCP 发送 ValidationRequest；以 ValidationResult 写入返回的 Plan。
-4. `revise`：保留 diagnostics，结束本次 Invocation。`ready`：固定已通过文档版本，再允许 Build。
-5. Build 只读取 `ready` Plan 与对应正式文档，不从聊天记录补充隐藏需求。
-6. 文件规则只引用 [Backend FileRules](../../../_docs/_Backend-ENV/FileRules/FileRules.md)，不在 Skill 中维护副本。
+1. 先按 [FileRules 文档格式](../../../_docs/_Backend-ENV/FileRules/document-format.md)确定所属 Environment、Domain 和正式内部设计文档。内部设计文档是本次工作的锚点；相关源码、Type 和测试按该设计的职责一起纳入。
+2. 不按文件数设上限。一个设计单元可以涉及多个源码文件、测试文件和关联设计文档，只要它们共同实现同一项内部职责，且验收条件可以整体验证。
+3. 若工作需要改变两个彼此独立的内部设计单元，按依赖关系拆成多个设计单元；每个单元都应先闭合自己的文档、实现和测试，再进入依赖单元。不能仅因为文件较多就拆分，也不能把多个不相干职责塞进一单元。
+4. 同一 Domain 的私有实现、私有 Type、状态和 helper 只能由该 Domain 内部使用。跨 Domain 只能调用目标 Domain 正式声明的公开 Interface；能 import、已 export 或经 barrel 转出都不构成公开授权。
+5. 若单元需要增加或改变公开 Interface，必须同时更新调用方与目标 Domain 的正式契约，并在计划中说明调用方向。若这会改变已确认的职责边界、产品行为或外部协议，先提交证据和有限选项，等待上级判断；不得在实现中自行决定。
+6. 每个单元明确列出预期会涉及的源码/测试区域，供执行者定位和审查；这份清单用于范围透明，不是按单个文件拆任务的理由。发现遗漏的同一设计文件时可以补入；触及别的 Domain 私有实现、另一个独立设计或冻结契约时必须停下并上报。
+
+## Plan：先闭合一个内部设计
+
+按一个内部设计单元完成以下规划：
+
+1. **定位责任**：写明 Environment、Domain、内部设计单元名称及唯一责任；确认其公开 Interface 或明确标为 Domain 私有设计。
+2. **描述当前事实**：记录现有实现入口、内部协作者、调用者、状态/副作用、已有行为与测试证据。把文档和代码的矛盾列为问题，不以现状替代用户确认的文档规则。
+3. **闭合设计内容**：说明输入/输出、核心步骤、错误/诊断、状态生命周期、内部协作、相关 Type、源码认领和可复现验收场景。跨 Domain 依赖须逐条指向目标 Domain 的公开 Interface。
+4. **界定变更**：说明本单元需要完成的文档、源码、Type、测试和迁移；明确保持不变的行为与协议。实现所需的信息若分属另一个独立设计，先定义依赖及顺序，不把边界决定留给 Build。
+5. **验证正式文档**：修改项目目录中的正式文档后，经 MCP 发送 ValidationRequest，并将 ValidationResult 纳入 Plan。
+6. `revise`：保留 diagnostics 并结束本次 Invocation；未闭合的设计不能交给 Build 猜测。`ready`：固定本单元通过验证的文档版本和对应实现范围。
+
+一个 Plan 可包含有明确依赖顺序的多个内部设计单元，但每个单元必须独立写清责任、设计闭合条件和验收证据。若单元间的依赖尚未确定，先规划前置单元，不得把整项 Domain 重构直接交给 Build。
+
+## Build：实现该设计的完整链路
+
+1. 只读取 `status=ready` Plan 中冻结的内部设计文档及其明确依赖，不从聊天记录补入隐藏需求。
+2. 按设计完成该单元所需的源码、Type、测试和必要的实现映射更新。允许修改多个文件；以职责一致性和整体可验证性控制范围。
+3. 在所属 Domain 内整理私有实现。不得为图方便扩大公开接口、让其他 Domain 调用私有文件，或新建绕过公开 Interface 的依赖。
+4. 运行该单元的行为测试和必要的类型/结构检查。验收既要确认功能行为，也要确认实际源码归属与正式内部设计一致。
+5. 若实现暴露出文档缺口、新的跨 Domain 依赖、未决兼容义务或协议/诊断/状态行为变化，停止受影响部分，返回证据并要求重新进入 Plan 或逐级上报；不要用代码、注释或测试名悄悄补决定。
+6. 完成报告按内部设计单元汇总：责任、实现变化、涉及的文件、行为测试和检查结果、边界检查、遗留问题。文件列表是追溯信息，不是交付单位。
 
 ## 适配层与回程（必须在文档里设计）
 
-新增或改动跨 Domain 适配层（例如 `McpServer` 包一层再调 `Compiler`）时，**不要假设 emit/检测器会替你补消息**。控制脊上出现什么，以你写进 Domain controlled-flow 的 Call / 返回值为准。
-
-设计时逐项想清楚并写进正式文档：
+新增或改动跨 Domain 适配层（例如 `McpServer` 包一层再调 `Compiler`）时，控制脊中的调用和返回以正式设计声明为准，不假设 emit/检测器会补消息。
 
 1. **谁产生 value**：离开 Stage 的判断（如 `ok`）落在哪个 Domain？菱形应对准 value 生产方，而不是传输壳。
-2. **要不要同步回程**：若调用方需要返回值才能继续（如 `Compiler.validatePlan() → {{ValidationResult}}`，再 `Mcp.out ValidationResult`），必须在 Interface 体里写明 `Call() → {{Type}}` 与后续使用该 Type 的步骤。  
-   图上的 `Compiler-->>McpServer` 只会在文档声明了返回值时出现。
-3. **可以没有回程**：若适配只是单向投递、fire-and-forget，或结果由别的 Bridge/Event 送达，就不要伪造 `→ {{Type}}`。没有返回值声明时，投影不应发明回程箭头。
+2. **要不要同步回程**：若调用方需要返回值才能继续（如 `Compiler.validatePlan() → {{ValidationResult}}`，再 `Mcp.out ValidationResult`），必须在 Interface 体里写明 `Call() → {{Type}}` 与后续使用该 Type 的步骤。图上的 `Compiler-->>McpServer` 只会在文档声明了返回值时出现。
+3. **可以没有回程**：若适配只是单向投递、fire-and-forget，或结果由别的 Bridge/Event 送达，就不要伪造 `→ {{Type}}`。
 4. **改结构后自己看图**：改完 docs 后打开对应 Stage 控制脊，确认入口 → 适配/调用 → value Domain →（若设计了）返回链 → 对等待方的回程，与文档一致；不一致就改文档，不要改投影去“圆场”。
 
-## 与文档的关系
+## 与其他规则的关系
 
-职责细节以 `_docs/_Agent-ENV/Agent/plan-iteration.md` 与 `build-from-plan.md` 为准；本 Skill 是可执行载体，不另立第二套业务规则。适配/回程的取舍属于设计，不属于 Compiler 包装逻辑。
+职责细节以 `_docs/_Agent-ENV/Agent/plan-iteration.md` 与 `build-from-plan.md` 为准；文件规范只引用 [Backend FileRules](../../../_docs/_Backend-ENV/FileRules/FileRules.md)。本 Skill 定义工作单位和执行边界，不复制业务规则。若这些文档与本 Skill 对“内部设计单元”的表述不一致，先更新正式规则文档并验证，再继续执行。

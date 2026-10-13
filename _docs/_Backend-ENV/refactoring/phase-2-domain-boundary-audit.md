@@ -60,7 +60,7 @@
 - ProjectDocuments 的公开接口为 `readProject()`，其领域边界明确为读取并形成 ProjectDocumentModel；FileRules 文档称校验消费文档模型/快照，不通过回调访问 ProjectDocuments。
 - 修复需保持规则输入与错误行为，由 Workspace 负责读取/装配后把所需模型提供给 FileRules；不得让 FileRules 直接继续调用私有 parser，也不得改变规则覆盖或产品诊断。
 - **BND-03-PD：CLOSED。**ProjectDocuments `readProject()` 根级 `documentFacts` 已提供原始 Environment 声明及设计伪代码签名；临时 fixture 确认内部设计步骤未污染原始声明，UI 投影仍保留合并步骤。Backend 166/166 tests、typecheck 均通过，commit `46d6c62` 已推送。
-- **BND-03-FR：OPEN。**FileRules 的三个 ProjectDocuments 私有 parser imports 尚未移除。依赖顺序：完成 `BND-03-DOC-FR` 后再执行 `BND-03-FR`，保持现有诊断行为。
+- **BND-03-FR：OPEN。**FileRules 的 ProjectDocuments 私有 parser imports 尚未移除。按 `FileRules/documentation-contract.md` 一个内部设计单元闭环完成输入契约、实现和行为测试；工作区已有该文档的未提交候选改动，须保留并纳入整体验收。保持现有诊断行为。
 
 ### BND-04：Gateway 调用 DesignReview 内部实现，且批注跨域编排归属矛盾
 
