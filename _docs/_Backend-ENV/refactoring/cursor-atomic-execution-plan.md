@@ -85,8 +85,9 @@ BND-03-FR FileRules 文档契约
 1. 文档准确说明 `environment.parts.domains` 是合并后的 UI 阅读投影，不能替代原始 Environment 声明；`documentFacts.environmentDeclarations` 用于原始结构检查，`designPseudoInterfaces` 与已有阅读/实现元数据用于内部设计检查。
 2. `documentFacts` 仅是 Backend 内部模型，不得进入 Workspace `ProjectSnapshot.environments`、App Bridge payload 或 FlowIR。
 3. 保持 FileRules 对文件系统检查、源码 ownership、规则判断与诊断组合的现有所有权。Workspace 提供输入与上下文，不替 FileRules 执行其规则。
-4. 实现替换现有来自 ProjectDocuments 私有实现的读取/解析路径；所有数据来自本单元规定的模型/快照。输入缺失或不完整时沿用确定的无效输入策略，不能静默跳过规则。
-5. 完整纳入现有工作区对 `documentation-contract.md` 的未提交修改；根据实现和行为证据修正文案，但不得覆盖或丢弃该 diff。
+4. 替换来自 ProjectDocuments 私有解析 helper 的读取路径。原始 Environment 结构与内部伪代码 Interface 签名从 `documentFacts` 读取；文档简介从 `document.reading.intro` 读取。`document.markdown` 只用于维持既有“缺少非空伪代码围栏”与“伪代码没有认领 Interface 体”的诊断区别，不得从中重新解析 Interface 签名，也不得导入 ProjectDocuments 私有 parser。
+5. 不增加或改变 ProjectDocuments 的 `documentFacts` 数据契约，不做 fallback parser；缺失的必需 facts 不得导致规则静默跳过。遇到当前已加载模型无法提供必需信息时，先停下并上报，不能猜测新的输入/错误策略。
+6. 完整纳入现有工作区对 `documentation-contract.md` 的未提交修改；根据实现和行为证据修正文案，但不得覆盖或丢弃该 diff。
 
 **保持不变：**规则覆盖、`ok/errors/warnings`、诊断分类和文字、源码认领语义、App Bridge/MCP 响应、UI 投影字段。
 
