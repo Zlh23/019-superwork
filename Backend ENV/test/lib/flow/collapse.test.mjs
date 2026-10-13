@@ -9,58 +9,7 @@ const Flow = require("../../../src/Compiler/flow.cjs");
 const { applyCollapsedEnvProjection } = require("../../../src/Compiler/flow/internal/collapse.cjs");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
-
-const T004_DOCS = path.resolve(HERE, "../../../../../T004/docs");
-const t004Source = () => loadProjectSource(T004_DOCS);
-
-test("折叠前后跨 env hop 的 messageMorphKeys 稳定（可 FLIP）", () => {
-  const source = t004Source();
-  const open = Flow.compileFlow(source, new Set(["Start"]), new Set(), new Set());
-  const collapsed = Flow.compileFlow(
-    source,
-    new Set(["Start"]),
-    new Set(),
-    new Set(["Web UI ENV"]),
-  );
-  const hopOpen = (open.messageMorphKeys || []).filter((k) =>
-    /Web UI ENV/.test(k) && /Game Backend ENV/.test(k),
-  );
-  const hopCol = (collapsed.messageMorphKeys || []).filter((k) =>
-    /Web UI ENV/.test(k) && /Game Backend ENV/.test(k),
-  );
-  assert.ok(hopOpen.length > 0, "展开应有跨 env morph key");
-  assert.ok(hopCol.length > 0, "折叠应有跨 env morph key");
-  for (const k of hopCol) {
-    assert.ok(
-      hopOpen.includes(k),
-      `折叠 key 应在展开集中：${k}`,
-    );
-  }
-});
-
-test("折叠 Web UI：主线上 Client/FrontNet/View 消息消失，跨 env hop 接到 stub", () => {
-  const source = t004Source();
-  const r = Flow.compileFlow(
-    source,
-    new Set(["Start"]),
-    new Set(),
-    new Set(["Web UI ENV"]),
-  );
-  assert.ok(!/Client->>/.test(Flow.serializeSequenceModel(r.sequenceModel)), "不应再有 Client 出站");
-  assert.ok(!/->>FrontNet:/.test(Flow.serializeSequenceModel(r.sequenceModel)) && !/FrontNet->>/.test(Flow.serializeSequenceModel(r.sequenceModel)), "FrontNet 不应作主线参与者");
-  assert.ok(!/Note over Client:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Note over FrontNet:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Note over View:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  // stub 参与者存在，且 Backend 仍可连到 stub
-  assert.ok(/participant _E\d+ as Web UI ENV/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(/BackNet->>_E\d+:/.test(Flow.serializeSequenceModel(r.sequenceModel)) || /_E\d+->>BackNet:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-});
+const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 test("折叠投影纯函数：同 env 内部线删除，跨 env 改写 stub", () => {
   const sequenceModel = {
@@ -95,7 +44,7 @@ test("折叠投影纯函数：同 env 内部线删除，跨 env 改写 stub", ()
       },
     ],
   };
-  const { sequenceModel: nextModel } = applyCollapsedEnvProjection("", {
+  const { sequenceModel: nextModel } = applyCollapsedEnvProjection({
     sequenceModel,
     moduleEnv: {
       Client: "Web UI ENV",
@@ -115,55 +64,11 @@ test("折叠投影纯函数：同 env 内部线删除，跨 env 改写 stub", ()
   assert.ok(/BackNet->>Session/.test(next));
 });
 
-test("折叠 Backend · Start：Connect 与 Profile 边界 hop 都在；无 Session/BackNet Note", () => {
-  const source = t004Source();
-  const r = Flow.compileFlow(
-    source,
-    new Set(["Start"]),
-    new Set(),
-    new Set(["Game Backend ENV"]),
-  );
-  assert.ok(/participant _E\d+ as Game Backend ENV/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(
-    /FrontNet->>_E\d+: «Connect» \/ Http/.test(Flow.serializeSequenceModel(r.sequenceModel)),
-    "应有 Connect 出站到 stub",
-  );
-  assert.ok(
-    /_E\d+->>FrontNet: «Profile» \/ Http/.test(Flow.serializeSequenceModel(r.sequenceModel)),
-    "应有 Profile 回程从 stub",
-  );
-  assert.ok(/FrontNet-->>Client: «Profile»/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/participant Session /.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/participant BackNet /.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Note over Session:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Note over BackNet:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Session->>/.test(Flow.serializeSequenceModel(r.sequenceModel)) && !/->>Session:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-});
-
-test("折叠 Backend · Main Tick：stub→FrontNet Snapshot；无 Session Note", () => {
-  const source = t004Source();
-  const ir = Flow.parseFlow(source);
-  const tickEv = ir.tabGroups
-    .find((g) => g.stage === "Main")
-    .tabs.find((t) => t.label === "Tick");
-  assert.ok(tickEv);
-  const r = Flow.compileFlow(
-    source,
-    new Set(["Main"]),
-    new Set([tickEv.id]),
-    new Set(["Game Backend ENV"]),
-  );
-  assert.ok(/_E\d+->>FrontNet: «Snapshot» \/ Http/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Note over Session:/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/participant Session /.test(Flow.serializeSequenceModel(r.sequenceModel)));
-  assert.ok(!/Session\.tick|interface tick/.test(Flow.serializeSequenceModel(r.sequenceModel)));
-});
-
 test("折叠 UI：成功分支不得补造 ProjectSnapshot 与 UI Interface", () => {
   const docs010 = path.resolve(HERE, "../../../_docs");
   const source = loadProjectSource(docs010);
   const ir = Flow.parseFlow(source);
-  assert.deepEqual(ir.stages, ["Idle", "Plan", "Build", "Start", "Update", "End"]);
+  assert.deepEqual(ir.stages, ["Plan", "Build", "Start", "Update", "End"]);
   const col = Flow.compileFlow(
     source,
     new Set(["Plan"]),
@@ -203,7 +108,7 @@ test("折叠 Backend：阶段 Note 与 Message 改写到 stub", () => {
     /rect[^\n]*\nend/,
     "不应出现空 rect（阶段 Note 被整行删掉）",
   );
-  assert.ok(!/Note over (Compiler|Catalog):/.test(text), "内部 interface Note 应随 Domain 折叠去掉");
+  assert.ok(!/Note over (Workspace|ProjectDocuments|FileRules|Compiler|Gateway):/.test(text), "内部 interface Note 应随 Domain 折叠去掉");
   assert.ok(/Agent->>_E\d+: «ValidationRequest» \/ Mcp/.test(text));
   assert.ok(/_E\d+-->>Agent: «ValidationResult» \/ Mcp/.test(text));
   assert.doesNotMatch(text, /«ProjectSnapshot»|interface acceptProject/);
@@ -230,7 +135,7 @@ test("折叠 Environment：stub 原位替换 Domain，不改变其余 actor 顺�
     (actor) => actor.envName === "Backend ENV",
   );
 
-  assert.deepEqual(before, ["Compiler", "Gateway", "Agent"]);
+  assert.deepEqual(before, ["Workspace", "ProjectDocuments", "FileRules", "Compiler", "Gateway", "Agent"]);
   assert.ok(backendStub, "折叠后应存在 Backend stub");
   assert.deepEqual(after, [backendStub.name, "Agent"]);
 });
@@ -238,9 +143,9 @@ test("折叠 Environment：stub 原位替换 Domain，不改变其余 actor 顺�
 test("后端交付元素分类、步骤身份和 Environment 顺序，不由 UI 文案解释", () => {
   const { annotateSequencePresentation } = require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
   const model = {actors:[{name:"A",envName:"Agent ENV"},{name:"U",envName:"UI ENV"},{name:"B",envName:"Backend ENV"}],rows:[
-    {kind:"note",note:{actors:["A"],text:"interface-step stable%2Fstep :: 文案"}},
-    {kind:"note",note:{actors:["A"],text:"in-event Tick"}},
-    {kind:"note",note:{actors:["A"],text:"说明"}},
+    {kind:"note",note:{id:"note-0",role:"interface-step",interfaceStepId:"stable/step",displayText:"文案",actors:["A"],text:"interface-step stable%2Fstep :: 文案"}},
+    {kind:"note",note:{id:"note-1",role:"event-in",eventName:"Tick",actors:["A"],text:"in-event Tick"}},
+    {kind:"note",note:{id:"note-2",role:"plain",actors:["A"],text:"说明"}},
   ]};
   annotateSequencePresentation(model);
   assert.deepEqual(model.environmentOrder,["UI ENV","Backend ENV","Agent ENV"]);
@@ -254,9 +159,9 @@ test("后端交付元素分类、步骤身份和 Environment 顺序，不由 UI 
 test("编译后消息给出角色、自环、接口端点和调用归属", () => {
   const {annotateSequencePresentation}=require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
   const model={actors:[{name:"A",envName:"UI ENV"},{name:"B",envName:"Backend ENV"}],rows:[
-    {kind:"message",message:{from:"A",to:"B",label:"«Request» / App",dashed:false}},
-    {kind:"note",note:{actors:["B"],text:"interface load() · mount"}},
-    {kind:"message",message:{from:"B",to:"B",label:"event Tick",dashed:false}},
+    {kind:"message",message:{id:"msg-0",from:"A",to:"B",label:"«Request» / App",dashed:false}},
+    {kind:"note",note:{id:"note-0",role:"interface",interfaceLabel:"load",interfaceTarget:{envName:"Backend ENV",domain:"B",interface:"load"},mountBoundary:true,actors:["B"],text:"interface load() · mount"}},
+    {kind:"message",message:{id:"msg-1",from:"B",to:"B",label:"event Tick",dashed:false}},
   ]};
   annotateSequencePresentation(model,[],["request-site",null]);
   assert.equal(model.rows[0].message.targetInterfaceNoteId,model.rows[1].note.id);
@@ -271,11 +176,11 @@ test("编译后消息给出角色、自环、接口端点和调用归属", () =>
 
 test("后端协程边界按同Domain嵌套配对，不交给布局寻找结束", () => {
   const {annotateSequencePresentation}=require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
-  const row=text=>({kind:"note",note:{actors:["Worker"],text}});
+  const row=(id,role,text,metadata={})=>({kind:"note",note:{id,role,actors:["Worker"],text,...metadata}});
   const model={actors:[{name:"Worker",envName:"Service ENV"}],rows:[
-    row("async/open coroutine Worker outer"),row("async/open thread Worker inner"),
-    row("async/close Worker"),row("async/close Worker"),
-    row("interface observe · mount coroutine"),
+    row("note-0","async-open","async/open coroutine Worker outer"),row("note-1","async-open","async/open thread Worker inner"),
+    row("note-2","async-close","async/close Worker"),row("note-3","async-close","async/close Worker"),
+    row("note-4","interface","interface observe · mount coroutine",{mountBoundary:true}),
   ]};
   annotateSequencePresentation(model);
   assert.equal(model.rows[0].note.asyncFrame.closeNoteId,model.rows[3].note.id);
@@ -316,8 +221,8 @@ test("后端保留每条独立执行路径自己的终止锚点", () => {
   const { annotateSequencePresentation } = require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
   const model = { actors: [], rows: [
     {kind: "stage", label: "Arbitrary"},
-    {kind: "note", note: {actors: [], text: "Arbitrary"}},
-    {kind: "note", note: {actors: [], text: "普通说明"}},
+    {kind: "note", note: {role:"stage",actors: [], text: "Arbitrary"}},
+    {kind: "note", note: {id:"note-0",role:"plain",actors: [], text: "普通说明"}},
   ]};
   annotateSequencePresentation(model);
   assert.equal(model.rows[1].note.role, "stage");

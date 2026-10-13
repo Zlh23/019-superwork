@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { el, eventInTag, eventOutTag, arrowMarker, drawActorBox } from '../../../../src/Diagram/scene/render/primitives.ts';
+import { el, eventInTag, arrowMarker, drawActorBox } from '../../../../src/Diagram/scene/render/primitives.ts';
 import { sceneToHost, captureSceneMapper } from '../../../../src/Diagram/scene/render/viewport.ts';
 
 class SvgNode {
@@ -20,15 +20,13 @@ test('SVG creation preserves namespace, numeric zero, false and identity attribu
     const marker = arrowMarker('return', '#fff');
     assert.equal(marker.attrs.orient, 'auto-start-reverse');
     assert.equal(marker.attrs.refX, '9');
-    for (const [io, draw] of [['in', eventInTag], ['out', eventOutTag]]) {
-      const tag = draw(120, 50, '  Payload  ', '#fff', { fontSize: 14 });
-      assert.equal(tag.attrs['data-kind'], `event-${io}-tag`);
-      assert.equal(tag.children[0].name, 'path');
-      assert.equal(tag.children[1].textContent, 'Payload');
-      assert.equal(tag.children[1].attrs.x, '120');
-      assert.equal(tag.children[1].attrs.y, '50');
-      assert.equal(draw(120, 50, '', '#fff').children.length, 1);
-    }
+    const tag = eventInTag(120, 50, '  Payload  ', '#fff', { fontSize: 14 });
+    assert.equal(tag.attrs['data-kind'], 'event-in-tag');
+    assert.equal(tag.children[0].name, 'path');
+    assert.equal(tag.children[1].textContent, 'Payload');
+    assert.equal(tag.children[1].attrs.x, '120');
+    assert.equal(tag.children[1].attrs.y, '50');
+    assert.equal(eventInTag(120, 50, '', '#fff').children.length, 1);
     const root = el('svg'), click = () => {};
     drawActorBox(root, { x: 10, y: 20, width: 60, height: 30 }, 'Compiler', '#aaa', 40, { actorId: 'backend/compiler', role: 'header', envId: 'Backend ENV', domain: 'Compiler', onClick: click });
     assert.equal(root.children[0].attrs['data-id'], 'backend/compiler');

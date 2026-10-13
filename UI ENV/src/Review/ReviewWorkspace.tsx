@@ -6,7 +6,7 @@ import {ReviewNotifications} from "./components/ReviewNotifications";
 export type ReviewProps = {
   focus?:import("@/Context/model").WorkspaceFocus | null;
   projectName:string; project:WorkspaceProject | null; rootRef:RefObject<HTMLDivElement | null>;
-  onDocsFocus:(focus:FocusInput)=>void; onStageSelect:(stage:string)=>void;
+  onDocsFocus:(focus:FocusInput)=>void;
   onAnnotationNavigate:(target:AnnotationNavigationTarget)=>void;
 };
 export function ReviewWorkspace(props:ReviewProps) {

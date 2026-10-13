@@ -1,7 +1,3 @@
-function entryTabForStage(tabGroups, stage) {
-    const group = tabGroups.find((g) => g.stage === stage && (g.tabs?.length || 0) > 0);
-    return group?.tabs?.[0] || null;
-}
 function shortEvent(name) {
     const ev = String(name || "").trim();
     if (!ev)
@@ -10,8 +6,7 @@ function shortEvent(name) {
 }
 function inputContracts(block) {
   const declared = (block?.inputs || []).filter(input => input.interface);
-  const entries = declared.length ? declared : (block?.children || []).filter(node => node.kind === "call" && node.interface && node._stageRole !== "out").map(node => ({domain:node.module,interface:node.interface}));
-  const unique = [...new Map(entries.map(input => [JSON.stringify([input.domain || "",input.interface]),input])).values()];
+  const unique = [...new Map(declared.map(input => [JSON.stringify([input.domain || "",input.interface]),input])).values()];
   const names = unique.map(input => shortEvent(input.interface));
   const qualified = unique.map((input,index) => names.filter(name => name === names[index]).length > 1 ? `${input.domain || ""}.${input.interface}` : names[index]);
   return unique.map((input,index) => ({domain:input.domain || "",interface:input.interface,label:qualified.filter(name => name === qualified[index]).length > 1 ? JSON.stringify([input.domain || "",input.interface]) : qualified[index]}));
@@ -27,7 +22,7 @@ function collectStageIO(blocks) {
     const outs = new Map();
     for (const block of blocks || []) {
         const stage = String(block.label || "").trim();
-        if (!stage || block.pending)
+        if (!stage)
             continue;
         const inList = inputContracts(block).map(input => input.label);
         // 无 in 时仍留空 input 孔（Start 可接入）
@@ -50,38 +45,18 @@ function collectStageIO(blocks) {
 }
 function buildTopology(stages, tabGroups, blocks) {
     const { ins, outs } = collectStageIO(blocks);
-    const hasAnyOut = [...outs.values()].some((xs) => xs.length > 0);
     const stageIns = new Map();
     const stageOuts = new Map();
     for (const stage of stages) {
-        if ((blocks || []).some(block => block.label === stage && block.pending)) {
-            stageIns.set(stage, []);
-            stageOuts.set(stage, []);
-            continue;
-        }
-        let inList = (ins.get(stage) || []).slice();
+        const inList = (ins.get(stage) || []).slice();
         const outList = (outs.get(stage) || []).slice();
-        if (!hasAnyOut) {
-            const tab = entryTabForStage(tabGroups, stage);
-            const lab = tab?.label || stage;
-            inList = inList.filter(Boolean);
-            if (!inList.includes(lab))
-                inList.push(lab);
-        }
-        else if (!inList.length) {
-            const tabs = tabGroups.find((g) => g.stage === stage)?.tabs || [];
-            for (const t of tabs) {
-                if (t.label && !inList.includes(t.label))
-                    inList.push(t.label);
-            }
-        }
         stageIns.set(stage, inList);
         stageOuts.set(stage, outList);
     }
     const links = [];
     const seen = new Set();
     const addLink = (fromStage, toStage, eventLabel, condition = "", switchExpression = "") => {
-        if (!eventLabel || !toStage || (blocks || []).some(block => block.pending && (block.label === toStage || block.label === fromStage)))
+        if (!eventLabel || !toStage)
             return;
         const key = JSON.stringify([fromStage,toStage,contractIdentity(contractAt(blocks,toStage,eventLabel),eventLabel),condition]);
         if (seen.has(key))
@@ -96,40 +71,23 @@ function buildTopology(stages, tabGroups, blocks) {
             edgeId: "E_" + encodeURIComponent(key),
         });
     };
-    if (hasAnyOut) {
-        for (const from of stages) {
-            for (const output of stageOuts.get(from) || []) {
-                const candidates = stages.filter(stage => (blocks || []).find(block => block.label === stage)?.inputs?.some(input => input.domain === output.domain && input.interface === output.interface));
-                const to = candidates.length === 1 ? candidates[0] : null;
-                if (!to)
-                    continue;
-                addLink(from, to, output.eventLabel, output.condition, output.switchExpression);
-            }
-        }
-        const first = stages[0];
-        if (first) {
-            const firstIns = stageIns.get(first) || [];
-            if (firstIns.length) {
-                for (const x of firstIns)
-                    addLink(null, first, x);
-            }
-            else {
-                addLink(null, first, "");
-            }
+    for (const from of stages) {
+        for (const output of stageOuts.get(from) || []) {
+            const candidates = stages.filter(stage => (blocks || []).find(block => block.label === stage)?.inputs?.some(input => input.domain === output.domain && input.interface === output.interface));
+            const to = candidates.length === 1 ? candidates[0] : null;
+            if (!to)
+                continue;
+            addLink(from, to, output.eventLabel, output.condition, output.switchExpression);
         }
     }
-    else {
-        let prev = null;
-        for (const stage of stages) {
-            const inList = stageIns.get(stage) || [];
-            const lab = inList[0] || stage;
-            addLink(prev, stage, lab);
-            prev = stage;
-        }
+    const first = stages[0];
+    if (first) {
+        const firstIns = stageIns.get(first) || [];
+        for (const x of firstIns) addLink(null, first, x);
     }
     const exitsByStage = new Map();
     for (const stage of stages) {
-        // 卡片右侧：声明的 out；线性回退时再并入边所需出口锚点
+        // 卡片右侧由显式声明的 out 和已解析的流转边决定。
         const list = (stageOuts.get(stage) || []).map((item) => item.eventLabel);
         exitsByStage.set(stage, list);
     }
@@ -159,9 +117,9 @@ function buildTopology(stages, tabGroups, blocks) {
     return {stages,stageIns:Object.fromEntries(stageIns),exitsByStage:Object.fromEntries(exitsByStage),stageOuts:Object.fromEntries(stageOuts),links,ids,navigation};
 }
 
-function buildStageTopologyPages(ir, legacyGroups=[]) {
+function buildStageTopologyPages(ir) {
  const pages={}; const stages=ir.stages || [];
- const groups=[stages,...legacyGroups];
+ const groups=[stages];
  for(const parent of new Set([null,...Object.values(ir.stageParents || {})])) groups.push(stages.filter(stage=>(ir.stageParents?.[stage] || null)===parent));
  for(const stage of stages)groups.push([stage]);
  for(const group of groups)pages[JSON.stringify(group)]=buildTopology(group,ir.tabGroups || [],ir.blocks);

@@ -1,13 +1,12 @@
 "use strict";
 
 /**
- * T004 / ENV 文档验收：Type 闭环、字段有 Type、若分支出菱形。
+ * Environment 文档验收：Type 闭环、字段有 Type、若分支出菱形。
  */
 
 const fs = require("node:fs");
 const { readCompilationFile, withCompilationFiles } = require("../shared/compilationFiles.cjs");
 const path = require("node:path");
-const { stripPendingFragments } = require("../ProjectDocuments/structureMeta.cjs");
 const { projectDesignReading } = require("../ProjectDocuments/loadWorkspaceDocs.cjs");
 const { extractPseudoBody } = require("../ProjectDocuments/loadProjectSource.cjs");
 const { extractDomainDocs } = require("../ProjectDocuments/extractInterfaceBodies.cjs");
@@ -183,6 +182,22 @@ function validateStageInterfaceCoverage(environments, blocks) {
   return warnings;
 }
 
+function validateGlobalDomainNames(environments) {
+  const owners = new Map();
+  const errors = [];
+  for (const environment of environments || []) {
+    for (const domain of environment.parts?.domains || []) {
+      const previous = owners.get(domain.name);
+      if (previous) {
+        errors.push(`Domain 名称必须在 Project 内全局唯一：「${domain.name}」同时属于 ${previous} 与 ${environment.name}`);
+      } else {
+        owners.set(domain.name, environment.name);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * @param {string} docsDir
  * @returns {{ ok: boolean, errors: string[], warnings: string[] }}
@@ -191,12 +206,18 @@ function validateDocumentRules(docsDir, compiled) {
   return withCompilationFiles(() => validateDocumentRulesFromFiles(docsDir, compiled));
 }
 
+/** Build the source-ownership contract used by Workspace without exposing FileRules internals. */
+function prepareSourceOwnership(projectDir, environments, options = {}) {
+  return buildSourceOwnershipIndex(projectDir, environments, options);
+}
+
 function validateDocumentRulesFromFiles(docsDir, compiled) {
   const errors = [];
   const warnings = [];
   const { environments } = compiled.workspace;
+  errors.push(...validateGlobalDomainNames(environments));
   const projectDir = path.dirname(fs.realpathSync(path.resolve(docsDir)));
-  const ownership = buildSourceOwnershipIndex(projectDir, environments, { enforceDomainLayout: true });
+  const ownership = compiled.ownership || buildSourceOwnershipIndex(projectDir, environments, { enforceDomainLayout: true });
   const runtimeSources = ownership.sourceFiles;
   const coveredSources = ownership.coveredCanonicalPaths;
   const reachableSources = reachableRuntimeSources(projectDir);
@@ -215,18 +236,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
     const typeNames = new Set(Object.keys(env.types || {}));
     const envPath = path.join(docsDir, env.file);
     const raw = fs.existsSync(envPath) ? readCompilationFile(envPath, "utf8") : "";
-    const pendingDomains = new Set((env.parts?.domains || []).filter(domain => domain.pending).map(domain => domain.name));
-    let pendingDepth = null;
-    const typeSource = stripPendingFragments(raw).split("\n").filter(line => {
-      const depth = line.length - line.trimStart().length;
-      if (!line.trim()) return true;
-      if (pendingDepth !== null && depth > pendingDepth) return false;
-      pendingDepth = null;
-      const domain = line.trim().match(/^domain\s+(\w+)$/);
-      if (domain && pendingDomains.has(domain[1])) pendingDepth = depth;
-      return true;
-    }).join("\n");
-    const used = env.pending ? new Set() : collectTypeNames(typeSource);
+    const used = collectTypeNames(raw);
     if (!typeNames.size && used.size) {
       warnings.push(`${env.name}: 使用了 Type，但缺少 types.md 或无类型条目`);
     }
@@ -240,8 +250,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
     const referenced=new Set();
     const scan=(file)=>{
       const rawContent=readCompilationFile(file,"utf8");
-      if(/^\s*<!--\s*pending\s*-->/i.test(rawContent))return;
-      const content=stripPendingFragments(rawContent);
+      const content=rawContent;
       const pieces=path.basename(file)==="types.md" ? content.split(/^##\s+([A-Za-z_]\w*)\s*$/m) : ["", "", content];
       for(const name of typeNames)if(new RegExp("\\b"+name+"\\b").test(pieces[0]))referenced.add(name);
       for(let i=2;i<pieces.length;i+=2){
@@ -255,18 +264,17 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
     };
     const walk=(dir)=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.name.endsWith(".md"))scan(file);}};
     walk(path.dirname(envPath));
-    for(const entry of fs.readdirSync(docsDir,{withFileTypes:true}))if(entry.isFile() && /^__.*\.md$/.test(entry.name) && !/Progress|Problem|handover/i.test(entry.name))scan(path.join(docsDir,entry.name));
-    if(!env.pending)for(const name of typeNames)if(!referenced.has(name))errors.push(`${env.name}: Type {{${name}}} 未被任何文档引用`);
+    for(const entry of fs.readdirSync(docsDir,{withFileTypes:true}))if(entry.isFile() && /^__.*\.md$/.test(entry.name))scan(path.join(docsDir,entry.name));
+    for(const name of typeNames)if(!referenced.has(name))errors.push(`${env.name}: Type {{${name}}} 未被任何文档引用`);
     const knownNames=new Set(environments.flatMap(item=>Object.keys(item.types || {})));
     walk(path.dirname(envPath));
     const unknown=new Set();
-    const checkRefs=(dir)=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())checkRefs(file);else if(entry.name.endsWith(".md")){const content=readCompilationFile(file,"utf8");if(/^\s*<!--\s*pending\s*-->/i.test(content))continue;for(const name of collectTypeNames(stripPendingFragments(content)))if(!knownNames.has(name) && !["Type","TypeName","Question","Answer"].includes(name))unknown.add(name);}}};
+    const checkRefs=(dir)=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())checkRefs(file);else if(entry.name.endsWith(".md")){const content=readCompilationFile(file,"utf8");for(const name of collectTypeNames(content))if(!knownNames.has(name) && !["Type","TypeName","Question","Answer"].includes(name))unknown.add(name);}}};
     checkRefs(path.dirname(envPath));
     for(const name of unknown)errors.push(`${env.name}: 文档引用 {{${name}}}，项目没有对应类型定义`);
 
     const docs = extractDomainDocs(raw);
     for (const d of docs.domains || []) {
-      if (env.pending || pendingDomains.has(d.name)) continue;
       // 字段表可选：Agent 类 Domain 可以无字段，不告警。
       for (const f of d.fields || []) {
         if (!f.typeName) {
@@ -296,23 +304,16 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
     }
 
     for (const domain of env.parts?.domains || []) {
-      if (env.pending || domain.pending) continue;
-      // 旧式 Environment 内嵌 Domain 没有独立 Domain 文件；保留读取兼容。
-      // 一旦采用独立 Domain 文件，就必须完成实现契约，不能只留外部 Interface 壳。
-      if (!String(domain.implMarkdown || "").trim()) continue;
+      if (!String(domain.implMarkdown || "").trim()) {
+        errors.push(`${env.name}/${domain.name}: 缺少独立 Domain 主文件`);
+        continue;
+      }
       if (/```(?:controlled-flow|pseudo(?:code)?)\b/i.test(String(domain.implMarkdown || ""))) {
         errors.push(`${env.name}/${domain.name}: Domain 主文件只能描述整体，不能包含 Interface 体或伪代码`);
       }
       const publicSigs = new Set((domain.interfaces || []).map((iface) => iface.sig));
       const owners = new Map();
       for (const document of domain.documents || []) {
-        if (document.pending) {
-          for (const claim of document.implementedInterfaces || []) {
-            if (owners.has(claim)) errors.push(`${env.name}/${domain.name}: Pending 不能重复认领 Interface「${claim}」`);
-            else owners.set(claim, document.id);
-          }
-          continue;
-        }
         const designMarkdown = String(document.markdown || "");
         if (!/^#\s+\S.+$/m.test(designMarkdown)) {
           errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少一级标题`);
@@ -432,6 +433,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
 
 module.exports = {
   validateDocumentRules,
+  prepareSourceOwnership,
   collectTypeNames,
   skillExists,
   reachableRuntimeSources,
@@ -440,4 +442,5 @@ module.exports = {
   interfaceNameFromSignature,
   collectStageInterfaceCoverage,
   validateStageInterfaceCoverage,
+  validateGlobalDomainNames,
 };

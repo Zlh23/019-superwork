@@ -17,7 +17,7 @@
 
 ## 绘制与身份登记
 
-renderScene 分别调用参与者与车道 participants、调用与接口 calls、范围与分支 ranges。基础图元与颜色不解释业务语义；只用于范围绘制的辅助函数留在 ranges，而非基础图元集合。无生产者的历史格式化函数与兼容占位不保留。
+renderScene 分别调用参与者与车道 participants、调用与接口 calls、范围与分支 ranges。基础图元与颜色不解释业务语义；只用于范围绘制的辅助函数留在 ranges，而非基础图元集合。
 
 绘制使用逻辑模型中的语义身份（如 callSite、message、interface、step）；SVG 图元身份和绘制部件由 UI 场景索引管理，不能反向用来解释流程。不同图元不得依靠同标签数组次序配对。主 SVG 保存原样 executionTree，首次布局建立元素、类型、绘制对象和执行路径索引，动画与 Overlay 共用；尺寸变化不重建语义身份和执行关系。
 
@@ -36,7 +36,7 @@ renderScene 分别调用参与者与车道 participants、调用与接口 calls�
 
 面板消费 Context 快照、Stage 目录、查看状态、Focus 和导航回调；Diagram 不管理项目生命周期，Layout 只组合页面。Update 阶段行为与公开调用分开阅读；独立 handler 由事件选择器查看，异步 result 保持原请求续体。
 
-单纯 Domain Focus 不触发投影或整图动画。Stage、事件、Environment 折叠和 Interface 展开改变查看范围，才请求新投影。端口顺序协调只重排后端声明的孔，按项目隔离，切项目不提供旧项目顺序；未选择事件不能擅自执行首项。Pending 区域使用 data-pending-stage 定位，不匹配正文。
+单纯 Domain Focus 不触发投影或整图动画。Stage、事件、Environment 折叠和 Interface 展开改变查看范围，才请求新投影。端口顺序协调只重排后端声明的孔，按项目隔离，切项目不提供旧项目顺序；未选择事件不能擅自执行首项。
 
 ## 伪代码
 
@@ -57,4 +57,4 @@ acceptFlowProjection()
 
 ## 验证边界
 
-检查五个 Stage、不同 Environment 折叠、跨项目消息方向、标签位置、展开与源码跳转。选择不改变既有视口；执行树和场景经传输不被重新解释。测试位于 UI ENV/test；当前证据只记录在 Progress，未闭合身份与浏览器场景只记录在 Problem Audit。
+检查五个 Stage、不同 Environment 折叠、跨项目消息方向、标签位置、展开与源码跳转。选择不改变既有视口；执行树和场景经传输不被重新解释。自动化回归位于 UI ENV/test；页面行为由对应的项目验证场景覆盖。

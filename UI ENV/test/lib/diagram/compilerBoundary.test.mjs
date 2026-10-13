@@ -13,7 +13,7 @@ test('UI does not import the Flow compiler runtime; expansion is server-owned',(
   const pure=new Set(['metrics','palette','domainColors','environmentDisplay']);
   const presentation=spec.includes('Compiler/presentation/');
   if(presentation && !pure.has(path.basename(spec).replace(/\.ts$/,''))) violations.push(file+': '+spec);
-  if(spec.startsWith('@backend/Compiler/flow')&&spec!=='@backend/Compiler/flow/flowLayers')violations.push(file+': '+spec);
+  if(spec.startsWith('@backend/Compiler/flow'))violations.push(file+': '+spec);
  };
  for(const file of files(root)){
   const source=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);

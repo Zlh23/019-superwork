@@ -24,7 +24,6 @@ const ALLOWED_BODY_KINDS = new Set([
   "await",
   "ask-human",
   "event",
-  "tagOut",
   "alt",
   "switch",
   "opt",
@@ -159,27 +158,31 @@ function checkAlwaysConsecutiveInterfaces(ir, errors) {
 
   const occurrences = new Map();
   const adjacent = new Map();
-  const addOccurrence = (key, prev, next) => {
+  const addOccurrence = (key, callerKey, prev, next) => {
     if (!key) return;
     const list = occurrences.get(key) || [];
-    list.push({ prev, next });
+    list.push({ callerKey, prev, next });
     occurrences.set(key, list);
   };
-  const scanList = (nodes) => {
+  const scanList = (nodes, callerKey) => {
     const list = nodes || [];
     for (let index = 0; index < list.length; index += 1) {
       const key = callKey(list[index]);
       if (key) {
         const prev = index > 0 ? callKey(list[index - 1]) : "";
         const next = index + 1 < list.length ? callKey(list[index + 1]) : "";
-        addOccurrence(key, prev, next);
+        addOccurrence(key, callerKey, prev, next);
         if (next) adjacent.set(key + "→" + next, true);
       }
-      for (const arm of list[index]?.arms || []) scanList(arm.children);
-      scanList(list[index]?.children);
+      for (const arm of list[index]?.arms || []) scanList(arm.children, callerKey);
+      scanList(list[index]?.children, callerKey);
     }
   };
-  for (const bag of Object.values(bodies)) for (const body of Object.values(bag || {})) scanList(body);
+  for (const [domain, bag] of Object.entries(bodies)) {
+    for (const [iface, body] of Object.entries(bag || {})) {
+      scanList(body, domain + "." + iface);
+    }
+  }
 
   const reported = new Set();
   for (const pair of adjacent.keys()) {
@@ -208,7 +211,10 @@ function checkAlwaysConsecutiveInterfaces(ir, errors) {
         const right = callKey(node);
         if (!right || !right.startsWith(domain + ".") || entryKeys.has(right)) continue;
         const uses = occurrences.get(right) || [];
-        if (!uses.length || !uses.every((item) => item.prev === "" && item.next === "")) continue;
+        if (
+          !uses.length ||
+          !uses.every((item) => item.callerKey === left && item.prev === "" && item.next === "")
+        ) continue;
         const pair = left + "→" + right;
         if (reported.has(pair)) continue;
         reported.add(pair);
@@ -255,7 +261,6 @@ function validatePlanIR(ir) {
   );
   if (usesExplicitStageInputs) {
     for (const block of ir.blocks || []) {
-      if (block.pending) continue;
       const inputs = block.inputs || [];
       if (inputs.length !== 1) {
         errors.push(
@@ -278,11 +283,6 @@ function validatePlanIR(ir) {
     });
   }
 
-  for (const item of ir.pendingDesigns || []) {
-    if (item.kind === "interface" && (called.has(item.name) || bound.has(item.name))) {
-      errors.push(`Pending 执行边界：${item.name} 的实现设计尚未确定（${item.file}），不能作为完整流程投影`);
-    }
-  }
   for (const [domain, signatures] of Object.entries(declarations)) {
     const seen = new Set();
     for (const sig of signatures || []) {
@@ -295,7 +295,6 @@ function validatePlanIR(ir) {
       seen.add(iface);
 
       const key = domain + "." + iface;
-      if ((ir.pendingDesigns || []).some(item => item.kind === "interface" && item.name === key)) continue;
       if (!called.has(key) && !bound.has(key)) {
         errors.push(`${domain}.${iface}: 孤立 Interface（未被 Event 绑定、Stage 暴露或调用）`);
       }

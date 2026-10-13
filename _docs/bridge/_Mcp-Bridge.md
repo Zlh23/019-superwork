@@ -9,18 +9,16 @@ Agent ENV 与 Backend ENV 之间的通信边界。本文件只声明跨 Environm
 | --- | --- | --- |
 | ValidationRequest | Agent → Backend | 请求检测当前项目磁盘上的文档 |
 | ValidationResult | Backend → Agent | 本次检测是否通过及 diagnostics |
-| PresentAsk | Agent → Backend | 经 MCP 发起本机问答并等待 Human |
-| PresentBundle | Backend → Agent | 整包问答结果或失败原因 |
-| AnnotationSet | Agent → Backend | 针对一个项目提交的完整、有序语义批注快照；新提交原子替换旧集合 |
+| AnnotationSetRequest | Agent → Backend | 项目名、可选集合标题与完整有序批注草稿；新提交原子替换旧集合。Agent 不提供集合 id、创建时间或已选方案 |
 | AnnotationReceipt | Backend → Agent | 成功时返回 setId 与数量；失败时返回 reason，且旧集合保持不变 |
 | AnnotationClearRequest | Agent → Backend | 指定 project，清除该项目当前批注集合 |
 | AnnotationClearReceipt | Backend → Agent | 幂等清除结果，以及被删除集合的 id 与批注数量 |
 | AnnotationSelectionQuery | Agent → Backend | 按 project 查询当前批注与选择 |
 | AnnotationSelectionView | Backend → Agent | 每条批注的全部方案与 selectedSolutionId 或 null |
 
-`annotate_workspace` 的目标不是自由文本。Backend 必须校验完整语义链；无效目标返回 `{ ok:false, reason }`，其中 reason 指明 annotation id 和不存在的身份，不允许静默接收。
+`annotate_workspace` 的目标不是自由文本。Backend 校验文档、Stage、Control Flow 行与 Interface 步骤身份；无效目标返回 `{ ok:false, reason }`，其中 reason 指明 annotation id 和不存在的身份，不允许静默接收。`flowElementId` 必须同时提供 Stage；`stepId` 必须同时提供 Environment、Domain 与 Interface。
 
-AnnotationSet 只描述“要说明什么、指向什么”，不描述“画在哪里”。像素位置、DOM selector、可见性、卡片坐标和箭头路径均不得跨 MCP Bridge。
+AnnotationSetRequest 只描述“要说明什么、指向什么”，不描述“画在哪里”。像素位置、DOM selector、可见性、卡片坐标和箭头路径均不得跨 MCP Bridge。
 
 ```controlled-flow
 declare bridge Mcp

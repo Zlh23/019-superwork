@@ -6,14 +6,17 @@
 
 ```text
 _docs/
-  → Backend Catalog 发现项目并校验路径
-  → ProjectDocuments 读取 Project、Environment、Domain、Interface 与内部设计
-  → Compiler 解析声明、解析引用、校验并编译 FlowIR / 调用结构
-  → ProjectSnapshot 与逻辑流程查看模型经 App Bridge 返回 UI
+  → Gateway 接收 App / MCP 协议请求
+  → Workspace 发现项目、协调一次请求并组装 ProjectSnapshot / ValidationOutcome
+      ├─ ProjectDocuments 读取 source 与文档阅读模型
+      ├─ FileRules 校验文件、源码归属与 Domain 全局唯一
+      └─ Compiler 编译 FlowIR / CallStructure，并按阅读选择生成逻辑流程投影
+  → Gateway 将 MCP 批注请求交给 DesignReview
+  → Gateway 将项目快照与逻辑流程模型经 App Bridge 返回 UI
   → UI Context 管理当前项目、阅读位置与 Focus
       ├─ Documents 呈现文档、类型与源码索引
       ├─ Diagram 绘制 StageMap、Control Flow 与 Overlay
-      ├─ Review 呈现诊断、Pending 与批注
+      ├─ Review 呈现诊断与批注
       └─ Layout 组合工作台与面板
 ```
 
@@ -23,27 +26,17 @@ _docs/
 
 ### Backend ENV
 
-Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。其 Domain 分工如下：
+Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。Domain 清单和本 Environment 的运行入口见 [Backend ENV 概览](./_Backend-ENV/_Backend-ENV.md)；各 Domain 主文档说明本地职责与实现契约。
 
-- Catalog：发现项目并限制可访问路径。
-- ProjectDocuments：读取 `_docs/` 并装配文档模型。
-- Compiler：解析和校验 Controlled Flow，生成项目编译结果。
-- Projection：校验流程查看请求，并调用 Compiler 生成逻辑查看模型；不计算浏览器几何。
-- FileRules：持有文档、源码目录与语言规则，并提供机械校验。
-- Gateway：挂载 HTTP、MCP 与 SSE 接口。
-- DesignReview：保存并校验批注及方案选择。
-- PresentStore：保留兼容问答 API；UI 当前不使用旧 Present 界面。
+Backend 静态依赖无循环：Gateway → Workspace → ProjectDocuments / FileRules / Compiler；Gateway 另行调用 DesignReview。FileRules 只向 ProjectDocuments 读取文档表达辅助函数；Compiler 与 ProjectDocuments 共用 Backend/shared 的纯文本语法工具。没有被调用的 Domain 反向调用 Workspace。Domain 名称在同一 Project 的所有 Environment 中全局唯一。
 
 ### UI ENV
 
-UI 是独立 Next.js 应用，入口位于 `UI ENV/app/`，页面实现位于 `UI ENV/src/`。其 Domain 分工如下：
+UI 是独立 Next.js 应用，入口位于 `UI ENV/app/`，页面实现位于 `UI ENV/src/`。Domain 清单和运行入口见 [UI ENV 概览](./_UI-ENV/_UI-ENV.md)；各 Domain 主文档说明本地职责与实现契约。`src/shared/` 只放跨 UI Domain 复用的实现及 UI 自己维护的 Bridge 数据类型。
 
-- Context：持有项目快照、当前阅读位置和唯一 Focus。
-- Documents：呈现项目文档、类型、源码认领及分布信息。
-- Diagram：呈现服务端提供的 StageMap 与 Control Flow 数据。
-- Review：呈现诊断、Pending、批注和通知。
-- Layout：组合页面、工具栏和可调整面板。
-- `src/shared/`：只放跨 UI Domain 复用的实现及 UI 自己维护的 Bridge 数据类型。
+### Agent ENV
+
+Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan / Build 流程见 [Agent ENV 概览](./_Agent-ENV/_Agent-ENV.md) 与 Agent Domain 内部设计。
 
 ## Environment 通信与依赖
 
@@ -58,4 +51,3 @@ UI 是独立 Next.js 应用，入口位于 `UI ENV/app/`，页面实现位于 `U
 - Control Flow 消费编译后的调用、消息和执行顺序。
 - Stage 与调用语义由文档和 Backend 编译结果决定；UI 只计算屏幕几何并绘制。
 - 页面 Tab 是查看位置，不代表额外的运行状态；当前 Focus 由 Context 持有。
-- 当前未完成事项只登记在 [Problem Audit](./__Problem-Audit.md)，本轮验证状态只登记在 [Progress](./__Progress.md)。

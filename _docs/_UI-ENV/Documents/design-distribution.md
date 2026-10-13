@@ -2,7 +2,7 @@
 
 实现文件：`UI ENV/src/Documents/components/DomainDesignDistribution.tsx`
 
-分布图作为三层阅读导航，替代 Environment、Domain、内部设计文件的横排名称标签：Project 分布切换 Environment，Environment 分布切换 Domain，Domain 分布切换内部设计。图例名称是 tab，点击控制下方内容并向 Context 提交原有 Focus；选中项高亮。概览只显示简介正文，不提供 To-Do、历史或独立“分布”页签；分布导航继续控制子对象页面。Domain 按内部设计统计，主文件不认领源码；所有文件与行数仅从内部设计汇总；Environment 按 Domain 统计，Project 按 Environment 统计。逐层合并 Backend resolvedImplementationFileStats，按真实路径去重，保留后缀多选与行数/文件数比例图。导航不展示源码文件明细，名称列表一侧显示统计总量；无源码的设计保留零值，不虚构文件。
+分布图作为三层阅读导航，替代 Environment、Domain、内部设计文件的横排名称标签：Project 分布切换 Environment，Environment 分布切换 Domain，Domain 分布切换内部设计。图例名称是 tab，点击控制下方内容并向 Context 提交原有 Focus；选中项高亮。概览只显示简介正文，分布导航控制子对象页面。Domain 按内部设计统计，主文件不认领源码；所有文件与行数仅从内部设计汇总；Environment 按 Domain 统计，Project 按 Environment 统计。逐层合并 Backend resolvedImplementationFileStats，按真实路径去重，保留后缀多选与行数/文件数比例图。导航不展示源码文件明细，名称列表一侧显示统计总量；无源码的设计保留零值，不虚构文件。
 
 ## 后缀筛选
 
@@ -30,7 +30,7 @@ renderDesignDistribution()
 
 ## 导航契约
 
-三层导航共用 DesignDistribution；数据仍来自后端快照的归属与行数，不在 UI 推导新的归属。所有组包含零源码／Pending 组均可选择；后缀筛选只改变统计，不改变可选名称或 Context Focus。沿用名称身份及 data-env/domain/internal-file，图表或批注导航后同步高亮。源码文件列表只在内部设计正文的源码区查看；键盘方向键及 Home/End 可以切换选项。导航使用紧凑高度，名称列表可滚动，不能占满下面的文档。项目概览不再重复放置一份 Environment 分布。
+三层导航共用 DesignDistribution；数据仍来自后端快照的归属与行数，不在 UI 推导新的归属。所有组均可选择；后缀筛选只改变统计，不改变可选名称或 Context Focus。沿用名称身份及 data-env/domain/internal-file，图表或批注导航后同步高亮。源码文件列表只在内部设计正文的源码区查看；键盘方向键及 Home/End 可以切换选项。导航使用紧凑高度，名称列表可滚动，不能占满下面的文档。项目概览不再重复放置一份 Environment 分布。
 
 ## 圆盘显示
 
@@ -42,7 +42,7 @@ renderDesignDistribution()
 
 ## 名称页签与内容共用框体
 
-Environment、Domain、内部设计各自使用一个统一框体，导航与其下方正文共用背景和外边界。圆盘和筛选融入框体顶部，名称页签直接骑在正文顶边，不另套选择框。名称单行排列，过多时横向滚动，不显示会隔开页签与正文的滚动条；选中页签底边开放，与正文同色连通，顶部用所属颜色强调。未选中页签有较暗表面和完整边界。页签只显示名称与状态；统计放在上方信息栏，总量后留出间距，显示当前选中项名称及其行数、文件数。选中项统计随切换与后缀筛选同步更新，不在未选中页签重复展示。保留名称身份、键盘切换、Focus 和筛选行为。简介仍直接显示，不恢复简介 / To-Do / 历史页签。
+Environment、Domain、内部设计各自使用一个统一框体，导航与其下方正文共用背景和外边界。圆盘和筛选融入框体顶部，名称页签直接骑在正文顶边，不另套选择框。名称单行排列，过多时横向滚动，不显示会隔开页签与正文的滚动条；选中页签底边开放，与正文同色连通，顶部用所属颜色强调。未选中页签有较暗表面和完整边界。页签只显示名称与状态；统计放在上方信息栏，总量后留出间距，显示当前选中项名称及其行数、文件数。选中项统计随切换与后缀筛选同步更新，不在未选中页签重复展示。保留名称身份、键盘切换、Focus 和筛选行为。简介仍直接显示。
 
 ## 紧凑高度
 

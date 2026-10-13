@@ -32,11 +32,11 @@
 
 | Domain | 负责什么 |
 | --- | --- |
-| Layout | 组合页面，调整分栏与布局比例。 |
-| Context | 管理项目快照、阅读位置、Stage 导航和当前 Focus。 |
-| Documents | 展示文档、类型、源码和设计分布。 |
-| Diagram | 绘制 StageMap、Control Flow、动画和图形 Overlay。 |
-| Review | 展示错误、警告、Pending 和批注，处理定位与方案选择。 |
+| Layout | [页面与工作台组合](./Layout/Layout.md) |
+| Context | [项目快照、阅读状态与 Focus](./Context/Context.md) |
+| Documents | [文档阅读与导航](./Documents/Documents.md) |
+| Diagram | [StageMap、Control Flow 与绘制](./Diagram/Diagram.md) |
+| Review | [诊断、通知与批注](./Review/Review.md) |
 
 ```controlled-flow
 declare environment UI ENV
@@ -83,7 +83,3 @@ declare environment UI ENV
     revealAnnotation()
     chooseAnnotation() [App.out AnnotationSelection, App.in AnnotationView]
 ```
-
-## 验证记录
-
-当前验证结果只记录在 [Progress](../__Progress.md)，未解决问题只记录在 [Problem Audit](../__Problem-Audit.md)。日期化的浏览器与测试证据保留在 `_AI-verification/`，作为历史记录，不代表当前代码状态。

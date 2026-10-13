@@ -51,32 +51,7 @@ function projectMessageEndpoints(message, collapsedDomain, moduleEnv, collapsedS
   };
 }
 
-/** @deprecated 兼容旧测：单行 graph 消息改写 */
-function projectMessageLine(line, collapsedDomain, moduleEnv, collapsedStubs) {
-  const m = String(line || "").match(/^(\w+)(->>|-->>)(\w+):\s*(.*)$/);
-  if (!m) return line;
-  const next = projectMessageEndpoints(
-    {
-      from: m[1],
-      to: m[3],
-      label: m[4],
-      dashed: m[2] === "-->>",
-    },
-    collapsedDomain,
-    moduleEnv,
-    collapsedStubs,
-  );
-  if (next == null) return null;
-  return (
-    next.from +
-    (next.dashed ? "-->>" : "->>") +
-    next.to +
-    ": " +
-    next.label
-  );
-}
-
-function applyCollapsedEnvProjection(graph, opts) {
+function applyCollapsedEnvProjection(opts) {
   const oldKeys = Array.isArray(opts.messageMorphKeys)
     ? opts.messageMorphKeys.slice()
     : [];
@@ -186,6 +161,5 @@ function applyCollapsedEnvProjection(graph, opts) {
 
 module.exports = {
   applyCollapsedEnvProjection,
-  projectMessageLine,
   projectMessageEndpoints,
 };

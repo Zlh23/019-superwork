@@ -18,14 +18,14 @@
 | `initialize` | 返回 protocolVersion、tools 能力、serverInfo |
 | `notifications/initialized` | 忽略，无响应体 |
 | `ping` | 忽略，无响应体 |
-| `tools/list` | 返回五个工具，含批注提交、清除和选择读取 |
+| `tools/list` | 返回四个当前工具，含项目校验、批注提交、清除和选择读取 |
 | `tools/call` | 按工具名分发到对应 serve Interface；未知名报错 |
 
 ## 规矩
 
 1. 工具清单变更必须先改本文件与对应工具设计，再改 `route.ts`。
 2. Bridge `_Mcp-Bridge.md` 只列跨 Environment Type，不重复本传输面。
-3. 不得在本文件发明第二套 ValidationResult、PresentView 或 Annotation 语义。
+3. 不得在本文件发明第二套 ValidationResult 或 Annotation 语义。
 
 ## 伪代码
 
@@ -34,8 +34,8 @@ POST /api/mcp:
   for msg in asArray(json):
     switch msg.method
       initialize → serverInfo
-      tools/list → [validate_project, present, annotate_workspace, clear_workspace_annotations, read_workspace_annotation_selections]
-      tools/call → serveValidate | servePresent | serveAnnotations | serveClearAnnotations | serveAnnotationSelections
+      tools/list → [validate_project, annotate_workspace, clear_workspace_annotations, read_workspace_annotation_selections]
+      tools/call → serveValidate | serveAnnotations | serveClearAnnotations | serveAnnotationSelections
       ping / initialized → skip
   respond JSON or SSE
 ```

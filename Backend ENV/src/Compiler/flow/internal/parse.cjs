@@ -21,7 +21,7 @@ const {
   desugarInterfaceStatements,
   collectIndentedEntries,
   walkRememberOwners,
-  expandDeclaredEventBodies,
+  expandDeclaredEvents,
   injectFineEventPortIns,
   bareSignature,
   normalizeTypeMarkers,
@@ -113,17 +113,13 @@ function buildIr(source) {
   const declarationKinds = {};
   const declarationErrors = [];
   let declaredEvents = {};
-  let declaredEventBodies = {};
   let declaredEventBind = {};
   let declaredInterfaceBodies = {};
   let declaredInterfaceIo = {};
-  const pendingDesigns = [];
   let blocks = [];
   let moduleEnv = {};
 
-  const inlinePending = require("../../../ProjectDocuments/structureMeta.cjs").extractPendingDesigns(source);
   flow = extractFlow(source);
-  if (inlinePending.length) flow = (flow || "") + "\n" + inlinePending.map(item => "pending-design " + encodeURIComponent(JSON.stringify(item))).join("\n");
   if (flow == null) {
     return { hasFlow: false, warnings: ["没有 controlled-flow 块"], stages: [], alts: [], tabGroups: [], callOwners, humans: [] };
   }
@@ -135,17 +131,7 @@ function buildIr(source) {
   let currentIsExport = false;
   let block = null;
   let stack = [];
-  /** domain 下 event 声明体：准备链写在这里，stage 只引用入口 */
-  let declEvent = null; // { domain, event, depth, children, stack }
-
-  function flushDeclEvent() {
-    if (!declEvent) return;
-    const bag =
-      declaredEventBodies[declEvent.domain] ||
-      (declaredEventBodies[declEvent.domain] = {});
-    bag[declEvent.event] = declEvent.children;
-    declEvent = null;
-  }
+  let skippedEventBodyDepth = null;
 
   const srcLines = flow.split(/\n/);
   for (let li = 0; li < srcLines.length; li++) {
@@ -153,23 +139,15 @@ function buildIr(source) {
     let { depth, line } = splitIndent(raw);
     let isBehaviorDeclaration = false;
     if (!line || line.startsWith("%%")) continue;
-
-    if (line.startsWith("pending-design ")) {
-      const item = JSON.parse(decodeURIComponent(line.slice(15)));
-      pendingDesigns.push(item);
-      if (item.kind === "stage") {
-        const pendingBlock = {label:item.name, parent:item.parent || undefined, pending:true, children:[], inputs:[], outputs:[]};
-        const index = item.parent ? blocks.findIndex(block => block.parent === item.parent) : -1;
-        if (index < 0) blocks.push(pendingBlock); else blocks.splice(index,0,pendingBlock);
-      }
-      continue;
+    if (skippedEventBodyDepth !== null) {
+      if (depth > skippedEventBodyDepth) continue;
+      skippedEventBodyDepth = null;
     }
 
     // loadProjectSource 会先拼各 Environment，再拼 Project。Project 标记必须
     // 结束最后一个 Environment 的解析上下文，否则 Project 的 import/bridge
     // 会被误记到最后一个 ENV（空壳 ENV 尤其容易暴露这个问题）。
     if (line.startsWith("project:")) {
-      flushDeclEvent();
       env = null;
       currentModule = null;
       currentIsExport = false;
@@ -204,7 +182,6 @@ function buildIr(source) {
     // declare bridge Name — 通道形态 + 本通道规则（rule …）
     match = line.match(/^declare\s+bridge\s+([A-Za-z_]\w*)$/);
     if (match) {
-      flushDeclEvent();
       const bridge = { name: match[1], rules: [] };
       bridges.push(bridge);
       env = null;
@@ -242,11 +219,9 @@ function buildIr(source) {
       continue;
     }
 
-    if (declEvent && depth <= declEvent.depth) flushDeclEvent();
 
     match = line.match(/^declare human(?:\s+([A-Za-z_]\w*))?$/);
     if (match) {
-      flushDeclEvent();
       const name = (match[1] || "Human").trim();
       if (!humans.includes(name)) humans.push(name);
       env = null;
@@ -259,7 +234,6 @@ function buildIr(source) {
 
     match = line.match(/^declare environment (.+)$/);
     if (match) {
-      flushDeclEvent();
       env = { name: match[1].trim(), modules: [], exports: [], ports: [], portFaces: {} };
       envs.push(env);
       currentModule = null;
@@ -271,7 +245,6 @@ function buildIr(source) {
 
     match = line.match(/^bind (.+)\.([A-Za-z_]\w*) to (.+)\.([A-Za-z_]\w*)$/);
     if (match) {
-      flushDeclEvent();
       // stage 内 bind/link：只记焊接，不拆掉当前 stage
       if (!block) {
         env = null;
@@ -296,10 +269,9 @@ function buildIr(source) {
       continue;
     }
 
-    // Project：bridge Mcp Agent ENV to Backend ENV（Message 接线；兼容旧 link）
+    // Project：bridge Mcp Agent ENV to Backend ENV（Message 接线）
     match = line.match(/^bridge\s+([A-Za-z_]\w*)\s+(.+)\s+to\s+(.+)$/);
     if (match && !env) {
-      flushDeclEvent();
       const port = match[1];
       const aEnv = match[2].trim();
       const bEnv = match[3].trim();
@@ -315,27 +287,8 @@ function buildIr(source) {
       continue;
     }
 
-    // stage 内：link Http Web UI ENV to Game Backend ENV（旧）
-    match = line.match(/^link\s+([A-Za-z_]\w*)\s+(.+)\s+to\s+(.+)$/);
-    if (match && block) {
-      const port = match[1];
-      const aEnv = match[2].trim();
-      const bEnv = match[3].trim();
-      if (aEnv === bEnv) warnings.push("link 两端不能是同一 Environment：" + line);
-      else {
-        const dup = binds.some(
-          (b) =>
-            (b.aEnv === aEnv && b.aExport === port && b.bEnv === bEnv && b.bExport === port) ||
-            (b.aEnv === bEnv && b.aExport === port && b.bEnv === aEnv && b.bExport === port),
-        );
-        if (!dup) binds.push({ aEnv, aExport: port, aPort: port, bEnv, bExport: port, bPort: port });
-      }
-      continue;
-    }
-
     match = line.match(/^declare link ([A-Za-z_]\w*) between (.+) and (.+)$/);
     if (match) {
-      flushDeclEvent();
       env = null;
       currentModule = null;
       currentIsExport = false;
@@ -356,7 +309,6 @@ function buildIr(source) {
     // port Http FrontNet — 结构上声明埠朝向哪个 Domain（不再靠搜 event Port.In）
     match = line.match(/^port ([A-Za-z_]\w*)(?:\s+([A-Za-z_]\w*))?$/);
     if (match && !block && env) {
-      flushDeclEvent();
       currentModule = null;
       currentIsExport = false;
       const portName = match[1];
@@ -378,11 +330,10 @@ function buildIr(source) {
       continue;
     }
 
-    if (line.startsWith("domain ") || line.startsWith("module ") || line.startsWith("export ")) {
-      flushDeclEvent();
+    if (line.startsWith("domain ") || line.startsWith("export ")) {
       const isExport = line.startsWith("export ");
-      const kind = isExport ? "export" : line.startsWith("domain ") ? "domain" : "module";
-      match = line.match(/^(?:domain|module|export) ([A-Za-z_]\w*)$/);
+      const kind = isExport ? "export" : "domain";
+      match = line.match(/^(?:domain|export) ([A-Za-z_]\w*)$/);
       if (block) warnings.push("stage 内不能声明 " + kind + "：" + line);
       else if (!env) warnings.push(kind + " 不在 environment 中：" + line);
       else if (!match) warnings.push("无法解析：" + line);
@@ -405,31 +356,9 @@ function buildIr(source) {
       continue;
     }
 
-    // 先收旧版 indent event 声明体
-    if (declEvent && depth > declEvent.depth) {
-      const node = parseFlowLine(line, envs);
-      if (!isValidFlowNode(node)) {
-        warnings.push("event " + declEvent.domain + "." + declEvent.event + " 声明体无法解析：" + line);
-        continue;
-      }
-      if (node.kind === "call" || node.kind === "sub") {
-        const label = node.interface + "(" + node.args + ")";
-        rememberOwner(callOwners, label, node.module);
-        if (node.returns) rememberOwner(callOwners, "__return__:" + node.returns, node.module);
-      }
-      const st = declEvent.stack;
-      while (st.length && st[st.length - 1].depth >= depth) st.pop();
-      const parent = st.length ? st[st.length - 1].node : null;
-      if (parent) attachChild(parent, node);
-      else declEvent.children.push(node);
-      st.push({ depth, node });
-      continue;
-    }
-
     // C：event Name -> interface()
     match = line.match(/^event ([A-Za-z_][\w.]*)\s*(?:->|→)\s*([A-Za-z_]\w*)\(\)\s*$/);
     if (match && !block && env && currentModule) {
-      flushDeclEvent();
       const ev = match[1];
       const meth = match[2];
       const bag = declaredEvents[currentModule] || (declaredEvents[currentModule] = []);
@@ -440,21 +369,18 @@ function buildIr(source) {
       continue;
     }
 
-    // 旧：event Name（可带 indent 体）
+    // event Name：声明事件，不内嵌事件处理体。
     match = line.match(/^event ([A-Za-z_][\w.]*)$/);
     if (match && !block && env && currentModule) {
-      flushDeclEvent();
       const ev = match[1];
       const bag = declaredEvents[currentModule] || (declaredEvents[currentModule] = []);
       if (bag.includes(ev)) warnings.push(currentModule + " 重复声明 event：" + ev);
       else bag.push(ev);
-      declEvent = {
-        domain: currentModule,
-        event: ev,
-        depth,
-        children: [],
-        stack: [],
-      };
+      const next = srcLines.slice(li + 1).map(splitIndent).find(row => row.line && !row.line.startsWith("#") && !row.line.startsWith("%%"));
+      if (next && next.depth > depth) {
+        warnings.push("event 声明不能包含缩进处理体；请在 Interface 中使用 handle " + currentModule + "." + ev);
+        skippedEventBodyDepth = depth;
+      }
       continue;
     }
 
@@ -472,7 +398,6 @@ function buildIr(source) {
       /^([A-Za-z_]\w*)\((.*)\)(?:\s*(?:→|->)\s*(\S+))?(?:\s*\[([^\]]*)\])?\s*\{?\s*$/,
     );
     if (match && !block && env && currentModule) {
-      flushDeclEvent();
       const meth = match[1];
       const ioTags = parseIoTags(match[4] || "");
       for (const t of ioTags) {
@@ -536,7 +461,6 @@ function buildIr(source) {
 
     match = line.match(/^stage\s+(.+)$/);
     if (match) {
-      flushDeclEvent();
       env = null;
       currentModule = null;
       currentIsExport = false;
@@ -761,27 +685,10 @@ function buildIr(source) {
     stack.push({ depth, node });
   }
 
-  flushDeclEvent();
 
-  // 旧写法：stage 下直接 Domain.iface() → 视为单个 in，out 为空
   for (const item of blocks) {
     if (!item.inputs) item.inputs = [];
     if (!item.outputs) item.outputs = [];
-    if (item.inputs.length) continue;
-    const topCalls = (item.children || []).filter(
-      (n) => n && n.kind === "call" && n.module && n.interface,
-    );
-    if (!topCalls.length) continue;
-    warnings.push(
-      "stage " +
-        item.label +
-        " 请改用 in/out 声明；已把顶层 Call 当作 in（out 为空）",
-    );
-    for (const c of topCalls) {
-      const bare = String(c.interface || "").replace(/\s*\(.*$/, "").trim();
-      item.inputs.push({ domain: c.module, interface: bare });
-      c._stageRole = "in";
-    }
   }
 
   for (const link of links) {
@@ -897,9 +804,8 @@ function buildIr(source) {
     for (const o of item.outputs || []) {
       if (o.domain && o.interface) stageOuts.add(o.domain + "." + o.interface);
     }
-    expandDeclaredEventBodies(
+    expandDeclaredEvents(
       item.children,
-      declaredEventBodies,
       declaredEventBind,
       declaredInterfaceBodies,
       stageOuts,
@@ -915,9 +821,8 @@ function buildIr(source) {
       if (o.domain && o.interface) stageOuts.add(o.domain + "." + o.interface);
     }
     if (!stageOuts.size) continue;
-    expandDeclaredEventBodies(
+    expandDeclaredEvents(
       item.children,
-      declaredEventBodies,
       declaredEventBind,
       declaredInterfaceBodies,
       stageOuts,
@@ -934,17 +839,6 @@ function buildIr(source) {
     declaredInterfaceBodies,
     stageExposed,
   );
-
-
-  function exportsAreBound(a, b) {
-    if (!a || !b || a === b) return false;
-    return binds.some(
-      (item) =>
-        (item.aExport === a && item.bExport === b) ||
-        (item.aExport === b && item.bExport === a)
-    );
-  }
-
   function walkAsyncFrames(nodes) {
     for (const node of nodes || []) {
       if (isAsyncFrame(node.kind) || node.kind === "mount" || node.kind === "unmount") {
@@ -960,7 +854,7 @@ function buildIr(source) {
         }
       }
       if (isFrameBox(node.kind) || node.kind === "mount" || node.kind === "unmount" || node.kind === "event") walkAsyncFrames(node.children);
-      else if (node.kind === "request" || node.kind === "cross" || node.kind === "call" || node.kind === "sub") walkAsyncFrames(node.children);
+      else if (node.kind === "cross" || node.kind === "call" || node.kind === "sub") walkAsyncFrames(node.children);
       else if (node.kind === "alt" || node.kind === "par" || node.kind === "switch") {
         for (const arm of node.arms || []) walkAsyncFrames(arm.children);
       }
@@ -1140,7 +1034,6 @@ function buildIr(source) {
       blocks,
       exportNames: [...exportNames],
       declaredEvents,
-      declaredEventBodies,
       declaredEventBind,
       declaredInterfaceBodies,
       declaredInterfaceIo,
@@ -1151,7 +1044,6 @@ function buildIr(source) {
       declaredInterfaces: Object.fromEntries(Object.entries(declaredInterfaces).map(([domain, signatures]) => [domain, signatures.filter(sig => !(declaredBehaviors[domain] || []).includes(sig.split("(")[0]))])),
       callOwners,
     };
-  ir.pendingDesigns = pendingDesigns;
   ir.stageScopes = blocks.map(block => {
     const root = block.children.find(node => node.kind === "call" && node._stageRole === "in");
     return { stage: block.label, rootKind: root?._scopeRoot ? "scope" : "in", owner: root?.module || "", behavior: root?.interface || "",
@@ -1172,7 +1064,7 @@ function buildIr(source) {
           }
         }
         findReturns(node.children);
-        return { domain: node.domain, event: node.event, kind: node.eventKind || "legacy", continuations };
+        return { domain: node.domain, event: node.event, kind: node.eventKind || "event", continuations };
       }) };
   });
   ir.callStructure = buildCallStructure(ir, null);

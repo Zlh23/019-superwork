@@ -8,10 +8,7 @@
  *   Other.interface() / Http.cross(...)  调用（序列图 + 接口图）
  */
 
-const {
-  extractFlow,
-  splitIndent,
-} = require("../Compiler/flow/internal/shared.cjs");
+const { extractFlow, splitIndent } = require("../shared/controlledFlowText.cjs");
 const { interfaceKey, bareInterfaceName } = require("./structureMeta.cjs");
 
 /**
@@ -19,10 +16,10 @@ const { interfaceKey, bareInterfaceName } = require("./structureMeta.cjs");
  * 写法（在 domain 上方的 # 说明里）：
  *   # 字段：
  *   # - name: {{Type}} — 含义
- * 「状态：」作同义标题（兼容旧说法）。
+ * 使用「字段：」作为字段段标题。
  */
 
-const FIELD_SECTION_RE = /^(?:字段|状态)\s*[：:.]?\s*$/;
+const FIELD_SECTION_RE = /^字段\s*[：:.]?\s*$/;
 const FIELD_LINE_RE =
   /^-\s*([A-Za-z_]\w*)\s*:\s*(\{\{\s*([A-Za-z_]\w*)\s*\}\})\s*(?:[—\-–|:]\s*|\s+)(.+)$/;
 
@@ -67,7 +64,6 @@ function splitDomainNotes(notes) {
       });
       continue;
     }
-    // 旧写法「状态：conn、…」且无结构化字段 → 留在说明里，方便迁移可见
     if (inFields) {
       // 字段段内非列表行：并入说明，结束字段段
       inFields = false;

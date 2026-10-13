@@ -25,7 +25,6 @@
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | openStages | string[] | 正在查看的 Stage |
-| activeFlowLayer | string \| null | StageMap 顶层流程层（协作 / 生命） |
 | activeTabs | string[] | 当前入口页签 |
 | collapsedEnvs | string[] | 折叠的 Environment |
 | focus | WorkspaceFocus \| null | 统一阅读焦点 |
@@ -57,7 +56,7 @@
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及稳定步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及带 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |
@@ -72,7 +71,7 @@
 | pathTerminals? | Record<string, FlowElementAnchor> | pathTerminals |
 | environmentOrder? | string[] | environmentOrder |
 | actors | Array<{ name: string; isHuman: boolean; envName: string; collapsed?: boolean; kind?: "human" \| "port" \| "export" \| "module" \| "unknown" }> | 参与者集合 |
-| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
+| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; annotationId?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; annotationId?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; annotationId?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
 
 ## FlowScene
 
@@ -127,6 +126,14 @@
 | projectDoc | ProjectDocView \| null | 项目文档模型 |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
+## ProjectUpdate
+
+App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新请求 ProjectSnapshot。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 已校验并发生更新的项目目录名 |
+
 
 ## AnnotationView
 
@@ -147,7 +154,6 @@
 | internalFile? | string | 内部设计身份 |
 | interface? | string | Interface 名称 |
 | stage? | string | 所属 Stage |
-| elementId? | string | 元素身份 |
 | flowElementId? | string | Control Flow 元素身份 |
 | stepId? | string | 内部步骤身份 |
 
@@ -226,6 +232,48 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | parentTopology | StageMapTopology \| null | 父页逻辑 |
 | tabGroups | FlowTabGroup[] | 入口页签 |
 | controlPortOrder | ControlPortOrder \| null | 阅读顺序 |
+
+## AnnotationKind
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `debug` | 带候选方案的评审批注 |
+| `description` | 只提供说明正文的批注 |
+
+## AnnotationSeverity
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `note` | 一般提示 |
+| `suggestion` | 改进建议 |
+| `warning` | 风险提示 |
+
+## AnnotationPlacement
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `auto` | 由 UI 空间布局选择位置 |
+| `top` | 优先放在目标上方 |
+| `right` | 优先放在目标右侧 |
+| `bottom` | 优先放在目标下方 |
+| `left` | 优先放在目标左侧 |
+
+## AnnotationChoiceRequest
+
+App Bridge `POST /api/annotations` 的请求体；同一方案重复提交表示取消。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名 |
+| setId | string | 当前批注集合身份 |
+| annotationId | string | 批注身份 |
+| solutionId | string | 候选方案身份 |
 
 ## AnnotationSet
 

@@ -23,15 +23,15 @@ test('编译文件快照嵌套复用，下一次请求重新读取', () => {
 });
 
 test('完整独立校验只解析一次，每个文档文件只从磁盘读取一次', () => {
-  const compiler = path.resolve('Backend ENV/src/Compiler');
+  const workspace = path.resolve('Backend ENV/src/Workspace');
   const result = JSON.parse(execFileSync(process.execPath, ['-e', `
     const fs = require('node:fs'), path = require('node:path');
-    const compiler = ${JSON.stringify(compiler)};
-    const parser = require(path.join(compiler,'flow/internal/parse.cjs'));
+    const workspace = ${JSON.stringify(workspace)};
+    const parser = require(path.resolve(workspace,'../Compiler/flow/internal/parse.cjs'));
     let parses = 0;
     const parse = parser.parseFlow;
     parser.parseFlow = (...args) => { parses++; return parse(...args); };
-    const validator = require(path.join(compiler,'validateWorkspaceDocs.cjs'));
+    const validator = require(path.join(workspace,'validateWorkspaceDocs.cjs'));
     const reads = new Map(), read = fs.readFileSync;
     fs.readFileSync = (file,...args) => {
       if (typeof file === 'string' && file.endsWith('.md')) {

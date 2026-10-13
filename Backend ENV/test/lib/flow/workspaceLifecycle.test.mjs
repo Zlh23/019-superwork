@@ -4,12 +4,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
+const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 const { compileFlow } = require("../../../src/Compiler/flow/internal/index.cjs");
 const docs = fileURLToPath(new URL("../../../_docs", import.meta.url));
@@ -123,7 +118,7 @@ test("Context 项目请求与接纳是 Update 内部步骤，不创建公开调�
     const rows = flow.sequenceModel.rows;
     const messages = rows.filter((row) => row.kind === "message").map((row) => row.message);
     assert.equal(messages.filter((m) => m.label.includes("ProjectRequest")).length, 1);
-    assert.equal(messages.filter((m) => m.label.includes("ProjectSnapshot")).length, 1);
+    assert.equal(messages.filter((m) => m.label.includes("ProjectSnapshot")).length, 2, "Workspace 回到 Gateway 后由 Gateway 沿 App Bridge 回复 Context");
     assert.equal(rows.some((row) => row.kind === "note" && row.note.actors.includes("Context") && /interface (loadProject|acceptProject)/.test(row.note.text)), false);
     const handler = flatten(block("Update").children).find((node) => node.kind === "event" && node.domain === "Context" && node.event === event);
     const steps = flatten(handler.children).filter((node) => node.kind === "step").map((node) => node.text).join("\n");

@@ -2375,20 +2375,6 @@ text.type-ref-host {
 }
 
 
-/* Pending describes unfinished design; it never implies execution. */
-.pending-design {
-  background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgba(148,163,184,.09) 9px 11px);
-  border: 1px dashed #64748b;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.pending-design-label { color: #cbd5e1; font-size: 12px; margin-bottom: 8px; }
-
-
-.pending-design .pending-design { background-image: none; border-color: transparent; }
-
-
 .distribution-file { display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:11px; }
 
 .distribution-file code { overflow-wrap:anywhere; }

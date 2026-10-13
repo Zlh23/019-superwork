@@ -62,33 +62,3 @@ test("extractStructureMeta：标题状态不被后续 in/out 字段覆盖", () =
   assert.equal(row.in, "Backend.loadProject");
   assert.equal(row.out, "UI.renderWorkspace");
 });
-
-test("T004：从 docs/test/ 加载；out 皆可观测", () => {
-  const docs = path.resolve(__dirname, "../../../../../T004/docs");
-  const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
-  const { projectDoc, environments } = loadWorkspaceDocs(docs);
-  assert.match(projectDoc.testPath || "", /docs\/test\/__Project/);
-  assert.ok(projectDoc.phases[0].rows.length >= 1);
-  assert.equal(typeof projectDoc.phases[0].rows[0].pass, "boolean");
-  for (const env of environments) {
-    assert.match(env.testPath || "", /docs\/test\//);
-  }
-  const phases = [
-    ...projectDoc.phases,
-    ...environments.flatMap((e) => [
-      ...e.parts.phases,
-      ...e.parts.domains.flatMap((d) =>
-        d.interfaces.flatMap((i) => i.phases),
-      ),
-    ]),
-  ];
-  for (const p of phases) {
-    for (const r of p.rows || p.aiRows || []) {
-      assert.notEqual(
-        (r.out || "").trim(),
-        "None",
-        `${p.title || "tests"} out 不可为裸 None：in=${r.in} note=${r.note}`,
-      );
-    }
-  }
-});

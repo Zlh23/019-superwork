@@ -30,7 +30,8 @@ function asyncFramePillText(node, declaredInterfaces) {
 
 /** 协程/线程：与 event 同款自环时间点，不再画虚线大框 */
 function emitAsyncFrameAsSelfTick(
-  emitLine,
+  emitMessage,
+  emitNote,
   node,
   declaredInterfaces,
   moduleEnv,
@@ -42,8 +43,8 @@ function emitAsyncFrameAsSelfTick(
     return;
   }
   const meth = interfaceBoxName(node.interface || node.label);
-  emitLine(node.domain + "->>" + node.domain + ": " + node.kind);
-  emitLine("Note over " + actorOf(node.domain) + ": interface " + meth);
+  emitMessage(node.domain, node.domain, node.kind, false);
+  emitNote(actorOf(node.domain), "interface " + meth);
   const leadName = node.interface || node.label || "";
   for (const child of node.children || []) {
     if (

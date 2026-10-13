@@ -1,21 +1,11 @@
 'use strict';
 
-function extractFlow(source) {
-  const match = String(source || "").match(/```controlled-flow[^\n]*\r?\n([\s\S]*?)```/);
-  return match ? match[1] : null;
-}
-
-function splitIndent(raw) {
-  const expanded = raw.replace(/\t/g, "  ").replace(/\r$/, "");
-  const match = expanded.match(/^( *)(.*)$/);
-  return { depth: match[1].length, line: match[2].trim() };
-}
+const { extractFlow, splitIndent } = require("../../../shared/controlledFlowText.cjs");
 
 function hasCall(nodes) {
   return (nodes || []).some((node) => {
     if (node.kind === "call" || node.kind === "sub") return true;
     if (
-      node.kind === "request" ||
       node.kind === "cross" ||
       node.kind === "event" ||
       node.kind === "env" ||
@@ -161,15 +151,6 @@ function parseFlowLine(line, envs) {
   }
   match = line.match(/^await\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)$/);
   if (match) return { kind: "await", args: match[1], children: [] };
-  match = line.match(/^tag\.out\s+(\S+)(?:\s*=>\s*([A-Za-z_]\w*))?$/);
-  if (match) {
-    return {
-      kind: "tagOut",
-      label: match[1].trim(),
-      toActor: match[2] || "",
-      children: [],
-    };
-  }
   // 内置 Human：ask Human {{Out}}.await({{In}})
   match = line.match(
     /^ask\s+([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\.await\s*\(\s*(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)\s*\))?$/,
@@ -270,17 +251,6 @@ function parseFlowLine(line, envs) {
       children: [],
     };
   }
-  match = line.match(/^request ([A-Za-z_]\w*)\.([A-Za-z_]\w*)(?:\((.*)\))?(?:\s*->\s*(.+))?$/);
-  if (match) {
-    return {
-      kind: "request",
-      link: match[1],
-      api: match[2],
-      args: match[3] || "",
-      returns: match[4] ? match[4].trim() : "",
-      children: [],
-    };
-  }
   match = line.match(/^call ([A-Za-z_]\w*)\.([A-Za-z_]\w*)\((.*)\)(?:\s*->\s*(.+))?$/);
   if (match) {
     return {
@@ -302,7 +272,6 @@ function isValidFlowNode(node) {
   if ((node.kind === "mount" || node.kind === "unmount") && (!node.domain || !node.label)) return false;
   if (node.kind === "annotate" && (!node.module || !node.text)) return false;
   if (node.kind === "event" && (!node.domain || !node.event)) return false;
-  if (node.kind === "tagOut" && !node.label) return false;
   if (node.kind === "env" && !node.envName) return false;
   if (node.kind === "port-in" && (!node.portName || !node.args)) return false;
   if (node.kind === "await" && !node.args) return false;
@@ -444,6 +413,10 @@ function desugarCStatement(line, envs) {
     return node;
   }
 
+  // Retired event-output tag syntax must not fall through to Bridge.out.
+  match = text.match(/^tag\.out\s+\S+(?:\s*=>\s*.+)?$/);
+  if (match) return { kind: "step", text, children: [] };
+
   // Bridge.out Type  （新语法；等价于 Bridge.cross({{Type}})）
   match = text.match(
     /^([A-Za-z_]\w*)\.out\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\s*=>\s*(.+))?$/,
@@ -489,7 +462,7 @@ function desugarCStatement(line, envs) {
     return parseFlowLine(callLine, envs);
   }
 
-  // 兼容旧关键字行 / # annotate
+  // 处理其他仍受支持的 Flow 语句行
   const flowed = parseFlowLine(text, envs);
   if (flowed) return flowed;
 
@@ -499,29 +472,6 @@ function desugarCStatement(line, envs) {
     text,
     children: [],
   };
-}
-
-/**
- * 顺序语句（缩进块）→ AST。嵌套靠更深缩进；await 后同层剩余语句挂到 await.children。
- * entries: [{ depth, line }] 或纯字符串（无嵌套容器时）。
- */
-function stripStructureEntries(entries) {
-  const out = [];
-  let skipBelow = null;
-  for (const e of entries || []) {
-    const t = String(e.line || "").trim();
-    if (skipBelow != null) {
-      if (e.depth > skipBelow) continue;
-      skipBelow = null;
-    }
-    if (/^phase\b/.test(t) || /^pretest\b/.test(t)) {
-      skipBelow = e.depth;
-      continue;
-    }
-    if (/^(ai|human)\b/.test(t)) continue;
-    out.push(e);
-  }
-  return out;
 }
 
 function desugarInterfaceStatements(rawLines, envs, warnings, where) {
@@ -539,7 +489,7 @@ function desugarInterfaceStatements(rawLines, envs, warnings, where) {
     }
   }
   return desugarIndentEntries(
-    stripStructureEntries(entries),
+    entries,
     envs,
     warnings,
     where,
@@ -685,18 +635,6 @@ function desugarIndentEntries(entries, envs, warnings, where) {
     flat.push(headNode);
   }
 
-  function attachToChain(chainRoot, node) {
-    let cur = chainRoot;
-    while (
-      cur.children &&
-      cur.children.length === 1 &&
-      (cur.children[0].kind === "call" || cur.children[0].kind === "cross")
-    ) {
-      cur = cur.children[0];
-    }
-    (cur.children || (cur.children = [])).push(node);
-  }
-
   // 合并：同层 `Bridge.out T` + 随后 `await U` → 带 await 的 cross（不设 _awaitTail，避免吞掉后续同层语句）
   const merged = [];
   for (let j = 0; j < flat.length; j++) {
@@ -835,26 +773,8 @@ function collectStageExposedInterfaces(blocks) {
     for (const o of block.outputs || []) {
       if (o.domain && o.interface) exposed.add(o.domain + "." + o.interface);
     }
-    // 兼容：尚无 inputs 数组时扫顶层 call
-    if (!(block.inputs && block.inputs.length)) {
-      for (const node of block.children || []) {
-        if (node.kind === "call" && node.module && node.interface) {
-          const bare = String(node.interface || "").replace(/\s*\(.*$/, "").trim();
-          if (bare) exposed.add(node.module + "." + bare);
-        }
-      }
-    }
   }
   return exposed;
-}
-
-/** 某 Stage 的 out 集合（转 Stage / 薄跳转） */
-function collectStageOutputKeys(block) {
-  const outs = new Set();
-  for (const o of (block && block.outputs) || []) {
-    if (o.domain && o.interface) outs.add(o.domain + "." + o.interface);
-  }
-  return outs;
 }
 
 function ifaceKeyOfCall(node) {
@@ -867,9 +787,8 @@ function ifaceKeyOfCall(node) {
  * @param {boolean} [expandStageRoots=true] Stage 顶层暴露的 Interface 要展开；
  *   嵌套的已暴露 Interface 视为转 Stage 薄跳转，不灌体。
  */
-function expandDeclaredEventBodies(
+function expandDeclaredEvents(
   nodes,
-  declaredEventBodies,
   declaredEventBind,
   declaredInterfaceBodies,
   stageExposed,
@@ -892,9 +811,6 @@ function expandDeclaredEventBodies(
             children: [],
           },
         ];
-      } else {
-        const body = ((declaredEventBodies || {})[node.domain] || {})[node.event];
-        if (body && body.length) node.children = cloneBlocks(body);
       }
     }
     if (node.kind === "call" && !node._bodyExpanded) {
@@ -918,9 +834,8 @@ function expandDeclaredEventBodies(
     }
     if (node.arms) {
       for (const arm of node.arms) {
-        expandDeclaredEventBodies(
+        expandDeclaredEvents(
           arm.children,
-          declaredEventBodies,
           declaredEventBind,
           declaredInterfaceBodies,
           exposed,
@@ -929,9 +844,8 @@ function expandDeclaredEventBodies(
       }
     }
     if (node.children) {
-      expandDeclaredEventBodies(
+      expandDeclaredEvents(
         node.children,
-        declaredEventBodies,
         declaredEventBind,
         declaredInterfaceBodies,
         exposed,
@@ -1071,9 +985,8 @@ function injectFineEventPortIns(
         });
         injected += 1;
       }
-      expandDeclaredEventBodies(
+      expandDeclaredEvents(
         block.children,
-        {},
         declaredEventBind,
         declaredInterfaceBodies,
         exposed,
@@ -1086,7 +999,7 @@ function injectFineEventPortIns(
 
 
 /**
- * stage 顶层暴露的 Interface（call）或旧 event → 互斥展开组。
+ * Stage 顶层暴露的 Interface（call）或 event → 互斥展开组。
  * 不进入 env/port-in（注入细事件不是 Project 扳动的入口）。
  */
 function collectStageEventGroups(blocks) {
@@ -1190,11 +1103,10 @@ module.exports = {
   ioTagsEqual,
   desugarCStatement,
   desugarInterfaceStatements,
-  stripStructureEntries,
   desugarIndentEntries,
   collectIndentedEntries,
   walkRememberOwners,
-  expandDeclaredEventBodies,
+  expandDeclaredEvents,
   injectFineEventPortIns,
   parseFinePortInEvent,
   bareSignature,
@@ -1202,6 +1114,5 @@ module.exports = {
   collectStageEventGroups,
   collectStageHandlerGroups,
   collectStageExposedInterfaces,
-  collectStageOutputKeys,
   ifaceKeyOfCall,
 };

@@ -4,9 +4,8 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { GET as getProject, POST as postProject } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
-import { GET as getPresent, POST as postPresent } from "@backend/Gateway/presentRoute";
 import { GET as getProjectUpdates } from "@backend/Gateway/projectUpdatesRoute";
-import { GET as getAnnotations, POST as postAnnotations, DELETE as deleteAnnotations } from "@backend/DesignReview/annotationRoute";
+import { GET as getAnnotations, POST as postAnnotations } from "@backend/DesignReview/annotationRoute";
 import { GET as getMcp, POST as postMcp } from "@backend/Gateway/mcpRoute";
 
 type Route = (request: Request) => Response | Promise<Response>;
@@ -14,9 +13,8 @@ type Route = (request: Request) => Response | Promise<Response>;
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject, POST: postProject },
   "/api/projects": { GET: getProjects },
-  "/api/present": { GET: getPresent, POST: postPresent },
   "/api/project/updates": { GET: getProjectUpdates },
-  "/api/annotations": { GET: getAnnotations, POST: postAnnotations, DELETE: deleteAnnotations },
+  "/api/annotations": { GET: getAnnotations, POST: postAnnotations },
   "/api/mcp": { GET: getMcp, POST: postMcp },
 };
 

@@ -29,7 +29,7 @@ test("StageMap：Plan 暴露入口与推导出口，不依赖 stage 尾代码 ou
   assert.ok(layout.edges.some(e => e.targetStage === "Build"));
 });
 
-test("StageMap 线性：ELK Start → 入口端口", async () => {
+test("StageMap 不从 Stage 顺序推造入口与线性转移", async () => {
   const layout = await buildStageMapLayout(
     ["A", "B"],
     [
@@ -37,9 +37,9 @@ test("StageMap 线性：ELK Start → 入口端口", async () => {
       { stage: "B", tabs: [{ id: "b1", label: "GoB" }] },
     ],
   );
-  assert.ok(layout.start);
-  assert.ok(layout.ports.some((p) => p.eventLabel === "GoA" || p.eventLabel === ""));
-  assert.ok(layout.edges.some((e) => e.fromId === "__stage_map_entry__"));
+  assert.equal(layout.start, null);
+  assert.deepEqual(layout.ports, []);
+  assert.deepEqual(layout.edges, []);
 });
 
 test("StageMap：真实 Start Stage 不得与虚拟 entry 身份碰撞", async () => {
@@ -70,12 +70,10 @@ test("Stage containment pages keep original sibling transitions and separate the
   const rootMap = await buildStageMapLayout(roots, ir.tabGroups, ir.blocks);
   const childMap = await buildStageMapLayout(children, ir.tabGroups, ir.blocks);
   assert.deepEqual(new Set(rootMap.boxes.map(box => box.stage)), new Set(["Start", "Update", "End"]));
-  assert.deepEqual(new Set(childMap.boxes.map(box => box.stage)), new Set(["Idle", "Plan", "Build"]));
+  assert.deepEqual(new Set(childMap.boxes.map(box => box.stage)), new Set(["Plan", "Build"]));
   assert.ok(rootMap.edges.some(edge => edge.targetStage === "Update"));
   assert.ok(childMap.edges.some(edge => edge.targetStage === "Build"));
-  assert.equal(ir.blocks.find(block => block.label === "Idle").pending, true);
-  assert.equal(ir.blocks.find(block => block.label === "Idle").inputs.length, 0);
-  assert.equal(children[0], "Idle");
+  assert.equal(children[0], "Plan");
 });
 
 test("StageMap目标按后端完整契约，跨Domain同名入口不取首个", () => {
@@ -141,11 +139,4 @@ test("同名多入口导航使用完整Domain契约，不选择首个Tab", async
  const id=ambiguous.ids.inputs[JSON.stringify(['Target','B.run'])];
  assert.equal(ambiguous.navigation[id].tabId,undefined);
  assert.equal(ambiguous.navigation[id].domain,'B');
-});
-
-test("旧平面项目真实入口不与空占位并存", async () => {
- const ir=Flow.parseFlow(loadProjectSource(path.resolve(HERE,"../../../../../T004/docs")));
- const topology=buildStageTopology(ir.stages,ir.tabGroups,ir.blocks);
- const layout=await layoutCompiled(ir.stages,ir.tabGroups,ir.blocks,undefined,topology);
- for(const port of layout.ports) assert.ok(port.id, `入口缺少身份 ${port.stage}:${port.eventLabel}`);
 });

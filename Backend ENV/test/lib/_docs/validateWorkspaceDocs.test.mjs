@@ -6,10 +6,10 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { validateWorkspaceDocs } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
+const { validateWorkspaceDocs } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
 
 test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
-  const { validateStageInterfaceCoverage } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
+  const { validateStageInterfaceCoverage } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
   const environments = [{
     name: "UI ENV",
     parts: { domains: [{
@@ -24,6 +24,19 @@ test("Stage 覆盖检测逐条 warning，但不伪造流程", () => {
   assert.deepEqual(validateStageInterfaceCoverage(environments, blocks), [
     "Stage 未覆盖 Interface：UI ENV/Layout.renderDocs()",
   ]);
+});
+
+test("Domain 名称在同一 Project 的所有 Environment 中全局唯一", () => {
+  const { validateGlobalDomainNames } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
+  const domains = (names) => ({ parts: { domains: names.map((name) => ({ name })) } });
+  assert.deepEqual(validateGlobalDomainNames([
+    { name: "Backend ENV", ...domains(["Compiler", "ProjectDocuments"]) },
+    { name: "UI ENV", ...domains(["Layout", "Documents"]) },
+  ]), []);
+  assert.deepEqual(validateGlobalDomainNames([
+    { name: "Backend ENV", ...domains(["Documents"]) },
+    { name: "UI ENV", ...domains(["Documents"]) },
+  ]), ["Domain 名称必须在 Project 内全局唯一：「Documents」同时属于 Backend ENV 与 UI ENV"]);
 });
 
 const workspaceDocsDir = path.resolve(
@@ -43,7 +56,6 @@ test("工作台 docs：结构零错误，未编排公开 Interface 诚实告警"
   assert.equal(result.ok, true, result.errors.join("\n"));
   assert.ok(result.warnings.length > 0);
   assert.ok(result.warnings.every((warning) => warning.startsWith("Stage 未覆盖 Interface：")));
-  assert.ok(result.warnings.includes("Stage 未覆盖 Interface：Backend ENV/Gateway.servePresent()"));
   assert.ok(result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Context.showCatalog()"));
   assert.ok(!result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Layout.renderDocs()"));
 });
@@ -52,13 +64,13 @@ test("所有自动化测试都位于 Environment/test，不进入 src", () => {
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   for (const environment of ["Backend ENV", "UI ENV"]) {
     const sourceRoot = path.join(projectDir, environment, "src");
-    const pending = [sourceRoot];
-    while (pending.length) {
-      const directory = pending.pop();
+    const directories = [sourceRoot];
+    while (directories.length) {
+      const directory = directories.pop();
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
         if (entry.isSymbolicLink()) continue;
         const file = path.join(directory, entry.name);
-        if (entry.isDirectory()) pending.push(file);
+        if (entry.isDirectory()) directories.push(file);
         else assert.doesNotMatch(entry.name, /\.(?:test|spec)\./, file);
       }
     }
@@ -107,7 +119,6 @@ test("工作台内部设计遵守统一文件格式", () => {
   for (const environment of workspace.environments) {
     for (const domain of environment.parts.domains || []) {
       for (const document of domain.documents || []) {
-        if (document.pending) continue;
         assert.match(document.markdown, /^#\s+\S.+$/m, document.path);
         assert.ok(document.reading.intro.trim(), document.path);
         if (document.implementedInterfaces.length > 0) {
@@ -180,7 +191,12 @@ test("源码归属携带真实行数并按行数降序稳定排列", () => {
 
 test("Domain 主文件不持有源码，公共入口归内部设计", () => {
   const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
+  const { prepareWorkspaceModel } = require("../../../src/Workspace/prepareWorkspaceModel.cjs");
+  const { parseFlow } = require("../../../src/Compiler/flow/internal/parse.cjs");
+  const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
+  const ir = parseFlow(loadProjectSource(workspaceDocsDir));
+  prepareWorkspaceModel(workspaceDocsDir, workspace, ir);
   const compiler = workspace.environments
     .find((environment) => environment.name === "Backend ENV")
     ?.parts.domains.find((domain) => domain.name === "Compiler");
@@ -205,21 +221,21 @@ test("HTTP 项目入口属于 Gateway，业务编译仍归 Compiler", () => {
     return (ownership.claimsByCanonicalPath.get(canonical) || []).map((claim) => claim.owner);
   };
   assert.deepEqual(ownerOf("Backend ENV/src/Gateway/projectRoute.ts"), [
-    "Backend ENV/Gateway/migration-ownership.md",
+    "Backend ENV/Gateway/app-bridge.md",
   ]);
   assert.deepEqual(ownerOf("UI ENV/src/Layout/framework/page.tsx"), [
     "UI ENV/Layout/framework-entry.md",
   ]);
-  assert.deepEqual(ownerOf("Backend ENV/src/Compiler/compileProject.ts"), [
-    "Backend ENV/Compiler/compile-pipeline.md",
+  assert.deepEqual(ownerOf("Backend ENV/src/Workspace/compileProject.ts"), [
+    "Backend ENV/Workspace/project-workflows.md",
   ]);
-  assert.deepEqual(ownerOf("Backend ENV/src/Catalog/projectPath.ts"), [
-    "Backend ENV/Catalog/path-safety.md",
+  assert.deepEqual(ownerOf("Backend ENV/src/Workspace/projectPath.ts"), [
+    "Backend ENV/Workspace/project-workflows.md",
   ]);
 });
 
 test("实现 Skill 必须落在 Agent/skills/<name>/SKILL.md", () => {
-  const { skillExists } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
+  const { skillExists } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   assert.equal(skillExists(projectDir, "document-first-change"), true);
   assert.equal(skillExists(projectDir, "missing-skill-xyz"), false);
@@ -275,7 +291,7 @@ test("同一 owner 的精确路径与 glob 重叠也必须报错", () => {
 });
 
 test("Environment 源码只能由同名 Environment 的内部设计认领", () => {
-  const { sourceEnvironmentName } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
+  const { sourceEnvironmentName } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
   assert.equal(sourceEnvironmentName("Backend ENV/src/PresentStore/store.ts"), "Backend ENV");
   assert.equal(sourceEnvironmentName("UI ENV/src/Present/components/PresentWorkspace.tsx"), "UI ENV");
   assert.equal(sourceEnvironmentName("src/app/page.tsx"), "");
@@ -326,7 +342,7 @@ test("内部设计只能认领自己的 Domain 目录", () => {
   const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-cross-domain-"));
   try {
-    const source = "Backend ENV/src/Catalog/foreign.ts";
+    const source = "Backend ENV/src/Workspace/foreign.ts";
     fs.mkdirSync(path.dirname(path.join(projectDir, source)), { recursive: true });
     fs.writeFileSync(path.join(projectDir, source), "export const foreign = true;\n");
     const environments = [{ name: "Backend ENV", parts: { domains: [{
@@ -336,7 +352,7 @@ test("内部设计只能认领自己的 Domain 目录", () => {
     }] } }];
     const ownership = buildSourceOwnershipIndex(projectDir, environments);
     assert.ok(
-      ownership.errors.includes("源码跨 Domain 认领：Backend ENV/src/Catalog/foreign.ts 属于 Catalog，不能由 Backend ENV/Compiler/wrong.md 认领"),
+      ownership.errors.includes("源码跨 Domain 认领：Backend ENV/src/Workspace/foreign.ts 属于 Workspace，不能由 Backend ENV/Compiler/wrong.md 认领"),
       ownership.errors.join("\n"),
     );
   } finally {
@@ -384,7 +400,7 @@ test("源码首级目录必须是已声明 Domain", () => {
 });
 
 test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃用 Present", () => {
-  const { reachableRuntimeSources } = require("../../../src/Compiler/validateWorkspaceDocs.cjs");
+  const { reachableRuntimeSources } = require("../../../src/Workspace/validateWorkspaceDocs.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const reachable = reachableRuntimeSources(projectDir);
   for (const source of ["Context/useContextController.ts", "Context/useContextFocus.ts", "Documents/components/EnvironmentPanel.tsx", "Diagram/StageMapPanel.tsx", "Diagram/ControlFlowPanel.tsx", "Review/ReviewWorkspace.tsx"]) assert.equal(reachable.has(`UI ENV/src/${source}`), true, source);
@@ -392,7 +408,7 @@ test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃�
   assert.equal(reachable.has("UI ENV/src/Layout/components/FlowWorkbench.tsx"), true);
 });
 
-test("Pending 与无内部设计均不能让 Domain 主文件持有源码", () => {
+test("无内部设计时 Domain 主文件仍不能持有源码", () => {
   const { buildSourceOwnershipIndex } = require("../../../src/FileRules/sourceOwnership.cjs");
   const projectDir = fs.mkdtempSync(path.join(process.cwd(), ".ownership-main-"));
   try {
@@ -400,7 +416,7 @@ test("Pending 与无内部设计均不能让 Domain 主文件持有源码", () =
       fs.mkdirSync(path.dirname(path.join(projectDir, source)), { recursive: true });
       fs.writeFileSync(path.join(projectDir, source), "export {};\n");
       const name = source.startsWith("UI") ? "UI ENV" : "Backend ENV";
-      const domain = { name: name === "UI ENV" ? "Layout" : "Compiler", pending: true, implementationFiles: [source], documents: [] };
+      const domain = { name: name === "UI ENV" ? "Layout" : "Compiler", implementationFiles: [source], documents: [] };
       const ownership = buildSourceOwnershipIndex(projectDir, [{name, parts:{domains:[domain]}}]);
       assert.ok(ownership.errors.some(error => error.includes("Domain 主文件不得认领源码")));
       assert.equal(ownership.coveredCanonicalPaths.size, 0);
@@ -454,6 +470,8 @@ test("文档说明与 Interface 展开使用同一后端分组契约", () => {
   const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
   const Flow = require("../../../src/Compiler/flow.cjs");
   const docs=loadWorkspaceDocs(workspaceDocsDir);
+  const ir=Flow.parseFlow(loadProjectSource(workspaceDocsDir));
+  require("../../../src/Workspace/prepareWorkspaceModel.cjs").prepareWorkspaceModel(workspaceDocsDir,docs,ir);
   const iface=docs.environments.find(e=>e.name==="UI ENV").parts.domains.find(d=>d.name==="Context").interfaces.find(i=>i.sig==="startWorkspace()");
   assert.ok(iface.segmentation.ok);
   const out=Flow.emitGraph(Flow.parseFlow(loadProjectSource(workspaceDocsDir)),new Set(["Start"]),null,new Set(),{envName:"UI ENV",domain:"Context",interface:"startWorkspace",steps:iface.steps});

@@ -8,48 +8,19 @@ Stage 描述状态及其包含关系，Control Flow 描述一次进入或事件�
 
 当前文档包含三个 Environment：
 
-- **Backend ENV**：项目发现与路径安全、ProjectDocuments、Compiler、Projection 请求适配、FileRules、Gateway、DesignReview 与兼容 PresentStore。
+- **Backend ENV**：Workspace 用例编排、ProjectDocuments 文档读取、FileRules 规则检查、Compiler 语义编译、DesignReview 批注管理与 Gateway 协议接入。
 - **UI ENV**：Context 与 Focus、Documents、Diagram、Review 及 Layout。
 - **Agent ENV**：执行 Plan 与 Build；通过文件修改文档，并与 Backend 协作。
 
 Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment：各自维护 package manifest、lockfile 与 `node_modules`。UI 只能通过 HTTP / JSON 与 Backend 通信，不能导入 Backend 源码；Backend 不依赖 Next.js、React 或 UI 的构建包。根目录只保留不含产品依赖的工程编排和文档配置。Agent ENV 是流程文档，不与产品运行时共享依赖。
 
-实现映射见 [Architecture](./__Architecture.md)。文件格式、源码布局、语言与渐进设计的唯一规则来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
-
-## to do
-
-运行期事件归 Update；批注流程身份、连续 Interface 证明和跨层依赖隔离尚未完成。当前开放问题与后续修复顺序见 [`__Problem-Audit.md`](./__Problem-Audit.md)。
-
-## 历史
-
-（暂无）
+全局 Environment 边界与依赖方向见 [Architecture](./__Architecture.md)；Environment 概览和 Domain 的具体契约从对应入口文档进入。文件格式、源码布局与语言规则的唯一来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
 ## Stage 结构
 
 Stage 的当前声明以本文件下方的 Controlled Flow 为准。Update 可以包含 Plan / Build 等子状态；不要把不同层级描述成互不相干的状态机，也不要从 Interface 名称推断状态转移。相关语法和规则只维护在 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
-## Domain 责任图
-
-```text
-Backend ENV
-├─ Catalog          项目发现与路径安全
-├─ ProjectDocuments 文档读取与项目文档模型
-├─ FileRules        文档及源码规则与机械检查
-├─ Compiler         声明解析、FlowIR、调用结构与编译结果
-├─ Projection       流程查看请求校验与编译结果适配
-├─ DesignReview     批注目标与方案选择
-├─ PresentStore     兼容问答会话
-└─ Gateway          HTTP、MCP 与 SSE 接入
-
-UI ENV
-├─ Context   项目快照、阅读状态与 Focus
-├─ Documents 文档、类型、源码与设计分布
-├─ Diagram   StageMap、Control Flow、动画与图形 Overlay
-├─ Review    诊断、Pending、批注与方案选择
-└─ Layout    页面、工具栏与面板组合
-
-Agent ENV 是协作层的文档定义，不属于浏览器或 Backend 的产品运行时。
-```
+Domain 名称在同一 Project 的所有 Environment 中全局唯一；新 Domain 必须通过 FileRules 的跨 Environment 名称校验。全局依赖方向见 Architecture，各 Domain 的实现边界见对应 Domain 主文档。
 
 ```controlled-flow
 project: My AI Workspace
@@ -74,10 +45,4 @@ stage Update
   scope Context.updateWorkspace()
 stage End
   in Context.endWorkspace()
-```
-
-## 尚待确定的空闲子状态
-
-```pending stage Idle parent Update
-Idle 表示 Update 内没有进行规划或构建。它是业务状态，不需要等待接口。进入、退出以及与 Plan / Build 的转移契约尚待讨论；此处不补造执行流程。
 ```

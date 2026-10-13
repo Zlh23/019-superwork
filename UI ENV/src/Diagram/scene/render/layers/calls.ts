@@ -1,6 +1,6 @@
 import { colorForMessage } from "../../../messageColors";
 import type { ActorCenter, ActorNode, FlowScene } from "../../types";
-import { HOP_PAYLOAD, HOP_STROKE, LABEL_BG, UI_FONT_SIZE, el, eventInTag, eventOutTag, eventSelfRing, isBlankArrowLabel, setBox, solidTint, splitHopLabel, stub } from "../primitives";
+import { HOP_PAYLOAD, HOP_STROKE, LABEL_BG, UI_FONT_SIZE, el, eventInTag, eventSelfRing, isBlankArrowLabel, setBox, solidTint, splitHopLabel, stub } from "../primitives";
 import type { RenderHandlers } from "../handlers";
 import { markElement } from "../element";
 
@@ -272,23 +272,14 @@ export function drawNotes(
     const cy = note.box.y + note.box.height / 2;
     const cx = actor ? actor.centerX : note.box.x + note.box.width / 2;
 
-    if (note.role === "event-in" || note.role === "event-out") {
-      const name = note.text
-        .replace(/^in-event\s+/i, "")
-        .replace(/^out-event\s+/i, "")
-        .trim();
-      const tag =
-        note.role === "event-in"
-          ? eventInTag(cx, cy, name, color, { fontSize })
-          : eventOutTag(cx, cy, name, color, { fontSize });
+    if (note.role === "event-in") {
+      const name = note.text.replace(/^in-event\s+/i, "").trim();
+      const tag = eventInTag(cx, cy, name, color, { fontSize });
       tag.setAttribute("data-element", "1");
       tag.setAttribute("data-id", note.id);
       tag.setAttribute("data-note-role", note.role);
-      tag.setAttribute(
-        "data-kind",
-        note.role === "event-in" ? "event-in-tag" : "event-out-tag",
-      );
-      if (note.role === "event-in" && name) {
+      tag.setAttribute("data-kind", "event-in-tag");
+      if (name) {
         tag.setAttribute("data-entry-event", name);
         tag.setAttribute("data-event", name);
       }

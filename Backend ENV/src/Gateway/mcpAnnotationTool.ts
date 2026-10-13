@@ -3,7 +3,7 @@ import {
   type AgentAnnotation,
 } from "@backend/DesignReview/store";
 import { validateAnnotationTarget } from "@backend/DesignReview/targetValidation";
-import { compileProject } from "@backend/Compiler/compileProject";
+import { loadProject } from "@backend/Workspace/compileProject";
 
 type JsonRpcId = string | number | null;
 
@@ -46,8 +46,7 @@ export const ANNOTATE_WORKSPACE_TOOL = {
                 internalFile: { type: "string" },
                 interface: { type: "string" },
                 stage: { type: "string" },
-                elementId: { type: "string" },
-                flowElementId: { type: "string", description: "Control Flow 元素的稳定语义 id；必须同时提供 stage" },
+                flowElementId: { type: "string", description: "Control Flow 稳定语义 id；必须同时提供 stage" },
                 stepId: { type: "string", description: "Interface 原始步骤的稳定 id；必须同时提供 Environment/Domain/Interface" },
               },
             },
@@ -67,7 +66,7 @@ export function serveAnnotations(id: JsonRpcId, args: {
 }) {
   try {
     const project = String(args.project || "").trim();
-    const compiled = compileProject(project);
+    const compiled = loadProject(project);
     if (compiled.status !== 200) throw new Error(String(compiled.body.error || `项目无法读取: ${project}`));
     for (const [index, annotation] of (args.annotations || []).entries()) {
       const annotationId = String(annotation.id || `annotation-${index + 1}`);

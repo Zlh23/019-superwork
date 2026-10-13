@@ -1,8 +1,6 @@
 # Backend · Types
 
-## ProjectPath
-
-当前实现是 `string` 标量路径，不是结构体。由 safeProjectDir 校验；结构化包装尚未设计，不能虚构 path 字段或改变调用载荷。
+本文件是 Backend Environment 内跨 Domain 共享模型的权威定义。Domain 的 `types.md` 只补充本 Domain 独有的类型；同名条目按运行时合并规则由本文件覆盖，因此不要在 Domain 类型页重复定义这里已有的类型。
 
 ## ProjectCatalog
 
@@ -11,6 +9,38 @@
 | projects | string[] | 项目目录名 |
 | root | string | 项目根路径 |
 | error? | string | 枚举失败说明 |
+
+## ProjectDocumentModel
+
+字段依据：`Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs` 的 `loadWorkspaceDocsFromFiles()` 返回值。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| source | string | 按文档声明装配后的唯一 Controlled Flow source |
+| projectDoc | ProjectDocView \| null | 项目简介、测试和阶段视图 |
+| environments | EnvironmentDoc[] | Environment、Domain、Interface、Type 与内部设计阅读模型 |
+| callStructure | CallStructure \| null | Workspace 在请求内附加的编译调用关系 |
+| testTree | TestDirectory | 测试目录投影 |
+
+## FileRuleReport
+
+字段依据：`Backend ENV/src/FileRules/validateDocumentRules.cjs`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| ok | boolean | 文档与源码规则是否通过 |
+| errors | string[] | 阻断问题 |
+| warnings | string[] | 非阻断问题 |
+
+## CompiledFlow
+
+字段依据：`Backend ENV/src/Compiler/compileFlow.cjs`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| ir | FlowIR | 解析并完成语义分析的流程模型 |
+| errors | string[] | 流程语义错误 |
+| warnings | string[] | 流程语义警告 |
 
 ## ProjectRequest
 
@@ -29,7 +59,6 @@
 | warnings | string[] | 非阻断诊断 |
 | stages | string[] | 状态名称集合 |
 | stageParents? | Record<string, string> | Explicit containment only; not a transition or runtime activation. |
-| pendingDesigns? | Array<{kind: string; name: string; parent: string; markdown: string; file: string}> | pendingDesigns |
 | tabGroups | FlowTabGroup[] | tabGroups |
 | handlerGroups? | FlowTabGroup[] | Independent callback reading choices; do not create StageMap inputs. |
 | tabs? | string[] | tabs |
@@ -44,7 +73,6 @@
 | declaredBehaviors? | Record<string, string[]> | declaredBehaviors |
 | declaredCallables? | Record<string, string[]> | declaredCallables |
 | stageScopes? | Array<{stage: string; rootKind: "scope" \| "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}> | stageScopes |
-| declaredEventBodies? | Record<string, Record<string, unknown[]>> | Domain → event → 准备体 AST |
 | declaredEventBind? | Record<string, Record<string, string>> | Domain → event → interface 名 |
 | declaredInterfaceBodies? | Record<string, Record<string, unknown[]>> | Domain → interface → 接口体 AST |
 | declaredInterfaceIo? | Record<string, Record<string, Array<{ port: string; dir: string; type: string }>>> | Domain → interface → 按时序 I/O 标记 |
@@ -56,7 +84,7 @@
 
 ## ProjectSnapshot
 
-字段依据：`Backend ENV/src/Compiler/compileProject.ts` 的成功响应与浏览器接收契约。
+字段依据：`Backend ENV/src/Workspace/compileProject.ts` 的成功响应与浏览器接收契约。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -72,30 +100,6 @@
 | projectDoc | ProjectDocView \| null | 项目文档模型 |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
-## PresentPoll
-
-空结构 `{}`，没有请求字段。
-
-## PresentAnswer
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| questionId | string | 当前题目身份 |
-| choiceId | string | 选项身份或 __custom__ |
-| customText? | string | 自定义回答 |
-
-## PresentView
-
-字段依据：`Backend ENV/src/PresentStore/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| session | PresentSession \| null | 当前问答会话 |
-| current | PresentQuestion \| null | 当前问题 |
-| progress | { at: number; total: number } \| null | 问答进度 |
-| resultText | string | 给人/Agent 读的「问：… / 答：…」列表 |
-
-
 ## AnnotationPoll
 
 | 字段 | 类型 | 含义 |
@@ -109,6 +113,25 @@
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | set | AnnotationSet \| null | 当前集合；没有集合时为 null |
+
+## ProjectUpdate
+
+依据 `Backend ENV/src/Gateway/projectUpdatesRoute.ts` 的 SSE 数据载荷。事件名与路由见 [App Bridge](../bridge/_App-Bridge.md)。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 已通过校验、需要由 UI 重新读取快照的项目目录名 |
+
+## AnnotationChoiceRequest
+
+App Bridge `POST /api/annotations` 的请求体。它与 MCP 选择查询结果中的 `AnnotationSelection` 是不同类型。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名 |
+| setId | string | 当前 AnnotationSet 身份；用于拒绝过期选择 |
+| annotationId | string | 要选择方案的批注身份 |
+| solutionId | string | 要选择或再次提交以取消的方案身份 |
 
 ## ValidationRequest
 
@@ -125,29 +148,148 @@
 | `ok` | boolean | 是否允许该 Plan 进入 Build |
 | `diagnostics` | string[] | 文档、语义与结构检测结果 |
 
-## PresentAsk
+## ValidationOutcome
+
+Workspace 内部的项目检查结果，由 Gateway 加上 MCP iterationId 并合并 diagnostics 后形成 ValidationResult。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| title? | string | 问答包标题 |
-| questions | PresentQuestion[] | 问题及选项 |
-| timeoutMs? | number | 最长等待毫秒 |
-
-## PresentBundle
-
-成功分支 ok=true 包含 body/resultText/replies；失败分支 ok=false 只包含 reason。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| ok | boolean | 结果判别 |
-| body? | string | 成功时问答全文 |
-| resultText? | string | 成功时同一问答全文 |
-| replies? | PresentReply[] | 成功时回答记录 |
-| reason? | string | 失败时原因 |
+| ok | boolean | 项目完整检查是否通过 |
+| errors | string[] | 阻断诊断 |
+| warnings | string[] | 非阻断诊断 |
 
 ## McpPayload
 
-传输类型联合，不是独立结构体；工具载荷使用 ValidationRequest、ValidationResult、PresentAsk、PresentBundle、AnnotationSet、AnnotationReceipt。JSON-RPC 外壳不是这些载荷的字段。未统一的结构定义保持待核对，不能以流程说明替代字段。
+传输类型联合，不是独立结构体；工具业务载荷使用 ValidationRequest、ValidationResult、AnnotationSetRequest、AnnotationReceipt、AnnotationClearRequest、AnnotationClearReceipt、AnnotationSelectionQuery 与 AnnotationSelectionView。工具回执作为 MCP `content` 中的 JSON 文本返回；JSON-RPC 与 MCP 包装不属于这些业务载荷的字段。
+
+## AnnotationSetRequest
+
+`annotate_workspace` 的 MCP 参数。只提交本轮批注草稿，不接受后端生成的 AnnotationSet 身份、时间或方案选择状态。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名，必填 |
+| title? | string | 本轮批注集合标题；缺省时由 Backend 生成 |
+| annotations | AnnotationDraft[] | 有序批注草稿；至少一条 |
+
+## AnnotationKind
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `debug` | 带候选方案的评审批注 |
+| `description` | 只提供说明正文的批注 |
+
+## AnnotationSeverity
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `note` | 一般提示 |
+| `suggestion` | 改进建议 |
+| `warning` | 风险提示 |
+
+## AnnotationPlacement
+
+类别：枚举。
+
+| 值 | 含义 |
+| --- | --- |
+| `auto` | 由 UI 空间布局选择位置 |
+| `top` | 优先放在目标上方 |
+| `right` | 优先放在目标右侧 |
+| `bottom` | 优先放在目标下方 |
+| `left` | 优先放在目标左侧 |
+
+## AnnotationDraft
+
+`annotate_workspace` 的单条批注输入。`message` 和 `target` 必填；缺省 `kind` 为 `debug`、`severity` 为 `suggestion`、`placement` 为 `auto`，缺省 id、标题与候选方案身份/标题由 Backend 规范化。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id? | string | 批注身份；缺省时由 Backend 生成 |
+| title? | string | 标题；缺省时由 Backend 按顺序生成 `注释 N` |
+| message | string | 说明正文 |
+| kind? | AnnotationKind | `debug` 或 `description` |
+| severity? | AnnotationSeverity | `note`、`suggestion` 或 `warning` |
+| placement? | AnnotationPlacement | `auto`、`top`、`right`、`bottom` 或 `left` |
+| solutions? | AnnotationSolutionDraft[] | 候选方案；description 批注不接受方案 |
+| target | AnnotationTarget | 必填语义目标 |
+
+## AnnotationSolutionDraft
+
+`annotate_workspace` 的候选方案输入；Backend 会为缺省身份和标题生成值。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id? | string | 方案身份；缺省时由 Backend 生成 |
+| title? | string | 方案标题；缺省时按顺序生成 |
+| description | string | 方案内容，必填 |
+
+## AnnotationReceipt
+
+`annotate_workspace` 的 MCP 文本载荷；成功与失败互斥。
+
+| 分支 | 字段 | 类型 | 含义 |
+| --- | --- | --- | --- |
+| success | ok | true | 提交成功 |
+| success (`ok: true`) | setId | string | 新集合身份 |
+| success (`ok: true`) | count | number | 已提交批注数量 |
+| failure | ok | false | 提交失败 |
+| failure (`ok: false`) | reason | string | 项目读取、目标校验或集合规范化失败原因；旧集合保持不变 |
+
+## AnnotationClearRequest
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 要清除当前批注集合的项目目录名 |
+
+## AnnotationClearReceipt
+
+`clear_workspace_annotations` 的 MCP 文本载荷；成功与失败互斥。
+
+| 分支 | 字段 | 类型 | 含义 |
+| --- | --- | --- | --- |
+| success | ok | true | 清除请求成功 |
+| success (`ok: true`) | cleared | boolean | 此次是否实际删除了集合 |
+| success (`ok: true`) | setId | string \| null | 被删除集合的身份；没有旧集合时为 null |
+| success (`ok: true`) | count | number | 被删除批注数量；没有旧集合时为 0 |
+| failure | ok | false | 清除请求失败 |
+| failure (`ok: false`) | reason | string | 请求缺少有效 project 时的原因 |
+
+## AnnotationSelectionQuery
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 要查询批注与已选方案的项目目录名 |
+
+## AnnotationSelectionView
+
+`read_workspace_annotation_selections` 的 MCP 文本载荷；无集合时仍成功并返回空集合视图。
+
+| 分支 | 字段 | 类型 | 含义 |
+| --- | --- | --- | --- |
+| success | ok | true | 查询成功 |
+| success | project | string | 项目目录名 |
+| success | setId | string \| null | 当前集合身份；无集合时为 null |
+| success | title | string | 集合标题；无集合时为空字符串 |
+| success | annotations | AnnotationSelection[] | 有序批注与方案选择；无集合时为空数组 |
+| failure | ok | false | 查询失败 |
+| failure | reason | string | 请求缺少有效 project 时的原因 |
+
+## AnnotationSelection
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 批注身份 |
+| title | string | 批注标题 |
+| kind | AnnotationKind | `debug` 或 `description` |
+| message | string | 批注正文 |
+| solutions | AnnotationSolution[] | 候选方案 |
+| selectedSolutionId | string \| null | 已选方案身份；未选时为 null |
+| selectedSolution | AnnotationSolution \| null | 已选方案完整内容；未选时为 null |
 
 ## FlowProjectionRequest
 
@@ -180,7 +322,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | stageScopes? | FlowIR["stageScopes"] | stageScopes |
 | hasFlow | boolean | 是否包含有效流程 |
 | warnings | string[] | 非阻断诊断 |
-| sequenceModel | SequenceModel \| null | 布局用序列图文本（测试/调试）；Layout 主路径用 sequenceModel L3 结构化序列模型；Layout 只消费此字段 |
+| sequenceModel | SequenceModel \| null | L3 结构化序列模型；Layout 只消费此字段。行 `id` 是投影内局部引用；note/message/decision 的 `annotationId` 是由语义身份生成的跨编辑批注目标 |
 | stages | string[] | 状态名称集合 |
 | openStages | string[] | 正在查看的 Stage |
 | tabGroups | FlowTabGroup[] | tabGroups |
@@ -197,7 +339,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | collapsedStubs | Record<string, string> | envName → stub participant id |
 | stayEdges | StayEdge[] | L3 stay 边：激活条 / 光点共用（由可见消息 + awaitSpans 推导） |
 | executionTree | ExecutionTreeNode \| null | executionTree |
-| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及稳定步骤；消息通过 messageCallSites 直接回链。 |
+| interfaceExpansion? | { interfaceId: string; expandedCallSiteId?: string \| null; target: InterfaceExpansionTarget; steps: Array<InterfaceExpansionStep & { stepId: string; index: number }>; segmentation: NoteSegmentation; membership: ExpansionMembership; /** CallStructure → sequenceOps 投影（展开根） */ sequenceOps?: SequenceOp[]; } \| null | 当前展开接口及具备 stepId 的步骤；消息通过 messageCallSites 直接回链。 |
 | sequenceOps? | SequenceOp[] \| null | 最近一次展开根的 sequenceOps；未展开时为 null |
 | messageCallSites | Array<string \| null> | 与 SequenceModel 消息一一对应；CallStructure 节点 id；null=不属于当前展开 |
 | callStructure? | CallStructure \| null | 投影所用的调用结构（可裁剪） |
@@ -212,7 +354,7 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | pathTerminals? | Record<string, FlowElementAnchor> | pathTerminals |
 | environmentOrder? | string[] | environmentOrder |
 | actors | Array<{ name: string; isHuman: boolean; envName: string; collapsed?: boolean; kind?: "human" \| "port" \| "export" \| "module" \| "unknown" }> | 参与者集合 |
-| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
+| rows | Array< \| { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } } \| { kind: "stage"; label: string } \| { kind: "note"; note: { id?: string; annotationId?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } } \| { kind: "switch"; decision: { id?: string; annotationId?: string; continuationAnchor?: {kind:"message" \| "interface";id:string}; actor: string; expression: string; cases: Array<{ label: string; target: string; immediate?: boolean }>; }; } \| { kind: "message"; message: { pathId?: string; selfLoop?: boolean; kind?: "call" \| "return" \| "hop" \| "note-line" \| "other"; id?: string; annotationId?: string; role?: SequenceMessageRole; callSiteId?: string \| null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean }; } > | 按语义顺序排列的展示行 |
 
 ## CallStructure
 
@@ -299,49 +441,6 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | stageOuts | Record<string,Array<{eventLabel:string;condition:string;switchExpression:string}>> | stageOuts |
 | links | Array<{fromStage:string\|null;toStage:string;eventLabel:string;condition:string;switchExpression:string;edgeId:string}> | links |
 
-## PresentSession
-
-字段依据：`Backend ENV/src/PresentStore/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 稳定身份 |
-| title | string | 标题 |
-| questions | PresentQuestion[] | 有序问题集合 |
-| index | number | 当前题目序号 |
-| replies | PresentReply[] | 按答题顺序：问题全文 + 答案全文（标签或自定义文本，不是选项 id） |
-| status | "pending" \| "done" | 状态判别 |
-| updatedAt | number | 更新时间戳 |
-
-## PresentQuestion
-
-字段依据：`Backend ENV/src/PresentStore/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 稳定身份 |
-| prompt | string | 问题题干 |
-| options | PresentOption[] | 可选答案 |
-
-## PresentOption
-
-字段依据：`Backend ENV/src/PresentStore/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 稳定身份 |
-| label | string | 显示标签 |
-
-## PresentReply
-
-字段依据：`Backend ENV/src/PresentStore/store.ts`。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| questionId | string | 问题身份 |
-| question | string | 问题全文 |
-| answer | string | 回答全文 |
-
 ## AnnotationSet
 
 字段依据：`Backend ENV/src/DesignReview/store.ts`。
@@ -391,7 +490,6 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | internalFile? | string | 内部设计身份 |
 | interface? | string | Interface 名称 |
 | stage? | string | 所属 Stage |
-| elementId? | string | 元素身份 |
 | flowElementId? | string | Control Flow 元素身份 |
 | stepId? | string | 内部步骤身份 |
 

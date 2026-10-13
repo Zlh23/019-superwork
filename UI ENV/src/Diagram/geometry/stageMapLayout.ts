@@ -13,7 +13,6 @@ export type StageMapTabGroup = {
 };
 
 type FlowBlockLike = {
-  pending?: boolean;
   label?: string;
   children?: FlowNodeLike[];
   inputs?: Array<{ domain?: string; interface?: string; kind?: "scope" | "in" }>;

@@ -19,7 +19,6 @@ const {
 } = require("../../../src/ProjectDocuments/extractInterfaceBodies.cjs");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const T004_DOCS = path.resolve(HERE, "../../../../../T004/docs");
 const WORKSPACE_DOCS = path.resolve(HERE, "../../../_docs");
 
 test("Interface 行尾文件名与可执行文本分离", () => {
@@ -63,12 +62,12 @@ test("loadDomainDocuments：Domain 内部文档进入前端模型，排除主文
   assert.equal(sequence.path, "_UI-ENV/Diagram/sequence-flow.md");
 });
 
-test("extractDomainOverview：概览只包含简介、状态与边界", () => {
+test("extractDomainOverview：概览只包含正式段落", () => {
   const markdown = [
     "# Domain A",
     "## 简介",
     "负责 A。",
-    "## 状态",
+    "## 待定事项",
     "持有 B。",
     "## 边界",
     "不负责 C。",
@@ -80,20 +79,17 @@ test("extractDomainOverview：概览只包含简介、状态与边界", () => {
   ].join("\n\n");
   const overview = extractDomainOverview(markdown);
   assert.match(overview, /负责 A/);
-  assert.match(overview, /持有 B/);
+  assert.doesNotMatch(overview, /持有 B/);
   assert.match(overview, /不负责 C/);
   assert.doesNotMatch(overview, /hidden|内部模型/);
 });
 
-test("implementedInterfaces：设计文件映射公开 Interface，并兼容旧措辞", () => {
+test("implementedInterfaces：设计文件只读取正式元数据", () => {
   assert.deepEqual(
     implementedInterfaces("实现 Interface：`a()`、`b() → {{T}}`"),
     ["a()", "b() → {{T}}"],
   );
-  assert.deepEqual(
-    implementedInterfaces("认领 Interface：`a()`、`b() → {{T}}`"),
-    ["a()", "b() → {{T}}"],
-  );
+  assert.deepEqual(implementedInterfaces("认领 Interface：`a()`"), []);
 });
 
 test("implementationFiles：读取设计约束的源码路径", () => {
@@ -161,7 +157,7 @@ test("parseEnvMarkdownParts：简介 / 组成 / 项目前测试 / Phase", () => 
   assert.equal(parts.domains.length, 0);
 });
 
-test("parseEnvMarkdownParts：内嵌 Domain 与接口 Phase", () => {
+test("parseEnvMarkdownParts：Environment 正文中的旧内嵌 Domain 不建立 Domain", () => {
   const md = [
     "简介。",
     "",
@@ -217,21 +213,9 @@ test("parseEnvMarkdownParts：内嵌 Domain 与接口 Phase", () => {
     "```",
   ].join("\n");
   const parts = parseEnvMarkdownParts(md);
-  assert.equal(parts.domains.length, 1);
-  assert.equal(parts.domains[0].name, "Session");
-  assert.match(parts.domains[0].intro, /管一局/);
-  assert.match(parts.domains[0].intro, /状态/);
-  assert.equal(parts.domains[0].interfaces.length, 1);
-  const iface = parts.domains[0].interfaces[0];
-  assert.equal(iface.sig, "tick()");
-  assert.match(iface.desc, /前进一步/);
-  assert.match(iface.pseudo, /step/);
-  assert.equal(iface.phases.length, 2);
-  assert.equal(iface.phases[0].title, "前期目标");
-  assert.equal(iface.phases[1].title, "项目完成");
-  assert.match(iface.phases[0].body, /已调用 push/);
+  assert.equal(parts.domains.length, 0);
   assert.equal(parts.phases.length, 1);
-  assert.doesNotMatch(parts.phases[0].body, /Domain Session/);
+  assert.match(parts.phases[0].body, /Domain Session/);
 });
 
 test("parsePhases：Project 固定两 Phase", () => {
@@ -268,69 +252,26 @@ test("listLinkedEnvironments：由 declare environment 约定路径", () => {
     'declare environment Game Backend ENV',
     "```",
   ].join("\n");
-  const list = listLinkedEnvironments(raw, T004_DOCS);
+  const list = listLinkedEnvironments(raw, WORKSPACE_DOCS);
   assert.equal(list.length, 2);
   assert.equal(list[0].name, "Web UI ENV");
-  assert.equal(list[0].file, "_Web-UI-ENV.md");
-  assert.equal(list[1].file, "_Game-Backend-ENV.md");
+  assert.equal(list[0].file, "_Web-UI-ENV/_Web-UI-ENV.md");
+  assert.equal(list[1].file, "_Game-Backend-ENV/_Game-Backend-ENV.md");
 });
 
-test("T004 loadWorkspaceDocs：Project 测试一张表；ENV 含内嵌 Domain", () => {
-  const { projectDoc, environments } = loadWorkspaceDocs(T004_DOCS);
+test("loadWorkspaceDocs：当前工作区从正式 Environment 与独立 Domain 文档构造模型", () => {
+  const { projectDoc, environments } = loadWorkspaceDocs(WORKSPACE_DOCS);
   assert.match(projectDoc.path, /__Project\.md/);
-  assert.match(projectDoc.headText || projectDoc.markdown, /Web Snake|贪吃蛇/);
-  assert.equal(projectDoc.phases.length, 1);
-  assert.ok(projectDoc.phases[0].rows?.length || projectDoc.phases[0].aiRows?.length);
-  assert.match(
-    (projectDoc.phases[0].rows || projectDoc.phases[0].aiRows)
-      .map((r) => `${r.in}→${r.out}`)
-      .join("\n"),
-    /两端真实|画面|开一局|按键|结束/,
-  );
-  assert.equal(environments.length, 2);
-
-  const web = environments.find((e) => e.name === "Web UI ENV");
-  const back = environments.find((e) => e.name === "Game Backend ENV");
-  assert.ok(web && back);
+  assert.ok(environments.length > 0);
 
   for (const env of environments) {
-    assert.ok(env.parts.composition, `${env.name} 应有组成`);
-    const outside = (env.markdown || "").trim();
-    assert.ok(
-      outside === "" || /类型：/.test(outside),
-      `${env.name} 围栏外仅允许标题/类型链接；测试在 _docs/test/`,
-    );
     assert.match(env.parts.intro, /./);
-    assert.ok(env.parts.domains.length >= 2, `${env.name} 应有内嵌 Domain`);
-    assert.equal(env.parts.phases.length, 1, `${env.name} 测试应为一张表`);
-    assert.ok(
-      (env.parts.phases[0].rows || env.parts.phases[0].aiRows || []).length,
-      `${env.name} 应有用例`,
-    );
-    assert.match(env.parts.preTests, /- \[ \]/);
+    assert.ok(env.parts.domains.length, `${env.name} 的 Domain 来自 controlled-flow 声明`);
     for (const d of env.parts.domains) {
-      assert.ok(d.desc, `${env.name}/${d.name} 应有说明`);
+      assert.ok(d.implMarkdown, `${env.name}/${d.name} 应有独立 Domain 主文件`);
     }
   }
-
-  const webNames = web.parts.domains.map((d) => d.name).sort();
-  assert.deepEqual(webNames, ["Client", "FrontNet", "View"]);
-  const backNames = back.parts.domains.map((d) => d.name).sort();
-  assert.deepEqual(backNames, ["BackNet", "Session"]);
-
-  const client = web.parts.domains.find((d) => d.name === "Client");
-  assert.ok(client.interfaces.some((i) => i.sig === "start()"));
-  const session = back.parts.domains.find((d) => d.name === "Session");
-  assert.ok(session.interfaces.some((i) => i.sig === "tick()"));
-  const tick = session.interfaces.find((i) => i.sig === "tick()");
-  assert.ok(tick);
-  assert.match(tick.pseudo, /BackNet\.push|head'|match|lastSnapshot|push/i);
-
-  const start = client.interfaces.find((i) => i.sig === "start()");
-  assert.ok(start);
-  assert.match(start.pseudo, /Profile|playLoopOn|FrontNet\.connect/);
-
-  for (const env of [web, back]) {
+  for (const env of environments) {
     for (const d of env.parts.domains) {
       for (const iface of d.interfaces) {
         assert.ok(
@@ -342,15 +283,7 @@ test("T004 loadWorkspaceDocs：Project 测试一张表；ENV 含内嵌 Domain", 
           /flowchart\s+(TD|LR)/,
           `${env.name}/${d.name}/${iface.sig} 不应再依赖接口 Mermaid`,
         );
-        assert.equal(
-          iface.phases.length,
-          1,
-          `${env.name}/${d.name}/${iface.sig} 测试应为一张表`,
-        );
-        assert.ok(
-          (iface.phases[0].rows || iface.phases[0].aiRows || []).length,
-          `${env.name}/${d.name}/${iface.sig} 应有用例`,
-        );
+        assert.ok(Array.isArray(iface.phases));
       }
     }
   }

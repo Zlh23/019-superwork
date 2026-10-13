@@ -53,10 +53,10 @@ layout/fromGraph.ts 的 buildRawScene 创建参与者车道和初始纵向行位
 
 展开依赖真实步骤、segmentation 与 membership；分组或归属缺失时报错。找到的接口当前不可见时返回空展开目标，不改挂到相邻接口。步骤文字仍在左侧，图中仅展示展开空间及连接锚点。浏览器可做屏幕变换和宿主 Overlay 避让，不得重新解释执行树。
 
-## 当前限制与优化依据
+## 几何与语义边界
 
-projectScene 仍从 hop 标签文本提取载荷／事件显示长度；结构化显示字段尚未完全闭合。overlayGeometry 的 activation 障碍 ID 按数组位置生成，不能当稳定语义身份。finalizeScene 存在重复 fit 和 realign，以及临时／最终 await 计算。展开发生在障碍快照之后，需要复查展开范围是否应进入避让。逻辑 FlowViewModel 不包含浏览器场景类型，几何结果由 UI 单独持有。以上保持 OPEN，不以现有测试通过宣称消失。
+Control Flow 标签由后端提供的显示文本决定；UI 按标签宽度估算布局，不把显示文本用作流程身份。Overlay 障碍身份只在一次场景布局中使用，不作为批注或跨编辑身份。临时 await 范围服务于范围框计算，最终激活范围服务于绘制。接口展开在基础场景布局完成后加入独立锚点；它不改变执行序列。FlowViewModel 保持逻辑投影，FlowScene 与几何结果由 UI 持有。
 
 ## 验收场景
 
-Plan、Build 与生命周期页面；多个 Environment 折叠与接口展开；异步等待、Human 范围、分支、长标签、Stage IO、Overlay 障碍与源码连接。应比较消息方向、文字位置、激活范围和布局边界；单纯请求成功不能代替画面验证。后续优化每次移除一条重复计算链，保留这些场景的几何证据。
+Plan、Build 与生命周期页面；多个 Environment 折叠与接口展开；异步等待、Human 范围、分支、长标签、Stage IO、Overlay 障碍与源码连接。应比较消息方向、文字位置、激活范围和布局边界；单纯请求成功不能代替画面验证。

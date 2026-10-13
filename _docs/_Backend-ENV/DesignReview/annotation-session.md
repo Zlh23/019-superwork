@@ -17,11 +17,11 @@
 
 ## 失败边界
 
-project 为空、annotations 为空、同集合 id 重复、message 为空、target 没有任何语义字段，或目标身份无法在 ProjectSnapshot 中闭合时拒绝写入。当前页面是否已经打开该目标仍由 UI 判断；服务端只判断它是否真实存在且可导航。服务端不接受像素坐标来绕过语义定位。
+project 为空、annotations 为空、同集合 id 重复、message 为空、target 没有任何语义字段，或目标身份无法在 ProjectSnapshot 中闭合时拒绝写入。当前页面是否已经打开该目标仍由 UI 判断；服务端负责判断目标是否真实存在且可导航。服务端不接受像素坐标来绕过语义定位。
 
 ## 当前实现差异
 
-上述目标闭合是设计要求；当前 `flowElementId` 只检查同时指定 Stage，还没有合法元素索引，不能声称全部 Control Flow 目标已经验证存在。UI 消息、switch 与激活身份仍按投影序号生成。文档快照步骤还缺少 `stepId`，导致真实细粒度步骤无法完成当前写入验证。缺口分别登记为 STRUCT-01/02/07，见 `_docs/__Problem-Audit.md`；本轮只整理记录，不修改写入行为。
+Backend 在当前项目编译快照中检查 `flowElementId` 是否属于指定 Stage，并检查 `stepId` 是否属于指定 Interface。CallStructure、步骤与序列行使用语义内容身份；相同语义项按同一作用域内的重复序号区分。Overlay 的 activation 障碍仍是一次几何布局中的临时身份，不作为批注目标。
 
 ## 伪代码
 

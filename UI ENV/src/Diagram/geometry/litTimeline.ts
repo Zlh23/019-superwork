@@ -28,8 +28,8 @@ export function buildLitTimelineSegments(
  for(const edge of [...stayEdges].sort((a,b)=>a.seq-b.seq)){
   const actor=actorMap.get(edge.actorId);
   if(!actor || !['module','export','env-stub','human','unknown'].includes(actor.kind)) continue;
-  const from=edge.fromAnchor || (edge.fromMessageId ? {kind:'message' as const,id:edge.fromMessageId} : null);
-  const to=edge.toAnchor || (edge.toMessageId ? {kind:'message' as const,id:edge.toMessageId} : null);
+  const from=edge.fromAnchor;
+  const to=edge.toAnchor;
   const y=pointY(from,'from'),end=pointY(to,'to');
   if(y==null || end==null || end-y<3) continue;
   out.push({

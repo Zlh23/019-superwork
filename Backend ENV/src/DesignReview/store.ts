@@ -8,7 +8,6 @@ export type AnnotationTarget = {
   internalFile?: string;
   interface?: string;
   stage?: string;
-  elementId?: string;
   flowElementId?: string;
   stepId?: string;
 };
@@ -46,7 +45,6 @@ function normalizeTarget(raw: AnnotationTarget | null | undefined): AnnotationTa
     internalFile: text(raw?.internalFile),
     interface: text(raw?.interface),
     stage: text(raw?.stage),
-    elementId: text(raw?.elementId),
     flowElementId: text(raw?.flowElementId),
     stepId: text(raw?.stepId),
   };
@@ -70,8 +68,11 @@ export function replaceAnnotationSet(input: {
     seen.add(id);
     const message = text(raw.message);
     if (!message) throw new Error(`Annotation ${id} 缺少 message`);
-    // 历史 problem 输入只作兼容；存储与返回统一为 debug。
-    const kind: AnnotationKind = text(raw.kind) === "description" ? "description" : "debug";
+    const inputKind = text(raw.kind);
+    if (inputKind && inputKind !== "debug" && inputKind !== "description") {
+      throw new Error(`Annotation ${id} kind 无效: ${inputKind}`);
+    }
+    const kind: AnnotationKind = inputKind === "description" ? "description" : "debug";
     const severity = ["note", "suggestion", "warning"].includes(text(raw.severity))
       ? text(raw.severity) as AnnotationSeverity
       : "suggestion";

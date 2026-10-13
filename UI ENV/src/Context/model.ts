@@ -1,4 +1,3 @@
-import {normalizeReviewDomain} from "./legacyNavigation.ts";
 import type { EnvironmentDoc } from "@/Documents/components/EnvironmentPanel";
 import type { ProjectDocView } from "@/Documents/components/ProjectOverviewCard";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
@@ -48,7 +47,6 @@ export type FocusInput = {
 
 export type AnnotationNavigationTarget = FocusInput & {
   stage?: string;
-  elementId?: string;
   flowElementId?: string;
   stepId?: string;
 };
@@ -80,8 +78,7 @@ export function resolveAnnotationNavigation(
   const env = project?.environments.find((item) =>
     environmentIdentity(item.name) === environmentIdentity(target.envName));
   const requestedDomain = target.domain || "";
-  const migratedDomain = normalizeReviewDomain(requestedDomain, target.envName);
-  const domainName = env?.parts.domains.some(item => item.name === requestedDomain) ? requestedDomain : migratedDomain;
+  const domainName = requestedDomain;
   const domain = env?.parts.domains.find((item) => item.name === domainName);
   const wantedInterface = bareInterface(target.interface || "");
   const interfaceSig = wantedInterface
@@ -136,8 +133,6 @@ export function resolveAnnotationNavigation(
 
 export type WorkspaceViewState = {
   openStages: string[];
-  /** StageMap 顶层流程层（协作 / 生命） */
-  activeFlowLayer: string | null;
   activeTabs: string[];
   collapsedEnvs: string[];
   focus: WorkspaceFocus | null;

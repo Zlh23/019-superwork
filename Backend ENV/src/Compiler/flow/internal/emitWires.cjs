@@ -45,12 +45,12 @@ function interfaceBoxName(methodOrSig) {
   return bare || raw;
 }
 
-function emitWireType(emitLine, from, to, type, dashed) {
-  emitLine(actorOf(from) + (dashed ? "-->>" : "->>") + actorOf(to) + ": " + type);
+function emitWireType(emitMessage, from, to, type, dashed) {
+  emitMessage(actorOf(from), actorOf(to), type, dashed);
 }
 
 /** 注释连线：# 开头自由文字，不进公开接口校验 */
-function emitAnnotate(emitLine, caller, node, moduleEnv, warnings) {
+function emitAnnotate(emitMessage, caller, node, moduleEnv, warnings) {
   if (!caller) {
     warnings.push("# 注释连线需要有发起方上下文：" + node.module + ": " + node.text);
     return;
@@ -64,8 +64,7 @@ function emitAnnotate(emitLine, caller, node, moduleEnv, warnings) {
     warnings.push("# 注释连线缺少文字：" + node.module);
     return;
   }
-  // Mermaid 把 ASCII # 当 markdown 标题，标签会被吃掉；用全角井号进图
-  emitLine(caller + "-->>" + node.module + ": ＃ " + text);
+  emitMessage(caller, node.module, "＃ " + text, true);
 }
 
 module.exports = {

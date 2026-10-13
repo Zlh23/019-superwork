@@ -67,9 +67,9 @@ test('Plan compatibility AST links its request and return to the resolved cross 
   const step=first.interfaceExpansion.steps.find(step=>step.text.startsWith('Mcp.cross('));
   assert.ok(step);
   const messages=first.sequenceModel.rows.filter(row=>row.kind==='message');
-  const requestReturn=messages.slice(0,4);
+  const requestReturn=messages.filter(row=>row.message.callSiteId===step.stepId);
   assert.deepEqual(first.interfaceExpansion.membership.stepMessageIds[step.stepId],requestReturn.map(row=>row.message.id));
-  assert.ok(requestReturn.every(row=>row.message.callSiteId===step.stepId));
+  assert.ok(requestReturn.length >= 4, '跨 Gateway、Workspace 与编译链路的调用消息都应属于同一请求步骤');
   assert.deepEqual(compile().interfaceExpansion.membership,first.interfaceExpansion.membership);
   assert.equal(JSON.stringify(ir),before,'投影不能把运行标记写回源FlowIR');
 });
@@ -77,6 +77,7 @@ test('Plan compatibility AST links its request and return to the resolved cross 
 test('real document expansion matches repeated body text to distinct op identities', () => {
   const docs=require('../../../../src/ProjectDocuments/loadWorkspaceDocs.cjs').loadWorkspaceDocs('./_docs');
   const ir=Flow.parseFlow(loadProjectSource('./_docs'));
+  require('../../../../src/Workspace/prepareWorkspaceModel.cjs').prepareWorkspaceModel('./_docs',docs,ir);
   for (const env of docs.environments) for (const domain of env.parts.domains) for (const iface of domain.interfaces) {
     const out=Flow.emitGraph(ir,new Set(['Plan']),null,new Set(),{envName:env.name,domain:domain.name,interface:iface.sig,steps:iface.steps||[]});
     assert.equal(out.interfaceExpansion.segmentation.ok,true,env.name+'/'+domain.name+'/'+iface.sig+': '+out.interfaceExpansion.segmentation.errors.join(';'));

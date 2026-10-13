@@ -1,4 +1,3 @@
-import { PRESENT_TOOL, servePresent } from "@backend/Gateway/mcpPresentTool";
 import { VALIDATE_PROJECT_TOOL, serveValidate } from "@backend/Gateway/mcpValidateTool";
 import { ANNOTATE_WORKSPACE_TOOL, serveAnnotations } from "@backend/Gateway/mcpAnnotationTool";
 import { CLEAR_WORKSPACE_ANNOTATIONS_TOOL, serveClearAnnotations } from "@backend/Gateway/mcpClearAnnotationsTool";
@@ -6,7 +5,6 @@ import { READ_ANNOTATION_SELECTIONS_TOOL, serveAnnotationSelections } from "@bac
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 1800;
 
 type JsonRpcId = string | number | null;
 
@@ -54,9 +52,6 @@ async function handleCall(
 ) {
   const name = String(params?.name || "");
   const args = (params?.arguments || {}) as {
-    title?: string;
-    questions?: Parameters<typeof servePresent>[1]["questions"];
-    timeoutMs?: number;
     project?: string;
     iterationId?: string;
     annotations?: Parameters<typeof serveAnnotations>[1]["annotations"];
@@ -75,11 +70,7 @@ async function handleCall(
   }
   if (name === "read_workspace_annotation_selections") return serveAnnotationSelections(id, args);
 
-  if (name !== "present") {
-    return rpcError(id, -32601, `未知工具: ${name}`);
-  }
-
-  return servePresent(id, args);
+  return rpcError(id, -32601, `未知工具: ${name}`);
 }
 
 async function handleOne(msg: JsonRpcReq) {
@@ -97,7 +88,7 @@ async function handleOne(msg: JsonRpcReq) {
     return null;
   }
   if (method === "tools/list") {
-    return rpcResult(id, { tools: [PRESENT_TOOL, VALIDATE_PROJECT_TOOL, ANNOTATE_WORKSPACE_TOOL, CLEAR_WORKSPACE_ANNOTATIONS_TOOL, READ_ANNOTATION_SELECTIONS_TOOL] });
+    return rpcResult(id, { tools: [VALIDATE_PROJECT_TOOL, ANNOTATE_WORKSPACE_TOOL, CLEAR_WORKSPACE_ANNOTATIONS_TOOL, READ_ANNOTATION_SELECTIONS_TOOL] });
   }
   if (method === "tools/call") {
     return handleCall(id, msg.params);
@@ -106,7 +97,7 @@ async function handleOne(msg: JsonRpcReq) {
 }
 
 /**
- * 本机 MCP：Present 阻塞等人。
+ * 本机 MCP 协议入口。
  * Cursor / Agent：http://127.0.0.1:9664/api/mcp
  */
 export async function POST(req: Request) {
@@ -135,7 +126,7 @@ export async function GET() {
     JSON.stringify({
       ok: true,
       endpoint: "/api/mcp",
-      tools: ["present", "validate_project", "annotate_workspace", "clear_workspace_annotations", "read_workspace_annotation_selections"],
+      tools: ["validate_project", "annotate_workspace", "clear_workspace_annotations", "read_workspace_annotation_selections"],
       note: "POST JSON-RPC；annotate_workspace 原子替换批注，clear_workspace_annotations 幂等清除批注",
     }),
     { headers: { "Content-Type": "application/json" } },

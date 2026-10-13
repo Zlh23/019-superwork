@@ -2,9 +2,7 @@
 
 const fs = require("node:fs");
 const { readCompilationFile, withCompilationFiles } = require("../shared/compilationFiles.cjs");
-const { isPendingDocument } = require("./structureMeta.cjs");
 const path = require("node:path");
-const { buildSourceOwnershipIndex } = require("../FileRules/sourceOwnership.cjs");
 
 /**
  * CJS 侧给 API 用：读项目详情 + 各 ENV 围栏外 Markdown。
@@ -13,23 +11,12 @@ const { buildSourceOwnershipIndex } = require("../FileRules/sourceOwnership.cjs"
 
 const FLOW_FENCE_RE = /```controlled-flow\s*\n[\s\S]*?```/gi;
 
-const DOMAIN_META_HEADINGS = new Set([
-  "状态",
-  "边界",
-  "简介",
-  "to do",
-  "todo",
-  "历史",
-  "公开接口",
-]);
-
 const PHASE_HEADING_RE =
   /^##\s+(前期目标|项目完成|Phase\s+\d+\s+—.*)$/;
 
 const IFACE_PHASE_HEADING_RE =
   /^####\s+(前期目标|项目完成|Phase\s+\d+\s+—.*)$/;
 
-const DOMAIN_HEADING_RE = /^##\s+Domain\s+(\S+)\s*$/;
 
 function stripControlledFlowFence(md) {
   return String(md || "")
@@ -77,109 +64,17 @@ function introFromHead(head) {
   return intro || "缺少中文简介";
 }
 
-function oneSentence(text) {
-  const line =
-    String(text || "")
-      .trim()
-      .split(/\n+/)
-      .map((part) => part.trim())
-      .find(Boolean) || "";
-  const match =
-    line.match(/^.*?[。！？]/) || line.match(/^.*?[.!?](?=\s|$)/);
-  return ((match && match[0]) || line).trim();
-}
-
-
-function extractDomainSections(prose) {
-  const lines = String(prose || "").split(/\r?\n/);
-  const envLines = [];
-  const rawDomains = [];
-  let current = null;
-  for (const line of lines) {
-    const domainMatch = line.match(DOMAIN_HEADING_RE);
-    if (domainMatch) {
-      current = { name: domainMatch[1], body: "" };
-      rawDomains.push(current);
-      continue;
-    }
-    if (current && /^##\s+/.test(line)) {
-      current = null;
-      envLines.push(line);
-      continue;
-    }
-    if (current) current.body += (current.body ? "\n" : "") + line;
-    else envLines.push(line);
-  }
-  return {
-    envText: envLines.join("\n").trim(),
-    rawDomains: rawDomains.map((d) => ({
-      name: d.name,
-      body: d.body.trim(),
-    })),
-  };
-}
-
-function parseDomainBody(body) {
-  const lines = String(body || "").split(/\r?\n/);
-  const introLines = [];
-  const interfaces = [];
-  let current = null;
-
-  for (const line of lines) {
-    const h3 = line.match(/^###\s+(.+)$/);
-    if (h3) {
-      const title = h3[1].trim();
-      if (DOMAIN_META_HEADINGS.has(title)) {
-        current = null;
-        introLines.push(line);
-        continue;
-      }
-      current = { sig: title, raw: "" };
-      interfaces.push(current);
-      continue;
-    }
-    if (current) current.raw += (current.raw ? "\n" : "") + line;
-    else introLines.push(line);
-  }
-
-  return {
-    intro: introLines.join("\n").trim(),
-    interfaces: interfaces.map(({ sig, raw }) => {
-      const withoutMermaid = raw.replace(/```mermaid[\s\S]*?```/g, "");
-      const pseudo =
-        (withoutMermaid.match(/```pseudocode\s*\n([\s\S]*?)```/) || [])[1]
-          ?.replace(/\s+$/, "") || "";
-      const afterCode = withoutMermaid.replace(/```pseudocode[\s\S]*?```/g, "");
-      const split = splitPhases(afterCode, IFACE_PHASE_HEADING_RE);
-      return {
-        sig,
-        desc: oneSentence(split.headText),
-        pseudo,
-        phases: split.phases,
-      };
-    }),
-  };
-}
-
 const { parseEnvTypesMarkdown } = require("./parseEnvTypes.cjs");
 const {
   extractStructureMeta,
   phasesToDocPhases,
   pretestsToMarkdown,
   interfaceKey,
-  bareInterfaceName,
 } = require("./structureMeta.cjs");
-const {
-  extractDomainDocs,
-  extractDomainInterfaceBodies,
-} = require("./extractInterfaceBodies.cjs");
+const { extractDomainDocs } = require("./extractInterfaceBodies.cjs");
 const { stepsToPseudo } = require("./stepsToPseudo.cjs");
 
-/**
- * Environment 文档所在目录（相对 docsDir）。
- * - 新：`_UI-ENV/_UI-ENV.md` → `_UI-ENV`
- * - 旧：`_UI-ENV.md`（docs 根）→ `_UI-ENV`
- */
+/** Environment 文档所在目录（相对 docsDir）。 */
 function envDirForFile(envFile) {
   const normalized = String(envFile || "").replace(/\\/g, "/").replace(/^\.\//, "");
   if (!normalized) return "";
@@ -194,14 +89,12 @@ function typesFileForEnv(docsDir, envFile) {
   return path.join(docsDir, envDir, "types.md");
 }
 
-/** Domain 文档：优先 <EnvDir>/<Domain>/<Domain>.md；兼容旧 <EnvDir>/<Domain>.md */
+/** Domain 文档：<EnvDir>/<Domain>/<Domain>.md */
 function domainImplFile(docsDir, envFile, domainName) {
   const envDir = envDirForFile(envFile);
   const domain = String(domainName || "").trim();
   if (!envDir || !domain) return "";
-  const nested = path.join(docsDir, envDir, domain, `${domain}.md`);
-  if (fs.existsSync(nested)) return nested;
-  return path.join(docsDir, envDir, `${domain}.md`);
+  return path.join(docsDir, envDir, domain, `${domain}.md`);
 }
 
 function loadDomainImplMarkdown(docsDir, envFile, domainName) {
@@ -215,7 +108,7 @@ function loadDomainImplMarkdown(docsDir, envFile, domainName) {
  */
 function implementedInterfaces(markdown) {
   const interfaces = [];
-  for (const match of String(markdown || "").matchAll(/^(?:实现|认领)\s*(?:Interface|Stage\s+Behavior)\s*[：:]\s*(.+)$/gim)) {
+  for (const match of String(markdown || "").matchAll(/^实现\s*(?:Interface|Stage\s+Behavior)\s*[：:]\s*(.+)$/gim)) {
     for (const token of match[1].split(/[、,，]/)) {
       const sig = token.replace(/`/g, "").trim();
       if (sig && !interfaces.includes(sig)) interfaces.push(sig);
@@ -244,11 +137,6 @@ function implementationSkills(markdown) {
     }
   }
   return skills;
-}
-
-function attachResolvedImplementationFiles(docsDir, environments) {
-  const projectDir = path.dirname(fs.realpathSync(path.resolve(docsDir)));
-  return buildSourceOwnershipIndex(projectDir, environments);
 }
 
 /** Internal design reading projection: prose first, nested titled topics after it. */
@@ -305,14 +193,13 @@ function projectDesignReading(markdown) {
       if (level === 1) continue;
       if (level === 2) skipPseudo = title === "伪代码";
       if (skipPseudo) continue;
-      if (level === 2 && title === "简要描述" && !root.children.length) continue;
       while (stack.length > 1 && stack.at(-1).level >= level) stack.pop();
       const node = {title, markdown: "", children: []};
       stack.at(-1).node.children.push(node);
       stack.push({level, node});
       continue;
     }
-    if (skipPseudo || /^(?:(?:实现|认领)\s*Interface|实现文件|实现\s*Skill)\s*[：:]/i.test(line)) continue;
+    if (skipPseudo || /^(?:实现\s*(?:Interface|Stage\s+Behavior)|实现文件|实现\s*Skill)\s*[：:]/i.test(line)) continue;
     if (/^ {0,3}\[[^\]]+\]:\s*\S/.test(line)) { definitions.push(line); continue; }
     stack.at(-1).node.markdown += line + "\n";
   }
@@ -348,7 +235,6 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
         path: path.relative(docsDir, path.join(dir, entry.name)).replace(/\\/g, "/"),
         markdown,
         reading: projectDesignReading(markdown),
-        pending: isPendingDocument(markdown),
         implementedInterfaces: implementedInterfaces(markdown),
         implementationFiles: implementationFiles(markdown),
         implementationSkills: implementationSkills(markdown),
@@ -399,7 +285,7 @@ function extractImplementationContract(markdown) {
   return { markdown: markdownOut, sections };
 }
 
-/** Domain 主文件概览：简介 / to do / 历史 / 边界（兼容旧「状态」→to do）。 */
+/** Domain 主文件概览：简介、边界与测试说明。 */
 function extractDomainOverview(markdown) {
   const prose = stripControlledFlowFence(markdown);
   const lines = String(prose || "").split(/\r?\n/);
@@ -407,17 +293,8 @@ function extractDomainOverview(markdown) {
   let active = false;
   const overviewHeadings = new Set([
     "简介",
-    "to do",
-    "todo",
-    "to-do",
-    "TODO",
-    "历史",
-    "History",
     "边界",
-    "状态", // 旧名，UI 归到 to do
     "测试",
-    "Tests",
-    "验证",
   ]);
   for (const line of lines) {
     const heading = line.match(/^##\s+(.+)$/)?.[1]?.trim();
@@ -425,11 +302,7 @@ function extractDomainOverview(markdown) {
       if (overviewHeadings.has(heading)) {
         active = true;
         // 归一化标题，便于前端 parseOverviewSections
-        if (heading === "状态") out.push("## to do");
-        else if (/^todo$/i.test(heading) || heading === "to-do") out.push("## to do");
-        else if (/^history$/i.test(heading)) out.push("## 历史");
-        else if (/^tests$/i.test(heading) || heading === "验证") out.push("## 测试");
-        else out.push(`## ${heading}`);
+        out.push(`## ${heading}`);
       } else {
         active = false;
       }
@@ -440,18 +313,9 @@ function extractDomainOverview(markdown) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function attachDomainImplDocs(parts, docsDir, envFile, parentPending = false) {
-  const dir = path.join(docsDir, envDirForFile(envFile));
-  if (fs.existsSync(dir)) for (const ent of fs.readdirSync(dir, {withFileTypes:true})) {
-    if (!ent.isDirectory() || (parts.domains || []).some(d => d.name === ent.name)) continue;
-    const main = path.join(dir, ent.name, `${ent.name}.md`);
-    if (fs.existsSync(main) && (parentPending || isPendingDocument(readCompilationFile(main,"utf8")))) {
-      (parts.domains ||= []).push({name:ent.name, intro:"", interfaces:[], fields:[]});
-    }
-  }
+function attachDomainImplDocs(parts, docsDir, envFile) {
   for (const d of parts.domains || []) {
     d.implMarkdown = loadDomainImplMarkdown(docsDir, envFile, d.name);
-    d.pending = parentPending || isPendingDocument(d.implMarkdown);
     d.implementationFiles = implementationFiles(d.implMarkdown);
     d.implementationSkills = implementationSkills(d.implMarkdown);
     d.overviewMarkdown = extractDomainOverview(d.implMarkdown);
@@ -521,42 +385,18 @@ function applyStructureMetaToEnv(parts, envName, meta, envRaw) {
         };
       }),
     }));
-  } else {
-    // 兼容旧 Markdown Domain（过渡）
-    for (const d of parts.domains || []) {
-      for (const iface of d.interfaces || []) {
-        const meth =
-          bareInterfaceName(iface.sig) ||
-          String(iface.sig || "").replace(/\(.*$/, "");
-        const key = interfaceKey(d.name, meth);
-        const mp = phasesToDocPhases(
-          (meta && meta.interfacePhases && meta.interfacePhases[key]) || [],
-        );
-        if (mp.length) iface.phases = mp;
-        const bodies = extractDomainInterfaceBodies(envRaw || "");
-        const bodyLines = bodies[key] || [];
-        if (!iface.pseudo && bodyLines.length) {
-          iface.pseudo = bodyLines.join("\n");
-        }
-      }
-    }
   }
   return parts;
 }
 
 function parseEnvMarkdownParts(md) {
-  const prose = stripControlledFlowFence(md);
-  const { envText, rawDomains } = extractDomainSections(prose);
-  const { headText, phases } = parsePhases(envText);
+  const { headText, phases } = parsePhases(stripControlledFlowFence(md));
   return {
     intro: introFromHead(headText),
     composition: sectionAfter(headText, "组成"),
     preTests: sectionAfter(headText, "就绪检查") || sectionAfter(headText, "项目前测试"),
     phases,
-    domains: rawDomains.map(({ name, body }) => {
-      const { intro, interfaces } = parseDomainBody(body);
-      return { name, intro, interfaces };
-    }),
+    domains: [],
   };
 }
 
@@ -599,7 +439,6 @@ function pickProjectDoc(docsDir) {
     const flowPhases = phasesToDocPhases(meta.projectPhases || []);
     return {
       path: "_docs/" + name,
-      pending: isPendingDocument(raw),
       testPath: testRaw ? "_docs/test/__Project.md" : "",
       markdown: markdown || "",
       headText: headText || markdown || "",
@@ -630,17 +469,8 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
     : "";
   const projectDoc = pickProjectDoc(docsDir);
 
-  // 与图同一 CallStructure：文档面板展示调用树投影
-  let callStructure = compiled?.ir?.callStructure || null;
-  if (!compiled) try {
-    const { loadProjectSource } = require("./loadProjectSource.cjs");
-    const Flow = require("../Compiler/flow.cjs");
-    const source = loadProjectSource(docsDir);
-    const ir = Flow.parseFlow(source);
-    callStructure = ir.callStructure || null;
-  } catch {
-    callStructure = null;
-  }
+  // Compiler 派生的调用关系由 Workspace 在本次请求中补入；文档读取不触发编译。
+  const callStructure = compiled?.ir?.callStructure || null;
 
   const environments = [];
   const humanNames = new Set();
@@ -656,7 +486,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
         name,
         file,
         markdown: "",
-        parts: parseEnvMarkdownParts(""),
+        parts: { intro: "缺少中文简介", composition: "", preTests: "", phases: [], domains: [] },
         types: {},
         error: "缺少文件",
       });
@@ -667,59 +497,30 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
     const testRaw = readSiblingTest(docsDir, file);
     const meta = extractStructureMeta(testRaw);
     // Environment 壳 + Domain/<Domain>.md 的 domain 块合并后再抽 Domain 面板
-    const { extractFlow } = require("../Compiler/flow/internal/shared.cjs");
+    const { extractFlow } = require("../shared/controlledFlowText.cjs");
     const {
       loadDomainFlowsForEnv,
       mergeEnvWithDomainImpls,
     } = require("./loadProjectSource.cjs");
-    const envFlow = isPendingDocument(raw) ? `declare environment ${name}` : extractFlow(raw) || "";
-    const domainFlows = isPendingDocument(raw) ? [] : loadDomainFlowsForEnv(docsDir, file);
+    const envFlow = extractFlow(raw) || "";
+    const domainFlows = loadDomainFlowsForEnv(docsDir, file);
     const mergedFlow = mergeEnvWithDomainImpls(envFlow, domainFlows);
-    const mergedRaw =
-      "```controlled-flow\n" +
-      mergedFlow +
-      "\n```\n\n" +
-      markdown;
     const parts = applyStructureMetaToEnv(
-      parseEnvMarkdownParts(mergedRaw),
+      parseEnvMarkdownParts(markdown),
       name,
       meta,
-      mergedRaw,
+      "```controlled-flow\n" + mergedFlow + "\n```",
     );
-    attachDomainImplDocs(parts, docsDir, file, isPendingDocument(raw));
-    if (callStructure && parts.domains) {
-      const { callTreeSummary } = require("../Compiler/flow/internal/callStructure.cjs");
-      for (const d of parts.domains) {
-        for (const iface of d.interfaces || []) {
-          const bare =
-            String(iface.name || iface.sig || "")
-              .replace(/\(.*$/, "")
-              .trim() || "";
-          if (!bare) continue;
-          iface.callTree = callTreeSummary(callStructure, d.name, bare);
-        }
-      }
-    }
+    attachDomainImplDocs(parts, docsDir, file);
     environments.push({
       name,
       file,
-      pending: isPendingDocument(raw),
       testPath: testRaw ? "_docs/test/" + file : "",
       markdown,
       parts,
       types: loadEnvTypes(docsDir, file, name),
     });
   }
-  const { projectNoteSegments } = require("../Compiler/flow/internal/projectNoteSegments.cjs");
-  for (const env of environments) for (const domain of env.parts.domains || []) {
-    for (const iface of domain.interfaces || []) {
-      if (!iface.steps?.length && iface.pseudo) {
-        iface.steps = iface.pseudo.split("\n").map(line => line.trim()).filter(Boolean).map(text => ({kind: text.startsWith("$") ? "pseudo" : "note", text: text.replace(/^\$\s*/, "")}));
-      }
-      iface.segmentation = projectNoteSegments(iface.steps || []);
-    }
-  }
-  attachResolvedImplementationFiles(docsDir, environments);
   return { projectDoc, environments, callStructure, testTree: buildTestTree(projectDoc, environments) };
 }
 
@@ -727,8 +528,6 @@ module.exports = {
   buildTestTree,
   stripControlledFlowFence,
   parsePhases,
-  extractDomainSections,
-  parseDomainBody,
   parseEnvMarkdownParts,
   applyStructureMetaToEnv,
   listLinkedEnvironments,
@@ -744,7 +543,6 @@ module.exports = {
   implementedInterfaces,
   implementationFiles,
   implementationSkills,
-  attachResolvedImplementationFiles,
   extractImplementationContract,
   extractDomainOverview,
   IMPLEMENTATION_CONTRACT_HEADINGS,

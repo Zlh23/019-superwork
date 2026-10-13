@@ -1,5 +1,4 @@
 import { createRequire } from "node:module";
-import {FLOW_LAYERS} from "./flowLayers";
 import type { FlowIR } from "./types";
 
 const require = createRequire(import.meta.url);
@@ -11,6 +10,6 @@ const Flow = require("../flow.cjs") as {
 export function parse(source: string): FlowIR {
   const ir = Flow.parseFlow(source);
   const {buildStageTopologyPages} = require("./internal/stageTopology.cjs");
-  ir.stageMapTopologies = buildStageTopologyPages(ir, FLOW_LAYERS.map(layer => layer.stages.filter(stage => ir.stages.includes(stage))));
+  ir.stageMapTopologies = buildStageTopologyPages(ir);
   return ir;
 }

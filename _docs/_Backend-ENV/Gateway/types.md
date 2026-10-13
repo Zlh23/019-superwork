@@ -1,3 +1,3 @@
 # Gateway · Types
 
-复用 Backend 层 `ValidationRequest`、`ValidationResult`、`AnnotationSet`、`AnnotationReceipt` 与 `McpPayload`。工具参数是 JSON-RPC `arguments`，不另立平行 Type 文件；字段约束见 [[json-rpc-surface.md]] 与 [[annotation-tool.md]]。
+MCP 工具复用 Backend Environment 的 `ValidationRequest`、`ValidationResult`、`AnnotationSetRequest`、`AnnotationReceipt`、`AnnotationClearRequest`、`AnnotationClearReceipt`、`AnnotationSelectionQuery`、`AnnotationSelectionView` 与 `McpPayload`。字段的唯一权威定义见 [Backend Environment Types](../types.md)；本 Domain 只定义 JSON-RPC 工具名、参数校验和传输包装。

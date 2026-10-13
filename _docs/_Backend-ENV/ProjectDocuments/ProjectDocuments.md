@@ -2,7 +2,7 @@
 
 ## 简介
 
-读取项目文档，解析正文、类型、引用与源码认领，生成文档阅读模型。调用关系由 Compiler 提供，不决定流程顺序。
+读取项目文档并形成文档模型，解析正文、类型、引用与文件事实。它不调用 Compiler 或 FileRules；Workspace 负责把文档模型交给各消费方并组装阅读响应。
 
 ## 维护状态
 
@@ -10,4 +10,9 @@
 
 ## 边界
 
-源码由内部设计认领。现有公开 Compiler 入口保留为组合入口，不制造新的 Stage 调用。
+源码由内部设计认领。读取结果交给 Workspace 编排；ProjectDocuments 不调用 Compiler 或 FileRules。
+
+## 实现契约
+
+- [文档源装配](./source-assembly.md)
+- [文档阅读模型投影](./document-projection.md)

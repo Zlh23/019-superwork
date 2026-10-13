@@ -1,8 +1,0 @@
-<!-- pending -->
-# Draft Environment
-
-环境边界尚待确定，先保留文字。
-
-```pending
-局部设计也可以只写 **Markdown**。
-```

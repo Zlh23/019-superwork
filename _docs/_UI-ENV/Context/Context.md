@@ -20,4 +20,4 @@ Context 不计算图形几何、不绘制文档内容、不管理分栏比例、
 
 ## 实现契约
 
-生命周期、请求一致性、Focus 和持久化见 [project-context.md](./project-context.md)；目录选择见 [project-selection.md](./project-selection.md)。公开边界仅为 UI ENV 声明的生命周期、目录与目标揭示；内部请求和接纳不是公开 Interface。
+生命周期、请求一致性、Focus 和持久化见 [project-context.md](./project-context.md)；目录选择见 [project-selection.md](./project-selection.md)。Context 消费 `{{ProjectUpdate}}` SSE 通知，并据项目名重新请求快照。公开边界仅为 UI ENV 声明的生命周期、目录与目标揭示；内部请求和接纳不是公开 Interface。

@@ -6,20 +6,35 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const Flow = require("../../../src/Compiler/flow.cjs");
+const { createSequenceRecorder } = require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
+const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 const AI_DOCS = path.resolve(HERE, "../../../_docs");
 const aiSource = () => loadProjectSource(AI_DOCS);
 
+test("SequenceModel annotationId survives unrelated insertion while row id remains projection-local", () => {
+  const emit = (withUnrelated) => {
+    const recorder = createSequenceRecorder();
+    if (withUnrelated) {
+      recorder.addMessage("Other", "Domain", "unrelated", false,
+        { stage: "Plan", eventKey: "Plan.Event", callSiteId: "other-call" },
+        { callSiteId: "other-call" });
+    }
+    recorder.addMessage("Agent", "Backend", "loadProject()", false,
+      { stage: "Plan", eventKey: "Plan.Event", callSiteId: "stable-call" },
+      { callSiteId: "stable-call" });
+    return recorder.snapshot().rows.filter((row) => row.kind === "message");
+  };
+  const before = emit(false)[0];
+  const after = emit(true)[1];
+  assert.equal(after.message.annotationId, before.message.annotationId);
+  assert.notEqual(after.message.id, before.message.id);
+});
+
 test("sequenceOps：loadProject 含步骤与唯一 ProjectSnapshot drive", () => {
   const ir = Flow.parseFlow(aiSource());
-  const root = ir.callStructure.interfaceRoots["Compiler.loadProject"];
+  const root = ir.callStructure.interfaceRoots["Gateway.serveProject"];
   assert.ok(root);
   const seq = Flow.projectSequenceOps(ir.callStructure, root);
   const kinds = seq.map((o) => o.kind);
@@ -51,12 +66,12 @@ test("sequenceOps：展开 emit 挂载同一投影", () => {
     new Set(),
     {
       envName: "Backend ENV",
-      domain: "Compiler",
-      interface: "loadProject",
+      domain: "Gateway",
+      interface: "serveProject",
     },
   );
   assert.ok(out.interfaceExpansion?.steps?.length, "展开应有 steps");
-  assert.equal(out.interfaceExpansion?.interfaceId, "Backend ENV|Compiler|loadProject");
+  assert.equal(out.interfaceExpansion?.interfaceId, "Backend ENV|Gateway|serveProject");
   // Stage 直接暴露 Interface 时，顶层 sequenceOps 可能与 expansion 共用或由 steps 承载
   if (out.sequenceOps?.length && out.interfaceExpansion.sequenceOps?.length) {
     assert.equal(
@@ -70,7 +85,7 @@ test("sequenceOps：展开 emit 挂载同一投影", () => {
 test("emit 直接产出 Plan sequenceModel（无需再 parse graph）", () => {
   const out = Flow.compileFlow(aiSource(), new Set(["Plan"]), null, new Set());
   assert.ok(out.sequenceModel, "应有 sequenceModel");
-  assert.ok(out.sequenceModel.actors.some((a) => a.name === "Compiler"));
+  assert.ok(out.sequenceModel.actors.some((a) => a.name === "Workspace"));
   assert.ok(out.sequenceModel.actors.some((a) => a.name === "Agent"));
   assert.ok(out.sequenceModel.rows.some((r) => r.kind === "stage"));
   assert.ok(
@@ -95,8 +110,8 @@ test("Interface 展开：步骤只进入 overlay 数据，不进入时序行", (
     new Set(),
     {
       envName: "Backend ENV",
-      domain: "Compiler",
-      interface: "loadProject",
+      domain: "Gateway",
+      interface: "serveProject",
     },
   );
   const rowIds = (out.sequenceModel.rows || [])

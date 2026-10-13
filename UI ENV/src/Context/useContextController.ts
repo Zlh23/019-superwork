@@ -2,13 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
-import {
-  DEFAULT_FLOW_LAYER,
-  defaultStageForLayer,
-  layerOfStage,
-  type FlowLayerId,
-  stagesInLayer,
-} from "../shared/bridge/Compiler/flow/flowLayers";
 import {resolveDocumentNavigation} from "./documentNavigation";
 import { mergeTypeCatalogs } from "../shared/bridge/ProjectDocuments/typeRefs";
 import {
@@ -46,7 +39,6 @@ export function useContextController(projects: string[]) {
   const [loading, setLoading] = useState(false);
   const [project, setProject] = useState<WorkspaceProject | null>(null);
   const [openStages, setOpenStages] = useState<string[]>([]);
-  const [activeFlowLayer, setActiveFlowLayer] = useState<string | null>(DEFAULT_FLOW_LAYER);
   const [activeTabs, setActiveTabs] = useState<string[]>([]);
   const [collapsedEnvs, setCollapsedEnvs] = useState<string[]>([]);
   const [focus, setFocus] = useState<WorkspaceFocus | null>(null);
@@ -56,7 +48,6 @@ export function useContextController(projects: string[]) {
   const selectedRef = useRef("");
   const viewRef = useRef<WorkspaceViewState>({
     openStages: [],
-    activeFlowLayer: DEFAULT_FLOW_LAYER,
     activeTabs: [],
     collapsedEnvs: [],
     focus: null,
@@ -65,7 +56,6 @@ export function useContextController(projects: string[]) {
   selectedRef.current = selected;
   viewRef.current = {
     openStages,
-    activeFlowLayer,
     activeTabs,
     collapsedEnvs,
     focus,
@@ -73,7 +63,6 @@ export function useContextController(projects: string[]) {
 
   const clearView = useCallback(() => {
     setOpenStages([]);
-    setActiveFlowLayer(DEFAULT_FLOW_LAYER);
     setActiveTabs([]);
     setCollapsedEnvs([]);
     setFocus(null);
@@ -126,7 +115,6 @@ export function useContextController(projects: string[]) {
       });
       setProject(next);
       setOpenStages(view.openStages);
-      setActiveFlowLayer(view.activeFlowLayer);
       setActiveTabs(view.activeTabs);
       setCollapsedEnvs(view.collapsedEnvs);
       setFocus(view.focus);
@@ -169,7 +157,6 @@ export function useContextController(projects: string[]) {
     if (!persistReady || !selected || loadingView.current) return;
     writePersistedView(selected, {
       openStages,
-      activeFlowLayer,
       activeTabs,
       collapsedEnvs,
       focus,
@@ -178,7 +165,6 @@ export function useContextController(projects: string[]) {
     persistReady,
     selected,
     openStages,
-    activeFlowLayer,
     activeTabs,
     collapsedEnvs,
     focus,
@@ -186,8 +172,6 @@ export function useContextController(projects: string[]) {
 
   const selectStage = useCallback((label: string, eventTabId?: string) => {
     setOpenStages([label]);
-    const layer = layerOfStage(label);
-    if (layer) setActiveFlowLayer(layer);
     const group = project?.ir?.tabGroups?.find((item) => item.stage === label && item.tabs.length);
     if (!group) return;
     const tabId = eventTabId && group.tabs.some((tab) => tab.id === eventTabId)
@@ -200,24 +184,6 @@ export function useContextController(projects: string[]) {
     ]);
   }, [project?.ir]);
 
-  const selectFlowLayer = useCallback((layerId: FlowLayerId) => {
-    setActiveFlowLayer(layerId);
-    const nextStage = defaultStageForLayer(layerId, project?.ir?.stages || []);
-    if (!nextStage) {
-      setOpenStages([]);
-      return;
-    }
-    setOpenStages([nextStage]);
-    const group = project?.ir?.tabGroups?.find(
-      (item) => item.stage === nextStage && item.tabs.length,
-    );
-    if (!group?.tabs[0]?.id) return;
-    const tabId = group.tabs[0].id;
-    setActiveTabs((current) => [
-      ...current.filter((id) => !group.tabs.some((tab) => tab.id === id)),
-      tabId,
-    ]);
-  }, [project?.ir]);
 
   const openStageDocument = useCallback((label: string, eventTabId?: string, target?: {domain:string;interface:string}) => {
     selectStage(label, eventTabId);
@@ -429,8 +395,8 @@ export function useContextController(projects: string[]) {
   const layerStages = useMemo(
     () => hierarchicalStages
       ? (ir?.stages || []).filter((stage) => (ir?.stageParents?.[stage] || null) === stageMapParent)
-      : stagesInLayer(activeFlowLayer, ir?.stages || []),
-    [hierarchicalStages, stageMapParent, activeFlowLayer, ir?.stages, ir?.stageParents],
+      : ir?.stages || [],
+    [hierarchicalStages, stageMapParent, ir?.stages, ir?.stageParents],
   );
   const stageAncestors: string[] = [];
   for (let stage = stageMapParent; stage && !stageAncestors.includes(stage); stage = stageParents[stage] || null) stageAncestors.unshift(stage);
@@ -447,11 +413,11 @@ export function useContextController(projects: string[]) {
     [project?.environments],
   );
   return {
-    selected, loading, project, openStages, activeFlowLayer, activeTabs, collapsedEnvs,
+    selected, loading, project, openStages, activeTabs, collapsedEnvs,
     stageMapParent, setStageMapParent, hierarchicalStages, layerStages, stageAncestors, openStageChildren,
     expandedInterface, focus, activeStage, documentView,
     activeEventLabel, types,
-    requestProjectSnapshot, selectStage, selectFlowLayer, selectRuntimeEvent, openStageDocument, toggleEnvironment, selectEnvironment, selectDomain,
+    requestProjectSnapshot, selectStage, selectRuntimeEvent, openStageDocument, toggleEnvironment, selectEnvironment, selectDomain,
     selectInterface, setDocsFocus, revealAnnotationTarget, handleEnvToggle,
     setVisibleInterfaces, activateVisibleInterface,
   };

@@ -4,7 +4,7 @@
 
 实现 Stage Behavior：`updateWorkspace()`
 
-实现文件：`UI ENV/src/Context/documentNavigation.ts`、`UI ENV/src/Context/legacyNavigation.ts`、`UI ENV/src/Context/useContextController.ts`、`UI ENV/src/Context/useContextLifecycle.ts`、`UI ENV/src/Context/persistContext.ts`、`UI ENV/src/Context/model.ts`、`UI ENV/src/Context/useContextFocus.ts`、`UI ENV/src/shared/bridge/**`
+实现文件：`UI ENV/src/Context/documentNavigation.ts`、`UI ENV/src/Context/useContextController.ts`、`UI ENV/src/Context/useContextLifecycle.ts`、`UI ENV/src/Context/persistContext.ts`、`UI ENV/src/Context/model.ts`、`UI ENV/src/Context/useContextFocus.ts`、`UI ENV/src/shared/bridge/**`
 
 生命层描述一个浏览器工作台实例：Start 建立空工作台和订阅；Update 是工作台已运行期间的事件作用域；End 是实例卸载时的资源释放。它不代表 Agent 的规划步骤，也不是每次请求都重新走一遍的命令链。
 
@@ -87,11 +87,7 @@ Control 顶部在当前 Stage 含 handlerGroups 时提供“触发事件”选�
 
 ## Stage 目录增量导航
 
-消费 FlowIR.stageParents，在 StageMap 顶栏提供根与祖先路径，选择包含子 Stage 的卡片入口进入该父级的子图。目录查看位置与 Control Flow 的 Stage 选择分开；打开父级显示其原有 Control Flow，点击子 Stage 显示子级原有 Control Flow。外部批注打开一个子 Stage 时导航到其父级目录。没有包含关系的旧项目保留流程层兼容视图。
-
-## Pending 导航
-
-含 Pending Stage 或包含关系的项目使用 Stage 目录，不以旧协作/生命名称过滤。默认查看第一个根 Stage；恢复时保留任何真实存在的选中 Stage，即使没有 Interface Tab。Pending Control 说明由后端 pendingDesigns 给出；切回正式 Stage 恢复原 Control Flow。
+消费 FlowIR.stageParents，在 StageMap 顶栏提供根与祖先路径，选择包含子 Stage 的卡片入口进入该父级的子图。目录查看位置与 Control Flow 的 Stage 选择分开；打开父级显示其原有 Control Flow，点击子 Stage 显示子级原有 Control Flow。外部批注打开一个子 Stage 时导航到其父级目录。没有包含关系时直接显示该视图收到的 Stage 集合，不合成流程分层。
 
 ## 项目请求事件契约
 
@@ -110,7 +106,7 @@ Focus 的淡化由 useContextFocus 订阅语义路径，DOM 仅用于呈现和�
 
 ## 兼容与弃用
 
-保留 WorkspaceProject / WorkspaceFocus / WorkspaceViewState 类型名与已有 localStorage 键，避免仅因 Domain 更名丢失阅读状态。Annotation→Review 在当前项目旧名不存在、新名存在时迁移；已删除 Present/Floating 目标不映射到无对应接口的 Review。Backend PresentStore 与 App Bridge 旧服务暂保留兼容，当前 UI 不调用；不表示仍有活跃 Present 阅读界面。
+保留 WorkspaceProject / WorkspaceFocus / WorkspaceViewState 类型名与已有 localStorage 键。持久化导航身份必须匹配当前 Project 的真实 Environment、Domain、Stage 与 Tab；旧 Domain 名和旧 Tab ID 不做别名迁移。Present 已整体退役，Backend 不再暴露旧问答 API 或 MCP 工具。
 
 ## 文档导航投影
 

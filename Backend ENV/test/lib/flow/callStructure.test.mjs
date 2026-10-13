@@ -7,12 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const Flow = require("../../../src/Compiler/flow.cjs");
-const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const loadProjectSource = (dir) => {
- const actual=loadRealProjectSource(dir);
- if(!actual.includes("```state-model"))return actual;
- return require("node:fs").readFileSync(new URL("workspace-v1.fixture.txt",import.meta.url),"utf8");
-};
+const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 
 const root = path.resolve(
@@ -21,33 +16,30 @@ const root = path.resolve(
 );
 const docsDir = path.join(root, "_docs");
 
-test("CallStructure：加载入口为 Compiler.loadProject", () => {
+test("CallStructure：项目读取入口为 Workspace.loadProject", () => {
   const source = loadProjectSource(docsDir);
   const ir = Flow.parseFlow(source);
   assert.ok(ir.hasFlow);
   assert.ok(ir.callStructure, "parse 应产出 callStructure");
 
   const focused = Flow.buildCallStructure(ir, {
-    domain: "Compiler",
+    domain: "Workspace",
     interface: "loadProject",
   });
-  const tree = Flow.callTreeSummary(focused, "Compiler", "loadProject");
+  const tree = Flow.callTreeSummary(focused, "Workspace", "loadProject");
   assert.ok(tree, "应有 loadProject 根");
   assert.equal(tree.interface, "loadProject");
-  assert.equal(tree.domain, "Compiler");
-  assert.equal(tree.children[0].domain, "Catalog");
-  assert.equal(tree.children[0].interface, "resolveProject");
+  assert.equal(tree.domain, "Workspace");
+  assert.equal(tree.children[0].domain, "ProjectDocuments");
+  assert.equal(tree.children[0].interface, "readProject");
 });
 
-test("interfaceBodySteps：loadProject 含可读步骤与 App Message", () => {
+test("interfaceBodySteps：Workspace.loadProject 含用例步骤与跨 Domain 调用", () => {
   const source = loadProjectSource(docsDir);
   const ir = Flow.parseFlow(source);
-  const steps = Flow.interfaceBodySteps(ir, "Compiler", "loadProject");
+  const steps = Flow.interfaceBodySteps(ir, "Workspace", "loadProject");
   assert.ok(steps.some((s) => s.kind === "pseudo"), "应含 $ 步");
-  assert.ok(
-    steps.some((s) => s.kind === "call" && /App/.test(s.text)),
-    "应含 App Message 步",
-  );
+  assert.ok(steps.some((s) => s.kind === "call" && /ProjectDocuments\.readProject/.test(s.text)));
   assert.ok(
     steps.every((s) => s.stepId && ir.callStructure.nodes[s.stepId]),
     "步骤 id 应来自 CallStructure",
@@ -56,16 +48,20 @@ test("interfaceBodySteps：loadProject 含可读步骤与 App Message", () => {
 
 test("docs 面板：loadWorkspaceDocs 挂载 callTree", () => {
   const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
-  const docs = loadWorkspaceDocs(docsDir);
+  const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
+  const { prepareWorkspaceModel } = require("../../../src/Workspace/prepareWorkspaceModel.cjs");
+  const ir = Flow.parseFlow(loadProjectSource(docsDir));
+  const docs = loadWorkspaceDocs(docsDir, { ir });
+  prepareWorkspaceModel(docsDir, docs, ir);
   const backend = docs.environments.find((e) => e.name === "Backend ENV");
   assert.ok(backend);
-  const backendDom = backend.parts.domains.find((d) => d.name === "Compiler");
+  const backendDom = backend.parts.domains.find((d) => d.name === "Workspace");
   const loadProject = backendDom.interfaces.find((i) =>
     String(i.sig || i.name || "").startsWith("loadProject"),
   );
   assert.ok(loadProject?.callTree);
   assert.equal(loadProject.callTree.interface, "loadProject");
-  assert.equal(loadProject.callTree.children[0].interface, "resolveProject");
+  assert.equal(loadProject.callTree.children[0].interface, "readProject");
 });
 
 test("CallStructure：同一 Interface 的两次调用是两个独立 callSite", () => {
@@ -92,6 +88,24 @@ test("CallStructure：同一 Interface 的两次调用是两个独立 callSite",
   assert.equal(cs.nodes[calls[1].childCallSiteId].interface, "work");
 });
 
+test("CallStructure：插入不同步骤不会改变已有步骤身份", () => {
+  const makeIr = (body) => ({
+    moduleEnv: { A: "E" },
+    declaredInterfaces: { A: ["root()"] },
+    declaredInterfaceBodies: { A: { root: body } },
+  });
+  const before = Flow.interfaceBodySteps(makeIr([
+    { kind: "step", text: "first" },
+    { kind: "step", text: "second" },
+  ]), "A", "root");
+  const after = Flow.interfaceBodySteps(makeIr([
+    { kind: "step", text: "new independent step" },
+    { kind: "step", text: "first" },
+    { kind: "step", text: "second" },
+  ]), "A", "root");
+  assert.deepEqual(after.slice(1).map((step) => step.stepId), before.map((step) => step.stepId));
+});
+
 test("CallStructure：Event 是通信输入输出，不在接口体内冒充 Call", () => {
   const ir = {
     moduleEnv: { A: "E" },
@@ -112,7 +126,7 @@ test("CallStructure：Event 是通信输入输出，不在接口体内冒充 Cal
 test("CallStructure：项目回程不凭空建立独立接纳 Interface", () => {
   const source = loadProjectSource(docsDir);
   const ir = Flow.parseFlow(source);
-  const root = ir.callStructure.nodes[ir.callStructure.interfaceRoots["Compiler.loadProject"]];
+  const root = ir.callStructure.nodes[ir.callStructure.interfaceRoots["Gateway.serveProject"]];
   const cross = root.ops
     .map((id) => ir.callStructure.nodes[id])
     .find((op) => op.kind === "cross" && op.type === "ProjectSnapshot");

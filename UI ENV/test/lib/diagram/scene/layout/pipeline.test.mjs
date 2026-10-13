@@ -61,7 +61,7 @@ for(const stage of ['Start','Update','End','Plan','Build'])for(const collapsed o
   }
  });
 
-for (const [name, docs] of [['workspace',root+'_docs'],['ui-example',root+'UI ENV/_docs'],['request-response',root+'../T004/docs']]) {
+for (const [name, docs] of [['workspace',root+'_docs'],['ui-example',root+'UI ENV/_docs']]) {
  test(`different documents preserve authoritative execution and drawing identities: ${name}`,()=>{
   const parsed=Flow.parseFlow(require(root+'Backend ENV/src/ProjectDocuments/loadProjectSource.cjs').loadProjectSource(docs));
   let count=0;

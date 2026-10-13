@@ -1,11 +1,4 @@
-import {normalizeReviewDomain} from "./legacyNavigation.ts";
 import type { FlowIR } from "../shared/bridge/Compiler/flow/types";
-import {
-  DEFAULT_FLOW_LAYER,
-  defaultStageForLayer,
-  resolveFlowLayer,
-  stagesInLayer,
-} from "../shared/bridge/Compiler/flow/flowLayers";
 import type {
   WorkspaceFocus,
   WorkspaceViewState,
@@ -32,21 +25,19 @@ export function viewStorageKey(projectName: string): string {
 }
 
 export function usesStageDirectory(ir: FlowIR | null | undefined): boolean {
-  return Object.keys(ir?.stageParents || {}).length > 0 || Boolean(ir?.pendingDesigns?.some(item => item.kind === "stage"));
+  return Object.keys(ir?.stageParents || {}).length > 0;
 }
 
 export function defaultViewForIr(ir: FlowIR | null | undefined): WorkspaceViewState {
-  const activeFlowLayer = DEFAULT_FLOW_LAYER;
   const stage = usesStageDirectory(ir)
     ? (ir?.stages || []).find(stage => !ir?.stageParents?.[stage]) || null
-    : defaultStageForLayer(activeFlowLayer, ir?.stages || []);
+    : (ir?.stages || [])[0] || null;
   const tabs = ([...(ir?.tabGroups || []), ...(ir?.handlerGroups || [])])
     .filter((group) => !stage || group.stage === stage)
     .map((group) => group.tabs[0]?.id)
     .filter((id): id is string => Boolean(id));
   return {
     openStages: stage ? [stage] : [],
-    activeFlowLayer,
     activeTabs: tabs,
     collapsedEnvs: [],
     focus: null,
@@ -77,21 +68,10 @@ export function sanitizeViewState(
 
   const stages = new Set(ir?.stages || []);
   const openStages = (raw.openStages || []).filter((s) => stages.has(s));
-  const activeFlowLayer = resolveFlowLayer(raw.activeFlowLayer, openStages);
-  const layerStages = usesStageDirectory(ir) ? (ir?.stages || []) : stagesInLayer(activeFlowLayer, ir?.stages || []);
-  let stage =
-    openStages.find((s) => layerStages.includes(s)) || layerStages[0] || null;
-  // 本层无 Stage（如生命层尚未声明入口）时保持空，不回落到其他层
-  if (!stage && !layerStages.length && activeFlowLayer === DEFAULT_FLOW_LAYER) {
-    stage = fallback.openStages[0] || null;
-  }
+  let stage = openStages[0] || fallback.openStages[0] || null;
 
   const tabIds = allTabIds(ir);
-  let activeTabs = (raw.activeTabs || []).map(id => {
-    if (tabIds.has(id)) return id;
-    const migrated = id.replace(/\|Annotation\./g, "|Review.");
-    return tabIds.has(migrated) ? migrated : id;
-  }).filter((id) => tabIds.has(id));
+  let activeTabs = (raw.activeTabs || []).filter((id) => tabIds.has(id));
   if (stage) {
     for (const group of [...(ir?.tabGroups || []), ...(ir?.handlerGroups || [])].filter((g) => g.stage === stage)) {
       const hasActive = group.tabs.some((t) => activeTabs.includes(t.id));
@@ -109,8 +89,7 @@ export function sanitizeViewState(
   if (raw.focus?.envName && envs.has(raw.focus.envName)) {
     const candidate = raw.focus;
     const previousDomain = String(candidate.domain || "").trim();
-    const migratedDomain = normalizeReviewDomain(previousDomain, candidate.envName);
-    const domain = !ir?.moduleEnv?.[previousDomain] && ir?.moduleEnv?.[migratedDomain] ? migratedDomain : previousDomain;
+    const domain = previousDomain;
     // Docs Domain 名以文档为准；IR moduleEnv 有则校验归属，无则仍保留焦点
     const mappedEnv = domain ? ir?.moduleEnv?.[domain] : "";
     const domainOk = !domain || !mappedEnv || mappedEnv === candidate.envName;
@@ -127,7 +106,6 @@ export function sanitizeViewState(
 
   return {
     openStages: stage ? [stage] : [],
-    activeFlowLayer,
     activeTabs,
     collapsedEnvs,
     focus,
@@ -148,8 +126,6 @@ export function readPersistedView(projectName: string): WorkspaceViewState | nul
     if (!parsed || typeof parsed !== "object") return null;
     return {
       openStages: Array.isArray(parsed.openStages) ? parsed.openStages.map(String) : [],
-      activeFlowLayer:
-        parsed.activeFlowLayer == null ? null : String(parsed.activeFlowLayer),
       activeTabs: Array.isArray(parsed.activeTabs) ? parsed.activeTabs.map(String) : [],
       collapsedEnvs: Array.isArray(parsed.collapsedEnvs)
         ? parsed.collapsedEnvs.map(String)
@@ -188,7 +164,6 @@ export function writePersistedView(
       viewStorageKey(projectName),
       JSON.stringify({
         openStages: view.openStages,
-        activeFlowLayer: view.activeFlowLayer,
         activeTabs: view.activeTabs,
         collapsedEnvs: view.collapsedEnvs,
         focus: view.focus

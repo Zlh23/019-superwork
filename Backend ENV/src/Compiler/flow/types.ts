@@ -87,7 +87,6 @@ export type FlowIR = {
   stages: string[];
   /** Explicit containment only; not a transition or runtime activation. */
   stageParents?: Record<string, string>;
-  pendingDesigns?: Array<{kind: string; name: string; parent: string; markdown: string; file: string}>;
   tabGroups: FlowTabGroup[];
   /** Independent callback reading choices; do not create StageMap inputs. */
   handlerGroups?: FlowTabGroup[];
@@ -104,8 +103,6 @@ export type FlowIR = {
   declaredBehaviors?: Record<string, string[]>;
   declaredCallables?: Record<string, string[]>;
   stageScopes?: Array<{stage: string; rootKind: "scope" | "in"; owner: string; behavior: string; handlers: Array<{domain: string; event: string; kind: string; continuations?: Array<{kind: "result"; bridge: string; requestType: string; replyType: string; domain: string; event: string; correlation: "invocation"}>}>}>;
-  /** Domain → event → 准备体 AST */
-  declaredEventBodies?: Record<string, Record<string, unknown[]>>;
   /** Domain → event → interface 名 */
   declaredEventBind?: Record<string, Record<string, string>>;
   /** Domain → interface → 接口体 AST */
@@ -242,7 +239,7 @@ export type NoteSegmentation = {
   errors: string[];
 };
 
-export type SequenceNoteRole = "stage" | "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "event-out" | "interface" | "interface-step" | "tabs-group" | "plain";
+export type SequenceNoteRole = "stage" | "human" | "human-open" | "human-close" | "mount" | "async-open" | "async-close" | "await-open" | "await-close" | "event" | "event-in" | "interface" | "interface-step" | "tabs-group" | "plain";
 
 export type StageDecisionAnchor = {id: string; immediate: boolean; label: string};
 
@@ -253,13 +250,15 @@ export type SequenceModel = {
   environmentOrder?: string[];
   actors: Array<{ name: string; isHuman: boolean; envName: string; collapsed?: boolean; kind?: "human" | "port" | "export" | "module" | "unknown" }>;
   rows: Array<
-    | { kind: "execution-step"; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } }
-    | { kind: "stage"; label: string }
-    | { kind: "note"; note: { id?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } }
+    | { kind: "execution-step"; executionScope?: {stage?: string; eventKey?: string}; step: { id: string; text: string; actor?: string; branches?: Array<{id:string;armId:string;kind:string;label:string}> } }
+    | { kind: "stage"; executionScope?: {stage?: string; eventKey?: string}; label: string }
+    | { kind: "note"; executionScope?: {stage?: string; eventKey?: string}; note: { id?: string; annotationId?: string; eventName?: string; asyncFrame?: SequenceAsyncFrame; mountBoundary?: boolean; interfaceLabel?: string; interfaceTarget?: SequenceInterfaceTarget; role?: SequenceNoteRole; displayText?: string; interfaceStepId?: string; actors: string[]; text: string; declarationKind?: "stage-behavior" } }
     | {
         kind: "switch";
+        executionScope?: {stage?: string; eventKey?: string};
         decision: {
           id?: string;
+          annotationId?: string;
           continuationAnchor?: {kind:"message" | "interface";id:string};
           actor: string;
           expression: string;
@@ -268,7 +267,8 @@ export type SequenceModel = {
       }
     | {
         kind: "message";
-        message: { pathId?: string; selfLoop?: boolean; kind?: "call" | "return" | "hop" | "note-line" | "other"; id?: string; role?: SequenceMessageRole; callSiteId?: string | null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean };
+        executionScope?: {stage?: string; eventKey?: string};
+        message: { pathId?: string; selfLoop?: boolean; kind?: "call" | "return" | "hop" | "note-line" | "other"; id?: string; annotationId?: string; role?: SequenceMessageRole; callSiteId?: string | null; targetInterfaceNoteId?: string; from: string; to: string; label: string; dashed: boolean };
       }
   >;
 };
@@ -288,11 +288,9 @@ export type StayEdge = {
   seq: number;
   pathId: string;
   actorId: string;
-  fromMessageId: string | null;
-  toMessageId: string | null;
-  /** 权威控制端点；旧 message 字段仅保留兼容。 */
-  fromAnchor?: { kind: "message" | "interface" | "switch"; id: string } | null;
-  toAnchor?: { kind: "message" | "interface" | "switch"; id: string };
+  /** 唯一的控制端点表示；坐标映射由 UI 完成。 */
+  fromAnchor: { kind: "message" | "interface" | "switch"; id: string } | null;
+  toAnchor: { kind: "message" | "interface" | "switch"; id: string };
   parentId: string | null;
   children: string[];
   /** 根边：无 from 消息时挂在顶层 in-event 名上（L4 投影到 in-tag） */
