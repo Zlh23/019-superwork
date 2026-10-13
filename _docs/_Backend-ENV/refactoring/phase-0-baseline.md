@@ -7,7 +7,7 @@
 | Item | Current evidence |
 | --- | --- |
 | Repository / branch | `/home/zlh/projects/010-my-ai-workspace` / `alpha-1.0.001-app-bridge` |
-| HEAD | `b8ffc9b7d763161fd54eb6d9b395a11a47948e7f` |
+| HEAD | `a0601d21d63c5f70f9d220a1ced8927f22fb12a1` |
 | Remote branch | `origin/alpha-1.0.001-app-bridge` points to the same HEAD; `origin/main` is `164cca13b2b297d9dc993924a53b8028511a0b53`; `origin/refactor/backend-domain-legacy-cleanup` is `fca7bd5f470ff5c2f541dcdfc356469686602c99` |
 | Worktree | Clean; `git diff --check` passed |
 | App Bridge | Alpha 1.0.001 implementation and verification are committed and pushed in `fb61b79` and `b8ffc9b`; routes, fields, requiredness, nullability, enums, status codes, and SSE behavior remain frozen. |
@@ -27,7 +27,7 @@ Current reproducible `Backend ENV/src` inventory (source files only; excludes te
 | shared | 2 | 35 |
 | **Total** | **67** | **11,345** |
 
-The next bounded card is `BND-03-DOC-PD` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
+The BND-03-DOC-PD contract is already present in the pushed docs (first included in `fb61b79`) and was checked against the current `readProject()` spread path and Workspace response mapping. The next bounded card is `BND-03-PD` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
 
 ## Git 与工作区
 
@@ -90,6 +90,6 @@ All commands below ran against the current dirty worktree on 2026-10-13.
 
 No package version, product version, protocol, or source implementation was changed while collecting this baseline. The commands prove only the checks listed; they do not prove the domain map is correct, deprecated functionality is unused, or that the backend has no hidden coupling.
 
-## Next work
+## Original next work (historical)
 
 Proceed to roadmap Phase 1: produce a capability-to-entrypoint-to-implementation-to-test-to-consumer traceability inventory. Do not delete or merge features based only on this baseline.

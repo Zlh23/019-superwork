@@ -1,8 +1,8 @@
 # Project Progress
 
-Current stage: Backend ENV Refactor Roadmap — Phase 2 boundary repairs are in progress. BND-01 and BND-02 are accepted; next is the single documentation card BND-03-DOC-PD. Phase 3–5 remain audit/design inputs, not completion claims.
+Current stage: Backend ENV Refactor Roadmap — Phase 2 boundary repairs are in progress. BND-01 and BND-02 are accepted. The BND-03-DOC-PD contract is already present in the pushed documentation; the next implementation card is BND-03-PD. Phase 3–5 remain audit/design inputs, not completion claims.
 
-Current checkpoint (2026-10-14): branch `alpha-1.0.001-app-bridge`, HEAD and `origin/alpha-1.0.001-app-bridge` both `b8ffc9b7d763161fd54eb6d9b395a11a47948e7f`; worktree clean. App Bridge Alpha 1.0.001 work is committed and pushed. Fresh baseline: Backend 165/165 tests and typecheck passed; UI 132/132 tests, typecheck, and production build passed. Source inventory is in `refactoring/phase-0-baseline.md`.
+Current checkpoint (2026-10-14): branch `alpha-1.0.001-app-bridge`, HEAD and `origin/alpha-1.0.001-app-bridge` both `a0601d21d63c5f70f9d220a1ced8927f22fb12a1`; worktree clean. App Bridge Alpha 1.0.001 work is committed and pushed. Latest baseline before this documentation-only checkpoint: Backend 165/165 tests and typecheck passed; UI 132/132 tests, typecheck, and production build passed. Source inventory is in `refactoring/phase-0-baseline.md`.
 
 Confirmed decisions:
 
@@ -25,7 +25,8 @@ Unsupported prerequisite or OPEN problem:
 
 Next action:
 
-- Follow `_docs/_Backend-ENV/refactoring/cursor-atomic-execution-plan.md`, not parent phases as Cursor prompts. Dispatch only BND-03-DOC-PD first. After independent review, verification, and this progress record update, consider BND-03-PD as a separate card; then continue one Domain slice at a time. Workspace annotation orchestration is already confirmed.
+- BND-03-DOC-PD is already satisfied by `_docs/_Backend-ENV/ProjectDocuments/document-projection.md` and `_docs/_Backend-ENV/types.md` (introduced in `fb61b79`, present at current HEAD); the main agent checked the fields, exclusions, `readProject()` spread path, and `compileProject.ts` response mapping. Do not repeat that card.
+- Follow `_docs/_Backend-ENV/refactoring/cursor-atomic-execution-plan.md`, not parent phases as Cursor prompts. The main agent has fixed BND-03-PD's parser procedure and empty-input behavior in that plan. Dispatch only BND-03-PD, then independently review and verify before considering the next card. Workspace annotation orchestration is already confirmed.
 
 Evidence:
 

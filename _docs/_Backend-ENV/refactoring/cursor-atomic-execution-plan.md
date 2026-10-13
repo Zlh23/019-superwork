@@ -36,7 +36,7 @@ Return: 实际改动文件、行为影响、验证结果和阻塞项。
 
 - **BND-01 项目目录目录接口：已完成并验收。**Workspace 返回完整 `ProjectCatalog`；Gateway 不再读取 `PROJECTS_ROOT`。Cursor case `2cf0ab51-9168-440e-89fa-388e8a581b82`。
 - **BND-02 FileRules 公开门面：已完成并验收。**Workspace 只使用 `FileRules/public.cjs`；宽泛转导已消除。
-- **BND-03 FileRules/ProjectDocuments 解耦：下一组。**当前模型有 `document.markdown`、`document.reading`、`document.implementedInterfaces`；但 `environment.parts.domains` 是将 Domain 内部设计合并进 Environment 后生成的 UI 投影，不能当作原始 Environment 声明。先在 ProjectDocuments 返回对象根部添加仅供 Backend 校验的 `documentFacts`，再让 FileRules 消费它；不能让 FileRules 继续导入 ProjectDocuments 私有 parser，也不能把 facts 放进 UI 投影。
+- **BND-03 FileRules/ProjectDocuments 解耦：进行中。**`BND-03-DOC-PD` 已在 `fb61b79` 中完成并由主 Agent核对；下一卡为 `BND-03-PD`。当前模型有 `document.markdown`、`document.reading`、`document.implementedInterfaces`；但 `environment.parts.domains` 是将 Domain 内部设计合并进 Environment 后生成的 UI 投影，不能当作原始 Environment 声明。先在 ProjectDocuments 返回对象根部添加仅供 Backend 校验的 `documentFacts`，再让 FileRules 消费它；不能让 FileRules 继续导入 ProjectDocuments 私有 parser，也不能把 facts 放进 UI 投影。
 - **BND-04 批注边界：随后执行。**用户已决定 Workspace 编排批注提交；Gateway 是协议适配器。App Bridge 和 MCP 外部字段/错误/状态行为保持原样。
 - BND-05 shared 合同已有文档，架构门禁要独立验收其真实消费者。
 - Phase 6–11 只保留主 Agent 先绘制每个符号群的职责/调用/行为映射，再按同一小卡门槛生成执行卡；不得把“大文件拆分”整包给 Agent。
@@ -71,6 +71,8 @@ Return: 实际改动文件、行为影响、验证结果和阻塞项。
 
 ### 卡 BND-03-DOC-PD：声明 ProjectDocuments 的内部解析事实
 
+**状态：已完成并验收（文档已存在于 `fb61b79`）。**主 Agent已检查字段结构与本计划一致，且 `readProject()` 合并返回路径与 `compileProject.ts` 响应映射不会将根级 facts 带入 `ProjectSnapshot.environments`。
+
 - **目标：**在 ProjectDocuments 文档中定义 `documentFacts` 的来源、结构和内部用途。
 - **只改：**`_docs/_Backend-ENV/ProjectDocuments/document-projection.md`、`_docs/_Backend-ENV/types.md`
 - **做：**在 ProjectDocuments 文档和 `ProjectDocumentModel` 类型表中记录两组解析事实的字段、来源与用途；说明它们只在 Backend Domain 间传递，不写入 `environment.parts`、Workspace `ProjectSnapshot.environments`、App Bridge payload 或 FlowIR。
@@ -82,6 +84,7 @@ Return: 实际改动文件、行为影响、验证结果和阻塞项。
 - **目标：**在 `readProject()` 返回对象根部提供仅供 Backend 校验流程消费的 `documentFacts`。
 - **只改：**`Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs`、`Backend ENV/test/lib/_docs/documentPseudoInterfaces.test.mjs`
 - **做：**保存未合并 Environment 声明的解析结果；用 ProjectDocuments Domain 内已有 parser 收集每份设计伪代码的 Interface 签名；增加一个测试确认 UI 投影的合并步骤不污染原始声明事实。
+- **解析规则（主 Agent已确定）：**原始声明使用本 Domain 的 `extractDomainDocs(rawEnvironmentMarkdown)` 单独解析，并只映射计划列出的 Domain/fields/interfaces/steps 字段；不得使用 `mergedFlow`。设计伪代码沿用当前 `FileRules/validateDocumentRules.cjs` 的既有包装方式：从每份设计 Markdown 取第一个 `pseudo`/`pseudocode` 围栏，包入 `declare environment <env> / domain <domain>` 的 Controlled Flow，再用同一 `extractDomainDocs()` 取解析出的 `iface.sig`。每个设计条目都保留 `{environment, domain, documentId, signatures}`；无伪代码块时 `signatures: []`。每个已链接 Environment 都保留一个声明记录；缺失文件时 `domains: []`，并维持现有 Environment 错误视图。
 - **不做：**不改 FileRules、Workspace、UI、Compiler 或协议代码；不导出新的独立跨 Domain helper。
 - **验收：**`documentFacts` 符合上面的字段结构，同时含每个原始 ENV 的 Domain/字段/Interface 声明和各内部设计实际伪代码签名；原 `environments` / UI 投影 shape 保持不变。测试要证明某个只由内部设计合并得到的步骤不会出现在 `environmentDeclarations` 中。
 - **验证：**`cd "Backend ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/lib/_docs/documentPseudoInterfaces.test.mjs`
