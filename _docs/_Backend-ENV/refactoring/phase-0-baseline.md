@@ -1,6 +1,33 @@
 # Backend ENV Refactor · Phase 0 Baseline
 
-盘点/执行日期：2026-10-13（Asia/Shanghai）
+原始盘点日期：2026-10-13（Asia/Shanghai）；当前复核：2026-10-14（Asia/Shanghai）。以下原始 Git/验证快照保留作历史记录，当前状态以“Current revalidation”节为准。
+
+## Current revalidation (2026-10-14)
+
+| Item | Current evidence |
+| --- | --- |
+| Repository / branch | `/home/zlh/projects/010-my-ai-workspace` / `alpha-1.0.001-app-bridge` |
+| HEAD | `b8ffc9b7d763161fd54eb6d9b395a11a47948e7f` |
+| Remote branch | `origin/alpha-1.0.001-app-bridge` points to the same HEAD; `origin/main` is `164cca13b2b297d9dc993924a53b8028511a0b53`; `origin/refactor/backend-domain-legacy-cleanup` is `fca7bd5f470ff5c2f541dcdfc356469686602c99` |
+| Worktree | Clean; `git diff --check` passed |
+| App Bridge | Alpha 1.0.001 implementation and verification are committed and pushed in `fb61b79` and `b8ffc9b`; routes, fields, requiredness, nullability, enums, status codes, and SSE behavior remain frozen. |
+| Backend tests / typecheck | `npm test`: 165 passed, 0 failed; `npm run typecheck`: passed |
+| UI tests / typecheck / build | `npm test`: 132 passed, 0 failed; `npm run typecheck`: passed; `npm run build`: passed with Next.js 16.3.5 and all five API routes generated |
+
+Current reproducible `Backend ENV/src` inventory (source files only; excludes tests, docs, dependencies, and generated output):
+
+| Directory | Files | Lines |
+| --- | ---: | ---: |
+| Compiler | 29 | 7,445 |
+| ProjectDocuments | 12 | 2,158 |
+| FileRules | 3 | 695 |
+| Gateway | 10 | 489 |
+| Workspace | 8 | 277 |
+| DesignReview | 3 | 246 |
+| shared | 2 | 35 |
+| **Total** | **67** | **11,345** |
+
+The next bounded card is `BND-03-DOC-PD` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
 
 ## Git 与工作区
 
