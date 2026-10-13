@@ -1,8 +1,8 @@
 # Project Progress
 
-Current stage: Backend ENV Refactor Roadmap — Phase 2 boundary repairs are in progress. BND-01 and BND-02 are accepted. The BND-03-DOC-PD contract is already present in the pushed documentation; the next implementation card is BND-03-PD. Phase 3–5 remain audit/design inputs, not completion claims.
+Current stage: Backend ENV Refactor Roadmap — Phase 2 boundary repairs are in progress. BND-01, BND-02, and BND-03-PD are accepted. Next is the single documentation card BND-03-DOC-FR. Phase 3–5 remain audit/design inputs, not completion claims.
 
-Current checkpoint (2026-10-14): branch `alpha-1.0.001-app-bridge`, HEAD and `origin/alpha-1.0.001-app-bridge` both `a0601d21d63c5f70f9d220a1ced8927f22fb12a1`; worktree clean. App Bridge Alpha 1.0.001 work is committed and pushed. Latest baseline before this documentation-only checkpoint: Backend 165/165 tests and typecheck passed; UI 132/132 tests, typecheck, and production build passed. Source inventory is in `refactoring/phase-0-baseline.md`.
+Latest verified source checkpoint (2026-10-14): commit `46d6c62f1771a5acaa75d8753b5e9351209e3148` on `alpha-1.0.001-app-bridge`, matching `origin/alpha-1.0.001-app-bridge`; worktree was clean at that checkpoint. App Bridge Alpha 1.0.001 work is committed and pushed. Backend after BND-03-PD: 166/166 tests passed and typecheck passed. UI baseline: 132/132 tests, typecheck, and production build passed. Source inventory is in `refactoring/phase-0-baseline.md`.
 
 Confirmed decisions:
 
@@ -18,15 +18,15 @@ Unsupported prerequisite or OPEN problem:
 
 - No product capability has yet been proven obsolete or safe to remove.
 - The static cross-Domain graph has been collected; remaining boundaries will be verified as each atomic card is implemented and reviewed.
-- Confirmed boundary violations are recorded in `_docs/_Backend-ENV/refactoring/phase-1-capability-inventory.md` under ARCH-01. BND-01 is repaired and independently verified: Gateway no longer reads Workspace's `PROJECTS_ROOT`. BND-02 is now repaired and independently verified: Workspace calls only `FileRules/public.cjs` and no longer re-exports FileRules helpers. Remaining confirmed items are FileRules → ProjectDocuments private parsers and Gateway → DesignReview Store/target-validation/route implementation.
+- Confirmed boundary violations are recorded in `_docs/_Backend-ENV/refactoring/phase-1-capability-inventory.md` under ARCH-01. BND-01 is repaired and independently verified: Gateway no longer reads Workspace's `PROJECTS_ROOT`. BND-02 is repaired and independently verified: Workspace calls only `FileRules/public.cjs` and no longer re-exports FileRules helpers. BND-03-PD is accepted: ProjectDocuments now supplies raw document facts at the model root; FileRules still has its private parser imports pending BND-03-FR. Gateway → DesignReview Store/target-validation/route implementation remains open.
 - Current docs conflict on annotation orchestration: Workspace says it is the cross-Domain use-case orchestrator, while Gateway docs describe calling DesignReview's internal write operations. User selected Workspace; the atomic plan separates the DesignReview and Workspace contract updates before code changes.
 - Phase 3 has identified exact-mirror Backend ProjectDocuments TS files with no Backend runtime/test imports, a Compiler compatibility-vs-service entry pair that is not yet proven equivalent, a `legacy` StageMap identity fallback not proven to correspond to retired Export cross syntax, and UI tests coupled to Backend source. No product feature has been approved for removal.
-- No product capability is approved for removal. BND-03/04 remain open; BND-06/07 and later extraction cards have not been accepted.
+- No product capability is approved for removal. BND-03 and BND-04 remain open; BND-06/07 and later extraction cards have not been accepted.
 
 Next action:
 
-- BND-03-DOC-PD is already satisfied by `_docs/_Backend-ENV/ProjectDocuments/document-projection.md` and `_docs/_Backend-ENV/types.md` (introduced in `fb61b79`, present at current HEAD); the main agent checked the fields, exclusions, `readProject()` spread path, and `compileProject.ts` response mapping. Do not repeat that card.
-- Follow `_docs/_Backend-ENV/refactoring/cursor-atomic-execution-plan.md`, not parent phases as Cursor prompts. The main agent has fixed BND-03-PD's parser procedure and empty-input behavior in that plan. Dispatch only BND-03-PD, then independently review and verify before considering the next card. Workspace annotation orchestration is already confirmed.
+- BND-03-DOC-PD is satisfied by `_docs/_Backend-ENV/ProjectDocuments/document-projection.md` and `_docs/_Backend-ENV/types.md` (introduced in `fb61b79`); BND-03-PD is accepted and pushed in `46d6c62`. Its regression fixture and full Backend checks passed.
+- Follow `_docs/_Backend-ENV/refactoring/cursor-atomic-execution-plan.md`, not parent phases as Cursor prompts. Next prepare and dispatch only BND-03-DOC-FR; after review, BND-03-FR can consume the accepted model. Workspace annotation orchestration is already confirmed.
 
 Evidence:
 

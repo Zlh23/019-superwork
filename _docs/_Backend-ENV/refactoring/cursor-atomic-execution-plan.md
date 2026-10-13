@@ -36,7 +36,7 @@ Return: 实际改动文件、行为影响、验证结果和阻塞项。
 
 - **BND-01 项目目录目录接口：已完成并验收。**Workspace 返回完整 `ProjectCatalog`；Gateway 不再读取 `PROJECTS_ROOT`。Cursor case `2cf0ab51-9168-440e-89fa-388e8a581b82`。
 - **BND-02 FileRules 公开门面：已完成并验收。**Workspace 只使用 `FileRules/public.cjs`；宽泛转导已消除。
-- **BND-03 FileRules/ProjectDocuments 解耦：进行中。**`BND-03-DOC-PD` 已在 `fb61b79` 中完成并由主 Agent核对；下一卡为 `BND-03-PD`。当前模型有 `document.markdown`、`document.reading`、`document.implementedInterfaces`；但 `environment.parts.domains` 是将 Domain 内部设计合并进 Environment 后生成的 UI 投影，不能当作原始 Environment 声明。先在 ProjectDocuments 返回对象根部添加仅供 Backend 校验的 `documentFacts`，再让 FileRules 消费它；不能让 FileRules 继续导入 ProjectDocuments 私有 parser，也不能把 facts 放进 UI 投影。
+- **BND-03 FileRules/ProjectDocuments 解耦：进行中。**`BND-03-DOC-PD` 已在 `fb61b79` 中完成并由主 Agent核对；`BND-03-PD` 已验收并推送于 `46d6c62`；下一卡为 `BND-03-DOC-FR`。当前模型同时提供既有阅读模型和根级内部 `documentFacts`；`environment.parts.domains` 仍是合并后的 UI 投影，不能当作原始 Environment 声明。下一步明确 FileRules 仅消费 Workspace 传入的模型，再移除其 ProjectDocuments 私有 parser imports；facts 不进入 UI 投影。
 - **BND-04 批注边界：随后执行。**用户已决定 Workspace 编排批注提交；Gateway 是协议适配器。App Bridge 和 MCP 外部字段/错误/状态行为保持原样。
 - BND-05 shared 合同已有文档，架构门禁要独立验收其真实消费者。
 - Phase 6–11 只保留主 Agent 先绘制每个符号群的职责/调用/行为映射，再按同一小卡门槛生成执行卡；不得把“大文件拆分”整包给 Agent。
@@ -88,6 +88,8 @@ Return: 实际改动文件、行为影响、验证结果和阻塞项。
 - **不做：**不改 FileRules、Workspace、UI、Compiler 或协议代码；不导出新的独立跨 Domain helper。
 - **验收：**`documentFacts` 符合上面的字段结构，同时含每个原始 ENV 的 Domain/字段/Interface 声明和各内部设计实际伪代码签名；原 `environments` / UI 投影 shape 保持不变。测试要证明某个只由内部设计合并得到的步骤不会出现在 `environmentDeclarations` 中。
 - **验证：**`cd "Backend ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/lib/_docs/documentPseudoInterfaces.test.mjs`
+
+**状态：已验收并推送（commit `46d6c62`）。**聚焦临时文档夹具通过；Backend 全套 166/166 通过、typecheck 通过；`readProject()` 保留根级 facts，Workspace API 响应仍显式只映射现有 `environments` 字段。
 
 ### 卡 BND-03-DOC-FR：明确 FileRules 只消费模型
 

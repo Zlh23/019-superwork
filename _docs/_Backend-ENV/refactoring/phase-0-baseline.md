@@ -1,17 +1,17 @@
 # Backend ENV Refactor · Phase 0 Baseline
 
-原始盘点日期：2026-10-13（Asia/Shanghai）；当前复核：2026-10-14（Asia/Shanghai）。以下原始 Git/验证快照保留作历史记录，当前状态以“Current revalidation”节为准。
+原始盘点日期：2026-10-13（Asia/Shanghai）；最新代码复核：2026-10-14（Asia/Shanghai）。以下原始 Git/验证快照保留作历史记录；最新代码验证记录见“Verified source checkpoint”节。
 
-## Current revalidation (2026-10-14)
+## Verified source checkpoint (2026-10-14)
 
 | Item | Current evidence |
 | --- | --- |
 | Repository / branch | `/home/zlh/projects/010-my-ai-workspace` / `alpha-1.0.001-app-bridge` |
-| HEAD | `a0601d21d63c5f70f9d220a1ced8927f22fb12a1` |
+| HEAD | `46d6c62f1771a5acaa75d8753b5e9351209e3148` |
 | Remote branch | `origin/alpha-1.0.001-app-bridge` points to the same HEAD; `origin/main` is `164cca13b2b297d9dc993924a53b8028511a0b53`; `origin/refactor/backend-domain-legacy-cleanup` is `fca7bd5f470ff5c2f541dcdfc356469686602c99` |
 | Worktree | Clean; `git diff --check` passed |
 | App Bridge | Alpha 1.0.001 implementation and verification are committed and pushed in `fb61b79` and `b8ffc9b`; routes, fields, requiredness, nullability, enums, status codes, and SSE behavior remain frozen. |
-| Backend tests / typecheck | `npm test`: 165 passed, 0 failed; `npm run typecheck`: passed |
+| Backend tests / typecheck | After BND-03-PD: `npm test`: 166 passed, 0 failed; `npm run typecheck`: passed |
 | UI tests / typecheck / build | `npm test`: 132 passed, 0 failed; `npm run typecheck`: passed; `npm run build`: passed with Next.js 16.3.5 and all five API routes generated |
 
 Current reproducible `Backend ENV/src` inventory (source files only; excludes tests, docs, dependencies, and generated output):
@@ -19,15 +19,15 @@ Current reproducible `Backend ENV/src` inventory (source files only; excludes te
 | Directory | Files | Lines |
 | --- | ---: | ---: |
 | Compiler | 29 | 7,445 |
-| ProjectDocuments | 12 | 2,158 |
+| ProjectDocuments | 12 | 2,204 |
 | FileRules | 3 | 695 |
 | Gateway | 10 | 489 |
 | Workspace | 8 | 277 |
 | DesignReview | 3 | 246 |
 | shared | 2 | 35 |
-| **Total** | **67** | **11,345** |
+| **Total** | **67** | **11,391** |
 
-The BND-03-DOC-PD contract is already present in the pushed docs (first included in `fb61b79`) and was checked against the current `readProject()` spread path and Workspace response mapping. The next bounded card is `BND-03-PD` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
+The BND-03-DOC-PD contract is already present in the pushed docs (first included in `fb61b79`). BND-03-PD is accepted and pushed in `46d6c62`; its focused fixture, full Backend tests, typecheck, `readProject()` path, and Workspace response mapping were checked. The next bounded card is `BND-03-DOC-FR` in `cursor-atomic-execution-plan.md`. The old uncommitted-App-Bridge warning below is historical; continue to preserve the frozen protocol and inspect Git state before every card.
 
 ## Git 与工作区
 
