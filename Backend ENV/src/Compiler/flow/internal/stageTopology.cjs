@@ -9,7 +9,7 @@ function inputContracts(block) {
   const unique = [...new Map(declared.map(input => [JSON.stringify([input.domain || "",input.interface]),input])).values()];
   const names = unique.map(input => shortEvent(input.interface));
   const qualified = unique.map((input,index) => names.filter(name => name === names[index]).length > 1 ? `${input.domain || ""}.${input.interface}` : names[index]);
-  return unique.map((input,index) => ({domain:input.domain || "",interface:input.interface,label:qualified.filter(name => name === qualified[index]).length > 1 ? JSON.stringify([input.domain || "",input.interface]) : qualified[index]}));
+  return unique.map((input,index) => ({domain:input.domain || "",interface:input.interface,kind:input.kind,label:qualified.filter(name => name === qualified[index]).length > 1 ? JSON.stringify([input.domain || "",input.interface]) : qualified[index]}));
 }
 function contractAt(blocks, stage, label) {
   return inputContracts((blocks || []).find(block => block.label === stage)).find(input => input.label === label);
@@ -100,9 +100,16 @@ function buildTopology(stages, tabGroups, blocks) {
         exitsByStage.set(link.fromStage, list);
     }
     const ids = {nodes:Object.create(null),inputs:Object.create(null),outputs:Object.create(null)};
+    const inputKinds = Object.create(null);
     for (const stage of stages) {
       ids.nodes[stage] = "S_" + encodeURIComponent(JSON.stringify([stage]));
-      for (const label of stageIns.get(stage) || []) ids.inputs[JSON.stringify([stage,label])] = "P_in_" + encodeURIComponent(JSON.stringify([stage,...contractIdentity(contractAt(blocks,stage,label),label)]));
+      for (const label of stageIns.get(stage) || []) {
+        const id = "P_in_" + encodeURIComponent(JSON.stringify([stage,...contractIdentity(contractAt(blocks,stage,label),label)]));
+        ids.inputs[JSON.stringify([stage,label])] = id;
+        // 合成空 Start 孔没有声明根，不伪造 kind；只有真实声明输入进入 inputKinds。
+        const contract = contractAt(blocks, stage, label);
+        if (contract) inputKinds[id] = contract.kind;
+      }
       for (const output of stageOuts.get(stage) || []) ids.outputs[JSON.stringify([stage,output.eventLabel,output.condition])] = "X_" + encodeURIComponent(JSON.stringify([stage,output.domain || "",output.interface || output.eventLabel,output.condition]));
     }
     for (const link of links) if (link.fromStage !== null) ids.outputs[JSON.stringify([link.fromStage,link.eventLabel,link.condition])] ||= "X_" + encodeURIComponent(JSON.stringify([link.fromStage,...contractIdentity(contractAt(blocks,link.toStage,link.eventLabel),link.eventLabel),link.condition]));
@@ -114,7 +121,7 @@ function buildTopology(stages, tabGroups, blocks) {
       const id = ids.inputs[JSON.stringify([stage,label])];
       navigation[id] = {domain:contract.domain,interface:contract.interface,...(tabs.length === 1 ? {tabId:tabs[0].id} : {})};
     }
-    return {stages,stageIns:Object.fromEntries(stageIns),exitsByStage:Object.fromEntries(exitsByStage),stageOuts:Object.fromEntries(stageOuts),links,ids,navigation};
+    return {stages,stageIns:Object.fromEntries(stageIns),inputKinds,exitsByStage:Object.fromEntries(exitsByStage),stageOuts:Object.fromEntries(stageOuts),links,ids,navigation};
 }
 
 function buildStageTopologyPages(ir) {
