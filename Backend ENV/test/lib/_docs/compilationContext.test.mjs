@@ -43,7 +43,7 @@ test('完整独立校验只解析一次，每个文档文件只从磁盘读取�
     console.log(JSON.stringify({parses,ok:check.ok,errors:check.errors,warnings:check.warnings.length,duplicates:[...reads].filter(([,n])=>n>1)}));
   `], { encoding:'utf8' }));
   assert.equal(result.ok,false);
-  assert.equal(result.errors.length,10);
+  assert.equal(result.errors.length,14);
   assert.ok(result.errors.every(error=>error.includes("实现文件不存在：")),JSON.stringify(result.errors));
   assert.equal(result.parses,1);
   assert.deepEqual(result.duplicates,[]);

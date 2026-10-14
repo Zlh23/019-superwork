@@ -4,6 +4,14 @@ const fs = require("node:fs");
 const { readCompilationFile } = require("../shared/compilationFiles.cjs");
 const path = require("node:path");
 const { extractFlow, splitIndent } = require("../shared/controlledFlowText.cjs");
+const { sourceLineOrigins, assembleSourceWithMap } = require("./sourceMap.cjs");
+
+const ANNOTATION_FENCE_RE = /^```workspace-annotations[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm;
+
+/** 装配输入移除源码批注 YAML fenced block；marker 与紧邻原文保留在源文件中。 */
+function stripAnnotationFences(text) {
+  return String(text || "").replace(ANNOTATION_FENCE_RE, "").replace(/\n{3,}/g, "\n\n");
+}
 
 /** 去掉 Project 里的 declare environment 块（含缩进子行），保留 bind / stage */
 function stripDeclareEnvironmentBlocks(flow) {
@@ -44,7 +52,7 @@ const IFACE_RE =
  * 从 Domain 实现文件抽出 Interface 体：domain → iface → [{rel,text}]
  * 忽略 event 行（Event 只在 ENV 声明）。
  */
-function extractImplBodies(domainFlow) {
+function extractImplBodies(domainFlow, originLines = []) {
   /** @type {Map<string, Map<string, Array<{rel:number,text:string}>>>} */
   const result = new Map();
   const lines = String(domainFlow || "").split("\n");
@@ -65,7 +73,8 @@ function extractImplBodies(domainFlow) {
     body = [];
   }
 
-  for (const raw of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const raw = lines[lineIndex];
     const { depth, line } = splitIndent(raw);
     if (!line) {
       if (iface) body.push({ rel: 1, text: "" });
@@ -95,7 +104,7 @@ function extractImplBodies(domainFlow) {
       continue;
     }
     if (iface && depth > ifaceDepth) {
-      body.push({ rel: depth - ifaceDepth, text: line });
+      body.push({ rel: depth - ifaceDepth, text: line, origin: originLines[lineIndex] || null });
     } else if (iface && depth <= ifaceDepth) {
       flushIface();
     }
@@ -105,15 +114,20 @@ function extractImplBodies(domainFlow) {
 }
 
 /** ENV 声明与 Domain 内部设计中的 Interface 实现体合并为单一 flow。 */
-function mergeEnvWithDomainImpls(envFlow, domainFlows) {
+function mergeEnvWithDomainImplsInternal(envFlow, domainFlows, envLineOrigins = []) {
   const env = String(envFlow || "").trim();
-  const impls = (domainFlows || []).map((s) => String(s || "").trim()).filter(Boolean);
-  if (!impls.length) return env;
+  const impls = (domainFlows || []).map((entry) => typeof entry === "string"
+    ? { flow: entry, origins: [] }
+    : entry).map((entry) => ({ ...entry, flow: String(entry.flow || "").trim() })).filter((entry) => entry.flow);
+  if (!impls.length) {
+    const origins = envLineOrigins.length ? envLineOrigins : Array(env.split("\n").length).fill(null);
+    return { text: env, lines: env.split("\n").map((text, index) => ({ text, origin: origins[index] || null })) };
+  }
 
   /** @type {Map<string, Map<string, Array<{rel:number,text:string}>>>} */
   const allBodies = new Map();
-  for (const df of impls) {
-    const m = extractImplBodies(df);
+  for (const { flow, origins } of impls) {
+    const m = extractImplBodies(flow, origins);
     for (const [dom, ifaces] of m) {
       if (!allBodies.has(dom)) allBodies.set(dom, new Map());
       for (const [name, body] of ifaces) {
@@ -130,7 +144,7 @@ function mergeEnvWithDomainImpls(envFlow, domainFlows) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const { depth, line } = splitIndent(raw);
-    out.push(raw);
+    out.push({ text: raw, origin: envLineOrigins[i] || null });
 
     const dm = line && line.match(DOMAIN_RE);
     if (dm) {
@@ -155,20 +169,153 @@ function mergeEnvWithDomainImpls(envFlow, domainFlows) {
     if (!body || !body.length) continue;
     for (const row of body) {
       if (!row.text) {
-        out.push("");
+        out.push({ text: "", origin: null });
         continue;
       }
-      out.push(" ".repeat(depth + Math.max(1, row.rel)) + row.text);
+      out.push({ text: " ".repeat(depth + Math.max(1, row.rel)) + row.text, origin: row.origin });
     }
   }
 
-  return out.join("\n");
+  return { text: out.map((entry) => entry.text).join("\n"), lines: out };
+}
+
+/** ENV declaration and Domain pseudo implementations, retaining source-line provenance. */
+function mergeEnvWithDomainImpls(envFlow, domainFlows) {
+  return mergeEnvWithDomainImplsInternal(envFlow, domainFlows).text;
+}
+
+function mergeEnvWithDomainImplsMapped(envFlow, envOrigins, domainFlows) {
+  return mergeEnvWithDomainImplsInternal(envFlow, domainFlows, envOrigins);
 }
 
 function extractPseudoBody(markdown) {
   return (
     String(markdown || "").match(/```pseudo(?:code)?\s*\n([\s\S]*?)```/i)?.[1] || ""
   ).trim();
+}
+
+function extractDelimitedFlow(markdown) {
+  const raw = String(markdown || "");
+  const match = /```controlled-flow[^\n]*\r?\n([\s\S]*?)```/.exec(raw);
+  if (!match) return null;
+  const groupOffset = match[0].indexOf(match[1]);
+  const leading = match[1].length - match[1].trimStart().length;
+  const flow = match[1].trim();
+  return { flow, startChar: match.index + groupOffset + leading };
+}
+
+function loadDomainFlowModelsForEnv(docsDir, envFile) {
+  const envDir = envDirForFile(envFile);
+  const dir = path.join(docsDir, envDir);
+  if (!envDir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+  const flows = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!ent.isDirectory()) continue;
+    const domainDir = path.join(dir, ent.name);
+    const bodyLines = [];
+    const bodyOrigins = [];
+    for (const file of fs.readdirSync(domainDir, { withFileTypes: true })) {
+      if (!file.isFile() || !/\.md$/i.test(file.name)) continue;
+      if ([`${ent.name}.md`, "types.md", "view.md"].includes(file.name)) continue;
+      const abs = path.join(domainDir, file.name);
+      const markdown = readCompilationFile(abs, "utf8");
+      const match = /```pseudo(?:code)?\s*\n([\s\S]*?)```/i.exec(markdown);
+      if (!match) continue;
+      const rawBody = match[1];
+      const leading = rawBody.length - rawBody.trimStart().length;
+      const body = rawBody.trim();
+      if (!body) continue;
+      const rel = path.relative(docsDir, abs).split(path.sep).join("/");
+      const originsForFile = sourceLineOrigins(body, rel, markdown, match.index + match[0].indexOf(rawBody) + leading);
+      const lines = body.split("\n");
+      bodyLines.push(...lines);
+      bodyOrigins.push(...originsForFile);
+    }
+    if (bodyLines.length) flows.push({
+      flow: [`domain ${ent.name}`, ...bodyLines.map((line) => `  ${line}`)].join("\n"),
+      origins: [null, ...bodyOrigins],
+      domain: ent.name,
+    });
+  }
+  flows.sort((a, b) => a.domain.localeCompare(b.domain));
+  return flows;
+}
+
+function projectRowsWithoutDeclareEnvironment(flow, origins) {
+  const rows = [];
+  let skipping = false;
+  const lines = String(flow || "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    const indented = /^\s/.test(raw);
+    if (!indented && /^declare environment\s+/.test(trimmed)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping) {
+      if (!indented && trimmed !== "") skipping = false;
+      else continue;
+    }
+    rows.push({ text: raw, origin: origins[i] || null });
+  }
+  while (rows.length && !rows[0].text.trim()) rows.shift();
+  while (rows.length && !rows[rows.length - 1].text.trim()) rows.pop();
+  if (rows.length) {
+    rows[0].text = rows[0].text.trimStart();
+    rows[rows.length - 1].text = rows[rows.length - 1].text.trimEnd();
+  }
+  return rows;
+}
+
+function loadProjectSourceModel(docsDir) {
+  const projectPath = path.join(docsDir, "__Project.md");
+  const projectRaw = readCompilationFile(projectPath, "utf8");
+  const envLinks = listProjectEnvironments(projectRaw, docsDir);
+  const bridgeLinks = listProjectBridges(projectRaw);
+  const blocks = [];
+
+  for (const { name: bridgeName, file } of bridgeLinks) {
+    const abs = path.join(docsDir, file);
+    if (!fs.existsSync(abs)) throw new Error("缺少 Bridge 文档：" + file + "（" + bridgeName + "）");
+    const raw = readCompilationFile(abs, "utf8");
+    const extracted = extractDelimitedFlow(raw);
+    if (!extracted) throw new Error("Bridge 文档无 controlled-flow：" + file);
+    const origins = sourceLineOrigins(extracted.flow, file.replace(/^\.\//, ""), raw, extracted.startChar);
+    blocks.push(extracted.flow.split("\n").map((text, index) => ({ text, origin: origins[index] || null })));
+  }
+
+  for (const { name: envName, file } of envLinks) {
+    const abs = path.join(docsDir, file);
+    if (!fs.existsSync(abs)) throw new Error("缺少 Environment 文档：" + file + "（" + envName + "）");
+    const raw = readCompilationFile(abs, "utf8");
+    const extracted = extractDelimitedFlow(raw);
+    if (!extracted) throw new Error("Environment 文档无 controlled-flow：" + file);
+    const envOrigins = sourceLineOrigins(extracted.flow, file.replace(/^\.\//, ""), raw, extracted.startChar);
+    const merged = mergeEnvWithDomainImplsMapped(extracted.flow, envOrigins, loadDomainFlowModelsForEnv(docsDir, file));
+    blocks.push(merged.lines);
+  }
+
+  const projectFlow = extractDelimitedFlow(projectRaw);
+  const rawProjectFlow = projectFlow?.flow || "";
+  const projectOrigins = projectFlow
+    ? sourceLineOrigins(projectFlow.flow, "__Project.md", projectRaw, projectFlow.startChar)
+    : [];
+  const rest = projectRowsWithoutDeclareEnvironment(rawProjectFlow, projectOrigins);
+  if (rest.length) blocks.push(rest);
+
+  const lines = [];
+  for (const block of blocks.filter((rows) => rows.some((row) => String(row.text || "").trim()))) {
+    if (lines.length) lines.push({ text: "", origin: null });
+    lines.push(...block);
+  }
+  const normalizedLines = [];
+  for (const line of lines) {
+    if (line.text === "" && normalizedLines[normalizedLines.length - 1]?.text === "") continue;
+    normalizedLines.push(line);
+  }
+  const assembled = assembleSourceWithMap(normalizedLines, "```controlled-flow\n", "\n```\n");
+  return assembled;
 }
 
 /**
@@ -270,13 +417,15 @@ function loadProjectSource(docsDir) {
   }
   const projectFlow = extractFlow(raw) || "";
   const rest = stripDeclareEnvironmentBlocks(projectFlow).trim();
-  const body = [...bridgeFlows, ...envFlows, rest].filter(Boolean).join("\n\n");
+  const body = stripAnnotationFences([...bridgeFlows, ...envFlows, rest].filter(Boolean).join("\n\n"));
   return "```controlled-flow\n" + body + "\n```\n";
 }
 
 module.exports = {
   loadProjectSource,
+  loadProjectSourceModel,
   stripDeclareEnvironmentBlocks,
+  stripAnnotationFences,
   loadDomainFlowsForEnv,
   envDirForFile,
   envStemFromName,
