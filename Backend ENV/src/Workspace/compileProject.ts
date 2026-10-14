@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { safeProjectDir } from "./projectPath";
+import { normalizeValidationOutcome } from "./diagnosticOutcome";
 
 const require = createRequire(import.meta.url);
 const { readProject } = require("@backend/ProjectDocuments/readProject.cjs");
@@ -28,7 +29,7 @@ export function validateProject(name: string): ValidationOutcome {
     ? loaded.body.errors as string[]
     : [String(loaded.body.error || "项目无法读取")];
   const warnings = Array.isArray(loaded.body.warnings) ? loaded.body.warnings as string[] : [];
-  return { ok: loaded.status === 200 && errors.length === 0, errors, warnings };
+  return normalizeValidationOutcome(loaded.status, errors, warnings);
 }
 
 function compileProjectFromFiles(name: string): CompiledProject {
