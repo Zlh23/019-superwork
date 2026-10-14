@@ -113,7 +113,7 @@ CallStructure 私有根种类为 stageScope，并在 scopeRoots 中索引；执�
 ### L3 端点契约
 
 `StayEdge` 必须携带 `fromAnchor / toAnchor`，端点类型只能是 `message`、`interface` 或
-`switch`，并引用同一份 SequenceModel 中的元素 ID。当前 message / switch ID 由投影顺序编号，属单次投影内部引用，不承诺跨文档修改稳定；持久批注身份仍是单独待解决的契约。消息端点也只通过这组权威 Anchor 字段表达。
+`switch`，并引用同一份 SequenceModel 中的元素 ID。当前 message / switch ID 由投影顺序编号，属单次投影内部引用，不承诺跨文档修改稳定，也不是持久批注身份。持久批注身份来自项目源码中的锚点标记及其批注记录；Compiler 将源码位置投影到当前可见元素，消息端点仍只通过这组权威 Anchor 字段表达。
 
 - 根段只有在 L3 看见明确的 interface 时生成；缺少合法起点就不点亮。
 - 收到消息但没有后续出站时，只有后方存在对应 interface 才生成末段。
@@ -150,7 +150,7 @@ InterfaceExpansion 在服务端过滤合法步骤后，使用 projectNoteSegment
 
 ## 图形目标与连接契约
 
-最终 SequenceModel 的 note/message/decision 带投影行 `id` 与稳定 `annotationId`；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。投影行 `id` 用于同一响应内的箭头、stay 与 executionTree 关联；`annotationId` 用于跨编辑批注身份。投影与执行树共同使用同一组行 ID。
+最终 SequenceModel 的 note/message/decision 带当前投影行 `id` 与可选源码批注关联；note 明确 interfaceTarget 与 interfaceLabel；message 明确 role、callSiteId 和 targetInterfaceNoteId。投影行 `id` 用于同一响应内的箭头、stay 与 executionTree 关联；可选批注关联回指源码锚点，不由投影顺序或 CallNode ID 生成。投影与执行树共同使用同一组行 ID。
 
 执行树引用同一 SequenceModel 的消息、接口与决策身份，不重新分配图元素身份；旧版未标注的中间模型仅保留显式兼容编号。
 
@@ -232,7 +232,19 @@ Backend 返回调用、消息、参与者、激活语义、展开归属、执行
 
 StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时输出空拓扑；不从标签、顶层 Call、顺序或产品 Stage 名称补造入口与边。
 
+每个 Stage 输入根的语义类型由其 `StageInput.kind` 决定。Backend `StageMapTopology` 必须提供 `inputKinds: Record<inputPortId, "scope" | "in">`，以真实声明的 Stage 输入根为定义域：每个根对应 `ids.inputs` 中的端口 ID，且恰有一个 kind；无声明根的合成空 Start 孔仍可存在于兼容 `ids.inputs`，但不进入 `inputKinds`。StageMap 生产接口不得只发送标签后让 UI 从 FlowIR blocks、测试包装器或默认值重建类型。G-02 将此字段纳入 Alpha 1.0.002 OpenAPI 与真实投影 DTO；UI 按端口 ID 读取，不推断。
+
 重复消息的 morph 身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。它与 SequenceModel 的行 ID 是不同契约。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的 morph 身份键。
+
+### 源码批注的 Flow 目标投影
+
+`projectSourceAnnotations(sequenceModel, sourceMap, records) → FlowAnnotationTarget[]` 是 Compiler 的独立投影操作，由 Workspace 调用；Compiler 不读文件、不解析批注 YAML、不调用 ProjectDocuments。ProjectDocuments 拥有 `SourceAnnotationInput[]` 的原始 sourceFile/anchorRange 与 `CompiledSourceSegment[]` 权威形状，Parser 提供相对于 `compileFlow()` 原始 UTF-8 输入的语义 `sourceRange`。Compiler 只用这些字节范围将一个源码 key 关联到当前逻辑投影元素。
+
+投影消费当前投影后的 SequenceModel、其私有 range sidecar、sourceMap segment 与批注记录。先要求 anchorRange 完整落在唯一 sourceMap segment 内，再按等长线性平移为编译输入字节范围；只有当该范围被恰一个「直接来源且实际发射」的 message/note/switch 行的 sourceRange 完整包含时才返回 `{annotationKey, elementRef}`，`elementRef` 取该行现有的 `annotationId` 引用。零个或多个匹配都不产出 Flow target；未进入编译输入的文档正文同样不产出，Workspace 仍为每条有效批注保留由原始 sourceFile/anchorRange 形成的 document target。`annotationKey` 始终来自源码，`elementRef` 只用于当前快照显示和跳转，重编译后可变，绝不作为持久身份或写回依据。禁止 fuzzy text search、按显示顺序猜测、复用同内容兄弟节点身份或用 UI 的 CallNode/DOM ID 代替源码范围。
+
+sourceRange 通过发射链以私有 sidecar 传递：内部发射行用可枚举 Symbol 键属性携带来源范围，折叠行的展开复制必须保留该 Symbol，JSON 序列化必须忽略它。该 sidecar 只对 Compiler 内部可见，公开 SequenceModel 行不得出现 `sourceRange` 属性，也不新增公开 FlowViewModel 字段。
+
+C-06 负责给解析语义节点提供精确 UTF-8 sourceRange；C-04 负责把范围通过 sourceMap 转换为当前 Flow target。两者都不得把这些临时范围/elementRef 升格为批注身份或外部 wire 字段。本增量不含 Workspace 接线，接线留给其所属设计。
 
 ## IO 曲线与孔绑定
 
@@ -244,7 +256,7 @@ StageRailCurve 显式携带 socketId，指向同一 rail 的真实输入或输�
 
 ### 目标契约
 
-在本单元内定义 Stage topology 的权威 producer DTO，保留 scope/in 等被目标行为依赖的语义，并与现有 Stage/transition/input/output/navigation 一并构造；不得由 UI 猜测或通过测试 wrapper 注入。同步实际仍存在的 graph 占位字段契约，删除字段必须经过所有消费者核查。
+在本单元内定义 Stage topology 的权威 producer DTO，新增 `inputKinds: Record<inputPortId, "scope" | "in">`，仅对真实声明的 Stage 输入根与其 `ids.inputs` 端口 ID 一一对应；无根的合成空 Start 孔不制造 kind。与 Stage/transition/input/output/navigation 一并由 Backend 生产，不得由 UI 猜测或通过测试 wrapper 注入。同步实际仍存在的 graph 占位字段契约，删除字段必须经过所有消费者核查。
 
 ### 审查基线与实现差距
 
@@ -254,7 +266,7 @@ StageRailCurve 显式携带 socketId，指向同一 rail 的真实输入或输�
 
 ### 依赖与责任
 
-StageMap 的 `scope/in` 行为是本计划建议保留的目标；未来主 Agent确定其字段和 App Bridge wire 兼容策略后再实施。完成后先复核 Backend 类型/测试，再交 App Bridge 单元和 UI Diagram 消费者。
+StageMap 的 `scope/in` 行为按已确认 Domain 目标保留。主 Agent已决定将 `inputKinds` producer 字段纳入 Alpha 1.0.002；C-04 交付 Backend producer/type/direct tests，不修改 OpenAPI、Gateway 或 UI。随后 G-02 更新 wire schema/serialization，UI Diagram 按 register 中的 U 卡消费。
 
 主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
@@ -263,3 +275,11 @@ StageMap 的 `scope/in` 行为是本计划建议保留的目标；未来主 Agen
 Backend 真实生产 topology 能表达根类型；本设计输出与 Compiler types 一致；OpenAPI/wire 映射由 [app-bridge](../Gateway/app-bridge.md)、Workspace 接纳由 [project-workflows](../Workspace/project-workflows.md)、全链验收由主 Agent完成；graph 现状文档不再谎报已删。运行 `stageTopology`/projection tests 和 Backend typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+### C-04 交付记录（2026-10-14）
+
+- 实现：`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs` 在 `inputContracts()` 保留解析 `StageInput.kind`，`buildTopology()` 按 `ids.inputs` 生成的端口 ID 输出 `inputKinds`；仅真实声明根有条目，合成空 Start 孔不伪造 kind。
+- 类型：`Backend ENV/src/Compiler/flow/types.ts` 的 `StageMapTopology` 新增 `inputKinds: Record<string,"scope" | "in">`。
+- 直接测试：`Backend ENV/test/lib/flow/internal/stageTopology.test.mjs` 使用真实 `parseFlow` → `buildStageTopologyPages()` 生产路径，覆盖 `in`/`scope` 根、key 与端口 ID 一一对应及合成空 Start 边界；未注入 UI FlowIR blocks。
+- Cursor 实际运行命令：一次只读诊断脚本确认 producer 输出；未运行测试或 typecheck。
+- 主 Agent独立验证：`node --test "Backend ENV/test/lib/flow/internal/stageTopology.test.mjs"` 4/4、Backend typecheck、`git diff --check` 均退出码 0。Backend 全量测试 274 项，259 pass、15 fail；这 15 项与 C-04 前的 Backend 全量结果失败名称完全相同，新增 4 项均通过，未引入新的全量失败。全量仍不标通过；跨设计失败见 `_docs/__Progress.md` 与 ProjectDocuments 交付记录。

@@ -18,11 +18,11 @@ Documents 呈现项目、Environment、Domain、内部设计、类型、源码�
 
 ## 实现契约
 
-公开 renderDocs 的实现见 [docs-surface.md](./docs-surface.md)；其余文档分别拥有源码树、设计分布和伪代码展示。
+Layout 组合 Documents 阅读面，并传入 Context 提供的 Focus 与导航回调。目标组合边界包括 Documents 提供的类型揭示与测试树阅读组件；ProjectInspector 通过这些已声明的组件 props 读取/导航，不从 Documents 深导入任意实现组件，不复制文档数据或 Focus。当前 `ProjectOverviewCard`、`TestsTree` 的跨域组件引用仍是实现事实，需在 U-06/U-21 中按该边界收口。
 
 ### 重构目标结构与职责
 
-区分文档正文/测试正文阅读与检查汇总；给 ProjectInspector 明确的公共类型阅读/导航能力；来源编号使用完整身份，连接层只消费 Diagram 公开几何。
+区分文档正文/测试正文阅读与检查汇总；为 ProjectInspector 定义明确的类型/测试阅读与 Context 导航 props；来源编号使用完整身份，伪代码连接只消费 Diagram `routeOverlayCurvePlan()` 公开几何能力。
 
 ### 内部设计归属
 

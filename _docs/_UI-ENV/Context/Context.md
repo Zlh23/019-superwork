@@ -2,7 +2,7 @@
 
 ## 简介
 
-Context 管理当前项目以及用户正在关注什么：项目目录与选择、请求和快照接纳、阅读状态、Stage 目录、全局唯一 Focus 与批注揭示。Documents、Diagram、Review 消费同一上下文并通过导航端口请求修改。
+Context 管理当前项目以及用户正在关注什么：项目目录与选择、请求和快照接纳、阅读状态、Stage 目录、全局唯一 Focus 与批注揭示。Documents、Diagram、Annotations、ProjectInspector 消费同一上下文，并通过 Context 的公开导航能力请求修改。
 
 ## 维护状态
 
@@ -20,7 +20,7 @@ Context 不计算图形几何、不绘制文档内容、不管理分栏比例、
 
 ## 实现契约
 
-生命周期、请求一致性、Focus 和持久化见 [project-context.md](./project-context.md)；目录选择见 [project-selection.md](./project-selection.md)。Context 消费 `{{ProjectUpdate}}` SSE 通知，并据项目名重新请求快照。公开边界仅为 UI ENV 声明的生命周期、目录与目标揭示；内部请求和接纳不是公开 Interface。
+生命周期、请求一致性、Focus 和持久化见 [project-context.md](./project-context.md)；目录选择见 [project-selection.md](./project-selection.md)。Context 消费 `{{ProjectUpdate}}` SSE 通知，并据项目名重新请求快照。公开边界为 UI ENV 声明的目录/生命周期与 `setDocsFocus(FocusInput)`、`selectInterface(InterfaceSelection)`、`revealAnnotation(AnnotationNavigationTarget)`。三者只通过 Context 更新唯一 Focus/Stage；每次批注揭示递增 revision，即使目标与当前 Focus 相同。内部请求和快照接纳不是公开 Interface。
 
 ### 重构目标结构与职责
 

@@ -2,7 +2,7 @@
 
 实现文件：`Backend ENV/src/ProjectDocuments/sourceChanges.cjs`、`Backend ENV/src/ProjectDocuments/domainRefs.ts`、`Backend ENV/src/ProjectDocuments/extractInterfaceBodies.cjs`、`Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs`、`Backend ENV/src/ProjectDocuments/overviewSections.ts`、`Backend ENV/src/ProjectDocuments/parseDocParts.ts`、`Backend ENV/src/ProjectDocuments/parseEnvTypes.cjs`、`Backend ENV/src/ProjectDocuments/parseTypeDoc.ts`、`Backend ENV/src/ProjectDocuments/stepsToPseudo.cjs`、`Backend ENV/src/ProjectDocuments/structureMeta.cjs`、`Backend ENV/src/ProjectDocuments/typeRefs.ts`
 
-`loadWorkspaceDocs.cjs` 从同一 docs 目录产生前端可阅读的 Project、Environment、Domain、Interface、Type、测试与内部设计模型。
+`loadWorkspaceDocs.cjs` 从同一 docs 目录产生前端可阅读的 Project、Environment、Domain、Interface、Type、测试、内部设计和源码批注模型；批注内容从源文件批注区读取，源锚点位置仍对应原文，不接受编译节点 ID 作为来源身份。
 
 `readProject()` 在该阅读模型根部附带 Backend 内部 `documentFacts`，供 Workspace 转交 FileRules 校验：`environmentDeclarations` 从各 Environment 文件原文分别解析；`designPseudoInterfaces` 记录每份内部设计伪代码实际声明的 Interface 签名。`environment.parts.domains` 是把内部设计实现合并后生成的 UI 阅读投影，不能代替原始 Environment 声明。`documentFacts` 不得并入 `environment.parts`、Workspace 的 UI 响应模型、App Bridge payload 或 FlowIR。
 
@@ -38,11 +38,19 @@ loadWorkspaceDocs为每份内部设计提供reading：无标题intro与按Markdo
 
 overviewSections 按基础与依赖、外部沟通、Domain 职责三级标题提取三个正文，供依赖、通信、分工 Tab 展示。旧文档未分段时正文保留在依赖中，不猜测通信与职责。
 
+### 概览标题 aliases（本轮决定）
+
+主 Agent 决定采用 UI 当前实现的受支持集合，UI 源码保持原样；Backend parser 增补相同显式集合，使两侧对同一输入返回一致结果。canonical heading 与 aliases 精确对照：intro 为「简介/introduction/intro」，tests 为「测试/tests/Tests/验证」。现有规范中文文档的输出不变；不改 OpenAPI 字段/requiredness/nullability/status，不扩大到其他标题，不做大小写猜测。该决定由 Backend 直接测试 `overviewSections.test.mjs` 的 Backend/UI 对照用例锁定，UI 源码作为 alias parity 参考读取，不修改。
+
 ## 测试目录投影
 
 项目快照提供 testTree，按项目、Environment、Domain、Interface 组织全部已有测试声明。测试来自解析的 phases 与正式 Verification 表；无测试的 Domain 和 Interface 也保留节点。目录递归统计 passed/total，不从缺少记录推断通过。叶保存来源、输入、预期、说明与状态；已有文档验证不是实时执行结果。
 
 overviewSections 从 Domain 主文件的 `## 维护状态` 提取维护状态段；围栏内标题不作为分隔。
+
+## 批注存储块阅读剔除（本轮决定）
+
+Project、Environment、Domain 主文件与内部设计交付给阅读表面的 Markdown，以及由其派生的 intro、sections、overview、reading 等字段，必须移除顶层功能 `workspace-annotations` YAML 存储围栏；marker 附近的原文与相邻 HTML marker 保留在阅读模型中（HTML 注释渲染时不可见）。只有按 CommonMark 围栏配对处于顶层且 info string 去除首尾空白后完全等于 `workspace-annotations` 的围栏是功能存储块（带额外 token 的 `workspace-annotations example` 不是存储块，不得只比较第一个 token）；被外层围栏保护的嵌套示例、inline code 示例与其他围栏按现有投影原样保留。本剔除只作用于阅读投影，不修改源文件，不新建批注存储，不重复解析或替换 source-assembly 的 SourceAnnotationInput 记录，不新增 App Bridge DTO 或 wire 字段。
 
 ## 单一文档解析实现
 
@@ -92,3 +100,15 @@ facts 不泄露到 UI wire DTO；排序/lineCount 测试迭代真实数据；Bac
 计划事实由文档提供，磁盘存在性/合法 owner 由 FileRules 提供，执行结果由实际差异和验证证据提供；三者不能相互冒充。2026-10-14 已实现动作解析及 SourceChange 类型，经 Workspace/Gateway 投影给 UI；解析失败保存为诊断，不执行文件操作。
 
 阅读/展示字段对应 {{SourceClaim}} 与 {{SourceChange}}；文件存在性和计划执行状态分别使用其明确字段，不混同。
+
+### 交付记录（2026-10-14）
+
+Cursor case `96f7d160-b2fc-4f2f-b15a-fd9a2756731b` 完成并经主 Agent独立接受。改动包括 Backend overview parser 与 UI 当前显式 aliases 对齐、补充 Backend/UI 精确对照测试、让源码行数测试先经真实 Workspace preparation 并断言非空 owner，以及精确修正 `_docs/_Backend-ENV/types.md` 中 ProjectDocumentModel 的组合来源。未改 App Bridge/OpenAPI、UI 实现、source-assembly 所属源码或其他 Domain。
+
+验证（均退出码 0）：`npm --prefix "Backend ENV" test`（196/196）、Backend typecheck、`npm --prefix "UI ENV" test`（138/138）、UI typecheck；`git diff --check` 通过。文档加载仍为 HTTP 200、14 条合法 pending-source 缺文件错误、0 条其他错误、7 条 warning；`ok=false`，不构成 Validate 成功。
+
+### 交付记录：源码批注阅读投影增量（2026-10-14）
+
+Cursor case `f874668c-a1a0-4589-b17f-1de38d664167` 在原 B-02 聊天完成；主 Agent 独立复核并接受。`loadWorkspaceDocs.cjs` 在 Project、Environment、Domain 主文档和内部设计阅读入口剔除顶层、info string 精确等于 `workspace-annotations` 的围栏；保留相邻 HTML marker 与原文、嵌套和未闭合示例及带额外 info token 的围栏，不修改源文件。`parseDocParts.test.mjs` 覆盖四种文档投影、派生阅读字段、测试树、真实工作区和额外 info token；真实工作区读取路径改为根 `_docs`，适配已移除的项目自有 symlink。未新增类型、协议字段或另一份批注存储。
+
+主 Agent 独立验证：`node --test "Backend ENV/test/lib/_docs/parseDocParts.test.mjs"` 16/16；两份 source-annotation 测试 24/24；Backend typecheck 与 `git diff --check` 退出码 0。Backend 全量测试 270 项，255 pass、15 fail，不能记为全量通过。失败涉及 OpenAPI/Workspace/FileRules/Compiler/Flow 等其他设计；其中 Workspace validator 当前实际报告计数 41，而两条现有测试仍断言 14，需后续按动态计划和根 `_docs` 状态单独核对。B-02 的直接验收通过，跨设计失败不归入本卡修复范围。

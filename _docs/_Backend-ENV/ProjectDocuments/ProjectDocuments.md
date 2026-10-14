@@ -2,15 +2,15 @@
 
 ## 简介
 
-读取项目文档并形成文档模型，解析正文、类型、引用与文件事实。它不调用 Compiler 或 FileRules；Workspace 负责把文档模型交给各消费方并组装阅读响应。
+读取、装配和投影项目文档，解析正文、类型、引用、源码批注锚点/批注区与文件事实，并为 Workspace 提供受限的源码候选构造与单文件原子提交能力。它不调用 Compiler 或 FileRules；Workspace 负责把模型交给各消费方并编排验证/写入。
 
 ## 维护状态
 
-1. 请求内文档模型，不维护跨请求业务状态。
+1. 请求内文档模型；项目文件是设计源码与源码批注的权威持久状态，不维护跨请求批注副本。
 
 ## 边界
 
-源码由内部设计认领。读取结果交给 Workspace 编排；ProjectDocuments 不调用 Compiler 或 FileRules。
+源码由内部设计认领。读取、source-map 与候选写入结果交给 Workspace 编排；ProjectDocuments 不调用 Compiler 或 FileRules，也不判断方案选择规则。批注使用原文旁 HTML comment marker 与同一文件下方 `workspace-annotations` YAML block；record 的 anchorText 精确匹配 marker 后原文。细节见 source-assembly 与 annotation-session；本 Domain 提供解析、受限候选更新和原子提交，不维护进程内批注副本。
 
 ## 实现契约
 

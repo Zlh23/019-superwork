@@ -32,6 +32,30 @@ environment Backend ENV
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：测试断言真实非空的归属路径/行数，三个错误场景各自能失败；设计列出 wrapper；FileRules facade 仍是生产跨域入口。运行 FileRules 相关测试和 Backend typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
+### ProjectDocuments / source-assembly（源码批注增量）
+
+- [ ] 固定输入集合只包括装配实际读取的 Project/Bridge/Environment 文件与贡献伪代码体的 Domain 实现 Markdown；不读取这些文件的内部设计、测试和未声明 Markdown 不扫描。
+- [ ] 正例：单文件多个 marker/record、跨文件重复 key 检出、Unicode anchor 的 UTF-8 半开 byte ranges 与原文一致；空批注仍产生非空 sourceRevision，改任一受编译文件原始字节则修订变化。
+- [ ] 负例：缺失/重复 marker、缺失/重复/孤立 YAML record、重复或非法 YAML block、anchor 不再紧邻/不精确、非法字段均产生带 source path 的诊断；任一错误不得静默产生不完整有效模型。
+- [ ] Controlled Flow 装配结果移除 `workspace-annotations` YAML fence；原 `loadProjectSource()` string 消费者保持兼容。该卡仅验证源文件事实，不验证 Compiler view target、App Bridge 写回或 UI 展示。
+
+### ProjectDocuments / document-projection（源码批注阅读投影增量）
+
+- [x] 顶层精确 `workspace-annotations` YAML fence 从 Project、Environment、Domain 主文件及内部设计阅读投影剔除；marker/原文保留，嵌套、未闭合和带额外 info token 示例保留，派生字段不泄漏 YAML 内容。临时 fixtures 覆盖四类文档及测试树；真实工作区投影不变。主 Agent 独立运行 `node --test "Backend ENV/test/lib/_docs/parseDocParts.test.mjs"`（16/16）、source-annotation 两文件测试（24/24）、Backend typecheck 和 `git diff --check`，均退出码 0。
+- [ ] Backend 全量测试未通过：270 项，255 pass、15 fail。含 Workspace validator 两处断言仍期望 14 条错误、当前实测 41 条；以及 OpenAPI、FileRules、Compiler/Flow 等设计断言。该问题留作相关卡/总体验收处理，不标成本卡通过证据。详情见 [document-projection 交付记录](../_Backend-ENV/ProjectDocuments/document-projection.md)。
+
+### Compiler / flow-projection（StageMap 输入根类型）
+
+- [x] 以真实 parse → `buildStageTopologyPages()` 生产路径验证：每个实际 Stage 输入端口由 `ids.inputs` 生成唯一 ID，并在 `inputKinds` 下得到对应的 `scope` 或 `in`；直接由 `scope Domain.behavior()` 与 `in Domain.interface()` 构造的 IR 能区分两种类型。
+- [x] 确认无输入 Stage 的合成空 Start 孔没有伪造根类型；`inputKinds` 只覆盖真实声明根的端口 ID，stageIns、ID、navigation 与既有拓扑字段不回退。主 Agent运行 `stageTopology.test.mjs`（4/4）和 Backend typecheck，均退出码 0。
+- [x] 本卡仅负责 Backend Compiler producer/type/direct tests；Alpha 1.0.002 OpenAPI、Gateway wire schema/serialization 与 UI 消费留 G-02/后续 UI 卡。主 Agent全量验证：Backend 274 项，259 pass/15 fail；失败的 15 个测试名称与 C-04 前的全量结果完全相同，未产生新失败，不报全量通过。
+- [ ] 源码批注增量：`projectSourceAnnotations(sequenceModel, sourceMap, records)` 消费当前投影 SequenceModel 与其私有 Symbol 键 range sidecar（折叠展开复制保留该 Symbol，JSON 序列化忽略；公开行不出现 sourceRange 属性，不新增公开 FlowViewModel 字段）。anchorRange 完整落在唯一 sourceMap segment 内并按等长线性平移到编译字节坐标，仅当被恰一个直接来源且实际发射的 message/note/switch 行 sourceRange 完整包含时输出 `{annotationKey, elementRef=该行现有 annotationId}`；零或多匹配不产生 Flow target，但 Workspace 仍保留 document target。覆盖唯一映射、无匹配/仅文档、歧义（一个来源节点发射多行）、Unicode UTF-8 字节偏移、重编译后 elementRef 可变而 annotationKey 不变；不 fuzzy-match、不按 CallNode/显示顺序/UI ID 生成身份。本增量不含 Workspace 接线。
+
+### Compiler / syntax-resolution（源码位置增量）
+
+- [x] Parser 为实际 FlowNode 输出相对于完整 `compileFlow(source)` UTF-8 输入的半开 sourceRange；Unicode 前缀、CRLF、围栏偏移、缩进、嵌套 Interface/分支节点、注释与实现文件后缀均由直接测试核对字节片段。`node --test "Backend ENV/test/lib/flow/parse.test.mjs"` 14/14 通过。
+- [x] 分支 arm、事件派生 call、Interface-body 克隆展开和推导 Stage outputs / stageScopes 不伪造 sourceRange；原语法、名称解析、节点身份及诊断保持。Stage 输入 callNode 属于真实来源节点并携带范围；sourceRange 仅是编译期位置事实，不是批注身份。`stageContainment.test.mjs` 通过剥离该独立位置元数据继续比较原结构。主 Agent运行 parse + stageContainment 17/17、Backend typecheck 与 `git diff --check`，均退出码 0。
+
 ### FileRules / documentation-contract
 
 - [ ] 以 [documentation-contract](../_Backend-ENV/FileRules/documentation-contract.md) 的正式输入与当前生产入口验证：消费 Workspace 传入的完整文档模型/facts 与归属上下文，执行文档规则并输出 FileRuleReport，不自行重新解析领域事实。
@@ -53,7 +77,9 @@ environment Backend ENV
 ### FileRules / controlled-flow
 
 - [ ] 以 [controlled-flow](../_Backend-ENV/FileRules/controlled-flow.md) 的正式输入与当前生产入口验证：维护 Controlled Flow 语言对象、受支持语法和拒绝规则的唯一说明，供 Compiler 落实，不自己拥有解析器。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：文档样例、Parser 识别、validator 规则和 ViewState 类型逐项一致；已确认支持/拒绝行为有正反例。运行 Backend flow parse/validation tests、FileRules 测试和 typecheck。
+- [ ] 旧语法诊断（目标场景，实现待 C-06）：分别以 `phase ...`、`pretest ...`、`ai ...`、`human ...` 行出现在 Controlled Flow 围栏实际解析输入中作为输入，预期 Parser 对四种旧行各产出解析诊断报错，不再静默跳过。当前 Parser 仍静默跳过，本场景尚未由运行测试验证，不得标为通过。
+- [ ] 不误报边界：相同单词出现在普通 prose、代码样例与 `_docs/test` 的 `pretest ...` 测试元数据中时不产生诊断；拒绝范围仅限 Controlled Flow 实际解析输入。
+- [ ] 条件语法层次：`alt` / `else` / `opt` 通用语法在 Controlled Flow 输入中仍可正常解析（正例）；项目文档统一书写 `switch/case` 的约定不导致 Parser 拒绝 `alt`（反例），其 AST/IR/序列投影与测试保持不变。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### ProjectDocuments / source-assembly
@@ -88,9 +114,16 @@ environment Backend ENV
 
 ### Compiler / compiler-entry
 
-- [ ] 以 [compiler-entry](../_Backend-ENV/Compiler/compiler-entry.md) 的正式输入与当前生产入口验证：组织 Compiler 兼容出口、CJS/TS 桥接与正式跨域门面的关系，限定导出及加载环境的兼容承诺。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：所有受支持入口的签名、环境条件和错误/返回类型可定位；新增测试覆盖保留的入口；任何删除都有兼容确认。运行 Compiler facade tests 和 Backend typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [compiler-entry](../_Backend-ENV/Compiler/compiler-entry.md) 的正式输入与当前入口验证：说明 flow.cjs 的 CommonJS 与 UMD 分支如何转交 internal index，并与 Workspace 的 compileFlow.cjs 生产门面、flow/parse.ts L2 adapter 区分；将仓内引用证据和未知仓外兼容义务分开。
+- [x] CommonJS 导出逐键转发、隔离无 CommonJS VM 环境将同一 API 赋给 root.Flow，加载限制由 3 项 compilerEntry 直接测试覆盖。主 Agent验证：compilerEntry 3/3、parse+compilerEntry 16/16、UI fromGraph/pipeline/stageMapModel 37/37、Backend typecheck 与 diff check 通过。emit-await 一并运行时 2 项既有断言因当前 Context/Annotations 文档诊断失败；属跨设计基线，不标这些断言通过。未删除导出，未据仓内证据声明外部兼容。
+- [x] 确认 C-03 唯一认领 flow.cjs wrapper 与新增直接测试；无 private implementation owner 转移或跨设计修改。Backend 全量最近基线 277 项/262 pass/15 fail，本卡无运行时改动且聚焦调用方验证通过；不报全量通过。
+
+### Compiler / compile-pipeline
+
+- [x] 以 `flow/parse.ts` TypeScript L2 adapter 与 C-05 生产 `compileFlow.cjs` 的 `ir` 对照同一有效 Controlled Flow fixture；确保 parse adapter 返回完整 FlowIR/StageMap topology，生产 facade错误/警告 envelope 保持其独立契约，且 C-02 不接管 C-05 facade、C-06 Parser 或 C-04 types owner。
+- [x] 直接经 `tsx` 加载 adapter 测试（`node --test "Backend ENV/test/lib/flow/compilePipeline.test.mjs"`，3/3）并运行 Backend typecheck；Workspace 的源装配/请求复用仍由 Workspace 卡验收。
+- [x] 真实调用路径审查和对照用例证明当前 parse adapter 已符合目标，无运行时代码修改。其余 flow.cjs/UMD API 兼容结论留给 C-03。
+- [ ] 主 Agent全量验证：Backend 277 项，262 pass、15 fail。失败测试名称与 C-04 前全量结果相同，详情见执行登记；不报全量通过。
 
 ### Compiler / flow-projection
 
@@ -112,8 +145,8 @@ environment Backend ENV
 
 ### DesignReview / annotation-session
 
-- [ ] 以 [annotation-session](../_Backend-ENV/DesignReview/annotation-session.md) 的正式输入与当前生产入口验证：规范化并维护项目批注集合、目标合法性、原子替换、读取与选择，明确局部不变量和快照依赖校验。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：DesignReview 对自身局部不变量的拒绝有直接测试；snapshot-dependent validation 的唯一入口有文档/调用图；批注现有原子替换/选择状态行为保持或按确认迁移。运行 Store/target validation tests 和 Backend typecheck。
+- [ ] 以 [annotation-session](../_Backend-ENV/DesignReview/annotation-session.md) 的正式输入验证两个纯规则接口：批注记录语义规则及当前源码 key/solution 选择规则；确认规则错误可定位且无状态副作用。
+- [ ] 对每个字段枚举、正文、方案唯一性/描述型限制、selected solution 引用与 null 清除建立正反例；证明接口不读文件/sourceRevision、不编译、不修改输入，且 legacy Store/route 仍可由尚未迁移的消费者使用。运行 D-01 定向测试、Backend typecheck 与 diff check；全量集成测试由主 Agent运行。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Gateway / annotation-tool
@@ -163,6 +196,7 @@ environment Backend ENV
 - [ ] 以 [diagnostic-outcome](../_Backend-ENV/Workspace/diagnostic-outcome.md) 的正式输入与当前生产入口验证：作为可选独立能力，归一 Workspace 的诊断聚合、失败阶段与结果载荷，不重复底层规则或协议包装。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：每种失败有可辨识结果，同源诊断按确定契约处理；结果类型/生产链/测试一致，无 B-03 重复认领。新建与否及原因单独记录。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [ ] W-01 直接测试 `Backend ENV/test/lib/workspace/diagnosticOutcome.test.mjs` 覆盖稳定顺序、重复 error、重复 warning、error 优先于 warning、status 200/400 组合、无错误成功与输入不可变性；命令 `TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/lib/workspace/diagnosticOutcome.test.mjs`。Cursor 未运行，结果待主 Agent复核。
 
 ## pending 源码认领契约（未运行）
 

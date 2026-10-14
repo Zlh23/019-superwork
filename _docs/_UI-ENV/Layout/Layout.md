@@ -3,7 +3,7 @@
 
 ## 简介
 
-Layout 只负责工作台页面组合、左右与 STAGES/CONTROL 分栏，以及 chrome 比例持久化。Context 拥有项目和 Focus，Documents 拥有文档阅读，Diagram 拥有图形，Review 拥有评审与通知。
+Layout 只负责工作台页面组合、左右与 STAGES/CONTROL 分栏，以及 chrome 比例持久化。Context 拥有项目和 Focus，Documents 拥有文档阅读，Diagram 拥有图形，Annotations 拥有批注 UI，ProjectInspector 拥有检查面；迁移期 Review 是上述两项能力的源码来源，不是最终组合目标。
 
 ## 维护状态
 
@@ -17,7 +17,7 @@ Layout 只负责工作台页面组合、左右与 STAGES/CONTROL 分栏，以及
 
 ## 实现契约
 
-[workbench.md](./workbench.md) 说明页面组合与几何。Layout 不为私有组件包装新的公开 Interface。
+[workbench.md](./workbench.md) 说明页面组合与几何。Layout 直接组合 Context、Documents、Diagram、Annotations、ProjectInspector 的 Environment 声明能力，不为私有组件包装新的公开 Interface；两个新 Domain 迁入前暂由 Review 提供对应视图。
 
 ### 重构目标结构与职责
 

@@ -2,7 +2,7 @@
 
 ## 简介
 
-Workspace 是 Backend 的项目用例编排边界。它组合 ProjectDocuments、FileRules 与 Compiler，向 Gateway 提供项目列表、项目快照、流程查看和校验结果。批注业务由 Gateway 直接委托 DesignReview；Workspace 不实现文档解析、流程语义或协议。
+Workspace 是 Backend 的项目用例编排边界。它组合 ProjectDocuments、FileRules、Compiler 与必要的 DesignReview 能力，向 Gateway 提供项目列表、项目快照、流程查看、校验及批注源码选择写回用例。Agent 直接编辑项目源码中的批注标记/记录；Workspace 不提供 MCP 批注提交，不实现文档解析、流程语义、批注存储或协议。
 
 ## 维护状态
 
@@ -10,7 +10,7 @@ Workspace 是 Backend 的项目用例编排边界。它组合 ProjectDocuments�
 
 ## 边界
 
-ProjectDocuments、FileRules、Compiler 与 DesignReview 不互相调用；跨 Domain 的组合由 Workspace 单向完成。Domain 名称在同一 Project 的全部 Environment 中全局唯一。
+ProjectDocuments、FileRules、Compiler 与 DesignReview 不互相调用；跨 Domain 的组合由 Workspace 单向完成。Gateway 只把协议请求映射到 Workspace 或 DesignReview 的公开用例，不直接导入其私有实现。Domain 名称在同一 Project 的全部 Environment 中全局唯一。
 
 ## 实现契约
 
@@ -18,7 +18,7 @@ ProjectDocuments、FileRules、Compiler 与 DesignReview 不互相调用；跨 D
 
 ### 重构目标结构与职责
 
-明确 ProjectDocuments/FileRules/Compiler 输入输出和失败结果；批注跨域编排按公开能力确定，不能让 Gateway 直接调用私有 Store。若诊断聚合独立，规划 [diagnostic-outcome](diagnostic-outcome.md)，否则由 [project-workflows](project-workflows.md) 承担。
+批注选择目标用例为读取当前源码快照、检查非空 sourceRevision、校验项目级唯一 annotationKey/solutionId、仅更新 `workspace-annotations` YAML record 的选择字段、验证候选文件并原子提交。Agent 对批注内容的增加/修改/删除通过正常项目源码编辑完成，不经 MCP AnnotationSet 写入。App Bridge 选择请求由 Gateway 映射到 Workspace；过期 revision 返回冲突，失败保留原文件。公开签名与状态映射由 [project-workflows](project-workflows.md) 和相应 Bridge 设计闭合。诊断聚合仍由 [diagnostic-outcome](diagnostic-outcome.md) 负责。
 
 ### 内部设计归属
 
@@ -36,4 +36,4 @@ Backend ENV/src/Workspace/compileProject.ts、prepareWorkspaceModel.cjs、valida
 
 ### 计划文档与缺文件诊断
 
-项目读取保留 pending 认领及其缺文件诊断；它们是允许记录的实施缺口，不是快照应被清空的理由。现阶段校验仍可返回 ok=false，主 Agent记录具体允许的 pending 路径，不将所有失败泛化为可接受。对应聚合边界见 [诊断与失败结果](diagnostic-outcome.md)。
+项目读取保留 pending 认领及其缺文件诊断；它们是允许记录的实施缺口，不是快照应被清空的理由。现阶段校验仍可返回 ok=false，主 Agent记录具体允许的 pending 路径，不将所有失败泛化为可接受。对应聚合边界见 [诊断与失败结果](diagnostic-outcome.md)。批注以项目源码为事实；UI 方案选择只通过 Workspace 校验并原子写回源码，不另建进程内权威批注集。

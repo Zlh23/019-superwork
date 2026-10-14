@@ -37,11 +37,13 @@ stage <name>
   in <Domain>.<interface>()
 ```
 
-Interface 体按当前 Flow 语句与内部 Step 解析；旧 `phase` / `pretest` 包装块和 `ai` / `human` 角色标题不再由 Compiler 静默剥离。测试前置条件只写在 `_docs/test`，Human 参与者通过 `declare human` 声明。
+Interface 体按当前 Flow 语句与内部 Step 解析。旧 `phase` / `pretest` 包装块和 `ai` / `human` 角色标题是退役语法：当它们出现在 Controlled Flow 围栏的实际解析输入中时，Parser 必须报错并产出解析诊断，不得再静默跳过。该拒绝范围仅限 Controlled Flow 的实际解析输入，不扩大为普通 Markdown、代码样例或测试元数据的全局禁词。`_docs/test` 中的 `pretest ...` 行是测试场景元数据，不属于 Controlled Flow 输入，不受此拒绝规则约束，也不应改动。测试前置条件只写在 `_docs/test`，Human 参与者通过 `declare human` 声明。
 
 Stage 尾代码只声明入口或作用域。`behavior name()` 在 Environment 中声明私有阶段行为，其实现归内部设计的「实现 Stage Behavior」；`stage Update / scope Layout.updateWorkspace()` 引用它，不把它升级为公开 Interface。StageMap 右侧 out 由入口 Interface 体内带 `=> <Stage>` 的离开 switch 推导；不在 Project stage 里重复写 `switch/case/out`。
 
 跨 Environment 请求使用当前 Bridge/Port 语法 `Bridge.out Type`（或其等价 `Bridge.cross({{Type}})`），接收端由 bind 与 `~>` 订阅解析。旧 `request Link.Api(Type)` 不再有专门语法分支或发射语义；若文本仍出现在接口体中，只按普通非执行 Step 处理，不会创建请求节点或消息。`Link` 声明仍用于在 cross 未显式指定目标时解析连接方向，不能据此恢复旧 API 请求语义。
+
+Validator 的 `ALLOWED_BODY_KINDS` 仍保留 `request` 枚举，但 Parser 已无对应解析路径，现有测试也确认遗留 `request Link.Api` 文本不生成 request 节点或消息。该枚举属不可达实现细节，其清理须由 Compiler [syntax-resolution](../Compiler/syntax-resolution.md) 搜索调用点与兼容消费者后判定；本卡只记录证据，不删除源码，也不声称已清理。
 
 `tag.out Name [=> Actor]` 已退役，不再是受支持的 controlled-flow 语法，也不生成序列说明或事件出口锚点。事件只通过 `event` / `handle` 声明和接纳；Stage 离开仍由 Interface 的 `out` 转移语义表达。遗留文本按普通非执行 Step 处理。
 
@@ -70,7 +72,7 @@ extract controlled-flow
 7. `$`/内部动作只进入左栏 Interface 文档伪代码；图上不挂旁注卡片，不作为新的业务节点重排时间线。
 8. 检测器拒绝歧义，渲染器不替文档圆场。
 9. 需要循环的业务必须由多次有身份、有返回值的 Interface Invocation 表达；Stage 的自分支连接回自己的输入口，表示下一次调用，而不是当前 Invocation 内部回跳。
-10. 当前项目伪代码统一使用 `switch/case`，不使用 `if/else`、`alt/else` 或 `opt` 表达条件。
+10. `switch/case` 是本项目的文档与伪代码书写约定：项目文档统一用它表达条件，不使用 `if/else`。该约定不改变语法支持面——`alt` / `else` / `opt` 仍是 Parser 继续支持的通用语法，不得由本条推导出编译器机械拒绝它们，也不得据此删除其 AST/IR/序列投影或相关测试。
 11. 带 `=>` 离开目标的 Domain Interface `switch` 同时供给 StageMap 出口拓扑与下栏 Control Flow 菱形；StageMap 只画目标入口名，不画 case 原因。纯本地 case 不进主流程图。
 12. Domain **不得**为「接着干完自己的活」而 Call 本 Domain 另一个 Interface。本 Interface 未写清的内部步骤用 `$`（或内联说明）写在自己体内；需要对外可调用能力时，把那个 Interface 的职责写明白并作为**入口**被 Event/Stage/外 Domain 触发，而不是被同 Domain 链式 Call。跨 Environment / 跨 Domain 的真实协作才用 Call / Bridge。
 13. `handle Domain.Event` 可以在所属 Interface 内直接缩进内部步骤、Bridge 消息和 await 续体，不要求为每个回调另建公开 Interface。功能需求、私有复用、异步回调或消息接收都不自动建立公开边界；仅供本 Domain 内部使用的实现必须收回所属 Interface。这个边界判断先于连续调用检测；不连续也不构成公开理由。UI 的响应式更新必须表达真实因果。Stage 仍只有一个 `in`；运行期独立入口用接口体中的 `handle Domain.Event -> interface()` 表达。`handle` 描述该 Stage 作用域内的事件回调，不是当场调用，也不因书写顺序构成连续调用。一次回调完成后仍留在本 Stage；只有真实关闭等离开事件才使用 `out`。项目请求、快照接纳、宿主投影、问答和批注不得被伪装成一次顺序命令链。`mount Domain.interface as coroutine` 注册持续控制器，`unmount` 表示所有者 cleanup；注册体不展开后续事件业务。
@@ -101,22 +103,26 @@ ViewState 只包含 `openStages`、`activeTabs`、`collapsedEnvs` 和全局唯�
 
 ### 目标契约
 
-按 该设计 已确认的语言迁移/兼容政策定义正式语法、废弃输入诊断及条件表达规则；记录 ProjectionViewState 与 UI Focus 文档冲突，由主 Agent安排 Compiler 类型与 Context 契约的归属更新；本卡只改 FileRules 的语言说明；对退役枚举给出是否删除的证据结论。保持 FileRules 为语言规则唯一来源，Compiler Parser 的落实交给 [syntax-resolution](../Compiler/syntax-resolution.md)，不新增跨域私有 parser import。
+用户已确认语言决策：Controlled Flow 实际解析输入中的旧 `phase` / `pretest` / `ai` / `human` 行为退役语法，Parser 必须报错并产出解析诊断；`alt` / `else` / `opt` 继续作为通用语法受 Parser 支持，`switch/case` 仅是本项目文档/伪代码书写约定。本卡只把上述决策落实为 FileRules 唯一语言规范与验收场景，不新增另一套语言语义；生产实现（解析诊断）由 Compiler [syntax-resolution](../Compiler/syntax-resolution.md)（C-06）后续落实，不新增跨域私有 parser import。ProjectionViewState 与 UI Focus 文档归属差异仍是主 Agent的跨设计协调项，由目标设计或单独卡处理，本卡不改 Compiler types、Context 契约、App Bridge/OpenAPI 或任何 wire shape，也不视其为已解决。对退役 `request` 枚举只给出证据结论，清理判定归 C-06。
 
 ### 审查基线与实现差距
 
-Parser `parse.cjs:164-170` 仍静默跳过 `phase`/`pretest`/`ai`/`human` 行，与 FileRules 的退役说明冲突；ViewState 把 UI Focus 混入 Compiler projection 类型；Validator 还保留无解析路径的 `request` 枚举；`alt/else/opt` 是支持的 Parser 结构但规则是否禁止未决。
+Parser `parse.cjs:164-170` 仍静默跳过 `phase`/`pretest`/`ai`/`human` 行，与 FileRules 的退役拒绝规则冲突，诊断落实归 C-06；ViewState 把 UI Focus 混入 Compiler projection 类型，归属由主 Agent跨设计协调；Validator 还保留无解析路径的 `request` 枚举，清理判定归 C-06；`alt/else/opt` 已由用户确认为继续支持的通用语法，规则 10 已按项目书写约定改写。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 
 ### 依赖与责任
 
-先决定旧语法是拒绝还是继续兼容、`alt/else/opt` 是硬规则还是风格建议；若改变行为，Compiler [syntax-resolution](../Compiler/syntax-resolution.md) `syntax-resolution.md` 随后实施。此卡不自行决定语言行为。
+语言决策已由用户确认并写入本规范：旧行拒绝、`alt/else/opt` 保留支持、`switch/case` 为书写约定。本卡只定规范与验收场景；行为实现（解析诊断、相关测试自动化）由 Compiler [syntax-resolution](../Compiler/syntax-resolution.md)（C-06）随后实施。依赖已满足：ProjectDocuments、FileRules/document-format 与 Domain 总体目标均已设计/验收。
 
 主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
 ### 交付依据
 
-文档样例、Parser 识别、validator 规则和 ViewState 类型逐项一致；已确认支持/拒绝行为有正反例。运行 Backend flow parse/validation tests、FileRules 测试和 typecheck。
+本节是最终目标验收条件，不表示当前实现已逐项一致：文档样例、Parser 识别、validator 规则和 ViewState 类型逐项一致；已确认支持/拒绝行为有正反例。旧语法诊断需 C-06 实现后验证；ViewState/Focus 归属仍待主 Agent 跨设计协调。本卡当前文档交付不关闭这些依赖。
+
+### 交付记录
+
+case `a69d6475-2043-4db5-9e93-e43fd2f5505d`：本轮只修改本正式规范与 `_docs/test/_Backend-ENV.md` 场景，未改生产源码与自动化测试。主 Agent 独立实际运行 `npm --prefix "Backend ENV" test` 200/200、Backend typecheck 与 `git diff --check` 均通过；这些命令只证明现有代码未被本轮文档修改破坏，不验证新 parser 诊断。文档校验真实状态仍为 `ok=false`，14 条错误全部为合法 pending-source 缺文件、0 其他错误、7 warnings。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

@@ -67,6 +67,7 @@ Diagram 消费 Bridge 的 `FlowViewModel` 与其中的 `SequenceModel`，再在 
 
 此结构是 FlowScene.overlayObstacles 的数组元素。
 
+
 ## OverlayRoutePlan
 
 | 字段 | 类型 | 含义 |

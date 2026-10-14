@@ -14,6 +14,7 @@
 - `src/` 只放运行时实现，禁止 `*.test.*`、`*.spec.*`。
 - 每个 Environment 的测试统一放在自己的 `test/`；测试可以引用 `src/`，但不参与源码归属认领。
 - 每个运行时源码必须且只能由所属 Environment 内的一份内部设计认领；Domain 主文件永远不得认领源码，公共装配面也不例外，Domain 内部源码由本 Domain 的设计认领；跨 Environment 认领、重复认领和无归属源码都是硬错误。
+- 项目自有源码树（根 `src/` 与各 Environment `src/`）禁止符号链接：枚举中遇到的任何 symlink（文件、目录、断链）都是硬布局诊断，不遍历、不计数其目标；对 symlink 的精确认领 fail-closed，不跟随目标解析。`node_modules/.bin` 下由安装生成的依赖命令 shim 不属于项目自有链接，不在本规则范围内。
 
 ## Domain 目录契约
 
@@ -36,6 +37,8 @@ Environment 的 `src/` 下只能存在已声明 Domain 的同名目录与 `share
 
 认领路径与 glob 展开为真实源码路径后判重；精确路径重叠、glob 与精确路径重叠、两个 glob 重叠均拒绝。检测器同时拒绝没有 owner 的运行时源码。一个 owner 可以认领多个文件，源码只能有一个 owner。
 
+`enforceDomainLayout` 是索引的布局检查开关：为真时校验 `src` 一级目录必须是已声明 Domain 或 `shared`。生产调用方（Workspace 准备与文档校验）恒为 `true`；测试可按场景显式传入。symlink 诊断不受该开关影响，始终生效。
+
 ## 重构目标与实现迁移
 
 该设计承担：定义并机械落实 Environment/Domain 目录、运行时/测试隔离、符号链接与唯一认领的合法布局。
@@ -44,11 +47,15 @@ Environment 的 `src/` 下只能存在已声明 Domain 的同名目录与 `share
 
 依据 主 Agent 的 Domain 设计 确认的 Review/Annotations/ProjectInspector/Layout 既有认领目录，重画合法源码树及跨 Domain 唯一认领。明确 symlink 文件/目录参与枚举与 canonical path 的规则、生产开关；为 glob-glob、无 owner 直接负例补测试。裸 `docs` 规则是否作为机械规则执行，按既定 FileRules 政策落文，不扩展本卡之外的规则系统。
 
+用户已决定不再需要项目自有 symlink 镜像：`Backend ENV/_docs`、`UI ENV/_docs` 与 `Backend ENV/T004` 三个 Git 跟踪链接已删除（`T004` 原为断链，仅移除链接本身）；依赖安装生成的 `node_modules/.bin` 链接保留。原依赖 `UI ENV/_docs` 别名的 UI 测试改为使用规范根 `_docs` 路径。
+
 ### 审查基线与实现差距
 
 FileRules 展开精确/glob owner 后 canonicalize 判重；已有直接覆盖精确与 glob 重叠，但未见 glob-glob 和无 owner 负例。源码枚举跳过 symlink、路径校验使用 realpath，设计没有声明该契约；Domain layout 规则由 `enforceDomainLayout` 控制而生产调用为 true。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+基线中“设计没有声明 symlink 契约”已由本节解决：枚举对 symlink 产出硬诊断且不遍历，精确认领 fail-closed；三个项目自有 symlink 已按用户决策删除，不再作为仓库现状。
 
 ### 依赖与责任
 
@@ -61,6 +68,12 @@ FileRules 展开精确/glob owner 后 canonicalize 判重；已有直接覆盖�
 源码树图、production option 与实际路径行为一致；新旧目录均有明确迁移/移除条件；新增负例准确失败。运行 FileRules 相关测试和 Backend typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+### 交付记录（2026-10-14，F-03）
+
+实际范围：本设计文档补入 symlink 禁止契约、`enforceDomainLayout` 生产开关说明与 symlink 处理规则；`sourceOwnership.cjs` 将根 `src` 与 Environment `src` 下的 symlink（文件/目录/断链）改为硬诊断且不遍历，精确认领对 symlink fail-closed；`validateWorkspaceDocs.test.mjs` 追加 F-03 直接负例（文件 symlink、目录 symlink 不遍历、断链、glob-glob 重叠、已声明 Environment/Domain 内无 owner 运行时文件），保留既有正负覆盖；删除三个 Git 跟踪 symlink（`Backend ENV/_docs`、`UI ENV/_docs`、`Backend ENV/T004`）。删除后须把经这些链接解析文档根的用例改指规范根 `_docs`：实测涉及 13 个测试文件（Backend 10、UI 3），其中含 UI pipeline 测试的 `UI ENV/_docs` 别名条目；这些是删除 symlink 的直接连带改动，未改动其他内部设计语义、公开接口或 wire 行为。
+
+验证：聚焦 FileRules 测试、Backend typecheck、调整后的 UI pipeline 测试、`git diff --check`、git index 零 mode-120000 项目路径、src 树无链接；命令与结果见交付汇报。主 Agent独立复核后才认定完成。
 
 ## 计划源码认领与 pending
 

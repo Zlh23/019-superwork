@@ -2,17 +2,17 @@
 
 ## 简介
 
-DesignReview 保存 Agent 针对当前项目提交的最新一组空间批注。批注只保存语义目标、文案和建议位置，不保存屏幕坐标；刷新页面可恢复，进程结束后清空。
+DesignReview 校验项目源码中声明的批注记录、锚点引用与方案选择语义。批注锚点及完整内容属于源文件并随项目持久保存；Compiler 提供当前快照位置。DesignReview 不维护另一份进程内 AnnotationSet 权威副本。
 
 ## 维护状态
 
-1. 按项目划分的 AnnotationSet 集合，保存在进程内 Map，进程结束后清空。
+1. 当前编译快照中的 SourceAnnotation[] 视图；原始批注由 ProjectDocuments 读取的源文件持久提供。
 
-2. 集合序号与方案选择结果；不保存屏幕位置。
+2. 方案 key/选择是否合法的局部业务规则；选择事实回写源文件，不由本 Domain 持有独立状态。
 
 ## 边界
 
-负责批注集合的服务端事实与参数规范化；不查 DOM、不决定卡片位置、不绘制箭头。
+负责批注记录局部字段/引用规则和方案选择合法性；不读取或写入项目文件、不编译项目、不查 DOM、不决定卡片位置、不绘制箭头。Workspace 将当前编译的 SourceAnnotation model 交入校验；源文件的读取、选择更新和原子提交归 ProjectDocuments/Workspace。
 
 ## 源码归属
 
@@ -24,19 +24,20 @@ DesignReview 保存 Agent 针对当前项目提交的最新一组空间批注。
 
 ### 目标与不变量
 
-- 每个项目至多保留一份当前 AnnotationSet；replace 是原子替换，不与旧轮次混合。
-- AnnotationTarget 至少包含 environment、domain、internalFile、interface、stage、flowElementId 或 stepId 之一。
-- 提交集合前必须用当前 ProjectSnapshot 校验语义身份。不存在的 Environment、Domain、内部文档、Interface、Stage、Control Flow 元素或 Interface 步骤，必须拒绝整组提交并返回包含 annotation id 与失败字段的错误；不得保存成一个永远无法显示的暗标签。
-- 已通过身份校验但当前阅读界面尚未打开的目标属于“当前不可见”，Store 不把这种可导航状态误判为非法。
-- 同一集合内 id 唯一，顺序保持 Agent 提交顺序。
+- 每条源码批注由源文件内的 marker key 关联完整记录；marker key 是文件内容，不等同于任何 CallNode、step、flowElement、DOM 或投影行 ID。
+- 原文旁只放 HTML comment marker，批注正文与候选方案写在同文件下方 `workspace-annotations` YAML block；record 的 anchorText 精确匹配 marker 后原文，Compiler 解析二者关系并返回当前 source range。
+- Human 选择的 solution key 写回同一条源码批注记录；不使用进程内 AnnotationSet 作为权威状态。
+- ProjectSnapshot 中每个 source annotation 必须由唯一 marker key 关联至同文件批注区的一条记录；缺失、重复或孤立引用报错，不创建暗标签。
+- 界面当前未打开目标属于“当前不可见”；不改变源记录和源码身份。
+- 方案选择必须属于该记录当前提供的唯一 solution key；写回前检查源修订版本。
 
-### Interface 落地
+### Interface
 
-公开 Interface 为 `readAnnotations()` 与 `selectAnnotation()`，分别对应 App 读取与方案选择；MCP 写入由 Gateway 的 `serveAnnotations()` 调用内部 store 操作。
+Environment 声明的 `validateSourceAnnotations(records)` 与 `validateAnnotationSelection(records, annotationKey, solutionId)` 是 DesignReview 唯一目标公开规则接口，均返回 `AnnotationRuleResult`。Workspace 传入 ProjectDocuments 从当前源码解析的记录；DesignReview 不访问文件、revision、编译器或 App Bridge。旧 `readAnnotations()`、`selectAnnotation()`、`submitAnnotationSet`、`clearAnnotations` 和进程内 `AnnotationSet` Store 只保留为迁移来源，分别由 Gateway/Workspace 卡迁移；所有旧消费者迁走前不得删除共享 legacy 实现。
 
 ### 重构目标结构与职责
 
-把局部结构校验与依赖 ProjectSnapshot 的目标闭合区分；设计明确的公开读/选/提交/清理能力及调用入口，保证失败不部分替换；不新增持久化承诺。
+把源码 marker/YAML record 的结构规则、编译范围验证和选择更新分层；Agent 普通文件编辑是批注新增/修改/删除入口，UI 选择通过 App Bridge 经 Workspace 写回源文件。不得将 CallNode/step/flow ID 作为批注身份。旧 AnnotationSet 生命周期按独立设计记录迁移与退役；marker key/anchorText/YAML block 格式已由主 Agent与用户确认，具体错误映射和 wire version 仍须在相关卡片派发前闭合。
 
 ### 内部设计归属
 
@@ -44,7 +45,7 @@ DesignReview 保存 Agent 针对当前项目提交的最新一组空间批注。
 
 ### 当前实现与迁移
 
-Backend ENV/src/DesignReview/store.ts、targetValidation.ts、route.ts；目标快照校验目前由 MCP 写路径组合，Store 是进程内 Map。
+Backend ENV/src/DesignReview/store.ts、targetValidation.ts、route.ts；旧 AnnotationSet 目前由进程内 Map 持有，快照目标校验目前由 Gateway MCP 写路径组合。目标迁移后源文件是批注事实；Workspace 编排选择回写，DesignReview 暴露纯规则验证，旧 Store/submit/clear/read-selection 分别按登记卡迁移或退役。
 
 现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
 

@@ -131,9 +131,24 @@ Domain 主文件使用 `## 维护状态` 声明自己拥有的运行期或协作
 
 ### 审查基线与实现差距
 
-内部设计一级标题与逐行伪代码 basename 规则已有实现，但审查没有找到对应直接测试；若干可解析章节是否必须机械拒绝存在契约疑点。Domain 主文件必须具有来源认领且按格式被 ProjectDocuments/FileRules 处理。
+内部设计一级标题、逐行伪代码 basename 认领与同名歧义规则已由 `validateDocumentRules.cjs` 机械检查，并已有对应直接测试（正/负各例，见「机械检查覆盖」）。Domain 主文件必须具有来源认领且按格式被 ProjectDocuments/FileRules 处理。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 机械检查覆盖
+
+区分既有机械检查与仅为书面格式/人工验收：不因语法可解析就臆造必须拒绝规则，也不静默放宽已有检查。以下诊断由 `validateDocumentRules.cjs` 逐项产生，并有可定位的直接测试（合法 fixture 通过 + 单一 mutation 触发对应诊断，基线对每类诊断均为 0）：
+
+- 内部设计缺少一级标题：`内部设计缺少一级标题`。
+- 逐行伪代码引用未认领文件名：`第 N 行引用未认领文件「…」`。
+- 逐行伪代码行尾缺 basename：`第 N 行缺少实现文件名`。
+- 同一 owner 认领两个同 basename 文件导致逐行映射歧义：`文件名「…」不唯一，逐行伪代码无法消歧`。
+
+Environment 简介三段结构、禁自指措辞、禁 `## 简要描述` 标题、分布阅读界面与维护状态等属于书面格式/人工验收，机械检查不因其可解析而拒绝，也不降级为机械拒绝规则。
+
+### 新设计入口与归属落点
+
+新建 Annotations、ProjectInspector 设计的文档按本统一格式书写，进入各自 Environment 的入口索引与 source ownership。其源码归属落在对应内部设计（Annotations 归 annotation-workflow.md，ProjectInspector 归 inspection-surface.md），当前为计划认领、磁盘文件尚未创建，与 validator 报告的 14 个 pending-source 缺文件诊断一致；Layout/Gateway 的接入说明仍归其各自内部设计，不由本卡接管。
 
 ### 依赖与责任
 
@@ -178,3 +193,9 @@ Domain 主文件使用 `## 维护状态` 声明自己拥有的运行期或协作
 `status` 为 pending、in-progress、completed、blocked 或 cancelled。动作表示要做什么，状态表示做到哪一步，文件是否存在与测试是否通过分别保存。pending 不等于正在运行；标记 delete/move 也不等于磁盘文件已经删除/移动。执行后的差异、验证和结论回写该条目，不删除记录冒充一直无问题。
 
 2026-10-14 紧急实现：ProjectDocuments 已解析 source-changes；FileRules 已检查字段、路径归属、移动目标和完成状态；UI 已展示动作与状态。解析和展示不会执行文件操作，实际执行及结果回写由后续任务负责。
+
+### 交付记录（2026-10-14）
+
+Cursor case `d87f4192-09cd-4297-9881-6fd520ad53c4` 完成并经主 Agent独立接受。新增四类直接 validator 场景：内部设计缺少一级标题、逐行引用未认领 basename、逐行缺少 basename、同一 owner 的重复 basename 歧义；重复名用两个真实临时源码文件触发。文档明确区分已机械检查与书面/人工验收格式，并标注 Annotations/ProjectInspector 设计入口及计划源码归属。未改生产源码或其他 Domain。
+
+验证（均退出码 0）：`npm --prefix "Backend ENV" test`（200/200）、Backend typecheck、`git diff --check`。实时文档校验：`ok=false`，14 条预期 pending-source 缺文件错误、0 条其他错误、7 条 warning；不是 Validate 成功。

@@ -66,7 +66,7 @@ serveAnnotations()
 
 ### 目标契约
 
-把工具作为薄 MCP adapter：参数规范化→Workspace snapshot→DesignReview target validation→原子 replace→MCP 回执；明确 error 包装、默认字段及失败不部分写入。测试工具入口而非只测下游 Store，并覆盖错误映射/完整成功链。
+把工具作为薄 MCP adapter：参数规范化→Workspace `submitAnnotations()`→DesignReview `submitAnnotationSet()`→MCP 回执；Workspace 持有项目读取/编译和跨 Domain 顺序，DesignReview 持有目标闭合、规范化与原子替换。明确 error 包装、默认字段及失败不部分写入。测试工具入口而非只测下游 Store，并覆盖错误映射/完整成功链。
 
 ### 审查基线与实现差距
 

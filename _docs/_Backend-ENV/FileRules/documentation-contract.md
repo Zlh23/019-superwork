@@ -55,17 +55,19 @@ validateStageInterfaceCoverage() → {{FileRuleWarnings}}
 
 ### 目标契约
 
-以主 Agent核实后的当前工作区作为迁移输入，完成且仅完成此设计认领的契约：FileRules 消费 Workspace 提供的文档事实、不调用 ProjectDocuments 私有解析器；合法输入的既有规则诊断保持；缺失模型事实属于模型不变量错误还是普通诊断必须按 主 Agent 的 Domain 设计 决议明确。准确同步此设计自己的文件范围/错误语义；将 Architecture、Refactoring 状态记录等外域改动列为主 Agent 集成项。
+以主 Agent核实后的当前工作区作为迁移输入，完成且仅完成此设计认领的契约：FileRules 消费 Workspace 提供的文档事实、不调用 ProjectDocuments 私有解析器；合法输入的既有规则诊断保持。主 Agent 的 Domain 设计 决议已明确：结构上缺失或格式非法的必需 `documentFacts`（缺数组、缺某 Environment 声明记录、记录格式非法、缺已认领内部设计的 `designPseudoInterfaces` 记录、`designPseudoInterfaces` 记录格式非法）属于 FileRules 输入模型不变量失败，必须抛出可定位的不变量 Error，而不是普通 `FileRuleReport.errors` 项；对结构合法输入的规则违规仍走既有 `{ok, errors, warnings}` 报告。此决议与当前 fail-closed 实现/测试一致，不是公开协议改动。准确同步此设计自己的文件范围/错误语义；将 Architecture、Refactoring 状态记录等外域改动列为主 Agent 集成项。
 
 ### 审查基线与实现差距
 
-HEAD 的 `validateDocumentRules.cjs` 导入 ProjectDocuments 私有解析器；当前工作区的三处预存改动已转为 Workspace 传入 `documentFacts`，删去私有 import，并对缺失/非法 facts fail-closed 抛错。当前工作区新增断言存在于 `validateWorkspaceDocs.test.mjs`；`_docs/__Architecture.md` 仍按 HEAD 写旧依赖方向，重构路线对 BND 状态与工作区差异的归属也未闭合。
+旧审查基线（2026-10-14 本轮正式文档更新前）：`validateDocumentRules.cjs` 导入 ProjectDocuments 私有解析器，三处预存工作区改动尚未提交，`_docs/__Architecture.md` 按当时 HEAD 写旧依赖方向。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+当前 HEAD（`fc61cb9`）：`validateDocumentRules.cjs` 已提交为基于 facts 的实现，不再导入 ProjectDocuments 私有解析器；Workspace 通过 FileRules 公开 facade 传入已装载的 `ProjectDocumentModel` 与请求内 `SourceOwnershipContext`，FileRules 不回叫 ProjectDocuments、不重装配 source、不把 `documentFacts` 暴露到 UI/wire 模型。缺失/非法必需 facts 按上文决议 fail-closed 抛不变量 Error，合法输入的既有规则诊断保持。`validateStageInterfaceCoverage` 单独消费已准备的 workspace facts 加 Compiler 投影的 plain `blocks`，自身不编译。`validateWorkspaceDocs.test.mjs` 的不变量断言（`assert.throws`）与 facts 消费/原始声明 vs 合并投影区分断言均已存在。
+
+上述旧基线措辞已在本轮按当前 HEAD 修正；本轮仅同步本设计文档与其认领范围，未改共享 Architecture 或执行台账。这些静态证据不代表相关场景已通过执行验证；不得把文档更新视为实现完成。
 
 ### 依赖与责任
 
-三处已有改动必须保留；派发前核实其内容及来源，不以提交作为派发条件；不覆盖、不重置、不把未提交内容描述为 HEAD 已有。不得由本卡修改共享 Architecture 或替用户选择异常/诊断语义。
+三处已有改动必须保留；派发前核实其内容及来源，不以提交作为派发条件；不覆盖、不重置。不得由本卡修改共享 Architecture 或替用户选择异常/诊断语义。
 
 主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
@@ -80,3 +82,22 @@ diff 对比 HEAD 与工作区逐项可解释；测试分别验证合法规则输
 “实现文件不存在”诊断可以由合法的 pending 认领产生。现阶段 FileRuleReport.errors 与 ok 仍如实反映检查器结果；不删除诊断、不把 ok=false 改写为通过。主 Agent可在明确记录该 pending 路径、目标 owner、当前缺口及后续实施任务后继续文档设计。
 
 这不豁免其他错误，也不意味着当前 Build 已满足全部门禁。规划可继续、具体内部设计可进入受控实施、完整验证通过与最终交付是不同结论；只有该文件及相关契约完成并验证后才解除相应缺口。未来由 Agent 的执行流程正式表达这种阶段状态。
+
+## 交付记录（F-02，本 case 实际执行）
+
+本轮只交付本内部设计，未触碰 F-01/F-03 机制、共享 Architecture、执行台账或公开协议。改动路径：
+
+- `_docs/_Backend-ENV/FileRules/documentation-contract.md`：将目标契约的未决异常/诊断措辞改为已确认决议（结构缺失/非法必需 `documentFacts` 属输入模型不变量失败并抛可定位 Error，合法输入规则违规仍走 `{ok, errors, warnings}`）；审查基线区分旧基线与当前 HEAD（`fc61cb9` 已提交 facts 实现、经公开 facade 传入模型/上下文、不导入私有解析器、Stage 覆盖消费 plain `blocks` 不自行编译）；依赖与责任删除「不把未提交内容描述为 HEAD 已有」（当前 HEAD 已含该实现）。
+- `Backend ENV/src/FileRules/validateDocumentRules.cjs`：本设计唯一源码 owner，本轮无源码改动（HEAD 已实现 facts 消费与不变量抛错）。
+- `Backend ENV/test/lib/_docs/validateWorkspaceDocs.test.mjs`：F-02 不变量/facts 消费断言已在 HEAD 存在，本轮未新增或修改测试；保留全部 B-02/F-04/F-03/F-01 覆盖。
+- `_docs/_Backend-ENV/types.md`：`FileRuleReport`、`DocumentFacts`、`ProjectDocumentModel` 已与确认契约一致，本轮无需改动。
+
+实际命令与结果：
+
+- `node --test "Backend ENV/test/lib/_docs/validateWorkspaceDocs.test.mjs"`：51/51 通过（含 F-02 不变量 `assert.throws` 与 facts 消费/原始声明 vs 合并投影断言）。
+- `node "Backend ENV/test/run-tests.mjs"`：209/209 通过。
+- `npm --prefix "Backend ENV" run typecheck`：通过（无输出）。
+- `git diff --check`：干净。
+- 工作区文档基线：`_docs` 校验保持 14 条 pending-source errors / 7 warnings，`ok=false`（诚实失败，非通过）。
+
+未改 execution register 完成状态；主 Agent独立验收。

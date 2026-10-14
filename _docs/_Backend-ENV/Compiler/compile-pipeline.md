@@ -2,7 +2,13 @@
 
 实现 Interface：`compileFlow() → {{CompiledFlow}}`
 
-实现文件：`Backend ENV/src/Compiler/compileFlow.cjs`、`Backend ENV/src/Compiler/flow/parse.ts`、`Backend ENV/src/Compiler/flow/types.ts`
+实现文件：`Backend ENV/src/Compiler/flow/parse.ts`
+
+当前编译 facade `Backend ENV/src/Compiler/compileFlow.cjs` 由 `semantic-validation.md` / C-05 唯一认领其诊断输出边界；共享 Flow 类型 `Backend ENV/src/Compiler/flow/types.ts` 由 `flow-projection.md` / C-04 唯一认领 StageMap 与投影模型类型。本设计记录这些入口/类型的管线关系，但不认领或修改其源码文件。若本设计实现确需改动，须先由主 Agent协调并记录 owner 转移。
+
+### CJS 生产门面与 TypeScript L2 adapter（主 Agent 定界）
+
+Workspace 当前生产路径调用 `compileFlow.cjs`，接收 `{ ir, errors, warnings }`；`flow/parse.ts` 是独立的 TypeScript 服务端 L2 adapter，返回完整 `FlowIR`（含 StageMap topology），不承担严格语义校验或诊断 envelope，也不替换 Workspace 的生产门面。C-02 不转移 C-05 的 facade owner、不重写 C-06 Parser 或 C-04 类型；验证 `parse.ts` adapter 与生产 facade 的 `ir` 保持一致。若当前实现已满足，无需改动 parse.ts 运行时代码；其余兼容 API 关系留给 C-03。
 
 Compiler 接收 Workspace 提供的受控流程源，负责 FlowIR 解析、名称解析、严格检测及逻辑投影。项目路径、源装配、完整文档校验和 ProjectSnapshot 由 Workspace 协调；`/api/project` 是 Gateway 的 HTTP 适配面。
 
@@ -100,3 +106,11 @@ Workspace.validateProject 统一装配 source/ir/workspace，组合 FileRules.va
 文档伪代码每一步映射到生产模块；不同入口差异显式且无矛盾；失败/重复告警用已有或新增测试保护。运行 Compiler pipeline/parse/Workspace tests 与 Backend typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+### C-02 交付记录（2026-10-14）
+
+- 真实入口边界核对：Workspace 生产路径调用 `Backend ENV/src/Compiler/compileFlow.cjs`，返回 `{ ir, errors, warnings }` 诊断 envelope；`Backend ENV/src/Compiler/flow/parse.ts` 是独立 TypeScript L2 adapter，经 `flow.cjs`（UMD 包装 `flow/internal/index.cjs`）调用 `parseFlow` 后追加 `buildStageTopologyPages(ir)`，返回完整 `FlowIR`，不承担严格校验或诊断 envelope。审查确认二者调用链与主 Agent 定界一致，未发现失配。
+- 实现：`parse.ts` 运行时代码无改动（对照测试证明已符合上述边界）；未改 `compileFlow.cjs`、`flow/types.ts`、`flow/internal/parse.cjs`、`flow.cjs`、`flow/index.ts` 与既有共享 `parse.test.mjs`。
+- 新增直接测试：`Backend ENV/test/lib/flow/compilePipeline.test.mjs` 用同一有效 fixture 直接比较 adapter 返回的 FlowIR 与 `compileFlow.cjs` 的 `.ir`（含 C-04 `inputKinds` 拓扑字段与干净 fixture 下的解析警告形状）；测试内经 `tsx/esm/api` `register()` 加载 `parse.ts`，在纯 `node --test` 与 `run-tests.mjs` 下均可运行，未改 `run-tests.mjs`。
+- Cursor 实际运行命令：无（未运行测试、typecheck、全量套件或自检）。
+- 主 Agent独立验证：`node --test "Backend ENV/test/lib/flow/compilePipeline.test.mjs"` 3/3、Backend typecheck、`git diff --check` 均退出码 0。Backend 全量测试 277 项，262 pass、15 fail；15 个失败测试名称与 C-04 前两次结果相同，新增 3 项均通过，未引入新失败；全量仍不标通过。

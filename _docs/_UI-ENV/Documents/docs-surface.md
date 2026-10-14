@@ -136,6 +136,29 @@ Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理�
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 
+## 检查面源码移交
+
+`ProjectOverviewCard.tsx` 与 `TestsTree.tsx` 当前由本设计唯一认领，分别被旧 Review 检查面使用。它们迁入 ProjectInspector 后，本设计撤销这两个源码 owner；正文阅读和测试正文/导航契约仍由 Documents 保留，检查汇总与类型/测试状态展示归 ProjectInspector。
+
+```source-changes
+- id: inspector-overview-move
+  action: move
+  status: pending
+  path: UI ENV/src/Documents/components/ProjectOverviewCard.tsx
+  target: UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx
+  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
+  reason: 项目概览属于项目检查面；迁移后由 ProjectInspector 唯一认领
+  verification: [App Bridge DTO 类型来源, 文件引用, 唯一源码 owner]
+- id: inspector-tests-move
+  action: move
+  status: pending
+  path: UI ENV/src/Documents/components/TestsTree.tsx
+  target: UI ENV/src/ProjectInspector/components/TestsTree.tsx
+  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
+  reason: 测试状态汇总属于项目检查面；迁移后由 ProjectInspector 唯一认领
+  verification: [测试树输入输出, Context 导航, 唯一源码 owner]
+```
+
 ## 计划认领的阅读状态
 
 内部设计已经声明实现文件但尚未创建时，文档仍可阅读/导航；源码区和进度条显示 pending 与虚线待实现段，缺文件诊断保持可见。文件不存在不意味着文档不存在，也不意味着未声明 owner。展示实现由设计分布/源码树分别承担，不在宿主重复定义状态。

@@ -47,7 +47,7 @@ Diagram 负责把已编译的流程模型呈现为 StageMap 与 Control Flow，�
 
 ### Interface 落地
 
-`acceptFlowProjection()` 接收 `App.In.FlowProjection`，只验证并返回服务端 FlowViewModel，缺少模型或 executionTree 时明确报错；不能调用浏览器编译器补齐。
+`acceptFlowProjection()` 接收 `App.In.FlowProjection`，只验证并返回服务端 FlowViewModel，缺少模型或 executionTree 时明确报错；不能调用浏览器编译器补齐。目标重构将 `routeOverlayCurvePlan(from, to, obstacles, options)` 收敛为 Diagram 向 Documents/Annotations 提供的公开通用曲线路由能力；调用方提供终点和最终布局障碍，Diagram 返回路径计划，不接管调用方的目标解析或批注语义。目标接口在其实现设计验收前不提前启用。
 
 ### 内部功能单位
 
@@ -60,7 +60,7 @@ Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；�
 
 ### 重构目标结构与职责
 
-逻辑语义来自 Backend，明确 StageMap 模型/布局、Control scene、routing、绘制/交互、动画所有权；view.md 仅导航，不认领实现。
+逻辑语义来自 Backend，明确 StageMap 模型/布局、Control scene、routing、绘制/交互、动画所有权；Documents 与 Annotations 只消费声明的 overlay 路由能力，不深导入私有实现；view.md 仅导航，不认领实现。
 
 ### 内部设计归属
 

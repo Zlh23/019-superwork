@@ -20,6 +20,18 @@
 | projectDoc | ProjectDocView \| null | 项目文档模型 |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
+## ProjectDocumentDTO
+
+字段依据：`_docs/bridge/app-bridge.openapi.yaml` 的 `ProjectDocument`。这是 App Bridge 的 UI 消费 DTO，由 `UI ENV/src/shared/bridge/appBridge.ts` 持有；不得从 Documents 组件导入 `ProjectDocView` 作为 wire 类型。字段、required/nullability 与 OpenAPI 一致。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| path | string | Project 文档路径 |
+| testPath | string | 对应测试文档路径 |
+| markdown | string | Project 文档正文 |
+| headText | string | 文档简介投影 |
+| phases | PhaseTests[] | Stage/Phase 摘要投影 |
+
 ## WorkspaceViewState
 
 字段依据：`UI ENV/src/Context/model.ts`。
@@ -139,13 +151,16 @@ App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新
 
 ## AnnotationView
 
-依据 DesignReview/annotationRoute.ts 的实际响应。
+目标 ProjectSnapshot 批注投影，内容来自项目源码并由 Backend 编译。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| set | AnnotationSet \| null | 当前集合；没有集合时为 null |
+| sourceRevision | string | 对全部受编译项目源文件的路径与原始字节计算的非空指纹；无批注时也存在，选择方案写回据此拒绝过期请求 |
+| annotations | SourceAnnotation[] | 源码 marker/批注区生成的有序记录；无批注时为空数组 |
 
 ## AnnotationTarget
+
+旧批注集合协议 target，保留为迁移历史；目标 AnnotationView 改为 SourceAnnotation，不能以该类型或其 stepId/flowElementId 作为批注权威身份。
 
 字段依据：`Backend ENV/src/DesignReview/store.ts`。
 
@@ -158,6 +173,32 @@ App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新
 | stage? | string | 所属 Stage |
 | flowElementId? | string | Control Flow 元素身份 |
 | stepId? | string | 内部步骤身份 |
+
+## SourceAnnotation
+
+由项目源码 marker/批注区产生的 UI 只读数据；选择更新通过 AnnotationChoiceRequest 写回源文件。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| annotationKey | string | 源 marker 与下方记录配对键；不是编译/DOM ID |
+| sourceFile | string | marker 所在的项目文档路径 |
+| sourceMarker | SourceMarkerRef | 当前快照中 marker 的导航/展示定位 |
+| anchorText | string | 与 marker 后紧邻原文匹配的源码摘录 |
+| title | string | 批注标题 |
+| message | string | 批注正文 |
+| kind | AnnotationKind | 批注种类 |
+| severity | AnnotationSeverity | 语义等级 |
+| placement | AnnotationPlacement | Overlay 摆放偏好 |
+| solutions | AnnotationSolution[] | 候选方案 |
+| selectedSolutionId | string \| null | 源文件中持久保存的 Human 选择 |
+
+## SourceMarkerRef
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| sourceFile | string | 源码文件路径 |
+| annotationKey | string | 源码 marker 与专用批注区记录的配对键 |
+| viewTargets | Array<{kind: "document" \| "flow"; elementRef: string}> | 当前快照的临时 UI/流程引用；重新编译可变化，不是批注身份 |
 
 
 ## FlowProjectionRequest
@@ -268,16 +309,16 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 
 ## AnnotationChoiceRequest
 
-App Bridge `POST /api/annotations` 的请求体；同一方案重复提交表示取消。
+App Bridge `POST /api/annotations` 的目标请求体；请求更新源码批注记录。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | project | string | 项目目录名 |
-| setId | string | 当前批注集合身份 |
-| annotationId | string | 批注身份 |
-| solutionId | string | 候选方案身份 |
+| sourceRevision | string | 读取批注时的源修订；过期时刷新后重试 |
+| annotationKey | string | 与源 marker/批注记录对应的源码身份 |
+| solutionId | string \| null | 要持久写回的方案键；null 表示清除选择 |
 
-## AnnotationSet
+## Legacy AnnotationSet (retired target)
 
 字段依据：`Backend ENV/src/DesignReview/store.ts`。
 
@@ -290,7 +331,7 @@ App Bridge `POST /api/annotations` 的请求体；同一方案重复提交表示
 | annotations | AgentAnnotation[] | 有序批注集合 |
 | selections | Record<string, string> | 批注身份到所选方案身份 |
 
-## AgentAnnotation
+## Legacy AgentAnnotation (retired target)
 
 字段依据：`Backend ENV/src/DesignReview/store.ts`。
 

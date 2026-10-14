@@ -2,23 +2,29 @@
 
 ## 简介
 
-批注读取、工具条、目标揭示、空间卡片/连线与方案选择。
+源码批注读取、工具条、目标揭示、空间卡片/连线与 Human 方案选择写回。
 
 ## 维护状态
 
-1. 当前批注视图只读缓存、请求代次与集合范围内的候选路由。
+1. 当前批注视图按 ProjectSnapshot 的 sourceRevision 缓存；候选路由仅是修订范围内的瞬时视图状态。
 
-2. 本地选中、卡片偏移及观察器/帧资源；服务端集合与选择事实由 DesignReview 提供，Focus 属于 Context。
+2. 本地选中 annotationKey、揭示代次、卡片偏移及观察器/帧资源（`AnnotationWorkspaceState`）；批注正文与 Human 选择事实来自项目源码，Focus 属于 Context。
 
 ## 边界
 
-消费 Gateway AnnotationView/selection、Context reveal 与 Diagram 公共 anchor/routing；不拥有批注服务端事实或项目检查面。
+消费 Gateway App Bridge `GET /api/annotations` 的 AnnotationView 与 `POST /api/annotations` 方案选择写回、Context `revealAnnotation(target)` 与 Diagram `routeOverlayCurvePlan()`；自行解析当前视口中的语义目标并负责批注卡片/观察资源，不拥有源文件事实、通用图形路由算法或项目检查面。
 
 ## 实现契约
+
+目标公开 Interface：`renderAnnotations(input: AnnotationWorkspaceInput) → React.ReactElement`。输入类型见 [Annotations Types](types.md)；Layout 是其唯一组合方，导航调用 Context，几何调用 Diagram。该 Interface 仅在 `annotation-workflow` 迁移验收后加入 UI ENV 声明。
 
 ### 目标结构与职责
 
 建立 Annotations.md 与公共接口/类型；定义瞬时 UI 状态、Backend 事实和 Context Focus 边界；源码迁入 src/Annotations 并由 [annotation-workflow](annotation-workflow.md) 唯一认领。
+
+### 组合输入
+
+由 Layout 提供当前 `projectName`、ProjectSnapshot、Workbench 根元素引用及 Context `revealAnnotation(target)` 回调；Domain 经 Gateway App Bridge 读取源批注视图，点击方案时更新源记录。Domain 自己维护被揭示批注、项目/修订请求代次、观察器和路由瞬态；`manualOffsets` 按项目保存于浏览器。它不直接修改 Context Focus，也不私自深导入 Diagram 路由器；跨域路径使用已声明的 Context/Diagram 能力。
 
 ### 内部设计归属
 

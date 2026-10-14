@@ -8,6 +8,8 @@ Workspace calls this public FileRules operation after ProjectDocuments has produ
 
 The context is owned by FileRules. Workspace must pass it through without inspecting it; raw source indexes, canonical path maps, claim records and filesystem traversal stay private. This interface does not expose `sourceOwnership.cjs` or grant callers the ability to author ownership records.
 
+真实调用链是 public.cjs facade → validateDocumentRules.cjs 的 prepareSourceOwnership() 包装 → sourceOwnership.cjs 的 buildSourceOwnershipIndex()。facade 解构 projectDir/environments/options 后调用包装，包装直接委托索引构建器；validateDocumentRules.cjs 由 documentation-contract.md 认领，故本设计的机械认领行只列 facade 与 index，包装层在此文字映射中说明。
+
 `projectDir` is the real project root. `environments` is the current `ProjectDocumentModel.environments` array. `options.enforceDomainLayout` controls whether declared Domain directory membership is checked; Workspace's production workflow sets it to `true`. The returned object is request-local and must not be persisted.
 
 ## 伪代码
@@ -64,3 +66,20 @@ create pending 的目标可以尚未存在；delete pending 的源可以仍存�
 已实现 pending 源码认领与动态文件计划的读取/校验/呈现，不执行项目整体重构，也不实际移动/删除已登记脚本。sourceClaims 保留 path、existing/pending、file/pattern 和真实行数或 null；sourceChanges 保留动作、执行状态、源/目标与原因，解析错误仍可读。界面按 pending 使用虚线，动作与状态分别展示。
 
 缺文件诊断仍在 errors，Validate 仍如实失败；只有后端按已登记 pending 认领精确匹配的 pendingSourceErrors 不阻断文档规划期间的 Control Flow/StageMap 查看，其余错误继续阻断。实际文件/归属冲突仍是错误；没有创建占位文件来消除诊断。
+
+## 交付记录（F-01，本 case 实际执行）
+
+本轮只交付本内部设计，未触碰 F-02/F-03 机制、公开协议或其他设计。改动路径：
+
+- `_docs/_Backend-ENV/FileRules/source-ownership.md`：补齐 facade→wrapper→index 的真实调用链文字映射（机械认领行仍只列 facade 与 index，wrapper 由 `documentation-contract.md` 认领，故用文字说明）；区分历史审查基线与现状。
+- `Backend ENV/test/lib/_docs/validateWorkspaceDocs.test.mjs`：保留全部 B-02/F-04/F-03 覆盖，新增三个 F-01 直接负例（非法实现路径、缺失精确认领文件并断言 pending/null 行数、src 下测试文件），每个单独触发相应规则。
+- `_docs/_Backend-ENV/types.md`：`SourceOwnershipInput`/`SourceOwnershipContext` 已与确认契约一致，本轮无需改动。
+
+实际命令与结果：
+
+- `node --test "Backend ENV/test/lib/_docs/validateWorkspaceDocs.test.mjs"`：51/51 通过（48 基线 + 3 新增）。
+- `npm --prefix "Backend ENV" test`：209/209 通过（F-03 后基线 206 + 3 新增）。
+- `npm --prefix "Backend ENV" run typecheck`：通过。
+- `git diff --check`：干净。
+
+未改 execution register 完成状态；主 Agent独立验收。

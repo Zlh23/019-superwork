@@ -2,13 +2,13 @@
 
 ## 简介
 
-Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥有本机 JSON-RPC 入口、工具清单与分发规矩；项目用例委托 Workspace，批注事实归 DesignReview。
+Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥有本机 JSON-RPC 入口、工具清单与分发规矩；项目及 UI 批注选择用例委托 Workspace，批注事实来自项目源码并由 Compiler 编译。
 
 ## 维护状态
 
 1. 协议请求的执行上下文，不维护跨请求业务状态。
 
-2. 批注状态由 DesignReview 维护。
+2. 批注源数据属于项目文件；UI 选择写回用例由 Workspace 编排。
 
 ## 边界
 
@@ -24,11 +24,11 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 ### 目标与不变量
 
 - 本项目 MCP 的唯一 HTTP 入口是 `POST /api/mcp`；`GET /api/mcp` 只返回健康与工具名摘要。
-- 工具清单是产品契约：当前为 `validate_project`、`annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections`；未知工具必须 JSON-RPC 错误返回。
+- 工具清单是产品契约。当前线上清单仍含旧 annotation 工具；目标清单退役 `annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections`，由相应内部设计逐项更新注册表和协议测试。未知工具必须 JSON-RPC 错误返回。
 - Bridge 只声明跨 Environment 的 Type；本 Domain 规定本项目如何实现与暴露这些能力。
-- 项目读取、校验与流程投影必须委托 Workspace；`serveAnnotations()` 把已校验的 AnnotationSetRequest 交给 DesignReview 生成并原子替换 AnnotationSet；`serveClearAnnotations()` 只清除指定项目当前集合。
+- 项目读取、校验、流程投影和 App Bridge 方案选择写回必须委托 Workspace。Agent 新增/修改/删除批注使用普通源码编辑，不经 MCP AnnotationSet 提交；Gateway 不导入 Workspace/DesignReview 私有实现。
 - Backend 内只有本 Domain 对 MCP Bridge 做 `in`/`out`。
-- `server.ts` 注册 DesignReview 提供的批注 HTTP handlers；项目 HTTP handler 和 JSON-RPC 工具适配由 Gateway 自己负责。
+- `server.ts` 注册 Gateway 提供的项目/批注 HTTP handlers；App Bridge 只读取编译批注视图并将 Human 方案选择映射到 Workspace 源码写回用例。
 - App 路由与载荷导航见 [App Bridge 路由适配](./app-bridge.md)，SSE 项目通知载荷为 `{{ProjectUpdate}}`。
 
 ### 内部模型
@@ -43,16 +43,14 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 
 - 服务名固定为 `my-ai-workspace`；协议版本 `2024-11-05`。
 - `validate_project` 要求非空 `project` 与 `iterationId`；通过后才发布 UI 刷新。
-- `annotate_workspace` 只接收语义身份，不接收屏幕坐标；同一次调用完整替换该项目上一组批注。
-- `clear_workspace_annotations` 只接收 project，幂等删除当前集合；不得要求 Agent 用空 annotations 绕过非空集合契约。
+- Agent 批注语法存在项目源码中：原文旁有轻量 marker，完整批注正文/方案位于同文件下方专用区；Compiler 负责校验映射。
+- UI 选择更新写回专用批注记录，不修改 marker 之外的原文；写入冲突必须返回错误，不得覆盖并发源码编辑。
 - 浏览器继续走 App Bridge 的 `/api/project` 与 `/api/annotations`，不经本 Domain。
 
 ### Interface 落地
 
-- `serveAnnotations()`：见 [[annotation-tool.md]]。
-- `serveClearAnnotations()`：见 [[clear-annotation-tool.md]]。
-- `serveAnnotationSelections()`：见 [[read-annotation-selections.md]]。
-- `annotate_workspace` 在替换集合前编译项目目标目录；任一 AnnotationTarget 无法在 ProjectSnapshot 中闭合时，整组调用返回错误且旧集合保持不变。
+- [[annotation-tool.md]]、[[clear-annotation-tool.md]]、[[read-annotation-selections.md]] 分别记录旧 MCP 批注工具退役、行为迁移和注册表清理，不继续实现 AnnotationSet 提交/清空/查询副本。
+- App Bridge 批注读取/选择写回的请求校验、项目读取、候选编译与原子文件提交顺序由 Workspace 拥有。
 
 ### 重构目标结构与职责
 
@@ -64,7 +62,7 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 
 ### 当前实现与迁移
 
-Backend ENV/src/Gateway/server.ts、projectRoute.ts、projectUpdates*.ts、mcpRoute.ts、mcp*Tool.ts；部分批注 HTTP handler 当前在 DesignReview/route.ts。
+Backend ENV/src/Gateway/server.ts、projectRoute.ts、projectUpdates*.ts、mcpRoute.ts、mcp*Tool.ts；当前 `mcpAnnotationTool.ts` 直接读取 Workspace 与 DesignReview 私有实现，是待由 `project-workflows` 与 `annotation-tool` 设计单元修复的边界差异。部分批注 HTTP handler 当前在 DesignReview/route.ts。
 
 现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
 

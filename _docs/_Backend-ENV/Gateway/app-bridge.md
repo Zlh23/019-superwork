@@ -21,6 +21,14 @@ Gateway 是 Backend 的 HTTP 入口和路由注册边界。项目路由在 Gatew
 
 Gateway `server.ts` 注册所有路由；批注读取与方案选择由 DesignReview 提供。清空批注使用 MCP 的 `clear_workspace_annotations`，HTTP App Bridge 不暴露无调用方的删除路由。MCP 属于 Agent ↔ Backend 协议，不属于 OpenAPI 中的 UI ↔ Backend App Bridge。
 
+## 源码批注目标契约
+
+上表准确记录当前路由 owner 与当前实现；目标路由由 Gateway 适配并委托 Workspace。`GET /api/annotations` 返回源文件生成的 `AnnotationView`（非空 sourceRevision 与有序 SourceAnnotation 列表）；`POST /api/annotations` 接受 project、sourceRevision、annotationKey 与 solutionId（null 清除 Human 选择），由 Workspace 校验并原子写回 YAML record。MCP submit/clear/read-selection 不再用于批注事实。旧实现的 AnnotationSet 读写语义不能被保留为目标。
+
+以上字段与状态映射纳入唯一 OpenAPI 规范。用户已授权主 Agent 将 breaking source-annotation wire 契约升级为 `Alpha 1.0.002`；G-02 必须同步更新 OpenAPI、Backend route、UI DTO 与 contract tests。主 Agent另决定把 C-04 的 StageMap `inputKinds` 字段纳入同一版本。其他 App Bridge 路由和事件行为继续冻结，已发布的 `Alpha 1.0.001` 语义不被静默重解释。
+
+主 Agent已确认批注方案选择写回的错误映射：请求格式错误 400、项目不存在 404、`sourceRevision` 过期 409、批注/方案规则无效 422、文件写入失败 500。沿用现有 Error envelope；UI 收到 409 刷新当前批注视图，收到 422 展示后端诊断。G-02 将此映射落实到 OpenAPI、Backend route、UI DTO 和 contract tests；Workspace 仍返回领域结果，不负责 HTTP 状态码。
+
 ## 伪代码
 
 ```pseudo

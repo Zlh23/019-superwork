@@ -12,13 +12,13 @@
 
 `updateWorkspace()` 是运行期工作台的私有阶段行为，由 Stage scope 引用，不是公开 Interface。项目选择、重载和 ProjectSnapshot 回程是该契约内的事件与异步续体；请求和接纳只服务本 Domain，不声明 `loadProject()` / `acceptProject()` 公开 Interface，也不绘制同 Domain 接口调用。项目选择和重载各自发送 ProjectRequest 并等待 ProjectSnapshot；它们是独立事件，不用一个线性的 I/O 列表伪装成顺序执行。`useContextController` 内的 `requestProjectSnapshot` 是复用的私有实现函数，组件回调不构成 Domain 公开边界。
 
-App Bridge 通过 HTTP/JSON/SSE 连接两个独立进程。Alpha 1.0.001 的唯一线格式规范是 [`_docs/bridge/app-bridge.openapi.yaml`](../../bridge/app-bridge.openapi.yaml)：项目读取、两种流程投影、批注请求、错误状态与 SSE 事件均以该文件为准。UI 侧 wire DTO 与纯展示解析副本由 `src/shared/bridge/**` 认领；这些副本不能导入 Backend 文件，也不能含有服务端编译实现。Next API Route 仅调用 `proxyBackendRequest`，不 re-export Backend 处理器。`project-update` 只携带变更项目名，Context 随后重新请求完整快照；它不携带快照，也没有重放保证。
+App Bridge 通过 HTTP/JSON/SSE 连接两个独立进程。Alpha 1.0.001 的唯一线格式规范是 [`_docs/bridge/app-bridge.openapi.yaml`](../../bridge/app-bridge.openapi.yaml)：项目读取、两种流程投影、批注请求、错误状态与 SSE 事件均以该文件为准。UI 侧 wire DTO 与纯展示解析副本由 `src/shared/bridge/**` 认领；这些副本不能导入 Backend 文件，也不能含有服务端编译实现。`appBridge.ts` 及其 DTO 是该目录中的依赖叶子，不能导入 Context 或 Documents 组件类型；Context 的本地快照模型从该 DTO 映射并扩展加载态。Next API Route 仅调用 `proxyBackendRequest`，不 re-export Backend 处理器。`project-update` 只携带变更项目名，Context 随后重新请求完整快照；它不携带快照，也没有重放保证。
 
 ## 进入与完成条件
 
-- Start 由工作台挂载触发。首屏项目目录来自服务端 props；此时可以没有选中的项目，也可以尚未取得 ProjectSnapshot。建立 Context 与 Review 批注观察器后进入 Update，不等待首次网络请求、问题回答或批注集合。
+- Start 由工作台挂载触发。首屏项目目录来自服务端 props；此时可以没有选中的项目，也可以尚未取得 ProjectSnapshot。建立 Context 与 Annotations 观察器后进入 Update，不等待首次网络请求或 ProjectSnapshot。
 - Update 由 Start 成功进入，在整个实例运行期间保持有效。下面的 `handle` 是彼此独立的真实事件入口；书写顺序不表示它们依次发生，不表示等待全部事件完成。每次事件只处理自己的数据，完成后仍在 Update。
-- 项目选择（包括 URL 首次选择）、SSE 通知重载触发项目请求；快照接纳完成后才有文档和图面投影。AnnotationView 只更新批注，不重新编译项目或重画全部流程。
+- 项目选择（包括 URL 首次选择）与 SSE 通知触发 ProjectSnapshot 刷新，并通知 Annotations 重新请求源码 AnnotationView；Human 方案写回由 App Bridge 返回更新后的 AnnotationView。UI 不轮询 AnnotationSet，也不启动定时批注轮询。
 - WorkspaceClosing 表示 React 子树卸载，不是请求的返回结果。它触发唯一的 End 出口；初始化异常直接抛出，不构造成功出口。
 - End 清理浏览器订阅、timer、observer、animation frame 和迟到响应的提交权。它不删除服务端会话、磁盘批注或浏览器已保存的阅读位置与偏移；工作台已经卸载，不能把 End 当作仍可显示的页面状态。
 
@@ -27,7 +27,7 @@ App Bridge 通过 HTTP/JSON/SSE 连接两个独立进程。Alpha 1.0.001 的唯�
 ```pseudo
 startWorkspace()
   $ 工作台挂载；首屏目录来自 props，URL 项目选择交给运行期加载事件 : useContextController.ts
-  mount Review.runAnnotations as coroutine : useContextController.ts
+  mount Annotations observer : useContextController.ts
   $ 建立实例与订阅即可；网络请求和 Human 输入不属于初始化完成条件 : useContextLifecycle.ts
   out Context.updateWorkspace() : useContextLifecycle.ts
 
@@ -54,10 +54,14 @@ updateWorkspace()
   handle Documents.DocsHostReady -> renderDocs() : useContextController.ts
   handle Diagram.StageMapHostReady -> renderStageMap() : useContextController.ts
   handle Diagram.SequenceHostReady -> renderSequence() : useContextController.ts
-  handle Review.ReviewHostReady -> renderReview() : useContextController.ts
-  handle Review.AnnotationPollRequested -> readAnnotations() : useContextController.ts
-  handle Review.AnnotationRevealRequested -> revealAnnotation() : useContextController.ts
-  handle Review.AnnotationSelectionRequested -> chooseAnnotation() : useContextController.ts
+  handle Annotations.AnnotationHostReady -> renderAnnotations() : useContextController.ts
+  handle Context.ProjectSelected / Context.ProjectReloadRequested -> Annotations.loadAnnotationView(project) : useContextController.ts
+  handle Annotations.AnnotationRevealRequested({{sourceRevision, sourceFile, annotationKey}}) : useContextController.ts
+    $ 若当前修订过期，先重新读取 ProjectSnapshot；再按源码 key 解析当前位置并更新 Focus : model.ts
+  handle Annotations.AnnotationChoiceRequested({{project, sourceRevision, annotationKey, solutionId}}) : useContextController.ts
+    App.out AnnotationChoiceRequest : appBridge.ts
+    await AnnotationChoiceResult : appBridge.ts
+      $ 接纳更新后的 AnnotationView；失败保留旧选择并显示可重试结果 : useContextController.ts
   handle Context.WorkspaceClosing : useContextLifecycle.ts
     out Context.endWorkspace() : useContextLifecycle.ts
 
@@ -66,9 +70,9 @@ endWorkspace()
   unmount Review.runAnnotations as coroutine : useContextController.ts
   $ Context 关闭 SSE，撤销在途项目请求提交权；释放 Context 的焦点观察器与子树 : useContextController.ts
 
-revealAnnotation({{AnnotationTarget}})
-  $ 依据当前 WorkspaceProject 反查目标所属 Environment、Domain、内部设计与 Interface : model.ts
-  $ 从流程索引反查目标对应的 Stage 与 event tab；无匹配时保持为空 : model.ts
+revealAnnotation({{AnnotationNavigationTarget}})
+  $ 依据 sourceRevision / sourceFile / annotationKey 在当前 ProjectSnapshot 的源码 marker 投影中定位 : model.ts
+  $ 从当前 marker 投影反查文档 Focus、Stage 与事件页签；无匹配时保持为空 : model.ts
   $ 规范化内部文档页签身份并提交新的 Focus revision : useContextController.ts
 ```
 
@@ -81,8 +85,8 @@ Control 顶部在当前 Stage 含 handlerGroups 时提供“触发事件”选�
 1. 空工作台打开：Start 注册 → Update；没有项目快照，不要求先画项目图。
 2. 选择项目：ProjectSelected → ProjectRequest → ProjectSnapshot → 内部接纳步骤；文档与 Diagram 宿主根据接纳的快照投影。
 3. 验证完成：SSE 通知匹配当前项目 → ProjectReloadRequested；重新请求并接纳，同项目保留有效阅读位置。
-4. Review 提供批注说明与方案选择；独立 Present 问答 UI 已弃用，不启动旧问答轮询。
-5. 批注：AnnotationPollRequested 读取集合；点击标签另行触发 AnnotationRevealRequested → Context.revealAnnotation；选择方案通过独立请求回写。
+4. Annotations 呈现源码批注与方案；独立 Present 问答 UI 已弃用，不启动旧问答轮询。
+5. 批注：在项目选择、project-update 通知和用户刷新时读取源码 AnnotationView；点击 marker 通过 annotationKey 揭示；选择方案经 App Bridge 写回专用 YAML 记录，成功后接纳返回视图。
 6. 关闭：WorkspaceClosing → End；清理资源并禁止迟到结果再提交，保留持久化事实。
 
 ## Stage 目录增量导航
@@ -132,7 +136,7 @@ Context 不引入 Compiler 运行时，也不读取 Interface 体为图形生成
 
 ### 目标契约
 
-明确 Context 是唯一 project/focus/read-location owner，对外提供可供 Documents、Diagram、Annotations、ProjectInspector 调用的导航/selection interface；移除不存在的 Review host-ready 事件合同，改为实际 composition/props 调用；UI shared 类型移到中立 wire/view Type 所有者，避免 Context 依赖 Documents 实现模块。
+明确 Context 是唯一 project/focus/read-location owner，对外提供可供 Documents、Diagram、Annotations、ProjectInspector 调用的导航/selection interface；移除不存在的 Review host-ready 事件合同，改为实际 composition/props 调用；将 `EnvironmentDoc`、`ProjectDocView`/`ProjectDocumentDTO` 与 `TestDirectory` 的 wire 数据结构从 Documents/Context 实现模块移入 `shared/bridge/appBridge.ts`，Context 只依赖该中立 DTO 并映射为本地快照状态。
 
 ### 审查基线与实现差距
 

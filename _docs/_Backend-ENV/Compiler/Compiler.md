@@ -3,7 +3,7 @@
 
 ## 简介
 
-Compiler 负责解析与编译设计语义、调用关系和事件，并从同一编译结果生成 StageMap 与 Control Flow 的逻辑模型。调用位置、执行步骤和语义行身份属于不同身份契约；当前序列行 ID 仍由投影顺序编号，不能据此宣称跨文档编辑稳定。Compiler 不负责项目发现、文件读取、文档阅读模型组装或协议适配。
+Compiler 负责解析与编译设计语义、调用关系、事件和项目源码批注锚点，并从同一编译结果生成 StageMap、Control Flow 及批注位置的逻辑模型。调用位置、执行步骤、序列投影引用和源码批注身份属于不同契约；CallNode/step/行 ID 只服务编译或当前投影，不是持久批注身份。Compiler 不负责项目发现、文件读写、文档阅读模型组装或协议适配。
 
 ## 维护状态
 
@@ -24,7 +24,7 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 ### 目标与不变量
 
 - docs 是唯一语义源，FlowIR 是其编译结果，不存在 graph/Mermaid 影子语义。
-- Compiler 只消费 ProjectDocuments 装配的 controlled-flow source。
+- Compiler 只消费 Workspace/ProjectDocuments 装配并保留来源位置的 source/document model；编译源码中的批注锚点及下方批注记录，不从运行时节点 ID 反推批注身份。
 - 编译结果不依赖当前 Stage、折叠状态或其它 UI ViewState。
 - 检测器拒绝歧义；后续 emit、layout 和组件不得替文档补语义。
 - 即使失败，也要保留足够的 source 与 diagnostics 定位文档位置。
@@ -38,7 +38,7 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 
 1. 接收 Workspace 装配好的 controlled-flow source，不扫描文件系统。
 2. parse 建立语法与声明索引；resolve 闭合引用和跨 ENV Message。
-3. 构建 CallStructure 与 sequenceOps 所需的调用位置身份；它不自动提供稳定的序列行或批注目标身份。
+3. 构建 CallStructure 与 sequenceOps 所需的调用位置身份，并把源码批注锚点映射到当前编译源范围；CallNode、step 和序列行 ID 都不自动成为持久批注身份。
 4. validatePlanIR 和结构 judge 检查返回值、孤立 Interface、分支、入口与变量时间轴。
 5. `compileFlow()` 返回 FlowIR 与流程 diagnostics；Compiler 的 `project(ir, viewState)` 按当前阅读选择从同一 IR 生成 FlowViewModel。
 
@@ -48,7 +48,7 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 
 ### Interface 落地
 
-Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/project.ts` 提供 `project(ir, viewState) → FlowViewModel`。Workspace 可调用这两个受支持入口，不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
+Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/project.ts` 提供 `project(ir, viewState) → FlowViewModel` 与 `projectSourceAnnotations(compiledFlow, sourceMap, records) → FlowAnnotationTarget[]`。Workspace 可调用这些受支持入口，不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
 
 `project()` 只消费 FlowIR 与阅读选择。L3 只裁剪可见范围，不改变文档定义的调用顺序；服务端生成完整 FlowViewModel 与 executionTree，前端只消费。
 

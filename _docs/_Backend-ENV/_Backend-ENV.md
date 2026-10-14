@@ -48,6 +48,8 @@ declare environment Backend ENV
     loadProject() → {{ProjectSnapshot}}
     projectFlow() → {{FlowProjection}}
     validateProject() → {{ValidationOutcome}}
+    readAnnotationView() → {{AnnotationView}}
+    selectAnnotationSolution() → {{AnnotationView}}
 
   domain ProjectDocuments
     readProject() → {{ProjectDocumentModel}}
@@ -60,12 +62,11 @@ declare environment Backend ENV
   domain Compiler
     compileFlow() → {{CompiledFlow}}
     project() → {{FlowViewModel}}
+    projectSourceAnnotations() → {{FlowAnnotationTarget[]}}
 
   domain DesignReview
-    event App.In.AnnotationPoll → readAnnotations()
-    readAnnotations() [App.out AnnotationView]
-    event App.In.AnnotationSelection → selectAnnotation()
-    selectAnnotation() [App.out AnnotationView]
+    validateSourceAnnotations() → {{AnnotationRuleResult}}
+    validateAnnotationSelection() → {{AnnotationRuleResult}}
 
   domain Gateway
     event ServerRender → serveProjects()

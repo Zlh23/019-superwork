@@ -1,6 +1,6 @@
 # 项目用例编排
 
-实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`
+实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{AnnotationView}}`、`selectAnnotationSolution() → {{AnnotationView}}`
 
 实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`
 
@@ -30,7 +30,24 @@ validateProject() → {{ValidationOutcome}}
   FileRules.validateDocumentRules() → {{FileRuleReport}} : validateWorkspaceDocs.cjs
   FileRules.validateStageInterfaceCoverage() → {{FileRuleWarnings}} : validateWorkspaceDocs.cjs
   Compiler.compileFlow() → {{CompiledFlow}} : validateWorkspaceDocs.cjs
-  $ 组合文档、源码归属与流程诊断 → ValidationOutcome : compileProject.ts
+  $ 汇集文档、源码归属与流程诊断 : compileProject.ts
+  $ 归一 status、errors、warnings → ValidationOutcome : diagnosticOutcome.ts
+
+readAnnotationView() → {{AnnotationView}}
+  $ 安全解析项目路径并读取当前 ProjectDocumentModel : compileProject.ts
+  Compiler.compileFlow(model.source) → {{CompiledFlow}} : compileProject.ts
+  Compiler.projectSourceAnnotations(compiledFlow, model.sourceMap, model.sourceAnnotations) → {{FlowAnnotationTarget[]}} : compileProject.ts
+  DesignReview.validateSourceAnnotations(model.sourceAnnotations) → {{AnnotationRuleResult}} : compileProject.ts
+  $ 合并每条源码 document range target 与当前 Flow targets；sourceRevision 原样透传 : compileProject.ts
+
+selectAnnotationSolution() → {{AnnotationView}}
+  $ 读取同一项目的 ProjectDocumentModel；比较 request.sourceRevision : compileProject.ts
+  DesignReview.validateAnnotationSelection(model.sourceAnnotations, request.annotationKey, request.solutionId) → {{AnnotationRuleResult}} : compileProject.ts
+  ProjectDocuments.prepareAnnotationSelectionWrite(model, request.annotationKey, request.solutionId) → {{SourceUpdateCandidate}} : compileProject.ts
+  Compiler.compileFlow(candidate.source) → {{CompiledFlow}} : compileProject.ts
+  $ 重新计算候选 Flow targets 并拒绝候选编译/文档规则错误 : compileProject.ts
+  ProjectDocuments.commitSourceUpdate(docsDir, candidate) → {{SourceCommitResult}} : compileProject.ts
+  $ 仅成功后返回新 revision 的 AnnotationView；冲突/校验/I/O 失败不返回成功模型 : compileProject.ts
 ```
 
 工作区用例不得把公开用例职责下沉到 Compiler，也不得允许被调用 Domain 回调 Workspace。
@@ -44,6 +61,10 @@ validateProject() → {{ValidationOutcome}}
 ### 目标契约
 
 让每个 Workspace 用例按生产调用图描述 read→compile→prepare→FileRules→snapshot/outcome；明确校验失败、装配失败、成功且带 warning 的结果形态和通知触发条件。更新真实路径归属；补直接失败路径验证。核实 Compiler 是否实际读取快照文件，并据证据修订 shared-contracts 使用限制的集成建议。
+
+Agent 不通过 MCP 提交/清除批注集合；新增、编辑、删除批注均作为普通项目源码修改。Human 在 UI 选择方案时，目标用例读取当前 ProjectSnapshot，校验对全部受编译文件路径和字节计算的非空 sourceRevision、项目级唯一 annotationKey 与候选 solutionId；调用 DesignReview 校验选择规则；调用 ProjectDocuments 仅更新 `workspace-annotations` YAML record 的 `selectedSolutionId`，生成候选文档并重新编译验证；原修订仍匹配时才单文件原子提交。修订已变化返回冲突，非法批注/方案返回可定位校验错误，I/O 失败不修改源文件；失败后 UI 保留旧选择并可刷新重试。Gateway 只适配 App Bridge；旧 MCP annotation/clear/read-selection 工具按各自卡片退役。
+
+目标 Interface 由 Workspace 唯一编排：`readAnnotationView(projectName) → AnnotationView` 和 `selectAnnotationSolution(request: AnnotationChoiceRequest) → AnnotationView`。读取对每条批注至少产生 sourceFile + anchorRange 的 document view target；Compiler 只有在同一源码范围对应实际 Flow 语义元素时追加 Flow target。source annotation key 是权威身份，viewTargets 只属于本次 ProjectSnapshot。选择依次检查旧 revision、调用 DesignReview 规则、让 ProjectDocuments 构造候选、让 Compiler/FileRules 校验候选、让 ProjectDocuments 提交时再次比较 revision；任何一步失败都不得写源文件。成功响应携带新 sourceRevision 和重新投影的 SourceAnnotation 列表。
 
 ### 审查基线与实现差距
 

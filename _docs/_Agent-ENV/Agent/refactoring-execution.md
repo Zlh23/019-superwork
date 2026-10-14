@@ -24,7 +24,7 @@ Review 迁移先由主 Agent确定源→目标映射，分别完成 Annotations 
 
 ## 安全与授权
 
-保留既有工作区差异，不 reset、stash 或覆盖；未经授权不提交/推送。不使用 DSH/DSS，不另起其他子代理；本机制只按用户已授权的 Cursor 协作执行。用户现在只授权更新正式文档，不代表本轮立即派发源码实施。
+保留既有工作区差异，不 reset、stash 或覆盖；未经新授权不提交/推送。不使用 DSH/DSS，不另起其他子代理；本机制按用户已授权的 Cursor 协作执行。仅在 Domain 契约、单卡输入输出/边界、依赖与验收命令闭合后派发；文档编辑本身不代表源码 case 已启动。
 
 ## 逐份内部设计入口
 
@@ -38,19 +38,19 @@ Review 迁移先由主 Agent确定源→目标映射，分别完成 Annotations 
 - [ProjectDocuments / source-assembly](../../_Backend-ENV/ProjectDocuments/source-assembly.md)：定位并读取正式 Project/Bridge/Environment/Domain 文件，装配唯一 Controlled Flow source 并组合外层文档模型。
 - [ProjectDocuments / document-projection](../../_Backend-ENV/ProjectDocuments/document-projection.md)：将正式文档转换为阅读模型、类型/引用/目录信息与原始 documentFacts，区分内部事实与对 UI 的投影。
 - [Workspace / project-workflows](../../_Backend-ENV/Workspace/project-workflows.md)：按明确顺序编排项目目录、读取、编译、规则检查和投影，构造快照/验证结果并保持请求内复用。
-- [Compiler / call-structure](../../_Backend-ENV/Compiler/call-structure.md)：构造 Interface 调用实例、作用域、步骤来源、分支与 await 续体，声明 CallNode/step 身份可保证的稳定范围。
+- [Compiler / call-structure](../../_Backend-ENV/Compiler/call-structure.md)：构造 Interface 调用实例、作用域、步骤来源、分支与 await 续体；CallNode/step ID 只作为本次编译内引用，不作为源码批注身份。
 - [Compiler / compile-pipeline](../../_Backend-ENV/Compiler/compile-pipeline.md)：协调语法/引用/结构/语义校验阶段，提供编译结果与失败数据，区分生产门面与兼容组合入口。
 - [Compiler / compiler-entry](../../_Backend-ENV/Compiler/compiler-entry.md)：组织 Compiler 兼容出口、CJS/TS 桥接与正式跨域门面的关系，限定导出及加载环境的兼容承诺。
 - [Compiler / flow-projection](../../_Backend-ENV/Compiler/flow-projection.md)：从 FlowIR/CallStructure 构造 Control Flow、StageMap topology、执行树/语义行等权威逻辑投影，不生成浏览器几何。
 - [Compiler / semantic-validation](../../_Backend-ENV/Compiler/semantic-validation.md)：执行 FlowIR 硬性语义、调用/返回/变量时间轴与 Stage 投影检查，输出来源明确、阻断与展示含义准确的诊断。
 - [Compiler / syntax-resolution](../../_Backend-ENV/Compiler/syntax-resolution.md)：解析 Controlled Flow 声明和步骤，解析名称/Event/Bridge 引用，形成与语言规则一致的 IR/引用结果。
-- [DesignReview / annotation-session](../../_Backend-ENV/DesignReview/annotation-session.md)：规范化并维护项目批注集合、目标合法性、原子替换、读取与选择，明确局部不变量和快照依赖校验。
-- [Gateway / annotation-tool](../../_Backend-ENV/Gateway/annotation-tool.md)：将 MCP annotate 参数映射到项目快照及公开批注提交能力，包装成功/失败回执，不实现领域批注规则。
+- [DesignReview / annotation-session](../../_Backend-ENV/DesignReview/annotation-session.md)：校验源码批注 marker/记录和候选方案，支持 Workspace 写回 Human 选择；不维护进程内 AnnotationSet 权威副本。
+- [Gateway / annotation-tool](../../_Backend-ENV/Gateway/annotation-tool.md)：记录旧 MCP `annotate_workspace` 的退役及工具注册清理；Agent 通过普通源文件编辑新增/修改批注。
 - [Gateway / app-bridge](../../_Backend-ENV/Gateway/app-bridge.md)：将 Workspace/DesignReview 的公开数据映射到 App Bridge HTTP/JSON/SSE 路由与 OpenAPI wire 契约。
-- [Gateway / clear-annotation-tool](../../_Backend-ENV/Gateway/clear-annotation-tool.md)：适配 MCP 清理请求到公开批注清理能力，保留按项目清理与幂等回执。
+- [Gateway / clear-annotation-tool](../../_Backend-ENV/Gateway/clear-annotation-tool.md)：记录旧 MCP 批注清理工具退役；源码删除由普通文件编辑完成。
 - [Gateway / json-rpc-surface](../../_Backend-ENV/Gateway/json-rpc-surface.md)：实现 MCP HTTP/JSON-RPC 握手、工具清单/分发、通知/请求和协议错误映射。
 - [Gateway / migration-ownership](../../_Backend-ENV/Gateway/migration-ownership.md)：启动独立 HTTP 服务、转换 Node/Fetch 请求响应、挂载路由、关闭进程与传播断连取消。
-- [Gateway / read-annotation-selections](../../_Backend-ENV/Gateway/read-annotation-selections.md)：将当前批注集合及方案选择投影为 MCP 只读查询结果，不修复或修改领域状态。
+- [Gateway / read-annotation-selections](../../_Backend-ENV/Gateway/read-annotation-selections.md)：记录旧 MCP 方案选择查询工具退役；Agent 从源文件读取 Human 选择。
 - [Gateway / validate-tool](../../_Backend-ENV/Gateway/validate-tool.md)：适配 MCP Validate 到 Workspace 验证用例，投影诊断及成功通知条件，区分业务失败与协议异常。
 - [Layout / framework-entry](../../_UI-ENV/Layout/framework-entry.md)：维护 Next page/layout/API 薄入口、UI 同源 HTTP 代理与全局样式装配，遵守独立 Environment 边界。
 - [Layout / workbench](../../_UI-ENV/Layout/workbench.md)：组合工作台各 Domain 能力，维护分栏、拖动、比例持久化与框架生命周期，不拥有项目或 Focus。

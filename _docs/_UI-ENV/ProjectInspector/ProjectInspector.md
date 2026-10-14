@@ -6,19 +6,25 @@
 
 ## 维护状态
 
-1. 活动页签、展开/尺寸/拖动位置与类型揭示；诊断/测试/类型事实来自当前快照。
+1. `ProjectInspectorState` 活动页签、展开/尺寸/拖动位置与类型揭示；诊断/测试/类型事实来自当前快照。
 
 2. 导航意图交给 Context，不维护独立 Focus。
 
 ## 边界
 
-消费快照、Context Focus/导航与 Documents 公开阅读能力；不拥有 Annotations 工作流。
+消费 Context 当前快照与 Focus，向 Documents 发起类型/测试阅读并使用 Context 导航回调；Layout 负责组合它的检查面与批注面。只展示 Backend 已给出的诊断/测试/类型事实，不解析业务语义；不拥有 Annotations 工作流。
 
 ## 实现契约
+
+目标公开 Interface：`renderProjectInspector(input: ProjectInspectorInput) → React.ReactElement`。输入类型见 [ProjectInspector Types](types.md)；Layout 是其唯一组合方，文档阅读由 Documents 已声明的阅读能力承接，导航调用 Context。该 Interface 仅在 `inspection-surface` 迁移验收后加入 UI ENV 声明。
 
 ### 目标结构与职责
 
 建立 ProjectInspector.md 与公共接口/类型；inspection-surface 认领检查面，组合职责移归 Layout；诊断只展示 Backend 事实，不重新解析业务语义。
+
+### 组合输入与读取
+
+由 Layout 提供当前 ProjectSnapshot、Context Focus 和文档导航回调。ProjectInspector 持有本地页签、展开和类型揭示状态；overview 与 errors/warnings 来自快照，tests 从快照中的 testTree 读取。类型/测试正文通过 Documents 声明的阅读组件与 props 呈现，任何导航都回调 Context；它不维护第二份项目、Focus 或批注状态。
 
 ### 内部设计归属
 
