@@ -11,6 +11,52 @@ const path = require("node:path");
 
 const FLOW_FENCE_RE = /```controlled-flow\s*\n[\s\S]*?```/gi;
 
+const ANNOTATION_FENCE_INFO = "workspace-annotations";
+const ANNOTATION_FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
+const ANNOTATION_FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+/**
+ * 阅读投影：移除顶层功能 workspace-annotations YAML 存储围栏（CommonMark 单层配对，
+ * info string 去除首尾空白后必须完全等于 workspace-annotations；带额外 token 的
+ * `workspace-annotations example` 不是存储块）。被外层围栏保护的嵌套示例、未闭合示例
+ * 与其他围栏原样保留；只作用于阅读投影，不修改源文件。
+ */
+function stripAnnotationStorageFences(md) {
+  const text = String(md || "");
+  const removals = [];
+  let open = null;
+  let offset = 0;
+  for (const line of text.split(/(?<=\n)/)) {
+    const body = line.replace(/\r?\n$/, "");
+    const lineStart = offset;
+    const lineEnd = offset + line.length;
+    if (open) {
+      const close = body.match(ANNOTATION_FENCE_CLOSE_RE);
+      if (close && close[1][0] === open.char && close[1].length >= open.len) {
+        if (open.info === ANNOTATION_FENCE_INFO) removals.push([open.start, lineEnd]);
+        open = null;
+      }
+      offset = lineEnd;
+      continue;
+    }
+    const openMatch = body.match(ANNOTATION_FENCE_OPEN_RE);
+    if (openMatch) {
+      const info = (openMatch[2] || "").trim();
+      open = { char: openMatch[1][0], len: openMatch[1].length, start: lineStart, info };
+    }
+    offset = lineEnd;
+  }
+  if (!removals.length) return text;
+  let out = "";
+  let cursor = 0;
+  for (const [start, end] of removals) {
+    out += text.slice(cursor, start);
+    cursor = end;
+  }
+  out += text.slice(cursor);
+  return out.replace(/\n{3,}/g, "\n\n");
+}
+
 const PHASE_HEADING_RE =
   /^##\s+(前期目标|项目完成|Phase\s+\d+\s+—.*)$/;
 
@@ -101,7 +147,7 @@ function domainImplFile(docsDir, envFile, domainName) {
 function loadDomainImplMarkdown(docsDir, envFile, domainName) {
   const full = domainImplFile(docsDir, envFile, domainName);
   if (!full || !fs.existsSync(full)) return "";
-  return readCompilationFile(full, "utf8").trim();
+  return stripAnnotationStorageFences(readCompilationFile(full, "utf8")).trim();
 }
 
 /**
@@ -228,7 +274,7 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
       return ![`${String(domainName).toLowerCase()}.md`, "types.md", "view.md"].includes(lower);
     })
     .map((entry) => {
-      const markdown = readCompilationFile(path.join(dir, entry.name), "utf8").trim();
+      const markdown = stripAnnotationStorageFences(readCompilationFile(path.join(dir, entry.name), "utf8")).trim();
       const title =
         markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() ||
         path.basename(entry.name, path.extname(entry.name));
@@ -429,8 +475,9 @@ function pickProjectDoc(docsDir) {
     const full = path.join(docsDir, name);
     if (!fs.existsSync(full)) continue;
     const raw = readCompilationFile(full, "utf8");
+    const rawReading = stripAnnotationStorageFences(raw);
     const markdown =
-      name === "__Project.md" ? stripControlledFlowFence(raw) : raw.trim();
+      name === "__Project.md" ? stripControlledFlowFence(rawReading) : rawReading.trim();
     if (!markdown && name === "__Project.md") {
       // 仍可能只有围栏
     } else if (!markdown) continue;
@@ -532,7 +579,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
         })),
       })),
     });
-    const markdown = stripControlledFlowFence(raw);
+    const markdown = stripControlledFlowFence(stripAnnotationStorageFences(raw));
     const testRaw = readSiblingTest(docsDir, file);
     const meta = extractStructureMeta(testRaw);
     // Environment 壳 + Domain/<Domain>.md 的 domain 块合并后再抽 Domain 面板
@@ -576,6 +623,7 @@ function loadWorkspaceDocsFromFiles(docsDir, compiled) {
 module.exports = {
   buildTestTree,
   stripControlledFlowFence,
+  stripAnnotationStorageFences,
   parsePhases,
   parseEnvMarkdownParts,
   applyStructureMetaToEnv,

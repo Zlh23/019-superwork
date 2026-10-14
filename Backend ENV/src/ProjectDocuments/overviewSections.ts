@@ -10,8 +10,10 @@ export type OverviewSections = {
   tests: string;
 };
 
-const INTRO_ALIASES = new Set(["简介"]);
-const TESTS_ALIASES = new Set(["测试"]);
+// 受支持标题集合（主 Agent 决定，与 UI 镜像 overviewSections.ts 精确对照）：
+// intro = 简介/introduction/intro；tests = 测试/tests/Tests/验证。不做大小写猜测，不扩大集合。
+const INTRO_ALIASES = new Set(["简介", "introduction", "intro"]);
+const TESTS_ALIASES = new Set(["测试", "tests", "Tests", "验证"]);
 
 function normalizeHeading(raw: string): OverviewSectionId | null {
   const h = String(raw || "").trim();
