@@ -12,7 +12,7 @@ const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSour
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../..",
+  "../../../..",
 );
 const docsDir = path.join(root, "_docs");
 
@@ -104,6 +104,83 @@ test("CallStructure：插入不同步骤不会改变已有步骤身份", () => {
     { kind: "step", text: "second" },
   ]), "A", "root");
   assert.deepEqual(after.slice(1).map((step) => step.stepId), before.map((step) => step.stepId));
+});
+
+test("CallStructure：相同内容兄弟按遍历序号获得互异身份，前插会漂移后续身份（编译内引用，不承诺跨修改稳定）", () => {
+  const makeIr = (body) => ({
+    moduleEnv: { A: "E" },
+    declaredInterfaces: { A: ["root()"] },
+    declaredInterfaceBodies: { A: { root: body } },
+  });
+  const steps = (body) => {
+    const cs = Flow.buildCallStructure(makeIr(body), { domain: "A", interface: "root" });
+    return Flow.interfaceOps(cs, "A", "root");
+  };
+  const before = steps([
+    { kind: "step", text: "same" },
+    { kind: "step", text: "same" },
+  ]);
+  assert.equal(new Set(before.map((step) => step.stepId)).size, 2, "同一编译内重复内容仍须互异");
+  const after = steps([
+    { kind: "step", text: "same" },
+    { kind: "step", text: "same" },
+    { kind: "step", text: "same" },
+  ]);
+  assert.notEqual(after[1].stepId, before[0].stepId, "相同内容前插入会改变后续 occurrence 身份");
+  assert.notEqual(after[2].stepId, before[1].stepId);
+});
+
+test("CallStructure：递归循环由声明栈拒绝并产出错误，不展开调用子实例", () => {
+  const ir = {
+    moduleEnv: { A: "E" },
+    declaredInterfaces: { A: ["root()"] },
+    declaredCallables: { A: ["root()"] },
+    declaredInterfaceBodies: {
+      A: {
+        root: [
+          { kind: "step", text: "before" },
+          { kind: "call", module: "A", interface: "root", args: "" },
+        ],
+      },
+    },
+  };
+  const cs = Flow.buildCallStructure(ir, { domain: "A", interface: "root" });
+  const root = cs.nodes[cs.interfaceRoots["A.root"]];
+  const callOps = root.ops.map((id) => cs.nodes[id]).filter((op) => op.kind === "call");
+  assert.equal(callOps.length, 1);
+  assert.equal(callOps[0].childCallSiteId, null, "循环路径不得展开新调用实例");
+  assert.deepEqual(root.children, []);
+  assert.deepEqual(cs.errors, ["循环调用：A.root → A.root"]);
+});
+
+test("CallStructure：分支臂身份由 label 与遍历序号决定（localId 无 Parser 生产路径）", () => {
+  const makeIr = (arms) => ({
+    moduleEnv: { A: "E" },
+    declaredInterfaces: { A: ["root()"] },
+    declaredInterfaceBodies: {
+      A: { root: [{ kind: "alt", arms }] },
+    },
+  });
+  const arm = (label, text) => ({ label, children: [{ kind: "step", text }] });
+  const before = Flow.buildCallStructure(makeIr([arm("yes", "x"), arm("yes", "y")]), {
+    domain: "A",
+    interface: "root",
+  });
+  const root = before.nodes[before.interfaceRoots["A.root"]];
+  const branch = root.ops.map((id) => before.nodes[id]).find((op) => op.kind === "branch");
+  assert.ok(branch, "应产出 branch 节点");
+  assert.equal(branch.children.length, 2);
+  const armNodes = branch.children.map((id) => before.nodes[id]);
+  assert.deepEqual(armNodes.map((n) => n.kind), ["branchArm", "branchArm"]);
+  assert.notEqual(armNodes[0].id, armNodes[1].id, "同名 arm 由 occurrence 区分");
+  const after = Flow.buildCallStructure(makeIr([arm("yes", "z"), arm("yes", "x"), arm("yes", "y")]), {
+    domain: "A",
+    interface: "root",
+  });
+  const afterRoot = after.nodes[after.interfaceRoots["A.root"]];
+  const afterBranch = afterRoot.ops.map((id) => after.nodes[id]).find((op) => op.kind === "branch");
+  assert.notEqual(afterBranch.children[1], armNodes[0].id, "同名 arm 前插入会改变后续 occurrence 身份");
+  assert.notEqual(afterBranch.children[2], armNodes[1].id);
 });
 
 test("CallStructure：Event 是通信输入输出，不在接口体内冒充 Call", () => {
