@@ -41,7 +41,7 @@ test("Domain 名称在同一 Project 的所有 Environment 中全局唯一", () 
 
 const workspaceDocsDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../_docs",
+  "../../../../_docs",
 );
 const sampleDocsDir = path.join(workspaceDocsDir, "test");
 
@@ -54,7 +54,7 @@ test("仓内独立样例文档 validateWorkspaceDocs：无硬错误", () => {
 test("工作台 docs：计划认领保留 pending 缺文件诊断，未编排 Interface 诚实告警", () => {
   const result = validateWorkspaceDocs(workspaceDocsDir);
   assert.equal(result.ok, false);
-  assert.equal(result.errors.length, 10);
+  assert.equal(result.errors.length, 14);
   assert.ok(result.errors.every(error => error.includes("实现文件不存在：")), result.errors.join("\n"));
   assert.ok(result.warnings.length > 0);
   assert.ok(result.warnings.every((warning) => warning.startsWith("Stage 未覆盖 Interface：")));
@@ -162,11 +162,18 @@ test("前端源码归属投影只包含唯一的真实文件，不暴露 glob", 
 
 test("源码归属携带真实行数并按行数降序稳定排列", () => {
   const { loadWorkspaceDocs } = require("../../../src/ProjectDocuments/loadWorkspaceDocs.cjs");
+  const { prepareWorkspaceModel } = require("../../../src/Workspace/prepareWorkspaceModel.cjs");
+  const { parseFlow } = require("../../../src/Compiler/flow/internal/parse.cjs");
+  const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
   const workspace = loadWorkspaceDocs(workspaceDocsDir);
+  // 归属事实只有经生产 preparation 流程填充后才代表磁盘归属；空循环不得冒充通过。
+  prepareWorkspaceModel(workspaceDocsDir, workspace, parseFlow(loadProjectSource(workspaceDocsDir)));
+  let ownersWithStats = 0;
   for (const environment of workspace.environments) {
     for (const domain of environment.parts.domains || []) {
       for (const owner of [domain, ...(domain.documents || [])]) {
         const files = owner.resolvedImplementationFiles || [];
+        if (files.length) ownersWithStats += 1;
         const stats = owner.resolvedImplementationFileStats || [];
         assert.deepEqual(stats.map((entry) => entry.path), files);
         for (let index = 0; index < stats.length; index += 1) {
@@ -189,6 +196,7 @@ test("源码归属携带真实行数并按行数降序稳定排列", () => {
       }
     }
   }
+  assert.ok(ownersWithStats > 0, "准备后应存在带真实行数归属的 owner，空循环不得通过");
 });
 
 test("Domain 主文件不持有源码，公共入口归内部设计", () => {
@@ -643,4 +651,297 @@ test("designPseudoInterfaces 记录格式非法必须 fail-closed 抛错", () =>
     () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
     /designPseudoInterfaces 记录格式非法/,
   );
+});
+
+// F-04 document-format：一级标题、逐行伪代码 filename claim 与同 basename 歧义的直接可定位场景。
+// 采用已有 production parser/preparation/validator fixture（readProject + validateDocumentRules），
+// 基线对以下四类诊断均为 0，因此每个断言都由单一 mutation 触发，证明因果关系。
+const f04PickDoc = (model) => model.environments
+  .find((environment) => environment.name === "Backend ENV")
+  .parts.domains.find((domain) => domain.name === "FileRules")
+  .documents.find((document) => document.id === "documentation-contract.md");
+const f04PickIface = (model, sig) => model.environments
+  .find((environment) => environment.name === "Backend ENV")
+  .parts.domains.find((domain) => domain.name === "FileRules")
+  .interfaces.find((iface) => iface.sig === sig);
+const F04_SIG = "validateDocumentRules() → {{FileRuleReport}}";
+
+test("F-04 内部设计一级标题：合法 fixture 通过，删除一级标题后直接报缺一级标题", () => {
+  const baseline = validateDocumentRules(workspaceDocsDir, { workspace: cloneModel(readProject(workspaceDocsDir)) });
+  assert.equal(baseline.errors.filter((error) => error.includes("一级标题")).length, 0, baseline.errors.join("\n"));
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const doc = f04PickDoc(model);
+  assert.match(doc.markdown, /^#\s+\S.+$/m, "fixture 必须真实含一级标题，非空断言");
+  doc.markdown = doc.markdown.replace(/^#\s+.+$/m, "无标题");
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes("Backend ENV/FileRules/documentation-contract.md: 内部设计缺少一级标题"),
+    result.errors.join("\n"),
+  );
+});
+
+test("F-04 逐行伪代码 filename claim：合法 basename 引用通过，引用未认领文件名直接报错", () => {
+  const baseline = validateDocumentRules(workspaceDocsDir, { workspace: cloneModel(readProject(workspaceDocsDir)) });
+  assert.equal(baseline.errors.filter((error) => error.includes("引用未认领文件")).length, 0, baseline.errors.join("\n"));
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const iface = f04PickIface(model, F04_SIG);
+  assert.ok(iface.steps.length > 0, "fixture 接口必须真实含逐行步骤，非空断言");
+  assert.equal(iface.steps[0].sourceFile, "validateDocumentRules.cjs", "fixture 首行必须引用已认领 basename");
+  iface.steps[0].sourceFile = "ghost.ts";
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes("Backend ENV/FileRules.validateDocumentRules() → {{FileRuleReport}}: 第 1 行引用未认领文件「ghost.ts」"),
+    result.errors.join("\n"),
+  );
+});
+
+test("F-04 逐行伪代码 filename claim：行尾缺 basename 直接报缺实现文件名", () => {
+  const baseline = validateDocumentRules(workspaceDocsDir, { workspace: cloneModel(readProject(workspaceDocsDir)) });
+  assert.equal(baseline.errors.filter((error) => error.includes("缺少实现文件名")).length, 0, baseline.errors.join("\n"));
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const iface = f04PickIface(model, F04_SIG);
+  assert.ok(iface.steps.length > 0, "fixture 接口必须真实含逐行步骤，非空断言");
+  iface.steps[0].sourceFile = "";
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes("Backend ENV/FileRules.validateDocumentRules() → {{FileRuleReport}}: 第 1 行缺少实现文件名"),
+    result.errors.join("\n"),
+  );
+});
+
+test("F-04 同一 owner 认领两个同 basename 文件时逐行映射歧义必须报错", () => {
+  const baseline = validateDocumentRules(workspaceDocsDir, { workspace: cloneModel(readProject(workspaceDocsDir)) });
+  assert.equal(baseline.errors.filter((error) => error.includes("不唯一")).length, 0, baseline.errors.join("\n"));
+  // 同 basename 歧义要求两个真实磁盘文件（resolvedImplementationFiles 由 ownership 索引按磁盘填充），
+  // 现仓内无自然同名对，故用临时项目构造两个同 basename 的真实源码文件。
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f04-dup-basename-"));
+  try {
+    const docs = path.join(root, "_docs");
+    fs.mkdirSync(docs, { recursive: true });
+    const a = path.join(root, "Backend ENV/src/Compiler/a");
+    const b = path.join(root, "Backend ENV/src/Compiler/b");
+    fs.mkdirSync(a, { recursive: true });
+    fs.mkdirSync(b, { recursive: true });
+    fs.writeFileSync(path.join(a, "x.cjs"), "export {};\n");
+    fs.writeFileSync(path.join(b, "x.cjs"), "export {};\n");
+    const model = {
+      environments: [{
+        name: "Backend ENV",
+        file: "_Backend-ENV.md",
+        parts: { intro: "x", composition: "", preTests: "", phases: [], domains: [{
+          name: "Compiler",
+          implMarkdown: "主文件正文",
+          implementationFiles: [],
+          documents: [{
+            id: "d.md",
+            path: "_Backend-ENV/Compiler/d.md",
+            markdown: "# 标题\n\n简述",
+            reading: { intro: "简述", sections: [] },
+            implementationFiles: ["Backend ENV/src/Compiler/a/x.cjs", "Backend ENV/src/Compiler/b/x.cjs"],
+            implementationSkills: [],
+            implementedInterfaces: ["sig()"],
+          }],
+          interfaces: [{ name: "sig", sig: "sig()", steps: [{ kind: "pseudo", text: "do", sourceFile: "x.cjs", depth: 0 }], phases: [] }],
+        }] } }],
+      documentFacts: {
+        environmentDeclarations: [{ environment: "Backend ENV", domains: [{ name: "Compiler", fields: [], interfaces: [{ name: "sig", sig: "sig()", steps: [{ kind: "pseudo", text: "do", sourceFile: "x.cjs", depth: 0 }] }] }] }],
+        designPseudoInterfaces: [{ environment: "Backend ENV", domain: "Compiler", documentId: "d.md", signatures: ["sig()"] }],
+      },
+    };
+    const result = validateDocumentRules(docs, { workspace: model });
+    assert.ok(
+      result.errors.includes("Backend ENV/Compiler/d.md: 文件名「x.cjs」不唯一，逐行伪代码无法消歧"),
+      result.errors.join("\n"),
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// F-03 source-layout：symlink 禁止、glob-glob 重叠、已声明 Environment/Domain 内无 owner 运行时文件的直接可定位场景。
+const f03Index = require("../../../src/FileRules/sourceOwnership.cjs").buildSourceOwnershipIndex;
+
+test("F-03 源码树内文件 symlink 是硬诊断且不计数其目标", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f03-file-symlink-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.writeFileSync(path.join(domainDir, "real.cjs"), "export {};\n");
+    fs.symlinkSync(path.join(domainDir, "real.cjs"), path.join(domainDir, "link.cjs"));
+    const environments = [{ name: "Backend ENV", parts: { domains: [{ name: "Compiler", implementationFiles: [], documents: [] }] } }];
+    const ownership = f03Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(ownership.errors.includes("源码树禁止符号链接：Backend ENV/src/Compiler/link.cjs"), ownership.errors.join("\n"));
+    assert.ok(!ownership.sourceFiles.includes("Backend ENV/src/Compiler/link.cjs"), "symlink 目标不得被计数");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-03 源码树内目录 symlink 是硬诊断且不遍历其目标", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f03-dir-symlink-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    const realDir = path.join(domainDir, "realdir");
+    fs.mkdirSync(realDir, { recursive: true });
+    fs.writeFileSync(path.join(realDir, "inner.cjs"), "export {};\n");
+    fs.symlinkSync(realDir, path.join(domainDir, "linkdir"), "dir");
+    const environments = [{ name: "Backend ENV", parts: { domains: [{ name: "Compiler", implementationFiles: [], documents: [] }] } }];
+    const ownership = f03Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(ownership.errors.includes("源码树禁止符号链接：Backend ENV/src/Compiler/linkdir"), ownership.errors.join("\n"));
+    assert.ok(ownership.sourceFiles.includes("Backend ENV/src/Compiler/realdir/inner.cjs"), "真实目录内文件应计数");
+    assert.ok(!ownership.sourceFiles.some((file) => file.startsWith("Backend ENV/src/Compiler/linkdir/")), "symlink 目录目标不得被遍历");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-03 源码树内断链 symlink 是硬诊断", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f03-broken-symlink-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.symlinkSync(path.join(domainDir, "does-not-exist.cjs"), path.join(domainDir, "broken.cjs"));
+    const environments = [{ name: "Backend ENV", parts: { domains: [{ name: "Compiler", implementationFiles: [], documents: [] }] } }];
+    const ownership = f03Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(ownership.errors.includes("源码树禁止符号链接：Backend ENV/src/Compiler/broken.cjs"), ownership.errors.join("\n"));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-03 精确认领目标为 symlink 时 fail-closed，不跟随目标", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f03-claim-symlink-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.writeFileSync(path.join(domainDir, "real.cjs"), "export {};\n");
+    fs.symlinkSync(path.join(domainDir, "real.cjs"), path.join(domainDir, "link.cjs"));
+    const environments = [{ name: "Backend ENV", parts: { domains: [{
+      name: "Compiler", implementationFiles: [],
+      documents: [{ id: "d.md", implementationFiles: ["Backend ENV/src/Compiler/link.cjs"] }],
+    }] } }];
+    const ownership = f03Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(
+      ownership.errors.some((error) => error.includes("精确认领目标为符号链接，fail-closed：Backend ENV/src/Compiler/link.cjs")),
+      ownership.errors.join("\n"),
+    );
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-03 两个 glob 认领同一真实源码必须报重复认领", () => {
+  const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
+  const environments = [{
+    name: "UI ENV",
+    parts: { domains: [{
+      name: "Diagram",
+      implementationFiles: [],
+      documents: [{
+        id: "viewport.md",
+        implementationFiles: ["UI ENV/src/shared/*.ts", "UI ENV/src/shared/pa*.ts"],
+      }],
+    }] },
+  }];
+  const ownership = f03Index(projectDir, environments);
+  assert.ok(
+    ownership.errors.some((error) =>
+      error.includes("源码重复认领：UI ENV/src/shared/palette.ts") &&
+      error.includes("viewport.md（UI ENV/src/shared/*.ts）") &&
+      error.includes("viewport.md（UI ENV/src/shared/pa*.ts）"),
+    ),
+    ownership.errors.join("\n"),
+  );
+});
+
+test("F-03 已声明 Environment/Domain 内的无 owner 运行时源码必须报缺归属", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f03-no-owner-"));
+  try {
+    const docs = path.join(root, "_docs");
+    fs.mkdirSync(docs, { recursive: true });
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.writeFileSync(path.join(domainDir, "claimed.cjs"), "export {};\n");
+    fs.writeFileSync(path.join(domainDir, "unowned.cjs"), "export {};\n");
+    const model = {
+      environments: [{
+        name: "Backend ENV",
+        file: "_Backend-ENV.md",
+        parts: { intro: "x", composition: "", preTests: "", phases: [], domains: [{
+          name: "Compiler",
+          implMarkdown: "主文件正文",
+          implementationFiles: [],
+          documents: [{
+            id: "d.md",
+            path: "_Backend-ENV/Compiler/d.md",
+            markdown: "# 标题\n\n简述",
+            reading: { intro: "简述", sections: [] },
+            implementationFiles: ["Backend ENV/src/Compiler/claimed.cjs"],
+            implementationSkills: [],
+            implementedInterfaces: [],
+          }],
+          interfaces: [],
+        }] } }],
+      documentFacts: {
+        environmentDeclarations: [{ environment: "Backend ENV", domains: [{ name: "Compiler", fields: [], interfaces: [] }] }],
+        designPseudoInterfaces: [],
+      },
+    };
+    const result = validateDocumentRules(docs, { workspace: model });
+    assert.ok(
+      result.errors.includes("源码缺少内部设计归属：Backend ENV/src/Compiler/unowned.cjs"),
+      result.errors.join("\n"),
+    );
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// F-01 source-ownership：非法实现路径、缺失精确认领文件（pending/null 行数）、src 下测试文件
+// 三个硬错误分支的直接可定位负例。每个用例单独触发相应规则，均直接调用 buildSourceOwnershipIndex。
+const f01Index = require("../../../src/FileRules/sourceOwnership.cjs").buildSourceOwnershipIndex;
+
+test("F-01 非法实现路径直接报非法实现路径", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f01-illegal-path-"));
+  try {
+    const environments = [{ name: "Backend ENV", parts: { domains: [{
+      name: "Compiler", implementationFiles: [],
+      documents: [{ id: "d.md", implementationFiles: ["Backend ENV/src/Compiler/./x.cjs"] }],
+    }] } }];
+    const ownership = f01Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(
+      ownership.errors.includes("非法实现路径：Backend ENV/src/Compiler/./x.cjs"),
+      ownership.errors.join("\n"),
+    );
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-01 缺失的精确认领文件保留 pending 认领且行数为 null", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f01-missing-claim-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    const environments = [{ name: "Backend ENV", parts: { domains: [{
+      name: "Compiler", implementationFiles: [],
+      documents: [{ id: "d.md", implementationFiles: ["Backend ENV/src/Compiler/missing.cjs"] }],
+    }] } }];
+    const ownership = f01Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(
+      ownership.errors.includes("Backend ENV/Compiler/d.md: 实现文件不存在：Backend ENV/src/Compiler/missing.cjs"),
+      ownership.errors.join("\n"),
+    );
+    const claims = environments[0].parts.domains[0].documents[0].sourceClaims;
+    const pending = claims.find((claim) => claim.path === "Backend ENV/src/Compiler/missing.cjs");
+    assert.ok(pending, "缺文件认领必须保留在 sourceClaims");
+    assert.equal(pending.status, "pending");
+    assert.equal(pending.kind, "file");
+    assert.equal(pending.lineCount, null);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("F-01 src 下的测试文件直接报测试文件不得位于 src", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".f01-src-test-file-"));
+  try {
+    const domainDir = path.join(root, "Backend ENV/src/Compiler");
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.writeFileSync(path.join(domainDir, "x.test.cjs"), "export {};\n");
+    const environments = [{ name: "Backend ENV", parts: { domains: [{
+      name: "Compiler", implementationFiles: [], documents: [],
+    }] } }];
+    const ownership = f01Index(root, environments, { enforceDomainLayout: true });
+    assert.ok(
+      ownership.errors.includes("测试文件不得位于 src/：Backend ENV/src/Compiler/x.test.cjs"),
+      ownership.errors.join("\n"),
+    );
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

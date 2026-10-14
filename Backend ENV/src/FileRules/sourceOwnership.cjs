@@ -17,6 +17,14 @@ function patternRegex(pattern) {
   return new RegExp(`^${escaped}$`);
 }
 
+function isSymlinkPath(absolute) {
+  try {
+    return fs.lstatSync(absolute).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 function listSourceFiles(projectDir) {
   const files = [];
   const walk = (relativeDir) => {
@@ -36,6 +44,30 @@ function listSourceFiles(projectDir) {
     walk(`${entry.name}/src`);
   }
   return files.sort();
+}
+
+/**
+ * F-03：项目自有源码树（根 src 与各 Environment/src）禁止符号链接。枚举遇到的任何
+ * symlink（文件、目录、断链）都是硬布局诊断；不遍历、不计数其目标。返回相对路径供
+ * buildSourceOwnershipIndex 产出可定位诊断。
+ */
+function listSourceSymlinks(projectDir) {
+  const links = [];
+  const walk = (relativeDir) => {
+    const absoluteDir = path.join(projectDir, relativeDir);
+    if (!fs.existsSync(absoluteDir)) return;
+    for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+      const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
+      if (entry.isSymbolicLink()) links.push(relative);
+      else if (entry.isDirectory()) walk(relative);
+    }
+  };
+  walk("src");
+  for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/ ENV$/.test(entry.name)) continue;
+    walk(`${entry.name}/src`);
+  }
+  return links.sort();
 }
 
 function canonicalPath(projectDir, file) {
@@ -114,6 +146,9 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       errors.push(`源码不属于已声明 Domain：${file}（首级目录 ${scope.domain}）`);
     }
   }
+  for (const link of listSourceSymlinks(projectDir)) {
+    errors.push(`源码树禁止符号链接：${link}`);
+  }
   for (const environment of environments) {
     const dir = path.join(projectDir, environment.name, "src");
     if (!fs.existsSync(dir)) continue;
@@ -169,6 +204,9 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       }
       if (scope.kind === "domain" && scope.domain !== domain.name) {
         errors.push(`源码跨 Domain 认领：${pattern} 属于 ${scope.domain}，不能由 ${environment.name}/${domain.name}/${ownerId} 认领`); continue;
+      }
+      if (!pattern.includes("*") && isSymlinkPath(path.join(projectDir, pattern))) {
+        errors.push(`${environment.name}/${domain.name}/${ownerId}: 精确认领目标为符号链接，fail-closed：${pattern}`); continue;
       }
       const matcher = patternRegex(pattern);
       const matches = sourceFiles.filter((file) => matcher.test(file));

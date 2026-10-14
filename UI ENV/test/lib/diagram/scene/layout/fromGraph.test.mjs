@@ -10,7 +10,7 @@ const { loadProjectSource } = require("../../../../../../Backend ENV/src/Project
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 test("emit sequenceModel：Plan stage 可布局语义齐全", () => {
-  const source = loadProjectSource(path.resolve(HERE, "../../../../../_docs"));
+  const source = loadProjectSource(path.resolve(HERE, "../../../../../../_docs"));
   const out = Flow.compileFlow(source, new Set(["Plan"]), null, new Set());
   assert.ok(out.sequenceModel);
   const m = out.sequenceModel;

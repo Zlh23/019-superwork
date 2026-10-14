@@ -10,7 +10,7 @@ const { createSequenceRecorder } = require("../../../src/Compiler/flow/internal/
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
-const AI_DOCS = path.resolve(HERE, "../../../_docs");
+const AI_DOCS = path.resolve(HERE, "../../../../_docs");
 const aiSource = () => loadProjectSource(AI_DOCS);
 
 test("SequenceModel annotationId survives unrelated insertion while row id remains projection-local", () => {

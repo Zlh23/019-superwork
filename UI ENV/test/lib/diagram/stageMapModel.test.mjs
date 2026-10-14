@@ -20,7 +20,7 @@ const buildStageMapEdges=(stages,tabs,blocks)=>edgesCompiled(stages,tabs,blocks,
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 test("StageMap：Plan 暴露入口与推导出口，不依赖 stage 尾代码 out", async () => {
-  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../_docs")));
+  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../../_docs")));
   const layout = await buildStageMapLayout(ir.stages, ir.tabGroups, ir.blocks);
   const plan = layout.boxes.find(b => b.stage === "Plan");
   assert.ok(plan);
@@ -43,7 +43,7 @@ test("StageMap 不从 Stage 顺序推造入口与线性转移", async () => {
 });
 
 test("StageMap：真实 Start Stage 不得与虚拟 entry 身份碰撞", async () => {
-  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../_docs")));
+  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../../_docs")));
   const layout = await buildStageMapLayout(["Start", "Update", "End"], ir.tabGroups, ir.blocks);
   const edge = layout.edges.find(item => item.targetStage === "Update" && item.eventLabel === "updateWorkspace" && !item.condition);
   const exit = layout.exits.find(item => item.stage === "Start" && item.emitsEvent === "updateWorkspace");
@@ -54,7 +54,7 @@ test("StageMap：真实 Start Stage 不得与虚拟 entry 身份碰撞", async (
 });
 
 test("StageMap scope 根保留阶段行为身份，不增加事件输入口", async () => {
-  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../_docs")));
+  const ir = Flow.parseFlow(loadProjectSource(path.resolve(HERE, "../../../../_docs")));
   const layout = await buildStageMapLayout(ir.stages, ir.tabGroups, ir.blocks);
   const ports = layout.ports.filter(port => port.stage === "Update");
   assert.equal(ports.length, 1);

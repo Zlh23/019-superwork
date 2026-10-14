@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const Flow = require("../../../src/Compiler/flow.cjs");
 const { loadProjectSource: loadRealProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
-const WORKSPACE_DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../_docs");
+const WORKSPACE_DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../_docs");
 const workspaceSource = () => loadRealProjectSource(WORKSPACE_DOCS);
 
 test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {

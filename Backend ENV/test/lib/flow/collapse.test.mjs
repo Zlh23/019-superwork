@@ -65,7 +65,7 @@ test("折叠投影纯函数：同 env 内部线删除，跨 env 改写 stub", ()
 });
 
 test("折叠 UI：成功分支不得补造 ProjectSnapshot 与 UI Interface", () => {
-  const docs010 = path.resolve(HERE, "../../../_docs");
+  const docs010 = path.resolve(HERE, "../../../../_docs");
   const source = loadProjectSource(docs010);
   const ir = Flow.parseFlow(source);
   assert.deepEqual(ir.stages, ["Plan", "Build", "Start", "Update", "End"]);
@@ -86,7 +86,7 @@ test("折叠 UI：成功分支不得补造 ProjectSnapshot 与 UI Interface", ()
 });
 
 test("折叠 Backend：阶段 Note 与 Message 改写到 stub", () => {
-  const docs010 = path.resolve(HERE, "../../../_docs");
+  const docs010 = path.resolve(HERE, "../../../../_docs");
   const source = loadProjectSource(docs010);
   const r = Flow.compileFlow(
     source,
@@ -115,7 +115,7 @@ test("折叠 Backend：阶段 Note 与 Message 改写到 stub", () => {
 });
 
 test("折叠 Environment：stub 原位替换 Domain，不改变其余 actor 顺序", () => {
-  const docs010 = path.resolve(HERE, "../../../_docs");
+  const docs010 = path.resolve(HERE, "../../../../_docs");
   const source = loadProjectSource(docs010);
   const open = Flow.compileFlow(
     source,

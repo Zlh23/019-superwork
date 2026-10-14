@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const loadProjectSource = require("../../../src/ProjectDocuments/loadProjectSource.cjs").loadProjectSource;
 
 const { compileFlow } = require("../../../src/Compiler/flow/internal/index.cjs");
-const docs = fileURLToPath(new URL("../../../_docs", import.meta.url));
+const docs = fileURLToPath(new URL("../../../../_docs", import.meta.url));
 const ir = compileFlow(loadProjectSource(docs));
 const block = (name) => ir.blocks.find((item) => item.label === name);
 function flatten(nodes) {
