@@ -20,6 +20,11 @@ function hasCall(nodes) {
   });
 }
 
+function stampSourceRange(node, sourceRange) {
+  if (node && sourceRange) node.sourceRange = sourceRange;
+  return node;
+}
+
 function typeKey(value) {
   return String(value || "")
     .trim()
@@ -81,6 +86,25 @@ function cloneBlocks(blocks) {
   return JSON.parse(JSON.stringify(blocks || []));
 }
 
+/**
+ * 克隆展开：JSON 克隆后剥离所有节点的 sourceRange。
+ * 克隆展开没有直接源身份（继承原解析节点），不得伪造来源区间；
+ * 原解析节点（declaredInterfaceBodies）保留其自身 range。
+ */
+function cloneBlocksStripRange(blocks) {
+  const clone = cloneBlocks(blocks);
+  const strip = (nodes) => {
+    for (const node of nodes || []) {
+      if (!node) continue;
+      delete node.sourceRange;
+      if (node.children) strip(node.children);
+      for (const arm of node.arms || []) strip(arm.children);
+    }
+  };
+  strip(clone);
+  return clone;
+}
+
 function envSlug(name) {
   return String(name || "")
     .trim()
@@ -103,54 +127,57 @@ function isKnownDomain(name, envs) {
 }
 
 /** 流程行 → AST 节点（stage / event 声明体共用） */
-function parseFlowLine(line, envs) {
+function parseFlowLine(line, envs, sourceRange) {
   let match = line.match(/^(coroutine|thread)\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/);
   if (match) {
-    return { kind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] };
+    return stampSourceRange({ kind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] }, sourceRange);
   }
   match = line.match(/^mount\s+(coroutine|thread)\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/);
   if (match) {
-    return { kind: "mount", asyncKind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] };
+    return stampSourceRange({ kind: "mount", asyncKind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] }, sourceRange);
   }
   match = line.match(/^unmount\s+(coroutine|thread)\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)$/);
   if (match) {
-    return { kind: "unmount", asyncKind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] };
+    return stampSourceRange({ kind: "unmount", asyncKind: match[1], domain: match[2], interface: match[3], label: match[3], children: [] }, sourceRange);
   }
   match = line.match(/^loop\s+(.+)$/);
-  if (match) return { kind: "loop", label: match[1].trim(), children: [] };
+  if (match) return stampSourceRange({ kind: "loop", label: match[1].trim(), children: [] }, sourceRange);
   match = line.match(/^opt\s+(.+)$/);
-  if (match) return { kind: "opt", label: match[1].trim(), children: [] };
+  if (match) return stampSourceRange({ kind: "opt", label: match[1].trim(), children: [] }, sourceRange);
   match = line.match(/^alt\s+(.+)$/);
-  if (match) return { kind: "alt", arms: [{ label: match[1].trim(), children: [] }] };
+  if (match) return stampSourceRange({ kind: "alt", arms: [{ label: match[1].trim(), children: [] }] }, sourceRange);
   match = line.match(/^switch\s+(.+)$/);
-  if (match) return { kind: "switch", label: match[1].trim(), arms: [] };
+  if (match) return stampSourceRange({ kind: "switch", label: match[1].trim(), arms: [] }, sourceRange);
   match = line.match(/^out\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\(\s*\)\s*$/);
-  if (match) return { kind: "stage-out", domain: match[1], interface: match[2], children: [] };
+  if (match) return stampSourceRange({ kind: "stage-out", domain: match[1], interface: match[2], children: [] }, sourceRange);
   match = line.match(/^par\s+(.+)$/);
-  if (match) return { kind: "par", arms: [{ label: match[1].trim(), children: [] }] };
+  if (match) return stampSourceRange({ kind: "par", arms: [{ label: match[1].trim(), children: [] }] }, sourceRange);
   match = line.match(/^~>\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\((.*)\)(?:\s*->\s*(.+))?$/);
   if (match) {
-    return {
-      kind: "sub",
-      module: match[1],
-      interface: match[2],
-      args: match[3],
-      returns: match[4] ? match[4].trim() : "",
-      children: [],
-    };
+    return stampSourceRange(
+      {
+        kind: "sub",
+        module: match[1],
+        interface: match[2],
+        args: match[3],
+        returns: match[4] ? match[4].trim() : "",
+        children: [],
+      },
+      sourceRange,
+    );
   }
   match = line.match(/^#\s*([A-Za-z_]\w*)\s*:\s*(.+)$/);
   if (match) {
-    return { kind: "annotate", module: match[1], text: match[2].trim(), children: [] };
+    return stampSourceRange({ kind: "annotate", module: match[1], text: match[2].trim(), children: [] }, sourceRange);
   }
   match = line.match(/^env (.+)$/);
-  if (match) return { kind: "env", envName: match[1].trim(), children: [] };
+  if (match) return stampSourceRange({ kind: "env", envName: match[1].trim(), children: [] }, sourceRange);
   match = line.match(/^on ([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)$/);
   if (match) {
-    return { kind: "port-in", portName: match[1], args: match[2], children: [] };
+    return stampSourceRange({ kind: "port-in", portName: match[1], args: match[2], children: [] }, sourceRange);
   }
   match = line.match(/^await\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)$/);
-  if (match) return { kind: "await", args: match[1], children: [] };
+  if (match) return stampSourceRange({ kind: "await", args: match[1], children: [] }, sourceRange);
   // 内置 Human：ask Human {{Out}}.await({{In}})
   match = line.match(
     /^ask\s+([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\.await\s*\(\s*(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)\s*\))?$/,
@@ -165,7 +192,7 @@ function parseFlowLine(line, envs) {
     if (match[3]) {
       node.children = [{ kind: "await", args: match[3], children: [] }];
     }
-    return node;
+    return stampSourceRange(node, sourceRange);
   }
   match = line.match(/^event (.+?)\s*(?:->|→)\s*([A-Za-z_]\w*)\(\)\s*$/);
   if (match) {
@@ -189,26 +216,29 @@ function parseFlowLine(line, envs) {
       domain = parts[0];
       eventName = parts.slice(1).join(".");
     } else {
-      return { kind: "step", label: line, children: [] };
+      return stampSourceRange({ kind: "step", label: line, children: [] }, sourceRange);
     }
-    return {
-      kind: "event",
-      envSlug,
-      envName,
-      domain,
-      event: eventName,
-      entryInterface: interfaceName,
-      children: [
-        {
-          kind: "call",
-          module: domain,
-          interface: interfaceName,
-          args: "",
-          returns: "",
-          children: [],
-        },
-      ],
-    };
+    return stampSourceRange(
+      {
+        kind: "event",
+        envSlug,
+        envName,
+        domain,
+        event: eventName,
+        entryInterface: interfaceName,
+        children: [
+          {
+            kind: "call",
+            module: domain,
+            interface: interfaceName,
+            args: "",
+            returns: "",
+            children: [],
+          },
+        ],
+      },
+      sourceRange,
+    );
   }
   match = line.match(/^event (.+)$/);
   if (match) {
@@ -220,47 +250,59 @@ function parseFlowLine(line, envs) {
       resolveEnvSlug(parts[0], envs) &&
       !isKnownDomain(parts[0], envs)
     ) {
-      return {
-        kind: "event",
-        envSlug: parts[0],
-        envName: resolveEnvSlug(parts[0], envs),
-        domain: parts[1],
-        event: parts.slice(2).join("."),
-        children: [],
-      };
+      return stampSourceRange(
+        {
+          kind: "event",
+          envSlug: parts[0],
+          envName: resolveEnvSlug(parts[0], envs),
+          domain: parts[1],
+          event: parts.slice(2).join("."),
+          children: [],
+        },
+        sourceRange,
+      );
     }
     if (parts.length >= 2) {
-      return {
-        kind: "event",
-        envSlug: "",
-        envName: "",
-        domain: parts[0],
-        event: parts.slice(1).join("."),
-        children: [],
-      };
+      return stampSourceRange(
+        {
+          kind: "event",
+          envSlug: "",
+          envName: "",
+          domain: parts[0],
+          event: parts.slice(1).join("."),
+          children: [],
+        },
+        sourceRange,
+      );
     }
   }
   match = line.match(/^cross ([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\s*=>\s*(.+))?$/);
   if (match) {
-    return {
-      kind: "cross",
-      exportName: match[1],
-      portName: match[1],
-      args: match[2],
-      toEnv: match[3] ? match[3].trim() : "",
-      children: [],
-    };
+    return stampSourceRange(
+      {
+        kind: "cross",
+        exportName: match[1],
+        portName: match[1],
+        args: match[2],
+        toEnv: match[3] ? match[3].trim() : "",
+        children: [],
+      },
+      sourceRange,
+    );
   }
   match = line.match(/^call ([A-Za-z_]\w*)\.([A-Za-z_]\w*)\((.*)\)(?:\s*->\s*(.+))?$/);
   if (match) {
-    return {
-      kind: "call",
-      module: match[1],
-      interface: match[2],
-      args: match[3],
-      returns: match[4] ? match[4].trim() : "",
-      children: [],
-    };
+    return stampSourceRange(
+      {
+        kind: "call",
+        module: match[1],
+        interface: match[2],
+        args: match[3],
+        returns: match[4] ? match[4].trim() : "",
+        children: [],
+      },
+      sourceRange,
+    );
   }
   return null;
 }
@@ -371,7 +413,7 @@ function ioTagsEqual(a, b) {
   return true;
 }
 
-function desugarCStatement(line, envs) {
+function desugarCStatement(line, envs, sourceRange) {
 
   let text = String(line || "").replace(/\/\/.*$/, "").trim();
   if (!text || text === "{" || text === "}") return null;
@@ -379,28 +421,31 @@ function desugarCStatement(line, envs) {
 
   // $ 伪代码步骤：进入接口体 AST（CallStructure / 展开用）
   if (text.startsWith("$")) {
-    return {
-      kind: "step",
-      text: text.replace(/^\$\s?/, "").trim(),
-      children: [],
-    };
+    return stampSourceRange(
+      {
+        kind: "step",
+        text: text.replace(/^\$\s?/, "").trim(),
+        children: [],
+      },
+      sourceRange,
+    );
   }
 
   let match = text.match(/^handle\s+(.+)$/);
   if (match) {
     const typed = match[1].trim().match(/^(trigger|notification|result)\s+(.+)$/);
-    const node = parseFlowLine("event " + (typed ? typed[2] : match[1].trim()), envs);
+    const node = parseFlowLine("event " + (typed ? typed[2] : match[1].trim()), envs, sourceRange);
     if (node && typed) node.eventKind = typed[1];
     return node;
   }
 
   match = text.match(/^mount\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+as\s+(coroutine|thread)$/);
   if (match) {
-    return parseFlowLine("mount " + match[3] + " " + match[1] + " " + match[2], envs);
+    return parseFlowLine("mount " + match[3] + " " + match[1] + " " + match[2], envs, sourceRange);
   }
   match = text.match(/^unmount\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+as\s+(coroutine|thread)$/);
   if (match) {
-    return parseFlowLine("unmount " + match[3] + " " + match[1] + " " + match[2], envs);
+    return parseFlowLine("unmount " + match[3] + " " + match[1] + " " + match[2], envs, sourceRange);
   }
 
   // ask Human {{T}}.await({{U}})
@@ -408,14 +453,14 @@ function desugarCStatement(line, envs) {
     /^ask\s+([A-Za-z_]\w*)\s+(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)(?:\.await\s*\(\s*(\{\{[A-Z][A-Za-z0-9_]*\}\}|[A-Z][A-Za-z0-9_]*)\s*\))?$/,
   );
   if (match) {
-    const node = parseFlowLine(text, envs);
+    const node = parseFlowLine(text, envs, sourceRange);
     if (match[3] && node) node._awaitTail = true;
     return node;
   }
 
   // Retired event-output tag syntax must not fall through to Bridge.out.
   match = text.match(/^tag\.out\s+\S+(?:\s*=>\s*.+)?$/);
-  if (match) return { kind: "step", text, children: [] };
+  if (match) return stampSourceRange({ kind: "step", text, children: [] }, sourceRange);
 
   // Bridge.out Type  （新语法；等价于 Bridge.cross({{Type}})）
   match = text.match(
@@ -427,7 +472,7 @@ function desugarCStatement(line, envs) {
     const crossLine = toEnv
       ? "cross " + match[1] + " " + typeArg + " => " + toEnv
       : "cross " + match[1] + " " + typeArg;
-    return parseFlowLine(crossLine, envs);
+    return parseFlowLine(crossLine, envs, sourceRange);
   }
 
   // Port.cross({{T}}) / Port.cross({{T}} => Env) / .await({{U}})
@@ -439,9 +484,9 @@ function desugarCStatement(line, envs) {
     const crossLine = toEnv
       ? "cross " + match[1] + " " + match[2] + " => " + toEnv
       : "cross " + match[1] + " " + match[2];
-    const cross = parseFlowLine(crossLine, envs);
+    const cross = parseFlowLine(crossLine, envs, sourceRange);
     if (match[4]) {
-      const aw = parseFlowLine("await " + match[4], envs);
+      const aw = parseFlowLine("await " + match[4], envs, sourceRange);
       cross.children = [aw];
       cross._awaitTail = true;
     }
@@ -459,19 +504,22 @@ function desugarCStatement(line, envs) {
       match[3] +
       ")" +
       (match[4] ? " -> " + match[4] : "");
-    return parseFlowLine(callLine, envs);
+    return parseFlowLine(callLine, envs, sourceRange);
   }
 
   // 处理其他仍受支持的 Flow 语句行
-  const flowed = parseFlowLine(text, envs);
+  const flowed = parseFlowLine(text, envs, sourceRange);
   if (flowed) return flowed;
 
   // 第三层内部：无 `$` 前缀的散文步骤
-  return {
-    kind: "step",
-    text,
-    children: [],
-  };
+  return stampSourceRange(
+    {
+      kind: "step",
+      text,
+      children: [],
+    },
+    sourceRange,
+  );
 }
 
 function desugarInterfaceStatements(rawLines, envs, warnings, where) {
@@ -481,7 +529,11 @@ function desugarInterfaceStatements(rawLines, envs, warnings, where) {
       const t = String(raw.line || "").trim();
       // # 说明给人看（不进 AST）；$ 伪代码进 AST；// 行注释
       if (!t || t.startsWith("//") || t.startsWith("#")) continue;
-      entries.push({ depth: raw.depth, line: stripImplementationFile(t) });
+      entries.push({
+        depth: raw.depth,
+        line: stripImplementationFile(t),
+        ...(raw.sourceRange ? { sourceRange: raw.sourceRange } : {}),
+      });
     } else {
       const t = String(raw || "").trim();
       if (!t || t.startsWith("//") || t.startsWith("#")) continue;
@@ -523,6 +575,14 @@ function desugarIndentEntries(entries, envs, warnings, where) {
     const e = entries[i];
     const head = e.line.replace(/\s*\{\s*$/, "");
 
+    // 退役语法（phase/pretest/ai/human）在 Interface 体实际解析输入中报错，
+    // 由 Compile validation 作为错误上报；不静默跳过。
+    if (/^(phase|pretest|ai|human)\b/.test(head)) {
+      if (warnings) warnings.push((where || "方法体") + " 退役语法不再支持：" + head);
+      i += 1;
+      continue;
+    }
+
     const elseMatch = head.match(/^else\s+(.+)$/);
     if (elseMatch) {
       const childEntries = [];
@@ -549,7 +609,7 @@ function desugarIndentEntries(entries, envs, warnings, where) {
     }
 
     if (/^switch\s+/.test(head)) {
-      const headNode = parseFlowLine(head, envs);
+      const headNode = parseFlowLine(head, envs, e.sourceRange);
       const caseDepth = childEntries.length
         ? Math.min(...childEntries.map((item) => item.depth))
         : e.depth + unit;
@@ -582,17 +642,17 @@ function desugarIndentEntries(entries, envs, warnings, where) {
 
     // alt：只收更深缩进；同层 Message/Call 不吸收（避免错臂）
     if (/^alt\s+/.test(head)) {
-      let headNode = parseFlowLine(head, envs);
-      if (!isValidFlowNode(headNode)) headNode = desugarCStatement(head, envs);
+      let headNode = parseFlowLine(head, envs, e.sourceRange);
+      if (!isValidFlowNode(headNode)) headNode = desugarCStatement(head, envs, e.sourceRange);
       const kids = desugarIndentEntries(childEntries, envs, warnings, where);
       headNode.arms[0].children = kids;
       flat.push(headNode);
       continue;
     }
 
-    let headNode = parseFlowLine(head, envs);
+    let headNode = parseFlowLine(head, envs, e.sourceRange);
     if (!isValidFlowNode(headNode)) {
-      headNode = desugarCStatement(head, envs);
+      headNode = desugarCStatement(head, envs, e.sourceRange);
     }
     if (!isValidFlowNode(headNode)) {
       if (warnings) warnings.push((where || "方法体") + " 无法解析：" + head);
@@ -718,7 +778,7 @@ function desugarIndentEntries(entries, envs, warnings, where) {
 }
 
 /** 从 parentDepth 之下收集缩进行，返回 entries 与最后消费的 li */
-function collectIndentedEntries(srcLines, li, parentDepth) {
+function collectIndentedEntries(srcLines, li, parentDepth, lineRanges) {
   const body = [];
   let cur = li;
   while (cur + 1 < srcLines.length) {
@@ -731,7 +791,11 @@ function collectIndentedEntries(srcLines, li, parentDepth) {
     if (line.startsWith("%%") || line.startsWith("project:")) break;
     if (depth <= parentDepth) break;
     cur += 1;
-    body.push({ depth, line });
+    body.push({
+      depth,
+      line,
+      ...(lineRanges && lineRanges[cur] ? { sourceRange: lineRanges[cur] } : {}),
+    });
   }
   return { body, endLi: cur };
 }
@@ -827,8 +891,8 @@ function expandDeclaredEvents(
           const rest = (node.children || []).slice();
           // 瘦 call：整段换方法体；已有链式后续 call：方法体插到前面
           node.children = isThinCall(node)
-            ? cloneBlocks(body)
-            : cloneBlocks(body).concat(rest);
+            ? cloneBlocksStripRange(body)
+            : cloneBlocksStripRange(body).concat(rest);
         }
       }
     }
@@ -1090,6 +1154,7 @@ module.exports = {
   rememberOwner,
   ownerList,
   cloneBlocks,
+  cloneBlocksStripRange,
   envSlug,
   resolveEnvSlug,
   parseFlowLine,

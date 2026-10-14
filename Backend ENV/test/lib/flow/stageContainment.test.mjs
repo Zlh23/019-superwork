@@ -27,7 +27,17 @@ test("Adding containment preserves original Stage inputs, expanded calls and tab
   const before = Flow.parseFlow(flat);
   const after = Flow.parseFlow(current);
   assert.deepEqual(after.tabGroups, before.tabGroups);
-  const shape = blocks => blocks.map(({parent, ...block}) => block).sort((a,b) => a.label.localeCompare(b.label));
+  const withoutSourceRanges = value => {
+    if (Array.isArray(value)) return value.map(withoutSourceRanges);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== "sourceRange")
+        .map(([key, item]) => [key, withoutSourceRanges(item)]),
+    );
+  };
+  const shape = blocks => withoutSourceRanges(blocks.map(({parent, ...block}) => block))
+    .sort((a,b) => a.label.localeCompare(b.label));
   assert.deepEqual(shape(after.blocks), shape(before.blocks));
   assert.deepEqual(after.stageParents, { Plan: "Update", Build: "Update" });
 });

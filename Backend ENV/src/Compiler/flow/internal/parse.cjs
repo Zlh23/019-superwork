@@ -30,6 +30,52 @@ const {
   collectStageExposedInterfaces,
 } = S;
 const { buildCallStructure } = require("./callStructure.cjs");
+
+/** UTF-8 字节长度（sourceRange 一律按原始 UTF-8 字节，不用 JS 字符索引） */
+function byteLength(value) {
+  return Buffer.byteLength(String(value || ""), "utf8");
+}
+
+/**
+ * 为完整 source 字符串的每个 Controlled Flow 行计算半开 UTF-8 字节区间。
+ * 偏移相对于传入 compileFlow(source) 的完整输入，含 fence 之前的字节；
+ * 区间覆盖去掉行首缩进与行尾空白后的整行（含 // 注释、: file.md 后缀与行尾 {）。
+ * CRLF 按原始字节计入分隔符。
+ */
+function flowLineRanges(source) {
+  const text = String(source || "");
+  const match = /```controlled-flow[^\n]*\r?\n([\s\S]*?)```/.exec(text);
+  if (!match) return [];
+  // match.index / match[0].length 是 JS 字符索引；fence 前若有多字节字符，
+  // 必须换算成 UTF-8 字节偏移，才能与后续按字节累加的 cursor 对齐。
+  const contentCharIndex = match.index + match[0].indexOf("\n") + 1;
+  const contentStart = byteLength(text.slice(0, contentCharIndex));
+  const ranges = [];
+  let rest = match[1];
+  let cursor = contentStart;
+  for (;;) {
+    const nl = /\r?\n/.exec(rest);
+    const lineText = nl ? rest.slice(0, nl.index) : rest;
+    const lead = /^[\t ]*/.exec(lineText)[0];
+    const trimmed = lineText.trim();
+    if (trimmed) {
+      const startByte = cursor + byteLength(lead);
+      ranges.push({ startByte, endByte: startByte + byteLength(trimmed) });
+    } else {
+      ranges.push(null);
+    }
+    if (!nl) break;
+    cursor += byteLength(lineText) + byteLength(nl[0]);
+    rest = rest.slice(nl.index + nl[0].length);
+  }
+  return ranges;
+}
+
+/** 给直接由源行创建的节点盖来源区间；合成/推导节点不调用此函数 */
+function stampNode(node, range) {
+  if (node && range) node.sourceRange = range;
+  return node;
+}
 const { resolvePlan } = require("./resolve.cjs");
 
 /**
@@ -124,6 +170,7 @@ function buildIr(source) {
     return { hasFlow: false, warnings: ["没有 controlled-flow 块"], stages: [], alts: [], tabGroups: [], callOwners, humans: [] };
   }
 
+  const lineRanges = flowLineRanges(source);
   blocks = [];
   const seen = new Set();
   let env = null;
@@ -137,6 +184,7 @@ function buildIr(source) {
   for (let li = 0; li < srcLines.length; li++) {
     const raw = srcLines[li];
     let { depth, line } = splitIndent(raw);
+    const lineRange = lineRanges[li] || null;
     let isBehaviorDeclaration = false;
     if (!line || line.startsWith("%%")) continue;
     if (skippedEventBodyDepth !== null) {
@@ -161,11 +209,14 @@ function buildIr(source) {
       continue;
     }
 
-    // 结构元数据：phase / pretest / ai / human — 出图不取，右侧面板另析
+    // 退役语法：phase / pretest 包装块与 ai / human 角色标题。Controlled Flow
+    // 实际解析输入中出现即报错（诊断经 Compile validation 作为错误上报），不再
+    // 静默跳过。围栏外 prose、示例与 _docs/test 元数据不在此列。
     if (
       /^(phase|pretest)\b/.test(line) ||
       /^(ai|human)\b/.test(line)
     ) {
+      warnings.push("退役语法不再支持：" + line);
       continue;
     }
 
@@ -429,7 +480,7 @@ function buildIr(source) {
         break;
       }
       if (hasBody) {
-        const collected = collectIndentedEntries(srcLines, li, depth);
+        const collected = collectIndentedEntries(srcLines, li, depth, lineRanges);
         li = collected.endLi;
         const ast = desugarInterfaceStatements(
           collected.body,
@@ -497,6 +548,7 @@ function buildIr(source) {
           _stageRole: "in",
           _scopeRoot: rootKind === "scope",
         };
+        stampNode(callNode, lineRange);
         block.children.push(callNode);
         rememberOwner(callOwners, iface + "()", domain);
         continue;
@@ -516,7 +568,7 @@ function buildIr(source) {
     // stage 容器：靠更深缩进收体（不再使用花括号）
     {
       const head = line.replace(/\s*\{\s*$/, "");
-      let container = parseFlowLine(head, envs);
+      let container = parseFlowLine(head, envs, lineRange);
       const isContainer =
         isValidFlowNode(container) &&
         (container.kind === "env" ||
@@ -535,12 +587,12 @@ function buildIr(source) {
         break;
       }
       if (isContainer && hasBody) {
-        const collected = collectIndentedEntries(srcLines, li, depth);
+        const collected = collectIndentedEntries(srcLines, li, depth, lineRanges);
         li = collected.endLi;
         const kids = desugarInterfaceStatements(collected.body, envs, warnings, head);
         if (container.kind === "switch") {
           const parsed = desugarInterfaceStatements(
-            [{ depth, line: head }, ...collected.body],
+            [{ depth, line: head, sourceRange: lineRange }, ...collected.body],
             envs,
             warnings,
             head,
@@ -576,7 +628,7 @@ function buildIr(source) {
       }
       const elseHead = head.match(/^else\s+(.+)$/);
       if (elseHead && hasBody) {
-        const collected = collectIndentedEntries(srcLines, li, depth);
+        const collected = collectIndentedEntries(srcLines, li, depth, lineRanges);
         li = collected.endLi;
         const kids = desugarInterfaceStatements(collected.body, envs, warnings, head);
         walkRememberOwners(kids, callOwners);
@@ -603,7 +655,7 @@ function buildIr(source) {
       }
       const andHead = head.match(/^and\s+(.+)$/);
       if (andHead && hasBody) {
-        const collected = collectIndentedEntries(srcLines, li, depth);
+        const collected = collectIndentedEntries(srcLines, li, depth, lineRanges);
         li = collected.endLi;
         const kids = desugarInterfaceStatements(collected.body, envs, warnings, head);
         walkRememberOwners(kids, callOwners);
@@ -654,10 +706,10 @@ function buildIr(source) {
       continue;
     }
 
-    const node = parseFlowLine(line, envs);
+    const node = parseFlowLine(line, envs, lineRange);
     if (!isValidFlowNode(node)) {
       // 尝试 C 语句（stage 内平铺）
-      const cnode = desugarCStatement(line, envs);
+      const cnode = desugarCStatement(line, envs, lineRange);
       if (isValidFlowNode(cnode)) {
         if (cnode.kind === "call" || cnode.kind === "sub") {
           rememberOwner(callOwners, cnode.interface + "(" + cnode.args + ")", cnode.module);

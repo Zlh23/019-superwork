@@ -29,7 +29,17 @@ function compileFlow(source) {
     ...judgeSelfCalls(blocks),
     ...judgeAwaitVariableClash(blocks, ir.declaredInterfaceBodies),
   ];
-  return { ir, errors, warnings: [...(ir.warnings || [])] };
+  // 严格编译：Parser 诊断（ir.warnings）已由 validatePlanIR 作为阻断错误纳入 errors，
+  // 不再作为 warning 重复暴露。非阻断 warnings 只收纳 Compiler 明确判定为非阻断的诊断。
+  // 各通道按完整消息文本去重；同一消息同时出现时 error 优先，从 warnings 移除。
+  const errorSet = new Set(errors.filter(Boolean));
+  const dedupedErrors = [...errorSet];
+  const dedupedWarnings = [];
+  for (const message of (ir.warnings || []).filter(Boolean)) {
+    if (errorSet.has(message)) continue;
+    if (!dedupedWarnings.includes(message)) dedupedWarnings.push(message);
+  }
+  return { ir, errors: dedupedErrors, warnings: dedupedWarnings };
 }
 
 /** Return the Compiler-owned logical projection and its control-spine diagnostics. */

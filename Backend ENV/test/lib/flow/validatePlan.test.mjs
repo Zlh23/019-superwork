@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { parseFlow } = require("../../../src/Compiler/flow/internal/parse.cjs");
 const { validatePlanIR } = require("../../../src/Compiler/flow/internal/validatePlan.cjs");
 const { projectNoteSegments, interfaceOps } = require("../../../src/Compiler/flow/internal/callStructure.cjs");
+const { compileFlow } = require("../../../src/Compiler/compileFlow.cjs");
 
 function validate(body) {
   return validatePlanIR(parseFlow(`\`\`\`controlled-flow\n${body}\n\`\`\``));
@@ -262,7 +263,7 @@ test("严格规范：自指项目文档通过严格检测", () => {
   const { fileURLToPath } = require("node:url");
   const { loadProjectSource } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
 
-  const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../_docs");
+  const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../_docs");
   const ir = parseFlow(loadProjectSource(docsDir));
   const result = validatePlanIR(ir);
   assert.equal(result.ok, true, result.errors.join("\n"));
@@ -270,4 +271,226 @@ test("严格规范：自指项目文档通过严格检测", () => {
   const segments = projectNoteSegments(ops);
   assert.equal(segments.ok, true, segments.errors.join("\n"));
   assert.ok(ops.length >= 1);
+});
+
+// ---- C-06 Bridge cross 解析策略直接测试 ----
+
+test("C-06：显式 => ENV 唯一匹配接收订阅解析通过", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload => EnvB
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> recv()
+    recv()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, true, result.errors.join("\n"));
+});
+
+test("C-06：显式 => ENV 缺少接收订阅报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload => EnvB
+declare environment EnvB
+  import bridge App
+  domain B
+    run()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join("\n"), /显式目标缺少接收订阅/);
+});
+
+test("C-06：显式 => ENV 目标 Environment 不存在报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload => EnvX
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> recv()
+    recv()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join("\n"), /显式目标 Environment 不存在/);
+});
+
+test("C-06：显式 => ENV 订阅存在但 Interface 无效报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload => EnvB
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> ghost()
+    run()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join("\n"), /显式目标 Interface 无效/);
+});
+
+test("C-06：隐式目标恰有一个匹配订阅解析通过", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> recv()
+    recv()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, true, result.errors.join("\n"));
+});
+
+test("C-06：隐式目标无订阅为合法 outbound-only，不报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload
+declare environment EnvB
+  import bridge App
+  domain B
+    run()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.errors.filter((e) => /cross/.test(e)).length, 0, result.errors.join("\n"));
+});
+
+test("C-06：隐式目标多接收订阅歧义报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  import bridge App
+  domain A
+    send()
+      App.out Payload
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> recv()
+    recv()
+      $ h
+declare environment EnvC
+  import bridge App
+  domain C
+    event App.In.Payload -> recv2()
+    recv2()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+bridge App EnvA to EnvC
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join("\n"), /接收端歧义/);
+});
+
+test("C-06：源 Bridge/port 未声明报错", () => {
+  const result = validate(`
+declare bridge App
+  out plain({{Payload}})
+declare environment EnvA
+  domain A
+    send()
+      App.out Payload
+declare environment EnvB
+  import bridge App
+  domain B
+    event App.In.Payload -> recv()
+    recv()
+      $ h
+project: reset
+bridge App EnvA to EnvB
+stage Main
+  in A.send()
+`);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join("\n"), /源 Bridge\/port 未声明/);
+});
+
+
+// ---- C-05 诊断通道契约：Parser 诊断只作阻断 errors，按完整文本去重，error 优先 ----
+
+test("C-05：编译结果把 Parser 诊断只作为阻断 errors，不在 warnings 重复", () => {
+  const source = "\`\`\`controlled-flow\ndeclare environment Runtime\n  domain A\n    event Start → start()\n    start()\n      handle Missing.Unknown\n        \$ handle event\nstage Main\n  in A.start()\n\`\`\`";
+  const warning = "event 找不到 Domain：Missing";
+  const compiled = compileFlow(source);
+  assert.equal(compiled.errors.filter((item) => item === warning).length, 1);
+  assert.equal(compiled.warnings.filter((item) => item === warning).length, 0);
+});
+
+test("C-05：同一诊断文本在 errors 内去重", () => {
+  const source = "\`\`\`controlled-flow\ndeclare environment Runtime\n  domain A\n    event Start → start()\n    start()\n      handle Missing.Unknown\n        \$ handle event\n      handle Missing.Other\n        \$ handle event 2\nstage Main\n  in A.start()\n\`\`\`";
+  const compiled = compileFlow(source);
+  const warning = "event 找不到 Domain：Missing";
+  assert.equal(compiled.errors.filter((item) => item === warning).length, 1);
+  assert.equal(new Set(compiled.errors).size, compiled.errors.length);
+});
+
+test("C-05：同文同时出现时 error 优先并从 warnings 移除", () => {
+  // 构造同一完整消息既来自 errors 又来自 warnings 通道：直接对 facade 结果做去重契约校验。
+  const source = "\`\`\`controlled-flow\ndeclare environment Runtime\n  domain A\n    event Start → start()\n    start()\n      handle Missing.Unknown\n        \$ handle event\nstage Main\n  in A.start()\n\`\`\`";
+  const compiled = compileFlow(source);
+  const overlap = compiled.errors.filter((item) => compiled.warnings.includes(item));
+  assert.deepEqual(overlap, [], "同一消息不得同时出现在 errors 与 warnings");
 });
