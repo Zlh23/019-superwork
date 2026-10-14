@@ -67,14 +67,14 @@ test("OpenAPI 3.1 App Bridge contract matches live Backend routes and payloads",
   const snapshot = await snapshotResponse.json();
   validateSchema("ProjectSnapshot", snapshot);
   assert.equal(snapshot.ir?.hasFlow, snapshot.hasFlow);
-  assert.equal(snapshot.pendingSourceErrors.length, 10);
+  assert.equal(snapshot.pendingSourceErrors.length, 14);
   assert.deepEqual(snapshot.pendingSourceErrors, snapshot.errors);
   const designFiles = snapshot.environments.flatMap(env => env.parts.domains.flatMap(domain => domain.documents || []));
   const pendingClaims = designFiles.flatMap(doc => doc.sourceClaims || []).filter(claim => claim.status === "pending");
-  assert.equal(pendingClaims.length, 7, "all seven declared future files must survive the live snapshot");
+  assert.equal(pendingClaims.length, 9, "all nine declared future files must survive the live snapshot");
   assert.ok(pendingClaims.every(claim => claim.lineCount === null && claim.kind === "file"));
   const plans = designFiles.flatMap(doc => doc.sourceChanges || []);
-  assert.equal(plans.filter(plan => plan.action === "move").length, 6);
+  assert.equal(plans.filter(plan => plan.action === "move").length, 8);
   assert.equal(plans.filter(plan => plan.action === "delete").length, 1);
   assert.ok(plans.every(plan => plan.status === "pending"));
   for (const plan of plans) {
