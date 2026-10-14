@@ -6,7 +6,7 @@
 
 执行顺序按依赖分层：ProjectDocuments 与 FileRules 提供文档模型/规则 → Compiler 建立语义模型与投影 → DesignReview → Workspace 用例/诊断 → Gateway 协议 → UI Context/Documents/Diagram → Annotations/ProjectInspector → Layout 接线与 Review 来源退役 → Agent Plan/Build/执行编排。层内依赖按设计文档逐项复核后派发。U-15 导航页、U-16/U-17 来源设计和无源码设计仍独立执行。
 
-当前登记 46 份内部设计；尚未派发 31 份、进行中 0 份、已完成 15 份。B-01 原交付、源码批注解析和 sourceMap/选择写入增量均已独立验收（最近增量 case 8e063684-1c02-4fa8-b288-ae764e5b6f6e）；B-02 原交付和后续源码批注阅读投影增量均独立验收（增量 case f874668c-a1a0-4589-b17f-1de38d664167）。C-01 至 C-06 Compiler 卡、D-01 源码批注纯规则增量（case cf1baef9-b378-4eca-a241-4bb5f4e422a0）及 W-01 诊断结果归一（case e0db17e4-49f1-4a1e-9bd6-cd011b7443b9）均经主 Agent 独立验收。Backend 全量测试仍有跨设计失败，按所属卡处理；不影响本台账的单卡证据边界。此处源码路径是文档认领目标，可能含尚未创建的 pending 路径；不代表文件已存在或功能已实现。
+当前登记 46 份内部设计；尚未派发 31 份、进行中 1 份、已完整验收 14 份。C-04 的 StageMap/inputKinds 基础增量已独立验收；其源码批注 Flow 投影增量仍未验收。B-01 原交付、源码批注解析和 sourceMap/选择写入增量均已独立验收（最近增量 case 8e063684-1c02-4fa8-b288-ae764e5b6f6e）；B-02 原交付和后续源码批注阅读投影增量也已验收（增量 case f874668c-a1a0-4589-b17f-1de38d664167）。C-01 至 C-03、C-05、C-06、D-01 与 W-01 均经主 Agent 独立验收。Backend 全量测试仍有跨设计失败，按所属卡处理；不影响本台账的单卡证据边界。此处源码路径是文档认领目标，可能含尚未创建的 pending 路径；不代表文件已存在或功能已实现。
 
 | Card | 正式内部设计 | Domain | 当前源码认领 / 文件动作 | Types | 验收场景 | Depends on | 负责 Agent / case | 状态 | 独立验收结论 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -69,7 +69,17 @@
 
 提供者到消费者的卡级顺序：B-01 → B-02 → F-04 → F-05 → F-03 → F-01 → F-02 → C-06 → C-01 → C-05 → C-04 → C-02 → C-03 → D-01 → W-01 → B-03 → G-01 → G-03 → G-06 → G-07 → G-02 → G-04 → G-05 → U-01 → U-03 → U-04 → U-06 → U-05 → U-08 → U-10 → U-11 → U-12 → U-13 → U-14 → U-09 → U-07 → U-19 → U-21 → U-02 → U-16 → U-17 → U-15 → A-03 → A-01 → A-02 → A-04.
 
-截至 W-01 接受：15/46 completed，0 in-progress，31 pending；46 份设计数量不变，无新增或退役设计文档。Backend 全量测试当前为 301/313，12 个跨设计失败；按所属卡处理，不把全量失败归入 W-01。
+截至 2026-10-15 catch-up：14/46 completed，1 in-progress（C-04 source annotation projection），31 pending；46 份设计数量不变，无新增或退役设计文档。C-04 StageMap/inputKinds 基础增量已提交 `ad94ad1`；C-04 后续增量尚未验收。最近一次记录的 Backend 全量结果为 314 项中 300 通过、14 失败；这些跨设计失败未作为任何新阶段的全量通过证据。
+
+### 已推送阶段提交
+
+- B-01: `d23591a`（源码装配、批注记录、sourceMap 与写回）；B-01 snapshot baseline: `2f07678`。
+- B-02: `0853f6a`（批注 YAML 从阅读投影中剔除）。
+- C-01: `c87e2c6`; C-02: `9039e43`; C-03: `2725d7f`。
+- C-04 StageMap/inputKinds base: `ad94ad1`；C-04 source annotation projection 尚未接受或提交。
+- C-05/C-06 accepted validation/parser increments: `1b8d220`。
+- D-01: `ba4a17b`; W-01: `2c1190c`。
+- FileRules accepted source-layout/test work: `136c657`, `ccaa36a`; `1390c60` publishes the Domain design/status register. Commit bodies state each scope and recorded verification limits.
 
 若一张卡发现新增依赖，主 Agent先更新该卡和受影响后续顺序，再继续；不得并行派发。`U-16/U-17` 的源设计核对不得提前解除 owner；新目标设计先接纳代码与测试，源卡再完成退役结论。
 
