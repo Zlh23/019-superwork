@@ -38,3 +38,43 @@ serveFlowProjection()
   Workspace.projectFlow() → {{FlowProjection}} : projectRoute.ts
   App.out FlowProjection : projectRoute.ts
 ```
+
+## 重构目标与实现迁移
+
+该设计承担：将 Workspace/DesignReview 的公开数据映射到 App Bridge HTTP/JSON/SSE 路由与 OpenAPI wire 契约。
+
+### 目标契约
+
+在不推翻现有 HTTP/SSE 生命周期的前提下，把 [flow-projection](../Compiler/flow-projection.md) 的 topology 语义映射进唯一 OpenAPI/DTO 契约；定义 UI request→snapshot/projection 的一致类型；区分 SSE invalidation event 和 ProjectSnapshot。修正 Annotation request 命名仅当核对后确属同一概念漂移。
+
+### 审查基线与实现差距
+
+App Bridge 设计总体与生产 route 和 OpenAPI 契约相符；SSE 只发项目名，UI 随后重新请求快照。StageMap producer 当前缺 `scope/in` root kind；App Bridge/UI DTO 也没有该字段。Annotation request 存在模型命名疑点。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[flow-projection](../Compiler/flow-projection.md) 完成后再动 wire shape；重大兼容变化先由主 Agent确认策略。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+OpenAPI、Backend serialization、UI wire DTO、SSE 消费/重取流程一致；contract tests 覆盖真实 scope/in production payload 和错误状态；运行 Backend contract tests/typecheck，UI Bridge tests/typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## pending 认领数据的适配目标
+
+保留文档声明的计划文件与真实解析统计的区别，支持 UI 将未存在认领显示为 pending；不能只序列化 resolved stats 后丢失计划路径。若新增存在状态/进度字段，须在此设计同步 OpenAPI、Backend serialization 和 UI wire DTO，不在本轮声称这些字段已实现。现阶段缺文件诊断仍随现有项目结果返回。
+
+## 文件计划动作的协议投影目标
+
+文档阅读响应需要同时携带文件事实与结构化变更意图，供 UI 显示 create/modify/deprecate/delete/move 和 pending/in-progress/completed 等状态。字段/schema 和兼容在本设计的后续实施中同步 OpenAPI、Backend serialization、UI DTO；当前没有增加 wire 字段，不把文档约定误报为已支持的 API。
+
+## 本轮两项能力的实际实现
+
+已实现 pending 源码认领与动态文件计划的读取/校验/呈现，不执行项目整体重构，也不实际移动/删除已登记脚本。sourceClaims 保留 path、existing/pending、file/pattern 和真实行数或 null；sourceChanges 保留动作、执行状态、源/目标与原因，解析错误仍可读。界面按 pending 使用虚线，动作与状态分别展示。
+
+缺文件诊断仍在 errors，Validate 仍如实失败；只有后端按已登记 pending 认领精确匹配的 pendingSourceErrors 不阻断文档规划期间的 Control Flow/StageMap 查看，其余错误继续阻断。实际文件/归属冲突仍是错误；没有创建占位文件来消除诊断。

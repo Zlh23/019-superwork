@@ -47,3 +47,7 @@ declare environment Agent ENV
     Plan() → {{Plan}} [Mcp.out ValidationRequest, Mcp.in ValidationResult]
     Build() → {{BuildResult}}
 ```
+
+### 文档执行责任
+
+Environment 结构保持；主 Agent依据各 Domain 主文档维护职责和公开声明，Cursor Agent依据单份内部设计完成实现闭环。正式执行关系见 [正式文档执行编排](../_Agent-ENV/Agent/refactoring-execution.md)。Environment 级验证包括该环境独立运行/协作条件、每个 Domain 的代表性场景与跨环境通信；当前文档更新不代表这些验证已完成。

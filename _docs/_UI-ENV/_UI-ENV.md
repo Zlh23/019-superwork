@@ -36,7 +36,9 @@
 | Context | [项目快照、阅读状态与 Focus](./Context/Context.md) |
 | Documents | [文档阅读与导航](./Documents/Documents.md) |
 | Diagram | [StageMap、Control Flow 与绘制](./Diagram/Diagram.md) |
-| Review | [诊断、通知与批注](./Review/Review.md) |
+| Annotations | [批注工作流目标](./Annotations/Annotations.md)，待内部设计迁移后启用公开能力 |
+| ProjectInspector | [项目检查目标](./ProjectInspector/ProjectInspector.md)，待内部设计迁移后启用公开能力 |
+| Review | [当前诊断/批注迁移入口](./Review/Review.md)，保留实际认领直到目标接纳 |
 
 ```controlled-flow
 declare environment UI ENV
@@ -71,6 +73,10 @@ declare environment UI ENV
     renderSequence() [App.out FlowProjectionRequest, App.in FlowProjection]
     acceptFlowProjection()
 
+  domain Annotations
+
+  domain ProjectInspector
+
   domain Review
     event ReviewHostReady → renderReview()
     renderReview()
@@ -83,3 +89,9 @@ declare environment UI ENV
     revealAnnotation()
     chooseAnnotation() [App.out AnnotationSelection, App.in AnnotationView]
 ```
+
+### 重构与迁移边界
+
+目标为 Context、Documents、Diagram、Annotations、ProjectInspector、Layout 六个 Domain。Review 仅为当前过渡态保留。主 Agent维护本 Environment 的公开声明；两个新 Domain 的能力由对应内部设计完成源码迁移时才启用，不提前声明无实现的公开 Interface。现行 Review 接口维持真实执行链，不能在新设计文档中重复实现。
+
+Environment 验证包括独立安装/启动、HTTP 代理不导入 Backend、真实文档/StageMap/Control Flow/批注/检查旅程和组件资源清理；未运行场景不标通过。

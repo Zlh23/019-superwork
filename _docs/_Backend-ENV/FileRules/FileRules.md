@@ -25,4 +25,22 @@
 
 这些文件是规则定义的唯一归属；其他文档引用规则，不维护副本。业务算法、布局和动画仍由其所属 Domain 定义。规则调整先修改这里，再同步 Compiler 检查与相应消费方。
 
-FileRules 拥有规则及其机械执行实现；现有校验入口保持兼容，不制造 Stage 调用。Compiler 的[文档检查实现](../FileRules/documentation-contract.md)负责执行规则；机械检查尚未覆盖的契约必须如实报告，不把规则文档当成已实现证明。
+FileRules 拥有规则及其机械执行实现；现有校验入口保持兼容，不制造 Stage 调用。FileRules 的[文档检查实现](../FileRules/documentation-contract.md)负责执行规则；机械检查尚未覆盖的契约必须如实报告，不把规则文档当成已实现证明。
+
+### 重构目标结构与职责
+
+保持现行规则；闭合公开 facade、模型输入和规则诊断，支持按现行模型声明的新 Domain；补齐缺失检查/证据，不降低规则。
+
+### 内部设计归属
+
+[source-ownership](source-ownership.md)、[documentation-contract](documentation-contract.md)、[source-layout](source-layout.md)、[document-format](document-format.md)、[controlled-flow](controlled-flow.md)。
+
+### 当前实现与迁移
+
+Backend ENV/src/FileRules/public.cjs、validateDocumentRules.cjs、sourceOwnership.cjs；三个受保护修改正改为消费传入 facts。
+
+现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### 执行责任
+
+主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。

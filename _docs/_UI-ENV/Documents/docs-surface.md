@@ -109,3 +109,33 @@ Domain 内容分为概览与内部设计两栏；简介与状态在同一概览�
 
 
 类型引用与定义目录共用 TypeRichText / TypeDefinitionContent 和类型预览样式。悬停显示临时定义预览；点击后关闭悬停层并将 Environment 与类型身份交给 Review 浮动窗口，字段沿用三列定义表，不创建另一套卡片字段布局。
+
+## 重构目标与实现迁移
+
+该设计承担：组合 Project/Environment/Domain 文档阅读面、正文/类型/测试阅读与局部展开，消费唯一 Focus。
+
+### 目标契约
+
+闭合文档阅读状态从 Context 输入、展开/折叠与 Focus 输出的单一路径；将 overview/diagnostic/tests/types 检查信息交给 ProjectInspector，Documents 只负责文档内容、目录和测试正文阅读；删改过时注释/导入并明示首项选择规则。
+
+### 审查基线与实现差距
+
+内部设计切换时 Interface 展开/Focus 清理有两条行为路径；测试树归属与实现清单不自洽；阅读、IntersectionObserver 等多项契约缺 DOM/行为测试；残留旧概览注释/导入；TestsTree 默认首项选择规则未说明。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[project-context](../Context/project-context.md) Context Focus interface 与新 ProjectInspector 数据/导航界面先冻结。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理有组件行为测试；TestsTree 规则与测试树/设计相符。运行 Documents tests/typecheck/lint。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 计划认领的阅读状态
+
+内部设计已经声明实现文件但尚未创建时，文档仍可阅读/导航；源码区和进度条显示 pending 与虚线待实现段，缺文件诊断保持可见。文件不存在不意味着文档不存在，也不意味着未声明 owner。展示实现由设计分布/源码树分别承担，不在宿主重复定义状态。

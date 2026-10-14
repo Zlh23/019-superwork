@@ -38,3 +38,29 @@ selectAnnotation()
 ```
 
 `replaceAnnotationSet` 与 `clearAnnotationSet` 是 Domain 内部操作，不增加公开 Interface；前者由 `serveAnnotations()` 调用，后者可由 App 清理请求或 MCP `serveClearAnnotations()` 调用。
+
+## 重构目标与实现迁移
+
+该设计承担：规范化并维护项目批注集合、目标合法性、原子替换、读取与选择，明确局部不变量和快照依赖校验。
+
+### 目标契约
+
+明确 DesignReview 的持久/进程内状态、原子替换不变量、校验层级：Store 局部结构不变量由 Domain 拥有，依赖当前 ProjectSnapshot 的目标闭合由明确的 use case/接口拥有。按确认的 CallNode identity 约束目标引用；列齐重复 id、description solutions、空值等失败契约。
+
+### 审查基线与实现差距
+
+Store 在 `sets.set()` 前校验 project、annotation/solution id、description solutions 等并原子替换；设计未完整列出 solution 级失败条件。ProjectSnapshot target 闭合只由 MCP `mcpAnnotationTool.ts:67-80` 编排保证，Store 自身只拒绝无语义字段，不是每个写入入口都保证闭合。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[call-structure](../Compiler/call-structure.md) identity contract 与 Gateway annotation use-case 决策先确认。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+DesignReview 对自身局部不变量的拒绝有直接测试；snapshot-dependent validation 的唯一入口有文档/调用图；批注现有原子替换/选择状态行为保持或按确认迁移。运行 Store/target validation tests 和 Backend typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

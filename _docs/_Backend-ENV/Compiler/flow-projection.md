@@ -237,3 +237,29 @@ StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时
 ## IO 曲线与孔绑定
 
 StageRailCurve 显式携带 socketId，指向同一 rail 的真实输入或输出孔；UI 不从 curve ID 前缀反解孔身份。该字段只补充绘制绑定，不改变端点、路由或执行顺序。
+
+## 重构目标与实现迁移
+
+该设计承担：从 FlowIR/CallStructure 构造 Control Flow、StageMap topology、执行树/语义行等权威逻辑投影，不生成浏览器几何。
+
+### 目标契约
+
+在本单元内定义 Stage topology 的权威 producer DTO，保留 scope/in 等被目标行为依赖的语义，并与现有 Stage/transition/input/output/navigation 一并构造；不得由 UI 猜测或通过测试 wrapper 注入。同步实际仍存在的 graph 占位字段契约，删除字段必须经过所有消费者核查。
+
+### 审查基线与实现差距
+
+文档声明空 `graph` 字段已移除，但 `collapse.cjs:88-97,149-158` 及兼容 `index.cjs:18-28` 仍返回 `graph: ""`；Stage topology 的输入类型在 Backend `stageTopology.cjs:109-117` 中没有为 root kind 生成可供 UI 生产链消费的语义字段，构成 UI `stage-map.md` 阻塞发现的提供方。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+StageMap 的 `scope/in` 行为是本计划建议保留的目标；未来主 Agent确定其字段和 App Bridge wire 兼容策略后再实施。完成后先复核 Backend 类型/测试，再交 App Bridge 单元和 UI Diagram 消费者。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+Backend 真实生产 topology 能表达根类型；本设计输出与 Compiler types 一致；OpenAPI/wire 映射由 [app-bridge](../Gateway/app-bridge.md)、Workspace 接纳由 [project-workflows](../Workspace/project-workflows.md)、全链验收由主 Agent完成；graph 现状文档不再谎报已删。运行 `stageTopology`/projection tests 和 Backend typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

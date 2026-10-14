@@ -120,3 +120,61 @@ Domain 主文件使用 `## 维护状态` 声明自己拥有的运行期或协作
 ## 类型引用闭环
 
 类型支持 `{{TypeName}}`、`«TypeName»` 与正文中完整的已声明类型名称引用；字段类型中的已声明名称也属于结构依赖。类型目录合并所属 Environment 与 Domain 的 types.md；同名条目由 Environment 定义覆盖。因此跨 Domain 共享类型只在 Environment 的 `types.md` 定义，Domain 的 `types.md` 只补充本 Domain 独有类型，避免维护会被覆盖的重复定义。检查实际文档文件及类型字段依赖，定义标题和对自身的引用不算使用；没有任何引用的类型报 error，不降级 warning。未定义的显式引用报 error。
+
+## 重构目标与实现迁移
+
+该设计承担：定义 Project/Environment/Domain/内部设计/类型/测试文档格式及其元数据与认领要求，作为各设计写作和检查的共同契约。
+
+### 目标契约
+
+将新建 Annotations、ProjectInspector 设计的文档纳入统一格式、入口索引和 source ownership；以现行 FileRules 格式要求为准，区分既有机械检查与尚需实现的检查，不由本卡削弱要求。给一级标题、伪代码认领/同名歧义规则加直接断言；Layout/Gateway 的接入说明仍归其内部设计，Domain 主文档只声明职责和公开契约。
+
+### 审查基线与实现差距
+
+内部设计一级标题与逐行伪代码 basename 规则已有实现，但审查没有找到对应直接测试；若干可解析章节是否必须机械拒绝存在契约疑点。Domain 主文件必须具有来源认领且按格式被 ProjectDocuments/FileRules 处理。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+结构 主 Agent 的 Domain 设计 确认 Review 拆分/退役及新 Domain 内部设计归属，Layout/Gateway 保持现行归属；现行硬规则不由本卡重定；只有实现边界不清时由主 Agent核实。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+新旧文档模板与目录图一致；格式检查只按已确认规则拒绝；对应正/负测试非空且可定位。运行 Backend FileRules/documentation tests 与 typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 未存在实现文件的声明
+
+软件内部设计的“实现文件”可以包含尚未创建的合法目标路径。该声明是计划认领，不是假造实现完成；文件存在性独立记录为 pending/已存在。Domain 主文件仍不得认领源码，所属 Environment/Domain 与唯一 owner 规则保持。
+
+文档先于实现，因此规划阶段允许出现明确登记的缺文件诊断。现阶段保留检查器报错；主 Agent记录允许的 pending 路径与其诊断，而不是要求文档必须先撤掉认领才可继续规划。其他结构/接口/语义错误仍逐项处理。
+
+## 动态源码变更计划
+
+正式内部设计既描述目标机制，也保存尚未执行和正在执行的文件变更意图；它可以作为计划书驱动实现。计划与磁盘现状同时保留，文档不必等代码完成后才更新。
+
+内部设计使用 `## 源码变更计划` 章节登记自己的文件变更。现有“实现文件”仍表达当前或目标源码的唯一认领；变更意图另行记录，不能用待删除标记解除当前 owner，也不能把移动源路径认领到目标 Domain。
+
+每个条目至少具有稳定 id、action、status、path 和 reason。移动额外具有 target 与 targetDesign；涉及公开调用或退役时记录 dependsOn 与 verification。推荐在 `source-changes` 围栏中保存以下结构；这不是 Controlled Flow 语法，不生成 Stage/Event/Call。
+
+```yaml
+- id: example-move
+  action: move
+  status: pending
+  path: <当前脚本路径>
+  target: <移动后的路径>
+  targetDesign: <目标内部设计的仓库相对路径>
+  reason: <为什么移动>
+  dependsOn: [<前置内部设计或条目 id>]
+  verification: [<引用/归属/行为验证>]
+```
+
+`action` 为 keep、create、modify、deprecate、delete 或 move。deprecate 表示不再想采用/保留的实现方向或拟弃用能力，但不自动等于立即删除；delete 才表达待执行删除，仍需核对消费者和替代条件。move 指定完整源/目标路径及目标设计，不靠 basename 推断。
+
+`status` 为 pending、in-progress、completed、blocked 或 cancelled。动作表示要做什么，状态表示做到哪一步，文件是否存在与测试是否通过分别保存。pending 不等于正在运行；标记 delete/move 也不等于磁盘文件已经删除/移动。执行后的差异、验证和结论回写该条目，不删除记录冒充一直无问题。
+
+2026-10-14 紧急实现：ProjectDocuments 已解析 source-changes；FileRules 已检查字段、路径归属、移动目标和完成状态；UI 已展示动作与状态。解析和展示不会执行文件操作，实际执行及结果回写由后续任务负责。

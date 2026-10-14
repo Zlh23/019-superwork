@@ -8,6 +8,11 @@ function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]) {
   return Object.keys(value).every((key) => allowed.includes(key));
 }
 
+function blockingProjectErrors(body: Record<string, unknown>) {
+  const pending = new Set(Array.isArray(body.pendingSourceErrors) ? body.pendingSourceErrors : []);
+  return Array.isArray(body.errors) ? body.errors.filter(error => !pending.has(error)) : [];
+}
+
 export async function projectRequest(input: unknown) {
   if (!input || typeof input !== "object") return response({ error: "缺少流程投影请求" }, { status: 400 });
   const { name, viewState } = input as { name?: unknown; viewState?: unknown };
@@ -15,7 +20,7 @@ export async function projectRequest(input: unknown) {
     const selection=input as {stages?:unknown;parentStage?:unknown;controlPortOrder?:{stage:string;inputs:string[];outputs:Array<{eventLabel:string;condition:string}>}|null};
     if (!hasOnlyKeys(input as Record<string, unknown>, ["name", "viewKind", "stages", "parentStage", "controlPortOrder"]) || typeof name !== "string" || name.length === 0 || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
     const result=loadProject(name);
-    if (result.status !== 200 || !result.body.ir || (Array.isArray(result.body.errors) && result.body.errors.length)) return response({error:"项目未通过编译检查"},{status:422});
+    if (result.status !== 200 || !result.body.ir || blockingProjectErrors(result.body).length) return response({error:"项目未通过编译检查"},{status:422});
     const ir=result.body.ir as FlowIR;
     const stages=selection.stages as string[];
     const pages=ir.stageMapTopologies || {};
@@ -45,7 +50,8 @@ export async function projectRequest(input: unknown) {
   }
   const result = loadProject(name);
   if (result.status !== 200 || !result.body.ir) return response(result.body, { status: result.status === 200 ? 422 : result.status });
-  if (Array.isArray(result.body.errors) && result.body.errors.length) return response({ error: "项目文档未通过编译检查", errors: result.body.errors }, { status: 422 });
+  const blockingErrors = blockingProjectErrors(result.body);
+  if (blockingErrors.length) return response({ error: "项目文档未通过编译检查", errors: blockingErrors }, { status: 422 });
   if (expandedInterface) {
     const environments = result.body.environments as Array<{name:string; parts:{domains:Array<{name:string; interfaces:Array<{sig:string; steps?: Array<{kind:"pseudo"|"call"|"note"; text:string; stepId?:string; depth?:number}>}>}>}}>;
     const owner = environments.find(env => env.name === expandedInterface!.envName)?.parts.domains.find(domain => domain.name === expandedInterface!.domain);

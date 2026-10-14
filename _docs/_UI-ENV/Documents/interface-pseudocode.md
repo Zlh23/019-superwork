@@ -36,3 +36,29 @@ renderInterfacePseudo()
 ## 后端说明分段
 
 InterfaceExplanation 直接展示 WorkspaceDocs 的 steps 与 segmentation，缺失时显示投影未提供说明，禁止浏览器调用 Compiler 内部算法。组与分隔符的顺序来自后端索引；文本字体选择不改变分组语义。
+
+## 重构目标与实现迁移
+
+该设计承担：呈现接口原始步骤、来源编号与分段，在可见接口与图形 anchor 之间绘制文档连接。
+
+### 目标契约
+
+以 Backend ProjectDocuments/Compiler 提供的 canonical file identity + interface step identity 为唯一数据关联；UI wire/view types 只做明确映射，不自行靠 basename 配对；针对同 basename 多文件显示正确来源/编号。将 connector 更新改为有明确失效信号/停止条件的机制，或证明轮询生命周期和频率符合资源预算。
+
+### 审查基线与实现差距
+
+伪代码/跨栏 connector 无组件渲染测试；同 basename 源码会使编号来源混淆；Documents step type 与上游 Source/Backend 类型存在多套真相；basename 匹配弱化身份；连接层轮询持续运行。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[document-projection](../../_Backend-ENV/ProjectDocuments/document-projection.md) 文档模型、[call-structure](../../_Backend-ENV/Compiler/call-structure.md) step identity、[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) wire contract；跨域字段变化在本单之外由主 Agent安排。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+同 basename、多 Interface step、折叠展开和 connector 渲染有真实 DOM/组件测试；source path 可追溯，轮询/观察器停用条件有测试。运行 UI Documents tests/typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

@@ -51,3 +51,21 @@ Compiler 负责解析与编译设计语义、调用关系和事件，并从同�
 Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/project.ts` 提供 `project(ir, viewState) → FlowViewModel`。Workspace 可调用这两个受支持入口，不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
 
 `project()` 只消费 FlowIR 与阅读选择。L3 只裁剪可见范围，不改变文档定义的调用顺序；服务端生成完整 FlowViewModel 与 executionTree，前端只消费。
+
+### 重构目标结构与职责
+
+按六份内部设计明确管线/模型/错误责任；生产 topology 承载 root kind；诊断来源与稳定身份边界准确；不因文件大另拆 Domain。
+
+### 内部设计归属
+
+[call-structure](call-structure.md)、[compile-pipeline](compile-pipeline.md)、[compiler-entry](compiler-entry.md)、[flow-projection](flow-projection.md)、[semantic-validation](semantic-validation.md)、[syntax-resolution](syntax-resolution.md)。
+
+### 当前实现与迁移
+
+Backend ENV/src/Compiler/compileFlow.cjs、flow/project.ts、flow/internal/parse.cjs、shared.cjs、callStructure.cjs、validatePlan.cjs、stageTopology.cjs、emit*.cjs、collapse.cjs。
+
+现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### 执行责任
+
+主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。

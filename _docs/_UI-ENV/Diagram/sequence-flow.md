@@ -58,3 +58,29 @@ acceptFlowProjection()
 ## 验证边界
 
 检查五个 Stage、不同 Environment 折叠、跨项目消息方向、标签位置、展开与源码跳转。选择不改变既有视口；执行树和场景经传输不被重新解释。自动化回归位于 UI ENV/test；页面行为由对应的项目验证场景覆盖。
+
+## 重构目标与实现迁移
+
+该设计承担：接纳 Control Flow 逻辑投影，组合场景/绘制/交互，把用户图形选择交给 Context。
+
+### 目标契约
+
+明确 Sequence Flow 是 Control Flow 视图的产品能力而非已退役 Present；在不破坏外部入口前提下统一函数/事件命名；修正文案归因；补跨项目 hop/消息方向和源码 reveal 行为测试。shared forwarding export 先核对消费者再决定移位/保留。
+
+### 审查基线与实现差距
+
+仍有存活入口命名为弃用期 `present`；缺 label position 文案把 UI geometry 误称服务器坐标；跨项目消息方向和源码跳转没有直接行为测试；shared 三个 palette/export 是 Diagram geometry 的转发壳，但 Documents 没直接导入私有实现。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) FlowProjection contract、[project-context](../Context/project-context.md) Context navigation interface；不能搬动 Documents consumer 到 Diagram private implementation。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+视图顺序/消息方向/跨项目交互与 Backend projection 一致；源码跳转可测试；重命名有兼容 re-export 依据或仓外确认。运行 Sequence tests/typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

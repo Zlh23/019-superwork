@@ -88,3 +88,25 @@ Annotation 只有两个阅读界面，二者共享同一个有序 AnnotationSet�
 ## 汇总入口与导航端口
 
 ReviewWorkspace 组合通知与批注两种阅读界面，拥有通知分类与拖动。Context 只提供项目快照、宿主和导航回调，保持唯一 Workspace Focus/Stage；Review 不修改其私有状态。批注事实与编译诊断分别来自 Backend，不混写为同一集合。Diagram 仅提供通用曲线路由，评审内容与目标观察归 Review。
+
+### 重构目标结构与职责
+
+逐项把能力/状态/接口/类型/源码/测试映射到 Annotations、ProjectInspector、Layout；两边接纳后退役 Review 主入口及旧归属，不把旧卡合并消失。
+
+### 内部设计归属
+
+[annotation-surface](annotation-surface.md)、[notification-surface](notification-surface.md)（分别保留独立迁移/退役卡）。
+
+### 当前实现与迁移
+
+UI ENV/src/Review/** 与 Review.md/types.md、annotation-surface.md、notification-surface.md；FlowWorkbench 当前直接组合 ReviewWorkspace。
+
+现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### 执行责任
+
+主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。
+
+### 退役条件
+
+两个旧内部设计分别核对所有有效能力、类型、源码、测试与引用的迁出。Annotations/ProjectInspector 已接受且 Layout 接线完成后，才移除 Review 声明和主入口；不得提前删除旧 owner。

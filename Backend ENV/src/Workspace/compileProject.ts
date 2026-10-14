@@ -71,6 +71,21 @@ function compileProjectFromFiles(name: string): CompiledProject {
     ...(docCheck.warnings || []).map((text: string) => `docs: ${text}`),
   ];
 
+  // Only known missing planned claims are readable planning gaps; every other error remains blocking.
+  const allowedPending = new Set<string>();
+  for (const environment of workspace.environments || []) {
+    for (const domain of environment.parts?.domains || []) {
+      for (const document of domain.documents || []) {
+        for (const claim of document.sourceClaims || []) {
+          if (claim.status !== "pending") continue;
+          allowedPending.add(`docs: ${environment.name}/${domain.name}/${document.id}: 实现文件不存在：${claim.path}`);
+          if (environment.name === "UI ENV" && /\.tsx$/.test(claim.path)) allowedPending.add(`docs: UI 组件实现文件不存在：${claim.path}`);
+        }
+      }
+    }
+  }
+  const pendingSourceErrors = errors.filter(message => allowedPending.has(message));
+
   return {
     status: 200,
     body: {
@@ -79,6 +94,7 @@ function compileProjectFromFiles(name: string): CompiledProject {
       source,
       hasFlow: ir.hasFlow,
       errors,
+      pendingSourceErrors,
       warnings,
       ir,
       testTree: workspace.testTree,

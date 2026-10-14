@@ -16,7 +16,8 @@ _docs/
   → UI Context 管理当前项目、阅读位置与 Focus
       ├─ Documents 呈现文档、类型与源码索引
       ├─ Diagram 绘制 StageMap、Control Flow 与 Overlay
-      ├─ Review 呈现诊断与批注
+      ├─ Annotations 呈现批注与方案选择
+      ├─ ProjectInspector 呈现项目检查与诊断（旧 Review 为迁移入口）
       └─ Layout 组合工作台与面板
 ```
 
@@ -28,7 +29,7 @@ _docs/
 
 Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。Domain 清单和本 Environment 的运行入口见 [Backend ENV 概览](./_Backend-ENV/_Backend-ENV.md)；各 Domain 主文档说明本地职责与实现契约。
 
-Backend 静态依赖无循环：Gateway → Workspace → ProjectDocuments / FileRules / Compiler；Gateway 另行调用 DesignReview。FileRules 只向 ProjectDocuments 读取文档表达辅助函数；Compiler 与 ProjectDocuments 共用 Backend/shared 的纯文本语法工具。没有被调用的 Domain 反向调用 Workspace。Domain 名称在同一 Project 的所有 Environment 中全局唯一。
+Backend 静态依赖无循环：Gateway → Workspace → ProjectDocuments / FileRules / Compiler；Gateway 另行调用 DesignReview。ProjectDocuments 产出原始 documentFacts，经 Workspace 传给 FileRules；FileRules 不读取 ProjectDocuments 私有解析器；Compiler 与 ProjectDocuments 共用 Backend/shared 的纯文本语法工具。没有被调用的 Domain 反向调用 Workspace。Domain 名称在同一 Project 的所有 Environment 中全局唯一。
 
 ### UI ENV
 
@@ -51,3 +52,11 @@ Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan /
 - Control Flow 消费编译后的调用、消息和执行顺序。
 - Stage 与调用语义由文档和 Backend 编译结果决定；UI 只计算屏幕几何并绘制。
 - 页面 Tab 是查看位置，不代表额外的运行状态；当前 Focus 由 Context 持有。
+
+## 目标职责与过渡态
+
+Project/Environment 不变，Domain 与内部设计可以按正式文档重构。主 Agent负责 Domain 状态所有权、公开接口、提供者→消费者依赖和跨设计接线；Cursor Agent只处理一个已明确边界的内部设计。现行 FileRules 的 Domain 目录、源码唯一认领、主文件不得认领和公开 Interface 规则保持。
+
+Review 的现有源码与公开接口在新实现接纳前保持有效。新增 Annotations/ProjectInspector 同时登记目标职责与计划源码认领，未创建文件为 pending；来源路径与目标路径各自具有唯一 owner，迁移任务完成时切换公开声明并核对实际源码，源设计随后退役。批注服务端事实仍归 DesignReview，全局 Focus 仍归 Context，Workbench 组合仍归 Layout。
+
+跨 Domain 私有调用不得通过现有 export 或历史计划合法化。Workspace/DesignReview/Gateway 的批注提交公开边界由相应 Domain 契约闭合后再落实调用；诊断和 wire 行为变化不能由单个内部设计自行决定。

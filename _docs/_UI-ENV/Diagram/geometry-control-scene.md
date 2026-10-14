@@ -60,3 +60,29 @@ Control Flow 标签由后端提供的显示文本决定；UI 按标签宽度估�
 ## 验收场景
 
 Plan、Build 与生命周期页面；多个 Environment 折叠与接口展开；异步等待、Human 范围、分支、长标签、Stage IO、Overlay 障碍与源码连接。应比较消息方向、文字位置、激活范围和布局边界；单纯请求成功不能代替画面验证。
+
+## 重构目标与实现迁移
+
+该设计承担：将 Backend Control Flow 模型转换为浏览器场景，完成空间布局、展开与最终几何输出。
+
+### 目标契约
+
+仅消费 Backend Control Flow 逻辑模型并把几何容错限定为 presentation fallback；写明 active/default 语义、invalid ID 的 fail-fast 所在层、module actor 筛选与 await 临时/最终范围差异；保持展开范围框不作为 obstacle 的约定，其他 obstacle 生产归属按主 Agent确认的几何契约落实。
+
+### 审查基线与实现差距
+
+`buildSceneMeta` active 默认回退、缺失上游 ID 的最终失败点、Interface 展开过滤 module actor 未在文档写明；临时 await 范围与最终 await 激活共用函数；展开范围框不作为 obstacle 是现有约定；几何接线需与相邻设计一致。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[flow-projection](../../_Backend-ENV/Compiler/flow-projection.md) projection semantics、主 Agent先确定的 [overlay-routing](overlay-routing.md) overlay routing obstacle interface（契约先定，不等待 [overlay-routing](overlay-routing.md) 实现）；不能用坐标反推调用语义。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+scene metadata/invalid id/filter/await 范围有固定测试；所有 route obstacle 由明确的几何接口传入。运行 Control scene/Diagram tests 和 UI typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

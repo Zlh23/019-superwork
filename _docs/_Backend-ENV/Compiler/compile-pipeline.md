@@ -74,3 +74,29 @@ HTTP 的 App Bridge 返回与请求形状校验由 Gateway 适配；上述入口
 ## 校验编排
 
 Workspace.validateProject 统一装配 source/ir/workspace，组合 FileRules.validateDocumentRules 与 Compiler 流程检查。`compileFlow.cjs` 门面提供 `validateFlowProjection(ir)`，返回通用 Stage 非空诊断与单次逻辑投影；Workspace 不直接调用 `flow/internal/`。`projectInterfaceReadModel(ir, domain, interface, steps)` 统一返回伪代码分段与调用树摘要。FileRules 不装配流程、不依赖 Compiler。HTTP/MCP 复用同一完整校验；Stage 非空检查与覆盖告警保持。
+
+## 重构目标与实现迁移
+
+该设计承担：协调语法/引用/结构/语义校验阶段，提供编译结果与失败数据，区分生产门面与兼容组合入口。
+
+### 目标契约
+
+以真实生产路径重写编译阶段图，分别标出正式门面和兼容入口，不把兼容行为泛化。依据已确认诊断契约定义每阶段输出、部分 source/IR 是否保留及 warning/error 转换；只在确认目标后统一重复诊断来源。把请求内文件复用承诺限定到确实实现的入口。
+
+### 审查基线与实现差距
+
+伪代码把 CallStructure/引用解析放在不准确实现步骤且顺序与 Parser 实际构建相反；正式与兼容编译入口的警告合并不同，重复 PortIn warning 只在兼容路径有证据；Workspace 编译失败和 Compiler projection failure 的诊断保留程度不同。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+先由 `syntax-resolution.md`、`call-structure.md`、`semantic-validation.md` 给出输入/输出和错误语义；行为决定由主 Agent 确认。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+文档伪代码每一步映射到生产模块；不同入口差异显式且无矛盾；失败/重复告警用已有或新增测试保护。运行 Compiler pipeline/parse/Workspace tests 与 Backend typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

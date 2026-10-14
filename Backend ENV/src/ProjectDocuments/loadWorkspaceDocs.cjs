@@ -213,6 +213,8 @@ function projectDesignReading(markdown) {
   return {intro: root.markdown, sections: root.children};
 }
 
+const { parseSourceChanges } = require("./sourceChanges.cjs");
+
 function loadDomainDocuments(docsDir, envFile, domainName) {
   const mainFile = domainImplFile(docsDir, envFile, domainName);
   const dir = mainFile ? path.dirname(mainFile) : "";
@@ -239,6 +241,7 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
         implementedInterfaces: implementedInterfaces(markdown),
         implementationFiles: implementationFiles(markdown),
         implementationSkills: implementationSkills(markdown),
+        ...parseSourceChanges(markdown),
       };
     })
     .filter((doc) => doc.markdown)

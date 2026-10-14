@@ -68,3 +68,29 @@ Control端口顺序仅作为几何排序建议：按已有编译端口重排，�
 端口点击和右键源码揭示从编译navigation读取完整目标，展示标签不参与方法匹配。普通Stage框允许查看其默认文档页；端口不回退到同名或首个接口。
 
 StageMap 拓扑由 Backend 编译；UI 发送项目名与查看路径，禁止上传权威 IR。浏览器根据拓扑计算布局，并显示父 Stage 的输入与输出摘要。
+
+## 重构目标与实现迁移
+
+该设计承担：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。
+
+### 目标契约
+
+消费 [flow-projection](../../_Backend-ENV/Compiler/flow-projection.md)/[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) 真实生产 root kind 并删除 wrapper 专属伪输入；依据 主 Agent 的 Domain 设计 已确认的父卡片/展开按钮/出口 click 与 context-menu 行为更新 UI 和正式文档；对嵌套目录只布局可见 topology；使用 [geometry-stage-map](geometry-stage-map.md) 已交付的排序/路由结果，不重复修改其布局算法；把布局失效条件从任意 IR identity 收敛到实际 stages/order/parent inputs。
+
+### 审查基线与实现差距
+
+生产 `stageMapModel.ts` 向布局传空 blocks；Backend topology、App Bridge DTO 都缺 scope/in root kind，因此生产 Update scope 被推成 in。测试 wrapper 注入了生产 payload 没有的 `ir.blocks`。父 Stage 主体点击展开与文档所说点击打开内容矛盾；出口 navigation 未传；嵌套页面隐藏虚拟 entry 但 ELK 仍布局；IR 新引用会触发重复 request/layout。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+必须等待用户/主 Agent确认父卡片、出口导航及 root kind 是否保留；依赖 [flow-projection](../../_Backend-ENV/Compiler/flow-projection.md)→[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md)→[stage-map](stage-map.md) 顺序。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+从真实 App Bridge response 到 StageMap DOM 的端到端 test 证明 scope/in；交互 tests 覆盖父主体/展开 control/出口；framed/unframed 布局不含隐藏图元空白；ControlOrder 曲线连接正确；无无关 IR 更新重排。运行 StageMap model/component tests 和 UI typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

@@ -57,3 +57,29 @@ updateIoAndExpansionLayers(scene, map)
 核对分栏、窗口尺寸、长流程、多 Environment、折叠、展开、滚动和动画中的位置；一个主图保留一个 IO Overlay，过期对象删除，箭头与文字不漂移。路由不越出可视边界、不重叠已画曲线；找不到身份不吸附相邻对象。
 
 主图障碍记录使用 {{OverlayObstacleSnapshot}}；路由候选结果使用 {{OverlayRoutePlan}}，其 path 用于 SVG 绘制，candidateId/score 用于候选选择，不承担业务次序。
+
+## 重构目标与实现迁移
+
+该设计承担：提供坐标映射、最终占位快照、Stage IO/展开 anchor 与共用曲线避让，保持几何职责统一。
+
+### 目标契约
+
+让后续路由的 obstacle snapshot 包含已画曲线、节点/标签及真实目标身份；现有约定不把 Interface 展开范围框作为障碍，不直接改变它；为公开 anchor 提供完整身份；Documents 匹配实现由 [interface-pseudocode](../Documents/interface-pseudocode.md) 消费，不在此修改；限定所有候选失败后的退化/重叠策略并记录用户可见影响。
+
+### 审查基线与实现差距
+
+已画 Stage IO curve 未加入下一曲线 obstacles；障碍快照没有 label rect；Documents connector 的跨 Domain/Environment 伪代码锚点身份未参与匹配且影响待确认（其私有实现归 [interface-pseudocode](../Documents/interface-pseudocode.md)）；候选不足时法线退化策略未写。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[interface-pseudocode](../Documents/interface-pseudocode.md) canonical source identity、[geometry-control-scene](geometry-control-scene.md)/[geometry-stage-map](geometry-stage-map.md) obstacle 接口；若跨层身份字段需 wire 更改，交主 Agent排序。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+多条 Stage IO curve 不穿越先画曲线；label 参与避让；展开范围框按既有契约处理；同名跨域锚点不误配；候选全部失败有稳定结果。运行 overlay routing tests/typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

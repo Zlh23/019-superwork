@@ -225,6 +225,7 @@ components:
         path: { type: string }
         source: { type: string }
         hasFlow: { type: boolean }
+        pendingSourceErrors: { type: array, items: { type: string } }
         errors: { type: array, items: { type: string } }
         warnings: { type: array, items: { type: string } }
         ir: { $ref: '#/components/schemas/FlowIR' }
@@ -307,6 +308,9 @@ components:
               path: { type: string }
               lineCount: { type: integer, minimum: 0 }
             additionalProperties: false
+        sourceClaims: { type: array, items: { $ref: '#/components/schemas/SourceClaim' } }
+        sourceChanges: { type: array, items: { $ref: '#/components/schemas/SourceChange' } }
+        sourceChangeErrors: { type: array, items: { type: string } }
         implementationSkills: { type: array, items: { type: string } }
         implementationContract:
           type: object
@@ -352,7 +356,38 @@ components:
         implementationFiles: { type: array, items: { type: string } }
         resolvedImplementationFiles: { type: array, items: { type: string } }
         resolvedImplementationFileStats: { type: array, items: { type: object, required: [path, lineCount], properties: { path: { type: string }, lineCount: { type: integer, minimum: 0 } }, additionalProperties: false } }
+        sourceClaims: { type: array, items: { $ref: '#/components/schemas/SourceClaim' } }
+        sourceChanges: { type: array, items: { $ref: '#/components/schemas/SourceChange' } }
+        sourceChangeErrors: { type: array, items: { type: string } }
         implementationSkills: { type: array, items: { type: string } }
+      additionalProperties: false
+    SourceClaim:
+      type: object
+      required: [path, status, kind, lineCount]
+      properties:
+        path: { type: string }
+        status: { type: string, enum: [existing, pending] }
+        kind: { type: string, enum: [file, pattern] }
+        lineCount: { type: [integer, 'null'], minimum: 0 }
+      additionalProperties: false
+    SourceChange:
+      type: object
+      required: [id, action, status, path, reason]
+      properties:
+        id: { type: string, minLength: 1 }
+        action: { type: string, enum: [keep, create, modify, deprecate, delete, move] }
+        status: { type: string, enum: [pending, in-progress, completed, blocked, cancelled] }
+        path: { type: string, minLength: 1 }
+        reason: { type: string, minLength: 1 }
+        target: { type: string, minLength: 1 }
+        targetDesign: { type: string, minLength: 1 }
+        dependsOn: { type: array, items: { type: string } }
+        verification: { type: array, items: { type: string } }
+      allOf:
+        - if:
+            properties: { action: { const: move } }
+            required: [action]
+          then: { required: [target, targetDesign] }
       additionalProperties: false
     DesignReading:
       type: object

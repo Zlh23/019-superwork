@@ -53,3 +53,21 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 - `serveClearAnnotations()`：见 [[clear-annotation-tool.md]]。
 - `serveAnnotationSelections()`：见 [[read-annotation-selections.md]]。
 - `annotate_workspace` 在替换集合前编译项目目标目录；任一 AnnotationTarget 无法在 ProjectSnapshot 中闭合时，整组调用返回错误且旧集合保持不变。
+
+### 重构目标结构与职责
+
+确定 handler、领域操作和 server 的唯一归属；协议行为分别规划，工具委托公开用例；保留 Domain 目录，不把业务规则移入协议层。
+
+### 内部设计归属
+
+[annotation-tool](annotation-tool.md)、[app-bridge](app-bridge.md)、[clear-annotation-tool](clear-annotation-tool.md)、[json-rpc-surface](json-rpc-surface.md)、[migration-ownership](migration-ownership.md)、[read-annotation-selections](read-annotation-selections.md)、[validate-tool](validate-tool.md)。
+
+### 当前实现与迁移
+
+Backend ENV/src/Gateway/server.ts、projectRoute.ts、projectUpdates*.ts、mcpRoute.ts、mcp*Tool.ts；部分批注 HTTP handler 当前在 DesignReview/route.ts。
+
+现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### 执行责任
+
+主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。

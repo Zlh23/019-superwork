@@ -57,3 +57,21 @@ Diagram 负责把已编译的流程模型呈现为 StageMap 与 Control Flow，�
 - [视口与 Overlay](overlay-routing.md)：缩放、IO、展开锚点和跨面板曲线避让。
 
 Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；不新增 Domain 或公开 Interface。源码数量不能代替边界判断；UI 不再次解释编译文案。
+
+### 重构目标结构与职责
+
+逻辑语义来自 Backend，明确 StageMap 模型/布局、Control scene、routing、绘制/交互、动画所有权；view.md 仅导航，不认领实现。
+
+### 内部设计归属
+
+[flow-animation](flow-animation.md)、[geometry-control-scene](geometry-control-scene.md)、[geometry-stage-map](geometry-stage-map.md)、[overlay-routing](overlay-routing.md)、[sequence-flow](sequence-flow.md)、[stage-map](stage-map.md)；[view](view.md) 导航退役候选。
+
+### 当前实现与迁移
+
+UI ENV/src/Diagram/StageMap.tsx、stageMapModel.ts、geometry/stageMapLayout.ts、FlowDiagram.tsx、scene/**、overlayRouter.ts、morphSvg.ts、pathSpark.ts。
+
+现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### 执行责任
+
+主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。

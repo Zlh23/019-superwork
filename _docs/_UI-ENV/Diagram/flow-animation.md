@@ -56,3 +56,29 @@ finally
 ## 验证边界
 
 验证不同宿主隔离、快速切换、折叠／展开、取消与卸载、减少动画、重复播放和等待恢复。几何与播放次序分别验收；扫描计数不能代替帧率或逐帧视觉连续性证据。
+
+## 重构目标与实现迁移
+
+该设计承担：驱动图实例的 SVG morph/reveal/光点/await/Stage IO 动画，处理并发代次、取消和终态资源清理。
+
+### 目标契约
+
+按动画真实宿主生命周期说明 generation、并发串行、取消、重复触发、reduced-motion、DOM 清理与最终状态提交；不让被取消动画留下中间高度/路径；修正文档和实现主路径的差异，必要时只统一真正共用的 waiter。
+
+### 审查基线与实现差距
+
+宿主 generation/串行/取消、reduced-motion 最终提交、await 动画恢复高度、morph/pathSpark 异常与取消清理均无直接测试；统一 Web Animation waiter 的文字与主 morph 路径不同。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+Diagram geometry/model contract 不变；UI component tests environment 可驱动 animation clock。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+每个生命周期终态（完成、取消、宿主卸载、reduced motion、异常）有可重复测试并检查最终 DOM/样式及 listener/timer 清理；运行动画/Diagram tests 和 UI typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

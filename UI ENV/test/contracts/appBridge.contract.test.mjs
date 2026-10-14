@@ -89,3 +89,21 @@ test("UI DTOs and fixtures conform to the frozen App Bridge contract", () => {
     "hybrid projection requests must not match either branch",
   );
 });
+
+
+test("source plan wire schemas retain pending paths and validate action/state separately", () => {
+  const pending = { path: "UI ENV/src/Annotations/Example.tsx", status: "pending", kind: "file", lineCount: null };
+  const emptyFile = { ...pending, status: "existing", lineCount: 0 };
+  validateSchema("SourceClaim", pending);
+  validateSchema("SourceClaim", emptyFile);
+  for (const action of ["keep", "create", "modify", "deprecate", "delete", "move"]) {
+    for (const status of ["pending", "in-progress", "completed", "blocked", "cancelled"]) {
+      const change = {id: `${action}-${status}`, action, status, path: "UI ENV/src/Review/Example.tsx", reason: "计划",
+        ...(action === "move" ? {target: pending.path, targetDesign: "_docs/_UI-ENV/Annotations/annotation-workflow.md"} : {})};
+      validateSchema("SourceChange", change);
+    }
+  }
+  const validateChange = ajv.getSchema(`${contractId}#/components/schemas/SourceChange`);
+  assert.equal(validateChange({id:"bad",action:"move",status:"pending",path:"x",reason:"r"}), false);
+  assert.equal(validateChange({id:"bad",action:"execute",status:"pending",path:"x",reason:"r"}), false);
+});

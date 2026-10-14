@@ -57,3 +57,49 @@ Environment、Domain、内部设计各自使用一个统一框体，导航与其
 ## 层级标记
 
 标签前彩色标记按层级区分：Environment 五角星、Domain 正方形、内部设计圆形；原配色与选中逻辑保持不变。形状只表达对象层级，不表达测试结果。
+
+## 重构目标与实现迁移
+
+该设计承担：呈现 Environment/Domain/内部设计的源码行数与文件分布，维护筛选/键盘交互并请求 Context 导航。
+
+### 目标契约
+
+作为正式文档设计发现/分发视图，明确 Domain/设计入口的来源和与新 ProjectInspector 的目录/检查信息边界；去除确实已禁用的状态路径或恢复其正式职责（依据 source/docs current consumer）；把共享 Type 放在 Documents public/type contract，而非兄弟组件实现；覆盖筛选、键盘、SVG 缩放/避让与 Focus。
+
+### 审查基线与实现差距
+
+三层导航、筛选、SVG 比例/避让、键盘和 Focus 场景没有对应测试；禁用测试状态点后组件仍接收 status 参数并保留样式；分布组件从兄弟组件实现文件导入类型。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+主 Agent 的 Domain 设计 Documents / ProjectInspector information ownership；与 ProjectInspector 链接正式入口，不把检查面板状态搬入 Documents。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+三层路径和键盘可操作性经组件测试；源码/设计入口的链接可解析；禁用状态无死参数/样式；UI typecheck/test/lint 通过。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 源码实施进度与虚线 pending
+
+源码实施进度独立于测试 pass/fail/pending，也不表示 Agent 是否正在运行。合法声明但未创建的目标文件显示 pending；其进度条待实现段使用虚线，并有“待实现/pending”的文字或可访问说明，不能仅靠颜色或把未知值显示为完成。
+
+已存在文件的行数/分布继续用真实数据；未创建文件不伪造行数，不用 0 行混同空文件。计划文件数与已存在文件数分别表达，存在性不等同于功能测试通过。未匹配 glob 是待展开模式，数量未知时显示 pending，不编造百分比。
+
+数据来自正式认领及 Backend 阅读投影，设计即使没有已存在文件也保留导航与 pending 进度。DomainDesignDistribution 已分别汇总真实行数与 pending 认领，在各层导航显示 pending 和虚线进度；数据契约与 [文档投影](../../_Backend-ENV/ProjectDocuments/document-projection.md)、App Bridge 和 [源码树](source-tree.md)闭合字段与行为。现阶段报错可见，不能因 pending 就隐藏诊断。
+
+## 计划动作与实施状态
+
+设计/Domain 进度可来自其文件变更条目的状态：计划新增、修改、拟弃用、删除与移动均参与计划阅读。pending 用虚线表达，动作使用文字或可访问标签；真实文件数/行数与待执行条目数分别展示，不能靠删文件来增加“完成”比例。
+
+计划动作、实施状态、文件存在性、测试结果为不同维度。未来计算任何汇总完成率须有明确条目总数、实际结果和当前/目标统计口径；未确定口径时只显示数量与状态，不虚构百分比。
+
+## 本轮两项能力的实际实现
+
+已实现 pending 源码认领与动态文件计划的读取/校验/呈现，不执行项目整体重构，也不实际移动/删除已登记脚本。sourceClaims 保留 path、existing/pending、file/pattern 和真实行数或 null；sourceChanges 保留动作、执行状态、源/目标与原因，解析错误仍可读。界面按 pending 使用虚线，动作与状态分别展示。
+
+缺文件诊断仍在 errors，Validate 仍如实失败；只有后端按已登记 pending 认领精确匹配的 pendingSourceErrors 不阻断文档规划期间的 Control Flow/StageMap 查看，其余错误继续阻断。实际文件/归属冲突仍是错误；没有创建占位文件来消除诊断。

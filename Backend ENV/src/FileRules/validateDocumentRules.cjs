@@ -7,9 +7,6 @@
 const fs = require("node:fs");
 const { readCompilationFile, withCompilationFiles } = require("../shared/compilationFiles.cjs");
 const path = require("node:path");
-const { projectDesignReading } = require("../ProjectDocuments/loadWorkspaceDocs.cjs");
-const { extractPseudoBody } = require("../ProjectDocuments/loadProjectSource.cjs");
-const { extractDomainDocs } = require("../ProjectDocuments/extractInterfaceBodies.cjs");
 const {
   buildSourceOwnershipIndex,
   canonicalPath: canonicalSourcePath,
@@ -215,6 +212,29 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
   const errors = [];
   const warnings = [];
   const { environments } = compiled.workspace;
+  const documentFacts = compiled.workspace.documentFacts;
+  if (!documentFacts || !Array.isArray(documentFacts.environmentDeclarations) || !Array.isArray(documentFacts.designPseudoInterfaces)) {
+    throw new Error("FileRules 内部模型不变量：workspace.documentFacts 缺少 environmentDeclarations 或 designPseudoInterfaces 数组");
+  }
+  const envFacts = new Map();
+  for (const item of documentFacts.environmentDeclarations) {
+    if (!item || !Array.isArray(item.domains)) {
+      throw new Error("FileRules 内部模型不变量：environmentDeclarations 记录格式非法");
+    }
+    envFacts.set(item.environment, item);
+  }
+  for (const env of environments) {
+    if (!envFacts.has(env.name)) {
+      throw new Error(`FileRules 内部模型不变量：缺少 ${env.name} 的 environmentDeclarations 记录`);
+    }
+  }
+  const pseudoFacts = new Map();
+  for (const item of documentFacts.designPseudoInterfaces) {
+    if (!item || !Array.isArray(item.signatures)) {
+      throw new Error("FileRules 内部模型不变量：designPseudoInterfaces 记录格式非法");
+    }
+    pseudoFacts.set(`${item.environment}/${item.domain}/${item.documentId}`, item);
+  }
   errors.push(...validateGlobalDomainNames(environments));
   const projectDir = path.dirname(fs.realpathSync(path.resolve(docsDir)));
   const ownership = compiled.ownership || buildSourceOwnershipIndex(projectDir, environments, { enforceDomainLayout: true });
@@ -273,7 +293,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
     checkRefs(path.dirname(envPath));
     for(const name of unknown)errors.push(`${env.name}: 文档引用 {{${name}}}，项目没有对应类型定义`);
 
-    const docs = extractDomainDocs(raw);
+    const docs = envFacts.get(env.name);
     for (const d of docs.domains || []) {
       // 字段表可选：Agent 类 Domain 可以无字段，不告警。
       for (const f of d.fields || []) {
@@ -318,7 +338,7 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
         if (!/^#\s+\S.+$/m.test(designMarkdown)) {
           errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少一级标题`);
         }
-        if (!projectDesignReading(designMarkdown).intro.replace(/<!--[\s\S]*?-->/g, "").trim()) {
+        if (!String(document.reading?.intro || "").replace(/<!--[\s\S]*?-->/g, "").trim()) {
           errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少无标题的开头简述`);
         }
         if (
@@ -330,19 +350,15 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
           errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少「实现文件」或「实现 Skill」`);
         }
         if ((document.implementedInterfaces || []).length) {
-          const pseudo = extractPseudoBody(designMarkdown);
-          if (!pseudo) {
+          const fact = pseudoFacts.get(`${env.name}/${domain.name}/${document.id}`);
+          if (!fact) {
+            throw new Error(`FileRules 内部模型不变量：缺少 ${env.name}/${domain.name}/${document.id} 的 designPseudoInterfaces 记录`);
+          }
+          const pseudoFence = designMarkdown.match(/```pseudo(?:code)?\s*\n([\s\S]*?)```/i);
+          if (!(pseudoFence && pseudoFence[1].trim())) {
             errors.push(`${env.name}/${domain.name}/${document.id}: 实现 Interface 的内部设计缺少「## 伪代码」代码块`);
           } else {
-            const parsed = extractDomainDocs(
-              "```controlled-flow\n" +
-              `declare environment ${env.name}\n  domain ${domain.name}\n` +
-              pseudo.split("\n").map((line) => `    ${line}`).join("\n") +
-              "\n```",
-            );
-            const bodies = new Set(
-              (parsed.domains?.[0]?.interfaces || []).map((iface) => iface.sig),
-            );
+            const bodies = new Set(fact.signatures);
             for (const claim of document.implementedInterfaces || []) {
               if (!bodies.has(claim)) {
                 errors.push(`${env.name}/${domain.name}/${document.id}: 伪代码缺少 Interface 体「${claim}」`);

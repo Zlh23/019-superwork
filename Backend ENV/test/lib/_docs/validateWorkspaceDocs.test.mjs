@@ -51,9 +51,11 @@ test("仓内独立样例文档 validateWorkspaceDocs：无硬错误", () => {
   assert.ok(Array.isArray(r.warnings));
 });
 
-test("工作台 docs：结构零错误，未编排公开 Interface 诚实告警", () => {
+test("工作台 docs：计划认领保留 pending 缺文件诊断，未编排 Interface 诚实告警", () => {
   const result = validateWorkspaceDocs(workspaceDocsDir);
-  assert.equal(result.ok, true, result.errors.join("\n"));
+  assert.equal(result.ok, false);
+  assert.equal(result.errors.length, 10);
+  assert.ok(result.errors.every(error => error.includes("实现文件不存在：")), result.errors.join("\n"));
   assert.ok(result.warnings.length > 0);
   assert.ok(result.warnings.every((warning) => warning.startsWith("Stage 未覆盖 Interface：")));
   assert.ok(result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Context.showCatalog()"));
@@ -478,4 +480,167 @@ test("文档说明与 Interface 展开使用同一后端分组契约", () => {
   assert.ok(out.interfaceExpansion?.segmentation.ok);
   assert.deepEqual(out.interfaceExpansion.segmentation.groups.map(g=>g.stepIndexes),iface.segmentation.groups.map(g=>g.stepIndexes));
   assert.deepEqual(out.interfaceExpansion.segmentation.separators.map(s=>s.stepIndex),iface.segmentation.separators.map(s=>s.stepIndex));
+});
+
+// BND-03-FR: FileRules 消费 ProjectDocuments 传入的 documentFacts，而非回读或自解析。
+const { readProject } = require("../../../src/ProjectDocuments/readProject.cjs");
+const { validateDocumentRules } = require("../../../src/FileRules/validateDocumentRules.cjs");
+const cloneModel = (model) => JSON.parse(JSON.stringify(model));
+
+test("FileRules 消费传入的原始 Environment 声明事实", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const ws = model.documentFacts.environmentDeclarations
+    .find((item) => item.environment === "Backend ENV")
+    .domains.find((domain) => domain.name === "Workspace");
+  ws.fields.push({ name: "probeField", typeName: "", typeRef: "", meaning: "" });
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes("Backend ENV/Workspace: 字段 probeField 缺少 Type"),
+    result.errors.join("\n"),
+  );
+});
+
+test("FileRules 消费 designPseudoInterfaces 事实做认领对账", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const fact = model.documentFacts.designPseudoInterfaces.find(
+    (item) =>
+      item.environment === "Backend ENV" &&
+      item.domain === "Workspace" &&
+      item.documentId === "project-workflows.md",
+  );
+  fact.signatures = [];
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes(
+      "Backend ENV/Workspace/project-workflows.md: 伪代码缺少 Interface 体「listProjects() → {{ProjectCatalog}}」",
+    ),
+    result.errors.join("\n"),
+  );
+});
+
+test("伪代码块缺失与缺 Interface 体是两种不同诊断", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const doc = model.environments
+    .find((environment) => environment.name === "Backend ENV")
+    .parts.domains.find((domain) => domain.name === "Workspace")
+    .documents.find((document) => document.id === "project-workflows.md");
+  doc.markdown = doc.markdown.replace(/```pseudo(?:code)?[\s\S]*?```/i, "无围栏");
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes(
+      "Backend ENV/Workspace/project-workflows.md: 实现 Interface 的内部设计缺少「## 伪代码」代码块",
+    ),
+    result.errors.join("\n"),
+  );
+});
+
+test("内部设计开头简述使用 document.reading.intro", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const doc = model.environments
+    .find((environment) => environment.name === "Backend ENV")
+    .parts.domains.find((domain) => domain.name === "Workspace")
+    .documents.find((document) => document.id === "project-workflows.md");
+  doc.reading.intro = "";
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes(
+      "Backend ENV/Workspace/project-workflows.md: 内部设计缺少无标题的开头简述",
+    ),
+    result.errors.join("\n"),
+  );
+});
+
+test("UI 合并投影不能替代原始声明：FileRules 只读原始事实", () => {
+  // 真实模型中 Workspace 的 UI 投影接口含合并步骤，原始事实步骤为空。
+  // sourceMappingEnabled 为真；若 FileRules 误读投影，会因投影步骤报「Environment 只能声明 Interface」。
+  const model = cloneModel(readProject(workspaceDocsDir));
+  const projectionIface = model.environments
+    .find((environment) => environment.name === "Backend ENV")
+    .parts.domains.find((domain) => domain.name === "Workspace")
+    .interfaces.find((iface) => iface.sig === "listProjects() → {{ProjectCatalog}}");
+  const rawIface = model.documentFacts.environmentDeclarations
+    .find((item) => item.environment === "Backend ENV")
+    .domains.find((domain) => domain.name === "Workspace")
+    .interfaces.find((iface) => iface.sig === "listProjects() → {{ProjectCatalog}}");
+  assert.ok(projectionIface.steps.length > 0);
+  assert.equal(rawIface.steps.length, 0);
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    !result.errors.some((error) => error.includes("Environment 只能声明 Interface")),
+    result.errors.join("\n"),
+  );
+});
+
+// BND-03-FR: 内部模型不完整必须 fail-closed，不得静默跳过必需检查。
+test("缺少 documentFacts 数组必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  delete model.documentFacts;
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /内部模型不变量/,
+  );
+});
+
+test("缺少 environmentDeclarations 数组必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.environmentDeclarations = undefined;
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /内部模型不变量/,
+  );
+});
+
+test("缺少某 Environment 的 environmentDeclarations 记录必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.environmentDeclarations = model.documentFacts.environmentDeclarations.filter(
+    (item) => item.environment !== "Backend ENV",
+  );
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /缺少 Backend ENV 的 environmentDeclarations 记录/,
+  );
+});
+
+test("缺少已认领内部设计的 designPseudoInterfaces 记录必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.designPseudoInterfaces = model.documentFacts.designPseudoInterfaces.filter(
+    (item) =>
+      !(item.environment === "Backend ENV" && item.domain === "Workspace" && item.documentId === "project-workflows.md"),
+  );
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /缺少 Backend ENV\/Workspace\/project-workflows\.md 的 designPseudoInterfaces 记录/,
+  );
+});
+
+test("已存在记录的 signatures 为空数组仍合法，不抛错并保留缺 Interface 体诊断", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.designPseudoInterfaces.find(
+    (item) => item.environment === "Backend ENV" && item.domain === "Workspace" && item.documentId === "project-workflows.md",
+  ).signatures = [];
+  const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
+  assert.ok(
+    result.errors.includes(
+      "Backend ENV/Workspace/project-workflows.md: 伪代码缺少 Interface 体「listProjects() → {{ProjectCatalog}}」",
+    ),
+    result.errors.join("\n"),
+  );
+});
+
+test("environmentDeclarations 记录格式非法必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.environmentDeclarations[0].domains = "not-an-array";
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /environmentDeclarations 记录格式非法/,
+  );
+});
+
+test("designPseudoInterfaces 记录格式非法必须 fail-closed 抛错", () => {
+  const model = cloneModel(readProject(workspaceDocsDir));
+  model.documentFacts.designPseudoInterfaces[0].signatures = "not-an-array";
+  assert.throws(
+    () => validateDocumentRules(workspaceDocsDir, { workspace: model }),
+    /designPseudoInterfaces 记录格式非法/,
+  );
 });

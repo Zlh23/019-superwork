@@ -22,6 +22,7 @@ export type ProjectSnapshotDTO = {
   source: string;
   hasFlow: boolean;
   errors: string[];
+  pendingSourceErrors?: string[];
   warnings: string[];
   ir: FlowIR;
   testTree: TestDirectory;
@@ -106,4 +107,23 @@ export type AnnotationSelectionRequestDTO = {
   setId: string;
   annotationId: string;
   solutionId: string;
+};
+
+/** Declared ownership and dynamic document plans; existence and execution are separate. */
+export type SourceClaimDTO = {
+  path: string;
+  status: "existing" | "pending";
+  kind: "file" | "pattern";
+  lineCount: number | null;
+};
+export type SourceChangeDTO = {
+  id: string;
+  action: "keep" | "create" | "modify" | "deprecate" | "delete" | "move";
+  status: "pending" | "in-progress" | "completed" | "blocked" | "cancelled";
+  path: string;
+  reason: string;
+  target?: string;
+  targetDesign?: string;
+  dependsOn?: string[];
+  verification?: string[];
 };

@@ -54,6 +54,137 @@ environment UI ENV
 
 浏览器 UI 模块不得运行时导入 Compiler 的 Flow 解析、投影或装配入口；公共类型可使用 type import。接口展开只提交目标身份，服务端生成展开步骤；实际点击 validatePlan 时左侧设计、三个分组锚点和连线必须保留。生产包不得包含旧 Compiler 主入口的 controlled-flow 编译诊断实现。
 
-## SERVER-SCENE-BOUNDARY
+## LOGICAL-MODEL-AND-UI-GEOMETRY
 
-UI 不运行布局、路由、激活或接口展开算法，允许导入纯类型及共同颜色／尺寸。缺少或版本过时的服务器 scene 必须拒绝。20 种真实投影通过 JSON 往返后与服务器场景相同，导航及绘图消费同一份坐标与语义。
+Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、路由、激活与接口展开几何。缺少或版本过时的逻辑模型必须拒绝，不能运行浏览器 Compiler 补语义。导航与绘图使用同一语义身份，像素坐标不跨 Environment 作为权威语义。此边界按真实生产载荷与页面另行验收。
+
+## 文档驱动重构验证（尚未运行）
+
+以下是目标契约场景，不能将文档更新或静态审查标为通过。实现单元须补充实际输入、断言与命令，并按类型/接口/源码归属和真实用户旅程分别记录结果。
+
+### Layout / framework-entry
+
+- [ ] 以 [framework-entry](../_UI-ENV/Layout/framework-entry.md) 的正式输入与当前生产入口验证：维护 Next page/layout/API 薄入口、UI 同源 HTTP 代理与全局样式装配，遵守独立 Environment 边界。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：route 真实行为、代理设计和 no-cross-env-import 门禁一致；至少直接验证代理 URL/method/body/status/SSE 传递；不得导入 Backend 源码。运行 UI route/contract tests 和 UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Layout / workbench
+
+- [ ] 以 [workbench](../_UI-ENV/Layout/workbench.md) 的正式输入与当前生产入口验证：组合工作台各 Domain 能力，维护分栏、拖动、比例持久化与框架生命周期，不拥有项目或 Focus。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：组合组件没有业务语义状态；ratio 加载/拖动/保存/恢复及键盘/ARIA 行为有组件级验证；旧算法去留有引用证据。运行 Workbench tests、UI typecheck 和 lint。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Context / project-context
+
+- [ ] 以 [project-context](../_UI-ENV/Context/project-context.md) 的正式输入与当前生产入口验证：维护当前项目/快照、阅读位置、Stage 目录与唯一 Focus，提供公开导航并处理异步请求、更新及恢复。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：Project change、Focus、reveal revision、异步事件取消、localStorage restore 和同名项目选择优先级都有明确测试/文档；consumer 通过公开 Context interface。运行 Context hook tests、UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Context / project-selection
+
+- [ ] 以 [project-selection](../_UI-ENV/Context/project-selection.md) 的正式输入与当前生产入口验证：呈现项目目录、加载/错误与项目选择，将用户选择交给 Context 的唯一状态所有者。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：图中每条跨 Domain 调用是接收方公开接口；props/event 与源码一致；测试树状态由真实 selector test 支持。运行 UI project-selection tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Documents / design-distribution
+
+- [ ] 以 [design-distribution](../_UI-ENV/Documents/design-distribution.md) 的正式输入与当前生产入口验证：呈现 Environment/Domain/内部设计的源码行数与文件分布，维护筛选/键盘交互并请求 Context 导航。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：三层路径和键盘可操作性经组件测试；源码/设计入口的链接可解析；禁用状态无死参数/样式；UI typecheck/test/lint 通过。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Documents / docs-surface
+
+- [ ] 以 [docs-surface](../_UI-ENV/Documents/docs-surface.md) 的正式输入与当前生产入口验证：组合 Project/Environment/Domain 文档阅读面、正文/类型/测试阅读与局部展开，消费唯一 Focus。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理有组件行为测试；TestsTree 规则与测试树/设计相符。运行 Documents tests/typecheck/lint。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Documents / interface-pseudocode
+
+- [ ] 以 [interface-pseudocode](../_UI-ENV/Documents/interface-pseudocode.md) 的正式输入与当前生产入口验证：呈现接口原始步骤、来源编号与分段，在可见接口与图形 anchor 之间绘制文档连接。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：同 basename、多 Interface step、折叠展开和 connector 渲染有真实 DOM/组件测试；source path 可追溯，轮询/观察器停用条件有测试。运行 UI Documents tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Documents / source-tree
+
+- [ ] 以 [source-tree](../_UI-ENV/Documents/source-tree.md) 的正式输入与当前生产入口验证：把真实源码路径/行数列表投影为可折叠目录树，负责展示排序、编号保留与比例背景。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：多同名/同路径 tie-break、折叠压缩、空节点和缩放在组件测试中稳定；前后端排序输入一致。运行 UI SourceTree tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / flow-animation
+
+- [ ] 以 [flow-animation](../_UI-ENV/Diagram/flow-animation.md) 的正式输入与当前生产入口验证：驱动图实例的 SVG morph/reveal/光点/await/Stage IO 动画，处理并发代次、取消和终态资源清理。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：每个生命周期终态（完成、取消、宿主卸载、reduced motion、异常）有可重复测试并检查最终 DOM/样式及 listener/timer 清理；运行动画/Diagram tests 和 UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / geometry-control-scene
+
+- [ ] 以 [geometry-control-scene](../_UI-ENV/Diagram/geometry-control-scene.md) 的正式输入与当前生产入口验证：将 Backend Control Flow 模型转换为浏览器场景，完成空间布局、展开与最终几何输出。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：scene metadata/invalid id/filter/await 范围有固定测试；所有 route obstacle 由明确的几何接口传入。运行 Control scene/Diagram tests 和 UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / geometry-stage-map
+
+- [ ] 以 [geometry-stage-map](../_UI-ENV/Diagram/geometry-stage-map.md) 的正式输入与当前生产入口验证：布局 StageMap 状态、入口/出口和转移几何，消费明确 topology/端口顺序并保证路径与端点一致。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：改变 ControlPortOrder 的端点、bendPoints 与排序顺序均通过几何测试；限定名/重名事件匹配有 Backend/UI contract fixture；跨页边结果可预期。运行 StageMap geometry tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / overlay-routing
+
+- [ ] 以 [overlay-routing](../_UI-ENV/Diagram/overlay-routing.md) 的正式输入与当前生产入口验证：提供坐标映射、最终占位快照、Stage IO/展开 anchor 与共用曲线避让，保持几何职责统一。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：多条 Stage IO curve 不穿越先画曲线；label 参与避让；展开范围框按既有契约处理；同名跨域锚点不误配；候选全部失败有稳定结果。运行 overlay routing tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / sequence-flow
+
+- [ ] 以 [sequence-flow](../_UI-ENV/Diagram/sequence-flow.md) 的正式输入与当前生产入口验证：接纳 Control Flow 逻辑投影，组合场景/绘制/交互，把用户图形选择交给 Context。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：视图顺序/消息方向/跨项目交互与 Backend projection 一致；源码跳转可测试；重命名有兼容 re-export 依据或仓外确认。运行 Sequence tests/typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / stage-map
+
+- [ ] 以 [stage-map](../_UI-ENV/Diagram/stage-map.md) 的正式输入与当前生产入口验证：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：从真实 App Bridge response 到 StageMap DOM 的端到端 test 证明 scope/in；交互 tests 覆盖父主体/展开 control/出口；framed/unframed 布局不含隐藏图元空白；ControlOrder 曲线连接正确；无无关 IR 更新重排。运行 StageMap model/component tests 和 UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Diagram / view
+
+- [ ] 以 [view](../_UI-ENV/Diagram/view.md) 的正式输入与当前生产入口验证：维护旧 Diagram 导航页的有效引用与正式索引关系；作为独立文档迁移/退役工作，不认领运行时源码。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：全仓、文档 validator 和 Loader 无死链接；没有第二个自称权威的 Diagram index；删除/保留结论与 source projection 规则一致。运行文档验证测试。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Review / annotation-surface
+
+- [ ] 以 [annotation-surface](../_UI-ENV/Review/annotation-surface.md) 的正式输入与当前生产入口验证：完整登记旧批注内部设计的能力、状态与认领到新设计的迁移，核对来源文档与旧归属收口。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：原每项行为、类型、测试和源码都有目标 owner；无重复认领/死链接；旧文档保留或退役有独立结论。迁移后的用户行为由 U-19 测试与主 Agent整体验收证明。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Review / notification-surface
+
+- [ ] 以 [notification-surface](../_UI-ENV/Review/notification-surface.md) 的正式输入与当前生产入口验证：完整登记旧检查汇总/组合设计到 ProjectInspector、Annotations、Layout 的迁移，核对旧文档收口。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：原文档每项有效契约有接纳者；旧宿主事件/标题栏矛盾被记录并在目标解决；活跃样式/测试映射不丢失；旧路径/源码认领无残余，结论独立记录。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### Annotations / annotation-workflow
+
+- [ ] 以 [annotation-workflow](../_UI-ENV/Annotations/annotation-workflow.md) 的正式输入与当前生产入口验证：在 Annotations 下完整定义并实现批注读取/展示、选择/写回、目标揭示、观察器与瞬时几何生命周期。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：流程图/伪代码覆盖 ready/fail/race/cancel；每条状态分支映射到明确组件方法和测试；UI 测试树认领状态及异步清理。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+### ProjectInspector / inspection-surface
+
+- [ ] 以 [inspection-surface](../_UI-ENV/ProjectInspector/inspection-surface.md) 的正式输入与当前生产入口验证：在 ProjectInspector 下完整定义并实现概览/诊断/测试/类型检查面、空错状态与公开阅读导航。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：Overview/diagnostics/tests/types 展示与 snapshot 类型字段一一对应；type reveal 支持重复/未定义/大小写目标的规范处理；selector 只有活跃消费者；组件测试覆盖显示/空态/点击导航。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+## pending 源码实施进度（未实现、未运行）
+
+- [ ] 未存在但被认领的目标路径显示 pending，进度条待实现段为虚线；文档/设计仍可导航。
+- [ ] 不虚构行数，不将 pending 混同测试结果或正在运行的 Agent；存在文件不自动标记验收通过。
+- [ ] 文件创建后反映实际统计；缺文件 error 原样可读；空文件与未存在文件显示不同状态。
+
+## 动态文件计划场景（尚未实现/运行）
+
+- [ ] 文档保留 action 与 status；标记 delete/move/deprecate 不执行文件系统操作，不改现有 owner。
+- [ ] move 完整保留源→目标路径与目标设计；重复条目/路径冲突可定位，完成后实际引用/类型/测试/owner 一致。
+- [ ] pending 虚线、动作标签与真实文件/测试状态有明确区别；有真实回合才显示 in-progress。
+- [ ] delete 的前置消费者/兼容检查未完成时仍为 pending/blocked，不伪造 completed；执行与独立复核结果回写。

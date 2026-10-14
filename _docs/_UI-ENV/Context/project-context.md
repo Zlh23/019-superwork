@@ -125,3 +125,29 @@ Context 不引入 Compiler 运行时，也不读取 Interface 体为图形生成
 测试树与文档共享 Focus；testId 可标识当前测试卡片，空字符串表示明确收起，缺省时接口定位展示第一条测试。测试选择不维护第二份关注状态。
 
 选择内部设计时，如果未显式选择 Interface 且设计认领接口，Context 将其首个接口作为统一 Focus，避免文档本地自动展开与测试树位置不一致。
+
+## 重构目标与实现迁移
+
+该设计承担：维护当前项目/快照、阅读位置、Stage 目录与唯一 Focus，提供公开导航并处理异步请求、更新及恢复。
+
+### 目标契约
+
+明确 Context 是唯一 project/focus/read-location owner，对外提供可供 Documents、Diagram、Annotations、ProjectInspector 调用的导航/selection interface；移除不存在的 Review host-ready 事件合同，改为实际 composition/props 调用；UI shared 类型移到中立 wire/view Type 所有者，避免 Context 依赖 Documents 实现模块。
+
+### 审查基线与实现差距
+
+项目 Focus 状态由 `useContextController` 持有；生命周期/异步事件链和 localStorage 往返缺直接 hook/组件覆盖。Context 从 Documents 组件模块导入展示类型；同名项目恢复优先级未定义。ReviewHostReady 事件在源码不存在，实际由 `FlowWorkbench` 直接组合挂载。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+主 Agent 的 Domain 设计 新 UI Domain 与 composition 确定；[project-selection](project-selection.md)、Annotations 和 ProjectInspector 的消费者接口按提供者契约迁移。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+Project change、Focus、reveal revision、异步事件取消、localStorage restore 和同名项目选择优先级都有明确测试/文档；consumer 通过公开 Context interface。运行 Context hook tests、UI typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

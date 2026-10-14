@@ -24,8 +24,40 @@ Build 读取已经通过 Validate 的 Plan 与正式文档，并以它们作为�
 
 ```pseudo
 Build() → {{BuildResult}}
-  $ 读取 status=ready 的 Plan 与对应正式文档 : SKILL.md
-  $ 严格按文档修改系统，不从聊天记录补充隐藏需求 : SKILL.md
-  $ 执行文档规定的自动检测与真实产品验收 : SKILL.md
+  $ 读取 Plan；非 ready 或没有可核对文档版本时返回 status=replan 的 BuildResult : SKILL.md
+  $ 根据验证文档版本契约重算摘要；失配时返回 status=replan，不写源码 : SKILL.md
+  $ 按一个内部设计完成正式设计、源码、类型、测试和认领；跨 Domain 问题回交主 Agent : SKILL.md
+  $ 执行所属设计的验证；失败则返回 status=failed 并保留证据 : SKILL.md
+  $ 新决定或文档缺口返回 status=replan；全部验收完成才返回 status=complete : SKILL.md
   $ return {{BuildResult}} : SKILL.md
 ```
+
+## 重构目标与实现迁移
+
+该设计承担：消费 ready Plan 与对应文档版本，执行该内部设计的文件变更、验证与交付；发现变化/缺口返回 replan。
+
+### 目标契约
+
+把 Build 入口写成：读取 ready Plan→核对文档 revision→不匹配则返回 replan/重新 Validate→按确认 scope 修改正式设计/源码/types/tests→运行所需验证→产出完整结果。更新 Agent Domain 文件写入边界，准确区分 Agent 修改正式文件与 Backend 只提供校验；明示测试/Source ownership 也属于 Build 范围。
+
+### 审查基线与实现差距
+
+正文要求只有 ready Plan 才可 Build，遇文档缺口/新决定需 replan；伪代码没有 ready 门禁或 `BuildResult.status=replan` 分支。Plan Type 没有冻结文档版本；Agent Domain 主文档只说修改文档，而 Build Skill 会改源码、types、测试及必要映射。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[plan-iteration](plan-iteration.md) Plan revision type 与 Stage/Validate contract；不能 Build 一个未经同一文档版本验证的 Plan。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+伪代码显式表示 ready guard、revision mismatch、replan、实现/验证和交付结果；Domain 主文档覆盖文档、源码、类型、测试；Agent Skill 行为及 Agent ENV 入口一致。按多个 Plan 状态与 revision 组合走查完整情景，并通过 Project/Domain 文档验证。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 文件操作按动态计划执行
+
+读取当前设计的源码变更条目，按已明确的依赖执行创建、修改、弃用、删除或移动；先检查源/目标、消费者和 owner。待删除/移动的标记本身不是操作完成证据。执行后更新实际认领、源码/类型/测试/调用和条目状态，异常/冲突回写 blocked 或 replan，独立复核前不标 completed。

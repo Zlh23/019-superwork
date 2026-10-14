@@ -81,3 +81,60 @@ chooseAnnotation()
 整理未使用的导入、局部变量与常量，不保留旧阅读界面占位；现有对外参数契约保持，不将未使用声明清理当作新业务行为。
 
 浏览器批注状态的字段契约为 {{AnnotationViewState}}；布局器返回 {{AnnotationCardLayout}}，连接计算返回 {{AnnotationEdgeEndpoints}}。导航结果使用 {{AnnotationNavigation}}，由 Context 解析，Review 只消费结果。
+
+## 重构目标与实现迁移
+
+该设计承担：完整登记旧批注内部设计的能力、状态与认领到新设计的迁移，核对来源文档与旧归属收口。
+
+### 目标契约
+
+逐项梳理旧设计的读取/方案选择/揭示、观察器、布局与瞬时状态契约，形成到 [annotation-workflow](../Annotations/annotation-workflow.md) 的迁移映射。[annotation-workflow](../Annotations/annotation-workflow.md) 承担新实现；本卡维护旧设计迁移说明、有效链接及退役状态，核对旧认领/旧接口没有残余或丢失行为。若保留 Review 而不拆分，本卡直接承担原设计的完整调整，并记录 [annotation-workflow](../Annotations/annotation-workflow.md) 不新增的结论。
+
+### 审查基线与实现差距
+
+Backend target validation、Context 导航和 UI DOM 查找的大小写/参数/`·`/basename 规范化不一致；`revealRevision` 文档存在但具体由 Context Focus revision 驱动；route candidate map 未按 project/set 生命周期重置；MutationObserver 未监听 step/flow identity attributes；Review 组件生命周期测试未归入 UI test tree。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[Review](Review.md)→[Annotations](../Annotations/Annotations.md) 的归属映射、[call-structure](../../_Backend-ENV/Compiler/call-structure.md)/[annotation-session](../../_Backend-ENV/DesignReview/annotation-session.md) 身份与 [project-context](../Context/project-context.md) 导航契约先明确；本卡收口依赖 [annotation-workflow](../Annotations/annotation-workflow.md) 接纳后的实际证据。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+原每项行为、类型、测试和源码都有目标 owner；无重复认领/死链接；旧文档保留或退役有独立结论。迁移后的用户行为由 [annotation-workflow](../Annotations/annotation-workflow.md) 测试与主 Agent整体验收证明。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 源码变更计划
+
+来源设计记录待移动动作，目标 [批注工作流](../Annotations/annotation-workflow.md)已提前认领新路径。旧源码目前仍存在；以下都是 pending，没有发生文件系统移动。目标实现和来源退役协作，不重复执行同一移动。
+
+```source-changes
+- id: annotations-workspace-move
+  action: move
+  status: pending
+  path: UI ENV/src/Review/components/AnnotationWorkspace.tsx
+  target: UI ENV/src/Annotations/components/AnnotationWorkspace.tsx
+  targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
+  reason: 批注工作流归入 Annotations
+  verification: [批注读写与揭示行为, Context 公开导航, 唯一 owner]
+- id: annotations-layout-move
+  action: move
+  status: pending
+  path: UI ENV/src/Review/annotationLayout.ts
+  target: UI ENV/src/Annotations/annotationLayout.ts
+  targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
+  reason: 批注卡片几何属于同一工作流
+  verification: [几何测试, 导入更新, 唯一 owner]
+- id: annotations-style-move
+  action: move
+  status: pending
+  path: UI ENV/src/Review/annotation.css
+  target: UI ENV/src/Annotations/annotation.css
+  targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
+  reason: 样式随批注能力迁移
+  verification: [样式挂载更新, 真实空间层阅读, 唯一 owner]
+```

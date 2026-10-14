@@ -17,3 +17,29 @@ Layout通过Diagram的useDiagramPortOrder取得图间协调结果；端口顺序
 项目选择独立放在 STAGES 上方；项目概览迁入 Review 浮动栏。右侧只保留 STAGES 与 CONTROL 的分隔，不再绘制概览区和对应拖条。旧保存比例按剩余图区归一化使用。
 
 Layout 在工作台宿主挂载 Documents 的滚动边缘观察，覆盖文档与浮动汇总正文；算法与样式属于 Documents。
+
+## 重构目标与实现迁移
+
+该设计承担：组合工作台各 Domain 能力，维护分栏、拖动、比例持久化与框架生命周期，不拥有项目或 Focus。
+
+### 目标契约
+
+将 Layout 行为收窄为 Workbench composition、分栏和生命周期；查清 ratio 的唯一持久化模型与旧键兼容，删除已无消费者算法只能在同单元完成 consumer/测试核查后进行。完善动态 divider 可访问性和保存/恢复状态，不把项目/Focus状态移入 Workbench。
+
+### 审查基线与实现差距
+
+页面组合仍有活动的旧 overview ratio 输入，而设计将其描述为旧字段；拖动算法有测试引用但无组件消费者依据；separator ARIA min/max 与实际比例不同步，持久化恢复时序缺直接测试。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+[project-context](../Context/project-context.md) `project-context.md` 持有项目/Focus；本单不实现 Context 状态或重做 UI Domain 拆分。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+组合组件没有业务语义状态；ratio 加载/拖动/保存/恢复及键盘/ARIA 行为有组件级验证；旧算法去留有引用证据。运行 Workbench tests、UI typecheck 和 lint。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

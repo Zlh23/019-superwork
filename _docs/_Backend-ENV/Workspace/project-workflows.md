@@ -36,3 +36,35 @@ validateProject() → {{ValidationOutcome}}
 工作区用例不得把公开用例职责下沉到 Compiler，也不得允许被调用 Domain 回调 Workspace。
 
 `projectFlow()` 的错误区分输入形状错误与编译或目标不成立；`loadProject()` 和 `projectFlow()` 的中间对象仅属于请求，不建立跨请求缓存。
+
+## 重构目标与实现迁移
+
+该设计承担：按明确顺序编排项目目录、读取、编译、规则检查和投影，构造快照/验证结果并保持请求内复用。
+
+### 目标契约
+
+让每个 Workspace 用例按生产调用图描述 read→compile→prepare→FileRules→snapshot/outcome；明确校验失败、装配失败、成功且带 warning 的结果形态和通知触发条件。更新真实路径归属；补直接失败路径验证。核实 Compiler 是否实际读取快照文件，并据证据修订 shared-contracts 使用限制的集成建议。
+
+### 审查基线与实现差距
+
+`compileProject.ts:51-65` 实际先读取、编译，再经 prepare/validate 运行 FileRules；独立文档校验也先编译再查规则。设计伪代码给出的顺序及 `projectPath.ts`、`validateWorkspaceDocs.cjs` 实现映射不准确；projectRequest 400/422、非法项目名和缺 Project 文档缺少直接测试证据。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+依赖 ProjectDocuments、FileRules、Compiler 的已确认输入/输出；不把协议错误映射搬入 Workspace。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+伪代码顺序与源码调用链一致，失败/通知场景与 MCP/App Bridge 约定一致；有直接负例。运行 Workspace/Gateway 验证测试和 Backend typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 本轮两项能力的实际实现
+
+已实现 pending 源码认领与动态文件计划的读取/校验/呈现，不执行项目整体重构，也不实际移动/删除已登记脚本。sourceClaims 保留 path、existing/pending、file/pattern 和真实行数或 null；sourceChanges 保留动作、执行状态、源/目标与原因，解析错误仍可读。界面按 pending 使用虚线，动作与状态分别展示。
+
+缺文件诊断仍在 errors，Validate 仍如实失败；只有后端按已登记 pending 认领精确匹配的 pendingSourceErrors 不阻断文档规划期间的 Control Flow/StageMap 查看，其余错误继续阻断。实际文件/归属冲突仍是错误；没有创建占位文件来消除诊断。

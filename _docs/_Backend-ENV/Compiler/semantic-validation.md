@@ -30,3 +30,29 @@ Compiler 只接收已经由 ProjectDocuments 装配好的 source，并返回 IR�
 ## 已编译输入复用
 
 Stage 投影校验优先使用 projectIr 对已有 IR 逐 Stage 投影；覆盖检查直接投影同一 IR，不重新解析 source。校验规则不依赖 Stage 或 Domain 的固定名称。
+
+## 重构目标与实现迁移
+
+该设计承担：执行 FlowIR 硬性语义、调用/返回/变量时间轴与 Stage 投影检查，输出来源明确、阻断与展示含义准确的诊断。
+
+### 目标契约
+
+依 [diagnostic-outcome](../Workspace/diagnostic-outcome.md) 已确认的诊断模型，定义一条 diagnostic identity/severity 来源及 error promotion 去重规则；阻断与展示等级分离或合并的策略要由确认契约决定。明确无 projection function 是非法输入还是合法 skip，不静默假设；为 judge 规则和各失败分类补直接测试。
+
+### 审查基线与实现差距
+
+`validatePlan.cjs` 把 IR warnings 加入阻断 errors，而 Compiler facade 同时原样返回 warnings；Workspace 和 MCP 再分别传播/合并，导致同源诊断可同时出现在 error/warning 通道。`validateStageProjections()` 缺 projection function 时静默通过；judge 规则无具名直接测试。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+Workspace ValidationOutcome 与 MCP/UI diagnostics 的统一契约先确认；不在 Compiler 单元修改 MCP 封装。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+同一底层诊断不会违反确认规则地重复或等级漂移；projection 缺失路径行为有明示且测试；文档解释错误阶段保留。运行 Compiler validation、Workspace、Gateway validate tests 和 Backend typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

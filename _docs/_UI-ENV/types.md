@@ -314,3 +314,28 @@ App Bridge `POST /api/annotations` 的请求体；同一方案重复提交表示
 | id | string | 稳定身份 |
 | title | string | 标题 |
 | description | string | 详细说明 |
+
+## SourceClaim
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| path | string | 已认领的源码路径或待展开模式 |
+| status | existing / pending | 实际文件存在性，不是测试或 Agent 状态 |
+| kind | file / pattern | 明确文件或待展开 glob |
+| lineCount | number 或 null | 已存在文件的真实行数；pending 为 null，零行文件为 0 |
+
+## SourceChange
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 稳定变更条目身份 |
+| action | keep / create / modify / deprecate / delete / move | 动作，标记不自动执行 |
+| status | pending / in-progress / completed / blocked / cancelled | 文档记录的执行状态 |
+| path | string | 原路径，当前设计负责 |
+| reason | string | 变更理由 |
+| target? | string | move 的目标路径，move 必填 |
+| targetDesign? | string | move 的目标内部设计，move 必填 |
+| dependsOn? | string[] | 前置设计/条目 |
+| verification? | string[] | 验证条件 |
+
+设计阅读模型附带 SourceClaim 数组 sourceClaims、SourceChange 数组 sourceChanges 与解析诊断字符串数组 sourceChangeErrors；旧 wire payload 可省略。ProjectSnapshot 的 pendingSourceErrors 为已登记认领的缺文件诊断子集，errors 中仍保留相同信息。

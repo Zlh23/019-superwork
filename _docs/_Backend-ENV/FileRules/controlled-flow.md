@@ -94,3 +94,29 @@ ViewState 只包含 `openStages`、`activeTabs`、`collapsedEnvs` 和全局唯�
 `stage Name parent ParentName` 明确声明 Sub Stage 的父 Stage；普通 `stage Name` 为顶层 Stage。每个 Stage 最多一个父级，父级必须存在，不允许重复名称、自包含或循环包含。声明顺序不影响关系。FlowIR 的 `stageParents` 保存子到父映射；Stage 的入口、出口、调用和身份保持原值。
 
 本轮只增加 Stage 目录包含关系和逐层查看，不新增执行器、并行区域、状态激活推演或转移的自动传播。父子关系不是一条转移边。StageMap 每页显示一个父级的直接子 Stage 和这一层已有合法边；父 Stage 可以打开子图，子图通过祖先目录返回。普通 Stage 不需要虚构子 Stage。
+
+## 重构目标与实现迁移
+
+该设计承担：维护 Controlled Flow 语言对象、受支持语法和拒绝规则的唯一说明，供 Compiler 落实，不自己拥有解析器。
+
+### 目标契约
+
+按 该设计 已确认的语言迁移/兼容政策定义正式语法、废弃输入诊断及条件表达规则；记录 ProjectionViewState 与 UI Focus 文档冲突，由主 Agent安排 Compiler 类型与 Context 契约的归属更新；本卡只改 FileRules 的语言说明；对退役枚举给出是否删除的证据结论。保持 FileRules 为语言规则唯一来源，Compiler Parser 的落实交给 [syntax-resolution](../Compiler/syntax-resolution.md)，不新增跨域私有 parser import。
+
+### 审查基线与实现差距
+
+Parser `parse.cjs:164-170` 仍静默跳过 `phase`/`pretest`/`ai`/`human` 行，与 FileRules 的退役说明冲突；ViewState 把 UI Focus 混入 Compiler projection 类型；Validator 还保留无解析路径的 `request` 枚举；`alt/else/opt` 是支持的 Parser 结构但规则是否禁止未决。
+
+上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 依赖与责任
+
+先决定旧语法是拒绝还是继续兼容、`alt/else/opt` 是硬规则还是风格建议；若改变行为，Compiler [syntax-resolution](../Compiler/syntax-resolution.md) `syntax-resolution.md` 随后实施。此卡不自行决定语言行为。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+
+### 交付依据
+
+文档样例、Parser 识别、validator 规则和 ViewState 类型逐项一致；已确认支持/拒绝行为有正反例。运行 Backend flow parse/validation tests、FileRules 测试和 typecheck。
+
+一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

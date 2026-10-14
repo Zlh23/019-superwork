@@ -1,5 +1,7 @@
 "use client";
 
+import type { SourceClaimDTO, SourceChangeDTO } from "@/shared/bridge/appBridge";
+
 import {
   useCallback,
   useEffect,
@@ -37,7 +39,7 @@ import {
   ENV_SPLIT_MAX,
   ENV_SPLIT_MIN,
 } from "@/Layout/layoutSettings";
-import { buildSourceTree, SourceTree } from "@/Documents/components/SourceTree";
+import { buildSourceTree, SourceTree, SourceChangeList } from "@/Documents/components/SourceTree";
 import { DesignDistribution, domainDistributionGroups, environmentDistributionGroups, projectDistributionGroups, INTERNAL_DOCUMENT_COLORS } from "@/Documents/components/DomainDesignDistribution";
 import { InterfaceExplanation } from "@/Documents/components/InterfaceExplanation";
 
@@ -133,6 +135,9 @@ export type EnvDomain = {
   implementationFiles?: string[];
   resolvedImplementationFiles?: string[];
   resolvedImplementationFileStats?: Array<{ path: string; lineCount: number }>;
+  sourceClaims?: SourceClaimDTO[];
+  sourceChanges?: SourceChangeDTO[];
+  sourceChangeErrors?: string[];
   implementationSkills?: string[];
   /** Domain 级内部设计；约束方法但不等于方法清单。 */
   implementationContract?: {
@@ -150,6 +155,9 @@ export type EnvDomain = {
     implementationFiles: string[];
     resolvedImplementationFiles?: string[];
     resolvedImplementationFileStats?: Array<{ path: string; lineCount: number }>;
+    sourceClaims?: SourceClaimDTO[];
+    sourceChanges?: SourceChangeDTO[];
+    sourceChangeErrors?: string[];
     implementationSkills: string[];
   }>;
 };
@@ -534,7 +542,9 @@ export function DomainSection({
     onIfaceChange(sig);
   };
   const ownedIfaces = activeDocument?.implementedInterfaces || [];
-  const activeSourceFiles = activeDocument?.resolvedImplementationFiles || [];
+  const activeSourceFiles = activeDocument?.sourceClaims
+    ? activeDocument.sourceClaims.map(claim => claim.path)
+    : [...new Set([...(activeDocument?.resolvedImplementationFiles || []), ...(activeDocument?.implementationFiles || [])])];
   const activeSourceLineCounts = new Map(
     (activeDocument?.resolvedImplementationFileStats || []).map(({ path, lineCount }) => [path, lineCount]),
   );
@@ -542,7 +552,7 @@ export function DomainSection({
     (maximum, file) => Math.max(maximum, activeSourceLineCounts.get(file) || 0),
     0,
   );
-  const activeSourceTree = buildSourceTree(activeSourceFiles, activeSourceLineCounts);
+  const activeSourceTree = buildSourceTree(activeSourceFiles, activeSourceLineCounts, activeDocument?.sourceClaims || [], activeDocument?.sourceChanges || []);
 
   return (
     <div
@@ -667,6 +677,7 @@ export function DomainSection({
                     ) : (
                       <SourceTree node={activeSourceTree} maxLines={activeSourceMaxLines} />
                     )}
+                    <SourceChangeList changes={activeDocument?.sourceChanges || []} errors={activeDocument?.sourceChangeErrors || []} />
                   </aside>
                   <div className="domain-design-interface-pane">
                     <nav

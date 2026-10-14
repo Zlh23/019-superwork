@@ -20,7 +20,7 @@ test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   assert.deepEqual(ir.warnings, []);
   assert.deepEqual((ir.bridges || []).map((bridge) => bridge.name), ["App", "Mcp"]);
   assert.deepEqual(ir.envs[0].modules, ["Workspace", "ProjectDocuments", "FileRules", "Compiler", "DesignReview", "Gateway"]);
-  assert.deepEqual(ir.envs[1].modules, ["Layout", "Context", "Documents", "Diagram", "Review"]);
+  assert.deepEqual(ir.envs[1].modules, ["Layout", "Context", "Documents", "Diagram", "Annotations", "ProjectInspector", "Review"]);
   assert.deepEqual(ir.envs[2].modules, ["Agent"]);
 });
 

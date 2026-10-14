@@ -9,10 +9,10 @@ Stage 描述状态及其包含关系，Control Flow 描述一次进入或事件�
 当前文档包含三个 Environment：
 
 - **Backend ENV**：Workspace 用例编排、ProjectDocuments 文档读取、FileRules 规则检查、Compiler 语义编译、DesignReview 批注管理与 Gateway 协议接入。
-- **UI ENV**：Context 与 Focus、Documents、Diagram、Review 及 Layout。
+- **UI ENV**：Context 与 Focus、Documents、Diagram、Annotations、ProjectInspector 及 Layout；Review 在迁移期间保留现行实现。
 - **Agent ENV**：执行 Plan 与 Build；通过文件修改文档，并与 Backend 协作。
 
-Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment：各自维护 package manifest、lockfile 与 `node_modules`。UI 只能通过 HTTP / JSON 与 Backend 通信，不能导入 Backend 源码；Backend 不依赖 Next.js、React 或 UI 的构建包。根目录只保留不含产品依赖的工程编排和文档配置。Agent ENV 是流程文档，不与产品运行时共享依赖。
+Backend ENV 与 UI ENV 是独立运行、独立安装依赖的产品 Environment：各自维护 package manifest、lockfile 与 `node_modules`。UI 只能通过 HTTP / JSON 与 Backend 通信，不能导入 Backend 源码；Backend 不依赖 Next.js、React 或 UI 的构建包。根目录只保留不含产品依赖的工程编排和文档配置。Agent ENV 是正式协作环境，保留 Agent Domain，不与产品运行时共享依赖。
 
 全局 Environment 边界与依赖方向见 [Architecture](./__Architecture.md)；Environment 概览和 Domain 的具体契约从对应入口文档进入。文件格式、源码布局与语言规则的唯一来源为 Backend [FileRules](./_Backend-ENV/FileRules/FileRules.md)。
 
@@ -46,3 +46,9 @@ stage Update
 stage End
   in Context.endWorkspace()
 ```
+
+## 文档驱动的重构与执行
+
+三个 Environment 的边界、部署和通信方向保持不变。Domain 职责由主 Agent维护，内部设计由 Cursor Agent逐份完成文档、实现、类型、测试与源码认领闭环；正式来源分别是 Environment 声明、Domain 主文档、内部设计及所属 types/test 文档，不依赖聊天或独立计划作为隐藏需求。
+
+UI 的目标是 Review 分成 Annotations 与 ProjectInspector，Layout/Gateway 保留 Domain 分类。现行 Stage 和 Bridge 声明不因记录目标而改写；源码/公开声明迁移按 [正式文档执行编排](./_Agent-ENV/Agent/refactoring-execution.md)串行完成。

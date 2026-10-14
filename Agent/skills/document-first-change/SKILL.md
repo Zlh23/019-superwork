@@ -58,3 +58,17 @@ description: 以一个 Environment/Domain 内部设计单元为完整工作单�
 ## 与其他规则的关系
 
 职责细节以 `_docs/_Agent-ENV/Agent/plan-iteration.md` 与 `build-from-plan.md` 为准；文件规范只引用 [Backend FileRules](../../../_docs/_Backend-ENV/FileRules/FileRules.md)。本 Skill 定义工作单位和执行边界，不复制业务规则。若这些文档与本 Skill 对“内部设计单元”的表述不一致，先更新正式规则文档并验证，再继续执行。
+
+## 项目级重构的职责适配
+
+项目级协调以正式 [执行编排](../../../_docs/_Agent-ENV/Agent/refactoring-execution.md)为准：主 Agent负责 Domain 职责/公开契约/跨设计整合；Cursor Agent负责一份内部设计的实现闭环。读取该设计、所属 Domain、Environment、types 与 test 契约后才准备单元，不以外部计划替代正式来源。新增 Domain 可提前认领尚未创建的目标文件；记录 pending 与缺文件诊断，源→目标迁移时同步实际 owner。
+
+Plan/Build 的版本记录与重检以 [验证文档版本](../../../_docs/_Agent-ENV/Agent/plan-document-revision.md)为准。协作执行必须记录实际 case 和验证；当前尚未演练的版本/自动化步骤不得描述为已实现或已通过。保留既有工作区差异，未经授权不提交/推送，不使用 DSH/DSS 或未经用户要求另起子代理。
+
+## 允许的 pending 源码认领
+
+允许在内部设计“实现文件”声明中登记尚不存在的合法目标路径。保留唯一 owner 和路径边界，记录 pending 与现有缺文件诊断；不创建空实现、不删声明来伪造校验通过。规划继续与 Validate 通过是不同结论；当前错误不自动转换为 ready。后续流程按 [执行编排](../../../_docs/_Agent-ENV/Agent/refactoring-execution.md)细化受控实施状态。
+
+## 动态文件变更意图
+
+正式设计的源码变更计划可以表达 create/modify/deprecate/delete/move；动作与执行状态分别记录。主 Agent确定归属/公开边界，Cursor 逐条落实当前内部设计的授权操作，回写实际差异和验证，不凭“标记删除/移动”就视为已执行。不再采用或拟弃用不自动等同立即删除。格式与状态以 FileRules/document-format.md 为准。
