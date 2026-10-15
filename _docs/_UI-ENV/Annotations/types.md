@@ -1,47 +1,85 @@
 # Annotations · Types
 
-目标浏览器视图模型；批注由源码 marker/同文件下方批注区产生，位置由 Backend 当前 ProjectSnapshot 编译；不使用 CallNode/step/DOM ID 作为批注身份。
+本页维护 U-19 批注工作流消费的 Bridge DTO、Context 导航参数和本地瞬时状态。源码事实来自 App Bridge；UI 不以编译 ID、Flow 引用或 DOM 节点作为批注身份。
 
-## AnnotationsViewState
+## SourceAnnotationViewDTO（Bridge）
 
-| 字段 | 类型 | 可选性与含义 |
-| --- | --- | --- |
-| project | string | 必填；当前项目身份 |
-| sourceRevision | string | 必填；当前项目源码视图修订；即使无批注也必须非空，以便拒绝过期写回 |
-| selectedId | string 或 null | 必填；当前本地揭示选择，不是服务端 solution selection |
-| generation | number | 必填；使请求/写回迟到结果失效的代次 |
-| manualOffsets | Record<string, AnnotationOffset> | 必填；本项目源码 annotationKey 到拖动偏移，默认空对象 |
-| routeCandidates | Record<string, string> | 必填；当前 project/sourceRevision 的瞬时路由候选，源码/项目修订变化清空 |
-
-Human 方案选择是源文件事实，UI 不另存方案选择；点击选择由 App Bridge 更新源码并刷新 ProjectSnapshot。Focus 与揭示 revision 属于 Context 的 WorkspaceFocus，不另存第二份导航事实。Observer/timer/rAF 属于实例资源，不序列化到此记录或源文件。
-
-## AnnotationOffset
-
-| 字段 | 类型 | 可选性与含义 |
-| --- | --- | --- |
-| x | number | 必填；相对目标中心的横向偏移 |
-| y | number | 必填；相对目标中心的纵向偏移 |
-
-仅 manualOffsets 可按项目持久化；routeCandidates、generation、selectedId 不作为 Backend 事实。
-# Annotations · Types
-
-## AnnotationWorkspaceInput
-
-`renderAnnotations(input)` 的 Layout 输入；这些目标类型必须与 Context/Bridge Environment 声明一致。
+来自 `GET /api/annotations?project=...` 的完整视图。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| projectName | string \| null | 当前项目名；null 表示空工作台 |
-| project | WorkspaceProject \| null | Context 接纳的当前快照；本 Domain 只读取 |
-| workspaceElement | HTMLElement \| null | 当前工作台根节点，用于目标观察/Overlay 坐标映射 |
-| onRevealAnnotation | (target: AnnotationNavigationTarget) => void | Context 导航回调，不直接改写 Focus |
+| sourceRevision | string | 非空的当前源码修订，用于写回乐观并发检查 |
+| annotations | SourceAnnotationDTO[] | 按源码顺序排列的批注；可以为空 |
 
-## AnnotationWorkspaceState
+## SourceAnnotationDTO（Bridge）
 
-本地视图状态；服务端 AnnotationSet 不复制为可写事实。
+字段依据：`UI ENV/src/shared/bridge/appBridge.ts`。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| selectedAnnotationId | string \| null | 当前选中批注 |
-| revealGeneration | number | 同一目标重复揭示时仍触发滚动/观察更新 |
-| manualOffsets | Record<string, {x:number;y:number}> | 按项目保存的用户手动偏移 |
+| annotationKey | string | 源码记录身份 |
+| documentTarget | { sourceFile: string, anchorRange: { start: number, end: number } } | 必有的源码位置；range 是源码字节范围 |
+| flowTarget? | { elementRef: string } \| null | 可选的当前 Flow 投影引用；缺失或无唯一可见 DOM 匹配时不画连线/目标框 |
+| message | string | 批注正文 |
+| kind | "debug" \| "description" | 批注种类；仅 debug 显示方案选择 |
+| title? | string | 可选标题；缺省时 UI 用正文摘要 |
+| severity? | "note" \| "suggestion" \| "warning" | 可选严重程度 |
+| placement? | "auto" \| "top" \| "right" \| "bottom" \| "left" | 可选卡片摆放偏好 |
+| solutions | AnnotationSolutionDTO[] | 候选方案数组；无方案时为空数组 |
+| selectedSolutionId | string \| null | 源文件中当前 Human 选择；不是 UI 揭示状态 |
+
+## AnnotationSolutionDTO（Bridge）
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 源方案身份 |
+| title | string | 方案标题 |
+| description | string | 方案描述 |
+
+## AnnotationChoiceRequestDTO（Bridge）
+
+发往 `POST /api/annotations` 的写回请求。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名 |
+| sourceRevision | string | 从当前 AnnotationView 读取的修订；不得改用可能滞后的 ProjectSnapshot 修订 |
+| annotationKey | string | 源码记录身份 |
+| solutionId | string \| null | 选择的方案；null 表示取消选择 |
+
+## SourceAnnotationNavigationTarget（Context）
+
+点击批注 chip 时交给 Context 的导航请求。Context 按源码身份重新解析；它不是 Flow element、DOM 或 overlay ID。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 项目目录名 |
+| sourceRevision | string | 当前 AnnotationView 修订 |
+| sourceFile | string | document target 的源码路径 |
+| annotationKey | string | 源码记录身份 |
+
+## AnnotationOffset 与 AnnotationCardSize（本地）
+
+| 类型 | 字段 | 类型 | 含义 |
+| --- | --- | --- | --- |
+| AnnotationOffset | x, y | number | 卡片中心相对目标中心的用户拖动偏移 |
+| AnnotationCardSize | width, height | number | 当前视图中的实测卡片大小 |
+
+仅 `offsets` 按项目写入 localStorage。它是 UI 布局偏好，不是批注源事实。
+
+## AnnotationsViewState（本地组件状态）
+
+`UI ENV/src/Annotations/types.ts` 中的组件状态聚合描述；请求代次、AbortController、GeometryObserver 与 route candidate 是私有 ref 资源，不能保存为 Backend 事实。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| project | string | 当前组件项目 |
+| view | SourceAnnotationViewDTO \| null | 最近一次成功读取的快照；读取失败时保留 |
+| selectedAnnotationKey | string \| null | UI 当前揭示项，不代表 Human 方案选择 |
+| offsets | Record<string, AnnotationOffset> | 按 annotationKey 索引的用户拖动偏移 |
+| cardSizes | Record<string, AnnotationCardSize> | 当前卡片大小缓存 |
+| geometryVersion | number | 触发当前布局重算的局部版本 |
+| readError | string \| null | 初次读取或保留快照期间的读取错误 |
+| writeError | string \| null | 方案写回错误 |
+| isWriting | boolean | 当前方案写回进行中 |
+| staleRevision | string \| null | 409 后要求刷新并重新选择的提示 |

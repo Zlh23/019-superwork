@@ -1,0 +1,19 @@
+{
+  "id": "U-19-annotation-workflow",
+  "design": "annotation-workflow",
+  "domain": "Annotations",
+  "env": "UI ENV",
+  "title": "Annotation Workflow Implementation",
+  "description": "Implement source annotation reading, display, selection/write-back, target reveal, observer and transient geometry lifecycle.",
+  "implementationFiles": [
+    "UI ENV/src/Annotations/components/AnnotationWorkspace.tsx",
+    "UI ENV/src/Annotations/annotationLayout.ts",
+    "UI ENV/src/Annotations/annotation.css",
+    "UI ENV/src/Annotations/types.ts"
+  ],
+  "tests": [
+    "UI ENV/test/features/annotations/annotation-workflow.test.mjs",
+    "UI ENV/test/features/annotations/annotation-layout.test.mjs"
+  ],
+  "status": "completed"
+}
