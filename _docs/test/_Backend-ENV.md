@@ -158,9 +158,10 @@ environment Backend ENV
 
 ### Gateway / app-bridge
 
-- [ ] 以 [app-bridge](../_Backend-ENV/Gateway/app-bridge.md) 的正式输入与当前生产入口验证：将 Workspace/DesignReview 的公开数据映射到 App Bridge HTTP/JSON/SSE 路由与 OpenAPI wire 契约。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：OpenAPI、Backend serialization、UI wire DTO、SSE 消费/重取流程一致；contract tests 覆盖真实 scope/in production payload 和错误状态；运行 Backend contract tests/typecheck，UI Bridge tests/typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] G-02 以 Alpha 1.0.002 OpenAPI、Backend annotation adapter、UI DTO 与 source-owned annotation 契约闭环。GET 映射：缺失/非法 project 400、项目或 `__Project.md` 不存在 404、无效 source records 422、读取/装配 I/O 或意外异常 500。POST 映射按 OpenAPI 为 400/404/409/422/500；Workspace 返回领域结果，不做 HTTP mapping。
+- [x] 定向验收：`TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/gateway/annotationRoute.adapter.test.mjs` 18/18；Backend `npm run typecheck` 通过；UI `node --test test/contracts/appBridge.contract.test.mjs` 2/2、UI `npm run typecheck` 通过；C-04 StageMap producer `node --test test/lib/flow/internal/stageTopology.test.mjs` 4/4；`git diff --check` 通过。
+- [x] Backend `test/contracts/appBridge.contract.test.mjs` 已执行但未全通过：注解路由断言通过，后续 Control Flow POST 因当前文档校验诊断返回 422，既有断言预期 200；因此后续 StageMap HTTP payload 断言未执行。文档验证仍 `ok=false`；不得将 Backend contract 或全量套件记作通过。Backend 最新全量基线仍 314 项中 300 通过、14 失败，未因 G-02 重跑。
+- [x] 源归属闭环：`appBridge.ts` 与 UI Flow wire type 的持久 source owner 仍为 U-03，G-02 仅实施 Alpha 1.0.002 DTO 增量；`Gateway/server.ts` 路由 import 为主 Agent项目集成，G-05 仍独占 transport/lifecycle。
 
 ### Gateway / clear-annotation-tool（已退役）
 

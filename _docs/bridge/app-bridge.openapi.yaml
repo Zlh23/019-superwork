@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 010 App Bridge
-  version: Alpha 1.0.001
+  version: Alpha 1.0.002
   description: >-
     Version-frozen HTTP/JSON/SSE contract between UI ENV and Backend ENV.
     The Alpha 1.0 prefix is human-controlled; the three-digit suffix is the
@@ -11,6 +11,22 @@ info:
 servers:
   - url: http://127.0.0.1:9765
     description: Backend ENV default local origin. UI ENV proxies the same paths.
+x-version-freeze:
+  version: Alpha 1.0.002
+  frozen: [routes, methods, query names, request/response JSON shapes, required fields, nullability, enums, status codes, SSE event name and payload semantics]
+  breaking-change-rule: >-
+    During this version do not add, remove, rename, or reinterpret wire fields;
+    change requiredness/nullability, enums, status codes, event names, or
+    notification/refetch behavior. Such a change requires a new three-digit
+    suffix selected by the main agent. Changes to the Alpha 1.0 prefix require
+    explicit user instruction. Internal fixes are allowed only when all wire
+    behavior remains the same.
+  excluded: [MCP, Next.js internals, UI geometry, coordinates, package version, modelVersion]
+  breaking-change-log:
+    - version: Alpha 1.0.002
+      changes:
+        - Annotation wire revision: GET returns {sourceRevision, annotations} with source-owned annotationKey, document targets (sourceFile/anchorRange), optional ephemeral flow target (elementRef); POST uses {project, sourceRevision, annotationKey, solutionId}. Removed in-memory AnnotationSet/AnnotationSelectionRequest; added explicit status mapping (400/404/409/422/500).
+        - StageMapProjection.topology.inputKinds added: Record<inputPortId, "scope" | "in"> for real declared Stage input roots; synthetic empty Start hole has no entry.
 tags:
   - name: Projects
   - name: Flow projection
@@ -113,40 +129,79 @@ paths:
     get:
       tags: [Review]
       operationId: getAnnotations
-      summary: Read the current annotation set for a project
+      summary: Read the current source-annotation view for a project
+      description: >-
+        Returns the current annotation view compiled from source. The response
+        carries sourceRevision (content fingerprint of all compiled source
+        files) and an array of source-owned annotations with document targets
+        and optional ephemeral flow element refs. Each record's annotationKey
+        is the authoritative identity owned by the source marker.
       parameters:
         - name: project
           in: query
-          required: false
-          description: Missing or empty project returns set=null.
-          schema: { type: string }
+          required: true
+          description: Project directory name; invalid or missing yields 400 or 404.
+          schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Current in-memory annotation set, or null when absent.
+          description: Current source-annotation view with source revision.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnnotationView' }
+        '400': { $ref: '#/components/responses/ProjectReadError' }
+        '404': { $ref: '#/components/responses/ProjectReadError' }
+        '422':
+          description: Source annotation records failed validation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/BackendUnavailable' }
     post:
       tags: [Review]
       operationId: selectAnnotationSolution
-      summary: Toggle one solution selection
+      summary: Select a solution for a source annotation
       description: >-
-        POST does not create or replace annotation sets. It requires the current
-        set id; a repeated selection of the already-selected solution clears
-        that selection. The returned set is the complete updated set.
+        Selects or clears the solution for a specific annotation identified by
+        its source-owned annotationKey. Requires the current sourceRevision to
+        detect stale reads. A null solutionId clears the Human selection. The
+        response carries the updated view with the new sourceRevision.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AnnotationSelectionRequest' }
+            schema: { $ref: '#/components/schemas/AnnotationChoiceRequest' }
       responses:
         '200':
-          description: Updated complete annotation set.
+          description: Updated source-annotation view after selection.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnnotationView' }
-        '400': { $ref: '#/components/responses/Error' }
+        '400':
+          description: Malformed request body or JSON.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Project does not exist.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: sourceRevision is stale; refresh and retry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Invalid annotation key, solution id, or candidate validation failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500':
+          description: File read/write failure or unexpected error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/BackendUnavailable' }
 components:
   responses:
@@ -780,7 +835,7 @@ components:
       additionalProperties: false
     StageMapTopology:
       type: object
-      required: [navigation, ids, stages, stageIns, exitsByStage, stageOuts, links]
+      required: [navigation, ids, stages, stageIns, exitsByStage, stageOuts, links, inputKinds]
       properties:
         navigation: { type: object, additionalProperties: { $ref: '#/components/schemas/StageNavigationTarget' } }
         ids:
@@ -821,6 +876,15 @@ components:
               switchExpression: { type: string }
               edgeId: { type: string }
             additionalProperties: false
+        inputKinds:
+          type: object
+          description: >-
+            Real declared Stage input roots only; each key is the port ID from
+            ids.inputs for a declared root. Synthetic empty Start hole has no
+            entry.
+          additionalProperties:
+            type: string
+            enum: [scope, in]
       additionalProperties: false
     StageNavigationTarget:
       type: object
@@ -1224,84 +1288,82 @@ components:
       additionalProperties: false
     AnnotationView:
       type: object
-      required: [set]
-      properties:
-        set: { oneOf: [{ $ref: '#/components/schemas/AnnotationSet' }, { type: 'null' }] }
-      additionalProperties: false
-    AnnotationSet:
-      type: object
-      required: [id, project, title, createdAt, annotations, selections]
+      required: [sourceRevision, annotations]
       description: >-
-        Sets are replaced atomically by Agent/MCP workflows and held in backend
-        process memory. This HTTP API reads the current set and toggles solution
-        selections; it does not create, replace, or delete sets.
+        Current source-annotation view compiled from project source. Each
+        annotation has a source-owned annotationKey; the document target is
+        always present, and an optional flow target carries only an ephemeral
+        elementRef valid for this snapshot.
       properties:
-        id: { type: string, description: Generated as annotations-<timestamp>-<sequence>. }
-        project: { type: string }
-        title: { type: string, description: Defaults to Agent 注释 when the set is created. }
-        createdAt: { type: integer, minimum: 0, description: Unix epoch timestamp in milliseconds. }
-        annotations: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Annotation' } }
-        selections: { type: object, additionalProperties: { type: string } }
+        sourceRevision:
+          type: string
+          minLength: 1
+          description: Non-empty content fingerprint of all compiled source files.
+        annotations:
+          type: array
+          items: { $ref: '#/components/schemas/SourceAnnotation' }
       additionalProperties: false
-    Annotation:
+    SourceAnnotation:
       type: object
-      required: [id, title, message, kind, solutions, target, severity, placement]
+      required: [annotationKey, documentTarget, message, kind]
       properties:
-        id: { type: string, description: Generated as annotation-<index> when a set is created without an id. }
-        title: { type: string, description: Defaults to 注释 <index> when a set is created. }
-        message: { type: string }
+        annotationKey:
+          type: string
+          minLength: 1
+          description: Source-owned key from the marker; the authoritative annotation identity.
+        documentTarget:
+          type: object
+          required: [sourceFile, anchorRange]
+          properties:
+            sourceFile: { type: string, minLength: 1 }
+            anchorRange:
+              type: object
+              required: [start, end]
+              properties:
+                start: { type: integer, minimum: 0 }
+                end: { type: integer, minimum: 0 }
+              additionalProperties: false
+          additionalProperties: false
+          description: Always present; byte range in the source file.
+        flowTarget:
+          type: object
+          required: [elementRef]
+          properties:
+            elementRef: { type: string, minLength: 1 }
+          additionalProperties: false
+          description: Optional; ephemeral reference valid only for this compiled snapshot.
+        message: { type: string, minLength: 1 }
         kind:
           type: string
           enum: [debug, description]
-          description: MCP-created review notes default to debug; description notes cannot have solutions.
-        solutions: { type: array, items: { $ref: '#/components/schemas/AnnotationSolution' } }
-        target: { $ref: '#/components/schemas/AnnotationTarget' }
+        title: { type: string }
         severity:
           type: string
           enum: [note, suggestion, warning]
-          description: Defaults to suggestion when a review set is created.
+          description: Defaults to suggestion when absent.
         placement:
           type: string
           enum: [auto, top, right, bottom, left]
-          description: Defaults to auto when a review set is created.
-      additionalProperties: false
-    AnnotationTarget:
-      type: object
-      required: [environment, domain, internalFile, interface, stage, flowElementId, stepId]
-      properties:
-        environment: { type: string }
-        domain: { type: string }
-        internalFile: { type: string }
-        interface: { type: string }
-        stage: { type: string }
-        flowElementId: { type: string }
-        stepId: { type: string }
+          description: Defaults to auto when absent.
+        solutions:
+          type: array
+          items: { $ref: '#/components/schemas/AnnotationSolution' }
+        selectedSolutionId: { type: [string, 'null'] }
       additionalProperties: false
     AnnotationSolution:
       type: object
-      required: [id, title, description]
+      required: [id, title]
       properties:
-        id: { type: string, description: Generated as solution-<index> when omitted at set creation. }
-        title: { type: string, description: Defaults to 方案 <index> when omitted at set creation. }
+        id: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
         description: { type: string }
       additionalProperties: false
-    AnnotationSelectionRequest:
+    AnnotationChoiceRequest:
       type: object
-      required: [project, setId, annotationId, solutionId]
+      required: [project, sourceRevision, annotationKey]
       properties:
         project: { type: string, minLength: 1 }
-        setId: { type: string, minLength: 1 }
-        annotationId: { type: string, minLength: 1 }
-        solutionId: { type: string, minLength: 1 }
+        sourceRevision: { type: string, minLength: 1 }
+        annotationKey: { type: string, minLength: 1 }
+        solutionId: { type: [string, 'null'] }
       additionalProperties: false
-  x-version-freeze:
-    version: Alpha 1.0.001
-    frozen: [routes, methods, query names, request/response JSON shapes, required fields, nullability, enums, status codes, SSE event name and payload semantics]
-    breaking-change-rule: >-
-      During this version do not add, remove, rename, or reinterpret wire fields;
-      change requiredness/nullability, enums, status codes, event names, or
-      notification/refetch behavior. Such a change requires a new three-digit
-      suffix selected by the main agent. Changes to the Alpha 1.0 prefix require
-      explicit user instruction. Internal fixes are allowed only when all wire
-      behavior remains the same.
-    excluded: [MCP, Next.js internals, UI geometry, coordinates, package version, modelVersion]

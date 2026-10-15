@@ -9,7 +9,7 @@ import type { TestDirectory } from "@/Context/model";
 import type { FlowIR, FlowViewModel } from "./Compiler/flow/types";
 import type { StageMapTopology, FlowTabGroup } from "./Compiler/flow/types";
 
-export type AppBridgeVersion = "Alpha 1.0.001";
+export type AppBridgeVersion = "Alpha 1.0.002";
 export type ErrorEnvelope = { error: string; errors?: string[] };
 
 export type ProjectCatalogDTO = { projects: string[]; root: string };
@@ -72,17 +72,58 @@ export type StageMapProjectionDTO = {
 
 export type ProjectUpdateDTO = { project: string };
 
-export type AnnotationTargetDTO = {
-  environment: string;
-  domain: string;
-  internalFile: string;
-  interface: string;
-  stage: string;
-  flowElementId: string;
-  stepId: string;
+export type AnnotationSolutionDTO = { id: string; title: string; description?: string };
+
+/** Always present document target with source file and byte range. */
+export type AnnotationDocumentTargetDTO = {
+  sourceFile: string;
+  anchorRange: { start: number; end: number };
 };
 
-export type AnnotationSolutionDTO = { id: string; title: string; description: string };
+/** Optional ephemeral flow target valid only for the current compiled snapshot. */
+export type AnnotationFlowTargetDTO = {
+  elementRef: string;
+};
+
+export type SourceAnnotationDTO = {
+  annotationKey: string;
+  documentTarget: AnnotationDocumentTargetDTO;
+  flowTarget?: AnnotationFlowTargetDTO | null;
+  message: string;
+  kind: "debug" | "description";
+  title?: string;
+  severity?: "note" | "suggestion" | "warning";
+  placement?: "auto" | "top" | "right" | "bottom" | "left";
+  solutions: AnnotationSolutionDTO[];
+  selectedSolutionId: string | null;
+};
+
+/** Alpha 1.0.002 source-annotation view. */
+export type SourceAnnotationViewDTO = {
+  sourceRevision: string;
+  annotations: SourceAnnotationDTO[];
+};
+
+/** Legacy in-memory AnnotationSet protocol (pre Alpha 1.0.002). Kept for U-19 migration. */
+export type AnnotationViewDTO = { set: AnnotationSetDTO | null };
+
+export type AnnotationChoiceRequestDTO = {
+  project: string;
+  sourceRevision: string;
+  annotationKey: string;
+  solutionId: string | null;
+};
+
+/** Legacy in-memory AnnotationSet protocol (pre Alpha 1.0.002). Kept for U-19 migration. */
+export type AnnotationSetDTO = {
+  id: string;
+  project: string;
+  title: string;
+  createdAt: number;
+  annotations: AnnotationDTO[];
+  selections: Record<string, string>;
+};
+
 export type AnnotationDTO = {
   id: string;
   title: string;
@@ -93,15 +134,17 @@ export type AnnotationDTO = {
   severity: "note" | "suggestion" | "warning";
   placement: "auto" | "top" | "right" | "bottom" | "left";
 };
-export type AnnotationSetDTO = {
-  id: string;
-  project: string;
-  title: string;
-  createdAt: number;
-  annotations: AnnotationDTO[];
-  selections: Record<string, string>;
+
+export type AnnotationTargetDTO = {
+  environment?: string;
+  domain?: string;
+  internalFile?: string;
+  interface?: string;
+  stage?: string;
+  flowElementId?: string;
+  stepId?: string;
 };
-export type AnnotationViewDTO = { set: AnnotationSetDTO | null };
+
 export type AnnotationSelectionRequestDTO = {
   project: string;
   setId: string;

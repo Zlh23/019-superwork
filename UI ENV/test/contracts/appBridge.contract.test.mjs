@@ -6,13 +6,16 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import {
+  annotationChoiceRequest,
   annotationView,
   catalog,
+  clearSelectionRequest,
   controlFlowProjection,
   controlFlowRequest,
   expandedInterfaceProjection,
   minimalSnapshot,
   projectUpdate,
+  selectedAnnotationView,
   snapshot,
   stageMapProjection,
   stageMapRequest,
@@ -35,7 +38,7 @@ function validateSchema(schemaName, value) {
 
 test("UI DTOs and fixtures conform to the frozen App Bridge contract", () => {
   assert.equal(contract.openapi, "3.1.0");
-  assert.equal(contract.info.version, "Alpha 1.0.001");
+  assert.equal(contract.info.version, "Alpha 1.0.002");
   assert.deepEqual(Object.keys(contract.paths).sort(), [
     "/api/annotations",
     "/api/project",
@@ -62,6 +65,9 @@ test("UI DTOs and fixtures conform to the frozen App Bridge contract", () => {
     ["StageMapProjection", stageMapProjection],
     ["ProjectUpdate", projectUpdate],
     ["AnnotationView", annotationView],
+    ["AnnotationView", selectedAnnotationView],
+    ["AnnotationChoiceRequest", annotationChoiceRequest],
+    ["AnnotationChoiceRequest", clearSelectionRequest],
   ]) validateSchema(schema, value);
 
   // The no-flow fixture must stay minimal: optional compiled-flow fields absent.

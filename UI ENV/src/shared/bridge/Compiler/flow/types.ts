@@ -87,6 +87,8 @@ export type StageMapTopology = {
  exitsByStage: Record<string,string[]>;
  stageOuts: Record<string,Array<{eventLabel:string;condition:string;switchExpression:string;domain?:string;interface?:string}>>;
  links: Array<{fromStage:string|null;toStage:string;eventLabel:string;condition:string;switchExpression:string;edgeId:string}>;
+ /** Real declared input roots only; keys are port IDs from ids.inputs. */
+ inputKinds: Record<string,"scope" | "in">;
 };
 
 export type FlowIR = {

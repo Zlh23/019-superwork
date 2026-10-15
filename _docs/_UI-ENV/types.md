@@ -4,7 +4,7 @@
 
 ## WorkspaceProject
 
-字段依据：`UI ENV/src/Context/model.ts`。这是包含加载/失败状态的 UI 接收模型；成功的 HTTP ProjectSnapshot 要求 `path`、`testTree` 和非空 `ir`，错误使用独立的 ProjectReadError。线格式以唯一规范 `app-bridge.openapi.yaml` 为准。
+字段依据：`UI ENV/src/Context/model.ts`。这是包含加载/失败状态的 UI 接收模型；成功的 HTTP ProjectSnapshot 要求 `path`、`testTree` 和非空 `ir`，错误使用独立的 ProjectReadError。线格式以唯一规范 `app-bridge.openapi.yaml`（Alpha 1.0.002）为准。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@
 
 ## ProjectDocumentDTO
 
-字段依据：`_docs/bridge/app-bridge.openapi.yaml` 的 `ProjectDocument`。这是 App Bridge 的 UI 消费 DTO，由 `UI ENV/src/shared/bridge/appBridge.ts` 持有；不得从 Documents 组件导入 `ProjectDocView` 作为 wire 类型。字段、required/nullability 与 OpenAPI 一致。
+字段依据：`_docs/bridge/app-bridge.openapi.yaml`（Alpha 1.0.002）的 `ProjectDocument`。这是 App Bridge 的 UI 消费 DTO，由 `UI ENV/src/shared/bridge/appBridge.ts` 持有；不得从 Documents 组件导入 `ProjectDocView` 作为 wire 类型。字段、required/nullability 与 OpenAPI 一致。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -158,11 +158,28 @@ App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新
 | sourceRevision | string | 对全部受编译项目源文件的路径与原始字节计算的非空指纹；无批注时也存在，选择方案写回据此拒绝过期请求 |
 | annotations | SourceAnnotation[] | 源码 marker/批注区生成的有序记录；无批注时为空数组 |
 
-## AnnotationTarget
+## AnnotationDocumentTargetDTO
 
-旧批注集合协议 target，保留为迁移历史；目标 AnnotationView 改为 SourceAnnotation，不能以该类型或其 stepId/flowElementId 作为批注权威身份。
+字段依据：`UI ENV/src/shared/bridge/appBridge.ts`（Alpha 1.0.002）。必含 document target。
 
-字段依据：`Backend ENV/src/DesignReview/store.ts`。
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| sourceFile | string | 源码文件路径 |
+| anchorRange | { start: number; end: number } | 源文件中的字节范围 |
+
+## AnnotationFlowTargetDTO
+
+字段依据：`UI ENV/src/shared/bridge/appBridge.ts`（Alpha 1.0.002）。可选，仅当前编译快照有效。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| elementRef | string | 当前逻辑投影行的临时引用；重编译后可变 |
+
+## AnnotationTarget（legacy）
+
+旧批注集合协议 target，保留为 U-19 AnnotationWorkspace 迁移历史；目标 AnnotationView 改为 SourceAnnotation，不能以该类型或其 stepId/flowElementId 作为批注权威身份。
+
+字段依据：`UI ENV/src/shared/bridge/appBridge.ts`。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |

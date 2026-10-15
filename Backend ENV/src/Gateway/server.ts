@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { GET as getProject, POST as postProject } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { GET as getProjectUpdates } from "@backend/Gateway/projectUpdatesRoute";
-import { GET as getAnnotations, POST as postAnnotations } from "@backend/DesignReview/annotationRoute";
+import { GET as getAnnotations, POST as postAnnotations } from "@backend/Gateway/annotationRoute";
 import { GET as getMcp, POST as postMcp } from "@backend/Gateway/mcpRoute";
 
 type Route = (request: Request) => Response | Promise<Response>;

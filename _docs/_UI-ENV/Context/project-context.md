@@ -4,7 +4,9 @@
 
 实现 Stage Behavior：`updateWorkspace()`
 
-实现文件：`UI ENV/src/Context/documentNavigation.ts`、`UI ENV/src/Context/useContextController.ts`、`UI ENV/src/Context/useContextLifecycle.ts`、`UI ENV/src/Context/persistContext.ts`、`UI ENV/src/Context/model.ts`、`UI ENV/src/Context/useContextFocus.ts`、`UI ENV/src/shared/bridge/**`
+实现文件：`UI ENV/src/Context/documentNavigation.ts`、`UI ENV/src/Context/useContextController.ts`、`UI ENV/src/Context/useContextLifecycle.ts`、`UI ENV/src/Context/persistContext.ts`、`UI ENV/src/Context/model.ts`、`UI ENV/src/Context/useContextFocus.ts`、`UI ENV/src/shared/bridge/Compiler/flow/index.ts`、`UI ENV/src/shared/bridge/Compiler/flow/types.ts`、`UI ENV/src/shared/bridge/ProjectDocuments/**`、`UI ENV/src/shared/bridge/backendProxy.ts`、`UI ENV/src/shared/bridge/appBridge.ts`
+
+UI 侧 App Bridge wire DTO (`appBridge.ts`) 和 Compiler Flow wire type (`Compiler/flow/types.ts`) 的 source 所有权属于 U-03 本设计；G-02 在本轮授权范围内实施了 Alpha 1.0.002 的 DTO/schema 增量变更，但 U-03 仍是持久唯一的 UI source owner。本设计只消费它们，不与 Gateway 重复认领。
 
 生命层描述一个浏览器工作台实例：Start 建立空工作台和订阅；Update 是工作台已运行期间的事件作用域；End 是实例卸载时的资源释放。它不代表 Agent 的规划步骤，也不是每次请求都重新走一遍的命令链。
 

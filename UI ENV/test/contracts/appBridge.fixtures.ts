@@ -1,5 +1,5 @@
 import type {
-  AnnotationViewDTO,
+  AnnotationChoiceRequestDTO,
   ControlFlowProjectionDTO,
   ControlFlowProjectionRequestDTO,
   ProjectCatalogDTO,
@@ -7,6 +7,8 @@ import type {
   ProjectUpdateDTO,
   StageMapProjectionDTO,
   StageMapProjectionRequestDTO,
+  SourceAnnotationDTO,
+  SourceAnnotationViewDTO,
 } from "../../src/shared/bridge/appBridge";
 
 export const catalog = {
@@ -183,6 +185,7 @@ export const stageMapProjection = {
     exitsByStage: {},
     stageOuts: {},
     links: [],
+    inputKinds: {},
   },
   parentTopology: null,
   tabGroups: [],
@@ -191,29 +194,42 @@ export const stageMapProjection = {
 
 export const projectUpdate = { project: "demo" } satisfies ProjectUpdateDTO;
 export const annotationView = {
-  set: {
-    id: "annotations-demo",
-    project: "demo",
-    title: "Review",
-    createdAt: 1,
-    annotations: [{
-      id: "a1",
-      title: "注释 1",
-      message: "Review this point",
-      kind: "debug",
-      solutions: [{ id: "s1", title: "方案 1", description: "Use the first option" }],
-      target: {
-        environment: "",
-        domain: "Context",
-        internalFile: "",
-        interface: "",
-        stage: "",
-        flowElementId: "",
-        stepId: "",
-      },
-      severity: "suggestion",
-      placement: "auto",
-    }],
-    selections: {},
-  },
-} satisfies AnnotationViewDTO;
+  sourceRevision: "demo-revision-abc123",
+  annotations: [{
+    annotationKey: "key-1",
+    documentTarget: {
+      sourceFile: "_docs/_Backend-ENV/Gateway/app-bridge.md",
+      anchorRange: { start: 100, end: 200 },
+    },
+    flowTarget: {
+      elementRef: "msg-42",
+    },
+    message: "Review this point",
+    title: "注释 1",
+    kind: "debug",
+    severity: "suggestion",
+    placement: "auto",
+    solutions: [{ id: "s1", title: "方案 1", description: "Use the first option" }],
+    selectedSolutionId: null,
+  }],
+} satisfies SourceAnnotationViewDTO;
+
+export const selectedAnnotationView = {
+  ...annotationView,
+  annotations: [{
+    ...annotationView.annotations[0],
+    selectedSolutionId: "s1",
+  }],
+} satisfies SourceAnnotationViewDTO;
+
+export const annotationChoiceRequest = {
+  project: "demo",
+  sourceRevision: "demo-revision-abc123",
+  annotationKey: "key-1",
+  solutionId: "s1",
+} satisfies AnnotationChoiceRequestDTO;
+
+export const clearSelectionRequest = {
+  ...annotationChoiceRequest,
+  solutionId: null,
+} satisfies AnnotationChoiceRequestDTO;

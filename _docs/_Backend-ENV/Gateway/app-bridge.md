@@ -1,12 +1,12 @@
 # App Bridge 路由适配
 
-实现 Interface：`serveProjects()`、`serveProject()`、`serveFlowProjection()`
+实现 Interface：`serveProjects()`、`serveProject()`、`serveFlowProjection()`、批注 GET/POST route handler
 
-实现文件：`Backend ENV/src/Gateway/projectsRoute.ts`、`Backend ENV/src/Gateway/projectRoute.ts`
+实现文件：`Backend ENV/src/Gateway/projectsRoute.ts`、`Backend ENV/src/Gateway/projectRoute.ts`、`Backend ENV/src/Gateway/annotationRoute.ts`
 
 **HTTP App Bridge 的唯一 wire 契约是 [`_docs/bridge/app-bridge.openapi.yaml`](../../bridge/app-bridge.openapi.yaml)。** 本页保留 Gateway 与 Workspace / DesignReview 的职责和调用关系，不另行定义响应字段、状态码或兼容规则。
 
-Gateway 是 Backend 的 HTTP 入口和路由注册边界。项目路由在 Gateway 校验适配后委托 Workspace；当前批注路由处理器由 DesignReview 导出并由 Gateway 注册，边界现状见路由表，不在此处伪称所有 HTTP 适配代码都归 Gateway。
+Gateway 是 Backend 的 HTTP 入口和路由注册边界。项目路由在 Gateway 校验适配后委托 Workspace；批注 HTTP adapter 位于 Gateway 并委托 Workspace，DesignReview 只提供批注/方案纯规则校验。旧的 DesignReview annotation route 已移除。
 
 ## 路由地图
 
@@ -16,18 +16,18 @@ Gateway 是 Backend 的 HTTP 入口和路由注册边界。项目路由在 Gatew
 | `GET /api/project?name=...` | `projectRoute.ts` | ProjectSnapshot |
 | `POST /api/project` | `projectRoute.ts` | Control Flow 的 FlowProjection，或 StageMapProjection |
 | `GET /api/project/updates` | `projectUpdatesRoute.ts` | SSE `project-update`，`{{ProjectUpdate}}`；UI 收到后重新请求快照 |
-| `GET /api/annotations?project=...` | `DesignReview/annotationRoute.ts` | `{{AnnotationView}}` |
-| `POST /api/annotations` | `DesignReview/annotationRoute.ts` | 请求 `{{AnnotationChoiceRequest}}`，响应 `{{AnnotationView}}`；选择方案或再次提交以取消 |
+| `GET /api/annotations?project=...` | `Gateway/annotationRoute.ts`（委托 Workspace） | `{{AnnotationView}}`（sourceRevision + source-owned annotations） |
+| `POST /api/annotations` | `Gateway/annotationRoute.ts`（委托 Workspace） | 请求 `{{AnnotationChoiceRequest}}`，响应更新后的 `{{AnnotationView}}`；solutionId=null 清除 Human 选择 |
 
-Gateway `server.ts` 注册所有路由；批注读取与方案选择由 DesignReview 提供。清空批注使用 MCP 的 `clear_workspace_annotations`，HTTP App Bridge 不暴露无调用方的删除路由。MCP 属于 Agent ↔ Backend 协议，不属于 OpenAPI 中的 UI ↔ Backend App Bridge。
+Gateway `server.ts` 注册所有路由；批注读取与方案选择由 Workspace 编排，DesignReview 提供纯规则校验。清空批注使用 MCP 的 `clear_workspace_annotations`，HTTP App Bridge 不暴露无调用方的删除路由。MCP 属于 Agent ↔ Backend 协议，不属于 OpenAPI 中的 UI ↔ Backend App Bridge。
 
 ## 源码批注目标契约
 
-上表准确记录当前路由 owner 与当前实现；目标路由由 Gateway 适配并委托 Workspace。`GET /api/annotations` 返回源文件生成的 `AnnotationView`（非空 sourceRevision 与有序 SourceAnnotation 列表）；`POST /api/annotations` 接受 project、sourceRevision、annotationKey 与 solutionId（null 清除 Human 选择），由 Workspace 校验并原子写回 YAML record。MCP submit/clear/read-selection 不再用于批注事实。旧实现的 AnnotationSet 读写语义不能被保留为目标。
+`GET /api/annotations` 由 Gateway 适配并委托 Workspace 的 `readAnnotationView()`，返回源文件生成的 `AnnotationView`（非空 sourceRevision 与有序 SourceAnnotation 列表）。每条批注拥有 source 持有的 annotationKey、必含 document target（sourceFile/anchorRange 字节范围），可选 flow target 仅含当前编译快照的临时 elementRef。`POST /api/annotations` 接受 project、sourceRevision、annotationKey 与 solutionId（null 清除 Human 选择），由 Workspace 编排 DesignReview 规则校验、ProjectDocuments 候选构造/提交，原子写回 YAML record 并返回更新视图与新的 sourceRevision。
 
-以上字段与状态映射纳入唯一 OpenAPI 规范。用户已授权主 Agent 将 breaking source-annotation wire 契约升级为 `Alpha 1.0.002`；G-02 必须同步更新 OpenAPI、Backend route、UI DTO 与 contract tests。主 Agent另决定把 C-04 的 StageMap `inputKinds` 字段纳入同一版本。其他 App Bridge 路由和事件行为继续冻结，已发布的 `Alpha 1.0.001` 语义不被静默重解释。
+错误映射（已在 OpenAPI `Alpha 1.0.002` 中定义）：GET — 缺失/无效项目参数 400、项目或 __Project.md 缺失 404、源码批注记录无效 422、读取/组装 I/O 或意外异常 500。POST — 请求格式错误 400、项目不存在 404、sourceRevision 过期 409、批注/方案规则无效或候选校验失败 422、文件读取/写入失败或意外异常 500。沿用现有 Error envelope；Workspace 只返回领域结果（WorkspaceOutcome），不负责 HTTP 状态码映射。UI 收到 409 刷新当前批注视图，收到 422 展示后端诊断。
 
-主 Agent已确认批注方案选择写回的错误映射：请求格式错误 400、项目不存在 404、`sourceRevision` 过期 409、批注/方案规则无效 422、文件写入失败 500。沿用现有 Error envelope；UI 收到 409 刷新当前批注视图，收到 422 展示后端诊断。G-02 将此映射落实到 OpenAPI、Backend route、UI DTO 和 contract tests；Workspace 仍返回领域结果，不负责 HTTP 状态码。
+此 breaking wire 契约升级已纳入 `Alpha 1.0.002`；StageMap `inputKinds` 字段也同步纳入同一版本。其他 App Bridge 路由和事件行为继续冻结，`Alpha 1.0.001` 语义不被静默重解释。旧 DesignReview annotationRoute 的进程内 AnnotationSet 读写语义已被移除，不再保留为目标。
 
 ## 伪代码
 
@@ -45,6 +45,16 @@ serveFlowProjection()
   $ 校验阅读选择并拒绝客户端携带的权威 IR 或步骤 : projectRoute.ts
   Workspace.projectFlow() → {{FlowProjection}} : projectRoute.ts
   App.out FlowProjection : projectRoute.ts
+
+GET /api/annotations
+  $ 校验 project 参数 : Gateway/annotationRoute.ts
+  Workspace.readAnnotationView(project) → {{AnnotationView}} : Gateway/annotationRoute.ts
+  App.out Alpha 1.0.002 AnnotationView : Gateway/annotationRoute.ts
+
+POST /api/annotations
+  $ 校验请求字段与 sourceRevision : Gateway/annotationRoute.ts
+  Workspace.selectAnnotationSolution(request) → {{AnnotationView}} : Gateway/annotationRoute.ts
+  App.out updated AnnotationView : Gateway/annotationRoute.ts
 ```
 
 ## 重构目标与实现迁移
@@ -80,6 +90,12 @@ OpenAPI、Backend serialization、UI wire DTO、SSE 消费/重取流程一致；
 ## 文件计划动作的协议投影目标
 
 文档阅读响应需要同时携带文件事实与结构化变更意图，供 UI 显示 create/modify/deprecate/delete/move 和 pending/in-progress/completed 等状态。字段/schema 和兼容在本设计的后续实施中同步 OpenAPI、Backend serialization、UI DTO；当前没有增加 wire 字段，不把文档约定误报为已支持的 API。
+
+## G-02 实施与验收记录
+
+G-02 将 source-owned annotations 和 StageMap `topology.inputKinds` 纳入 breaking `Alpha 1.0.002` OpenAPI 契约。Gateway 新增 `Backend ENV/src/Gateway/annotationRoute.ts`，读写均委托 Workspace；迁移并删除旧 `Backend ENV/src/DesignReview/annotationRoute.ts`。`Gateway/server.ts` 的 route import 是主 Agent项目集成，server transport/lifecycle 仍归 G-05。UI `appBridge.ts` 与 `Compiler/flow/types.ts` 的长期 source owner 仍为 U-03；本卡仅实现已授权的 1.0.002 DTO 增量。
+
+主 Agent定向验收：Gateway adapter tests 18/18，Backend typecheck 通过，UI App Bridge contract tests 2/2、UI typecheck 通过，C-04 StageMap producer tests 4/4，`git diff --check` 通过。Backend App Bridge contract 已运行但未全通过：注解路由断言执行通过，后续 Control Flow POST 因当前文档校验诊断得到 422、既有断言预期 200；因此后续 StageMap HTTP payload 断言未执行。文档验证仍 `ok=false`，Backend 最新全量基线仍为 314 项中 300 通过、14 失败；G-02 未重跑全量，不报告 Backend contract、全量或文档验证通过。
 
 ## 本轮两项能力的实际实现
 
