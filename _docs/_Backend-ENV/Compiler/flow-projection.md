@@ -2,7 +2,7 @@
 
 实现 Interface：`project() → {{FlowViewModel}}`
 
-实现文件：`Backend ENV/src/Compiler/flow/project.ts`、`Backend ENV/src/Compiler/flow/emit.ts`、`Backend ENV/src/Compiler/flow/index.ts`、`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
+实现文件：`Backend ENV/src/Compiler/flow/project.ts`、`Backend ENV/src/Compiler/flow/emit.ts`、`Backend ENV/src/Compiler/flow/index.ts`、`Backend ENV/src/Compiler/flow/types.ts`、`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs`、`Backend ENV/src/Compiler/flow/internal/collapse.cjs`、`Backend ENV/src/Compiler/flow/internal/deriveStayEdges.cjs`、`Backend ENV/src/Compiler/flow/internal/emit.cjs`、`Backend ENV/src/Compiler/flow/internal/emitAsyncFrames.cjs`、`Backend ENV/src/Compiler/flow/internal/emitRuntime.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWalk.cjs`、`Backend ENV/src/Compiler/flow/internal/emitWires.cjs`、`Backend ENV/src/Compiler/flow/internal/envVisualOrder.cjs`、`Backend ENV/src/Compiler/flow/internal/executionTree.cjs`、`Backend ENV/src/Compiler/flow/internal/index.cjs`、`Backend ENV/src/Compiler/flow/internal/projectNoteSegments.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs`、`Backend ENV/src/Compiler/flow/internal/sequenceOps.cjs`、`Backend ENV/src/Compiler/flow/internal/sourceAnnotationProjection.cjs`、`Backend ENV/src/Compiler/flow/internal/stayTree.cjs`
 
 
 从解析后的调用结构生成消息、等待、激活端点、执行树及可见性投影；顺序和因果属于 Compiler，不属于 UI 几何。
@@ -283,3 +283,12 @@ Backend 真实生产 topology 能表达根类型；本设计输出与 Compiler t
 - 直接测试：`Backend ENV/test/lib/flow/internal/stageTopology.test.mjs` 使用真实 `parseFlow` → `buildStageTopologyPages()` 生产路径，覆盖 `in`/`scope` 根、key 与端口 ID 一一对应及合成空 Start 边界；未注入 UI FlowIR blocks。
 - Cursor 实际运行命令：一次只读诊断脚本确认 producer 输出；未运行测试或 typecheck。
 - 主 Agent独立验证：`node --test "Backend ENV/test/lib/flow/internal/stageTopology.test.mjs"` 4/4、Backend typecheck、`git diff --check` 均退出码 0。Backend 全量测试 274 项，259 pass、15 fail；这 15 项与 C-04 前的 Backend 全量结果失败名称完全相同，新增 4 项均通过，未引入新的全量失败。全量仍不标通过；跨设计失败见 `_docs/__Progress.md` 与 ProjectDocuments 交付记录。
+
+### C-04 源码批注 Flow 投影增量交付记录（2026-10-15）
+
+- 实现：`Backend ENV/src/Compiler/flow/internal/sourceAnnotationProjection.cjs` 新增 `projectSourceAnnotations(sequenceModel, sourceMap, records)`，按「anchorRange 完整落在唯一等长 segment 内 → 等长线性平移到编译字节坐标 → 恰一个直接来源且实际发射的 message/note/switch 行 sidecar 完整包含」产出 `{annotationKey, elementRef=行现有 annotationId}`；零或多匹配不产出。
+- 私有 sidecar：`Backend ENV/src/Compiler/flow/internal/sequenceModel.cjs` 用 `Symbol.for` 键属性携带发射期 sourceRange，折叠展开复制保留该 Symbol，JSON 序列化忽略；公开行不出现 `sourceRange` 属性，不新增公开 FlowViewModel 字段。`emitRuntime.cjs` 经发射链把 Parser 的 sourceRange 落到 message/note/switch 行。
+- 类型/导出：`Backend ENV/src/Compiler/flow/types.ts` 定义 `FlowAnnotationTarget`；`Backend ENV/src/Compiler/flow/index.ts` 经内部实现暴露 `projectSourceAnnotations`。
+- 直接测试：`Backend ENV/test/lib/flow/sourceAnnotationProjection.test.mjs` 覆盖唯一映射（message/note/switch）、零匹配/仅文档、一个来源节点发射多行的歧义、Unicode UTF-8 字节偏移、重编译后 annotationKey 稳定而 elementRef 可变、折叠保留 Symbol 且 JSON 不泄漏；含真实 `parseFlow` → `emitGraph` 生产路径。
+- Cursor 实际运行命令：窄范围诊断脚本逐一复现各测试场景（唯一映射、零匹配、歧义、Unicode、折叠保留、生产路径映射与 elementRef 可变），均符合预期；未运行测试/typecheck/lint/build。
+- 主 Agent独立验收：`node --test test/lib/flow/sourceAnnotationProjection.test.mjs` 8/8 通过；`npm run typecheck` 退出码 0；`git diff --check` 与 staged diff check 通过。未运行 Backend 全量；最近全量仍为 314 项中 300 通过、14 失败，不宣称全量通过。

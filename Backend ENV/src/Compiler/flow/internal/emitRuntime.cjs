@@ -168,6 +168,8 @@ function runEmitRuntime(ctx) {
       )
     : [];
   let activeInterfaceStepId = null;
+  /** 发射期私有源码范围：仅直接来源节点携带，经 Symbol sidecar 落到行上 */
+  let currentSourceRange = null;
   let expandedSequenceOps = null;
   let executionSiteId = null;
   let executionInvocationPath = [];
@@ -197,6 +199,7 @@ function runEmitRuntime(ctx) {
     const normalizedLabel = String(label || "").trim();
     const row = seqRec.addMessage(from, to, normalizedLabel, dashed, scope, {
       callSiteId: activeInterfaceStepId,
+      ...(currentSourceRange ? { sourceRange: currentSourceRange } : {}),
     });
     const idx = messageSeq++;
     lastMsgId = row.message.id;
@@ -225,7 +228,10 @@ function runEmitRuntime(ctx) {
     // stay/lit 不在消息出口挂边；见 deriveStayEdges（消息序列后处理）。
   }
   function emitNote(actors, content, metadata) {
-    seqRec.addNote(actors, content, executionScope(), metadata);
+    const meta = currentSourceRange
+      ? { ...(metadata || {}), sourceRange: currentSourceRange }
+      : metadata;
+    seqRec.addNote(actors, content, executionScope(), meta);
   }
   function emitInterfaceNote(domain, interfaceLabel, suffix = "", metadata = {}) {
     const label = String(interfaceLabel || "").replace(/\(.*$/, "").trim();
@@ -472,7 +478,7 @@ function runEmitRuntime(ctx) {
   /** 投影离开菱形；actor 必须是产生被判断 value 的 Domain（如 Compiler）。 */
   function emitLeavingSwitchDiamond(actor, node) {
     if (!actor || !node || node._diamondEmitted) return;
-    seqRec.addSwitch(actorOf(actor), shortSwitchExpr(node), leavingSwitchCases(node), executionScope());
+    seqRec.addSwitch(actorOf(actor), shortSwitchExpr(node), leavingSwitchCases(node), executionScope(), currentSourceRange ? { sourceRange: currentSourceRange } : {});
     node._diamondEmitted = true;
   }
 
@@ -709,7 +715,10 @@ function runEmitRuntime(ctx) {
       if (item.kind === "drive" && item.ast) {
         // sequenceOps 已经确定当前 op/callSite 身份；直接驱动具体语义，
         // 不再经过任何第二套 Interface 展开状态机。
-        emitCore(item.ast, item.domain, waitDom);
+        const prevRange = currentSourceRange;
+        currentSourceRange = item.ast.sourceRange || null;
+        try { emitCore(item.ast, item.domain, waitDom); }
+        finally { currentSourceRange = prevRange; }
       }
     }
   }
@@ -729,6 +738,8 @@ function runEmitRuntime(ctx) {
     astOpsBySite.set(site.id, index);
   }
   function emit(node, caller, waitDomain) {
+    const prevRange = currentSourceRange;
+    currentSourceRange = node.sourceRange || null;
     const op = astOpsBySite.get(executionSiteId)?.get(node);
     const previousStep = activeInterfaceStepId;
     if (op) activeInterfaceStepId = op.id;
@@ -741,6 +752,7 @@ function runEmitRuntime(ctx) {
     }
     try { return emitCore(node, caller, waitDomain); }
     finally {
+      currentSourceRange = prevRange;
       executionSiteId = previousSite;
       executionInvocationPath = previousPath;
       activeInterfaceStepId = previousStep;

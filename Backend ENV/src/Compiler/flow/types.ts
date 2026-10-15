@@ -320,3 +320,13 @@ export type ExpansionMembership = {
 };
 
 export type SequenceAsyncFrame = {kind: "coroutine" | "thread"; domain: string; label: string; closeNoteId?: string};
+
+/**
+ * Compiler 将源码批注 anchor 映射到当前 Flow 逻辑投影时的临时关联；不是持久批注身份。
+ * annotationKey 始终来自源码；elementRef 只用于当前快照显示与跳转，重编译后可变，
+ * 不可用于批注身份或写回。无唯一可靠映射的批注不产生 Flow target。
+ */
+export type FlowAnnotationTarget = {
+  annotationKey: string;
+  elementRef: string;
+};

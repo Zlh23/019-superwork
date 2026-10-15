@@ -3,6 +3,25 @@
 const { createHash } = require("node:crypto");
 
 /**
+ * 私有源码范围 sidecar：内部发射行用可枚举 Symbol 键属性携带来源范围。
+ * 折叠行的展开复制保留该 Symbol，JSON 序列化忽略它；公开行不出现
+ * sourceRange 属性。仅 Compiler 内部可见，不进入 wire。
+ */
+const SOURCE_RANGE = Symbol.for("backend-ENV.compiler.flow.sourceRange");
+
+/** 把发射期来源范围挂到行的 Symbol 键上；无范围时不挂载。 */
+function attachSourceRange(row, metadata) {
+  const range = metadata && metadata.sourceRange;
+  if (row && range) row[SOURCE_RANGE] = range;
+  return row;
+}
+
+/** 读取发射期私有 sidecar 范围；折叠展开复制保留 Symbol，故折叠后仍可读。 */
+function rowSourceRange(row) {
+  return (row && row[SOURCE_RANGE]) || null;
+}
+
+/**
  * SequenceModel：L3 结构化序列（Layout 唯一输入）。
  * emit 边推边记；collapse 直接投影；不再依赖 project 再 parse graph。
  */
@@ -62,6 +81,7 @@ function createSequenceRecorder() {
       },
       executionScope: { ...executionScope },
     });
+    attachSourceRange(rows[rows.length - 1], metadata);
     addActor(sender, false, "");
     addActor(receiver, false, "");
     return rows[rows.length - 1];
@@ -97,6 +117,7 @@ function createSequenceRecorder() {
       note,
       executionScope: { ...executionScope },
     });
+    attachSourceRange(rows[rows.length - 1], metadata);
     for (const actor of actorsForNote) addActor(actor, false, "");
   }
 
@@ -132,7 +153,7 @@ function createSequenceRecorder() {
     return false;
   }
 
-  function addSwitch(actor, expression, cases, executionScope) {
+  function addSwitch(actor, expression, cases, executionScope, metadata = {}) {
     const owner = String(actor || "").trim();
     const value = normalizeTypeLabel(String(expression || "").trim());
     const branches = (cases || [])
@@ -147,7 +168,9 @@ function createSequenceRecorder() {
       executionScope?.stage || "", executionScope?.eventKey || "",
       executionScope?.callSiteId || "", owner, value, branches,
     ]);
-    rows.push({ executionScope: { ...executionScope }, kind: "switch", decision: { id: `switch-${decisionIndex++}`, annotationId: stableRowId("flow", semanticKey), actor: owner, expression: value, cases: branches } });
+    const row = { executionScope: { ...executionScope }, kind: "switch", decision: { id: `switch-${decisionIndex++}`, annotationId: stableRowId("flow", semanticKey), actor: owner, expression: value, cases: branches } };
+    rows.push(row);
+    attachSourceRange(row, metadata);
   }
 
   function addExecutionStep(step, executionScope) {
@@ -567,6 +590,7 @@ function projectInputAnchor(model, stage, input) {
 }
 
 module.exports = {
+  SOURCE_RANGE,
   projectInputAnchor,
   projectOutputTerminal,
   projectOutputDecision,
