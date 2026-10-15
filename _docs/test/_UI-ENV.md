@@ -166,6 +166,16 @@ U-10 主 Agent 独立验收通过（2026-10-15）。专属直接测试 `UI ENV/t
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：多条 Stage IO curve 不穿越先画曲线；label 参与避让；展开范围框按既有契约处理；同名跨域锚点不误配；候选全部失败有稳定结果。运行 overlay routing tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
+U-12 overlay routing scenario details:
+- [ ] Multiple Stage IO curves do not overlap; each routed curve becomes an obstacle for subsequent curves
+- [ ] Label rectangles participate in obstacle avoidance; input labels anchored left, output labels anchored right
+- [ ] Curve segment obstacles computed from actual path geometry (not huge bounding boxes)
+- [ ] Second curve routes around first curve's segment obstacles (verified via sampled collision check)
+- [ ] Interface expansion brackets render only top/bottom arcs, not vertical sides
+- [ ] Overlay nodes retain stable keys across geometry updates; obsolete nodes removed
+- [ ] Endpoint geometry comparison drives overlay redraw (Documents-owned PseudoDiagramConnectors tracker)
+- [ ] U-12 emits pseudo-diagram-connectors invalidation event after overlay updates
+
 ### Diagram / sequence-flow
 
 - [ ] 以 [sequence-flow](../_UI-ENV/Diagram/sequence-flow.md) 的正式输入与当前生产入口验证：接纳 Control Flow 逻辑投影，组合场景/绘制/交互，把用户图形选择交给 Context。

@@ -5,7 +5,7 @@ import type { FlowScene } from "../types";
 import type { StageRail } from "@/Diagram/geometry/layout/stageRailGeometry";
 import { SEMANTIC } from "@/shared/palette";
 import { SCENE_BG, UI_FONT_SIZE, arrowMarker, drawSpark, el } from "./primitives";
-import { routeOverlayCurve, type OverlayRect } from "../../overlayRouter";
+import { routeOverlayCurvePlan, pathToSegmentObstacles, type OverlayRect } from "../../overlayRouter";
 
 /** 主图与侧栏间距（收紧基线 ×1.5） */
 const CHANNEL = 3;
@@ -365,43 +365,81 @@ export function mountStageRailOverlay(
     return x;
   };
 
+  // Route all curves first, adding each as an obstacle for subsequent curves
+  const allCurveConfigs = [];
   for (const side of ["in", "out"] as const) {
     const curves = side === "in" ? inCurves : outCurves;
-    const color = side === "in" ? SEMANTIC.stageIn : SEMANTIC.stageOut;
-    curves.map(curve => ({curve, sock: {x: rightX + curve.x1, y: mapY(curve.y1)},
-      end: mapScene(curve.sceneEnd!.x, curve.sceneEnd!.y)}))
-      .sort((a, b) => a.end.y - b.end.y)
-      .filter(item => finitePoint(item.sock) && finitePoint(item.end))
-      .forEach(({sock, end, curve}, index) => {
-        const channelX = dodgeChannelX(rightX - 3 - ((side === "out" ? inCurves.length : 0) + index) * CHANNEL_GAP);
-        const socket = {x: sock.x - SOCK_R, y: sock.y};
-        const path = el("path", {
-          "d": routeOverlayCurve(side === "in" ? socket : end, side === "in" ? end : socket, obstacles, {
-            prefer: "horizontal", clearance: Math.max(18, rightX - channelX),
-            bounds: {x: 4, y: 4, width: hostW - 8, height: hostH - 8},
-          }),
-          "fill": "none", "stroke": color, "stroke-opacity": side === "in" ? "0.85" : "0.9", "stroke-width": "1.5",
-          "stroke-dasharray": IO_DASH, "stroke-linecap": "round", "marker-end": `url(#${side === "in" ? ARROW_IN : ARROW_OUT})`,
-          "data-kind": "stage-io-curve", "data-side": side, "data-id": curve.id,
-          "data-scene-y": curve.sceneEnd!.y,
-        }) as SVGPathElement;
-        overlay.appendChild(path);
-        let label: SVGElement | undefined;
-        const text = String(curve.label || "").trim();
-        if (text) {
-          label = el("text", {
-            "x": side === "in" ? channelX - 4 : end.x + 10,
-            "y": side === "in" ? (sock.y + end.y) / 2 - 4 : end.y - 6,
-            "text-anchor": side === "in" ? "end" : "start", "fill": color,
-            "font-size": UI_FONT_SIZE - 2, "data-side": side,
-            "data-kind": side === "in" ? "stage-io-curve-label" : "decision-case",
-            ...(side === "out" ? {"data-case": "leave"} : {}),
-          });
-          label.textContent = text;
-          overlay.appendChild(label);
-        }
-        curveEntries.push({path, label, side, extras: nodesBySocket.get(curve.socketId) || []});
+    for (let i = 0; i < curves.length; i++) {
+      const curve = curves[i];
+      if (!finiteCurve(curve)) continue;
+      const sock = {x: rightX + curve.x1, y: mapY(curve.y1)};
+      const end = mapScene(curve.sceneEnd!.x, curve.sceneEnd!.y);
+      if (!finitePoint(sock) || !finitePoint(end)) continue;
+      allCurveConfigs.push({curve, sock, end, side});
+    }
+  }
+  allCurveConfigs.sort((a, b) => a.end.y - b.end.y);
+
+  const routedCurves = [];
+  const activeObstacles = [...obstacles];
+  for (let idx = 0; idx < allCurveConfigs.length; idx++) {
+    const {curve, sock, end, side} = allCurveConfigs[idx];
+    const channelX = dodgeChannelX(rightX - 3 - idx * CHANNEL_GAP);
+    const socket = {x: sock.x - SOCK_R, y: sock.y};
+    const plan = routeOverlayCurvePlan(side === "in" ? socket : end, side === "in" ? end : socket, activeObstacles, {
+      prefer: "horizontal",
+      clearance: Math.max(18, rightX - channelX),
+      bounds: {x: 4, y: 4, width: hostW - 8, height: hostH - 8},
+      fromDirection: side === "in" ? "left" : "right",
+    });
+    // Sample the routed curve path and add segment obstacles for subsequent curves
+    const segmentObstacles = pathToSegmentObstacles(plan.path, 10);
+    activeObstacles.push(...segmentObstacles);
+    // Compute label layout once, use for both obstacle and rendering
+    const text = String(curve.label || "").trim();
+    let labelLayout = null;
+    if (text) {
+      const anchor = side === "in" ? "end" : "start";
+      const labelX = side === "in" ? channelX - 4 : end.x + 10;
+      const labelY = side === "in" ? (socket.y + end.y) / 2 - 4 : end.y - 6;
+      const estimatedWidth = text.length * (UI_FONT_SIZE - 2) * 0.65;
+      const obstacleX = side === "in" ? labelX - estimatedWidth : labelX;
+      activeObstacles.push({
+        x: obstacleX,
+        y: labelY - 8,
+        width: estimatedWidth,
+        height: UI_FONT_SIZE - 2 + 16,
       });
+      labelLayout = { anchor, labelX, labelY, fontSize: UI_FONT_SIZE - 2 };
+    }
+    routedCurves.push({curve, sock, end, side, plan, channelX, socket, labelLayout});
+  }
+
+  // Draw curves after routing all of them
+  for (const {curve, end, side, plan, channelX, socket, labelLayout} of routedCurves) {
+    const color = side === "in" ? SEMANTIC.stageIn : SEMANTIC.stageOut;
+    const path = el("path", {
+      "d": plan.path,
+      "fill": "none", "stroke": color, "stroke-opacity": side === "in" ? "0.85" : "0.9", "stroke-width": "1.5",
+      "stroke-dasharray": IO_DASH, "stroke-linecap": "round", "marker-end": `url(#${side === "in" ? ARROW_IN : ARROW_OUT})`,
+      "data-kind": "stage-io-curve", "data-side": side, "data-id": curve.id,
+      "data-scene-y": curve.sceneEnd!.y,
+    }) as SVGPathElement;
+    overlay.appendChild(path);
+    let label: SVGElement | undefined;
+    if (labelLayout) {
+      label = el("text", {
+        "x": labelLayout.labelX,
+        "y": labelLayout.labelY,
+        "text-anchor": labelLayout.anchor, "fill": color,
+        "font-size": labelLayout.fontSize, "data-side": side,
+        "data-kind": side === "in" ? "stage-io-curve-label" : "decision-case",
+        ...(side === "out" ? {"data-case": "leave"} : {}),
+      });
+      label.textContent = String(curve.label || "").trim();
+      overlay.appendChild(label);
+    }
+    curveEntries.push({path, label, side, extras: nodesBySocket.get(curve.socketId) || []});
   }
 
   const meta: IoMeta = {panel: right.panel, nodes: right.nodes, curves: curveEntries, overlay};

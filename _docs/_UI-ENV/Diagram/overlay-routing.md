@@ -72,6 +72,17 @@ updateIoAndExpansionLayers(scene, map)
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 
+### 本轮实现变更
+
+(1) `stageRailOverlay.ts` 改为先路由所有曲线再绘制：收集全部 curve configs、按 Y 排序后逐条路由，每条路由后立即采样其路径生成 segment obstacles 并加入 activeObstacles，确保后续曲线避让已画曲线；
+(2) 新增 `pathToSegmentObstacles` 导出函数，稳健解析 M/C SVG path 命令（每个 C 为六个数字 x1,y1,x2,y2,x,y），逐段采样三次贝塞尔控制点生成加 stroke-padding 的小矩形障碍；
+(3) 每条曲线的 label layout 计算一次，用于 obstacle 插入和 SVG text 渲染；input labels anchor=end, output labels anchor=start；
+(4) 使用 `routeOverlayCurvePlan` 替代 `routeOverlayCurve`，获取路由计划（含 candidateId/score）用于后续采样；
+(5) `fromDirection` 按曲线 side 设置（in=left, out=right），确保曲线从正确方向进入/离开 socket；
+(6) Endpoint geometry comparison for overlay redraw remains Documents-owned via PseudoDiagramConnectors.tsx; U-12 emits `pseudo-diagram-connectors` invalidation event after overlay updates.
+
+主 Agent 独立验收：`cd "UI ENV" && node --test test/lib/diagram/overlayRouter.test.mjs test/lib/diagram/scene/overlayNodes.test.mjs`（15/15：13 overlayRouter + 2 overlayNodes）；`cd "UI ENV" && npm run typecheck`；`git diff --check`。UI 全套、build、文档 validator 和浏览器视觉验收未运行。
+
 ### 依赖与责任
 
 [interface-pseudocode](../Documents/interface-pseudocode.md) canonical source identity、[geometry-control-scene](geometry-control-scene.md)/[geometry-stage-map](geometry-stage-map.md) obstacle 接口；若跨层身份字段需 wire 更改，交主 Agent排序。

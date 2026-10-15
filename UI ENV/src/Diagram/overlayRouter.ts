@@ -45,6 +45,88 @@ function asPath(curves: Cubic[]): string {
 }
 
 /**
+ * Parse a cubic bezier SVG path string into sampled points.
+ * Handles M and C commands; each C is six numbers (x1,y1,x2,y2,x,y).
+ */
+export function samplePath(path: string, segments: number = 48): OverlayPoint[] {
+  const points: OverlayPoint[] = [];
+  const parts = path.split(/(?=[MC])/);
+  let prev = null;
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const cmd = trimmed[0];
+    const nums = trimmed.match(/-?\d+\.?\d*/g);
+    if (!nums) continue;
+    const values = nums.map(Number);
+
+    if (cmd === 'M') {
+      prev = { x: values[0], y: values[1] };
+      points.push(prev);
+    } else if (cmd === 'C' && prev && values.length >= 6) {
+      const p0 = prev;
+      const p1 = { x: values[0], y: values[1] };
+      const p2 = { x: values[2], y: values[3] };
+      const p3 = { x: values[4], y: values[5] };
+      for (let i = 1; i <= segments; i++) {
+        const t = i / segments;
+        const u = 1 - t;
+        const x = u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x;
+        const y = u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y;
+        points.push({ x, y });
+      }
+      prev = p3;
+    }
+  }
+
+  return points;
+}
+
+/**
+ * Convert a routed path into sampled segment obstacles.
+ * Each segment becomes a small rect with stroke padding so subsequent
+ * routes avoid the actual curve, not just a huge bounding box.
+ */
+export function pathToSegmentObstacles(path: string, strokePadding: number = 8): OverlayRect[] {
+  const samples = samplePath(path, 32);
+  const obstacles: OverlayRect[] = [];
+
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1];
+    const b = samples[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.1) continue;
+
+    // Segment normal
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    // Build small rect around segment with padding
+    const ax = (a.x + b.x) / 2;
+    const ay = (a.y + b.y) / 2;
+    const halfLen = len / 2;
+    const halfPad = strokePadding;
+
+    const x = ax - halfLen * (dx / len) - halfPad * Math.abs(nx);
+    const y = ay - halfLen * (dy / len) - halfPad * Math.abs(ny);
+    const w = halfLen * 2 * (dx / len) + 2 * halfPad * Math.abs(nx);
+    const h = halfLen * 2 * (dy / len) + 2 * halfPad * Math.abs(ny);
+
+    obstacles.push({
+      x: Math.min(ax - halfPad, x),
+      y: Math.min(ay - halfPad, y),
+      width: Math.max(2 * halfPad, Math.abs(w)),
+      height: Math.max(2 * halfPad, Math.abs(h)),
+    });
+  }
+
+  return obstacles;
+}
+
+/**
  * 只输出三次贝塞尔。候选包含直接 S 曲线和上下/左右绕行的双曲线，
  * 通过最终布局障碍采样选路；端点所在障碍自动排除。
  */

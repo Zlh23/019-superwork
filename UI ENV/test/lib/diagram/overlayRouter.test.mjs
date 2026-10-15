@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { routeOverlayCurve, routeOverlayCurvePlan } from "../../../src/Diagram/overlayRouter.ts";
+import { routeOverlayCurve, routeOverlayCurvePlan, samplePath, pathToSegmentObstacles } from "../../../src/Diagram/overlayRouter.ts";
 
 const near = (actual, expected, epsilon = 1e-6) => assert.ok(Math.abs(actual - expected) <= epsilon, `${actual} != ${expected}`);
 
@@ -112,5 +112,83 @@ describe("routeOverlayCurve", () => {
       { maxDetour: 72, preferredCandidateId: first.candidateId, routeHysteresis: 48 },
     );
     assert.equal(second.candidateId, first.candidateId);
+  });
+});
+
+describe("samplePath", () => {
+  it("samples M and C commands correctly", () => {
+    const path = "M 10 10 C 20 10, 30 20, 40 20";
+    const points = samplePath(path, 16);
+    assert.ok(points.length > 1, `Expected many sampled points, got ${points.length}`);
+    assert.equal(points[0].x, 10);
+    assert.equal(points[0].y, 10);
+    assert.equal(points[points.length - 1].x, 40);
+    assert.equal(points[points.length - 1].y, 20);
+  });
+
+  it("parses multiple C commands", () => {
+    const path = "M 0 0 C 10 0, 10 10, 20 10 C 30 10, 30 20, 40 20";
+    const points = samplePath(path, 8);
+    assert.ok(points.length > 10);
+    assert.equal(points[points.length - 1].x, 40);
+    assert.equal(points[points.length - 1].y, 20);
+  });
+});
+
+describe("pathToSegmentObstacles", () => {
+  it("returns non-empty obstacles for a real path", () => {
+    const path = "M 10 10 C 20 10, 30 20, 40 20";
+    const obstacles = pathToSegmentObstacles(path, 8);
+    assert.ok(obstacles.length > 0, "Expected at least one segment obstacle");
+    assert.ok(obstacles[0].width > 0);
+    assert.ok(obstacles[0].height > 0);
+  });
+
+  it("second curve avoids first curve's segment obstacles", () => {
+    const firstPath = routeOverlayCurve(
+      { x: 100, y: 100 },
+      { x: 300, y: 100 },
+      [],
+      { prefer: "horizontal" },
+    );
+    const firstObstacles = pathToSegmentObstacles(firstPath, 10);
+
+    // Route second curve parallel - should avoid first's segment obstacles
+    const secondPath = routeOverlayCurve(
+      { x: 100, y: 115 },
+      { x: 300, y: 115 },
+      firstObstacles,
+      { prefer: "horizontal" },
+    );
+
+    // Verify second path's interior points don't collide with first path's obstacles
+    const secondSamples = samplePath(secondPath, 48);
+    // Skip first 3 and last 3 samples (endpoint contact zones)
+    const interiorPoints = secondSamples.slice(3, secondSamples.length - 3);
+    let collisions = 0;
+    for (const point of interiorPoints) {
+      if (firstObstacles.some(box => point.x > box.x && point.x < box.x + box.width &&
+        point.y > box.y && point.y < box.y + box.height)) {
+        collisions++;
+      }
+    }
+    assert.equal(collisions, 0, "Second path should not collide with first path's segment obstacles");
+  });
+
+  it("label rect blocks subsequent curve", () => {
+    const labelObstacle = { x: 150, y: 90, width: 40, height: 20 };
+    const path = routeOverlayCurve(
+      { x: 100, y: 100 },
+      { x: 300, y: 100 },
+      [labelObstacle],
+      { prefer: "horizontal" },
+    );
+    // Path should route around the label
+    const points = samplePath(path);
+    const nearLabel = points.filter((p) =>
+      p.x >= labelObstacle.x - 10 && p.x <= labelObstacle.x + labelObstacle.width + 10 &&
+      p.y >= labelObstacle.y - 10 && p.y <= labelObstacle.y + labelObstacle.height + 10
+    );
+    assert.ok(nearLabel.length < 5, "Path should avoid the label area");
   });
 });
