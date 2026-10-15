@@ -8,7 +8,8 @@
 | `status` | revise \| ready | revise 表示需再次规划；ready 表示可进入 Build |
 | `goal` | string | 从用户要求提炼出的本轮目标 |
 | `documentChanges` | string[] | 本轮修改的正式文档及其目的 |
-| `documentRevision` | DocumentRevision 或 null | revise 可空；ready 必须绑定验证前后核对一致的文档身份 |
+| `documentRevision` | DocumentRevision 或 null | ready 必填；保存 Validate 前后清单与逐文件摘要完全一致的身份，revise 为 null |
+| `validationResult` | ValidationResult 或 null | 与本轮 `iterationId` 对应的 Backend 结果；ready 必填且 `ok=true`，本地版本证明失败时可空 |
 | `diagnostics` | string[] | Backend Validate 返回的问题；ready 可含 warnings，不含未解决的阻断问题 |
 
 ## ValidationRequest
@@ -35,12 +36,12 @@
 
 ## DocumentRevision
 
-协作侧版本记录；不属于当前 MCP wire DTO，不意味着 Backend 已返回快照 revision。
+协作侧文档版本记录；不是 MCP wire DTO，不意味着 Backend 已返回快照 revision。
 
 | 字段 | 类型 | 可选性与含义 |
 | --- | --- | --- |
-| `algorithm` | string | 必填；固定 `sha256-files-v1` |
-| `files` | string[] | 必填；参与验证/构建的仓库相对路径清单，规范化并按路径排序 |
-| `digests` | string[] | 必填；与 files 同长度同序，每项为该文件原始字节的 SHA-256 十六进制摘要 |
+| `algorithm` | string literal `sha256-files-v1` | 必填；该 revision 的路径规范化、排序和内容摘要规则版本 |
+| `files` | string[] | 必填；本次单内部设计 Validate/Plan/Build 所依赖的完整正式文档与场景契约清单，不含 Build 的代码输出；按规范化路径 UTF-8 字节升序排列 |
+| `digests` | string[] | 必填；与 `files` 等长同序；每项是对应路径文件原始字节的 SHA-256 小写十六进制摘要 |
 
-files 不允许重复或逃出项目；两个数组同位置构成路径/内容身份。集合或任何摘要变化均表示失配；字段为空不能形成 ready。
+路径以 `/` 作为分隔符、Unicode 规范化为 NFC，并且不得是绝对路径、包含未消解的 `..`、逃出仓库或规范化后重复；文件访问沿用实际枚举到的仓库路径，revision 保存规范化路径。路径和摘要同下标配对；版本相等要求算法、数组长度、每个路径及对应摘要逐项完全相等。空清单不能形成 ready；清单无法完整确定、任一文件无法读取或证明时没有有效的 DocumentRevision。该对象是可逐项比较的清单与摘要，不另行假设 Backend 生成 revision 或原子快照。

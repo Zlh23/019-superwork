@@ -30,13 +30,15 @@ Type、由哪个可复现场景验收、真实源码由哪份内部设计认领�
 Plan() → {{Plan}}
   $ 读取用户要求、当前项目文档和上一次 Plan 的 diagnostics : SKILL.md
   $ 修改项目目录中的正式文档文件 : SKILL.md
+  $ 按 plan-document-revision 冻结范围并计算 revisionBefore；不能完整证明时返回 revise : SKILL.md
   Mcp.cross({{ValidationRequest}}).await({{ValidationResult}}) : SKILL.md
-  switch ok : SKILL.md
-    case 有错误 => Plan : SKILL.md
-      $ 生成 status=revise 的 Plan，保留 diagnostics 作为下一次迭代输入 : SKILL.md
+  $ 按同一目标与依赖重新解析范围并计算 revisionAfter : SKILL.md
+  switch ValidationResult 与 revisionBefore/revisionAfter : SKILL.md
+    case 本轮 ValidationResult.ok=false、结果不匹配、版本变化或证明不可用 => Plan : SKILL.md
+      $ 生成 status=revise 的 Plan，保留 Backend diagnostics 与可定位的 revision 诊断 : SKILL.md
       $ return {{Plan}} : SKILL.md
-    case 通过 => Build : SKILL.md
-      $ 生成 status=ready 的 Plan，保存 {{DocumentRevision}}，验证前后摘要一致才可固定本轮已通过的文档版本 : SKILL.md
+    case ValidationResult 对应本轮且 ok=true、无阻断问题、完整清单和摘要逐项一致 => Plan : SKILL.md
+      $ 生成 status=ready 的 Plan，保存 {{DocumentRevision}} 与对应 ValidationResult；warnings 可保留 : SKILL.md
       $ Backend已发布项目刷新通知；当前实现不等待UI重新请求及渲染完成，ready表示文档验证通过 : SKILL.md
       $ return {{Plan}} : SKILL.md
 ```
@@ -69,4 +71,4 @@ Plan type、例子、伪代码、Agent Domain 主文档和实际 MCP response �
 
 ## 版本与通过态
 
-Plan 使用 [验证文档版本](plan-document-revision.md)记录 {{DocumentRevision}}。ready 可以保留 warnings，但必须无阻断错误、文档完整且版本核对一致；MCP ok=true 不能证明目标实现或未演练行为完成。文档变化或新 Domain 决定使旧 Plan 失效。
+Plan 使用 [验证文档版本](plan-document-revision.md)定义的唯一 `sha256-files-v1` 记录 {{DocumentRevision}}；该设计只负责本次调用与 ready/revise 决定，不复制版本算法。ready 可以保留 warnings，但必须无阻断错误、文档完整且 Validate 前后的完整文件清单及摘要逐项一致；MCP ok=true 不能证明目标实现或未演练行为完成。文档变化或新 Domain 决定使旧 Plan 失效。

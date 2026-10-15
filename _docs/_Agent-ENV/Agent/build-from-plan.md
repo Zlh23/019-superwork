@@ -24,12 +24,18 @@ Build 读取已经通过 Validate 的 Plan 与正式文档，并以它们作为�
 
 ```pseudo
 Build() → {{BuildResult}}
-  $ 读取 Plan；非 ready 或没有可核对文档版本时返回 status=replan 的 BuildResult : SKILL.md
-  $ 根据验证文档版本契约重算摘要；失配时返回 status=replan，不写源码 : SKILL.md
-  $ 按一个内部设计完成正式设计、源码、类型、测试和认领；跨 Domain 问题回交主 Agent : SKILL.md
-  $ 执行所属设计的验证；失败则返回 status=failed 并保留证据 : SKILL.md
-  $ 新决定或文档缺口返回 status=replan；全部验收完成才返回 status=complete : SKILL.md
-  $ return {{BuildResult}} : SKILL.md
+  $ 读取 Plan；非 ready、对应 ValidationResult 缺失/不匹配或没有完整 DocumentRevision 时返回 status=replan : SKILL.md
+  $ 写入前按 plan-document-revision 的冻结目标和依赖重新解析完整清单并复算 revision : SKILL.md
+  switch 当前 revision 与 Plan.documentRevision : SKILL.md
+    case 清单、算法和摘要逐项完全一致 => 实现 : SKILL.md
+      $ 仅按 ready Plan 执行已冻结范围，运行设计规定的验证 : SKILL.md
+      $ 按一个内部设计完成正式设计、源码、类型、测试和认领；跨 Domain 问题回交主 Agent : SKILL.md
+      $ 执行所属设计的验证；失败则返回 status=failed 并保留证据 : SKILL.md
+      $ 新决定或文档缺口返回 status=replan；全部验收完成才返回 status=complete : SKILL.md
+      $ return {{BuildResult}} : SKILL.md
+    case 成员/摘要失配或版本证明不可用 => BuildResult : SKILL.md
+      $ 不写任何文件，返回 status=replan 并附可定位证据 : SKILL.md
+      $ return {{BuildResult}} : SKILL.md
 ```
 
 ## 重构目标与实现迁移
@@ -61,3 +67,5 @@ Build() → {{BuildResult}}
 ## 文件操作按动态计划执行
 
 读取当前设计的源码变更条目，按已明确的依赖执行创建、修改、弃用、删除或移动；先检查源/目标、消费者和 owner。待删除/移动的标记本身不是操作完成证据。执行后更新实际认领、源码/类型/测试/调用和条目状态，异常/冲突回写 blocked 或 replan，独立复核前不标 completed。
+
+Build 消费的唯一文档版本算法见 [验证文档版本](plan-document-revision.md)。本设计只执行 ready 门禁和写入前重检；不得只重算旧文件列表而漏检清单成员增删，也不得在 mismatch/证明不可用时先写后报 replan。该协作侧检查不代表 Backend 原子快照。

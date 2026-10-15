@@ -18,9 +18,14 @@ environment Agent ENV
 
 ### Agent / plan-document-revision
 
-- [ ] 以 [plan-document-revision](../_Agent-ENV/Agent/plan-document-revision.md) 的正式输入与当前生产入口验证：作为可选独立协作能力，定义验证文档版本身份、前后变更检测与 Build 前重检。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：同版本、验证期间修改、验证后修改、非 ready 与重检失败分别有明确结果；仅加字段不算完成。正式文档、Skill、类型和可演练证据闭合，新建与否独立记录。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [ ] **稳定版本与 Validate 通过：** 对一个有确定依赖集的内部设计记录规范化前清单及逐文件原始字节摘要；Validate 返回本轮 `iterationId`、`ok=true` 且含 warning 后，重解析同一范围。预期 Plan 为 `ready`，保存完全相同的 `sha256-files-v1` revision 与对应 ValidationResult，warning 保留。证据记录两份清单/摘要、ValidationResult 和 Plan 输出。
+- [ ] **Validate 期间内容变化：** Validate 过程中修改清单内文件字节，令前后路径集相同而摘要不同，即使 Backend 返回 `ok=true` 也必须 `revise`；诊断指出失配路径，不产生 ready revision。
+- [ ] **Validate 期间成员变化：** 分别新增或移除范围内正式文件，令前后路径清单不同。预期 `revise`；仅对旧清单重算摘要、忽略新增/移除项不通过。
+- [ ] **版本证明不可用：** 对必需文件注入不可枚举、缺失、不可读取、非普通文件或仓库外解析等情形。预期不静默省略文件、不形成 ready；诊断记录不可证明的成员/原因。通过时提供实际输入和逐项结果。
+- [ ] **Build 入门门禁：** 分别传入非 ready Plan、缺 `documentRevision`、缺/不匹配 ValidationResult。预期均返回 `status=replan`，不写文件。
+- [ ] **Build 写入前重检：** 对 ready Plan 分别修改某文件字节、新增/移除范围成员、造成证明不可用。预期在任何文件写入前返回 `status=replan`，并提供路径/摘要证据；再以完全匹配 revision 执行成功路径，确认只写入 Plan 冻结范围。
+- [ ] **路径与身份边界：** 以不同遍历顺序提供同一文件集，预期排序后身份一致；路径规范化碰撞、越出仓库或不合法路径不得产生有效 revision。文件摘要针对原始字节，换行/空白变化必须改变对应摘要。
+- [ ] **契约边界与证据记录：** 检查 Plan/Build 只引用同一个 revision 算法，MCP Validate request/response 未增加 revision 字段；记录实际 case、输入、逐步输出、无写入断言及可复现命令。不得把文档静态审查当作真实工作流通过，也不得声称 Backend 原子快照或覆盖检查间变化后恢复的竞态。当前所有产品工作流场景保持未验证。
 
 ### Agent / refactoring-execution
 
