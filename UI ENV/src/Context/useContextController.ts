@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
 import type { ProjectSnapshotDTO, ProjectUpdateDTO, SourceAnnotationViewDTO } from "../shared/bridge/appBridge";
 import {resolveDocumentNavigation} from "./documentNavigation";
@@ -58,13 +58,10 @@ export function useContextController(projects: string[]) {
     focus: null,
   });
 
-  selectedRef.current = selected;
-  viewRef.current = {
-    openStages,
-    activeTabs,
-    collapsedEnvs,
-    focus,
-  };
+  useLayoutEffect(() => {
+    selectedRef.current = selected;
+    viewRef.current = { openStages, activeTabs, collapsedEnvs, focus };
+  }, [selected, openStages, activeTabs, collapsedEnvs, focus]);
 
   const clearView = useCallback(() => {
     setOpenStages([]);
@@ -144,6 +141,9 @@ export function useContextController(projects: string[]) {
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("project");
+    // Bootstrap app state from the browser URL after the available project list is known.
+    // This external navigation sync must request the snapshot from an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (requested && projects.includes(requested)) void requestProjectSnapshot(requested);
   }, [requestProjectSnapshot, projects]);
 
@@ -416,18 +416,27 @@ export function useContextController(projects: string[]) {
     return (group.tabs.find((tab) => activeTabs.includes(tab.id)) || group.tabs[0])?.label || null;
   }, [project?.ir, activeStage, activeTabs]);
 
-  const [stageMapParent, setStageMapParent] = useState<string | null>(null);
+  const [stageMapLocation, setStageMapLocation] = useState<{
+    projectName: string;
+    activeStage: string | null;
+    parent: string | null;
+  } | null>(null);
   const ir = project?.ir;
   const stageParents = ir?.stageParents || {};
   const hierarchicalStages = usesStageDirectory(ir);
   const activeStageParent = ir?.stageParents?.[activeStage || ""] || null;
-  useEffect(() => {
-    const active = activeStage;
-    if (!active) return;
-    // A parent can remain selected while its own child directory is open.
-    setStageMapParent(current => current === active ? current : activeStageParent);
-    // Snapshot object replacement must not override explicit directory browsing.
-  }, [activeStage, activeStageParent, project?.name]);
+  const stageMapParent = stageMapLocation !== null &&
+    stageMapLocation.projectName === project?.name &&
+    stageMapLocation.activeStage === activeStage
+    ? stageMapLocation.parent
+    : activeStageParent;
+  const setStageMapParent = useCallback((parent: string | null) => {
+    setStageMapLocation({
+      projectName: project?.name || "",
+      activeStage,
+      parent,
+    });
+  }, [project?.name, activeStage]);
   const layerStages = useMemo(
     () => hierarchicalStages
       ? (ir?.stages || []).filter((stage) => (ir?.stageParents?.[stage] || null) === stageMapParent)
@@ -437,7 +446,7 @@ export function useContextController(projects: string[]) {
   const stageAncestors: string[] = [];
   for (let stage = stageMapParent; stage && !stageAncestors.includes(stage); stage = stageParents[stage] || null) stageAncestors.unshift(stage);
   const openStageChildren = (stage: string) => {
-    setStageMapParent(stage);
+    setStageMapLocation({ projectName: project?.name || "", activeStage: stage, parent: stage });
     openStageDocument(stage);
   };
 

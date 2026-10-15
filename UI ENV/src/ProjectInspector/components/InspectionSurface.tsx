@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusInput, WorkspaceFocus, WorkspaceProject } from "@/Context/model";
 import { ProjectOverviewCard } from "./ProjectOverviewCard";
 import { ProjectTypes, resolveProjectTypeTarget, type ProjectTypeTarget } from "./ProjectTypes";
@@ -50,7 +50,9 @@ export function InspectionSurface({ project, focus = null, onNavigate, status, r
   const panelWidth = size?.width || (typeof window === "undefined" ? 460 : Math.min(460, Math.max(0, window.innerWidth - 24)));
   const panelHeight = size?.height || (typeof window === "undefined" ? 520 : Math.min(520, Math.max(0, window.innerHeight - 24)));
   const panelDimensions = useRef({ width: panelWidth, height: panelHeight });
-  panelDimensions.current = { width: panelWidth, height: panelHeight };
+  useLayoutEffect(() => {
+    panelDimensions.current = { width: panelWidth, height: panelHeight };
+  }, [panelWidth, panelHeight]);
 
   useEffect(() => {
     const reveal = (event: Event) => {

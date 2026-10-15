@@ -375,7 +375,7 @@ function buildEnvironments(
 export function finalizeScene(scene: FlowScene, meta: SceneMeta): FlowScene {
   markEnvStubs(scene.actors, scene.environments, meta);
 
-  let activations = buildAwaitActivations(
+  const activations = buildAwaitActivations(
     scene.messages,
     scene.actors,
     meta,

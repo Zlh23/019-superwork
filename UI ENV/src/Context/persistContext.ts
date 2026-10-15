@@ -68,7 +68,7 @@ export function sanitizeViewState(
 
   const stages = new Set(ir?.stages || []);
   const openStages = (raw.openStages || []).filter((s) => stages.has(s));
-  let stage = openStages[0] || fallback.openStages[0] || null;
+  const stage = openStages[0] || fallback.openStages[0] || null;
 
   const tabIds = allTabIds(ir);
   let activeTabs = (raw.activeTabs || []).filter((id) => tabIds.has(id));

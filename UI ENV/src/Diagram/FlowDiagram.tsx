@@ -1,7 +1,7 @@
 "use client";
 import {stageRailPortOrder, stageRailPortOrderByIdentity} from "./stageMapModel";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { requestControlFlow } from "./requestControlFlow";
 import type { FlowIR, ViewState } from "../shared/bridge/Compiler/flow";
 import { fitSvgToHost } from "@/Diagram/fitSvg";
@@ -91,18 +91,29 @@ export function FlowDiagram({
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const envToggleRef = useRef(onEnvToggle);
-  envToggleRef.current = onEnvToggle;
   const domainSelectRef = useRef(onDomainSelect);
-  domainSelectRef.current = onDomainSelect;
   const interfaceSelectRef = useRef(onInterfaceSelect);
-  interfaceSelectRef.current = onInterfaceSelect;
   const visibleInterfacesRef = useRef(onVisibleInterfacesChange);
-  visibleInterfacesRef.current = onVisibleInterfacesChange;
   const portOrderRef = useRef(onStagePortOrder);
-  portOrderRef.current = onStagePortOrder;
   const portOrderByIdentityRef = useRef(onStagePortOrderByIdentity);
-  portOrderByIdentityRef.current = onStagePortOrderByIdentity;
-  const [error, setError] = useState("");
+  useLayoutEffect(() => {
+    envToggleRef.current = onEnvToggle;
+    domainSelectRef.current = onDomainSelect;
+    interfaceSelectRef.current = onInterfaceSelect;
+    visibleInterfacesRef.current = onVisibleInterfacesChange;
+    portOrderRef.current = onStagePortOrder;
+    portOrderByIdentityRef.current = onStagePortOrderByIdentity;
+  }, [onEnvToggle, onDomainSelect, onInterfaceSelect, onVisibleInterfacesChange, onStagePortOrder, onStagePortOrderByIdentity]);
+  const [renderError, setRenderError] = useState<{
+    projectName: string;
+    ir: FlowIR | null;
+    source: string;
+    stagesKey: string;
+    tabsKey: string;
+    collapseKey: string;
+    expandKey: string;
+    message: string;
+  } | null>(null);
   const [mode, setMode] = useState<"render" | "source">("render");
   const genRef = useRef(0);
   const sourceText = useMemo(() => flowSourceBody(source), [source]);
@@ -116,13 +127,18 @@ export function FlowDiagram({
   const expandKey = expandedInterface
     ? `${expandedInterface.envName}|${expandedInterface.domain}|${expandedInterface.interface}`
     : "";
+  const error = renderError && renderError.projectName === projectName &&
+    renderError.ir === ir && renderError.source === source &&
+    renderError.stagesKey === stagesKey && renderError.tabsKey === tabsKey &&
+    renderError.collapseKey === collapseKey && renderError.expandKey === expandKey
+    ? renderError.message
+    : "";
 
   useEffect(() => {
     if (mode !== "render") return;
     const gen = ++genRef.current;
     let cancelled = false;
     const requestController = new AbortController();
-    setError("");
     const host = hostRef.current;
     if (!host || !ir?.hasFlow) return;
 
@@ -204,7 +220,16 @@ export function FlowDiagram({
         visibleInterfacesRef.current?.([]);
         portOrderByIdentityRef.current?.(null);
         portOrderRef.current?.(null);
-        setError(String((err as Error).message || err));
+        setRenderError({
+          projectName,
+          ir,
+          source,
+          stagesKey,
+          tabsKey,
+          collapseKey,
+          expandKey,
+          message: String((err as Error).message || err),
+        });
       }
     })();
 
@@ -233,6 +258,7 @@ export function FlowDiagram({
 
   const toggleMode = (e: MouseEvent) => {
     e.preventDefault();
+    setRenderError(null);
     setMode((m) => (m === "render" ? "source" : "render"));
   };
 

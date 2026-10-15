@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
 import { fitSvgToHost } from "@/Diagram/fitSvg";
 import { SEMANTIC } from "@/shared/palette";
@@ -190,11 +190,13 @@ export function StageMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const expansionRect = useRef<DOMRect | null>(null);
   const selectRef = useRef(onStageSelect);
-  selectRef.current = onStageSelect;
   const openRef = useRef(onStageOpen);
-  openRef.current = onStageOpen;
   const sourceRef = useRef(onSourceReveal);
-  sourceRef.current = onSourceReveal;
+  useLayoutEffect(() => {
+    selectRef.current = onStageSelect;
+    openRef.current = onStageOpen;
+    sourceRef.current = onSourceReveal;
+  }, [onStageSelect, onStageOpen, onSourceReveal]);
 
   const tabGroups = ir.tabGroups || [];
   const stages = stagesProp ?? ir.stages ?? [];
@@ -209,31 +211,31 @@ export function StageMap({
     : "";
   const hasFlowKey = ir.hasFlow ? "1" : "0";
 
-  const [layoutError, setLayoutError] = useState<string | null>(null);
-  const [layout, setLayout] = useState<ScopedStageMapLayout | null>(null);
+  const [layoutErrorState, setLayoutErrorState] = useState<{ key: string; error: string } | null>(null);
+  const [layoutState, setLayoutState] = useState<{ key: string; layout: ScopedStageMapLayout | null }>({ key: "", layout: null });
   const layoutGen = useRef(0);
-  const lastStagesKey = useRef("");
+  const layoutKey = `${projectName}|${stagesKey}|${parentStage || ""}|${hasFlowKey}`;
+  const requestKey = `${layoutKey}|${orderKey}|${identityOrderKey}`;
+  const layout = layoutState.key === layoutKey ? layoutState.layout : null;
+  const layoutError = layoutErrorState?.key === requestKey ? layoutErrorState.error : null;
 
   useEffect(() => {
     if (!stages.length) {
-      setLayout(null);
-      lastStagesKey.current = "";
       return;
     }
-    // 仅换项目 / Stage 集合时清空；port 序或 IR 微调时保留旧图直到新 ELK 就绪，避免骨架闪烁
-    if (lastStagesKey.current && lastStagesKey.current !== stagesKey) {
-      setLayout(null);
-    }
-    lastStagesKey.current = stagesKey;
-
-    setLayoutError(null);
     const gen = ++layoutGen.current;
     let cancelled = false;
     const controller = new AbortController();
     requestStageMap(projectName,stages,parentStage,controlPortOrder,controller.signal,controlPortOrderByIdentity).then(laid => {
-      if (!cancelled && gen === layoutGen.current) setLayout(laid);
+      if (!cancelled && gen === layoutGen.current) {
+        setLayoutState({ key: layoutKey, layout: laid });
+        setLayoutErrorState((current) => current?.key === requestKey ? null : current);
+      }
     }).catch(error => {
-      if (!cancelled && gen === layoutGen.current) {setLayout(null);setLayoutError(error instanceof Error ? error.message : "StageMap布局失败");}
+      if (!cancelled && gen === layoutGen.current) {
+        setLayoutState({ key: layoutKey, layout: null });
+        setLayoutErrorState({ key: requestKey, error: error instanceof Error ? error.message : "StageMap布局失败" });
+      }
     });
     return () => {
       cancelled = true;

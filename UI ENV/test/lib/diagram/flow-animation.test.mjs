@@ -86,7 +86,8 @@ function createMockElement(tag, attrs = {}) {
     querySelector(selector) { return querySelector(this, selector); },
     querySelectorAll(selector) { return querySelectorAll(this, selector); },
     closest(selector) {
-      let current = this;
+      if (matchesSelector(this, selector)) return this;
+      let current = this.parentElement;
       while (current) {
         if (matchesSelector(current, selector)) return current;
         current = current.parentElement;

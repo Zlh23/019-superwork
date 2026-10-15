@@ -78,6 +78,8 @@
 
 46 张内部设计卡仍为 46/46 independently accepted；这不等于项目级产品验收全部完成。主 Agent 修正了 Agent Plan 设计中的无效 Flow 伪语法，实际 Plan 投影现包含 Agent→Gateway Validate 请求、Gateway→Workspace→Compiler 校验链、Workspace/Gateway 回程及 ValidationResult 决策。同步更新了过期的快照/lifecycle、Review Domain、Plan ready/revise 和 StageMap 断言。Backend 全量 435/435，UI 全量 329/329，均串行通过；Backend/UI typecheck、UI production build 通过。live validator `ok=true`、0 errors、15 Stage-coverage warnings；文档验证器 51/51，App Bridge contract 4/4，Workspace lifecycle 11/11。live ProjectSnapshot 为 200、0 errors、0 pendingSourceErrors、0 pending claims、2 条与文件系统一致的 completed delete 记录。Local production-browser smoke 已选择项目并看见 overview、documents、StageMap、Control Flow、annotations，0 errors/15 warnings；这不是更广泛验收，也不证明用户先前环境已恢复。Agent Plan/Build runtime 无可用 runner，产品场景保持未验证。
 
+卡片完成后的 UI Hooks lint follow-up：UI 全量测试 329/329、typecheck、production build、已改生产文件的 scoped lint（0 errors、6 warnings）及 `git diff --check` 均通过。全量 UI lint 当前仍为 24 errors/63 warnings；剩余 errors 位于 AnnotationWorkspace 19、useContextLifecycle 1、EnvironmentPanel 3、useDocsPanelLayout 1。此结果不改变 46/46 卡片验收状态，也不表示全量 lint 通过；更广泛产品场景和 Agent Plan/Build runtime 仍未验证，未声称用户环境已恢复。
+
 - B-01: `d23591a`（源码装配、批注记录、sourceMap 与写回）；B-01 snapshot baseline: `2f07678`。
 - B-02: `0853f6a`（批注 YAML 从阅读投影中剔除）。
 - C-01: `c87e2c6`; C-02: `9039e43`; C-03: `2725d7f`。

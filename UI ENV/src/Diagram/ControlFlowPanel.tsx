@@ -1,5 +1,5 @@
 "use client";
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useState} from "react";
 import type {ContextController} from "@/Context/useContextController";
 import type {ControlPortOrder, ControlPortOrderByIdentity} from "./stageMapModel";
 import {FlowDiagram} from "./FlowDiagram";
@@ -91,15 +91,20 @@ export function diagramPortOrderReducer(state: DiagramPortOrderState, action: Di
 /** 两张图的局部展示协调；不能修改编译端口集合。 */
 export function useDiagramPortOrder(projectName: string) {
  const [state,setState] = useState<DiagramPortOrderState>({projectName,order:null,orderByIdentity:null});
- // Transition project identity in state on project switch
- useEffect(() => {
-  setState(current => diagramPortOrderReducer(current, {type: "SET_PROJECT", projectName}));
- }, [projectName]);
+ const currentState = state.projectName === projectName
+  ? state
+  : {projectName,order:null,orderByIdentity:null};
  const onStagePortOrder = useCallback((order:ControlPortOrder|null)=>{
-  setState(current=>diagramPortOrderReducer(current,{type:"SET_ORDER",projectName,order}));
+  setState(current=>diagramPortOrderReducer(
+   current.projectName === projectName ? current : {projectName,order:null,orderByIdentity:null},
+   {type:"SET_ORDER",projectName,order},
+  ));
  },[projectName]);
  const onStagePortOrderByIdentity = useCallback((order:ControlPortOrderByIdentity|null)=>{
-  setState(current=>diagramPortOrderReducer(current,{type:"SET_IDENTITY_ORDER",projectName,order}));
+  setState(current=>diagramPortOrderReducer(
+   current.projectName === projectName ? current : {projectName,order:null,orderByIdentity:null},
+   {type:"SET_IDENTITY_ORDER",projectName,order},
+  ));
  },[projectName]);
- return {controlPortOrder:state.projectName===projectName ? state.order : null,controlPortOrderByIdentity:state.projectName===projectName ? state.orderByIdentity : null,onStagePortOrder,onStagePortOrderByIdentity};
+ return {controlPortOrder:currentState.order,controlPortOrderByIdentity:currentState.orderByIdentity,onStagePortOrder,onStagePortOrderByIdentity};
 }
