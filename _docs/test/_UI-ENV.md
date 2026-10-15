@@ -250,9 +250,9 @@ U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and 
 
 ### ProjectInspector / inspection-surface
 
-- [ ] 以 [inspection-surface](../_UI-ENV/ProjectInspector/inspection-surface.md) 的正式输入验证：ProjectInspector 目标组件已实现概览/诊断/测试/类型检查面、idle/loading/error 与 Context 阅读回调；主 Agent已独立验收。
-- [ ] 直接测试 `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`：主 Agent独立重跑 13/13 通过，首项经 `@/ProjectInspector` public renderer 验证；其余覆盖 snapshot 概览/errors/warnings/testTree/types 映射、idle/loading/error、空态、类型揭示身份规范、Environment/测试导航、页签交互、4px 拖动阈值与误点抑制、拖动边界、resize 最小/最大视口边界、独立 pointerId、pointercancel 和卸载监听清理、活跃 selector。命令：`cd "UI ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/features/project-inspector/inspection-surface.test.mjs`。
-- [ ] 类型与源码归属：ProjectInspector 源码、public `index.ts` 和直接测试由本设计唯一认领；旧 Review owner handoff 仍待 U-17，Documents 原组件继续保留。UI `npm run typecheck` 与 `git diff --check` 均通过。U-02 已接入目标 CSS 与 public renderer；旧 Review 样式入口待 U-17 收口。未运行 UI 全量测试、build、lint、文档 validator、浏览器场景。
+- [x] 以 [inspection-surface](../_UI-ENV/ProjectInspector/inspection-surface.md) 的正式输入核对：ProjectInspector 目标组件实现概览/诊断/测试/类型检查面、idle/loading/error 与 Context 阅读回调；主 Agent已独立验收。
+- [x] 直接测试 `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`：主 Agent独立重跑 13/13 通过，首项经 `@/ProjectInspector` public renderer 验证；其余覆盖 snapshot 概览/errors/warnings/testTree/types 映射、idle/loading/error、空态、类型揭示身份规范、Environment/测试导航、页签交互、4px 拖动阈值与误点抑制、拖动边界、resize 最小/最大视口边界、独立 pointerId、pointercancel 和卸载监听清理、活跃 selector。命令：`cd "UI ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/features/project-inspector/inspection-surface.test.mjs`。
+- [x] 类型与源码归属：ProjectInspector 源码、public `index.ts` 和直接测试由本设计唯一认领；U-17 已完成 Review 旧检查面 owner handoff 与源码退役；Documents 下无生产消费者的 ProjectOverviewCard/TestsTree 副本已删除。UI `npm run typecheck` 与 `git diff --check` 均通过。U-02 已接入目标 CSS 与 public renderer，旧 Review 样式入口已收口。未运行 UI 全量测试、build、lint、文档 validator、浏览器场景。
 
 ## pending 源码实施进度（未实现、未运行）
 

@@ -2,7 +2,7 @@
 
 实现 Interface：`renderDocs()`
 
-实现文件：`UI ENV/src/Documents/useDocsPanelLayout.ts`、`UI ENV/src/Documents/useDocumentScrollEdges.ts`、`UI ENV/src/Documents/components/ProjectOverviewCard.tsx`、`UI ENV/src/Documents/components/EnvironmentPanel.tsx`、`UI ENV/src/Documents/components/OverviewSectionsView.tsx`、`UI ENV/src/Documents/components/MarkdownView.tsx`、`UI ENV/src/Documents/components/DesignDescription.tsx`、`UI ENV/src/Documents/components/TestsTree.tsx`、`UI ENV/src/Documents/components/TypeRichText.tsx`、`UI ENV/src/Documents/components/TypeHover.tsx`、`UI ENV/src/Documents/components/PhaseTestsTable.tsx`、`UI ENV/src/Documents/documents.css`
+实现文件：`UI ENV/src/Documents/useDocsPanelLayout.ts`、`UI ENV/src/Documents/useDocumentScrollEdges.ts`、`UI ENV/src/Documents/components/EnvironmentPanel.tsx`、`UI ENV/src/Documents/components/OverviewSectionsView.tsx`、`UI ENV/src/Documents/components/MarkdownView.tsx`、`UI ENV/src/Documents/components/DesignDescription.tsx`、`UI ENV/src/Documents/components/TypeRichText.tsx`、`UI ENV/src/Documents/components/TypeHover.tsx`、`UI ENV/src/Documents/components/PhaseTestsTable.tsx`、`UI ENV/src/Documents/documents.css`
 
 左侧文档区域把 Backend 已解析的 Environment / Domain / Interface / Type 文档投影为可阅读界面板。Project 概览在右上，不经本阅读界面顶层切换。
 
@@ -161,26 +161,24 @@ Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理�
 
 ## 检查面源码移交
 
-`ProjectOverviewCard.tsx` 与 `TestsTree.tsx` 当前由本设计唯一认领，分别被旧 Review 检查面使用。它们迁入 ProjectInspector 后，本设计撤销这两个源码 owner；正文阅读和测试正文/导航契约仍由 Documents 保留，检查汇总与类型/测试状态展示归 ProjectInspector。
+`ProjectOverviewCard.tsx` 与 `TestsTree.tsx` 的活动实现由 U-21 的 ProjectInspector 目标组件承接。经源码搜索确认，Documents 下的两份旧副本无生产消费者；保留它们会造成重复实现和 UI app 不可达源码。本设计已撤销旧副本 owner 并删除文件，Documents 的正文阅读、测试数据与导航契约仍保留，检查汇总与类型/测试状态展示由 ProjectInspector 承担。
 
 ```source-changes
-- id: inspector-overview-move
-  action: move
-  status: pending
+- id: inspector-overview-retire
+  action: delete
+  status: completed
   path: UI ENV/src/Documents/components/ProjectOverviewCard.tsx
-  target: UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx
-  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
-  reason: 项目概览属于项目检查面；迁移后由 ProjectInspector 唯一认领
+  reason: 已删除无生产消费者的旧副本；ProjectInspector 的目标实现由 U-21 唯一认领
   verification: [App Bridge DTO 类型来源, 文件引用, 唯一源码 owner]
-- id: inspector-tests-move
-  action: move
-  status: pending
+- id: inspector-tests-retire
+  action: delete
+  status: completed
   path: UI ENV/src/Documents/components/TestsTree.tsx
-  target: UI ENV/src/ProjectInspector/components/TestsTree.tsx
-  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
-  reason: 测试状态汇总属于项目检查面；迁移后由 ProjectInspector 唯一认领
+  reason: 已删除无生产消费者的旧副本；ProjectInspector 的目标实现由 U-21 唯一认领
   verification: [测试树输入输出, Context 导航, 唯一源码 owner]
 ```
+
+主 Agent 于 2026-10-16 按实际生产引用完成归属核对：两份 Documents 旧副本没有生产消费者，项目概览与检查面测试树由 U-21 活动组件承担；删除旧源码并将 Documents 场景测试切换到活动 `TestsTree`。定向验证：docs-surface 8/8、ProjectInspector 13/13、UI typecheck 通过。实时文档验证错误从 47 条降至 42 条，但仍 `ok=false`。
 
 ## 计划认领的阅读状态
 

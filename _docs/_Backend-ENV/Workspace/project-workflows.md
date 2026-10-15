@@ -2,7 +2,9 @@
 
 实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}`、`selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}`
 
-实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`；测试：`Backend ENV/test/lib/workspace/annotationView.test.mjs`
+实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`
+
+测试文件：`Backend ENV/test/lib/workspace/annotationView.test.mjs`
 
 Workspace 是跨 Domain 的唯一用例编排者。列表用例委托项目发现；项目读取按固定次序请求文档模型、文件规则和编译结果；响应组装只组合这些结果，不重复实现其业务判断。项目路径只允许 projects 根目录的直接子目录，且必须具有 `_docs/__Project.md`；路径解析不能接受用户提供的绝对路径或目录分隔符。流程查看请求先验证 ViewState，再从编译结果选择合法 StageMap 页面或 Control Flow 投影；客户端不能提交 source、IR 或权威步骤。StageMap 的父页面拓扑来自同一已编译模型，所有几何由 UI 计算。跨域调用只使用其他 Domain 明确声明的公开 Interface：`compileFlow.cjs` 提供编译、校验与阅读模型操作，`flow/project.ts` 提供 `project(ir, viewState)`；FileRules 只通过 `public.cjs` 提供文件规则操作。Workspace 不导入 `flow/internal/`。
 
@@ -31,7 +33,7 @@ validateProject() → {{ValidationOutcome}}
   FileRules.validateStageInterfaceCoverage() → {{FileRuleWarnings}} : validateWorkspaceDocs.cjs
   Compiler.compileFlow() → {{CompiledFlow}} : validateWorkspaceDocs.cjs
   $ 汇集文档、源码归属与流程诊断 : compileProject.ts
-  $ 归一 status、errors、warnings → ValidationOutcome : diagnosticOutcome.ts
+  $ 归一 status、errors、warnings → ValidationOutcome : compileProject.ts
 
 readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}
   $ 安全解析项目路径并读取当前 ProjectDocumentModel : compileProject.ts
@@ -92,3 +94,8 @@ Agent 不通过 MCP 提交/清除批注集合；新增、编辑、删除批注�
 - 主 Agent修正：Workspace 现在通过 `WorkspaceOutcome<T>` 返回领域错误，不映射 HTTP；`readAnnotationView()` 先验证源码批注，Flow 编译失败时保留 document targets；选择写回使用 ProjectDocuments Environment 的公共入口，验证候选批注、Compiler 和 `validateWorkspaceDocs()`/FileRules 后才提交原子写回。
 - 直接测试：`Backend ENV/test/lib/workspace/annotationView.test.mjs` 使用可清理临时项目，覆盖 document target/无 Flow 匹配、坏输入、过期 revision、无效选择、候选 FileRules/编译拒绝且不写、成功提交、写入失败领域结果。
 - 主 Agent独立验证：定向测试 8/8；Backend typecheck 通过；B-01 public entry 测试 5/5、C-04 Flow projection 测试 8/8、静态依赖图 2/2、`git diff --check` 通过。Workspace 文档 validator 测试 49/51；仍有计划错误数断言与跨设计 fixture 诊断，文档验证保持未通过。Backend 全量测试未运行，既有最新结果仍为 314 项中 300 通过、14 失败。
+
+### 主 Agent 集成核对（2026-10-16）
+
+- 把 `实现文件` 与 `测试文件` 声明拆成独立字段，避免文档解析器把分号后的测试路径并入源码路径；W-01 结果归一调用标记为 B-03 唯一 `compileProject.ts` owner 中的协调调用点，纯归一实现仍由 W-01 独占。
+- 限定实时文档验证复核后，Workspace 的 `compilationFiles.cjs` 缺文件/归属诊断已消失；全局仍有其他跨设计文档错误，validator 为 `ok=false`，不代表 B-03 或文档验证整体通过。

@@ -32,14 +32,14 @@
 
 ### 当前实现与迁移
 
-UI ENV/src/Review/components/ReviewNotifications.tsx、ProjectTypes.tsx、notifications.css；ReviewWorkspace.tsx 还承担组合，旧正式设计 notification-surface.md。
+U-21 当前实现位于 `UI ENV/src/ProjectInspector/`，其唯一源码与测试认领见 [inspection-surface](inspection-surface.md)；公开入口为 `index.ts`，Layout 只通过 `renderProjectInspector(input: ProjectInspectorInput)` 使用，不接触实现私有项。该公开 Interface 在 UI Environment 声明，并由 inspection-surface 唯一实现。
 
-现有实现位于 `UI ENV/src/ProjectInspector/`，由 U-21 唯一认领；公开入口为 `index.ts`，不向 Layout 暴露实现私有项。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。
+Review 旧检查面来源 `ReviewNotifications.tsx`、`ProjectTypes.tsx`、`notifications.css` 和承担组合的 `ReviewWorkspace.tsx` 已由 U-17 完成核对与退役。ProjectInspector 当前检查面、Annotations 当前批注工作流分别承接其有效职责；Layout 是唯一组合方。Documents 的旧 `ProjectOverviewCard.tsx` 与 `TestsTree.tsx` 无生产消费者，已删除；U-21 由 ProjectInspector 唯一认领活动检查组件，正文与测试数据仍来自 Documents/ProjectSnapshot。
 
 ### 执行责任
 
-主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。
+主 Agent负责本 Domain 文档、公开边界、跨设计协调与独立验收；实现任务按正式执行编排交给 Codex subagent，每次限定一份完整内部设计，子代理不得自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。
 
 ### 生效条件
 
-U-21 目标实现及其 public render Interface 已迁移验收。Review 的 ProjectTypes/notification consumer 继续由 U-17 持有；Documents 原组件继续由 Documents 持有，直至各来源设计完成迁移和 owner handoff。
+U-21 目标实现及其 public render Interface 已完成验收。U-17 已完成 Review 来源退役与 owner handoff；Documents 下无生产消费者的检查面副本已删除，ProjectInspector 唯一认领活动组件，消费 ProjectSnapshot 提供的文档/测试事实。

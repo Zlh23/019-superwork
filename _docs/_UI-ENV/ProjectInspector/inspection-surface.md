@@ -1,16 +1,12 @@
 # 项目检查面
 
-实现文件：
+实现 Interface：`renderProjectInspector()`
 
-- `UI ENV/src/ProjectInspector/components/InspectionSurface.tsx`
-- `UI ENV/src/ProjectInspector/components/ProjectTypes.tsx`
-- `UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx`
-- `UI ENV/src/ProjectInspector/components/TestsTree.tsx`
-- `UI ENV/src/ProjectInspector/inspection.css`
-- `UI ENV/src/ProjectInspector/index.ts` — public `renderProjectInspector(input: ProjectInspectorInput)` facade
-- `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`
+实现文件：`UI ENV/src/ProjectInspector/components/InspectionSurface.tsx`、`UI ENV/src/ProjectInspector/components/ProjectTypes.tsx`、`UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx`、`UI ENV/src/ProjectInspector/components/TestsTree.tsx`、`UI ENV/src/ProjectInspector/inspection.css`、`UI ENV/src/ProjectInspector/index.ts`
 
-状态：目标组件、目标源码、类型契约、直接测试和目标路径认领已由主 Agent独立验收。U-02 已启用并接入 `@/ProjectInspector` public facade；Review 来源迁移和唯一 owner handoff 仍由 U-17 处理。
+测试文件：`UI ENV/test/features/project-inspector/inspection-surface.test.mjs`
+
+状态：目标组件、目标源码、类型契约、直接测试和目标路径认领已由主 Agent独立验收。U-02 已启用并接入 `@/ProjectInspector` public facade；U-17 已完成 Review 来源迁移、旧源码退役和唯一 owner handoff。
 
 ## 责任与边界
 
@@ -35,19 +31,45 @@
 ```pseudo
 renderProjectInspector(input)
   $ 将 ProjectSnapshot / WorkspaceFocus / Context 导航回调传入 InspectionSurface : InspectionSurface.tsx
-  if status == loading
-    $ 显示读取中状态，不显示成功空集 : InspectionSurface.tsx
-  else if status == error
-    $ 显示读取错误，不混入编译 diagnostics : InspectionSurface.tsx
-  else if project == null
-    $ 显示未选择项目提示 : InspectionSurface.tsx
-  else
-    $ Overview → projectDoc；Errors/Warnings → 快照原数组；Tests → testTree；Types → environments[].types : InspectionSurface.tsx
-    $ tab click 更新本地 activeKind / expanded；Focus 只由 Context 回调提供 : InspectionSurface.tsx
-  on workspace-type-reveal(name, envName)
+  $ status 缺省时按 project.error 与快照是否存在推导 effectiveStatus : InspectionSurface.tsx
+  switch effectiveStatus : InspectionSurface.tsx
+    case loading : InspectionSurface.tsx
+      $ 显示读取中状态，不显示成功空集 : InspectionSurface.tsx
+    case error : InspectionSurface.tsx
+      $ 显示读取错误，不混入编译 diagnostics : InspectionSurface.tsx
+    case idle : InspectionSurface.tsx
+      switch project : InspectionSurface.tsx
+        case null : InspectionSurface.tsx
+          $ 显示未选择项目提示 : InspectionSurface.tsx
+        case WorkspaceProject : InspectionSurface.tsx
+          switch activeKind : InspectionSurface.tsx
+            case overview : InspectionSurface.tsx
+              $ ProjectOverviewCard 消费 projectDoc 和 Environment types : ProjectOverviewCard.tsx
+            case error : InspectionSurface.tsx
+              $ errors 按原顺序展示；空集合显示准确空态 : InspectionSurface.tsx
+            case warn : InspectionSurface.tsx
+              $ warnings 按原顺序展示；空集合显示准确空态 : InspectionSurface.tsx
+            case tests : InspectionSurface.tsx
+              $ TestsTree 消费 testTree 并经 Context 回调导航 : TestsTree.tsx
+            case types : InspectionSurface.tsx
+              $ ProjectTypes 消费当前快照类型与揭示目标 : ProjectTypes.tsx
+    case ready : InspectionSurface.tsx
+      switch activeKind : InspectionSurface.tsx
+        case overview : InspectionSurface.tsx
+          $ ProjectOverviewCard 消费 projectDoc 和 Environment types : ProjectOverviewCard.tsx
+        case error : InspectionSurface.tsx
+          $ errors 按原顺序展示；空集合显示准确空态 : InspectionSurface.tsx
+        case warn : InspectionSurface.tsx
+          $ warnings 按原顺序展示；空集合显示准确空态 : InspectionSurface.tsx
+        case tests : InspectionSurface.tsx
+          $ TestsTree 消费 testTree 并经 Context 回调导航 : TestsTree.tsx
+        case types : InspectionSurface.tsx
+          $ ProjectTypes 消费当前快照类型与揭示目标 : ProjectTypes.tsx
+  $ tab click 更新本地 activeKind / expanded；Focus 只由 Context 回调提供 : InspectionSurface.tsx
+  on workspace-type-reveal(name, envName) : InspectionSurface.tsx
     $ 规范化到恰好一个当前快照身份；未知或多义时忽略 : ProjectTypes.tsx
-    $ 展开类型页与目标 Environment/类型行 : InspectionSurface.tsx / ProjectTypes.tsx
-  pointer drag / resize
+    $ 展开类型页与目标 Environment/类型行 : InspectionSurface.tsx
+  pointer drag / resize : InspectionSurface.tsx
     $ 独立会话、阈值、视口限制；up/cancel/unmount 清理 : InspectionSurface.tsx
 ```
 
@@ -59,7 +81,7 @@ renderProjectInspector(input)
 
 ## 迁移与源码归属
 
-本设计唯一认领上述 ProjectInspector 源文件、公开 `index.ts` 和 U-21 直接测试文件。旧 Review 路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 已由 U-17 比较目标后删除；这些是冗余来源实现的退役，不是把目标文件冒充源文件 move。旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有，ProjectInspector 复用相应公开阅读组件。
+本设计唯一认领上述 ProjectInspector 源文件、公开 `index.ts` 和 U-21 直接测试文件。旧 Review 路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 已由 U-17 比较目标后删除；这些是冗余来源实现的退役，不是把目标文件冒充源文件 move。Documents 中无生产消费者的 `ProjectOverviewCard.tsx`/`TestsTree.tsx` 旧副本亦已删除；本设计唯一认领活动检查组件，事实与导航契约仍由 Documents/Context 提供。
 
 Review 的检查面源码 owner handoff 已完成。U-02 已将 ReviewWorkspace 从活动 Workbench 卸载，并通过 Layout 样式表装入 ProjectInspector 样式。Layout 已删除失效的 Review CSS 导入；`UI ENV/src/Layout/layout.css` 直接引入本设计的 `inspection.css`。共享 Layout 文件不属于本设计。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。
 
@@ -90,3 +112,7 @@ git diff --check
 ```
 
 主 Agent独立复验：U-21 直接测试 13/13、UI `npm run typecheck` 与 `git diff --check` 通过。没有运行 UI 全量测试、build、lint、文档 validator 或浏览器场景；真实浏览器视觉效果仍未验证。
+
+### 主 Agent 集成核对（2026-10-16）
+
+将本设计的机器可读 owner 标记对齐 UI Environment 的规范签名 `renderProjectInspector()`，并为每条伪代码步骤注明唯一生产文件；目标测试 13/13、UI typecheck 与入口可达性回归 1/1 通过。U-06 删除的 Documents 旧副本不再构成第二个实现。剩余的孤立 Interface 诊断说明 Controlled Flow 尚未表达 Layout 对该 renderer 的组合调用，待主 Agent跨设计接线；其余文档验证当前仍失败。

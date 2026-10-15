@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { TestsTree } from '../../../src/Documents/components/TestsTree.tsx';
+import { TestsTree } from '../../../src/ProjectInspector/components/TestsTree.tsx';
 import { PhaseTestsTable } from '../../../src/Documents/components/PhaseTestsTable.tsx';
 import { EnvironmentPanel, DomainSection } from '../../../src/Documents/components/EnvironmentPanel.tsx';
 

@@ -409,11 +409,20 @@ test("源码首级目录必须是已声明 Domain", () => {
   }
 });
 
-test("Context、Documents 与 Review 必须从 app 入口可达；不挂载弃用 Present", () => {
+test("Context、Documents、Diagram、Annotations 与 ProjectInspector 从 app 入口可达；Review 与 Present 已退役", () => {
   const { reachableRuntimeSources } = require("../../../src/FileRules/validateDocumentRules.cjs");
   const projectDir = path.dirname(fs.realpathSync(workspaceDocsDir));
   const reachable = reachableRuntimeSources(projectDir);
-  for (const source of ["Context/useContextController.ts", "Context/useContextFocus.ts", "Documents/components/EnvironmentPanel.tsx", "Diagram/StageMapPanel.tsx", "Diagram/ControlFlowPanel.tsx", "Review/ReviewWorkspace.tsx"]) assert.equal(reachable.has(`UI ENV/src/${source}`), true, source);
+  for (const source of [
+    "Context/useContextController.ts",
+    "Context/useContextFocus.ts",
+    "Documents/components/EnvironmentPanel.tsx",
+    "Diagram/StageMapPanel.tsx",
+    "Diagram/ControlFlowPanel.tsx",
+    "Annotations/components/AnnotationWorkspace.tsx",
+    "ProjectInspector/components/InspectionSurface.tsx",
+  ]) assert.equal(reachable.has(`UI ENV/src/${source}`), true, source);
+  assert.equal([...reachable].some(source => source.startsWith("UI ENV/src/Review/")), false);
   assert.equal([...reachable].some(source => source.startsWith("UI ENV/src/Present/")), false);
   assert.equal(reachable.has("UI ENV/src/Layout/components/FlowWorkbench.tsx"), true);
 });
