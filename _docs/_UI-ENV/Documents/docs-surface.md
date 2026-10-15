@@ -118,11 +118,24 @@ Domain 内容分为概览与内部设计两栏；简介与状态在同一概览�
 
 闭合文档阅读状态从 Context 输入、展开/折叠与 Focus 输出的单一路径；将 overview/diagnostic/tests/types 检查信息交给 ProjectInspector，Documents 只负责文档内容、目录和测试正文阅读；删改过时注释/导入并明示首项选择规则。
 
-### 审查基线与实现差距
+### 实现审计（2026-10-15）
 
-内部设计切换时 Interface 展开/Focus 清理有两条行为路径；测试树归属与实现清单不自洽；阅读、IntersectionObserver 等多项契约缺 DOM/行为测试；残留旧概览注释/导入；TestsTree 默认首项选择规则未说明。
+**Interface 展开与 Focus 清理单一路径：** `DomainSection` 内部维护 `expandedIfaceSig` 用于文档方法页签的本地展开状态，但该状态由 Context 的 `ifaceSig` 通过 `useEffect` 驱动：当 `ifaceSig` 变化时同步展开目标 Interface；当 Domain 变化时清理 `expandedIfaceSig`。Interface 的选择（文档页签点击、图节点点击、测试来源按钮）都通过 `onIfaceChange` 回调提交给 Context，由 Context 决定是否同步图上的展开状态（`onInterfaceActivate`）和文档 Focus。不存在并行的 Focus 清理路径——只有 Context 的 `ifaceSig` 为空时才关闭方法页签。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+**TestsTree 默认首项规则：** 当 Context 的 `focus.testId` 为 `undefined`（而非空字符串 `""`）时，TestsTree 打开匹配目录并展开索引为 0 的测试用例。空字符串 `""` 表示明确收起该测试，不展开首项。`focus.testId` 由 `JSON.stringify([node.source, node.focus, test.title, test.input, test.expected])` 生成。
+
+**初始/默认导航：** Context 的 `documentNavigation` 在 Focus 为空时使用第一个 Environment 和第一个 Domain；Documents 只展示该投影，不自行选择默认项。
+
+**显示回退：** Environment 未找到时显示"选择 Environment"；Environment 有 error 字段时显示错误文本；Domain 未找到时显示"没有该 Domain"；Domain 无 documents 时显示"没有内部设计文档"；无 Interface 选择时显示"选择上方接口查看伪代码"；无测试记录时显示"暂无测试记录"。
+
+**本地展示状态（不归 Context）：** 三条横分割比例（`useDocsPanelLayout` 持久化）；Environment 简介的依赖/通信/分工 Tab 选择（每次切换 Environment 重置）；内部设计主题卡片的展开/收起（切换设计后重置）；PhaseTestsTable 测试卡片的展开状态；TypeHover 浮层显示与定时器；滚动边缘渐隐观察器的追踪集合与 CSS 自定义属性。
+
+**滚动边缘观察器生命周期（useDocumentScrollEdges）：**
+- **发现：** 在配置的 document roots（`.docs-workspace`、`.workspace-diagnostics-body`、`.type-hover-pop`、`.method-float-panel`）下递归查找 overflow 为 `auto` 或 `scroll` 的元素。
+- **更新：** 监听 scroll 事件（捕获阶段）、ResizeObserver 尺寸变化、MutationObserver 子树变更、toggle 事件（details 开合），通过 RAF 调度统一的 edge 计算；根据 scrollTop/Left、client 与 scroll 尺寸计算四个方向的 `--scroll-fade-*` 变量。
+- **清理：** unmount 时 cancelAnimationFrame、disconnect ResizeObserver/MutationObserver、移除 scroll/toggle 监听器、清除所有已追踪元素的 `data-scroll-edges` 属性与 fade 变量。
+
+**U-06 拥有的导入/类型依赖：** EnvironmentPanel 从 `@/Context/model` 导入 `FocusInput` / `WorkspaceFocus`（用于 TestsTree props）；从 `@/Context/documentNavigation` 导入 `DocumentNavigation`（用于 view prop）；从 `@/Documents/components/DomainDesignDistribution` 导入分布图组件（U-05 拥有，本设计消费）；从 `@/Documents/components/InterfaceExplanation` 导入接口解释（U-07 拥有，本设计消费）；从 `@/Documents/components/SourceTree` 导入源码树（U-08 拥有，本设计消费）；从 `@/Layout/layoutSettings` 导入分割比例常量（U-02 拥有）。本设计不导入 Diagram 内部实现，Environment 标题通过 `@/shared/environmentDisplay` 共用。
 
 ### 依赖与责任
 
@@ -133,6 +146,16 @@ Domain 内容分为概览与内部设计两栏；简介与状态在同一概览�
 ### 交付依据
 
 Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理有组件行为测试；TestsTree 规则与测试树/设计相符。运行 Documents tests/typecheck/lint。
+
+**U-06 测试文件：** `UI ENV/test/features/documents/docs-surface.test.mjs`
+
+测试命令：`cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/documents/docs-surface.test.mjs`
+
+预期测试数：8（TestsTree 默认首项/空字符串收起规则、TestsTree 导航回调、PhaseTestsTable 状态渲染、EnvironmentPanel SSR 空/错误/选择提示、DomainSection 无设计/无 Interface 提示）
+
+**主 Agent 验证（2026-10-15）：** 直接测试 8/8 通过；UI `npm run typecheck` 通过；`git diff --check` 通过。未运行 UI 全套、build、lint、文档 validator 或浏览器验收。滚动边缘观察器的 DOM/RAF 行为仍未验证。
+
+注：TestsTree 与 PhaseTestsTable 的展示行为使用 React 19 server rendering（`renderToStaticMarkup`）验证；TestsTree 导航回调使用无 hook 直接组件调用和合成事件验证。滚动边缘观察器的 DOM/RAF 行为无法在无浏览器环境中验证，保持未运行状态。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 

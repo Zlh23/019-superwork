@@ -32,6 +32,8 @@ environment UI ENV
         in: EnvironmentDoc + DomainDoc + Types
         out: 左卡片可导航面板
         note: Project 正文在右上概览；伪代码虚线指 expand 锚点
+        implementation: EnvironmentPanel consumes Context DocumentNavigation projection (activeName/sectionId/ifaceSig/designTab); all navigation clicks submit FocusInput via reportFocus callback to Context; no private active state copies
+        tests: UI ENV/test/features/documents/docs-surface.test.mjs (8/8 passed); TestsTree default-first-test rule (testId undefined → open index 0, testId "" → explicit close), PhaseTestsTable status rendering and empty/error prompts verified via React 19 SSR renderToStaticMarkup; callback test invokes test case summary handler directly. UI typecheck and git diff --check pass; browser/observer behavior remains unverified.
 
   domain Diagram
     renderStageMap()
@@ -97,7 +99,7 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 
 ### Documents / docs-surface
 
-- [ ] 以 [docs-surface](../_UI-ENV/Documents/docs-surface.md) 的正式输入与当前生产入口验证：组合 Project/Environment/Domain 文档阅读面、正文/类型/测试阅读与局部展开，消费唯一 Focus。
+- [x] 以 [docs-surface](../_UI-ENV/Documents/docs-surface.md) 的正式输入与当前生产入口核对：EnvironmentPanel 消费 Context DocumentNavigation 投影（activeName/sectionId/ifaceSig/designTab），导航点击通过 reportFocus 回调提交 FocusInput 给 Context，不维护私有 active 状态副本。Interface 展开/Focus 清理由 Context ifaceSig 单一路径驱动；TestsTree 默认首项规则（testId undefined → 展开 index 0，testId "" → 明确收起）由 8/8 直接测试覆盖。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：Domain 切换、Focus/展开状态、空文档、目录选择和观察器清理有组件行为测试；TestsTree 规则与测试树/设计相符。运行 Documents tests/typecheck/lint。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
