@@ -16,6 +16,7 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 
 ## 源码归属
 
+`server.ts` 的 Node HTTP↔Fetch 适配、请求断连取消与进程生命周期由 [HTTP 服务入口](./migration-ownership.md)（G-05）唯一认领。它只组合 Gateway route handlers；各路由/handler 的业务校验和协议契约归对应内部设计，不由入口重复实现或拥有。
 
 ## 实现契约
 
@@ -29,6 +30,7 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 - 项目读取、校验、流程投影和 App Bridge 方案选择写回必须委托 Workspace。Agent 新增/修改/删除批注使用普通源码编辑，不经 MCP AnnotationSet 提交；Gateway 不导入 Workspace/DesignReview 私有实现。
 - Backend 内只有本 Domain 对 MCP Bridge 做 `in`/`out`。
 - `server.ts` 注册 Gateway 提供的项目/批注 HTTP handlers；App Bridge 只读取编译批注视图并将 Human 方案选择映射到 Workspace 源码写回用例。
+- `server.ts` 仅负责 Node HTTP/Fetch 转换、路由组合和连接/进程生命周期；默认监听 `127.0.0.1:9765`，由 `HOST` / `PORT` 覆盖，SIGINT/SIGTERM 优雅关闭。请求/批注业务状态不存于 Gateway server。
 - App 路由与载荷导航见 [App Bridge 路由适配](./app-bridge.md)，SSE 项目通知载荷为 `{{ProjectUpdate}}`。
 
 ### 内部模型

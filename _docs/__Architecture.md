@@ -27,7 +27,7 @@ _docs/
 
 ### Backend ENV
 
-Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。它只使用 Backend ENV 自己的依赖，不依赖 Next.js 或 React。Domain 清单和本 Environment 的运行入口见 [Backend ENV 概览](./_Backend-ENV/_Backend-ENV.md)；各 Domain 主文档说明本地职责与实现契约。
+Backend 是独立 Node HTTP 服务，入口为 `Backend ENV/src/Gateway/server.ts`。入口负责 Node HTTP 与 Fetch 请求/响应转换、按路由组合 Gateway handlers，以及每请求断连取消和进程关闭；默认监听 `127.0.0.1:9765`，可由 `HOST` / `PORT` 配置，SIGINT/SIGTERM 会优雅关闭。它不保存项目业务状态。Backend 只使用自己的依赖，不依赖 Next.js 或 React。Domain 清单和本 Environment 的运行入口见 [Backend ENV 概览](./_Backend-ENV/_Backend-ENV.md)；各 Domain 主文档说明本地职责与实现契约。
 
 Backend 静态依赖无循环：Gateway → Workspace → ProjectDocuments / FileRules / Compiler；Gateway 另行调用 DesignReview。ProjectDocuments 产出原始 documentFacts，经 Workspace 传给 FileRules；FileRules 不读取 ProjectDocuments 私有解析器；Compiler 与 ProjectDocuments 共用 Backend/shared 的纯文本语法工具。没有被调用的 Domain 反向调用 Workspace。Domain 名称在同一 Project 的所有 Environment 中全局唯一。
 

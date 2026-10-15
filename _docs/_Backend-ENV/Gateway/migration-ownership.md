@@ -29,3 +29,13 @@ Gateway Domain 保留已确定；公开用例/协议契约仍按对应局部决�
 server/route/handler 源码认领完整，协议入口无领域状态，Project/Architecture/Backend entry 的集成更新列入主 Agent项目级变更；运行 Gateway route/contract tests 和 Backend typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 交付记录
+
+- 实现载体：`Backend ENV/src/Gateway/server.ts`（唯一 G-05 源码 owner）。
+- 测试载体：`Backend ENV/test/gateway/server.test.mjs`（唯一 G-05 测试 owner）。
+- 行为已实现：Node IncomingMessage → Fetch Request 转换（method/URL/headers/body streaming via Readable.toWeb）；Fetch Response → Node ServerResponse 转换（status/headers/body via Readable.fromWeb pipe）；AbortController 断连传播（incoming aborted / outgoing premature close）；路由分发与 404/500 JSON；PORT/HOST 环境变量监听；SIGINT/SIGTERM graceful shutdown。
+- 测试覆盖：11 个测试声明（1 个原始 App Bridge 集成测试 + 10 个新增直接测试），验证 POST body 转换、大 body streaming、404 状态转换、SSE 流式响应、客户端 abort 触发 request signal 并验证订阅者清理、未注册方法 404、HEAD 请求、listen/close 生命周期、并发请求、JSON-RPC 验证错误映射。
+- 已移除的无法直接验证的测试：请求 header 转换（无 route 暴露 input）、query string（无 route 暴露 input）、SIGINT/SIGTERM 信号处理（需 child process spawn，超出本设计边界）、响应无 body（所有 route 返回 body）。
+- 路由注册与 handler import 由主 Agent项目级集成，本设计不修改路由/协议/邻域。
+- 验收场景：`_docs/test/_Backend-ENV.md` "Gateway / migration-ownership" 节；主 Agent运行验证并独立复核。

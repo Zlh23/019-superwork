@@ -178,9 +178,9 @@ environment Backend ENV
 
 ### Gateway / migration-ownership
 
-- [ ] 以 [migration-ownership](../_Backend-ENV/Gateway/migration-ownership.md) 的正式输入与当前生产入口验证：启动独立 HTTP 服务、转换 Node/Fetch 请求响应、挂载路由、关闭进程与传播断连取消。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：server/route/handler 源码认领完整，协议入口无领域状态，Project/Architecture/Backend entry 的集成更新列入主 Agent项目级变更；运行 Gateway route/contract tests 和 Backend typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [migration-ownership](../_Backend-ENV/Gateway/migration-ownership.md) 的正式输入与当前入口验证：Node/Fetch POST body 与响应转换、404 与未注册 method、SSE 流式响应、客户端 abort 后项目更新订阅被清理、并发请求及 listen/close。`server.test.mjs` 11/11；主 Agent另以真实子进程启动 Backend 并分别发送 SIGINT/SIGTERM，两者均在启动后以退出码 0 关闭。
+- [x] 主 Agent项目级集成已更新 Gateway、Architecture 与 Backend ENV entry：入口只组合 route handlers、处理传输与生命周期，不持有项目业务状态。Gateway adapter + MCP protocol tests 合并 56/56；Backend `npm run typecheck` 与 `git diff --check` 通过。未运行 Backend 全量或文档 validator；最新全量基线仍为 314 项中 300 通过、14 失败，文档验证仍 `ok=false`。
+- [x] 唯一认领：G-05 认领 `Backend ENV/src/Gateway/server.ts` 与 `Backend ENV/test/gateway/server.test.mjs`；各 route/handler 与其直接测试仍由各自设计认领，无公开类型变更或重复 Domain owner。
 
 ### Gateway / read-annotation-selections（已退役）
 

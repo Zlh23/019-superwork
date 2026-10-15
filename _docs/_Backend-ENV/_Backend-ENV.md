@@ -10,6 +10,10 @@
 
    Workspace 编排项目用例；ProjectDocuments 读取并解析项目文档；FileRules 执行文件规则；Compiler 编译语义并生成 StageMap 与 Control Flow 的逻辑模型；DesignReview 管理批注；Gateway 适配外部协议。浏览器生成场景几何与布局。
 
+3. **HTTP 入口与生命周期**
+
+   `src/Gateway/server.ts` 是 Node HTTP 服务组合入口，转换 Node/Fetch 请求响应并按路径调用 Gateway handler；它不持有项目业务状态。`npm run start` 启动生产入口，`npm run dev` 以 watch 模式启动；默认监听 `127.0.0.1:9765`，可通过 `HOST` / `PORT` 配置。客户端断连会取消该请求的工作，SIGINT/SIGTERM 会关闭服务。
+
 ### 外部沟通
 
 1. **与 UI 沟通**
