@@ -1,5 +1,7 @@
 # 工作台组合与分栏
 
+实现 Interface：`renderWorkbench()`
+
 实现文件：`UI ENV/src/Layout/components/FlowWorkbench.tsx`、`UI ENV/src/Layout/workspace/useWorkbenchLayout.ts`、`UI ENV/src/Layout/layoutSettings.ts`、`UI ENV/src/Layout/layout.css`
 
 挂载唯一 Context 控制器，并将同一项目快照、Focus 与导航端口交给 Documents、Diagram、Annotations 和 ProjectInspector；自身只处理分栏尺寸和宿主组合。U-19/U-21 的 public render capability 是目标入口。Review 旧实现保留给 U-16/U-17 来源迁移，不再挂载。不维护 Focus、Stage 目录或项目请求算法，不挂载已弃用 Present。
@@ -8,7 +10,7 @@
 
 左侧为文档区域，右侧上方为项目选择，下方为 STAGES 与 CONTROL。左右两大区域不绘制外边框或内阴影，保留区域背景、内部卡片和可拖动分隔条。mainSplit 默认 0.5，范围 0.28–0.72；controlSplit 默认 0.48，表示项目选择下方区域中 STAGES 所占比例，范围 0.18–0.78（CONTROL 最小 0.22）。旧概览比例只在读取旧存储时用于一次性归一化；格式 2 不再保存概览比例。
 
-layoutSettings 保存 `my-ai-workspace:layout`，兼容旧 drawers 键及旧 overview/stages 比例；成功读取后写为带 `version: 2` 的单一模型。局部更新保留其他 Domain 字段，防止文档分栏覆盖工作台分栏。Documents 的 env/domain/design 比例使用同一 chrome 存储，默认 0.3 / 0.34 / 0.42，范围分别 0.16–0.58 / 0.09–0.62 / 0.22–0.70。首帧使用默认值，挂载后恢复，恢复前不回写。
+layoutSettings 保存 `my-ai-workspace:layout`，兼容旧 drawers 键及旧 overview/stages 比例；成功读取后写为 {{PersistedLayoutState}}。局部更新保留其他 Domain 字段，防止文档分栏覆盖工作台分栏。Documents 的 env/domain/design 比例使用同一 chrome 存储，默认 0.3 / 0.34 / 0.42，范围分别 0.16–0.58 / 0.09–0.62 / 0.22–0.70。首帧使用默认值，挂载后恢复，恢复前不回写。
 
 两个 separator 的键盘和 ARIA 值须与实际 clamp 同步：主分栏支持左右方向键、Home/End，STAGES/CONTROL 支持上下方向键、Home/End；步长为 0.02。
 
@@ -19,6 +21,15 @@ Layout通过Diagram的useDiagramPortOrder取得图间协调结果；端口顺序
 项目选择独立放在 STAGES 上方；项目概览迁入 Review 浮动栏。右侧只保留 STAGES 与 CONTROL 的分隔，不再绘制概览区和对应拖条。旧保存比例按剩余图区归一化使用。
 
 Layout 在工作台宿主挂载 Documents 的滚动边缘观察，覆盖文档与浮动汇总正文；算法与样式属于 Documents。
+
+```pseudo
+renderWorkbench()
+  Documents.renderDocs() : FlowWorkbench.tsx
+  Diagram.renderStageMap() : FlowWorkbench.tsx
+  Diagram.renderSequence() : FlowWorkbench.tsx
+  Annotations.renderAnnotations() : FlowWorkbench.tsx
+  ProjectInspector.renderProjectInspector(snapshot, focus, navigation) : FlowWorkbench.tsx
+```
 
 ## 重构目标与实现迁移
 

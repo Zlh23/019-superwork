@@ -1,6 +1,6 @@
 # App Bridge 路由适配
 
-实现 Interface：`serveProjects()`、`serveProject()`、`serveFlowProjection()`、批注 GET/POST route handler
+实现 Interface：`serveProjects()`、`serveProject()`、`serveFlowProjection()`、`serveAnnotationView()`、`serveAnnotationChoice()`
 
 实现文件：`Backend ENV/src/Gateway/projectsRoute.ts`、`Backend ENV/src/Gateway/projectRoute.ts`、`Backend ENV/src/Gateway/annotationRoute.ts`
 
@@ -50,15 +50,15 @@ serveFlowProjection()
   Workspace.projectFlow() → {{FlowProjection}} : projectRoute.ts
   App.out FlowProjection : projectRoute.ts
 
-GET /api/annotations
-  $ 校验 project 参数 : Gateway/annotationRoute.ts
-  Workspace.readAnnotationView(project) → {{AnnotationView}} : Gateway/annotationRoute.ts
-  App.out Alpha 1.0.002 AnnotationView : Gateway/annotationRoute.ts
+serveAnnotationView()
+  $ 校验 {{AnnotationPoll}} 查询参数 : annotationRoute.ts
+  Workspace.readAnnotationView() → {{WorkspaceAnnotationViewOutcome}} : annotationRoute.ts
+  App.out {{AnnotationView}} : annotationRoute.ts
 
-POST /api/annotations
-  $ 校验请求字段与 sourceRevision : Gateway/annotationRoute.ts
-  Workspace.selectAnnotationSolution(request) → {{AnnotationView}} : Gateway/annotationRoute.ts
-  App.out updated AnnotationView : Gateway/annotationRoute.ts
+serveAnnotationChoice()
+  $ 校验请求字段与 sourceRevision : annotationRoute.ts
+  Workspace.selectAnnotationSolution() → {{WorkspaceAnnotationViewOutcome}} : annotationRoute.ts
+  App.out {{AnnotationView}} : annotationRoute.ts
 ```
 
 ## 重构目标与实现迁移

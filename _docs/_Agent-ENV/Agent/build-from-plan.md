@@ -30,6 +30,7 @@ Build() → {{BuildResult}}
       $ 不写任何文件，返回 status=replan，并记录失败字段/ID/证明缺口及零写入证据 : SKILL.md
       $ return {{BuildResult}} : SKILL.md
     case 全部通过 => 继续 : SKILL.md
+      $ 接受 ready Plan 与对应本轮 ValidationResult，进入文档版本复核 : SKILL.md
   $ 写入前按 plan-document-revision 的冻结目标和依赖重新解析完整清单并复算 revision : SKILL.md
   switch 当前完整清单与 Plan.documentRevision : SKILL.md
     case 算法、完整成员集合、排序路径和每个摘要逐项完全一致 => 实现 : SKILL.md

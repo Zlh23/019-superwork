@@ -1,6 +1,6 @@
 # 项目用例编排
 
-实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}`、`selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}`
+实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{WorkspaceAnnotationViewOutcome}}`、`selectAnnotationSolution() → {{WorkspaceAnnotationViewOutcome}}`
 
 实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`
 
@@ -35,16 +35,16 @@ validateProject() → {{ValidationOutcome}}
   $ 汇集文档、源码归属与流程诊断 : compileProject.ts
   $ 归一 status、errors、warnings → ValidationOutcome : compileProject.ts
 
-readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}
+readAnnotationView() → {{WorkspaceAnnotationViewOutcome}}
   $ 安全解析项目路径并读取当前 ProjectDocumentModel : compileProject.ts
   DesignReview.validateSourceAnnotations(model.sourceAnnotations) → {{AnnotationRuleResult}} : compileProject.ts
   Compiler.compileFlow(model.source) → {{CompiledFlow}} : compileProject.ts
   Compiler.project(ir, viewState) → {{FlowViewModel}} : compileProject.ts
-  Compiler.projectSourceAnnotations(viewModel.sequenceModel, model.sourceMap, model.sourceAnnotations) → {{FlowAnnotationTarget[]}} : compileProject.ts
+  Compiler.projectSourceAnnotations() → {{FlowAnnotationTargets}} : compileProject.ts
   $ 每条源码批注至少产生 document target；Flow target 仅由 C-04 facade 唯一确定时追加 : compileProject.ts
   $ sourceRevision 原样透传 : compileProject.ts
 
-selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}
+selectAnnotationSolution() → {{WorkspaceAnnotationViewOutcome}}
   $ 读取同一项目的 ProjectDocumentModel；比较 request.sourceRevision : compileProject.ts
   DesignReview.validateAnnotationSelection(model.sourceAnnotations, request.annotationKey, request.solutionId) → {{AnnotationRuleResult}} : compileProject.ts
   ProjectDocuments.prepareAnnotationSelectionWrite(model, request.annotationKey, request.solutionId) → {{SourceUpdateCandidate}} : compileProject.ts

@@ -45,6 +45,8 @@ declare environment UI ENV
   import bridge App [[../bridge/_App-Bridge.md]]
 
   domain Layout
+    event WorkbenchMounted → renderWorkbench()
+    renderWorkbench()
 
   domain Context
     event WorkspaceMounted → startWorkspace()
@@ -55,7 +57,7 @@ declare environment UI ENV
     event App.In.ProjectSnapshot
     event AnnotationRevealRequested → revealAnnotation()
     showCatalog()
-    revealAnnotation({{AnnotationTarget}})
+    revealAnnotation({{SourceAnnotationNavigationTarget}})
     startWorkspace()
     behavior updateWorkspace()
     endWorkspace()

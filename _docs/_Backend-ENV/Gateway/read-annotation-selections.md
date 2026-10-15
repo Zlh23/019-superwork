@@ -1,6 +1,6 @@
 # read_workspace_annotation_selections 工具（已退役）
 
-实现 Interface：`serveAnnotationSelections()`
+退役导出：`serveAnnotationSelections()`
 
 实现文件：`Backend ENV/src/Gateway/mcpAnnotationSelectionsTool.ts`
 

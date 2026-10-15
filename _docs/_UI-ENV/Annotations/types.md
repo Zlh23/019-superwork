@@ -29,8 +29,8 @@
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | annotationKey | string | 源码记录身份 |
-| documentTarget | { sourceFile: string, anchorRange: { start: number, end: number } } | 必有的源码位置；range 是源码字节范围 |
-| flowTarget? | { elementRef: string } \| null | 可选的当前 Flow 投影引用；缺失或无唯一可见 DOM 匹配时不画连线/目标框 |
+| documentTarget | {{AnnotationDocumentTargetDTO}} | 必有的源码位置；range 是源码字节范围 |
+| flowTarget? | {{AnnotationFlowTargetDTO}} \| null | 可选的当前 Flow 投影引用；缺失或无唯一可见 DOM 匹配时不画连线/目标框 |
 | message | string | 批注正文 |
 | kind | "debug" \| "description" | 批注种类；仅 debug 显示方案选择 |
 | title? | string | 可选标题；缺省时 UI 用正文摘要 |

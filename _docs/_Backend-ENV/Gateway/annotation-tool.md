@@ -1,6 +1,6 @@
 # annotate_workspace 工具（已退役）
 
-实现 Interface：`serveAnnotations()`
+退役导出：`serveAnnotations()`
 
 实现文件：`Backend ENV/src/Gateway/mcpAnnotationTool.ts`
 

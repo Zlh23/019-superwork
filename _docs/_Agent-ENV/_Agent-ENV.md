@@ -44,7 +44,7 @@ declare environment Agent ENV
   import bridge Mcp [[../bridge/_Mcp-Bridge.md]]
 
   domain Agent
-    Plan() → {{Plan}} [Mcp.out ValidationRequest, Mcp.in ValidationResult]
+    Plan() → {{Plan}}
     Build() → {{BuildResult}}
 ```
 

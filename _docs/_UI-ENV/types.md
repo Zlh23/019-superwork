@@ -150,7 +150,7 @@
 | warnings | string[] | 非阻断诊断 |
 | ir | FlowIR \| null | wire 成功响应为非空 FlowIR；UI 本地加载/失败态可为 null |
 | error? | string | UI 本地请求失败说明；服务端错误响应单独定义 |
-| projectDoc | ProjectDocView \| null | 成功 wire snapshot 为 ProjectDocument；UI 本地状态可为 null |
+| projectDoc | {{ProjectDocumentDTO}} \| null | 成功 wire snapshot 为 ProjectDocument；UI 本地状态可为 null |
 | environments | EnvironmentDoc[] | Environment 文档模型 |
 
 ## ProjectUpdate
@@ -171,6 +171,10 @@ App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新
 | sourceRevision | string | 对全部受编译项目源文件的路径与原始字节计算的非空指纹；无批注时也存在，选择方案写回据此拒绝过期请求 |
 | annotations | SourceAnnotation[] | 源码 marker/批注区生成的有序记录；无批注时为空数组 |
 
+## AnnotationWorkspaceInput
+
+Annotations Domain 的公开 renderer 输入类型；字段契约由 [`Annotations/types.md`](./Annotations/types.md#annotationworkspaceinputannotations-公共-interface) 维护。
+
 ## AnnotationDocumentTargetDTO
 
 字段依据：`UI ENV/src/shared/bridge/appBridge.ts`（Alpha 1.0.002）。必含 document target。
@@ -188,9 +192,9 @@ App Bridge `project-update` SSE 数据；它只通知变化，由 Context 重新
 | --- | --- | --- |
 | elementRef | string | 当前逻辑投影行的临时引用；重编译后可变 |
 
-## AnnotationTarget（legacy）
+## AnnotationTarget
 
-旧批注集合协议 target，保留为 U-19 AnnotationWorkspace 迁移历史；目标 AnnotationView 改为 SourceAnnotation，不能以该类型或其 stepId/flowElementId 作为批注权威身份。
+旧批注集合协议 target，仅保留为 U-19 AnnotationWorkspace 迁移历史；目标 AnnotationView 改为 SourceAnnotation，不能以该类型或其 stepId/flowElementId 作为批注权威身份。
 
 字段依据：`UI ENV/src/shared/bridge/appBridge.ts`。
 

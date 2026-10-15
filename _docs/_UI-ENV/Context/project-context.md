@@ -57,9 +57,12 @@ updateWorkspace()
   handle Diagram.StageMapHostReady -> renderStageMap() : useContextController.ts
   handle Diagram.SequenceHostReady -> renderSequence() : useContextController.ts
   handle Annotations.AnnotationHostReady -> renderAnnotations() : useContextController.ts
-  handle Context.ProjectSelected / Context.ProjectReloadRequested -> Annotations.loadAnnotationView(project) : useContextController.ts
   handle Annotations.AnnotationRevealRequested({{sourceRevision, sourceFile, annotationKey}}) : useContextController.ts
-    $ 若当前修订过期，先重新读取 ProjectSnapshot；再按源码 key 解析当前位置并更新 Focus : model.ts
+    switch sourceRevision : useContextController.ts
+      case 过期 => 重新读取 ProjectSnapshot 与 AnnotationView : useContextController.ts
+        $ 仅以最新源码快照按 sourceFile / annotationKey 解析当前位置；无唯一匹配时不更新 Focus : model.ts
+      case 当前 => 直接解析当前位置并更新 Focus : model.ts
+        $ 精确匹配唯一源码归属后提交新的 Focus revision : useContextController.ts
   handle Annotations.AnnotationChoiceRequested({{project, sourceRevision, annotationKey, solutionId}}) : useContextController.ts
     App.out AnnotationChoiceRequest : appBridge.ts
     await AnnotationChoiceResult : appBridge.ts
@@ -69,7 +72,7 @@ updateWorkspace()
 
 endWorkspace()
   $ React 卸载触发各资源所有者的 cleanup，不再设置已卸载组件的状态 : useContextLifecycle.ts
-  unmount Review.runAnnotations as coroutine : useContextController.ts
+  unmount Annotations.runAnnotations as coroutine : useContextController.ts
   $ Context 关闭 SSE，撤销在途项目请求提交权；释放 Context 的焦点观察器与子树 : useContextController.ts
 
 revealAnnotation({{SourceAnnotationNavigationTarget}})

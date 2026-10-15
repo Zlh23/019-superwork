@@ -218,6 +218,10 @@ Workspace 用例的领域结果。Gateway 按 `kind` 映射协议状态；Worksp
 | `{ ok: true }` | value: T | 用例成功值 |
 | `{ ok: false }` | kind: `invalid-request` \| `invalid-project` \| `project-not-found` \| `source-error` \| `invalid-annotations` \| `conflict` \| `validation-error` \| `write-error`; diagnostics: string[]; sourceRevision?: string | 可辨识的领域失败；sourceRevision 仅用于报告当前版本冲突 |
 
+## WorkspaceAnnotationViewOutcome
+
+Workspace `readAnnotationView()` 与 `selectAnnotationSolution()` 的 `WorkspaceOutcome<AnnotationView>` 专用别名，供受控流程声明其具体结果类型。
+
 ## ValidationRequest
 
 | 字段 | 类型 | 含义 |
@@ -521,6 +525,10 @@ Compiler 将源码批注 anchor 映射到当前 Flow 逻辑投影时的临时关
 | --- | --- | --- |
 | annotationKey | string | 与 ProjectDocuments 源记录关联的稳定源码键 |
 | elementRef | string | 当前编译/逻辑投影中可供 AnnotationView 引用的 Flow 元素；重编译后可变化，不可用于批注身份或写回 |
+
+## FlowAnnotationTargets
+
+Compiler `projectSourceAnnotations()` 的有序结果，类型为 `FlowAnnotationTarget[]`。
 
 ## SourceMarkerRef
 

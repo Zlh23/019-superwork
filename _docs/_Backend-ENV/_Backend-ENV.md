@@ -52,8 +52,8 @@ declare environment Backend ENV
     loadProject() → {{ProjectSnapshot}}
     projectFlow() → {{FlowProjection}}
     validateProject() → {{ValidationOutcome}}
-    readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}
-    selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}
+    readAnnotationView() → {{WorkspaceAnnotationViewOutcome}}
+    selectAnnotationSolution() → {{WorkspaceAnnotationViewOutcome}}
 
   domain ProjectDocuments
     readProject() → {{ProjectDocumentModel}}
@@ -68,7 +68,7 @@ declare environment Backend ENV
   domain Compiler
     compileFlow() → {{CompiledFlow}}
     project() → {{FlowViewModel}}
-    projectSourceAnnotations() → {{FlowAnnotationTarget[]}}
+    projectSourceAnnotations() → {{FlowAnnotationTargets}}
 
   domain DesignReview
     validateSourceAnnotations() → {{AnnotationRuleResult}}
@@ -78,17 +78,15 @@ declare environment Backend ENV
     event ServerRender → serveProjects()
     event App.In.ProjectRequest → serveProject()
     event App.In.FlowProjectionRequest → serveFlowProjection()
+    event App.In.AnnotationPoll → serveAnnotationView()
+    event App.In.AnnotationChoiceRequest → serveAnnotationChoice()
     event Mcp.In.ValidationRequest → serveValidate()
-    event Mcp.In.AnnotationSet → serveAnnotations()
-    event Mcp.In.AnnotationClearRequest → serveClearAnnotations()
-    event Mcp.In.AnnotationSelectionQuery → serveAnnotationSelections()
     serveProjects() [App.out ProjectCatalog]
     serveProject() [App.out ProjectSnapshot]
     serveFlowProjection() [App.out FlowProjection]
+    serveAnnotationView() [App.out AnnotationView]
+    serveAnnotationChoice() [App.out AnnotationView]
     serveValidate() [Mcp.out ValidationResult]
-    serveAnnotations() [Mcp.out AnnotationReceipt]
-    serveClearAnnotations() [Mcp.out AnnotationClearReceipt]
-    serveAnnotationSelections() [Mcp.out AnnotationSelectionView]
 ```
 
 同一 Project 的全部 Environment 共享一个 Domain 名称空间；Backend 与 UI 的 Domain 名称必须全局唯一。跨域职责无法区分时，重命名具体 Domain，不能以 Environment 前缀为由保留重名。

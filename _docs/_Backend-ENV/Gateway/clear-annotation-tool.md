@@ -1,6 +1,6 @@
 # clear_workspace_annotations 工具（已退役）
 
-实现 Interface：`serveClearAnnotations()`
+退役导出：`serveClearAnnotations()`
 
 实现文件：`Backend ENV/src/Gateway/mcpClearAnnotationsTool.ts`
 

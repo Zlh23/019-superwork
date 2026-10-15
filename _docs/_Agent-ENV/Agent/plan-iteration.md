@@ -29,7 +29,8 @@ Plan() → {{Plan}}
   $ 为本次 Invocation 分配唯一 iterationId；读取用户要求、权威正式文档和上次 revise Plan 的 diagnostics : SKILL.md
   $ 仅选定一个 Environment/Domain 内部设计单元；修改该单元对应的正式文档，不把 Plan 记录当作文档事实 : SKILL.md
   $ 按 plan-document-revision 冻结完整范围并计算 revisionBefore；无法完整证明则直接返回 revise Plan : SKILL.md
-  Mcp.cross({{ValidationRequest(project, iterationId)}}).await({{ValidationResult}} or {{JSON-RPC error}}) : SKILL.md
+  Mcp.out {{ValidationRequest(project, iterationId)}} : SKILL.md
+  await Mcp.in {{ValidationResult}} or {{JSON-RPC error}} : SKILL.md
   $ 按相同目标与依赖重新解析完整范围并计算 revisionAfter : SKILL.md
   switch ValidationResult、iterationId 与 revisionBefore/revisionAfter : SKILL.md
     case JSON-RPC error、无结果、iterationId 不匹配、ok=false、设计未闭合、revision 不一致或证明不可用 => Plan : SKILL.md
