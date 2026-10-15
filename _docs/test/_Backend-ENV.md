@@ -171,9 +171,10 @@ environment Backend ENV
 
 ### Gateway / json-rpc-surface
 
-- [ ] 以 [json-rpc-surface](../_Backend-ENV/Gateway/json-rpc-surface.md) 的正式输入与当前生产入口验证：实现 MCP HTTP/JSON-RPC 握手、工具清单/分发、通知/请求和协议错误映射。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：针对每种 request/notification/ping/batch/error 的协议测试验证 id/响应数/错误码；尤其无 id 的 tools call 不回包、带 id ping 有关联成功响应。运行 MCP route tests 和 Backend typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [json-rpc-surface](../_Backend-ENV/Gateway/json-rpc-surface.md) 的正式输入与当前生产入口验证：实现 MCP HTTP/JSON-RPC 握手、工具清单/分发、通知/请求和协议错误映射。
+- [x] G-04 实现完成：清理 G-01/G-03/G-06 退役工具路由注册（仅保留 validate_project）；请求结构验证（jsonrpc "2.0"、非空 method、params 对象、id 字符串或整数）；无效请求保留有效 id（-32600）；id 缺失为 notification，显式 null id → -32600，空字符串 id 合法；notifications/initialized 带 id → -32600；initialize 必须含字符串 protocolVersion，缺失/非字符串 → -32602；initialize 版本回显（相同则回显客户端，否则服务器版本 2024-11-05）；通用 notification 抑制（任何 method 无 id 均无响应）；ping 带 id 返回 {} 成功响应；批处理空数组 -32600；全 notification 批处理 HTTP 202 无 body；混合批处理仅返回 request 响应。新增协议测试 `Backend ENV/test/gateway/json-rpc-protocol.test.mjs`（38/38 通过）。Backend typecheck 通过。未运行全量 Backend 套件；未编辑 server.ts。
+- [x] 主 Agent定向验收命令 `TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/gateway/json-rpc-protocol.test.mjs`：38/38；Backend `npm run typecheck` 通过，`git diff --check` 通过。覆盖 request ID/invalid request、通知与混合/全通知批处理、initialize 版本/参数、ping、错误码、tools/list、health summary 与 SSE。Backend 全量和文档 validator 未运行；已知 Backend 全量 314/300/14，文档验证仍 `ok=false`。
+- [x] 确认 Type、公开 Interface 与真实源码 owner 一致：`mcpRoute.ts` 与 `test/gateway/json-rpc-protocol.test.mjs` 由 G-04 唯一认领；测试直接调用 GET/POST handlers，不引入 G-05 `server.ts`，退役 annotation handlers 继续保留导出但不再注册。
 
 ### Gateway / migration-ownership
 

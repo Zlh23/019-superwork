@@ -16,10 +16,10 @@
 | method | 行为 |
 | --- | --- |
 | `initialize` | 返回 protocolVersion、tools 能力、serverInfo |
-| `notifications/initialized` | 忽略，无响应体 |
-| `ping` | 忽略，无响应体 |
-| `tools/list` | 返回四个当前工具，含项目校验、批注提交、清除和选择读取 |
-| `tools/call` | 按工具名分发到对应 serve Interface；未知名报错 |
+| `notifications/initialized` | 无 id 时忽略、无响应；携带 id 属于 -32600 Invalid Request |
+| `ping` | 带 id 返回 result {}；无 id 视为 notification，无响应 |
+| `tools/list` | 仅返回 validate_project |
+| `tools/call` | 仅分发 validate_project；未知工具 -32601 |
 
 ## 规矩
 
@@ -33,10 +33,12 @@
 POST /api/mcp:
   for msg in asArray(json):
     switch msg.method
-      initialize → serverInfo
-      tools/list → [validate_project, annotate_workspace, clear_workspace_annotations, read_workspace_annotation_selections]
-      tools/call → serveValidate | serveAnnotations | serveClearAnnotations | serveAnnotationSelections
-      ping / initialized → skip
+      initialize → validate protocolVersion, return version+capabilities+serverInfo
+      tools/list → [validate_project]
+      tools/call → serveValidate if validate_project else -32601
+      ping → { id: msg.id, result: {} } if msg.id !== undefined else skip
+      notifications/initialized → skip if msg.id === undefined else -32600
+      other with id → -32601 Method not found
   respond JSON or SSE
 ```
 
@@ -50,20 +52,70 @@ POST /api/mcp:
 
 依已确认的 MCP/JSON-RPC 版本准确处理 request id、notification、ping、batch、parse/invalid request、unknown method/tool 与未捕获异常；保留工具自身 `isError` 业务约定，不把 notification 回包或工具结果与 JSON-RPC error 混淆。对错误分类不能确认的兼容问题先返回主 Agent。
 
+G-04 清理 G-01/G-03/G-06 退役工具的路由注册：移除 `annotate_workspace`、`clear_workspace_annotations`、`read_workspace_annotation_selections` 的导入、工具清单条目和分发分支；保留 `validate_project` 的完整行为与 -32001/-32603 语义。health summary 更新为仅列 `validate_project`。
+
+### 请求结构验证
+
+每条请求必须通过以下验证：
+- `jsonrpc` 必须为精确字符串 `"2.0"`
+- `method` 必须为非空字符串
+- `params` 若存在必须为对象（非 null、非数组）
+- `id` 若存在必须为字符串或整数；缺失视为 notification；显式 null 或其他类型 → -32600
+
+无效请求结构/id → -32600，**保留有效 id**（若存在且类型合法）；仅当 id 本身无效或缺失时使用 null。空字符串 id 按 JSON-RPC 2.0 是合法的。
+
+**notifications/initialized 带 id** 违反 MCP 通知形状，应返回 -32600（保留该 id），不是 -32601。无 id 的 notifications/initialized 仍被忽略且无响应。
+
+### Notification 处理
+
+id 缺失的消息视为 notification，任何 method 均不产生 JSON-RPC 响应：
+- `notifications/initialized` → 忽略
+- `ping` → 忽略
+- `tools/list` → 忽略
+- `tools/call` → 忽略
+- 未知 method → 忽略
+
+### initialize 版本处理
+
+- `params.protocolVersion` 必须为字符串，缺失或非字符串 → -32602（保留 request id）
+- 若客户端请求版本与服务器唯一支持版本 `2024-11-05` 相同，回显客户端版本；否则返回 `2024-11-05`
+- 保持 `serverInfo` 和 `tools` capability
+
 ### 审查基线与实现差距
 
-`mcpRoute.ts:17-21` 把无 id 通知归一成 `id:null` 并回响应；带 id `ping` 在 `:81-88` 被静默丢弃；无效请求对象/批量输入错误分类不完整，传输级测试稀少。
+基线审查发现（实现前）：`mcpRoute.ts:17-21` 把无 id 通知归一成 `id:null` 并回响应；带 id `ping` 在 `:81-88` 被静默丢弃；无效请求对象/批量输入错误分类不完整，传输级测试稀少。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+实现修正（G-04 交付）：
+- ping 带 id 返回 `{}` 成功响应；无 id ping 为 notification，无响应
+- notification 无响应（含 ping、tools/list、tools/call、未知 method）
+- 请求结构验证：jsonrpc "2.0"、非空 method、params 对象、id 字符串或整数（空字符串有效）
+- id 缺失视为 notification；显式 null id → -32600；无效 id 类型 → -32600
+- initialize 必须含字符串 protocolVersion，缺失/非字符串 → -32602（保留 request id）
+- initialize 版本回显：客户端版本相同则回显，否则回显服务器版本 `2024-11-05`
+- 批处理空数组返回 -32600；全 notification 批处理返回 HTTP 202 无 body
+- 混合批处理只返回 request 响应，不返回 notification 响应
+- 移除 G-01/G-03/G-06 退役工具路由注册
+- GET health summary 仅列 `validate_project`
 
-### 依赖与责任
+### 源码与测试所有权
 
-主 Agent先批准协议兼容行为；Gateway 保留 Domain，目录/命名整理不构成 wire semantics 变更授权。
+- `Backend ENV/src/Gateway/mcpRoute.ts` — 唯一所有权归 G-04
+- `Backend ENV/test/gateway/json-rpc-protocol.test.mjs` — 唯一所有权归 G-04（新增协议测试）
 
-主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+### 迁移与依赖
+
+- G-04 依赖 G-01、G-03、G-06、G-07 已交付（退役工具 handler 保留但不再注册）
+- G-05 负责 server.ts 和进程生命周期，不受 G-04 影响
+- G-02（App Bridge）路由不受影响
 
 ### 交付依据
 
 针对每种 request/notification/ping/batch/error 的协议测试验证 id/响应数/错误码；尤其无 id 的 tools call 不回包、带 id ping 有关联成功响应。运行 MCP route tests 和 Backend typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+### 依赖与责任
+
+主 Agent先批准协议兼容行为；Gateway 保留 Domain，目录/命名整理不构成 wire semantics 变更授权。
+
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。

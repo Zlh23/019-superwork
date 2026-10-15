@@ -24,7 +24,7 @@ Gateway 是本项目的 HTTP、MCP 接入与项目更新通知 Domain。它拥�
 ### 目标与不变量
 
 - 本项目 MCP 的唯一 HTTP 入口是 `POST /api/mcp`；`GET /api/mcp` 只返回健康与工具名摘要。
-- 工具清单是产品契约。当前线上清单仍含旧 annotation 工具；目标清单退役 `annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections`，由相应内部设计逐项更新注册表和协议测试。未知工具必须 JSON-RPC 错误返回。
+- 工具清单是产品契约。当前 MCP 清单只暴露 `validate_project`；旧 `annotate_workspace`、`clear_workspace_annotations` 与 `read_workspace_annotation_selections` handler/descriptor 保留为迁移兼容导出，但不再从 JSON-RPC `tools/list`、分发或 GET health summary 暴露。未知工具必须 JSON-RPC 错误返回。
 - Bridge 只声明跨 Environment 的 Type；本 Domain 规定本项目如何实现与暴露这些能力。
 - 项目读取、校验、流程投影和 App Bridge 方案选择写回必须委托 Workspace。Agent 新增/修改/删除批注使用普通源码编辑，不经 MCP AnnotationSet 提交；Gateway 不导入 Workspace/DesignReview 私有实现。
 - Backend 内只有本 Domain 对 MCP Bridge 做 `in`/`out`。
@@ -37,7 +37,7 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 
 ### 执行管线
 
-接收 POST → 解析 JSON-RPC → `tools/list` 或 `tools/call` → 分发到 `serveValidate` / `serveAnnotations` / `serveClearAnnotations` / `serveAnnotationSelections` → 包装结果。Accept 含 `text/event-stream` 时用 SSE 帧回传同一 JSON 体。
+接收 POST → 验证 JSON-RPC 2.0 message → 按 initialize / tools/list / tools/call / ping 分发；`tools/call` 只调用 `serveValidate` → 按 request ID 包装结果/错误。缺少 id 的通知不回包，批处理中省略通知响应；Accept 含 `text/event-stream` 时用 SSE 帧回传同一 JSON 体。
 
 ### 策略与约束
 
@@ -62,7 +62,7 @@ JSON-RPC 传输面见内部设计；公开 Interface 按 Bridge 事件拆成检�
 
 ### 当前实现与迁移
 
-Backend ENV/src/Gateway/server.ts、projectRoute.ts、projectUpdates*.ts、mcpRoute.ts、mcp*Tool.ts；当前 `mcpAnnotationTool.ts` 直接读取 Workspace 与 DesignReview 私有实现，是待由 `project-workflows` 与 `annotation-tool` 设计单元修复的边界差异。部分批注 HTTP handler 当前在 DesignReview/route.ts。
+Backend ENV/src/Gateway/server.ts、projectRoute.ts、projectUpdates*.ts、mcpRoute.ts、mcp*Tool.ts；G-01/G-03/G-06 将旧 MCP annotation handlers 退役，G-04 已移除它们在 JSON-RPC 清单与分发中的注册。批注 HTTP adapter 已由 G-02 迁入 Gateway 并委托 Workspace；旧 DesignReview annotation route 已删除。`mcpRoute.ts` 只负责 JSON-RPC 包装/分发，工具业务结果归各 Gateway handler，Node server 生命周期归 G-05。
 
 现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
 
