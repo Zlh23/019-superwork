@@ -180,11 +180,11 @@ environment Backend ENV
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：server/route/handler 源码认领完整，协议入口无领域状态，Project/Architecture/Backend entry 的集成更新列入主 Agent项目级变更；运行 Gateway route/contract tests 和 Backend typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
-### Gateway / read-annotation-selections
+### Gateway / read-annotation-selections（已退役）
 
-- [ ] 以 [read-annotation-selections](../_Backend-ENV/Gateway/read-annotation-selections.md) 的正式输入与当前生产入口验证：将当前批注集合及方案选择投影为 MCP 只读查询结果，不修复或修改领域状态。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：类型、伪代码、MCP result 和真实 Store projection 字段齐全；坏引用不产生含混半状态。运行 annotation selection tests/typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [read-annotation-selections](../_Backend-ENV/Gateway/read-annotation-selections.md) 的退役设计验证：`serveAnnotationSelections()` 对任意输入立即返回确定性 MCP 错误（"已退役"），不加载 Workspace、不读取/投影 AnnotationSet store。
+- [x] 直接测试 `Backend ENV/test/annotation/mcpAnnotationSelections.retired.test.mjs`：任意输入返回 `isError: true` 且文本含"已退役"；不修改内存中的 AnnotationSet；工具描述符 `READ_ANNOTATION_SELECTIONS_TOOL` 保留以便 G-04 清理路由。
+- [x] 确认 Type、公开 Interface 与真实源码 owner 一致：G-06 唯一认领 mcpAnnotationSelectionsTool.ts；导出形状保留至 G-04 移除路由注册。
 
 ### Gateway / validate-tool
 

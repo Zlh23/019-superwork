@@ -200,7 +200,7 @@ DesignReview 的公开规则接口为 `validateSourceAnnotations(records: Source
 
 ## AnnotationChoiceRequest
 
-App Bridge `POST /api/annotations` 的目标请求体。MCP annotation submit/clear/read-selection 工具属于待退役旧接口。
+App Bridge `POST /api/annotations` 的目标请求体。旧 MCP annotation 工具已退役；批注事实现在通过项目源码文件维护。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -245,17 +245,7 @@ Workspace 内部的项目检查结果，由 Gateway 加上 MCP iterationId 并�
 
 ## McpPayload
 
-传输类型联合，不是独立结构体；工具业务载荷使用 ValidationRequest、ValidationResult、AnnotationSetRequest、AnnotationReceipt、AnnotationClearRequest、AnnotationClearReceipt、AnnotationSelectionQuery 与 AnnotationSelectionView。工具回执作为 MCP `content` 中的 JSON 文本返回；JSON-RPC 与 MCP 包装不属于这些业务载荷的字段。
-
-## Legacy AnnotationSetRequest (retired target)
-
-旧 `annotate_workspace` MCP 参数，保留这里只为说明当前实现/历史协议；目标工具退役后不再是有效 MCP payload。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| project | string | 项目目录名，必填 |
-| title? | string | 本轮批注集合标题；缺省时由 Backend 生成 |
-| annotations | AnnotationDraft[] | 有序批注草稿；至少一条 |
+传输类型联合，不是独立结构体；工具业务载荷使用 ValidationRequest 与 ValidationResult。旧 AnnotationSet 工具（annotate_workspace、clear_workspace_annotations、read_workspace_annotation_selections）已退役，其请求/回执类型已从类型体系中移除。工具回执作为 MCP `content` 中的 JSON 文本返回；JSON-RPC 与 MCP 包装不属于这些业务载荷的字段。
 
 ## Legacy AnnotationTargetContext (retired target)
 
@@ -300,94 +290,6 @@ Workspace 对 `AnnotationSetRequest` 的项目名完成安全目录解析与项�
 | `right` | 优先放在目标右侧 |
 | `bottom` | 优先放在目标下方 |
 | `left` | 优先放在目标左侧 |
-
-## Legacy AnnotationDraft (retired target)
-
-`annotate_workspace` 的单条批注输入。`message` 和 `target` 必填；缺省 `kind` 为 `debug`、`severity` 为 `suggestion`、`placement` 为 `auto`，缺省 id、标题与候选方案身份/标题由 Backend 规范化。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id? | string | 批注身份；缺省时由 Backend 生成 |
-| title? | string | 标题；缺省时由 Backend 按顺序生成 `注释 N` |
-| message | string | 说明正文 |
-| kind? | AnnotationKind | `debug` 或 `description` |
-| severity? | AnnotationSeverity | `note`、`suggestion` 或 `warning` |
-| placement? | AnnotationPlacement | `auto`、`top`、`right`、`bottom` 或 `left` |
-| solutions? | AnnotationSolutionDraft[] | 候选方案；description 批注不接受方案 |
-| target | AnnotationTarget | 必填语义目标 |
-
-## AnnotationSolutionDraft
-
-`annotate_workspace` 的候选方案输入；Backend 会为缺省身份和标题生成值。
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id? | string | 方案身份；缺省时由 Backend 生成 |
-| title? | string | 方案标题；缺省时按顺序生成 |
-| description | string | 方案内容，必填 |
-
-## AnnotationReceipt
-
-`annotate_workspace` 的 MCP 文本载荷；成功与失败互斥。
-
-| 分支 | 字段 | 类型 | 含义 |
-| --- | --- | --- | --- |
-| success | ok | true | 提交成功 |
-| success (`ok: true`) | setId | string | 新集合身份 |
-| success (`ok: true`) | count | number | 已提交批注数量 |
-| failure | ok | false | 提交失败 |
-| failure (`ok: false`) | reason | string | 项目读取、目标校验或集合规范化失败原因；旧集合保持不变 |
-
-## AnnotationClearRequest
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| project | string | 要清除当前批注集合的项目目录名 |
-
-## AnnotationClearReceipt
-
-`clear_workspace_annotations` 的 MCP 文本载荷；成功与失败互斥。
-
-| 分支 | 字段 | 类型 | 含义 |
-| --- | --- | --- | --- |
-| success | ok | true | 清除请求成功 |
-| success (`ok: true`) | cleared | boolean | 此次是否实际删除了集合 |
-| success (`ok: true`) | setId | string \| null | 被删除集合的身份；没有旧集合时为 null |
-| success (`ok: true`) | count | number | 被删除批注数量；没有旧集合时为 0 |
-| failure | ok | false | 清除请求失败 |
-| failure (`ok: false`) | reason | string | 请求缺少有效 project 时的原因 |
-
-## AnnotationSelectionQuery
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| project | string | 要查询批注与已选方案的项目目录名 |
-
-## AnnotationSelectionView
-
-`read_workspace_annotation_selections` 的 MCP 文本载荷；无集合时仍成功并返回空集合视图。
-
-| 分支 | 字段 | 类型 | 含义 |
-| --- | --- | --- | --- |
-| success | ok | true | 查询成功 |
-| success | project | string | 项目目录名 |
-| success | setId | string \| null | 当前集合身份；无集合时为 null |
-| success | title | string | 集合标题；无集合时为空字符串 |
-| success | annotations | AnnotationSelection[] | 有序批注与方案选择；无集合时为空数组 |
-| failure | ok | false | 查询失败 |
-| failure | reason | string | 请求缺少有效 project 时的原因 |
-
-## AnnotationSelection
-
-| 字段 | 类型 | 含义 |
-| --- | --- | --- |
-| id | string | 批注身份 |
-| title | string | 批注标题 |
-| kind | AnnotationKind | `debug` 或 `description` |
-| message | string | 批注正文 |
-| solutions | AnnotationSolution[] | 候选方案 |
-| selectedSolutionId | string \| null | 已选方案身份；未选时为 null |
-| selectedSolution | AnnotationSolution \| null | 已选方案完整内容；未选时为 null |
 
 ## FlowProjectionRequest
 
