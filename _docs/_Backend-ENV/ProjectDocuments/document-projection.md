@@ -22,7 +22,7 @@ controlled-flow 围栏负责可执行语义，围栏外 Markdown 负责给人阅
 
 ## 内部设计读取
 
-Domain 源码仅来自内部设计。历史 view.md 保留为链接页，不充当源码 owner；图形出口实现使用 sequence-flow.md。主文件的非法认领仍保留原始元数据供检测器报错，不用于展示源码。
+Domain 源码仅来自内部设计。历史 `view.md` 导航页已退役；ProjectDocuments 对该文件名的排除仅为通用投影兼容规则，不代表它仍是活动文档或源码 owner。图形出口实现使用 sequence-flow.md。主文件的非法认领仍保留原始元数据供检测器报错，不用于展示源码。
 
 源码认领只允许同 Environment 的 Domain 自身目录或 shared；工程根 app 不进入源码树。
 

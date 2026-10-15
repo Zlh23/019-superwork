@@ -270,7 +270,7 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
     .filter((entry) => entry.isFile() && /\.md$/i.test(entry.name))
     .filter((entry) => {
       const lower = entry.name.toLowerCase();
-      // view.md 是图面权威索引，不是实现设计单位。
+      // Retain the legacy filename exclusion; Diagram navigation now lives in Diagram.md.
       return ![`${String(domainName).toLowerCase()}.md`, "types.md", "view.md"].includes(lower);
     })
     .map((entry) => {

@@ -60,17 +60,21 @@ Control Flow 拆为三个相互协作的内部设计，StageMap 保持独立；�
 
 ### 重构目标结构与职责
 
-逻辑语义来自 Backend，明确 StageMap 模型/布局、Control scene、routing、绘制/交互、动画所有权；Documents 与 Annotations 只消费声明的 overlay 路由能力，不深导入私有实现；view.md 仅导航，不认领实现。
+逻辑语义来自 Backend，明确 StageMap 模型/布局、Control scene、routing、绘制/交互、动画所有权；Documents 与 Annotations 只消费声明的 overlay 路由能力，不深导入私有实现。此文件是 Diagram 唯一正式索引；历史导航页 `view.md` 已退役，不承担源码归属。
 
 ### 内部设计归属
 
-[flow-animation](flow-animation.md)、[geometry-control-scene](geometry-control-scene.md)、[geometry-stage-map](geometry-stage-map.md)、[overlay-routing](overlay-routing.md)、[sequence-flow](sequence-flow.md)、[stage-map](stage-map.md)；[view](view.md) 导航退役候选。
+[flow-animation](flow-animation.md)、[geometry-control-scene](geometry-control-scene.md)、[geometry-stage-map](geometry-stage-map.md)、[overlay-routing](overlay-routing.md)、[sequence-flow](sequence-flow.md)、[stage-map](stage-map.md)。
 
 ### 当前实现与迁移
 
 UI ENV/src/Diagram/StageMap.tsx、stageMapModel.ts、geometry/stageMapLayout.ts、FlowDiagram.tsx、scene/**、overlayRouter.ts、morphSvg.ts、pathSpark.ts。
 
 现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+
+### U-15 导航页退役
+
+`Diagram.md` 是 Diagram Domain 的唯一正式入口和内部设计索引。旧 `view.md` 只重复该索引，没有独立设计契约或源码 owner，现已删除；其有效子设计链接集中保留在本页的[内部设计归属](#内部设计归属)目录。ProjectDocuments 对历史 `view.md` 文件名的通用排除属于读取/源码投影兼容规则，不表示 Diagram 仍有第二个入口；该 loader 归属由 Backend ProjectDocuments 设计维护。
 
 ### 执行责任
 

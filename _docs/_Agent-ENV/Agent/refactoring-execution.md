@@ -66,7 +66,6 @@ Review 迁移先由主 Agent确定源→目标映射，分别完成 Annotations 
 - [Diagram / overlay-routing](../../_UI-ENV/Diagram/overlay-routing.md)：提供坐标映射、最终占位快照、Stage IO/展开 anchor 与共用曲线避让，保持几何职责统一。
 - [Diagram / sequence-flow](../../_UI-ENV/Diagram/sequence-flow.md)：接纳 Control Flow 逻辑投影，组合场景/绘制/交互，把用户图形选择交给 Context。
 - [Diagram / stage-map](../../_UI-ENV/Diagram/stage-map.md)：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。
-- [Diagram / view](../../_UI-ENV/Diagram/view.md)：维护旧 Diagram 导航页的有效引用与正式索引关系；作为独立文档迁移/退役工作，不认领运行时源码。
 - [Review / annotation-surface](../../_UI-ENV/Review/annotation-surface.md)：完整登记旧批注内部设计的能力、状态与认领到新设计的迁移，核对来源文档与旧归属收口。
 - [Review / notification-surface](../../_UI-ENV/Review/notification-surface.md)：完整登记旧检查汇总/组合设计到 ProjectInspector、Annotations、Layout 的迁移，核对旧文档收口。
 - [Annotations / annotation-workflow](../../_UI-ENV/Annotations/annotation-workflow.md)：在 Annotations 下完整定义并实现批注读取/展示、选择/写回、目标揭示、观察器与瞬时几何生命周期。

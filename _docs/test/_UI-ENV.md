@@ -222,10 +222,10 @@ U-14 sole test ownership: `UI ENV/test/lib/diagram/stageMap.test.mjs` — 16 dir
 
 U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and unmodified. U-11 `stageMapLayout.ts` unchanged. App Bridge/OpenAPI/Backend contract unchanged. Main-Agent direct checks: U-14 16/16, U-11 25/25, UI typecheck and `git diff --check` pass. No U-14 product scenarios marked passed; browser acceptance and full UI suite/build remain unrun.
 
-### Diagram / view
+### Diagram / view（U-15 退役记录）
 
-- [ ] 以 [view](../_UI-ENV/Diagram/view.md) 的正式输入与当前生产入口验证：维护旧 Diagram 导航页的有效引用与正式索引关系；作为独立文档迁移/退役工作，不认领运行时源码。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：全仓、文档 validator 和 Loader 无死链接；没有第二个自称权威的 Diagram index；删除/保留结论与 source projection 规则一致。运行文档验证测试。
+- [ ] 以 [Diagram Domain 索引](../_UI-ENV/Diagram/Diagram.md) 为唯一正式入口：核对旧 `view.md` 已删除、有效子设计链接均由 Domain 索引承接，且没有任何文档或加载器仍把它称作权威入口。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：全仓没有指向已删除 `view.md` 的活动链接；文档 validator 和 ProjectDocuments Loader 测试通过；没有第二个自称权威的 Diagram index；退役结论与 source projection 规则一致。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Review / annotation-surface
