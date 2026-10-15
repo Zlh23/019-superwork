@@ -115,6 +115,8 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：多同名/同路径 tie-break、折叠压缩、空节点和缩放在组件测试中稳定；前后端排序输入一致。运行 UI SourceTree tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
+U-08 主 Agent 独立验收（2026-10-15）：`buildSourceTree()` 在构建时排序（目录按后代总行数降序 + 名称，文件按行数降序 + 名称，pending 排最后）；`SourceTree` 渲染时执行单分支压缩（仅当前层无文件且仅一个子目录）；文件索引捕获输入顺序不变；`--source-share` 背景比例相对 `maxLines` 计算。`sourcePlans.test.mjs` 从 2 个既有测试扩展至 12 个，新增 10 个覆盖排序 tie-break、压缩语义、索引稳定性、背景比例（含 maxLines=0）、空根节点、pending/零行区分。测试使用 React 19 SSR 验证；未运行浏览器验收。
+
 ### Diagram / flow-animation
 
 - [ ] 以 [flow-animation](../_UI-ENV/Diagram/flow-animation.md) 的正式输入与当前生产入口验证：驱动图实例的 SVG morph/reveal/光点/await/Stage IO 动画，处理并发代次、取消和终态资源清理。

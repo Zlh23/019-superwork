@@ -30,9 +30,16 @@ renderSourceTree()
 
 ### 审查基线与实现差距
 
-SourceTree 排序、压缩、编号、背景比例没有行为测试；name tie-break 与 Backend 完整路径排序键不同；零行文件/无子项目录保留语义未说明。
+2026-10-14 审查基线指出：SourceTree 排序、压缩、编号、背景比例没有行为测试；name tie-break 与 Backend 完整路径排序键不同；零行文件/无子项目录保留语义未说明。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+2026-10-15 U-08 主 Agent 独立审查结论：
+- `buildSourceTree()` 在构建时即完成排序：目录按 `totalLines` 降序 + `name` 稳定排序，文件按 `lineCount` 降序（null/pending 排最后）+ `name` 稳定排序（SourceTree.tsx:32-35）。
+- 文件索引 `index` 在构建时捕获输入顺序（SourceTree.tsx:15-19），显示排序不改变索引值，满足编号稳定契约。
+- 单分支目录压缩在 `SourceTree` 组件渲染时执行（SourceTree.tsx:55-57），仅当当前层无文件且只有一个子目录时压缩，满足"无文件才压缩"契约。
+- 背景比例使用 `--source-share` CSS 变量，计算为 `maxLines>0 ? (file.lineCount/maxLines)*100 : 0`（SourceTree.tsx:60），满足相对最大值契约。
+- pending 文件 lineCount 为 null，渲染为"pending"文本而非"0 行"（SourceTree.tsx:63），满足与真实零行文件区分契约。
+
+上述静态证据经定向测试 12/12、UI typecheck 与 `git diff --check` 独立验证；UI 全套/build、文档 validator 和浏览器验收未运行。相关场景已由 U-08 在 `UI ENV/test/features/documents/sourcePlans.test.mjs` 中新增 10 个直接测试覆盖。
 
 ### 依赖与责任
 
@@ -42,7 +49,17 @@ SourceTree 排序、压缩、编号、背景比例没有行为测试；name tie-
 
 ### 交付依据
 
-多同名/同路径 tie-break、折叠压缩、空节点和缩放在组件测试中稳定；前后端排序输入一致。运行 UI SourceTree tests/typecheck。
+多同名/同路径 tie-break、折叠压缩、空节点和缩放在组件测试中稳定；前后端排序输入一致。
+
+**U-08 测试文件：** `UI ENV/test/features/documents/sourcePlans.test.mjs`
+
+测试命令：`cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/documents/sourcePlans.test.mjs`
+
+预期测试数：12（2 个既有 pending/action 测试 + 10 个新增排序/压缩/索引/背景/空节点测试）
+
+验证范围：`buildSourceTree()` 的目录/文件排序与 tie-break、单分支压缩与有文件时不压缩、输入顺序索引稳定性、`--source-share` 背景比例计算（含 maxLines=0）、空根节点不伪造目录、pending 与真实零行文件区分。使用 React 19 SSR `renderToStaticMarkup` 验证渲染输出。未运行浏览器验收。
+
+**主 Agent 独立验证（2026-10-15）：** 定向测试 12/12 通过；UI `npm run typecheck` 通过；`git diff --check` 通过。UI 全套、build、文档 validator 和浏览器验收未运行。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 
