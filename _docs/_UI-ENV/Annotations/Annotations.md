@@ -32,7 +32,7 @@
 
 ### 当前实现与迁移
 
-UI ENV/src/Review/components/AnnotationWorkspace.tsx、annotationLayout.ts、annotation.css；旧正式设计 Review/annotation-surface.md。
+U-19 当前运行时源码为 `UI ENV/src/Annotations/components/AnnotationWorkspace.tsx`、`UI ENV/src/Annotations/index.ts`、`UI ENV/src/Annotations/annotationLayout.ts`、`UI ENV/src/Annotations/annotation.css` 与 `UI ENV/src/Annotations/types.ts`；唯一设计 owner 为 [annotation-workflow](annotation-workflow.md)。Review/annotation-surface.md 只保留 U-16 历史迁移/退役记录。
 
 现有实现位于 `UI ENV/src/Annotations/`，由 U-19 唯一认领；公开入口为 `index.ts`，不向 Layout 暴露实现私有项。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。
 
@@ -42,4 +42,4 @@ UI ENV/src/Review/components/AnnotationWorkspace.tsx、annotationLayout.ts、ann
 
 ### 生效条件
 
-U-19 目标实现及其 public render Interface 已迁移验收。Review 中的旧 annotation 组件继续由 U-16 持有，直到其调用者改由 Layout 接线并完成 owner handoff。
+U-19 目标实现及其 public render Interface 已验收；U-16 已删除 Review 中的旧 annotation 组件并完成源码 owner handoff。Layout 经 U-02 使用本 Domain 的公开 renderer。

@@ -2,6 +2,12 @@
 
 本设计定义 UI Environment 中源码批注的读取、展示、Human 方案写回、Context 揭示、卡片空间层和瞬时几何生命周期。
 
+实现 Interface：`renderAnnotations()`
+
+实现文件：`UI ENV/src/Annotations/components/AnnotationWorkspace.tsx`、`UI ENV/src/Annotations/index.ts`、`UI ENV/src/Annotations/annotationLayout.ts`、`UI ENV/src/Annotations/annotation.css`、`UI ENV/src/Annotations/types.ts`
+
+测试文件：`UI ENV/test/features/annotations/annotation-workflow.test.mjs`、`UI ENV/test/features/annotations/annotation-layout.test.mjs`
+
 ## 输入与来源
 
 - `GET /api/annotations?project=...` 返回 `SourceAnnotationViewDTO`。`sourceRevision` 是该响应的非空来源修订；`annotations` 按源文档顺序排列，可以为空。
@@ -19,7 +25,16 @@
 - `UI ENV/src/Annotations/types.ts`：本地 offset、卡片大小和视图状态类型。
 - `UI ENV/test/features/annotations/annotation-workflow.test.mjs`：本设计直接测试。
 
-Review 中旧组件仍由 Review/annotation-surface 与当前 Layout 接线持有。U-19 创建目标实现及其唯一目标路径 owner；旧 Review 文件、样式导入和运行时入口在 U-16 完成来源收口前仍保持现状。本卡不迁移 Layout、Review、Context 或 Gateway 文件。
+Review 中旧组件已由 U-16 退役；U-19 是当前 Annotations 源码、公开 renderer 和直接测试的唯一 owner。本卡不认领 Layout、Review、Context 或 Gateway 源码。
+
+## 公开 renderer 伪代码
+
+```pseudo
+renderAnnotations(input)
+  $ 将唯一 Layout 组合输入传入 Annotations 工作区 : index.ts
+  $ 由工作区负责 AnnotationView 读取/写回、Context 揭示与唯一当前 Flow overlay : AnnotationWorkspace.tsx
+  $ 布局与边界连接使用纯几何函数 : annotationLayout.ts
+```
 
 ## 行为与失败语义
 
@@ -79,4 +94,4 @@ cleanup: abort GET; invalidate request generations; disconnect observers; cancel
 
 ## 场景与验收状态
 
-主 Agent 独立验收：工作流测试 16/16、布局几何测试 7/7、UI typecheck 与 `git diff --check` 通过。`_docs/test/_UI-ENV.md` 的 U-19 三条场景仍未勾选：组件级直接测试不证明用户完整产品场景、真实浏览器空间层、源码写入持久性或 Agent 文件编辑与 Human 写回的交错行为。以上仍需集成及端到端证据，不以本单元测试代替；U-16 旧 Review owner 与 U-02 Layout 接线也仍待后续卡。
+主 Agent 独立验收：工作流测试 17/17、布局几何测试 7/7、UI typecheck 与 `git diff --check` 通过。`_docs/test/_UI-ENV.md` 的 U-19 三条场景仍未勾选：组件级直接测试不证明用户完整产品场景、真实浏览器空间层、源码写入持久性或 Agent 文件编辑与 Human 写回的交错行为。以上仍需集成及端到端证据，不以本单元测试代替；U-16 Review 源码退役与 U-02 Layout 接线已完成并由独立卡记录。

@@ -2,9 +2,9 @@
 
 > **迁移/退役记录（U-16）**：本页保留为 Review 旧设计的迁移记录，不再定义当前运行时契约，也不再认领 `UI ENV/src/Review/` 批注实现。当前实现与行为以 [Annotations Domain](../Annotations/Annotations.md) 和 [批注工作流](../Annotations/annotation-workflow.md) 为准；唯一实现与几何测试 owner 为 Annotations/U-19。U-19 已迁入新目录后，旧 Review 批注组件、几何模块、样式和重复几何测试均退役。Layout 已移除旧样式导入；目标批注样式由 `UI ENV/src/Layout/layout.css` 引入。ReviewWorkspace 的旧组件引用由 U-17 整合收口。本页不得被当作这些路径仍存在或仍属 Review 的依据。
 
-实现 Interface：`runAnnotations()`、`readAnnotations()`、`revealAnnotation()`、`chooseAnnotation()`
+历史 Interface：`runAnnotations()`、`readAnnotations()`、`revealAnnotation()`、`chooseAnnotation()`（由 Annotations/U-19 的源码批注契约取代）
 
-实现文件：`UI ENV/src/Review/components/AnnotationWorkspace.tsx`、`UI ENV/src/Review/annotationLayout.ts`、`UI ENV/src/Review/annotation.css`
+历史源码路径已在 U-16 完成删除；本页不认领当前实现文件。
 
 建立长期 Annotation 观察器，并在运行期读取 AnnotationView、呈现标签和 overlay。`runAnnotations()` 在 Start 中只负责让观察器就绪；后续读取与揭示不阻塞 Start 初始化完成。
 
