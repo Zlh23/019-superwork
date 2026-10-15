@@ -167,3 +167,16 @@ U-19 目标源码已存在并通过独立验收，迁移时根据新的源码事
   dependsOn: [U-19]
   verification: [目标几何测试映射, 无旧 Review 导入]
 ```
+
+## U-16 执行记录与独立验收
+
+U-16 由 Codex subagent `u16_annotation_retirement` 完成限定编辑，主 Agent独立验收。删除旧 `Review/components/AnnotationWorkspace.tsx`、`annotationLayout.ts`、`annotation.css` 与重复几何测试；旧来源契约映射至已接纳的 Annotations/U-19。Layout 不再导入 Review 批注样式，目标样式经 `Layout/layout.css` 引入。
+
+主 Agent在 `UI ENV` 目录分开、串行运行以下测试，均退出 0：
+
+```sh
+NODE_OPTIONS=--max-old-space-size=512 node --import ./node_modules/tsx/dist/loader.mjs --test test/features/annotations/annotation-layout.test.mjs
+NODE_OPTIONS=--max-old-space-size=512 node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 test/features/annotations/annotation-workflow.test.mjs
+```
+
+结果分别为 7/7 与 17/17。`npm run typecheck` 退出 0，根目录 `git diff --check` 通过。未运行 UI 全量测试、build、文档 validator 或浏览器/产品场景；这些场景仍未验证。实现提交 `24d0abd` 已推送，验收台账提交 `7850c45` 已推送。
