@@ -6,7 +6,6 @@ import "@/Context/context.css";
 import "@/Documents/documents.css";
 import "@/Diagram/panels.css";
 import "@/Diagram/diagram.css";
-import "@/Review/annotation.css";
 import "@/Review/notifications.css";
 
 const geistSans = Geist({

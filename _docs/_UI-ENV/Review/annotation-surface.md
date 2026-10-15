@@ -1,5 +1,7 @@
 # 批注工具条与空间层
 
+> **迁移/退役记录（U-16）**：本页保留为 Review 旧设计的迁移记录，不再定义当前运行时契约，也不再认领 `UI ENV/src/Review/` 批注实现。当前实现与行为以 [Annotations Domain](../Annotations/Annotations.md) 和 [批注工作流](../Annotations/annotation-workflow.md) 为准；唯一实现与几何测试 owner 为 Annotations/U-19。U-19 已迁入新目录后，旧 Review 批注组件、几何模块、样式和重复几何测试均退役。Layout 已移除旧样式导入；目标批注样式由 `UI ENV/src/Layout/layout.css` 引入。ReviewWorkspace 的旧组件引用由 U-17 整合收口。本页不得被当作这些路径仍存在或仍属 Review 的依据。
+
 实现 Interface：`runAnnotations()`、`readAnnotations()`、`revealAnnotation()`、`chooseAnnotation()`
 
 实现文件：`UI ENV/src/Review/components/AnnotationWorkspace.tsx`、`UI ENV/src/Review/annotationLayout.ts`、`UI ENV/src/Review/annotation.css`
@@ -90,6 +92,23 @@ chooseAnnotation()
 
 逐项梳理旧设计的读取/方案选择/揭示、观察器、布局与瞬时状态契约，形成到 [annotation-workflow](../Annotations/annotation-workflow.md) 的迁移映射。[annotation-workflow](../Annotations/annotation-workflow.md) 承担新实现；本卡维护旧设计迁移说明、有效链接及退役状态，核对旧认领/旧接口没有残余或丢失行为。若保留 Review 而不拆分，本卡直接承担原设计的完整调整，并记录 [annotation-workflow](../Annotations/annotation-workflow.md) 不新增的结论。
 
+#### 迁移映射与当前归属
+
+U-19 已按源码批注模型重新实现，不是旧 Review 组件的逐行搬迁。下面的旧行为只有在映射为当前契约后才继续有效：
+
+| 旧设计行为/状态 | 当前归属与结果 |
+| --- | --- |
+| 读取服务端 AnnotationSet，并每 1500ms 轮询 | U-19 改为读取源码投影 `SourceAnnotationViewDTO`；项目/快照 sourceRevision 变化时重读，不保留定时轮询。Context 消费 `project-update` 并刷新快照。 |
+| 以 AnnotationSet/Annotation ID 保存揭示项、选择和路由候选 | 当前批注身份使用源码 `annotationKey`；UI 揭示状态、方案选择事实和路由候选分别属于瞬时状态、源码事实、当前视图提示。`flowTarget.elementRef` 只用于当前视图跳转，不持久化也不作为写回身份。 |
+| 由 legacy target 的 Environment/Domain/Interface/InternalFile/Stage、`flowElementId` 或 `stepId` 解析目标 | U-19 只将源码 `documentTarget` 与可选 `flowTarget.elementRef` 传给 Context/当前 Flow 投影。仅唯一且可见的 Flow 引用产生 Flow overlay；无引用、无命中或多重命中时仍保留 document 批注，不回退到 Stage 卡片，不按文本或顺序猜测。 |
+| 点击标签设置 `selectedId` 并让 Context 导航 | 保留点击揭示；改传 `{ project, sourceRevision, sourceFile, annotationKey }`，由 Context 按源码身份重新解析并拥有唯一 Focus。 |
+| Human 在 Debug 卡片选中或反选方案 | 保留写回与再次点击取消；请求使用当前 AnnotationView 的 sourceRevision、annotationKey、solutionId，经 App Bridge 写回源码。成功接纳完整新视图；失败保留最后确认值；409 刷新一次并要求 Human 重新选择，不重放旧写请求。 |
+| 读取失败时下一轮轮询重试 | 改为显式刷新/重试入口。失败保留最近成功视图；初次失败显示错误，不伪造成空结果。 |
+| GeometryObserver、布局批次、卡片拖动 offset、几何端点与空间层样式 | U-19 继续在 Annotations 内承担目标/卡片观察、布局和连接；按项目持久化的只有用户手动 offset。接受新视图时清空 route candidate cache；Resize/Intersection/Mutation observer 与 rAF 在替换/卸载时清理。旧几何测试的七项用例并入 U-19 唯一测试文件，旧 Review 测试文件删除。 |
+| Review 专属 `revealRevision`、AnnotationViewState 和 legacy target 类型 | 当前揭示代次由 Context Focus revision 驱动；Annotations 的本地类型在 `Annotations/types.md`，跨域导航由 Context `SourceAnnotationNavigationTarget` 定义。legacy wire/type 记录不代表当前 UI 使用，也不改变 Backend 契约。 |
+
+旧设计中的“不可见时保留暗标签”由 U-19 的 document 批注卡片持续显示承接；Flow overlay 只在唯一可见匹配时出现。旧设计里按面积最小元素择优、Stage fallback、step/flow ID 身份和定时 polling 已明确废弃，不是迁移遗漏。
+
 ### 审查基线与实现差距
 
 Backend target validation、Context 导航和 UI DOM 查找的大小写/参数/`·`/basename 规范化不一致；`revealRevision` 文档存在但具体由 Context Focus revision 驱动；route candidate map 未按 project/set 生命周期重置；MutationObserver 未监听 step/flow identity attributes；Review 组件生命周期测试未归入 UI test tree。
@@ -108,33 +127,43 @@ Backend target validation、Context 导航和 UI DOM 查找的大小写/参数/`
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 
-## 源码变更计划
+## 源码变更与退役状态
 
-来源设计记录待移动动作，目标 [批注工作流](../Annotations/annotation-workflow.md)已提前认领新路径。旧源码目前仍存在；以下都是 pending，没有发生文件系统移动。目标实现和来源退役协作，不重复执行同一移动。
+U-19 目标源码已存在并通过独立验收，迁移时根据新的源码事实/身份契约重写了部分行为；因此本卡删除旧副本而非再次移动或覆盖目标实现。目标源码、public renderer 与直接测试仅由 Annotations/U-19 认领。旧 Review geometry 测试与 U-19 七项几何用例重复，已删除旧副本，避免双 owner。
 
 ```source-changes
 - id: annotations-workspace-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/components/AnnotationWorkspace.tsx
   target: UI ENV/src/Annotations/components/AnnotationWorkspace.tsx
   targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
-  reason: 批注工作流归入 Annotations
+  reason: 旧 AnnotationSet/legacy target 实现由已验收的 Annotations 源码模型实现替代；旧源不再拥有运行时实现
+  dependsOn: [U-19, U-02]
   verification: [批注读写与揭示行为, Context 公开导航, 唯一 owner]
 - id: annotations-layout-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/annotationLayout.ts
   target: UI ENV/src/Annotations/annotationLayout.ts
   targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
-  reason: 批注卡片几何属于同一工作流
+  reason: Annotations 目标几何实现与测试已接纳；删除重复 Review 几何实现
+  dependsOn: [U-19]
   verification: [几何测试, 导入更新, 唯一 owner]
 - id: annotations-style-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/annotation.css
   target: UI ENV/src/Annotations/annotation.css
   targetDesign: _docs/_UI-ENV/Annotations/annotation-workflow.md
-  reason: 样式随批注能力迁移
-  verification: [样式挂载更新, 真实空间层阅读, 唯一 owner]
+  reason: Annotations 目标样式已被 Layout 接入；删除重复 Review 样式源
+  dependsOn: [U-19, U-02]
+  verification: [样式定义唯一 owner, Layout 样式入口切换待主 Agent整合]
+- id: review-annotation-layout-test
+  action: delete
+  status: completed
+  path: UI ENV/test/features/review/layout.test.mjs
+  reason: 七项几何行为已由 U-19 annotation-layout.test.mjs 唯一认领和覆盖
+  dependsOn: [U-19]
+  verification: [目标几何测试映射, 无旧 Review 导入]
 ```

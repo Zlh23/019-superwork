@@ -231,9 +231,9 @@ U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and 
 
 ### Review / annotation-surface
 
-- [ ] 以 [annotation-surface](../_UI-ENV/Review/annotation-surface.md) 的正式输入与当前生产入口验证：完整登记旧批注内部设计的能力、状态与认领到新设计的迁移，核对来源文档与旧归属收口。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：原每项行为、类型、测试和源码都有目标 owner；无重复认领/死链接；旧文档保留或退役有独立结论。迁移后的用户行为由 U-19 测试与主 Agent整体验收证明。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [annotation-surface](../_UI-ENV/Review/annotation-surface.md) 的迁移表核对旧行为：源码 `annotationKey` 身份、document target 与唯一可见 Flow 引用、Context 导航、源码选择写回、409/读取失败语义、瞬时几何与清理均映射到 U-19；legacy AnnotationSet/target、Stage fallback、step/flow ID 身份和定时 polling 明确废弃。
+- [x] 正常、失败/空态与迁移边界分别核对；Review 批注源码与重复几何测试已删除，旧设计只保留迁移记录，无源码/测试重复 owner。主 Agent 串行复验：`cd "UI ENV" && NODE_OPTIONS=--max-old-space-size=512 node --import ./node_modules/tsx/dist/loader.mjs --test test/features/annotations/annotation-layout.test.mjs`（7/7），再运行 `... --test --test-concurrency=1 test/features/annotations/annotation-workflow.test.mjs`（17/17），均退出 0。
+- [x] 确认 Annotations 类型、`renderAnnotations(AnnotationWorkspaceInput)` 公共 Interface 与 U-19 源码 owner 一致；旧 Review 批注样式导入已从 `Layout/framework/layout.tsx` 删除，目标样式由 `Layout/layout.css` 引入；U-17 已移除 ReviewWorkspace 的旧批注组件引用。UI `npm run typecheck` 退出 0。
 
 ### Review / notification-surface
 
