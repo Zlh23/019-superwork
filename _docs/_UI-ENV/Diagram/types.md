@@ -59,6 +59,23 @@ StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPort
 | toAnchor.id | string | toAnchor.id |
 | entryEvent? | string | 根 lit：对应顶层 in-event 名（emit stay.fromEvent） |
 
+## StageRailSocket
+
+字段依据：`UI ENV/src/Diagram/geometry/layout/stageRailGeometry.ts`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| id | string | 视图内唯一身份 |
+| label | string | 呈现文本（短名），不作为身份 |
+| kind | "in" \| "out" | 端口方向 |
+| domain | string | 精确接口身份 Domain（从 stageIO 复制） |
+| interface | string | 精确接口身份 interface（从 stageIO 复制） |
+| x | number | 相对侧面板局部 x |
+| y | number | scene Y |
+| condition? | string | out 分支条件 |
+
+每个 socket 携带 `domain`/`interface` 精确接口身份，与 `FlowViewModel.stageIO` 的 `{domain, interface}` 对应；`label` 仅为呈现文本，同短名跨 Domain 接口必须可区分。`stageRailPortOrder()` 仍返回 label-only 对象供 U-14 逐步迁移到 `controlPortOrderByIdentity` DTO。
+
 ## OverlayObstacleSnapshot
 
 | 字段 | 类型 | 含义 |
@@ -68,7 +85,6 @@ StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPort
 | box | Rect | 最终主图矩形 |
 
 此结构是 FlowScene.overlayObstacles 的数组元素。
-
 
 ## OverlayRoutePlan
 

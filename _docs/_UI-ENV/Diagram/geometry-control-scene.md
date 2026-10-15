@@ -40,7 +40,7 @@ layout/fromGraph.ts 的 buildRawScene 创建参与者车道和初始纵向行位
 - litTimeline.ts：把显式 stayEdges 锚点转为可绘制激活段，不按距离选下一段流程。
 - layout/frameGeometry.ts：计算异步和 Human 范围框，输入包括消息、说明与临时激活范围。
 - layout/extract/tabs.ts：把编译提供的页签分组转换成范围与位置。
-- layout/stageRailGeometry.ts：Stage IO 占位、端口、接口锚点连接及给 StageMap 的端口阅读顺序。
+- `layout/stageRailGeometry.ts`：Stage IO 占位、端口、接口锚点连接及给 StageMap 的端口阅读顺序。每个 socket 携带 `domain`/`interface` 精确接口身份（从 stageIO 复制），`label` 仅为呈现文本；同短名跨 Domain 接口必须可区分。
 - layout/expandInterfaceInScene.ts：按接口目标和 membership 找到调用消息范围，把非调用说明组安排在其间；提供展开框与分组锚点，不添加业务消息。
 - layout/overlayGeometry.ts：保存最终节点、激活和连线的占位矩形，供浏览器 Overlay 路由使用。
 - messageLabelPlace.ts：根据消息端点及 Interface 框安排标签主图位置。
@@ -81,13 +81,14 @@ Plan、Build 与生命周期页面；多个 Environment 折叠与接口展开；
 
 ### 测试与验证
 
-U-10 专属直接测试：`UI ENV/test/lib/diagram/scene/layout/sceneContract.test.mjs`（11 tests）
+U-10 专属直接测试：`UI ENV/test/lib/diagram/scene/layout/sceneContract.test.mjs`（12 tests）
 - projectScene 缺少 sequenceModel fail-fast
 - openStages 默认/显式空/显式值 3 种语义
 - activeTabs 默认/显式空/显式值 3 种语义
 - interface 展开身份匹配、segmentation/membership fail-fast
 - overlayObstacles 包含 labels/activations/wires/StageRail 曲线、排除容器
 - 不匹配接口目标无展开
+- StageRail socket 身份：同短名输入/输出跨 Domain 必须保留精确 domain/interface，label 仅为呈现
 
 测试命令：`cd "UI ENV" && node --test test/lib/diagram/scene/layout/sceneContract.test.mjs`
 

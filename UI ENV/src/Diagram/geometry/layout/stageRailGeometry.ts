@@ -33,6 +33,9 @@ export type StageRailSocket = {
   id: string;
   label: string;
   kind: "in" | "out";
+  /** 精确接口身份（不依赖 label） */
+  domain: string;
+  interface: string;
   /** 相对所属侧面板的局部 x */
   x: number;
   /** scene Y */
@@ -169,7 +172,7 @@ export function connectStageRail(scene: FlowScene, meta: SceneMeta): void {
     scene.stageRail = undefined;
     return;
   }
-  const { outputs, stageName, inLabels, inW, outW } = spec;
+  const { inputs, outputs, stageName, inW, outW } = spec;
   const railW = Math.max(inW, outW);
 
   const contentTop = scene.actors.length
@@ -189,11 +192,13 @@ export function connectStageRail(scene: FlowScene, meta: SceneMeta): void {
   const sockX = BOX_PAD_X + SOCK_R;
 
   const inSocks: StageRailSocket[] = [];
-  inLabels.forEach((lab, i) => {
+  inputs.forEach((input, i) => {
     inSocks.push({
       id: `stage-in-${i}`,
-      label: lab || "·",
+      label: input.interface || "·",
       kind: "in",
+      domain: input.domain,
+      interface: input.interface,
       x: sockX,
       y: contentTop + TITLE_H + BOX_PAD_Y + i * SOCK_GAP,
     });
@@ -205,6 +210,8 @@ export function connectStageRail(scene: FlowScene, meta: SceneMeta): void {
       id: `stage-out-${i}`,
       label: o.interface || "",
       kind: "out",
+      domain: o.domain,
+      interface: o.interface,
       x: sockX,
       y:
         contentBottom -
@@ -237,7 +244,7 @@ export function connectStageRail(scene: FlowScene, meta: SceneMeta): void {
   };
 
   for (const [inputIndex, sock] of inSocks.entries()) {
-    const anchor = spec.inputs[inputIndex]?.anchor;
+    const anchor = inputs[inputIndex]?.anchor;
     const note = anchor?.kind === "interface" ? scene.notes.find(note => note.id === anchor.id) : null;
     if (!note) continue;
     const end = interfaceInAnchor(note);

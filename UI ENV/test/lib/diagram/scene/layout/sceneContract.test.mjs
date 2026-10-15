@@ -286,3 +286,57 @@ test("non-module actor interface note cannot be expanded", async () => {
   assert.equal(result, null, "port actor interface note must not be expandable");
   assert.equal(scene.notes.filter((n) => n.expand).length, 0, "no notes should have expansion");
 });
+
+test("StageRail sockets preserve exact domain/interface identity across same-short-name ports", async () => {
+  const { projectScene } = await import("../../../../../src/Diagram/geometry/projectScene.ts");
+  const result = projectScene({
+    stages: ["Plan"],
+    openStages: ["Plan"],
+    sequenceModel: {
+      actors: [
+        { name: "Client", kind: "module", envName: "UI ENV", collapsed: false, isHuman: false },
+        { name: "Service", kind: "module", envName: "Backend ENV", collapsed: false, isHuman: false },
+        { name: "Worker", kind: "module", envName: "Service ENV", collapsed: false, isHuman: false },
+      ],
+      environmentOrder: ["UI ENV", "Backend ENV", "Service ENV"],
+      rows: [
+        { kind: "note", note: { id: "iface-1", role: "interface", text: "interface submit()", actors: ["Service"], interfaceTarget: { envName: "Backend ENV", domain: "Backend", interface: "submit" } } },
+        { kind: "note", note: { id: "iface-2", role: "interface", text: "interface submit()", actors: ["Worker"], interfaceTarget: { envName: "Service ENV", domain: "Worker", interface: "submit" } } },
+      ],
+    },
+    moduleToEnv: { Client: "UI ENV", Service: "Backend ENV", Worker: "Service ENV" },
+    collapsedStubs: {},
+    exportNames: [],
+    tabGroups: [],
+    stageIO: {
+      stage: "Plan",
+      inputs: [
+        { domain: "Backend", interface: "submit", anchor: { kind: "interface", id: "iface-1" } },
+        { domain: "Worker", interface: "submit", anchor: { kind: "interface", id: "iface-2" } },
+      ],
+      outputs: [
+        { domain: "Backend", interface: "done" },
+        { domain: "Worker", interface: "done" },
+      ],
+    },
+  });
+  const scene = result.scene;
+  const rail = scene.stageRail;
+  assert.ok(rail, "stage rail must exist");
+  // Inputs: two same-short-name ports from different Domains
+  assert.equal(rail.inputs.length, 2, "both inputs must be present");
+  assert.equal(rail.inputs[0].label, "submit", "input label remains short-name-only");
+  assert.equal(rail.inputs[0].interface, "submit", "input interface field must match");
+  assert.equal(rail.inputs[0].domain, "Backend", "first input domain must be Backend");
+  assert.equal(rail.inputs[1].label, "submit", "second input label also short name");
+  assert.equal(rail.inputs[1].interface, "submit", "second input interface field matches");
+  assert.equal(rail.inputs[1].domain, "Worker", "second input domain must be Worker");
+  // Outputs: two same-short-name unanchored ports from different Domains
+  assert.equal(rail.outputs.length, 2, "both outputs must be present");
+  assert.equal(rail.outputs[0].label, "done", "output label remains short-name-only");
+  assert.equal(rail.outputs[0].interface, "done", "output interface field must match");
+  assert.equal(rail.outputs[0].domain, "Backend", "first output domain must be Backend");
+  assert.equal(rail.outputs[1].label, "done", "second output label also short name");
+  assert.equal(rail.outputs[1].interface, "done", "second output interface field matches");
+  assert.equal(rail.outputs[1].domain, "Worker", "second output domain must be Worker");
+});
