@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { loadProjectSourceModel } = require("../../../src/ProjectDocuments/loadProjectSource.cjs");
+const projectDocuments = require("../../../src/ProjectDocuments/readProject.cjs");
 const {
   collectCompilationFiles,
   computeSourceRevision,
@@ -15,6 +16,17 @@ const {
   commitSourceUpdate,
   scanFences,
 } = require("../../../src/ProjectDocuments/sourceAnnotations.cjs");
+
+test("ProjectDocuments public entry exposes only the declared source selection operations", () => {
+  assert.equal(typeof projectDocuments.readProject, "function");
+  assert.equal(typeof projectDocuments.prepareAnnotationSelectionWrite, "function");
+  assert.equal(typeof projectDocuments.commitSourceUpdate, "function");
+  assert.deepEqual(Object.keys(projectDocuments).sort(), [
+    "commitSourceUpdate",
+    "prepareAnnotationSelectionWrite",
+    "readProject",
+  ]);
+});
 
 const yamlBlock = `\`\`\`workspace-annotations
 version: 1

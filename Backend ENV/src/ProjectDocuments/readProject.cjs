@@ -7,6 +7,8 @@ const {
   collectCompilationFiles,
   computeSourceRevision,
   parseSourceAnnotations,
+  prepareAnnotationSelectionWrite,
+  commitSourceUpdate,
 } = require("./sourceAnnotations.cjs");
 
 /** Read and model project documentation; this Domain never compiles flow semantics. */
@@ -19,4 +21,6 @@ function readProject(docsDir) {
   return { ...documents, source, sourceMap, sourceRoot: path.resolve(docsDir), sourceRevision, sourceAnnotations, sourceAnnotationDiagnostics };
 }
 
-module.exports = { readProject };
+// Stable ProjectDocuments boundary for Workspace. The implementation lives with the
+// source-annotation model, while callers import only these declared operations.
+module.exports = { readProject, prepareAnnotationSelectionWrite, commitSourceUpdate };

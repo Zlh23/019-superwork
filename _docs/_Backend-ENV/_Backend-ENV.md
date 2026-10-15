@@ -53,6 +53,8 @@ declare environment Backend ENV
 
   domain ProjectDocuments
     readProject() → {{ProjectDocumentModel}}
+    prepareAnnotationSelectionWrite(model: ProjectDocumentModel, annotationKey: string, solutionId: string | null) → {{SourceUpdateCandidate}}
+    commitSourceUpdate(docsDir: string, candidate: SourceUpdateCandidate) → {{SourceCommitResult}}
 
   domain FileRules
     prepareSourceOwnership() → {{SourceOwnershipContext}}

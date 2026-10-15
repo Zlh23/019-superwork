@@ -1,6 +1,6 @@
 # 文档源装配
 
-实现 Interface：`readProject() → {{ProjectDocumentModel}}`
+实现 Interface：`readProject() → {{ProjectDocumentModel}}`、`prepareAnnotationSelectionWrite(model, annotationKey, solutionId) → {{SourceUpdateCandidate}}`、`commitSourceUpdate(docsDir, candidate) → {{SourceCommitResult}}`
 
 实现文件：`Backend ENV/src/ProjectDocuments/readProject.cjs`、`Backend ENV/src/ProjectDocuments/loadProjectSource.cjs`、`Backend ENV/src/ProjectDocuments/sourceAnnotations.cjs`、`Backend ENV/src/ProjectDocuments/sourceMap.cjs`、`Backend ENV/src/shared/controlledFlowText.cjs`
 
