@@ -6,6 +6,8 @@ import { fitSvgToHost } from "@/Diagram/fitSvg";
 import { SEMANTIC } from "@/shared/palette";
 import {
   requestStageMap,
+  resolveStageMapTarget,
+  resolveExitTarget,
   EXIT_R,
   PORT_R,
   START_R,
@@ -26,6 +28,8 @@ type Props = {
   onSourceReveal?: (stage: string, eventTabId?: string, target?: import("../shared/bridge/Compiler/flow/types").StageNavigationTarget) => void;
   /** 下方 Control IO 栏序；决定当前 Stage 在图上的 port 上下序 */
   controlPortOrder?: ControlPortOrder | null;
+  /** 语义身份端口排序；优先于 controlPortOrder */
+  controlPortOrderByIdentity?: import("./stageMapModel").ControlPortOrderByIdentity | null;
 };
 
 function escapeXml(s: string): string {
@@ -42,9 +46,9 @@ function pointsToPath(points: Array<{ x: number; y: number }>): string {
   return `M ${p0.x} ${p0.y}` + rest.map((p) => ` L ${p.x} ${p.y}`).join("");
 }
 
-type ScopedStageMapLayout = StageMapLayout & { parentLayout?: StageMapLayout; parentStage?: string };
+type ScopedStageMapLayout = StageMapLayout & { parentLayout?: StageMapLayout; parentStage?: string; exitNavigation?: Record<string, import("../shared/bridge/Compiler/flow/types").StageNavigationTarget>; parentExitNavigation?: Record<string, import("../shared/bridge/Compiler/flow/types").StageNavigationTarget> };
 
-function renderSvg(
+export function renderSvg(
   layout: ScopedStageMapLayout,
   activeStage: string | null,
   activeNorm: string,
@@ -67,11 +71,11 @@ function renderSvg(
     parts.push(`<g class="stage-map-parent-shell" data-stage="${parent}"><rect class="stage-map-parent-border" x="20" y="16" width="${width - 40}" height="${height - 32}" rx="14" fill="#17212b" stroke="#3b718f" stroke-width="1.5"/><text x="${width / 2}" y="39" text-anchor="middle" fill="#7dd3fc" font-size="14" font-weight="600">${parent}</text>`);
     for (const [index, port] of (layout.parentLayout?.ports || []).entries()) {
       const y = 60 + index * 22;
-      parts.push(`<g class="stage-map-port" data-stage="${parent}" data-tab="${escapeXml(port.tabId || "")}" data-event="${escapeXml(port.eventLabel)}"><path d="M 2 ${y} H 20" stroke="${SEMANTIC.stageIn}" fill="none" marker-end="url(#sm-arrow)"/><circle cx="20" cy="${y}" r="5" fill="#15171a" stroke="${SEMANTIC.stageIn}"/><text x="31" y="${y + 4}" fill="#bae6fd" font-size="11">in · ${escapeXml(port.eventLabel)}</text></g>`);
+      parts.push(`<g class="stage-map-port" data-stage="${parent}" data-port-id="${escapeXml(port.id)}" data-tab="${escapeXml(port.tabId || "")}" data-event="${escapeXml(port.eventLabel)}"><path d="M 2 ${y} H 20" stroke="${SEMANTIC.stageIn}" fill="none" marker-end="url(#sm-arrow)"/><circle cx="20" cy="${y}" r="5" fill="#15171a" stroke="${SEMANTIC.stageIn}"/><text x="31" y="${y + 4}" fill="#bae6fd" font-size="11">in · ${escapeXml(port.eventLabel)}</text></g>`);
     }
     for (const [index, exit] of (layout.parentLayout?.exits || []).entries()) {
       const y = 60 + index * 22;
-      parts.push(`<g class="stage-map-port" data-stage="${parent}" data-event="${escapeXml(exit.emitsEvent)}"><text x="${width - 31}" y="${y + 4}" text-anchor="end" fill="#fde68a" font-size="11">out · ${escapeXml(exit.emitsEvent)}</text><circle cx="${width - 20}" cy="${y}" r="5" fill="#15171a" stroke="${SEMANTIC.stageOut}"/><path d="M ${width - 20} ${y} H ${width - 2}" stroke="${SEMANTIC.stageOut}" fill="none" marker-end="url(#sm-arrow)"/></g>`);
+      parts.push(`<g class="stage-map-exit" data-exit-id="${escapeXml(exit.id)}" data-stage="${parent}" data-event="${escapeXml(exit.emitsEvent)}" data-condition="${escapeXml(exit.condition || "")}"><text x="${width - 31}" y="${y + 4}" text-anchor="end" fill="#fde68a" font-size="11">out · ${escapeXml(exit.emitsEvent)}</text><circle cx="${width - 20}" cy="${y}" r="5" fill="#15171a" stroke="${SEMANTIC.stageOut}"/><path d="M ${width - 20} ${y} H ${width - 2}" stroke="${SEMANTIC.stageOut}" fill="none" marker-end="url(#sm-arrow)"/></g>`);
     }
     parts.push(`</g><g class="stage-map-subgraph" transform="translate(60,80)">`);
   }
@@ -116,7 +120,7 @@ function renderSvg(
     for (const x of layout.exits.filter((e) => e.stage === box.stage)) {
       const lab = x.emitsEvent || "·";
       parts.push(
-        `<g class="stage-map-exit" data-stage="${escapeXml(x.stage)}" data-event="${escapeXml(x.emitsEvent)}">`,
+        `<g class="stage-map-exit" data-exit-id="${escapeXml(x.id)}" data-stage="${escapeXml(x.stage)}" data-event="${escapeXml(x.emitsEvent)}" data-condition="${escapeXml(x.condition || "")}">`,
       );
       parts.push(
         `<text x="${x.cx - EXIT_R - 4}" y="${x.cy + 4}" text-anchor="end" fill="#e8eaed" font-size="11" font-family="ui-sans-serif,system-ui,sans-serif">${escapeXml(lab)}</text>`,
@@ -146,7 +150,7 @@ function renderSvg(
   for (const e of layout.edges) {
     if (layout.parentStage && e.fromId === "__stage_map_entry__") continue;
     parts.push(
-      `<path class="stage-map-edge" data-target-stage="${escapeXml(e.targetStage)}" data-event="${escapeXml(e.eventLabel)}" data-tab="${escapeXml(e.tabId || "")}" d="${pointsToPath(e.points)}" fill="none" stroke="#a1a1aa" stroke-width="1.5" marker-end="url(#sm-arrow)"/>`,
+      `<path class="stage-map-edge" data-target-stage="${escapeXml(e.targetStage)}" data-event="${escapeXml(e.eventLabel)}" data-tab="${escapeXml(e.tabId || "")}" data-to-port-id="${escapeXml(e.toPortId)}" d="${pointsToPath(e.points)}" fill="none" stroke="#a1a1aa" stroke-width="1.5" marker-end="url(#sm-arrow)"/>`,
     );
   }
 
@@ -181,6 +185,7 @@ export function StageMap({
   onStageOpen,
   onSourceReveal,
   controlPortOrder = null,
+  controlPortOrderByIdentity = null,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const expansionRect = useRef<DOMRect | null>(null);
@@ -194,11 +199,15 @@ export function StageMap({
   const tabGroups = ir.tabGroups || [];
   const stages = stagesProp ?? ir.stages ?? [];
   const stagesKey = stagesKeyOf(stages);
+  const identityOrderKey = controlPortOrderByIdentity
+    ? `${controlPortOrderByIdentity.stage}|${JSON.stringify(controlPortOrderByIdentity.inputs)}|${JSON.stringify(controlPortOrderByIdentity.outputs)}`
+    : "";
   const orderKey = controlPortOrder
     ? `${controlPortOrder.stage}|${controlPortOrder.inputs.join(",")}|${controlPortOrder.outputs
         .map((o) => `${o.eventLabel}:${o.condition}`)
         .join(",")}`
     : "";
+  const hasFlowKey = ir.hasFlow ? "1" : "0";
 
   const [layoutError, setLayoutError] = useState<string | null>(null);
   const [layout, setLayout] = useState<ScopedStageMapLayout | null>(null);
@@ -221,7 +230,7 @@ export function StageMap({
     const gen = ++layoutGen.current;
     let cancelled = false;
     const controller = new AbortController();
-    requestStageMap(projectName,stages,parentStage,controlPortOrder,controller.signal).then(laid => {
+    requestStageMap(projectName,stages,parentStage,controlPortOrder,controller.signal,controlPortOrderByIdentity).then(laid => {
       if (!cancelled && gen === layoutGen.current) setLayout(laid);
     }).catch(error => {
       if (!cancelled && gen === layoutGen.current) {setLayout(null);setLayoutError(error instanceof Error ? error.message : "StageMap布局失败");}
@@ -232,7 +241,7 @@ export function StageMap({
     };
     // orderKey 足够表达 controlPortOrder；勿把对象引用放进 deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stagesKey, ir, projectName, orderKey, parentStage]);
+  }, [stagesKey, projectName, orderKey, identityOrderKey, parentStage, hasFlowKey]);
 
   const activeNorm = String(activeEventLabel || "")
     .replace(/\s+/g, "")
@@ -271,7 +280,12 @@ export function StageMap({
 
 
     const pick = (stage: string, tabId?: string, target?: import("../shared/bridge/Compiler/flow/types").StageNavigationTarget) => selectRef.current(stage,tabId,target);
-    const targetFor = (element: Element) => layout?.ports.find(port => port.id === element.getAttribute("data-port-id"))?.navigation;
+
+    // Use shared production resolvers for target resolution
+    const resolvePortTarget = (portId: string) => layout ? resolveStageMapTarget(layout, portId) : undefined;
+    const resolveExitTargetForId = (exitId: string) => layout ? resolveExitTarget(layout.exitNavigation, exitId) : undefined;
+    const resolveParentPortTarget = (portId: string) => layout?.parentLayout ? resolveStageMapTarget(layout, portId, layout.parentLayout) : undefined;
+    const resolveParentExitTarget = (exitId: string) => layout?.parentExitNavigation ? resolveExitTarget(layout.parentExitNavigation, exitId) : undefined;
 
     const onClick = (ev: Event) => {
       const open = (ev.target as Element | null)?.closest?.("[data-open-stage]");
@@ -284,7 +298,7 @@ export function StageMap({
         return;
       }
       const el = (ev.target as Element | null)?.closest?.(
-        ".stage-map-port, .stage-map-node, .stage-map-edge, .stage-map-parent-shell",
+        ".stage-map-port, .stage-map-node, .stage-map-edge, .stage-map-exit, .stage-map-parent-shell",
       ) as HTMLElement | null;
       if (!el) return;
       ev.preventDefault();
@@ -298,11 +312,51 @@ export function StageMap({
         openRef.current?.(stage);
         return;
       }
-      pick(
-        stage,
-        el.getAttribute("data-tab") || undefined,
-        targetFor(el),
-      );
+      if (el.classList.contains("stage-map-edge")) {
+        const toPortId = el.getAttribute("data-to-port-id");
+        if (toPortId) {
+          // Check if edge belongs to parent layout
+          const isParentEdge = el.closest(".stage-map-parent-shell") !== null;
+          if (isParentEdge && layout?.parentLayout) {
+            pick(stage, undefined, resolveStageMapTarget(layout, toPortId, layout.parentLayout));
+          } else {
+            pick(stage, undefined, resolvePortTarget(toPortId));
+          }
+        }
+        return;
+      }
+      if (el.classList.contains("stage-map-exit")) {
+        const exitId = el.getAttribute("data-exit-id");
+        if (exitId) {
+          // Check if exit belongs to parent layout
+          const isParentExit = el.closest(".stage-map-parent-shell") !== null;
+          if (isParentExit) {
+            pick(stage, undefined, resolveParentExitTarget(exitId));
+          } else {
+            pick(stage, undefined, resolveExitTargetForId(exitId));
+          }
+        }
+        return;
+      }
+      if (el.classList.contains("stage-map-parent-shell")) {
+        const exitId = el.getAttribute("data-exit-id");
+        if (exitId) {
+          pick(stage, undefined, resolveParentExitTarget(exitId));
+        }
+        return;
+      }
+      const portId = el.getAttribute("data-port-id");
+      if (portId) {
+        // Check if port belongs to parent layout
+        const isParentPort = el.closest(".stage-map-parent-shell") !== null;
+        if (isParentPort && layout?.parentLayout) {
+          pick(stage, undefined, resolveStageMapTarget(layout, portId, layout.parentLayout));
+        } else {
+          pick(stage, undefined, resolvePortTarget(portId));
+        }
+      } else {
+        pick(stage, el.getAttribute("data-tab") || undefined, undefined);
+      }
     };
 
     const onContextMenu = (ev: Event) => {
@@ -314,8 +368,41 @@ export function StageMap({
       ev.stopPropagation();
       const stage = el.getAttribute("data-stage") || el.getAttribute("data-target-stage");
       if (!stage) return;
-      const tabId = el.getAttribute("data-tab") || undefined;
-      sourceRef.current?.(stage,tabId,targetFor(el));
+      if (el.classList.contains("stage-map-edge")) {
+        const toPortId = el.getAttribute("data-to-port-id");
+        if (toPortId) {
+          const isParentEdge = el.closest(".stage-map-parent-shell") !== null;
+          if (isParentEdge && layout?.parentLayout) {
+            sourceRef.current?.(stage, undefined, resolveStageMapTarget(layout, toPortId, layout.parentLayout));
+          } else {
+            sourceRef.current?.(stage, undefined, resolvePortTarget(toPortId));
+          }
+        }
+        return;
+      }
+      if (el.classList.contains("stage-map-exit")) {
+        const exitId = el.getAttribute("data-exit-id");
+        if (exitId) {
+          const isParentExit = el.closest(".stage-map-parent-shell") !== null;
+          if (isParentExit) {
+            sourceRef.current?.(stage, undefined, resolveParentExitTarget(exitId));
+          } else {
+            sourceRef.current?.(stage, undefined, resolveExitTargetForId(exitId));
+          }
+        }
+        return;
+      }
+      const portId = el.getAttribute("data-port-id");
+      if (portId) {
+        const isParentPort = el.closest(".stage-map-parent-shell") !== null;
+        if (isParentPort && layout?.parentLayout) {
+          sourceRef.current?.(stage, undefined, resolveStageMapTarget(layout, portId, layout.parentLayout));
+        } else {
+          sourceRef.current?.(stage, undefined, resolvePortTarget(portId));
+        }
+      } else {
+        sourceRef.current?.(stage, el.getAttribute("data-tab") || undefined, undefined);
+      }
     };
 
     const refit = () => {

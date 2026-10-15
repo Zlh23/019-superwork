@@ -71,7 +71,7 @@ StageMap 拓扑由 Backend 编译；UI 发送项目名与查看路径，禁止�
 
 ## 重构目标与实现迁移
 
-该设计承担：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。
+该设计承担：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。U-14 实现完成：语义身份端口排序通过 `stageRailPortOrderByIdentity` 从 StageRail sockets 的精确 domain/interface 派生，优先于 legacy label-only 排序；`requestStageMap` 根据身份排序是否存在发送 `controlPortOrderByIdentity` 或 `controlPortOrder`；消费后端 `controlPortOrderByIdentity` 响应通过 U-11 `buildStageMapLayout` 的可选第六参数；U-14 拥有独立测试文件 `test/lib/diagram/stageMap.test.mjs`（16 项直接测试）；StageMap 渲染、交互、父级外框/展开动画、上下文端口、导航/源码揭示均已在 StageMap.tsx 实现。
 
 ### 目标契约
 
@@ -80,6 +80,8 @@ StageMap 拓扑由 Backend 编译；UI 发送项目名与查看路径，禁止�
 ### 审查基线与实现差距
 
 生产 `stageMapModel.ts` 向布局传空 blocks；Backend topology、App Bridge DTO 都缺 scope/in root kind，因此生产 Update scope 被推成 in。测试 wrapper 注入了生产 payload 没有的 `ir.blocks`。父 Stage 主体点击展开与文档所说点击打开内容矛盾；出口 navigation 未传；嵌套页面隐藏虚拟 entry 但 ELK 仍布局；IR 新引用会触发重复 request/layout。
+
+U-14 已解决：语义身份端口排序从 StageRail sockets 派生，identity order 优先于 legacy order；requestStageMap 根据身份是否存在发送相应字段；U-14 独立测试文件 `test/lib/diagram/stageMap.test.mjs`（16 项）覆盖生产请求与消费行为、项目切换状态、精确导航及父级 SVG 身份。以下“审查基线”段落仅记录实现前的差距，不表示当前代码仍处于该状态。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 
@@ -91,6 +93,6 @@ StageMap 拓扑由 Backend 编译；UI 发送项目名与查看路径，禁止�
 
 ### 交付依据
 
-从真实 App Bridge response 到 StageMap DOM 的端到端 test 证明 scope/in；交互 tests 覆盖父主体/展开 control/出口；framed/unframed 布局不含隐藏图元空白；ControlOrder 曲线连接正确；无无关 IR 更新重排。运行 StageMap model/component tests 和 UI typecheck。
+U-14 直接测试 `test/lib/diagram/stageMap.test.mjs` 16 项：身份派生、空 rail、跨 Domain 同短名区分、condition 精确保留、identity/legacy request 发送优先级、消费身份顺序、按 port ID 应用 inputKinds、唯一/歧义 exit 导航、项目级顺序 reducer 的互斥/清空/过期动作与项目切换、edge 精确 `toPortId` 导航、父级 port 导航、exit 导航和 framed parent SVG 编译 ID/生产 resolver。U-11 几何测试 25 项保持独立。主 Agent 独立验收：U-14 16/16、U-11 25/25、UI typecheck 与 `git diff --check` 通过。未运行 UI 全量测试、build、文档 validator 或浏览器验收；对应场景仍未验证。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

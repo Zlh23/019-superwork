@@ -74,7 +74,7 @@ StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPort
 | y | number | scene Y |
 | condition? | string | out 分支条件 |
 
-每个 socket 携带 `domain`/`interface` 精确接口身份，与 `FlowViewModel.stageIO` 的 `{domain, interface}` 对应；`label` 仅为呈现文本，同短名跨 Domain 接口必须可区分。`stageRailPortOrder()` 仍返回 label-only 对象供 U-14 逐步迁移到 `controlPortOrderByIdentity` DTO。
+每个 socket 携带 `domain`/`interface` 精确接口身份，与 `FlowViewModel.stageIO` 的 `{domain, interface}` 对应；`label` 仅为呈现文本，同短名跨 Domain 接口必须可区分。`stageRailPortOrder()` 保留为 legacy label-only adapter；U-14 生产者优先使用 `stageRailPortOrderByIdentity()` 生成 `controlPortOrderByIdentity` DTO，仅身份不存在时才发送 legacy 字段。
 
 ## OverlayObstacleSnapshot
 
@@ -106,4 +106,4 @@ StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPort
 | inputs | Array<{domain, interface}> | 输入端口排序顺序（语义身份） |
 | outputs | Array<{domain, interface, condition}> | 输出端口排序顺序（语义身份） |
 
-此为 `buildStageMapLayout` 的可选第六参数类型，用于 StageMap 端口几何排序。消费 compiled `StageMapTopology` 的 `stageInContracts`/`stageOuts` 做 exact semantic match，映射到 canonical eventLabel；0/多匹配或 ambiguous 身份保留声明顺序。此类型不等同于 App Bridge wire DTO（`controlPortOrderByIdentity`），是 UI 几何函数的内部/公开 TypeScript 参数类型；当前由 U-11 实现，U-14 后续负责 DTO producer/consumer 接线。
+此为 `buildStageMapLayout` 的可选第六参数类型，用于 StageMap 端口几何排序。消费 compiled `StageMapTopology` 的 `stageInContracts`/`stageOuts` 做 exact semantic match，映射到 canonical eventLabel；0/多匹配或 ambiguous 身份保留声明顺序。此类型不等同于 App Bridge wire DTO（`controlPortOrderByIdentity`），是 UI 几何函数的内部/公开 TypeScript 参数类型。U-11 实现几何排序；U-14 实现 DTO producer/consumer 接线：`stageRailPortOrderByIdentity()` 从 StageRail sockets 派生语义身份排序并发送到 `requestStageMap`；消费后端 `controlPortOrderByIdentity` 响应通过 `buildStageMapLayout` 第六参数。

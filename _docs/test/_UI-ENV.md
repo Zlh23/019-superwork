@@ -37,7 +37,7 @@ environment UI ENV
 
   domain Diagram
     renderStageMap()
-      [x] 渲染 Stage 拓扑
+      [ ] 渲染 Stage 拓扑
         in: FlowIR
         out: StageMap SVG
         note: ELK 只做几何；宿主为 Layout 右卡片 STAGES
@@ -193,6 +193,31 @@ U-13 直接测试命令：`cd "UI ENV" && TSX_TSCONFIG_PATH="$PWD/tsconfig.json"
 - [ ] 以 [stage-map](../_UI-ENV/Diagram/stage-map.md) 的正式输入与当前生产入口验证：呈现 StageMap 页面/父子目录与状态交互，消费生产 topology 和布局，不从 IR/文字补造语义。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：从真实 App Bridge response 到 StageMap DOM 的端到端 test 证明 scope/in；交互 tests 覆盖父主体/展开 control/出口；framed/unframed 布局不含隐藏图元空白；ControlOrder 曲线连接正确；无无关 IR 更新重排。运行 StageMap model/component tests 和 UI typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+## U-14 implementation status (2026-10-15)
+
+U-14 implemented: semantic identity port order from StageRail sockets via `stageRailPortOrderByIdentity`; `requestStageMap` sends `controlPortOrderByIdentity` (preferred) or `controlPortOrder` (legacy), exactly one non-null; response projection applies production `topology.inputKinds` by exact compiled port ID; unique exact exit navigation from `topology.stageOuts` (no tab guessing, omitted when ambiguous); `useDiagramPortOrder` clears stale order on project change and keeps only one current order; FlowDiagram error cleanup under active request generation guard; StageMap fetch effect depends on primitive keys not IR object identity; edge click/contextmenu resolves destination port from exact `toPortId`; main and framed-parent exits carry stable IDs and resolve only unique exact output contracts.
+
+U-14 sole test ownership: `UI ENV/test/lib/diagram/stageMap.test.mjs` — 16 direct tests covering:
+- `stageRailPortOrderByIdentity` derives semantic identity from sockets
+- Empty rail returns null
+- Same short-name interfaces across Domains distinguished by identity
+- Output condition preserved exactly (not trimmed)
+- `requestStageMap` sends identity order (preferred over legacy)
+- `requestStageMap` sends legacy order (when identity not provided)
+- Both provided: identity wins
+- `requestStageMap` consumes echoed identity order via geometry
+- `requestStageMap` applies production inputKinds by port ID
+- `requestStageMap` builds unique exact exit navigation
+- `requestStageMap` omits exit navigation for ambiguous output identity
+- `useDiagramPortOrder` keeps exactly one order field set
+- Project-scoped reducer clears order on project switch and ignores delayed stale-project actions
+- Edge click resolves destination port navigation from exact toPortId
+- Parent port click resolves compiled navigation by port ID
+- Exit click resolves unique exact exit navigation
+- Framed parent SVG renders compiled port/exit IDs and resolves them with production resolvers
+
+U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and unmodified. U-11 `stageMapLayout.ts` unchanged. App Bridge/OpenAPI/Backend contract unchanged. Main-Agent direct checks: U-14 16/16, U-11 25/25, UI typecheck and `git diff --check` pass. No U-14 product scenarios marked passed; browser acceptance and full UI suite/build remain unrun.
 
 ### Diagram / view
 

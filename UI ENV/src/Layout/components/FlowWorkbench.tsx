@@ -19,7 +19,7 @@ type Props = { initialProjects: string[]; initialListError?: string };
 export function FlowWorkbench({ initialProjects, initialListError = "" }: Props) {
   const workspace = useContextController(initialProjects);
   const layout = useWorkbenchLayout();
-  const {controlPortOrder,onStagePortOrder} = useDiagramPortOrder(workspace.project?.name || "");
+  const {controlPortOrder,controlPortOrderByIdentity,onStagePortOrder,onStagePortOrderByIdentity} = useDiagramPortOrder(workspace.project?.name || "");
   const mainSplitRef = useRef<HTMLDivElement>(null);
   const rightSplitRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -100,7 +100,7 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
             style={{ flexBasis: `${layout.controlSplit / (1-layout.stagesSplit) * 100}%` }}
             aria-label="STAGES"
           >
-            <StageMapPanel context={workspace} controlPortOrder={controlPortOrder} />
+            <StageMapPanel context={workspace} controlPortOrder={controlPortOrder} controlPortOrderByIdentity={controlPortOrderByIdentity} />
           </div>
 
           <div
@@ -118,7 +118,7 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
           />
 
           <div className="workbench-right-pane workbench-control" aria-label="CONTROL">
-            <ControlFlowPanel context={workspace} onStagePortOrder={onStagePortOrder} />
+            <ControlFlowPanel context={workspace} onStagePortOrder={onStagePortOrder} onStagePortOrderByIdentity={onStagePortOrderByIdentity} />
           </div>
         </section>
       </div>

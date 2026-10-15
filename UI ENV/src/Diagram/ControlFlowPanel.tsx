@@ -1,11 +1,11 @@
 "use client";
-import {useCallback, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import type {ContextController} from "@/Context/useContextController";
-import type {ControlPortOrder} from "./stageMapModel";
+import type {ControlPortOrder, ControlPortOrderByIdentity} from "./stageMapModel";
 import {FlowDiagram} from "./FlowDiagram";
 import {MarkdownView} from "@/Documents/components/MarkdownView";
 import {TypeHoverProvider,TypeHoverScope} from "@/Documents/components/TypeHover";
-export function ControlFlowPanel({context:workspace,onStagePortOrder}:{context:ContextController;onStagePortOrder:(order:ControlPortOrder | null)=>void}) {
+export function ControlFlowPanel({context:workspace,onStagePortOrder,onStagePortOrderByIdentity}:{context:ContextController;onStagePortOrder:(order:ControlPortOrder | null)=>void;onStagePortOrderByIdentity:(order:ControlPortOrderByIdentity | null)=>void}) {
  const payload=workspace.project; const ir=payload?.ir;
  const activeScope=ir?.stageScopes?.find(scope=>scope.stage===workspace.activeStage);
  const runtimeEvents=ir?.handlerGroups?.find(group=>group.stage===workspace.activeStage);
@@ -40,6 +40,7 @@ export function ControlFlowPanel({context:workspace,onStagePortOrder}:{context:C
                         onVisibleInterfacesChange={workspace.setVisibleInterfaces}
                         expandedInterface={workspace.expandedInterface}
                         onStagePortOrder={onStagePortOrder}
+                        onStagePortOrderByIdentity={onStagePortOrderByIdentity}
                       />
                     </TypeHoverScope>
                   </TypeHoverProvider>
@@ -53,11 +54,52 @@ export function ControlFlowPanel({context:workspace,onStagePortOrder}:{context:C
  </>;
 }
 
+export interface DiagramPortOrderState {
+  projectName: string;
+  order: ControlPortOrder | null;
+  orderByIdentity: ControlPortOrderByIdentity | null;
+}
+
+export type DiagramPortOrderAction =
+  | {type: "SET_ORDER"; projectName: string; order: ControlPortOrder | null}
+  | {type: "SET_IDENTITY_ORDER"; projectName: string; order: ControlPortOrderByIdentity | null}
+  | {type: "SET_PROJECT"; projectName: string};
+
+export function diagramPortOrderReducer(state: DiagramPortOrderState, action: DiagramPortOrderAction): DiagramPortOrderState {
+  switch (action.type) {
+    case "SET_PROJECT": {
+      // Project switched: discard stale order, establish new project identity
+      if (action.projectName === state.projectName) return state;
+      return {projectName: action.projectName, order: null, orderByIdentity: null};
+    }
+    case "SET_ORDER": {
+      if (action.projectName !== state.projectName) return state;
+      if (action.order === null) return {...state, order: null, orderByIdentity: null};
+      if (JSON.stringify(state.order) === JSON.stringify(action.order)) return state;
+      return {...state, order: action.order, orderByIdentity: null};
+    }
+    case "SET_IDENTITY_ORDER": {
+      if (action.projectName !== state.projectName) return state;
+      if (action.order === null) return {...state, order: null, orderByIdentity: null};
+      if (JSON.stringify(state.orderByIdentity) === JSON.stringify(action.order)) return state;
+      return {...state, order: null, orderByIdentity: action.order};
+    }
+    default: return state;
+  }
+}
+
 /** 两张图的局部展示协调；不能修改编译端口集合。 */
 export function useDiagramPortOrder(projectName: string) {
- const [state,setState] = useState<{projectName:string;order:ControlPortOrder|null}>({projectName,order:null});
+ const [state,setState] = useState<DiagramPortOrderState>({projectName,order:null,orderByIdentity:null});
+ // Transition project identity in state on project switch
+ useEffect(() => {
+  setState(current => diagramPortOrderReducer(current, {type: "SET_PROJECT", projectName}));
+ }, [projectName]);
  const onStagePortOrder = useCallback((order:ControlPortOrder|null)=>{
-  setState(current=>current.projectName===projectName && JSON.stringify(current.order)===JSON.stringify(order) ? current : {projectName,order});
+  setState(current=>diagramPortOrderReducer(current,{type:"SET_ORDER",projectName,order}));
  },[projectName]);
- return {controlPortOrder:state.projectName===projectName ? state.order : null,onStagePortOrder};
+ const onStagePortOrderByIdentity = useCallback((order:ControlPortOrderByIdentity|null)=>{
+  setState(current=>diagramPortOrderReducer(current,{type:"SET_IDENTITY_ORDER",projectName,order}));
+ },[projectName]);
+ return {controlPortOrder:state.projectName===projectName ? state.order : null,controlPortOrderByIdentity:state.projectName===projectName ? state.orderByIdentity : null,onStagePortOrder,onStagePortOrderByIdentity};
 }

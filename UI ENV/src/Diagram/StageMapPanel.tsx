@@ -1,8 +1,9 @@
 "use client";
 import type {ContextController} from "@/Context/useContextController";
 import type {ControlPortOrder} from "./stageMapModel";
+import type {ControlPortOrderByIdentity} from "./stageMapModel";
 import {StageMap} from "./StageMap";
-export function StageMapPanel({context:workspace,controlPortOrder}:{context:ContextController;controlPortOrder:ControlPortOrder | null}) {
+export function StageMapPanel({context:workspace,controlPortOrder,controlPortOrderByIdentity}:{context:ContextController;controlPortOrder:ControlPortOrder | null;controlPortOrderByIdentity:ControlPortOrderByIdentity | null}) {
  const payload=workspace.project; const ir=payload?.ir;
  const {stageMapParent,setStageMapParent,hierarchicalStages,layerStages,stageAncestors,openStageChildren}=workspace;
  const stageDetail=workspace.activeStage ? `${workspace.activeStage}${workspace.activeEventLabel ? ` · ${workspace.activeEventLabel}` : ""}` : null;
@@ -35,6 +36,7 @@ export function StageMapPanel({context:workspace,controlPortOrder}:{context:Cont
                     onStageOpen={openStageChildren}
                     onSourceReveal={workspace.openStageDocument}
                     controlPortOrder={controlPortOrder}
+                    controlPortOrderByIdentity={controlPortOrderByIdentity}
                   />
                 </div>
               ) : (

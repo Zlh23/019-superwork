@@ -1,5 +1,5 @@
 "use client";
-import {stageRailPortOrder} from "./stageMapModel";
+import {stageRailPortOrder, stageRailPortOrderByIdentity} from "./stageMapModel";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { requestControlFlow } from "./requestControlFlow";
@@ -19,7 +19,7 @@ import {
   visibleInterfacesFromScene,
 } from "@/Diagram/scene/visibleInterfaces";
 import type { ExpandedInterface } from "@/Diagram/scene/render/handlers";
-import type { ControlPortOrder } from "@/Diagram/stageMapModel";
+import type { ControlPortOrder, ControlPortOrderByIdentity } from "@/Diagram/stageMapModel";
 
 function flowSourceBody(source: string): string {
   const m = String(source || "").match(
@@ -51,6 +51,8 @@ type Props = {
   expandedInterface?: ExpandedInterface | null;
   /** Control IO 栏上→下序，供 StageMap 对齐 */
   onStagePortOrder?: (order: ControlPortOrder | null) => void;
+  /** 语义身份端口排序，优先于 label-only order */
+  onStagePortOrderByIdentity?: (order: ControlPortOrderByIdentity | null) => void;
 };
 
 function prefersReducedMotion(): boolean {
@@ -85,6 +87,7 @@ export function FlowDiagram({
   onVisibleInterfacesChange,
   expandedInterface = null,
   onStagePortOrder,
+  onStagePortOrderByIdentity,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const envToggleRef = useRef(onEnvToggle);
@@ -97,6 +100,8 @@ export function FlowDiagram({
   visibleInterfacesRef.current = onVisibleInterfacesChange;
   const portOrderRef = useRef(onStagePortOrder);
   portOrderRef.current = onStagePortOrder;
+  const portOrderByIdentityRef = useRef(onStagePortOrderByIdentity);
+  portOrderByIdentityRef.current = onStagePortOrderByIdentity;
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"render" | "source">("render");
   const genRef = useRef(0);
@@ -141,7 +146,12 @@ export function FlowDiagram({
         const map = captureSceneMapper(svg, hostRef.current);
         mountStageRailOverlay(hostRef.current, svg, lastScene, {map});
         mountInterfaceExpandOverlay(hostRef.current, svg, lastScene, map);
-        portOrderRef.current?.(stageRailPortOrder(lastScene));
+        const identityOrder = stageRailPortOrderByIdentity(lastScene);
+        if (identityOrder) {
+          portOrderByIdentityRef.current?.(identityOrder);
+        } else {
+          portOrderRef.current?.(stageRailPortOrder(lastScene));
+        }
       }
     };
 
@@ -188,13 +198,13 @@ export function FlowDiagram({
         host.scrollTop = stableScrollTop;
 
       } catch (err) {
-        if (!cancelled && gen === genRef.current) {
-          lastScene = null;
-          host.replaceChildren();
-          visibleInterfacesRef.current?.([]);
-          portOrderRef.current?.(null);
-          setError(String((err as Error).message || err));
-        }
+        if (cancelled || gen !== genRef.current) return;
+        lastScene = null;
+        host.replaceChildren();
+        visibleInterfacesRef.current?.([]);
+        portOrderByIdentityRef.current?.(null);
+        portOrderRef.current?.(null);
+        setError(String((err as Error).message || err));
       }
     })();
 
