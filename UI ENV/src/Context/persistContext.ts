@@ -1,4 +1,4 @@
-import type { FlowIR } from "../shared/bridge/Compiler/flow/types";
+import type { FlowIR } from "../shared/bridge/Compiler/flow";
 import type {
   WorkspaceFocus,
   WorkspaceViewState,

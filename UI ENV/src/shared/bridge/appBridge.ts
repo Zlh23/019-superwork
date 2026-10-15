@@ -1,19 +1,139 @@
 /**
- * UI-side wire DTOs for App Bridge Alpha 1.0.001.
+ * UI-side wire DTOs for App Bridge Alpha 1.0.002.
  * The normative field/status contract lives in _docs/bridge/app-bridge.openapi.yaml.
  * Keep these types aligned with that document; do not import Backend runtime code.
  */
-import type { EnvironmentDoc } from "@/Documents/components/EnvironmentPanel";
-import type { ProjectDocView as ProjectOverview } from "@/Documents/components/ProjectOverviewCard";
-import type { TestDirectory } from "@/Context/model";
-import type { FlowIR, FlowViewModel } from "./Compiler/flow/types";
-import type { StageMapTopology, FlowTabGroup } from "./Compiler/flow/types";
+import type { FlowIR } from "./Compiler/flow/types";
+import type { StageMapTopology, FlowTabGroup, FlowViewModel } from "./Compiler/flow/types";
+import type { TypesCatalog } from "./ProjectDocuments/typeRefs";
+import type { DesignReading } from "./ProjectDocuments/parseDocParts";
 
 export type AppBridgeVersion = "Alpha 1.0.002";
 export type ErrorEnvelope = { error: string; errors?: string[] };
 
 export type ProjectCatalogDTO = { projects: string[]; root: string };
-export type ProjectDocumentDTO = ProjectOverview & { testPath: string };
+
+/** Pure data projection of the Environment document. */
+export type EnvironmentDoc = {
+  name: string;
+  file: string;
+  markdown: string;
+  parts: EnvDocParts;
+  types?: TypesCatalog;
+  error?: string;
+};
+
+export type InterfaceBodyStep = {
+  kind: "pseudo" | "call" | "note";
+  text: string;
+  depth?: number;
+  sourceFile?: string;
+  stepId?: string;
+};
+
+export type DomainInterface = {
+  segmentation?: import("./Compiler/flow/types").NoteSegmentation;
+  sig: string;
+  declarationKind?: "interface" | "stage-behavior";
+  desc: string;
+  pseudo: string;
+  steps?: InterfaceBodyStep[];
+  event?: string;
+  phases: PhaseTests[];
+  callTree?: {
+    domain: string;
+    interface: string;
+    children: Array<{
+      domain: string;
+      interface: string;
+      children: unknown[];
+    }>;
+  } | null;
+};
+
+export type EnvDomain = {
+  name: string;
+  intro: string;
+  desc?: string;
+  state?: string;
+  fields?: Array<{ name: string; typeName: string; typeRef: string; meaning: string }>;
+  interfaces: DomainInterface[];
+  implMarkdown?: string;
+  overviewMarkdown?: string;
+  implementationFiles?: string[];
+  resolvedImplementationFiles?: string[];
+  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number }>;
+  sourceClaims?: SourceClaimDTO[];
+  sourceChanges?: SourceChangeDTO[];
+  sourceChangeErrors?: string[];
+  implementationSkills?: string[];
+  implementationContract?: {
+    markdown: string;
+    sections: Record<string, string>;
+  };
+  documents?: DomainDocumentFile[];
+};
+
+export type EnvDocParts = {
+  intro: string;
+  composition: string;
+  preTests: string;
+  phases: PhaseTests[];
+  domains: EnvDomain[];
+};
+
+export type TestRow = {
+  title?: string;
+  in: string;
+  out: string;
+  note: string;
+  pass?: boolean;
+  status?: "pending" | "pass" | "fail";
+};
+
+export type PhaseTests = {
+  title: string;
+  body?: string;
+  rows?: TestRow[];
+  aiRows?: TestRow[];
+  human?: string[];
+};
+
+export type DomainDocumentFile = {
+  id: string;
+  title: string;
+  path: string;
+  markdown: string;
+  reading?: DesignReading;
+  implementedInterfaces: string[];
+  implementationFiles: string[];
+  resolvedImplementationFiles?: string[];
+  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number }>;
+  sourceClaims?: SourceClaimDTO[];
+  sourceChanges?: SourceChangeDTO[];
+  sourceChangeErrors?: string[];
+  implementationSkills: string[];
+};
+
+/** Pure data projection of the Project document. */
+export type ProjectDocView = {
+  path: string;
+  markdown: string;
+  headText: string;
+  phases: PhaseTests[];
+};
+
+export type TestDirectory = {
+  title: string;
+  source: string;
+  focus: { envName: string; domain?: string; interface?: string; internalFile?: string; testId?: string } | null;
+  passed: number;
+  total: number;
+  tests: Array<{ title: string; input: string; expected: string; note: string; status: string }>;
+  children: TestDirectory[];
+};
+
+export type ProjectDocumentDTO = ProjectDocView & { testPath: string };
 export type EnvironmentDocumentDTO = EnvironmentDoc & { testPath: string };
 
 export type ProjectSnapshotDTO = {

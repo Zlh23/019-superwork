@@ -2,18 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowIR } from "../shared/bridge/Compiler/flow";
-import type { ProjectSnapshotDTO, ProjectUpdateDTO } from "../shared/bridge/appBridge";
+import type { ProjectSnapshotDTO, ProjectUpdateDTO, SourceAnnotationViewDTO } from "../shared/bridge/appBridge";
 import {resolveDocumentNavigation} from "./documentNavigation";
 import { mergeTypeCatalogs } from "../shared/bridge/ProjectDocuments/typeRefs";
 import {
   type FocusInput,
   type AnnotationNavigationTarget,
+  type AnyAnnotationNavigationTarget,
   type WorkspaceFocus,
   type InterfaceSelection,
   type WorkspaceProject,
   type WorkspaceViewState,
   resolveAnnotationNavigation,
+  matchAnnotation,
+  revealAnnotation,
 } from "./model";
+import type { SourceAnnotationNavigationTarget } from "./model";
 import {
   usesStageDirectory,
   resolveViewOnAccept,
@@ -69,7 +73,7 @@ export function useContextController(projects: string[]) {
     setFocus(null);
   }, []);
 
-  const requestProjectSnapshot = useCallback(async (name: string) => {
+  const requestProjectSnapshot = useCallback(async (name: string): Promise<WorkspaceProject | null> => {
     const generation = ++requestGeneration.current;
     const previousName = selectedRef.current;
     const memory = { ...viewRef.current };
@@ -86,7 +90,7 @@ export function useContextController(projects: string[]) {
       setProject(null);
       clearView();
       loadingView.current = false;
-      return;
+      return null;
     }
 
     setLoading(true);
@@ -107,7 +111,7 @@ export function useContextController(projects: string[]) {
         projectDoc: data.projectDoc || null,
         environments: data.environments || [],
       };
-      if (generation !== requestGeneration.current) return;
+      if (generation !== requestGeneration.current) return null;
       const view = resolveViewOnAccept({
         projectName: name,
         ir,
@@ -122,12 +126,14 @@ export function useContextController(projects: string[]) {
       writePersistedView(name, view);
       loadingView.current = false;
       setPersistReady(true);
+      return next;
     } catch (error) {
-      if (generation !== requestGeneration.current) return;
+      if (generation !== requestGeneration.current) return null;
       setProject(emptyFailure(name, error));
       clearView();
       loadingView.current = false;
       setPersistReady(false);
+      return null;
     } finally {
       if (generation === requestGeneration.current) {
         setLoading(false);
@@ -224,7 +230,7 @@ export function useContextController(projects: string[]) {
   }, []);
 
   const setDocsFocus = useCallback((target: FocusInput) => {
-    const resolved = resolveAnnotationNavigation(project, target).focus || {...target};
+    const resolved = { ...target };
     if (!resolved.interface && resolved.internalFile && target.testId !== "") {
       const domain = project?.environments.find(env=>env.name === resolved.envName)?.parts.domains.find(domain=>domain.name === resolved.domain);
       const document = domain?.documents?.find(doc=>`__document__:${doc.id}` === resolved.internalFile);
@@ -257,16 +263,45 @@ export function useContextController(projects: string[]) {
     });
   }, [project]);
 
-  const revealAnnotationTarget = useCallback((target: AnnotationNavigationTarget) => {
-    const navigation = resolveAnnotationNavigation(project, target);
-    if (navigation.stage) selectStage(navigation.stage, navigation.stageTabId);
-    if (navigation.focus) {
-      setFocus((current) => ({
-        ...navigation.focus!,
-        rev: (current?.rev || 0) + 1,
-      }));
+  const revealAnnotationTarget = useCallback(async (target: AnyAnnotationNavigationTarget) => {
+    // Runtime guard: only accept source-identity targets
+    if (!("project" in target) || !("sourceRevision" in target) || !("sourceFile" in target) || !("annotationKey" in target)) {
+      return;
     }
-  }, [project, selectStage]);
+    const sourceTarget = target as SourceAnnotationNavigationTarget;
+
+    // Verify project name matches
+    if (!project?.name || project.name !== sourceTarget.project) {
+      return;
+    }
+
+    try {
+      const navigation = await revealAnnotation(sourceTarget, {
+        readAnnotationView: async (proj) => {
+          const response = await fetch(`/api/annotations?${new URLSearchParams({ project: proj })}`);
+          const annotationView = await response.json() as SourceAnnotationViewDTO & { error?: string };
+          if (annotationView.error || !annotationView.annotations) {
+            throw new Error(annotationView.error || "No annotations");
+          }
+          return { sourceRevision: annotationView.sourceRevision, annotations: annotationView.annotations };
+        },
+        refreshProjectSnapshot: requestProjectSnapshot,
+        getGeneration: () => requestGeneration.current,
+        isSelectedProject: (proj) => selectedRef.current === proj,
+        currentProject: project,
+      });
+
+      if (navigation?.stage) selectStage(navigation.stage, navigation.stageTabId);
+      if (navigation?.focus) {
+        setFocus((current) => ({
+          ...navigation.focus!,
+          rev: (current?.rev || 0) + 1,
+        }));
+      }
+    } catch {
+      // Network error or failed navigation; cannot resolve annotation
+    }
+  }, [project, selectStage, requestProjectSnapshot, requestGeneration, selectedRef]);
 
   const selectDomain = useCallback((target: { envName: string; domain: string }) => {
     setFocus((current) => ({

@@ -72,8 +72,9 @@ endWorkspace()
   unmount Review.runAnnotations as coroutine : useContextController.ts
   $ Context 关闭 SSE，撤销在途项目请求提交权；释放 Context 的焦点观察器与子树 : useContextController.ts
 
-revealAnnotation({{AnnotationNavigationTarget}})
-  $ 依据 sourceRevision / sourceFile / annotationKey 在当前 ProjectSnapshot 的源码 marker 投影中定位 : model.ts
+revealAnnotation({{SourceAnnotationNavigationTarget}})
+  $ 读取 AnnotationView.sourceRevision；不匹配时重新读取 ProjectSnapshot 和 AnnotationView : useContextController.ts
+  $ 依据 sourceFile / annotationKey 在当前源码 marker 投影中定位 : model.ts
   $ 从当前 marker 投影反查文档 Focus、Stage 与事件页签；无匹配时保持为空 : model.ts
   $ 规范化内部文档页签身份并提交新的 Focus revision : useContextController.ts
 ```
@@ -132,28 +133,37 @@ Context 不引入 Compiler 运行时，也不读取 Interface 体为图形生成
 
 选择内部设计时，如果未显式选择 Interface 且设计认领接口，Context 将其首个接口作为统一 Focus，避免文档本地自动展开与测试树位置不一致。
 
-## 重构目标与实现迁移
+## 实现迁移与交付
 
 该设计承担：维护当前项目/快照、阅读位置、Stage 目录与唯一 Focus，提供公开导航并处理异步请求、更新及恢复。
 
-### 目标契约
+### 已完成实现
 
-明确 Context 是唯一 project/focus/read-location owner，对外提供可供 Documents、Diagram、Annotations、ProjectInspector 调用的导航/selection interface；移除不存在的 Review host-ready 事件合同，改为实际 composition/props 调用；将 `EnvironmentDoc`、`ProjectDocView`/`ProjectDocumentDTO` 与 `TestDirectory` 的 wire 数据结构从 Documents/Context 实现模块移入 `shared/bridge/appBridge.ts`，Context 只依赖该中立 DTO 并映射为本地快照状态。
+- `shared/bridge/appBridge.ts` 定义所有 wire DTO（EnvironmentDoc、ProjectDocView、TestDirectory、PhaseTests、TestRow、InterfaceBodyStep、DomainInterface、EnvDomain、EnvDocParts），不导入 Backend 或 Documents 组件类型
+- `Context/model.ts` 从 appBridge 导入并 re-export 类型，消除重复定义
+- `Context/useContextController.ts` 实现 project selection、snapshot loading、SSE reload、annotation reveal with source-identity resolution
+- `Context/persistContext.ts` 实现 localStorage 读写、ViewState sanitization、同名项目重载优先级（内存 > 持久化 > 默认）
+- `Context/documentNavigation.ts` 从 Focus 投影文档页签导航
+- `Context/useContextLifecycle.ts` 管理 Start/Update 生命周期
+- `Context/useContextFocus.ts` 订阅 Focus 变化并更新 DOM data attributes
+- `shared/bridge/Compiler/flow/index.ts` re-export Flow IR 类型
+- `shared/bridge/ProjectDocuments/*` 纯展示解析层（无变更）
+- `shared/bridge/backendProxy.ts` HTTP 代理（U-01 已有测试）
 
-### 审查基线与实现差距
+### Annotation 源码身份导航
 
-项目 Focus 状态由 `useContextController` 持有；生命周期/异步事件链和 localStorage 往返缺直接 hook/组件覆盖。Context 从 Documents 组件模块导入展示类型；同名项目恢复优先级未定义。ReviewHostReady 事件在源码不存在，实际由 `FlowWorkbench` 直接组合挂载。
+`revealAnnotation()` 使用 `SourceAnnotationNavigationTarget`（project + sourceRevision + sourceFile + annotationKey），这是唯一权威且有效的导航目标类型。sourceRevision 来自 App Bridge GET /api/annotations 返回的 `SourceAnnotationViewDTO.sourceRevision`（项目编译源码的内容指纹），不是 ProjectSnapshotDTO 或 __Project.md 的文本。若 sourceRevision 与当前不符，先刷新 ProjectSnapshot 并重新获取 AnnotationView，再对最新快照解析。Context 从 `DomainDocumentFile.implementationFiles` / `resolvedImplementationFiles` 和 `InterfaceBodyStep.sourceFile` 建立 sourceFile → {envName, domainName, interfaceSig, documentId} 映射；Interface 通过 `implementedInterfaces` 关联内部设计。sourceFile 和 annotationKey 必须精确匹配且恰好一个；无匹配或多重归属时返回空导航，不生成虚构 Focus。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+实现使用依赖注入的 helper `revealAnnotation(target, deps)`，让 stale refresh 路径可测试：deps 提供 readAnnotationView、refreshProjectSnapshot、getGeneration、isSelectedProject 和 currentProject。
+
+`LegacyAnnotationNavigationTarget` 仅供未迁移 consumer（如当前 ReviewWorkspace）编译的类型兼容；运行时直接拒绝，不用于导航。旧 compilation/display ID（stage/flowElementId/stepId 作为持久身份）已废弃。
+
+**测试覆盖：** stale-refresh.test.mjs 测试成功用例（stale revision → refresh → resolve to new Domain/Stage）和项目切换中断用例（refresh 期间 project/generation 变化 → 返回 null）。
 
 ### 依赖与责任
 
-主 Agent 的 Domain 设计 新 UI Domain 与 composition 确定；[project-selection](project-selection.md)、Annotations 和 ProjectInspector 的消费者接口按提供者契约迁移。
+主 Agent 的 Domain 设计确定新 UI Domain 与 composition；[project-selection](project-selection.md)、Annotations 和 ProjectInspector 的消费者接口按提供者契约迁移。主 Agent 负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent 负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。
 
-主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+### 交付依据与验证
 
-### 交付依据
-
-Project change、Focus、reveal revision、异步事件取消、localStorage restore 和同名项目选择优先级都有明确测试/文档；consumer 通过公开 Context interface。运行 Context hook tests、UI typecheck。
-
-一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+直接单元测试覆盖：Focus 解析、ViewState sanitization、localStorage 持久化、同名项目重载优先级、stale domain fallback、annotation source-identity resolution（stale revision、新快照解析、无匹配、null project、项目切换中断）、document navigation 投影。具体命令见 [`_docs/test/_UI-ENV.md`](../../test/_UI-ENV.md) 的 Context / project-context 场景。Consumer 通过公开 Context interface 交互。一次只交付该内部设计，主 Agent 独立复核后才认定完成。

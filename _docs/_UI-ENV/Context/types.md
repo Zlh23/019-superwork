@@ -28,9 +28,9 @@ WorkspaceProject 是唯一项目快照；WorkspaceViewState 保存 Stage、事�
 | interface | string | 是 | 所属内部文档中的 Interface 签名 |
 | testId | string | 是 | 测试身份 |
 
-## AnnotationNavigationTarget
+## SourceAnnotationNavigationTarget
 
-可导航的源码批注目标；不继承基于编译节点 ID 的旧 FocusInput target。Context 依据当前 ProjectSnapshot 的源修订、source file 与 annotationKey 解析完整位置；未解析或不唯一时不产生虚构页面或几何。
+可导航的源码批注目标；不继承基于编译节点 ID 的旧 FocusInput target。Context 依据 sourceRevision（来自 AnnotationView，GET /api/annotations）、sourceFile 与 annotationKey 解析完整位置；未解析或不唯一时不产生虚构页面或几何。sourceRevision 属于 AnnotationView，不属于 ProjectSnapshot。这是唯一权威且有效的导航目标类型。
 
 | 字段 | 类型 | 可选 | 含义 |
 | --- | --- | --- | --- |
@@ -38,4 +38,7 @@ WorkspaceProject 是唯一项目快照；WorkspaceViewState 保存 Stage、事�
 | sourceRevision | string | 否 | 生成导航意图时读取的源码修订；不匹配时刷新后重解析 |
 | sourceFile | string | 否 | marker 所在的项目源码文件路径 |
 | annotationKey | string | 否 | marker 与同文件下方记录的配对键；批注身份 |
-| stage / flowElementId / stepId | string | 否 | 旧 UI target 形态，迁移历史；不能作为源码批注身份 |
+
+## LegacyAnnotationNavigationTarget（已弃用）
+
+仅供未迁移 consumer 编译的类型兼容；运行时直接拒绝，不用于导航。包含旧字段：`envName`/`environment`/`domain`/`internalFile`/`interface`/`stage`/`flowElementId`/`stepId`。

@@ -1,4 +1,4 @@
-import type {EnvironmentDoc} from "@/Documents/components/EnvironmentPanel";
+import type {EnvironmentDoc} from "../shared/bridge/appBridge";
 import type {WorkspaceFocus} from "./model";
 
 export type DocumentNavigation = {activeName:string;sectionId:string;ifaceSig:string;designTab:string};

@@ -77,8 +77,8 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 ### Context / project-context
 
 - [ ] 以 [project-context](../_UI-ENV/Context/project-context.md) 的正式输入与当前生产入口验证：维护当前项目/快照、阅读位置、Stage 目录与唯一 Focus，提供公开导航并处理异步请求、更新及恢复。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：Project change、Focus、reveal revision、异步事件取消、localStorage restore 和同名项目选择优先级都有明确测试/文档；consumer 通过公开 Context interface。运行 Context hook tests、UI typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：Project change、Focus、reveal revision、异步事件取消、localStorage restore 和同名项目选择优先级都有明确测试/文档；consumer 通过公开 Context interface。运行 `cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/context/context-unit.test.mjs`（20 项）、`cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/context/documentNavigation.test.mjs`（3 项）、`cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/context/stale-refresh.test.mjs`（2 项）；UI typecheck。
+- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；appBridge.ts wire DTO 为唯一 source，不导入 Backend 或 Documents 组件类型；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Context / project-selection
 
