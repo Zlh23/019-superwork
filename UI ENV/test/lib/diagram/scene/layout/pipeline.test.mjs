@@ -33,9 +33,32 @@ for(const stage of ['Start','Update','End','Plan','Build'])for(const collapsed o
   const scene=projected.scene;
   const geometry = structuredClone(scene);
   delete geometry.drawingElements;
+  delete geometry.overlayObstacles;
   for (const env of geometry.environments) delete env.colors;
   for (const message of geometry.messages) delete message.labelPlacement;
-  assert.deepEqual(geometry,JSON.parse(JSON.stringify(original)), 'client layout preserves the existing geometry for the same logical model');
+  const originalGeometry = JSON.parse(JSON.stringify(original));
+  delete originalGeometry.overlayObstacles;
+  assert.deepEqual(geometry, originalGeometry, 'client layout preserves the existing geometry for the same logical model');
+  // Final overlay snapshot: verify projectScene's refreshed snapshot tracks final labelPlacement and StageRail curves
+  if (scene.overlayObstacles) {
+    const labelObs = scene.overlayObstacles.filter(o => o.kind === 'label' && o.id.startsWith('label:call'));
+    for (const obs of labelObs) {
+      const msg = scene.messages.find(m => m.id === obs.id.slice(6));
+      if (msg && msg.labelPlacement) {
+        assert.ok(Math.abs(obs.box.x - (msg.labelPlacement.midX - obs.box.width / 2)) < 2, 'label obstacle must track final labelPlacement.midX');
+        assert.ok(Math.abs(obs.box.y - (msg.labelPlacement.aboveY - obs.box.height / 2)) < 2 || Math.abs(obs.box.y - (msg.labelPlacement.belowY - obs.box.height / 2)) < 2, 'label obstacle must track final labelPlacement aboveY or belowY');
+      }
+    }
+    const stagerailObs = scene.overlayObstacles.filter(o => o.id.startsWith('stagerail:'));
+    for (const obs of stagerailObs) {
+      const curveId = obs.id.slice(10);
+      const curve = scene.stageRail ? scene.stageRail.curves.find(c => c.id === curveId) : null;
+      if (curve) {
+        assert.ok(obs.box.x <= Math.min(curve.x1, curve.x2) + 2 && obs.box.x + obs.box.width >= Math.max(curve.x1, curve.x2) - 2, 'stagerail obstacle must span final curve x bounds');
+        assert.ok(obs.box.y <= Math.min(curve.y1, curve.y2) + 2 && obs.box.y + obs.box.height >= Math.max(curve.y1, curve.y2) - 2, 'stagerail obstacle must span final curve y bounds');
+      }
+    }
+  }
   assert.ok(scene.tabGroups.every(group => vm.tabGroups.find(def => def.id === group.id)?.displayFrame !== false));
   assert.ok(Number.isFinite(scene.width)&&Number.isFinite(scene.height));
   const actors=new Map(scene.actors.map(actor=>[actor.id,actor]));

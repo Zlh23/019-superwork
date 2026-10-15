@@ -71,9 +71,29 @@ Plan、Build 与生命周期页面；多个 Environment 折叠与接口展开；
 
 ### 审查基线与实现差距
 
-`buildSceneMeta` active 默认回退、缺失上游 ID 的最终失败点、Interface 展开过滤 module actor 未在文档写明；临时 await 范围与最终 await 激活共用函数；展开范围框不作为 obstacle 是现有约定；几何接线需与相邻设计一致。
+已按 U-10 契约完成所有实现差距：
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+- `buildSceneMeta`：openStages null/undefined 默认全部 stages，显式空数组表示无 stage；activeTabs null/undefined 默认首个 tab，显式空数组表示无 tab。
+- `projectScene`：缺少 sequenceModel 时 fail-fast 抛出明确错误。
+- `expandInterfaceInScene`：要求精确 (envName, domain, interface) 模块身份；segmentation/membership 缺失时 fail-fast；不匹配目标返回 null；仅对 module kind 展开。
+- `retainOverlayGeometry`：最终布局后固化 overlayObstacles 快照，包含 node（actor/notes/decisions）、label（消息文本）、activation（call/await/lit）、wire（消息线 + 已连接 StageRail 曲线）；Environment/Frame/Interface-expansion 容器不作为 obstacle。
+- 临时 await 范围（frame 计算用）与最终 await 激活（绘制用）保持分离。
+
+### 测试与验证
+
+U-10 专属直接测试：`UI ENV/test/lib/diagram/scene/layout/sceneContract.test.mjs`（11 tests）
+- projectScene 缺少 sequenceModel fail-fast
+- openStages 默认/显式空/显式值 3 种语义
+- activeTabs 默认/显式空/显式值 3 种语义
+- interface 展开身份匹配、segmentation/membership fail-fast
+- overlayObstacles 包含 labels/activations/wires/StageRail 曲线、排除容器
+- 不匹配接口目标无展开
+
+测试命令：`cd "UI ENV" && node --test test/lib/diagram/scene/layout/sceneContract.test.mjs`
+
+### 浏览器限制
+
+本设计不直接产生浏览器行为；几何计算为纯函数，浏览器仅负责 SVG 渲染与屏幕变换。未验证场景：实际 SVG 布局视觉、overlay 路由曲线碰撞、浏览器字体度量差异。
 
 ### 依赖与责任
 

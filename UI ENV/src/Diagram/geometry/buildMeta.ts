@@ -6,7 +6,7 @@ export function buildSceneMeta(vm: Partial<FlowViewModel>): SceneMeta {
   return {
     collapsedActors: new Set(vm.sequenceModel?.actors.filter(actor => actor.collapsed).map(actor => actor.name) || []),
     stages: vm.stages || [],
-    active: new Set(vm.openStages || vm.stages || []),
+    active: new Set(vm.openStages == null ? (vm.stages || []) : vm.openStages),
     tabGroups: vm.tabGroups || [],
     activeTabs: new Set(vm.activeTabs || []),
     exportNames: new Set(vm.exportNames || []),
