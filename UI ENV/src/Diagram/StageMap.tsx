@@ -432,7 +432,7 @@ export function StageMap({
       window.removeEventListener("resize", refit);
       ro?.disconnect();
     };
-  }, [svgMarkup, tabGroups]);
+  }, [svgMarkup, tabGroups, ir.stageParents, layout]);
 
   if (!stages.length) {
     return (

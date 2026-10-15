@@ -4,7 +4,6 @@ import type { SourceClaimDTO, SourceChangeDTO } from "@/shared/bridge/appBridge"
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -13,9 +12,7 @@ import {
 } from "react";
 import { DesignDescription } from "./DesignDescription";
 import type { DesignReading } from "../../shared/bridge/ProjectDocuments/parseDocParts";
-import { MarkdownView } from "@/Documents/components/MarkdownView";
-import { OverviewSectionsView, EnvironmentIntro, DomainOverview } from "@/Documents/components/OverviewSectionsView";
-import { parseOverviewSections } from "../../shared/bridge/ProjectDocuments/overviewSections";
+import { EnvironmentIntro, DomainOverview } from "@/Documents/components/OverviewSectionsView";
 import {
   type PhaseTests,
   type TestRow,
@@ -210,17 +207,6 @@ const DOMAIN_DOC_TAB_PREFIX = "__document__:";
 
 const EMPTY_DOMAINS: EnvDomain[] = [];
 
-function matchIfaceSig(a: string, b: string): boolean {
-  const name = (value: string) => String(value || "")
-    .replace(/^(?:interface|method)\s+/i, "")
-    .replace(/\s*·\s*.*$/, "")
-    .split("(")[0]
-    .trim();
-  const bareA = name(a);
-  const bareB = name(b);
-  return Boolean(bareA) && bareA === bareB;
-}
-
 /** 右侧：Environment 顶层页签 → 固定概览框 / Domain 框（中间可拖分割） */
 export function EnvironmentPanel({
   environments,
@@ -276,12 +262,6 @@ export function EnvironmentPanel({
     () => domains.find((d) => d.name === sectionId) || null,
     [domains, sectionId],
   );
-
-  const activeIface = useMemo(() => {
-    if (!activeDomain?.interfaces.length || !ifaceSig) return null;
-    if (ifaceSig.startsWith(DOMAIN_DOC_TAB_PREFIX)) return null;
-    return activeDomain.interfaces.find((i) => i.sig === ifaceSig) || null;
-  }, [activeDomain, ifaceSig]);
 
   const sectionTabs = useMemo(
     () =>
@@ -364,7 +344,6 @@ export function EnvironmentPanel({
                           <DomainSection
                             envName={env.name}
                             domain={activeDomain}
-                            iface={activeIface}
                             activeTab={ifaceSig}
                             designTab={designTab}
                             focus={focus}
@@ -420,7 +399,6 @@ export function EnvironmentPanel({
 export function DomainSection({
   envName,
   domain,
-  iface,
   activeTab,
   designTab,
   accentColor,
@@ -433,7 +411,6 @@ export function DomainSection({
 }: {
   envName: string;
   domain: EnvDomain;
-  iface: DomainInterface | null;
   activeTab: string;
   designTab: string;
   focus?: DocsFocus | null;
@@ -445,7 +422,7 @@ export function DomainSection({
   onIfaceChange: (sig: string) => void;
   onDesignTabChange: (tab: string) => void;
 }) {
-  const [expandedIfaceSig, setExpandedIfaceSig] = useState("");
+  const [expandedSelection, setExpandedSelection] = useState<{ scope: string; sig: string }>({ scope: "", sig: "" });
   const stackRef = useRef<HTMLDivElement>(null);
   const designStackRef = useRef<HTMLDivElement>(null);
   const draggingSplit = useRef(false);
@@ -462,37 +439,18 @@ export function DomainSection({
     designTab && designItems.some((item) => item.id === designTab)
       ? designTab
       : designItems[0]?.id || "";
-  const ownedKey = (domain.documents || [])
-    .map((doc) => `${doc.id}:${(doc.implementedInterfaces || []).join(",")}`)
-    .join("|");
-
-  // 仅本地对齐展开方法；禁止在 effect 里 onIfaceChange/onDesignTabChange 回写 focus（会与父级灌入死循环）
-  useEffect(() => {
-    setExpandedIfaceSig("");
-  }, [domain.name]);
-
-  useEffect(() => {
-    if (!iface?.sig) return;
-    setExpandedIfaceSig((prev) =>
-      matchIfaceSig(prev, iface.sig) ? prev : iface.sig,
-    );
-  }, [iface?.sig]);
-
-  useEffect(() => {
-    const owned =
-      domain.documents?.find(
-        (doc) => `${DOMAIN_DOC_TAB_PREFIX}${doc.id}` === resolvedDesignTab,
-      )?.implementedInterfaces || [];
-    if (!owned.length) {
-      setExpandedIfaceSig((prev) => (prev ? "" : prev));
-      return;
-    }
-    const pick = (sig: string) =>
-      owned.find((item) => matchIfaceSig(item, sig)) || "";
-    // 外部图点击带来的 activeTab 优先；否则旧本地选择会把导航拉回文档首方法。
-    const next = pick(activeTab) || pick(expandedIfaceSig) || owned[0];
-    if (next !== expandedIfaceSig) setExpandedIfaceSig(next);
-  }, [resolvedDesignTab, ownedKey, domain.name, activeTab, expandedIfaceSig]);
+  const activeDocument = domain.documents?.find(
+    (doc) => `${DOMAIN_DOC_TAB_PREFIX}${doc.id}` === resolvedDesignTab,
+  );
+  const ownedIfaces = activeDocument?.implementedInterfaces || [];
+  const selectionScope = `${envName}|${domain.name}`;
+  const localSelection = expandedSelection.scope === selectionScope ? expandedSelection.sig : "";
+  // Context-selected methods win; otherwise keep a valid local choice, then use the first owned method.
+  const expandedIfaceSig = ownedIfaces.includes(activeTab)
+    ? activeTab
+    : ownedIfaces.includes(localSelection)
+      ? localSelection
+      : ownedIfaces[0] || "";
 
   const onSplitPointerDown = useCallback((event: ReactPointerEvent) => {
     event.preventDefault();
@@ -530,18 +488,14 @@ export function DomainSection({
 
   const hasFields = Boolean(domain.fields?.length);
   const fields = domain.fields || [];
-  const activeDocument = domain.documents?.find(
-    (doc) => `${DOMAIN_DOC_TAB_PREFIX}${doc.id}` === resolvedDesignTab,
-  );
   const expandedIface =
     expandedIfaceSig
       ? domain.interfaces.find((i) => i.sig === expandedIfaceSig) || null
       : null;
   const selectImplementedInterface = (sig: string) => {
-    setExpandedIfaceSig(sig);
+    setExpandedSelection({ scope: selectionScope, sig });
     onIfaceChange(sig);
   };
-  const ownedIfaces = activeDocument?.implementedInterfaces || [];
   const activeSourceFiles = activeDocument?.sourceClaims
     ? activeDocument.sourceClaims.map(claim => claim.path)
     : [...new Set([...(activeDocument?.resolvedImplementationFiles || []), ...(activeDocument?.implementationFiles || [])])];
@@ -628,7 +582,7 @@ export function DomainSection({
         ) : (
           <>
             <DesignDistribution label="内部设计" groups={domainDistributionGroups(domain).map((group,index)=>({...group,...designItems[index],title:group.title}))}
-              activeId={resolvedDesignTab} onChange={id=>{setExpandedIfaceSig("");onDesignTabChange(id);}} />
+              activeId={resolvedDesignTab} onChange={id=>{setExpandedSelection({ scope: selectionScope, sig: "" });onDesignTabChange(id);}} />
             <div
               className="doc-tabbed-panel domain-content-body domain-design-document"
               role="tabpanel"

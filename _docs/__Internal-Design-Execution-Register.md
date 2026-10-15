@@ -80,6 +80,8 @@
 
 卡片完成后的 UI Hooks lint follow-up：UI 全量测试 329/329、typecheck、production build、已改生产文件的 scoped lint（0 errors、6 warnings）及 `git diff --check` 均通过。全量 UI lint 当前仍为 24 errors/63 warnings；剩余 errors 位于 AnnotationWorkspace 19、useContextLifecycle 1、EnvironmentPanel 3、useDocsPanelLayout 1。此结果不改变 46/46 卡片验收状态，也不表示全量 lint 通过；更广泛产品场景和 Agent Plan/Build runtime 仍未验证，未声称用户环境已恢复。
 
+2026-10-16 用户要求保持前后端运行并清理已发现问题后，主 Agent 完成 UI React Hooks lint 修复：AnnotationWorkspace 将批注偏移读取改为 SSR-safe storage snapshot，并在 layout effect 中测量 DOM 与计算连线；EnvironmentPanel 派生方法选择；useDocsPanelLayout 使用外部存储快照；Context lifecycle 使用服务端/客户端快照；StageMap effect 纳入当前 layout 依赖。验证：UI 329/329、Backend 435/435、两侧 typecheck、UI production build；UI 全量 lint 0 errors/57 warnings；两侧 `npm ls --depth=0` 无依赖冲突；UI 页面、UI `/api/projects` 和经 UI 代理返回的 `/api/project` 均为 200，快照 errors 为 0。前端 `127.0.0.1:9664` 与后端 `127.0.0.1:9765` 留在本任务后台运行。剩余 lint warnings 和更广泛产品场景/Agent Plan-Build runtime 未验证均不被描述为零风险或全部产品验收完成。
+
 - B-01: `d23591a`（源码装配、批注记录、sourceMap 与写回）；B-01 snapshot baseline: `2f07678`。
 - B-02: `0853f6a`（批注 YAML 从阅读投影中剔除）。
 - C-01: `c87e2c6`; C-02: `9039e43`; C-03: `2725d7f`。

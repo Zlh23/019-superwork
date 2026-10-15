@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { routeOverlayCurvePlan } from "@/Diagram/overlayRouting";
 import { annotationEdgeEndpoints, expandBox, layoutAnnotationCards, type AnnotationCardLayout, type Box } from "@/Annotations/annotationLayout";
 import type { AnnotationChoiceRequestDTO, ErrorEnvelope, SourceAnnotationDTO, SourceAnnotationViewDTO } from "@/shared/bridge/appBridge";
@@ -15,6 +15,38 @@ type Props = {
 };
 
 const esc = (value: string) => typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
+const ANNOTATION_OFFSET_STORAGE_PREFIX = "my-ai-workspace:annotations:";
+
+function subscribeToAnnotationStorage(callback: () => void) {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function getAnnotationOffsetSnapshot(project: string) {
+  if (!project || typeof window === "undefined") return "";
+  try {
+    return JSON.stringify(window.localStorage.getItem(`${ANNOTATION_OFFSET_STORAGE_PREFIX}${project}`));
+  } catch {
+    return "";
+  }
+}
+
+const getServerAnnotationOffsetSnapshot = () => "";
+
+type AnnotationSnapshot = {
+  targets: Map<string, Box>;
+  layouts: AnnotationCardLayout[];
+  obstacles: Box[];
+  routes: Map<string, ReturnType<typeof routeOverlayCurvePlan>>;
+};
+
+const EMPTY_ANNOTATION_SNAPSHOT: AnnotationSnapshot = {
+  targets: new Map(),
+  layouts: [],
+  obstacles: [],
+  routes: new Map(),
+};
 
 function rectInRoot(element: Element, rootRect: DOMRect): Box | null {
   const rect = element.getBoundingClientRect();
@@ -64,16 +96,32 @@ function collectObstacles(root: HTMLElement, rootRect: DOMRect, targets: Map<str
 export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevealAnnotation }: Props) {
   const [view, setView] = useState<SourceAnnotationViewDTO | null>(null);
   const [viewProject, setViewProject] = useState("");
-  const [selectedAnnotationKey, setSelectedAnnotationKey] = useState<string | null>(null);
-  const [offsets, setOffsets] = useState<Record<string, AnnotationOffset>>({});
-  const [offsetsProject, setOffsetsProject] = useState("");
+  const [selectedAnnotation, setSelectedAnnotation] = useState<{ project: string; key: string | null } | null>(null);
+  const [offsetOverrides, setOffsetOverrides] = useState<{ project: string; offsets: Record<string, AnnotationOffset> } | null>(null);
   const [cardSizes, setCardSizes] = useState<Record<string, AnnotationCardSize>>({});
   const [geometryVersion, setGeometryVersion] = useState(0);
   const [readError, setReadError] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
-  const [isWriting, setIsWriting] = useState(false);
+  const [writingProject, setWritingProject] = useState<string | null>(null);
   const [staleRevision, setStaleRevision] = useState<string | null>(null);
-  const projectOffsets = offsetsProject === project ? offsets : {};
+  const offsetSnapshot = useSyncExternalStore(
+    subscribeToAnnotationStorage,
+    useCallback(() => getAnnotationOffsetSnapshot(project), [project]),
+    getServerAnnotationOffsetSnapshot,
+  );
+  const offsetsHydrated = offsetSnapshot !== "";
+  const storedOffsets = useMemo(() => {
+    try {
+      const raw = JSON.parse(offsetSnapshot) as string | null;
+      const saved = raw ? JSON.parse(raw) as { offsets?: Record<string, AnnotationOffset> } : null;
+      return saved?.offsets || {};
+    } catch {
+      return {};
+    }
+  }, [offsetSnapshot]);
+  const projectOffsets = offsetOverrides?.project === project ? offsetOverrides.offsets : storedOffsets;
+  const selectedAnnotationKey = selectedAnnotation?.project === project ? selectedAnnotation.key : null;
+  const isWriting = writingProject === project;
   const activeView = viewProject === project ? view : null;
 
   const requestGeneration = useRef(0);
@@ -84,16 +132,14 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
   const currentAbortController = useRef<AbortController | null>(null);
   const projectRef = useRef(project);
   const activeProject = useRef(project);
-  projectRef.current = project;
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  }, [project]);
 
   const loadAnnotations = useCallback(async (signal: AbortSignal, preserveStale = false) => {
     const loadProject = projectRef.current;
     if (!loadProject) return;
     const generation = ++requestGeneration.current;
-    if (!preserveStale) {
-      setStaleRevision(null);
-    }
-    setWriteError(null);
     try {
       const response = await fetch(`/api/annotations?${new URLSearchParams({ project: loadProject })}`, {
         cache: "no-store",
@@ -115,6 +161,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
       setView(body);
       setViewProject(loadProject);
       setReadError(null);
+      setWriteError(null);
       if (!preserveStale) setStaleRevision(null);
       setCardSizes({});
     } catch (err) {
@@ -132,8 +179,6 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
     writeGeneration.current += 1;
     currentAbortController.current?.abort();
     currentAbortController.current = null;
-    setSelectedAnnotationKey(null);
-    setIsWriting(false);
     routeCandidates.current.clear();
     if (previousProject !== project) {
       setView(null);
@@ -142,10 +187,11 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
       setWriteError(null);
       setStaleRevision(null);
     }
-    setWriteError(null);
 
     const controller = new AbortController();
     currentAbortController.current = controller;
+    // Starts a fetch; state updates in loadAnnotations occur only after response awaits.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAnnotations(controller.signal);
 
     return () => {
@@ -163,23 +209,11 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
   }, []);
 
   useEffect(() => {
-    if (!project) return;
+    if (!project || !offsetsHydrated) return;
     try {
-      const raw = localStorage.getItem(`my-ai-workspace:annotations:${project}`);
-      const saved = raw ? JSON.parse(raw) as { offsets?: Record<string, AnnotationOffset> } : null;
-      setOffsets(saved?.offsets || {});
-    } catch {
-      setOffsets({});
-    }
-    setOffsetsProject(project);
-  }, [project]);
-
-  useEffect(() => {
-    if (!project || offsetsProject !== project) return;
-    try {
-      localStorage.setItem(`my-ai-workspace:annotations:${project}`, JSON.stringify({ offsets: projectOffsets }));
+      localStorage.setItem(`${ANNOTATION_OFFSET_STORAGE_PREFIX}${project}`, JSON.stringify({ offsets: projectOffsets }));
     } catch { /* ignore write errors */ }
-  }, [project, offsetsProject, projectOffsets]);
+  }, [project, offsetsHydrated, projectOffsets]);
 
   const handleManualRefresh = useCallback(() => {
     currentAbortController.current?.abort();
@@ -253,10 +287,14 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
     };
   }, [rootRef, activeView]);
 
-  const snapshot = useMemo(() => {
-    void geometryVersion;
+  const [snapshot, setSnapshot] = useState(EMPTY_ANNOTATION_SNAPSHOT);
+
+  useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root || !activeView) return { targets: new Map<string, Box>(), layouts: [] as AnnotationCardLayout[], obstacles: [] as Box[] };
+    if (!root || !activeView) {
+      setSnapshot(EMPTY_ANNOTATION_SNAPSHOT);
+      return;
+    }
     const rootRect = root.getBoundingClientRect();
     const targets = new Map<string, Box>();
     for (const annotation of activeView.annotations) {
@@ -280,7 +318,31 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
         height: Math.max(item.kind === "description" ? 86 : 116, 66 + Math.ceil(item.message.length / 32) * 16 + (item.solutions?.length || 0) * 54),
       },
     })), bounds, obstacles);
-    return { targets, layouts, obstacles };
+    const routeBounds = { x: 4, y: 4, width: root.clientWidth - 8, height: root.clientHeight - 8 };
+    const routes = new Map<string, ReturnType<typeof routeOverlayCurvePlan>>();
+    for (const [lane, layout] of layouts.entries()) {
+      const target = targets.get(layout.id);
+      if (!target) continue;
+      const annotation = activeView.annotations.find((item) => item.annotationKey === layout.id);
+      if (!annotation) continue;
+      const highlight = expandBox(target, 4);
+      const { from, to } = annotationEdgeEndpoints(layout, highlight, 8, 7);
+      const routeObstacles = [...obstacles, ...layouts.filter((item) => item.id !== layout.id)];
+      const route = routeOverlayCurvePlan(from.point, to.point, routeObstacles, {
+        prefer: "horizontal",
+        bounds: routeBounds,
+        clearance: 18,
+        lane,
+        fromNormal: from.normal,
+        toNormal: to.normal,
+        maxDetour: 72,
+        preferredCandidateId: routeCandidates.current.get(layout.id),
+        routeHysteresis: 48,
+      });
+      routeCandidates.current.set(layout.id, route.candidateId);
+      routes.set(layout.id, route);
+    }
+    setSnapshot({ targets, layouts, obstacles, routes });
   }, [activeView, cardSizes, geometryVersion, projectOffsets, rootRef]);
 
   useLayoutEffect(() => {
@@ -300,7 +362,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
   }, [activeView, geometryVersion, rootRef, snapshot.layouts]);
 
   const reveal = useCallback((annotation: SourceAnnotationDTO) => {
-    setSelectedAnnotationKey(annotation.annotationKey);
+    setSelectedAnnotation({ project, key: annotation.annotationKey });
     onRevealAnnotation({
       project,
       sourceRevision: activeView!.sourceRevision,
@@ -315,7 +377,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
     if (!writeProject || !activeView || activeView.annotations.every((item) => item.annotationKey !== annotationKey) || isWriting) return;
     const generation = ++writeGeneration.current;
     setWriteError(null);
-    setIsWriting(true);
+    setWritingProject(writeProject);
     try {
       const request: AnnotationChoiceRequestDTO = { project: writeProject, sourceRevision: writeRevision!, annotationKey, solutionId };
       const response = await fetch("/api/annotations", {
@@ -343,7 +405,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
       setViewProject(writeProject);
       setCardSizes({});
       if (solutionId === null) {
-        setSelectedAnnotationKey(null);
+        setSelectedAnnotation({ project: writeProject, key: null });
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -351,7 +413,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
       setWriteError(err instanceof Error ? err.message : "Failed to choose solution");
     } finally {
       if (generation === writeGeneration.current) {
-        setIsWriting(false);
+        setWritingProject(null);
       }
     }
   }, [activeView, isWriting, loadAnnotations]);
@@ -373,8 +435,16 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
   const moveDrag = (event: ReactPointerEvent) => {
     if (!drag.current) return;
     const state = drag.current;
-    setOffsets((current) => ({ ...(offsetsProject === project ? current : {}), [state.id]: { x: state.offset.x + event.clientX - state.startX, y: state.offset.y + event.clientY - state.startY } }));
-    setOffsetsProject(project);
+    setOffsetOverrides((current) => {
+      const offsets = current?.project === project ? current.offsets : projectOffsets;
+      return {
+        project,
+        offsets: {
+          ...offsets,
+          [state.id]: { x: state.offset.x + event.clientX - state.startX, y: state.offset.y + event.clientY - state.startY },
+        },
+      };
+    });
   };
   const endDrag = (event: ReactPointerEvent) => {
     try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* released */ }
@@ -382,8 +452,6 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
   };
 
   if (!project) return null;
-
-  const routeBounds = rootRef.current ? { x: 4, y: 4, width: rootRef.current.clientWidth - 8, height: rootRef.current.clientHeight - 8 } : { x: 0, y: 0, width: 1, height: 1 };
 
   if (!activeView) {
     return (
@@ -464,25 +532,14 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
         {staleRevision && <span className="annotation-stale" role="alert">{staleRevision}</span>}
       </div>
       <svg className="annotation-overlay-svg" aria-hidden="true">
-        {snapshot.layouts.map((layout, lane) => {
+        {snapshot.layouts.map((layout) => {
           const target = snapshot.targets.get(layout.id);
-          if (!target) return null;
-          const annotation = activeView.annotations.find((item) => item.annotationKey === layout.id)!;
+          const route = snapshot.routes.get(layout.id);
+          if (!target || !route) return null;
+          const annotation = activeView.annotations.find((item) => item.annotationKey === layout.id);
+          if (!annotation) return null;
           const highlight = expandBox(target, 4);
-          const { from, to } = annotationEdgeEndpoints(layout, highlight, 8, 7);
-          const obstacles = [...snapshot.obstacles, ...snapshot.layouts.filter((item) => item.id !== layout.id)];
-          const route = routeOverlayCurvePlan(from.point, to.point, obstacles, {
-            prefer: "horizontal",
-            bounds: routeBounds,
-            clearance: 18,
-            lane,
-            fromNormal: from.normal,
-            toNormal: to.normal,
-            maxDetour: 72,
-            preferredCandidateId: routeCandidates.current.get(layout.id),
-            routeHysteresis: 48,
-          });
-          routeCandidates.current.set(layout.id, route.candidateId);
+          const { to } = annotationEdgeEndpoints(layout, highlight, 8, 7);
           return (
             <g key={layout.id} data-annotation-overlay={layout.id}>
               <rect className={`annotation-target is-${annotation.kind} annotation-${annotation.severity}`} x={highlight.x} y={highlight.y} width={highlight.width} height={highlight.height} rx="7" />
@@ -506,7 +563,7 @@ export function AnnotationWorkspace({ project, projectSnapshot, rootRef, onRevea
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              onClick={() => setSelectedAnnotationKey(annotation.annotationKey)}
+              onClick={() => setSelectedAnnotation({ project, key: annotation.annotationKey })}
             >
               <strong><span className="annotation-index" aria-hidden="true"><span>{annotationIndex}</span></span><span>{annotation.title || annotation.message.slice(0, 32)}</span></strong>
               <section className={annotation.kind === "description" ? "annotation-description" : "annotation-problem"}><small>{annotation.kind === "description" ? "Description" : "Debug"}</small><p>{annotation.message}</p></section>
