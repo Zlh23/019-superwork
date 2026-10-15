@@ -50,4 +50,4 @@ declare environment Agent ENV
 
 ### 文档执行责任
 
-Environment 结构保持；主 Agent依据各 Domain 主文档维护职责和公开声明，Cursor Agent依据单份内部设计完成实现闭环。正式执行关系见 [正式文档执行编排](../_Agent-ENV/Agent/refactoring-execution.md)。Environment 级验证包括该环境独立运行/协作条件、每个 Domain 的代表性场景与跨环境通信；当前文档更新不代表这些验证已完成。
+Environment 结构保持；主 Agent依据各 Domain 主文档维护职责、公开声明、依赖和执行范围；经用户授权的 Codex subagent 依据一份完整内部设计完成闭环。依赖满足且认领路径不重叠时可并行，共享 Environment/Architecture/进度/台账/公共入口由主 Agent统一编辑。正式执行关系见 [正式文档执行编排](../_Agent-ENV/Agent/refactoring-execution.md)。Environment 级验证包括该环境独立运行/协作条件、每个 Domain 的代表性场景与跨环境通信；当前文档更新不代表这些验证已完成。Agent ENV 目前没有 Plan/Build runtime runner；协作规则和静态文档核对不能当作 Plan/Build 产品运行证据。

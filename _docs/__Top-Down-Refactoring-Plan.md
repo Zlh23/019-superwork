@@ -1,6 +1,7 @@
 # My AI Workspace 自顶向下重构方案
 
 > 状态：2026-10-14 的初始规划；自 2026-10-14 接手后进入 Domain 契约收敛与逐内部设计执行阶段。当前进度以 `_docs/__Progress.md` 和第 10 节执行台账为准。
+> 执行方式更新：2026-10-16 用户授权本轮剩余设计卡由 Codex subagent 执行；依赖满足且路径范围不重叠时允许并行。本文其余章节里“Cursor Agent”“全局串行”“900 秒”等表述均为初始规划历史，不是当前授权或执行规则；当前规则见 [_Agent-ENV/Agent/refactoring-execution.md](./_Agent-ENV/Agent/refactoring-execution.md)。
 > 依据：`_docs/__Project.md`、`_docs/__Architecture.md`、三个 Environment 入口及 41 份内部设计审查报告 `_docs/__Internal-Design-Review.md`。
 > 历史规划基线：分支 `alpha-1.0.001-app-bridge`，HEAD `a5bf47b4960f9b0f7d5a86db7f27f0f02236c1ca`。当前接手基线为 `fc61cb9dd8f7b302474abe12f7a950717edb3a61`，与远端一致且工作区干净；历史三处 FileRules 改动已包含在当前交接，不作为未提交改动处理。
 > 本文先给出项目目标结构和迁移方案，再将方案拆为可独立执行的内部设计单元。它不是逐条审查发现的整改清单。
@@ -9,8 +10,8 @@
 
 本计划先拆清目标架构：**保持 Backend ENV、UI ENV、Agent ENV 三个 Environment 不变，重构其中的 Domain 与内部设计。**它提供每个 Domain、每份现有及拟新增内部设计的职责、调整方向、当前代码联系和迁移依赖，供未来逐步拆分执行，不要求现在就把所有工作写成可直接发送的实现提示。
 
-- **主 Agent 负责 Domain。**设计和调整 Domain 职责、状态所有权、公开 Interface、类型边界、上下游调用及主文档，处理新增/拆分/退役、跨设计接线与集成，并独立验收 Cursor 结果。
-- **Cursor Agent 负责内部设计。**未来每次接收一份内部设计卡，在主 Agent 已确定的 Domain 边界下完成该设计的正式文档、实现、相关类型、测试和源码认领闭环。它不自行决定 Domain 架构。
+- **主 Agent 负责架构与交付。**设计和调整 Domain 职责、状态所有权、公开 Interface、类型边界、依赖图及任务范围，处理新增/拆分/退役、跨设计接线与集成，并独立验收、逐卡提交推送。
+- **Codex subagent 负责单设计实现。**依照用户当前授权，每个执行代理只接收一份完整内部设计，在主 Agent 已确定的 Domain 边界下完成该设计的正式文档、实现、相关类型、测试和源码认领闭环。它不自行决定 Domain 架构，不提交或推送。依赖已满足、路径级文件范围不重叠时，多个设计卡可并行。
 - **每份设计都有自己的卡片。**保留、修改、迁移、退役或拟新增，都分别列卡；关联设计通过依赖连接，不以合并卡片或“暂不派发”省略设计。无实现的导航设计也有单独文档处理卡。
 
 现行 FileRules 是约束，方案必须满足 Domain 全局名称唯一、源码在所属 Domain 目录内、内部设计唯一认领、Domain 主文档不认领源码及跨域公开接口边界。旧 Agent 的路线只提供待核实的历史线索，不作为正确性、架构批准或执行授权依据。
@@ -19,7 +20,7 @@
 
 ### 当前事实与证据边界
 
-最初规划与审查时的 HEAD 是历史事实。2026-10-14 接手时分支为 `alpha-1.0.001-app-bridge`、HEAD `fc61cb9dd8f7b302474abe12f7a950717edb3a61`，与远端一致，工作区干净；保护交接后的所有差异，不 reset、stash、覆盖。Cursor 当前 Agent 回合已取消/没有运行中的任务。现进入 Domain 设计与已授权的单设计 Cursor 执行阶段；后续未经新授权不提交或推送。
+最初规划、审查和 2026-10-14 接手时的 HEAD/工作区状态是历史事实，不能作为后续派发的当前状态。每次任务开始时主 Agent重新读取分支、HEAD、远端和完整工作区差异并将其提供给执行者；保护所有未分配差异，不 reset、stash、覆盖。2026-10-16 用户明确授权本轮剩余设计卡改用 Codex subagent；主 Agent独立验收后按卡提交并推送。
 
 审查清单为 Backend 22、UI 17、Agent 2，共 41 份现有内部设计；41/41 表示静态审查覆盖，不代表重构完成或测试通过。当前代码事实与目标方向在各卡分开描述，疑点不能写成已确认事实。
 
@@ -322,13 +323,13 @@ Agent ENV 与其 Agent Domain 都保留。Plan 的 `ready` 必须能标识它验
 
 1. **主 Agent 先处理目标 Domain 图。**保持三个 Environment，按 2.5 的 Domain 卡确定职责、状态、公开 Interface、类型及内部设计归属。Review 拆分、批注公开边界等重大问题由主 Agent 带当前代码证据处理；FileRules 不因目标图改变而放宽。
 2. **主 Agent 准备跨域契约。**文档事实、诊断/失败结果、StageMap root kind/身份与 wire 映射、Context 导航、Plan 版本由各自 Domain 卡落实。契约准备与代码实现分开，避免 Workspace 等 Compiler、Compiler 又等 Workspace 的循环。
-3. **Cursor 逐份内部设计落地。**每份内部设计有自己的卡与结果，先提供者再消费者。ProjectDocuments/FileRules/Compiler 提供模型，Workspace 编排，Gateway 映射，Context/阅读与图形消费，Agent 完成 Plan→Build 交接。
+3. **按依赖实现内部设计。**每份内部设计有自己的卡与结果，先提供者再消费者。ProjectDocuments/FileRules/Compiler 提供模型，Workspace 编排，Gateway 映射，Context/阅读与图形消费，Agent 完成 Plan→Build 交接；主 Agent依据当前依赖和路径认领决定派发顺序或安全并行批次。
 4. **迁移来源与目标分别交付。**U-16/U-17 负责旧设计的职责/引用迁出与退役核对；U-19/U-21 负责新内部设计的完整文档与实现。主 Agent先建立不含重复认领的迁移映射；新卡完成迁移时同步转移源码 owner，旧卡随后确认源设计不再认领已迁源码。每份文档仍有独立卡与结论，不重复实现同一能力。
-5. **主 Agent 整合验收。**负责 Domain/Project 文档、跨设计接线、整合类型/测试树与真实工作流验收；Cursor 交付不是自动验收。未完设计和待决事项逐卡保留，不以“没必要派发”删掉规划覆盖。
+5. **主 Agent 整合验收。**负责 Domain/Project 文档、跨设计接线、整合类型/测试树与真实工作流验收；subagent 交付不是自动验收。未完设计和待决事项逐卡保留，不以“没必要派发”删掉规划覆盖。
 
-公开行为、协议、兼容或 Domain 所有权改变由未来主 Agent处理决定；当前卡片只说明需要解决什么，不替未来架构决定给出未获授权的实现结果。一次只派一份内部设计，不并行派发，正常等待同一 Cursor case 900 秒，不重复启动。
+公开行为、协议、兼容或 Domain 所有权改变由主 Agent处理决定；当前卡片只说明需要解决什么，不替架构决定给出未获授权的实现结果。执行方式更新后，卡片依赖和路径范围由主 Agent核实；一份内部设计始终只交给一个 subagent，安全的不同设计卡可以并行。
 
-## 6. 内部设计规划卡（未来由 Cursor Agent 负责）
+## 6. 内部设计规划卡（每份设计独立执行）
 
 内部设计逐项 owner、源码认领、类型契约、独立验收场景、Cursor case、当前状态和验收结论统一记录在[内部设计执行台账](./__Internal-Design-Execution-Register.md)。台账覆盖全部 46 张卡；不得只更新域级总数。
 
@@ -870,13 +871,15 @@ Agent ENV 与其 Agent Domain 都保留。Plan 的 `ready` 必须能标识它验
 
 ## 7. 未来使用卡片的方法
 
-主 Agent先根据某张 Domain 卡完成职责/公开边界，再选择该 Domain 下已具备前置条件的一张内部设计卡，补成具体提示。提示包括当前分支/工作树、正式设计、职责、当前代码证据、明确的输入输出/错误、类型与认领边界、验收场景及真实命令。一个 Cursor case 只处理这份设计，交付文档、实现、类型、测试和认领映射闭环。
+> **执行方式更新（2026-10-16）：** 本节及下方早期卡片中“Cursor Agent”“串行派发/900 秒”等文字是 2026-10-14 的初始计划记录，已被用户 2026-10-16 的明确授权覆盖。本轮剩余设计卡改由 Codex subagent 承担；依赖均已满足且路径级认领不重叠时可以并行。每个 subagent 仍只接一份完整内部设计；主 Agent负责架构/范围/依赖、项目结构说明、独立验收、台账、逐卡提交与推送。当前执行规范以 [refactoring-execution](./_Agent-ENV/Agent/refactoring-execution.md) 和当前台账为准。
+
+主 Agent先根据 Domain 正式契约、依赖图和当前状态，选择一张依赖已满足的内部设计卡，准备完整派发包：项目组织摘要、当前分支/基线/工作区差异、正式设计及完整路径级 references、职责/输入输出/错误、类型与 owner 边界、验收场景/命令/禁止项。并行批次须先核实依赖已接受且路径级认领无重叠；共享文件由主 Agent集中编辑。每个 Codex subagent 只处理一份完整设计并交付文档、实现、类型、测试和认领闭环。
 
 提供者模型先于消费者；新目标实现先于源设计的最终退役。U-16/U-17 的迁移映射由主 Agent先准备，使 U-19/U-21 不必等待旧卡退役完成；旧卡随后用新卡已接受的结果核对收口。W-01/A-03 是否新增先在 Domain 层决定，再调整相邻卡的职责，避免重复实现。
 
-主 Agent独立复核每个 Cursor 交付；不足留在同一 case 补齐。串行派发、标准等待 900 秒；外层提前返回继续原操作。Cursor 如需改变相邻内部设计或 Domain 边界，回报主 Agent，不扩张当前任务。未经授权不提交/推送，不使用 DSH/DSS 或另起子代理。
+主 Agent独立复核每个 Codex subagent 交付；不足时补齐原卡，不并入已验收卡。暂时返回时观察同一 invocation，不能重复派发；已终止后再由主 Agent决定是否重派。subagent 遇到相邻设计、用户行为或 Domain 边界问题时回报主 Agent。subagent 不提交/推送，主 Agent逐卡验收后提交/推送。不使用 DSH/DSS。当前用户已明确授权本轮剩余卡使用 Codex subagent，不能继续引用早期“未经授权不得另起子代理”的初始方案。
 
-未来每卡记录：目标/来源路径、保留/调整/迁移/新增/退役状态、Domain 负责方、前置依赖、当前代码与决定来源、Cursor case、差异、实际验证及主 Agent复核结果。Domain 卡、内部设计卡、候选新增/退役分别统计，审查覆盖不能当作实施进度。
+每卡记录：目标/来源路径、保留/调整/迁移/新增/退役状态、Domain 负责方、前置依赖、当前代码与决定来源、Codex subagent invocation、差异、主 Agent实际验证及独立复核结果、分卡提交/推送。Domain 卡、内部设计卡、候选新增/退役分别统计，审查覆盖不能当作实施进度。
 
 ## 8. 验证方向与保护边界
 
@@ -901,9 +904,9 @@ Backend 没有 build script。现有 UI 名为 components/FlowDiagram 的测试�
 
 ## 10. 正式文档承接状态
 
-2026-10-14 已将职责/目标/代码差距/依赖分别写入 Project、Architecture、三个 Environment、各 Domain 主文档与全部 41 份既有内部设计；四份新增设计已建立正式目标/约束文档。Annotations/ProjectInspector 尚无 runtime 实现，但目标文件已经由各自内部设计计划认领，Review 的当前声明与认领保留，迁移实施时由主 Agent切换。
+2026-10-14 已将职责/目标/代码差距/依赖分别写入 Project、Architecture、三个 Environment、各 Domain 主文档与全部 41 份既有内部设计；四份新增设计已建立正式目标/约束文档。该日期记录的是当时的规划状态。当前 Annotations/ProjectInspector 已实施接纳；U-16/U-17 已完成 Review 源码 owner 与活动 Domain 注册退役。Review 主文档/types 仅保留历史迁移说明，不是当前活动来源。
 
-另新增 Agent 私有内部设计 `refactoring-execution.md`，单独负责主 Agent/Cursor 的任务编排和独立复核；这是原计划之外新增的第五份内部设计，不实现新的产品公开 Interface，无产品 src。正式执行入口为 [_docs/_Agent-ENV/Agent/refactoring-execution.md](./_Agent-ENV/Agent/refactoring-execution.md)。
+另新增 Agent 私有内部设计 `refactoring-execution.md`，单独负责主 Agent/执行代理的任务编排和独立复核；这是原计划之外新增的第五份内部设计，不实现新的产品公开 Interface，无产品 src。正式执行入口为 [_docs/_Agent-ENV/Agent/refactoring-execution.md](./_Agent-ENV/Agent/refactoring-execution.md)。2026-10-16 用户授权本轮剩余卡由 Codex subagent 执行，依赖与范围安全时可并行；早期 Cursor-only 描述作为历史规划保留，不再是当前执行规则。
 
 当前正式内部设计总数 46：原有 41、新增目标/约束 4、执行编排 1；每一份设计均有唯一执行卡。每份设计的源码/类型/测试/负责 Agent 与 case/状态/独立验收结论见[执行台账](./__Internal-Design-Execution-Register.md)。文档建立不等于源码实施或验收完成。本计划以后保留为规划来源，执行以正式设计契约和台账为准。
 
@@ -911,12 +914,12 @@ Backend 没有 build script。现有 UI 名为 components/FlowDiagram 的测试�
 
 ##### A-04 `refactoring-execution.md`（新增协作内部设计）
 
-- **正式路径/负责方：** `_docs/_Agent-ENV/Agent/refactoring-execution.md`；所属 Domain 为 Agent，主 Agent定义协作边界，Cursor Agent完成该内部设计的 Skill/记账/演练闭环。
-- **设计大致职责：** 正式文档驱动的任务依赖、单 Cursor case 生命周期、主 Agent独立复核与进度追踪；不重复单次 Plan/Build 或产品算法。
-- **当前代码联系：** `Agent/skills/document-first-change/SKILL.md`；没有自动派发器、额外产品运行时源码或已完成的真实 case 演练。
-- **目标/任务：** 将正式 Domain/内部设计契约转为一次一份内部设计的提示；保存 case/回合/差异/命令与独立复核结果；900 秒等待原 case，域外工作返回主 Agent。
-- **依赖：** Agent Domain 的职责与已有 Plan/Build/验证文档版本契约；主 Agent先确定产品 Domain 的公开边界和当前工作树。
-- **验收方向：** 单设计派发、原 case 等待、跨设计回报、独立差异/验证、工作树保护、未授权不提交/推送分别有实际证据；不把文件更新写成自动化已实现。
+- **正式路径/负责方：** `_docs/_Agent-ENV/Agent/refactoring-execution.md`；所属 Domain 为 Agent。主 Agent定义项目架构、卡片范围、依赖批次、独立验收与提交推送；经用户授权的 Codex subagent 完成本设计的文档/Skill/场景闭环。
+- **设计大致职责：** 正式文档驱动的任务依赖、每个 subagent 单设计生命周期、可验证的安全并行条件、主 Agent独立复核和进度追踪；不重复单次 Plan/Build 或产品算法。
+- **当前代码联系：** `Agent/skills/document-first-change/SKILL.md`；没有自动派发器或 Agent runtime runner。
+- **目标/任务：** 派发包必须包含项目组织摘要、当前分支/基线/工作区差异、该卡完整正式 references、精确写入范围、契约/依赖、验收命令及禁止项。共享文件由主 Agent统一修改；执行代理不跨 Domain 决策、不 commit/push。用户已授权本轮剩余卡用 Codex subagent，依赖满足且路径认领不重叠时并行。
+- **依赖：** Agent Domain 的职责与已有 Plan/Build/验证文档版本契约；Project/Architecture 的正式 Environment/Domain/通信边界。
+- **验收方向：** 通过静态交叉核对确认角色、原子性、依赖/路径并行门禁、派发上下文、独立验收和提交责任一致；更新流程场景，使流程证据与 Plan/Build runtime、单元测试和真实产品证据区分。不得虚构 runner 或真实用户旅程已通过。
 
 ## 11. 已确认的 pending 认领规则
 
@@ -926,4 +929,4 @@ Backend 没有 build script。现有 UI 名为 components/FlowDiagram 的测试�
 
 用户明确正式文档不只是静态结果描述，也可承载计划新增/修改、不再采用/拟弃用、待删除和待移动的脚本。动作与 pending/in-progress/completed/blocked/cancelled 分开记录；当前事实与目标意图同时保留。
 
-对应格式与合法性进入 FileRules，读取进入 ProjectDocuments，展示进入 Documents，序列化进入 Gateway，执行/复核进入 Agent。Review 两份来源设计已记录 6 条待移动与 1 条条件待删除；当前未执行任何操作。所有新增目标认领仍 pending，既有缺文件诊断保留。
+对应格式与合法性进入 FileRules，读取进入 ProjectDocuments，展示进入 Documents，序列化进入 Gateway，执行/复核进入 Agent。这里的初始迁移清单并不代表当前文件状态；U-16/U-17 的 Review 来源退役已完成，新增目标和待处理路径状态以当前执行台账为准。初始计划中的 pending/缺文件记录不能覆盖后续验收结果。

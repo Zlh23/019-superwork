@@ -59,8 +59,8 @@ Agent/skills/document-first-change/SKILL.md；正式 plan-iteration.md、build-f
 
 ### 执行责任
 
-主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](refactoring-execution.md)。
+主 Agent负责本 Domain 文档、公开边界、依赖图与跨设计协调；经用户授权的 Codex subagent 一次只实现一份完整内部设计，不扩张到相邻 Domain。依赖满足且文件范围不重叠时可以并行；共享文档由主 Agent统一修改。实现以各内部设计的正式契约为依据，项目级顺序与派发要求见 [正式文档执行编排](refactoring-execution.md)。
 
-### 正式文档与 Cursor 协作
+### 正式文档与执行代理协作
 
-主 Agent完成 Domain 与跨域决定，Cursor Agent完成单份内部设计，顺序/任务边界/独立复核由 [正式文档执行编排](refactoring-execution.md)定义。Plan 的版本核对由 [验证文档版本](plan-document-revision.md)定义；warnings 可以与 ready 共存，ready 仍须绑定可核对版本。Agent 文件写入范围包括正式文档、源码、类型、测试和必要映射，不局限于文档。Backend 只发布项目失效通知，UI 再请求快照，不直接推送新 ProjectSnapshot。
+主 Agent完成架构、公开契约、任务范围、依赖判断、独立验收和交付记录；每个 Codex subagent 完成分配给它的一份内部设计闭环。subagent 不提交、不推送，代理自述不构成独立验收证据。当前 Domain 重构剩余设计卡已获用户授权使用 Codex subagent；后续任务按 [正式文档执行编排](refactoring-execution.md)提供项目结构摘要、完整路径级 references、当前差异、契约和验收限制。Plan 的版本核对由 [验证文档版本](plan-document-revision.md)定义；warnings 可以与 ready 共存，ready 仍须绑定可核对版本。Agent 文件写入范围包括正式文档、源码、类型、测试和必要映射，不局限于文档。Backend 只发布项目失效通知，UI 再请求快照，不直接推送新 ProjectSnapshot。

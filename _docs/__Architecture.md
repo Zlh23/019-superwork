@@ -17,7 +17,7 @@ _docs/
       ├─ Documents 呈现文档、类型与源码索引
       ├─ Diagram 绘制 StageMap、Control Flow 与 Overlay
       ├─ Annotations 呈现批注与方案选择
-      ├─ ProjectInspector 呈现项目检查与诊断（旧 Review 为迁移入口）
+      ├─ ProjectInspector 呈现项目检查与诊断
       └─ Layout 组合工作台与面板
 ```
 
@@ -71,7 +71,6 @@ Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan /
 | UI / Diagram | 打开/展开视图及瞬时场景几何、动画资源 | 消费 Backend 逻辑投影与 Context 选择；向文档连接及批注 Overlay 提供约定几何能力 |
 | UI / Annotations | 当前揭示项、揭示代次、目标观察与瞬时几何；仅手动偏移按项目本地保存 | 消费源编译 AnnotationView、App Bridge 方案选择写回、Context 导航及 Diagram 几何；不拥有源文件批注事实 |
 | UI / ProjectInspector | 检查面板页签、展开与局部筛选状态 | 展示 Context 快照内的概览/诊断/测试/类型；使用 Documents 阅读和 Context 导航能力 |
-| UI / Review（迁移期） | 仅保留旧实现当前仍持有的状态与源码 owner | 迁移来源，不是目标 Domain；新旧实现接纳期间不得双重认领或双重执行 |
 | Agent / Agent | 当前 Plan/Build 迭代及正式文档版本证据 | 通过 MCP 使用 Backend Validate；遵循获准的单设计文件写入范围，不复制 Backend 规则 |
 
 该表定义状态归属和方向；每个可调用的 Interface 只在所属 Environment 的正式声明中定义。待新增的 UI Domain 只在其设计和迁移满足生效条件后启用公开调用，不能以 React props、模块导出或历史调用代替正式声明。
@@ -100,9 +99,9 @@ Agent ENV 是协作约定，不属于 Backend 或 UI 的产品运行时。Plan /
 
 ## 目标职责与过渡态
 
-Project/Environment 不变，Domain 与内部设计可以按正式文档重构。主 Agent负责 Domain 状态所有权、公开接口、提供者→消费者依赖和跨设计接线；Cursor Agent只处理一个已明确边界的内部设计。现行 FileRules 的 Domain 目录、源码唯一认领、主文件不得认领和公开 Interface 规则保持。
+Project/Environment 不变，Domain 与内部设计可以按正式文档重构。主 Agent负责 Domain 状态所有权、公开接口、提供者→消费者依赖、卡片范围和跨设计接线；经用户授权的 Codex subagent 每次只处理一个已明确边界的完整内部设计。依赖已满足且路径级文件认领不重叠时可并行；共享汇总文档、台账、进度、Environment/Architecture 和公共入口由主 Agent统一更新。现行 FileRules 的 Domain 目录、源码唯一认领、主文件不得认领和公开 Interface 规则保持。
 
-Review 的现有源码与公开接口在新实现接纳前保持有效。新增 Annotations/ProjectInspector 同时登记目标职责与计划源码认领，未创建文件为 pending；来源路径与目标路径各自具有唯一 owner，迁移任务完成时切换公开声明并核对实际源码，源设计随后退役。批注锚点和内容属于项目源文件；Compiler 输出的几何/节点引用只负责当前快照定位。DesignReview 承担规则与选择，不拥有独立的权威批注副本；全局 Focus 仍归 Context，Workbench 组合仍归 Layout。
+Review 的批注和检查迁移已由 U-16/U-17 完成独立验收：Review 运行时源码 owner 与活动 Domain 注册已撤销；其主文档和类型仅作历史记录。Annotations/ProjectInspector 分别拥有迁入后的职责，Layout 通过两者公开 renderer 组合。批注锚点和内容属于项目源文件；Compiler 输出的 `elementRef` 只负责当前视图跳转。DesignReview 承担规则与选择，不拥有独立的权威批注副本；全局 Focus 仍归 Context，Workbench 组合仍归 Layout。
 
 跨 Domain 私有调用不得通过现有 export 或历史计划合法化。Agent 通过普通源码编辑修改批注；UI 读取 Compiler 产物，方案选择经 App Bridge → Gateway → Workspace → DesignReview/ProjectDocuments 校验并原子写回 YAML record。MCP 的提交、清空和选择读取工具属于旧 AnnotationSet 工作流，按独立内部设计逐项迁移/退役。用户已确认 marker + 下方 YAML 记录格式与 UI 写回行为，并授权主 Agent 将 breaking App Bridge wire 变更升级至 Alpha 1.0.002；G-02 负责唯一 OpenAPI 与 Backend/UI contract/test 同步。主 Agent同时决定将 C-04 的 StageMap `scope/in` 根类型以 `inputKinds` 纳入同一 1.0.002 契约。其他 1.0.001 route/event 行为继续冻结。CallNode ID 不得作为批注权威身份。
 

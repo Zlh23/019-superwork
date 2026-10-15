@@ -2,29 +2,59 @@
 
 实现 Skill：`document-first-change`
 
-把 Project/Environment/Domain 的目标职责转成逐份内部设计实施，保持授权、领域边界、源码认领和实际验证可追踪。这个协作机制拥有任务顺序和主 Agent/Cursor 分工，不重复定义任一产品 Domain 的算法。
+把 Project/Environment/Domain 的目标职责转成逐份内部设计实施，保持授权、领域边界、源码认领和实际验证可追踪。主 Agent拥有架构边界、任务范围、依赖图、验收与交付责任；经用户授权的 Codex subagent 负责一份完整内部设计的实现闭环。本设计不实现自动派发器或 Agent runtime，也不重复定义产品 Domain 算法。
 
 ## 权威来源与分工
 
-三个 Environment 不变。主 Agent从 Project/Architecture 和各 Domain 主文档负责架构与公开契约；Cursor Agent依据一份正式内部设计完成文档、源码、类型、测试及唯一认领闭环。设计规则唯一来源是 FileRules。独立重构计划与审查报告是来源/证据，不是执行时的隐藏需求或架构授权。
+### 职责与授权
+
+三个 Environment 不变。主 Agent从 Project/Architecture 和各 Domain 主文档决定 Environment/Domain 架构、公开契约、设计卡范围、依赖图、可并行批次和跨 Domain 接线；Codex subagent 依据一份正式内部设计完成该设计所需的文档、源码、类型、测试及唯一认领闭环。每张卡始终是一个完整内部设计，不能按文件或可并行小块拆散，也不能把彼此独立的设计塞进同一代理任务。执行代理不得自行作跨 Domain 决定、扩大源码认领或改变已确认协议；遇到未决用户行为、公开契约、兼容或 Domain 边界，停止受影响部分并将证据交主 Agent。
+
+用户已明确授权：本轮剩余 Domain 重构卡不再派给 Cursor，而由 Codex subagent 执行；满足依赖且文件范围不重叠的设计卡允许并行。该授权针对当前重构计划的剩余卡，不构成 DSH/DSS 授权。代理不 commit/push，不负责主验收；主 Agent逐卡检查、接受后单独提交并推送当前分支。未验收差异不得与已完成卡混合提交。提交正文记录卡片范围、改动、实际验证和后续工作。
+
+设计规则唯一来源是 FileRules。独立重构计划与审查报告是来源/证据，不是执行时的隐藏需求或架构授权。无论计划或执行代理如何分工，业务事实仍归正式 Project/Architecture/Environment/Domain/Interface/内部设计/Types/test 文档。
+
+### 项目组织摘要（每次派发必须附带）
+
+- 仓库为 `My AI Workspace`，项目仓库位于 `/home/zlh/projects/010-my-ai-workspace`；实际派发还须给出当前分支、基线 HEAD、派发时完整工作区状态及既有差异，不能默认其与本设计编写时相同。
+- 三个 Environment 保持：Backend ENV、UI ENV、Agent ENV；Agent ENV 中的 Agent Domain 保留。Backend 是 App Bridge 与规则/文档/编译服务；UI 是独立 Next/React Environment，只通过正式公开 App Bridge 通信，不导入 Backend 源码；Agent Domain/Skill 负责文档驱动 Plan/Build，目前没有 Agent runtime runner。
+- Backend 当前 Domains：Workspace、ProjectDocuments、FileRules、Compiler、DesignReview、Gateway。UI 当前活动 Domains：Layout（唯一组合公开 renderer）、Context（唯一项目快照/Focus/导航）、Documents、Diagram、Annotations、ProjectInspector；Review 源码与活动 Domain 注册已退役，仅留迁移记录。Agent 当前活动 Domain 是 Agent。
+- 项目源码保存批注权威事实，稳定批注身份为 `annotationKey`；Flow `elementRef` 仅为当前视图跳转引用。源码选择通过 App Bridge 写回。UI 的公开跨 Domain 交互只走正式公开 Interface。
+- 本轮不可重议用户已经确认的架构/协议。分配卡之外的决定或 owner 变更交主 Agent处理；不调用 DSH/DSS。
+
+执行代理还必须获得本卡的精确路径级任务范围、完整的正式文件 references、正式契约与依赖、当前差异/状态、验收命令及禁止项。不能只给几个文件路径、目录或行范围，也不能要求代理自行推断系统如何构建、Domain 如何组织或哪些契约生效。
 
 主 Agent先完整读所属 Domain、内部设计、types、test 契约和实际调用；解决普通实现选择。涉及用户可见行为、公开契约、外部协议、兼容承诺或 Domain 所有权的重大未决事项带证据交用户，不把已确认约束重新提问。
 
-## 顺序与迁移
+## 依赖与并行
 
-先完成 Domain 公开边界和权威模型，再依次由 ProjectDocuments/FileRules/Compiler 提供，Workspace 编排，Gateway 协议映射，Context/文档/图形消费，Agent Plan/Build 交接。诊断结果契约先在 Domain 层确定，Compiler 实现与 Workspace 消费不互相循环等待。
+按依赖图先满足提供者、公开契约和权威模型，再推进消费者。卡片依赖必须来自正式设计/台账或经主 Agent确认的当前状态；不能仅因两个代理可用就并行。每一批并发派发前，主 Agent须证明所有依赖已验收，并逐路径比较认领范围，证明没有重叠或隐式共享写入。若不满足，先串行完成前置卡或重新划分批次，仍然保持每代理一张设计卡。
+
+共享文件一律由主 Agent统一修改，包括 `_docs/__Progress.md`、执行台账、Project/Architecture/Environment 汇总、公共入口及由多个卡共同更新的契约。卡片虽不同但涉及同一共享文件时不得让多个代理并发编辑该文件；主 Agent在实现卡收敛后整合，并按单卡验收/提交管理差异。
+
+并行期间主 Agent负责跟踪每卡状态和路径认领。代理发现实际修改会越界、与其他卡冲突，或当前工作区出现未分配差异时，应暂停受影响工作并报告，不覆盖/重置/隐藏差异。主 Agent解决冲突并重新确认范围后再继续。
 
 Review 迁移先由主 Agent确定源→目标映射，分别完成 Annotations 和 ProjectInspector 的新内部设计；Layout 负责组合。目标文件可先认领为 pending；实际迁移时核对唯一 owner 并更新公开声明，旧两份设计各自核对退役；新 Domain 主文件不认领源码。Diagram/view 的导航退役也有独立文档结论。
 
-## Cursor case 生命周期
+## Codex subagent 单卡生命周期
 
-每次只派发一份内部设计，提示包含精确正式路径、Domain 契约、当前源码/未提交差异、目标/不变量、上下游和验收条件。正常等待同一 case 900 秒；外层暂时返回只继续原操作，不重复派发。Cursor 跨设计发现暂停该部分并报告主 Agent。
+每个 subagent invocation 只派发一份完整内部设计。主 Agent先阅读该卡正式设计、所属 Domain/Environment、依赖的公开契约、类型、测试场景和真实源码调用；派发包应包含：
 
-返回后主 Agent独立检查完整增量 diff、类型、测试、公开边界与源码认领，不只依据 Cursor 自述。证据不足留同 case 补齐；复核通过后再进入下一份设计。记录 case、每次回合、改动/归属、命令/退出码/实际输出、独立复核结论和遗留事项。未运行验证不能标通过。
+1. 当前分支和基线 HEAD、完整工作区状态/差异及其他卡认领路径，指出哪些已有改动必须保留。
+2. 上述项目组织摘要，以及本卡正式责任、目标/不变量、前置条件和上下游。
+3. 精确的可改路径清单；逐个附件或引用完整文件，不用目录/行范围替代。区分可写路径、只读 references 和共享文件；共享文件由主 Agent处理。
+4. 已确认的输入/输出、错误/状态、正式公开 Interface、Type 和源码 owner；列出不得变更的协议与跨 Domain 边界。
+5. 逐项验收标准、可以执行的直接命令、禁止命令/事项、报告格式和“不要提交/推送”的明确要求。
+
+外层工具等待或暂时返回时，优先等待/观察同一个 invocation；只有权威状态确认原 invocation 已终止后，才由主 Agent决定是否重派，不重复执行造成重复写入。无固定 900 秒规则。编辑工具调用若拒绝，代理保留已有工作并报告原始错误；这本身不是自动接管或整体任务失败的理由，主 Agent按实际工具/工作区状态决定后续安全步骤，不能指示绕过编辑器策略。
+
+代理返回后，主 Agent针对本卡完整增量 diff 独立复核，而非只检查摘要：核对路径范围、目标 owner、完整设计/类型/测试和调用闭环、公开契约、越界/共享文件，以及每条验收命令实际退出码和输出。代理自述或其自跑测试都不能替代主 Agent独立验收。未通过则指出证据并将本卡交回执行代理补齐；通过后主 Agent才更新台账/进度、单独提交并推送该卡。记录代理身份、回合、差异/归属、主 Agent实际运行的命令/退出码/输出摘要、复核结论和遗留事项；没有实际验证的项目明确记作未运行/未验证。
+
+资源与测试约束：本项目此前报告过疑似资源增长/内存泄漏。禁止执行 UI 全量测试、UI build、完整 FlowWorkbench JSDOM 测试集合、并发测试或大范围高内存命令。按卡选择必要的直接测试/类型/静态检查，逐项串行单进程、限时限内存；不要为追求绿色而扩大验证范围。Backend 既有全量结果是 314 项中 300 通过、14 失败；文档验证仍为 `ok=false`，不得写成全量/文档验证通过。没有新的实际前端产品运行证据前，不声称 UI 已恢复。
 
 ## 安全与授权
 
-保留既有工作区差异，不 reset、stash 或覆盖；未经新授权不提交/推送。不使用 DSH/DSS，不另起其他子代理；本机制按用户已授权的 Cursor 协作执行。仅在 Domain 契约、单卡输入输出/边界、依赖与验收命令闭合后派发；文档编辑本身不代表源码 case 已启动。
+保留既有工作区差异，不 reset、stash 或覆盖。当前计划的 subagent 实施授权如上；只有主 Agent在独立验收后提交/推送。禁止 subagent 提交/推送；不使用 DSH/DSS。派发前必须闭合 Domain 契约、单卡输入输出/边界、依赖、路径级认领与验收命令；文档编辑或场景静态审查本身不代表 Agent Plan/Build runtime 或产品场景已运行。
 
 ## 逐份内部设计入口
 
@@ -89,8 +119,16 @@ Review 迁移先由主 Agent确定源→目标映射，分别完成 Annotations 
 
 ## 把动态文档作为可追踪计划执行
 
-主 Agent先在正式 Domain/内部设计中记录新增、修改、不再采用/拟弃用、待删除与待移动的目标；Cursor 只执行当前内部设计已明确且已授权的条目。文档先行不等于静态完成描述，计划状态随执行和复核推进。
+主 Agent先在正式 Domain/内部设计中记录新增、修改、不再采用/拟弃用、待删除与待移动的目标；单卡执行代理只执行当前内部设计已明确且已授权的条目。文档先行不等于静态完成描述，计划状态随执行和复核推进。
 
-开始某条操作时记录真实 case/回合，再将 pending 更新为 in-progress；不是运行中的任务不能使用运行状态。执行 move/delete 前核对磁盘、引用、公开兼容和前置依赖；有冲突/越界记录 blocked，回交主 Agent。完成后回写实际路径/owner、类型/测试/调用变更和验证输出；主 Agent独立接受后才标 completed。取消的计划保留 cancelled 与原因。
+开始某条操作时记录真实 Codex subagent invocation/回合，再将 pending 更新为 in-progress；不是运行中的任务不能使用运行状态。执行 move/delete 前核对磁盘、引用、公开兼容和前置依赖；有冲突/越界记录 blocked，回交主 Agent。完成后回写实际路径/owner、类型/测试/调用变更和验证输出；主 Agent独立接受后才标 completed。取消的计划保留 cancelled 与原因。
 
 标记“不想要”只表达弃用意图，不能自动启动删除；待删除/移动也不自动执行。本次登记的是未来实施计划，当前不删除、移动或启动代码任务。
+
+## A-04 本次文档实现与静态验收记录
+
+- **实际改动文件：** `_docs/_Agent-ENV/Agent/refactoring-execution.md`、`Agent/skills/document-first-change/SKILL.md`、`_docs/_Agent-ENV/Agent/Agent.md`、`_docs/_Agent-ENV/_Agent-ENV.md`、`_docs/__Project.md`、`_docs/__Architecture.md`、`_docs/__Top-Down-Refactoring-Plan.md`、`_docs/test/_Agent-ENV.md`。
+- **验收命令与核对：** 逐份读取本设计要求的 Project/Architecture/Agent/Plan/Build/revision/types/test 文件和 A-04 计划段；静态搜索了 Cursor/Review/串行规则与本轮职责入口。之后执行 `git diff --check` 与限定文件的变更/术语核对；这些检查不运行产品代码或文档验证器。
+- **实际验证范围：** 文档规则与正式项目组织摘要一致性、每个 subagent 一卡、依赖和路径不重叠后并行、主 Agent唯一架构/范围/独立验收/提交推送责任、完整派发上下文、共享文件集中更新、Review 退役现状、资源安全与场景证据等级。
+- **未运行/未证明：** 没有 Agent Plan/Build runtime runner，因此未执行其运行场景；没有运行 UI/Backend 测试、build、docs validator、浏览器或真实产品验收。本记录只代表 A-04 文档静态核对，不代表这些场景通过。
+- **主 Agent 独立验收：** 已检查 8 个文件的完整差异、项目架构摘要、执行授权、每卡原子性、依赖/路径并行门禁、共享文件边界、错误处理与资源限制。`git diff --check` 通过；未运行测试、构建、文档验证器、浏览器或 Agent runtime。台账与进度由主 Agent更新并随 A-04 单独提交/推送。

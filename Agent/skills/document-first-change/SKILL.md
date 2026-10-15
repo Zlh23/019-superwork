@@ -71,7 +71,23 @@ Plan 与 Build 必须按正式 [验证文档版本](../../../_docs/_Agent-ENV/Ag
 
 ## 项目级重构的职责适配
 
-项目级协调以正式 [执行编排](../../../_docs/_Agent-ENV/Agent/refactoring-execution.md)为准：主 Agent负责 Domain 职责/公开契约/跨设计整合；Cursor Agent负责一份内部设计的实现闭环。读取该设计、所属 Domain、Environment、types 与 test 契约后才准备单元，不以外部计划替代正式来源。新增 Domain 可提前认领尚未创建的目标文件；记录 pending 与缺文件诊断，源→目标迁移时同步实际 owner。
+项目级协调以正式 [执行编排](../../../_docs/_Agent-ENV/Agent/refactoring-execution.md)为准：主 Agent负责 Environment/Domain 架构、公开契约、依赖图、单卡范围、跨设计整合、独立验收及交付；每个经授权的 Codex subagent 只负责一份完整内部设计的实现闭环。不能拆散同一设计或合并多个独立设计。只有主 Agent证明依赖满足且路径级认领无重叠后才可并行；共享进度、台账、Environment/Architecture 汇总和公共入口由主 Agent统一修改。执行代理不作跨 Domain 架构决定、不提交或推送，也不能以自述/自跑检查代替主 Agent独立验收。
+
+本轮 Domain 重构的剩余卡已由用户明确授权使用 Codex subagent，并允许依赖安全、范围不重叠的卡并行；不得改派 Cursor 或使用 DSH/DSS。该授权属于当前计划，不能泛化为其他项目的代理授权。
+
+### 派发材料必须包含
+
+不得只交若干路径并让执行者自己发现项目结构。每次派发必须提供以下项目摘要（以正式文档及当前仓库状态为准）：
+
+- 三个 Environment 保持：Backend ENV、UI ENV、Agent ENV；Agent ENV 中 Agent Domain 保留。Backend 提供 App Bridge 与规则/文档/编译服务；UI 是独立 Next/React Environment，只经正式公开 App Bridge 通信，不导入 Backend 源码；Agent Domain/Skill 负责文档驱动 Plan/Build，当前没有 Agent runtime runner。
+- Backend Domains 为 Workspace、ProjectDocuments、FileRules、Compiler、DesignReview、Gateway；UI 活动 Domains 为 Layout（唯一组合公开 renderer）、Context（唯一项目快照/Focus/导航）、Documents、Diagram、Annotations、ProjectInspector；Review 源码与活动 Domain 注册已退役，只留迁移记录；Agent 活动 Domain 为 Agent。
+- 项目源码是批注事实权威存储，稳定身份是 `annotationKey`；Flow `elementRef` 仅是当前视图跳转引用。源码选择经 App Bridge 写回；UI 跨 Domain 只走正式公开 Interface。不得重新决定用户已确认的架构/协议。
+
+任务包还须给当前分支、基线 HEAD、工作区完整状态和既有差异；一张卡的唯一目标、依赖与准确可写路径；逐个列出完整正式 references 和只读/共享路径；当前代码事实/调用、输入输出/错误、类型/owner/契约、验收场景、可运行的直接命令及禁止事项。路径引用必须是具体完整文件，不能用目录或行范围代替。共享文件/公共入口排除于并行代理写入范围，由主 Agent整合。
+
+遇到用户行为、公开协议、跨 Domain 边界或 owner 决策未闭合，执行代理停止受影响工作并报告证据。工具编辑拒绝本身不是自动接管或整体失败；保留已完成工作，报告原始错误，由主 Agent根据当前工具状态决定下一步，不通过脚本绕过编辑器。
+
+独立复核后由主 Agent按卡更新记录并单独提交/推送。若等待/调用暂时返回，继续观察同一 invocation；只有确认原执行已终止才决定是否重派，以避免重复写入。没有固定 900 秒时限。不要运行项目 UI 全量测试、UI build、FlowWorkbench JSDOM 全套、并发测试或大范围高内存命令；必要的单卡直接测试/检查逐项串行单进程并限时限内存。未运行的验证须明确记为未验证。
 
 Plan/Build 的版本记录与重检以 [验证文档版本](../../../_docs/_Agent-ENV/Agent/plan-document-revision.md)为准。协作执行必须记录实际 case 和验证；当前尚未演练的版本/自动化步骤不得描述为已实现或已通过。保留既有工作区差异，未经授权不提交/推送，不使用 DSH/DSS 或未经用户要求另起子代理。
 
@@ -81,4 +97,4 @@ Plan/Build 的版本记录与重检以 [验证文档版本](../../../_docs/_Agen
 
 ## 动态文件变更意图
 
-正式设计的源码变更计划可以表达 create/modify/deprecate/delete/move；动作与执行状态分别记录。主 Agent确定归属/公开边界，Cursor 逐条落实当前内部设计的授权操作，回写实际差异和验证，不凭“标记删除/移动”就视为已执行。不再采用或拟弃用不自动等同立即删除。格式与状态以 FileRules/document-format.md 为准。
+正式设计的源码变更计划可以表达 create/modify/deprecate/delete/move；动作与执行状态分别记录。主 Agent确定归属/公开边界，单卡执行代理逐条落实当前内部设计的授权操作，回写实际差异和验证，不凭“标记删除/移动”就视为已执行。不再采用或拟弃用不自动等同立即删除。格式与状态以 FileRules/document-format.md 为准。
