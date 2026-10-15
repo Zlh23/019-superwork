@@ -93,9 +93,9 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 
 ### Documents / design-distribution
 
-- [ ] 以 [design-distribution](../_UI-ENV/Documents/design-distribution.md) 的正式输入与当前生产入口验证：呈现 Environment/Domain/内部设计的源码行数与文件分布，维护筛选/键盘交互并请求 Context 导航。
+- [x] 以 [design-distribution](../_UI-ENV/Documents/design-distribution.md) 的正式输入与当前生产入口核对：Environment/Domain/内部设计从 resolvedImplementationFileStats 汇总真实源码行数/文件数，pending claims/plans 独立呈现；组件消费 Context 当前 id 并通过回调提交导航 intent，不推导新归属。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：三层路径和键盘可操作性经组件测试；源码/设计入口的链接可解析；禁用状态无死参数/样式；UI typecheck/test/lint 通过。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 确认 Type、公开 Interface 与真实源码 owner 一致：U-05 用 UI App Bridge 的 EnvDomain DTO；未新增或重定义 Context/Bridge 类型，无 sibling owner 迁移。
 
 ### Documents / docs-surface
 

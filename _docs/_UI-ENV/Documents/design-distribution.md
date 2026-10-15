@@ -66,11 +66,39 @@ Environment、Domain、内部设计各自使用一个统一框体，导航与其
 
 作为正式文档设计发现/分发视图，明确 Domain/设计入口的来源和与新 ProjectInspector 的目录/检查信息边界；去除确实已禁用的状态路径或恢复其正式职责（依据 source/docs current consumer）；把共享 Type 放在 Documents public/type contract，而非兄弟组件实现；覆盖筛选、键盘、SVG 缩放/避让与 Focus。
 
-### 审查基线与实现差距
+### 审查基线与实现差距（历史基线，2026-10-14）
 
 三层导航、筛选、SVG 比例/避让、键盘和 Focus 场景没有对应测试；禁用测试状态点后组件仍接收 status 参数并保留样式；分布组件从兄弟组件实现文件导入类型。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+
+### 本轮实现变更（2026-10-15）
+
+- **DTO 边界**：`DomainDesignDistribution` 从 `@/shared/bridge/appBridge` 导入 `EnvDomain`，不再从 EnvironmentPanel 组件实现导入。
+- **纯函数提取**：将筛选、几何计算、键盘解析提取为导出纯函数（`computeItems`、`computeDistributionGeometry`、`resolveTabNavigation`、`fileSuffix`），使核心行为可无 DOM 直接测试。
+- **去重修复**：`domainDistributionGroups` 对 `resolvedImplementationFileStats` 调用 `uniqueStats`，消除重复路径导致的行数虚增。
+- **行为测试覆盖**：新增 6 项纯函数测试验证筛选计数、扇区角度总和 360、外弧跨度按文件数比例且不被裁剪、键盘键位映射（ArrowRight/Down、ArrowLeft/Up、Home、End、无关键）、后缀解析、无测试状态标记类/文本。
+
+### 测试覆盖（实际验证）
+
+- 路径去重（duplicate resolved stats）
+- 选中项高亮 vs 其他项降透明度（opacity 1 vs 0.35）
+- 后缀筛选按钮渲染（aria-pressed, .tsx/.py/.txt）
+- tablist 结构（role="tablist", aria-orientation）
+- SVG viewBox 与 shape-rendering="geometricPrecision"
+- 计划 badge（pending source changes）
+- 零总量空态（"暂无分布"）
+- Environment/Project 层级聚合去重
+- **computeItems 按后缀筛选并更新 line/file/pending 计数**
+- **computeDistributionGeometry 扇区角度总和 360（按行数比例）**
+- **computeDistributionGeometry 外弧跨度总和 336（按文件数比例，不被裁剪）**
+- **resolveTabNavigation 键位映射（ArrowRight/Down、ArrowLeft/Up、Home、End、Enter/Esc 无操作）**
+- **fileSuffix 后缀提取（大小写、无后缀）**
+- **无测试状态标记类/文本（doc-tab-status、is-passed、is-failed、is-pending）**
+
+注：`documents.css` 中遗留 `.distribution-navigation .doc-tab-status` 选择器属于 U-06，本组件不输出该类名，U-05 不编辑该 CSS。
+
+**主 Agent 验证（2026-10-15）：** `designDistribution.test.mjs` 17/17、UI `npm run typecheck`、U-05 源文件/测试定向 ESLint 与 `git diff --check` 均通过。未运行 UI 全套、build、文档 validator 或浏览器验收；纯函数键位映射不代表浏览器焦点行为已验收。遗留 `.doc-tab-status` CSS 规则仍在 U-06 所有的 `documents.css`，本轮未编辑该文件；分布组件自身不输出测试状态标记。
 
 ### 依赖与责任
 
