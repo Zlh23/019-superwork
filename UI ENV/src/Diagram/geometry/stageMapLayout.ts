@@ -115,19 +115,13 @@ const LABEL_GAP = 4;
 
 const elk = new ELK();
 
-function shortEvent(name: string): string {
-  const ev = String(name || "").trim();
-  if (!ev) return "";
-  const normalized = ev.replace(/\\/g, "/");
-  const marker = "/src/Projection/";
-  const projectionPath = normalized.lastIndexOf(marker);
-  return projectionPath >= 0 ? normalized.slice(projectionPath + 1) : ev;
-}
 
 type StageOut = {
   eventLabel: string;
   condition: string;
   switchExpression: string;
+  domain?: string;
+  interface?: string;
 };
 
 /** 优先读 Stage 声明的 inputs / outputs；并列 out = 分支选择 */
@@ -389,8 +383,20 @@ export type ControlPortOrder = {
 };
 
 /**
+ * 语义身份端口排序：输入按 {domain, interface}，输出按 {domain, interface, condition}。
+ * 通过 compiled topology 的 stageInContracts/stageOuts 精确匹配映射到 canonical 身份。
+ * 0/多匹配时该项不重排；保留无提示端口的声明顺序。
+ */
+export type ControlPortOrderByIdentity = {
+  stage: string;
+  inputs: Array<{ domain: string; interface: string }>;
+  outputs: Array<{ domain: string; interface: string; condition: string }>;
+};
+
+/**
  * 用 ELK 自动排版 Stage / 入口 / 出口 / 正交边。
  * 图上暴露 in/out；不渲染 case 原因。port 序优先 Control 栏。
+ * @param identityOrder 可选：语义身份端口排序（U-14 后续单独接线）
  */
 export async function buildStageMapLayout(
   stages: string[],
@@ -398,6 +404,7 @@ export async function buildStageMapLayout(
   blocks?: FlowBlockLike[],
   controlOrder?: ControlPortOrder | null,
   compiled?: import("../../shared/bridge/Compiler/flow/types").StageMapTopology,
+  identityOrder?: ControlPortOrderByIdentity | null,
 ): Promise<StageMapLayout> {
   const empty: StageMapLayout = {
     boxes: [],
@@ -418,7 +425,7 @@ export async function buildStageMapLayout(
   const exitId = (stage: string, label: string, condition="") => identity(compiled?.ids.outputs[JSON.stringify([stage,label,condition])]);
   if (controlOrder?.stage && stages.includes(controlOrder.stage)) {
     const declaredIns = topo.stageIns.get(controlOrder.stage) || [];
-    const preferredIns = controlOrder.inputs.map(shortEvent);
+    const preferredIns = controlOrder.inputs;
     const inputRank = (label: string) => {
       const index = preferredIns.indexOf(label);
       return index < 0 ? Infinity : index;
@@ -426,7 +433,7 @@ export async function buildStageMapLayout(
     topo.stageIns.set(controlOrder.stage, declaredIns.slice().sort((a,b) => inputRank(a)-inputRank(b)));
     const declaredOuts = topo.stageOuts.get(controlOrder.stage) || [];
     const outputRank = (output: StageOut) => {
-      const index = controlOrder.outputs.findIndex(item => shortEvent(item.eventLabel) === output.eventLabel && String(item.condition || "").trim() === output.condition);
+      const index = controlOrder.outputs.findIndex(item => item.eventLabel === output.eventLabel && String(item.condition || "").trim() === output.condition);
       return index < 0 ? Infinity : index;
     };
     const orderedOuts = declaredOuts.slice().sort((a,b) => outputRank(a)-outputRank(b));
@@ -440,6 +447,76 @@ export async function buildStageMapLayout(
         controlOrder.stage,
         topo.stageIns.get(controlOrder.stage) || [],
         topo.exitsByStage.get(controlOrder.stage) || [],
+      ),
+    );
+  }
+
+  // Semantic identity port ordering (U-14 后续接线；当前只消费 compiled topology)
+  if (identityOrder?.stage && stages.includes(identityOrder.stage) && compiled) {
+    const stage = identityOrder.stage;
+    const declaredIns = topo.stageIns.get(stage) || [];
+    const inputContracts = compiled.stageInContracts[stage] || [];
+
+    // Input: {domain, interface} → canonical eventLabel (unique exact match only)
+    // Ambiguous (multiple contracts with same domain/interface) → not mapped
+    const inputIdentityToLabels = new Map<string, string[]>();
+    for (const contract of inputContracts) {
+      const key = JSON.stringify([contract.domain, contract.interface]);
+      const existing = inputIdentityToLabels.get(key) || [];
+      existing.push(contract.eventLabel);
+      inputIdentityToLabels.set(key, existing);
+    }
+    const inputIdentityToLabel = new Map<string, string>();
+    for (const [key, labels] of inputIdentityToLabels) {
+      if (labels.length === 1) {
+        inputIdentityToLabel.set(key, labels[0]);
+      }
+    }
+    const preferredInputLabels = identityOrder.inputs.map(item => {
+      const key = JSON.stringify([item.domain, item.interface]);
+      return inputIdentityToLabel.get(key) || "";
+    }).filter(label => label !== "");
+    if (preferredInputLabels.length > 0) {
+      const inputRank = (label: string) => {
+        const index = preferredInputLabels.indexOf(label);
+        return index < 0 ? Infinity : index;
+      };
+      topo.stageIns.set(stage, declaredIns.slice().sort((a, b) => inputRank(a) - inputRank(b)));
+    }
+
+    // Output: {domain, interface, condition} → exact match on stageOuts
+    // Ambiguous (multiple outputs with same domain/interface/condition) → not moved
+    const declaredOuts = topo.stageOuts.get(stage) || [];
+    // Detect ambiguous output identities
+    const outputIdentityCount = new Map<string, number>();
+    for (const out of declaredOuts) {
+      if (out.domain && out.interface) {
+        const key = JSON.stringify([out.domain, out.interface, out.condition]);
+        outputIdentityCount.set(key, (outputIdentityCount.get(key) || 0) + 1);
+      }
+    }
+    const outputRank = (output: StageOut) => {
+      if (!output.domain || !output.interface) return Infinity;
+      const key = JSON.stringify([output.domain, output.interface, output.condition]);
+      if ((outputIdentityCount.get(key) || 0) > 1) return Infinity; // ambiguous
+      const index = identityOrder.outputs.findIndex(item =>
+        item.domain === output.domain &&
+        item.interface === output.interface &&
+        item.condition === output.condition
+      );
+      return index < 0 ? Infinity : index;
+    };
+    const orderedOuts = declaredOuts.slice().sort((a, b) => outputRank(a) - outputRank(b));
+    topo.stageOuts.set(stage, orderedOuts);
+    const declaredExits = topo.exitsByStage.get(stage) || [];
+    const preferredExits = orderedOuts.map(item => item.eventLabel);
+    topo.exitsByStage.set(stage, [...new Set([...preferredExits, ...declaredExits])]);
+    topo.sizes.set(
+      stage,
+      estimateBoxSize(
+        stage,
+        topo.stageIns.get(stage) || [],
+        topo.exitsByStage.get(stage) || [],
       ),
     );
   }
@@ -675,6 +752,24 @@ export async function buildStageMapLayout(
       }
       points[points.length - 1] = { x: toPort.cx, y: toPort.cy };
     }
+    // After enforceSideOrder adjusts port y-positions, ensure edge path
+    // remains orthogonal and endpoints exactly match final port coordinates.
+    if (points.length > 2) {
+      if (points[1].y !== points[0].y) {
+        points.splice(1, 0, { x: points[1].x, y: points[0].y });
+      }
+      if (points[points.length - 2].y !== points[points.length - 1].y) {
+        points.splice(points.length - 1, 0, { x: points[points.length - 2].x, y: points[points.length - 1].y });
+      }
+    } else if (points.length === 2) {
+      const midX = (points[0].x + points[1].x) / 2;
+      points = [
+        { x: points[0].x, y: points[0].y },
+        { x: midX, y: points[0].y },
+        { x: midX, y: points[1].y },
+        { x: points[1].x, y: points[1].y }
+      ];
+    }
     edges.push({
       fromId,
       toPortId: toPort.id,
@@ -705,7 +800,7 @@ export async function buildStageMapEdges(
   blocks?: FlowBlockLike[],
   compiled?: import("../../shared/bridge/Compiler/flow/types").StageMapTopology,
 ) {
-  const layout = await buildStageMapLayout(stages, tabGroups, blocks, null, compiled);
+  const layout = await buildStageMapLayout(stages, tabGroups, blocks, null, compiled, null);
   return {
     edges: layout.edges.map((e) => ({
       fromId: e.fromId,

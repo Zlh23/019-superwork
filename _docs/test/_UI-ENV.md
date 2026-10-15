@@ -41,6 +41,22 @@ environment UI ENV
         in: FlowIR
         out: StageMap SVG
         note: ELK 只做几何；宿主为 Layout 右卡片 STAGES
+      [ ] 端口重排后边端点与正交路径一致
+        in: ControlPortOrder 重排输入/输出顺序
+        out: 边端点与最终端口坐标一致；正交折线不偏离
+        note: enforceSideOrder 后重新计算正交路径；stageMapModel.test.mjs 直接回归测试待主 Agent 独立验收
+      [ ] 跨页边省略不生成 UI 消息
+        in: 子页拓扑仅含子页内部边
+        out: 无跨页边；无警告或错误消息
+        note: 设计决定：子页布局仅显示该页内部拓扑
+      [ ] 同短名端口跨 Domain 使用精确 canonical 事件身份
+        in: 不同 Domain 有相同短名接口
+        out: 边路由到正确 Domain 的端口；事件身份使用完整 canonical 标签
+        note: stageMapModel.test.mjs 直接回归测试待主 Agent 独立验收
+      [ ] 编译边身份确定性
+        in: 同一拓扑不同布局重排
+        out: 编译边 ID、fromId、toPortId、eventLabel、targetStage 保持不变
+        note: stageMapModel.test.mjs 直接回归测试待主 Agent 独立验收
     renderSequence()
       [x] 渲染当前时序与 overlay
         in: FlowIR + ViewState
@@ -141,7 +157,7 @@ U-10 主 Agent 独立验收通过（2026-10-15）。专属直接测试 `UI ENV/t
 ### Diagram / geometry-stage-map
 
 - [ ] 以 [geometry-stage-map](../_UI-ENV/Diagram/geometry-stage-map.md) 的正式输入与当前生产入口验证：布局 StageMap 状态、入口/出口和转移几何，消费明确 topology/端口顺序并保证路径与端点一致。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：改变 ControlPortOrder 的端点、bendPoints 与排序顺序均通过几何测试；限定名/重名事件匹配有 Backend/UI contract fixture；跨页边结果可预期。运行 StageMap geometry tests/typecheck。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：改变 ControlPortOrder/ControlPortOrderByIdentity 的端点、bendPoints 与排序顺序均通过几何测试；identity 输入经 stageInContracts 唯一映射 canonical eventLabel、0/多匹配或重复身份保留声明顺序；限定名/重名事件匹配有 Backend/UI contract fixture；跨页边结果可预期。运行 StageMap geometry tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Diagram / overlay-routing

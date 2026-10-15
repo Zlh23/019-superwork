@@ -95,3 +95,15 @@ StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPort
 | score | number | 路线评分 |
 
 依据 overlayRouter.ts；路由算法归 Overlay 内部设计。
+
+## ControlPortOrderByIdentity（UI 几何 API 类型）
+
+字段依据：`UI ENV/src/Diagram/geometry/stageMapLayout.ts`。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| stage | string | 目标 Stage 名 |
+| inputs | Array<{domain, interface}> | 输入端口排序顺序（语义身份） |
+| outputs | Array<{domain, interface, condition}> | 输出端口排序顺序（语义身份） |
+
+此为 `buildStageMapLayout` 的可选第六参数类型，用于 StageMap 端口几何排序。消费 compiled `StageMapTopology` 的 `stageInContracts`/`stageOuts` 做 exact semantic match，映射到 canonical eventLabel；0/多匹配或 ambiguous 身份保留声明顺序。此类型不等同于 App Bridge wire DTO（`controlPortOrderByIdentity`），是 UI 几何函数的内部/公开 TypeScript 参数类型；当前由 U-11 实现，U-14 后续负责 DTO producer/consumer 接线。

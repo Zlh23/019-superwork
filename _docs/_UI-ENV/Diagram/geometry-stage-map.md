@@ -6,7 +6,9 @@
 
 ## 输入与输出
 
-buildStageMapLayout 接收本页 stages、tabGroups、blocks、可选 ControlPortOrder 和 compiled topology。输出 StageMapLayout：尺寸、状态框、端口、出口、转移边、汇入方向标记和文本定位信息。buildStageMapEdges 是从完整布局提取摘要的兼容入口，仍执行布局，不是一份独立拓扑生成器。
+buildStageMapLayout 接收本页 stages、tabGroups、blocks、可选 ControlPortOrder（legacy 标签）、可选 ControlPortOrderByIdentity（语义身份）、compiled topology。输出 StageMapLayout：尺寸、状态框、端口、出口、转移边、汇入方向标记和文本定位信息。buildStageMapEdges 是从完整布局提取摘要的兼容入口，仍执行布局，不是一份独立拓扑生成器。
+
+ControlPortOrderByIdentity 使用 `{domain, interface}` 输入身份和 `{domain, interface, condition}` 输出身份；通过 compiled topology 的 `stageInContracts`（输入）和 `stageOuts`（输出）精确匹配映射到 canonical 身份。0/多匹配时该项不重排；无提示端口的声明顺序稳定保留。
 
 ## 空间处理步骤
 
@@ -35,17 +37,27 @@ buildStageMapLayout 接收本页 stages、tabGroups、blocks、可选 ControlPor
 
 ### 目标契约
 
-端口排序结束后重新路由或重算曲线，使端点与中间路径一致；将 event label canonicalization 移至双方共用的 wire key/提供者契约，避免 UI 自行猜短名；明确跨页边 omit/warning 的产品呈现；保留旧摘要 API 仅限有测试/兼容消费者时。
+端口排序结束后重新路由或重算曲线，使端点与中间路径一致；ControlPortOrder 使用精确 `{domain, interface}` 输入身份和 `{domain, interface, condition}` 输出身份。输入身份通过 topology `stageInContracts` 唯一映射到 canonical eventLabel，输出身份与 StageOut 的 domain/interface/condition 精确匹配；0 个或多个匹配均不重排该端口，不补造端口。不得用显示标签、短名推断或 UI port ID 作为身份。明确跨页边 omit/warning 的产品呈现；保留旧摘要 API 仅限有测试/兼容消费者时。
 
 ### 审查基线与实现差距
 
 端口重排后只更新 edge 首尾点，ELK 中间 bendPoints 可能仍以旧位置计算；Backend 与 UI 的 event label 缩写规则不同，可能使 ControlPortOrder 找不到键；兼容 `buildStageMapEdges()` 不接受 ControlPortOrder，跨页边静默跳过。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+### 本轮实现变更
+
+(1) 新增独立 ControlPortOrderByIdentity 类型作为 buildStageMapLayout 第六可选参数，保持现有 legacy ControlPortOrder（第五参）兼容；
+(2) UI-local StageOut 类型扩展 domain/interface 可选字段以从 compiled stageOuts 读取 semantic identity；
+(3) 输入语义匹配：通过 `stageInContracts` 唯一精确匹配映射至 canonical eventLabel；同一 (domain, interface) 多条时标记 ambiguous 不重排；
+(4) 输出语义匹配：按 domain/interface/condition 与 stageOuts 精确匹配；同一 (domain, interface, condition) 多条时标记 ambiguous 不重排；
+(5) enforceSideOrder 后重新计算正交边路径，确保所有边端点与最终端口坐标完全一致且路径保持正交；
+(6) 跨页边省略为页面作用域拓扑的设计决定，不生成 UI 消息；
+(7) stageMapModel.test.mjs 使用 buildConsistentMockTopology helper 构造完全一致的 mock topology（stageIns、ids.inputs、stageInContracts 使用 canonical eventLabel；stageOuts、exitsByStage、ids.outputs 同步），覆盖 identity input/output 重排、ambiguous identity 保留声明顺序、edge identity 不变、condition 精确匹配、legacy ControlPortOrder 兼容性。当前套件 25 项测试。
+
+验证命令：从 repo root 运行 `node --test "UI ENV/test/lib/diagram/stageMapModel.test.mjs"`。
 
 ### 依赖与责任
 
-[flow-projection](../../_Backend-ENV/Compiler/flow-projection.md) topology + [app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) DTO canonical label settled；与 `stage-map.md` 同一业务语义，但本卡只负责 geometry contract。
+[flow-projection](../../_Backend-ENV/Compiler/flow-projection.md) topology `stageInContracts` 与 [app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) semantic ControlPortOrder DTO settled；StageRail 保留源身份，StageMap producer 传递身份。相关内部设计由主 Agent按 C-04 → G-02 → U-10 → U-11 → U-14 顺序协调；本卡只负责 geometry contract。
 
 主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
