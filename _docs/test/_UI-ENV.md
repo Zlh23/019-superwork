@@ -142,6 +142,7 @@ U-08 主 Agent 独立验收（2026-10-15）：`buildSourceTree()` 在构建时�
 
 ### Diagram / flow-animation
 
+- [x] U-09 专属直接测试覆盖：morphFlowSvg 进入有初始 SVG 的 morph 路径（prev!==null）、按宿主串行化、快速切换 abort 前代仅保留最新 SVG、外部 signal 取消（onMorphPlay 内触发、临时态已建立后）、完成恢复 host.dataset/临时样式；playStageRevealTour 带执行树 fixture、signal abort、完成清理 spark layer；await-bar 生产路径 fixture（timeline-lit + stay ID 匹配），验证启动后 await rect 收缩到 height=0、光点推进中至少一帧高度严格在 0 与 80 之间、完成/abort 时 finally 恢复 full height=80、spark layer/particle 清理、所有 spark Y 值有限；animationWait 完成/取消/预取消资源释放（AbortSignal listener 计数）、RAF/timer 释放、动画 finish 后 cancel 不留 fill。`UI ENV/test/lib/diagram/flow-animation.test.mjs` 16/16 通过；既有 animationWait 10 项、morphGeometry 4 项、animationFrames 2 项合计 30 项通过。`cd UI ENV && npm run typecheck` 通过；`git diff --check` 通过。浏览器/真实产品验收未运行。
 - [ ] 以 [flow-animation](../_UI-ENV/Diagram/flow-animation.md) 的正式输入与当前生产入口验证：驱动图实例的 SVG morph/reveal/光点/await/Stage IO 动画，处理并发代次、取消和终态资源清理。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：每个生命周期终态（完成、取消、宿主卸载、reduced motion、异常）有可重复测试并检查最终 DOM/样式及 listener/timer 清理；运行动画/Diagram tests 和 UI typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。

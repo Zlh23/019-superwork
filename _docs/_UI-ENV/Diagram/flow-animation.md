@@ -71,6 +71,8 @@ finally
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 
+U-09 direct verification is recorded in [the UI ENV test ledger](../../test/_UI-ENV.md): 16 dedicated tests exercise the existing production animation entrypoints and resource helpers. The morph lifecycle fixture covers the existing-SVG morph branch, same-host queuing/supersession, cross-host isolation, post-temporary-state abort, and final cleanup. The tour fixture covers await-bar collapse, finite spark coordinates and an intermediate height strictly between 0 and full height, then full-height restoration and particle cleanup on completion/abort. Main-Agent focused verification passed the U-09, animationWait, morphGeometry and animationFrames suites 30/30 plus UI typecheck and `git diff --check`. Browser/product acceptance, UI full suite/build, and document validation remain unrun; product scenarios remain unverified.
+
 ### 依赖与责任
 
 Diagram geometry/model contract 不变；UI component tests environment 可驱动 animation clock。
