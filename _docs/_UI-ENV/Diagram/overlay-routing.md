@@ -1,8 +1,10 @@
 # 视口与 Overlay
 
-实现文件：`UI ENV/src/Diagram/fitSvg.ts`、`UI ENV/src/Diagram/overlayRouter.ts`、`UI ENV/src/Diagram/scene/render/viewport.ts`、`UI ENV/src/Diagram/scene/render/overlayNodes.ts`、`UI ENV/src/Diagram/scene/render/interfaceExpandOverlay.ts`、`UI ENV/src/Diagram/scene/render/stageRailOverlay.ts`
+实现文件：`UI ENV/src/Diagram/fitSvg.ts`、`UI ENV/src/Diagram/overlayRouter.ts`、`UI ENV/src/Diagram/overlayRouting.ts`、`UI ENV/src/Diagram/scene/render/viewport.ts`、`UI ENV/src/Diagram/scene/render/overlayNodes.ts`、`UI ENV/src/Diagram/scene/render/interfaceExpandOverlay.ts`、`UI ENV/src/Diagram/scene/render/stageRailOverlay.ts`
 
 基于 UI 生成的浏览器场景与宿主尺寸，绘制 Stage IO、Interface 展开范围与锚点，并为 Documents 引线提供曲线避让。只计算浏览器空间几何，不生成流程身份、顺序、调用或转移。
+
+跨 Domain 调用通过 `overlayRouting.ts` 导出的 `routeOverlayCurvePlan()` 与 Overlay 类型完成；`overlayRouter.ts` 保留为算法实现模块，不作为 Documents/Annotations 的导入路径。
 
 ## 视口与屏幕快照
 
