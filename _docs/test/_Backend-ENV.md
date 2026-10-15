@@ -150,11 +150,11 @@ environment Backend ENV
 - [ ] 对每个字段枚举、正文、方案唯一性/描述型限制、selected solution 引用与 null 清除建立正反例；证明接口不读文件/sourceRevision、不编译、不修改输入，且 legacy Store/route 仍可由尚未迁移的消费者使用。运行 D-01 定向测试、Backend typecheck 与 diff check；全量集成测试由主 Agent运行。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
-### Gateway / annotation-tool
+### Gateway / annotation-tool（已退役）
 
-- [ ] 以 [annotation-tool](../_Backend-ENV/Gateway/annotation-tool.md) 的正式输入与当前生产入口验证：将 MCP annotate 参数映射到项目快照及公开批注提交能力，包装成功/失败回执，不实现领域批注规则。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：伪代码、schema、生产调用链和失败回执相符；非法一个目标也不部分替换；运行 MCP annotation tests 和 Backend typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [annotation-tool](../_Backend-ENV/Gateway/annotation-tool.md) 的退役设计验证：`serveAnnotations()` 对任意输入立即返回确定性 MCP 错误（"已退役"），不加载 Workspace、不验证目标、不读写 AnnotationSet store。
+- [x] 直接测试 `Backend ENV/test/lib/gateway/mcpAnnotationTool.retired.test.mjs`：任意输入返回 `isError: true` 且文本含"已退役"；不修改内存中的 AnnotationSet；工具描述符 `ANNOTATE_WORKSPACE_TOOL` 保留以便 G-04 清理路由。主 Agent独立运行 5/5、Backend typecheck、静态依赖图 2/2；Workspace docs validator 测试 49/51，仍有全局诊断数与跨卡 fixture 失败，文档验证未通过。
+- [x] 确认 Type、公开 Interface 与真实源码 owner 一致：G-01 唯一认领 mcpAnnotationTool.ts；导出形状保留至 G-04 移除路由注册。Backend typecheck 通过。
 
 ### Gateway / app-bridge
 
