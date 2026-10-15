@@ -2,7 +2,7 @@
 
 实现文件：`UI ENV/src/Layout/framework/**`
 
-Layout/framework 实现 Next 页面装配、根 layout 和全局样式。UI ENV/app 仅为工程根路由清单，直接导出对应 Domain 实现；API 导出 Backend 对应处理器，不承载函数体。
+Layout/framework 实现 Next 页面装配、根 layout 和全局样式。UI ENV/app 仅为工程根路由清单，直接 re-export 对应 Domain 实现；API route 为同源 HTTP 薄代理，re-export 共享的 `proxyBackendRequest` 函数，不导入也不导出 Backend 源码处理器。
 
 ## 目录边界
 
@@ -37,3 +37,16 @@ Layout/framework 实现 Next 页面装配、根 layout 和全局样式。UI ENV/
 route 真实行为、代理设计和 no-cross-env-import 门禁一致；至少直接验证代理 URL/method/body/status/SSE 传递；不得导入 Backend 源码。运行 UI route/contract tests 和 UI typecheck。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+
+## 源码认领（U-01）
+
+- `UI ENV/src/Layout/framework/**`（page.tsx、layout.tsx、globals.css）
+- `UI ENV/test/layout/framework-entry.test.mjs`（新增）
+
+`app/page.tsx`、`app/layout.tsx`、`app/api/**/route.ts` 保持薄入口，仅 re-export Domain 实现或共享代理；不承载业务逻辑。U-03 拥有 `src/shared/bridge/backendProxy.ts` 的代理实现；U-01 可导入/测试该接口但不编辑其实现。
+
+## 主 Agent 验收记录
+
+- 直接验收 `UI ENV/test/layout/framework-entry.test.mjs`：9/9；从 UI ENV 与 repository root 运行均通过，且在 `BACKEND_ORIGIN` 未设置及预设时均通过。断言目标 URL、GET/POST/body、响应状态/Header/body、SSE、503、跨 Environment 导入门禁及 root thin re-export。
+- `UI ENV/test/contracts/appBridge.contract.test.mjs`：2/2；UI `npm run typecheck` 与 `git diff --check` 通过。
+- UI 全量测试、Next production build 和浏览器/真实产品验收未运行；不据此声称 UI 当前可打开或已恢复。

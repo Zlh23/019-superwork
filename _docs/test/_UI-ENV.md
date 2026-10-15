@@ -64,9 +64,9 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 
 ### Layout / framework-entry
 
-- [ ] 以 [framework-entry](../_UI-ENV/Layout/framework-entry.md) 的正式输入与当前生产入口验证：维护 Next page/layout/API 薄入口、UI 同源 HTTP 代理与全局样式装配，遵守独立 Environment 边界。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：route 真实行为、代理设计和 no-cross-env-import 门禁一致；至少直接验证代理 URL/method/body/status/SSE 传递；不得导入 Backend 源码。运行 UI route/contract tests 和 UI typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [framework-entry](../_UI-ENV/Layout/framework-entry.md) 的正式输入与当前入口核对 Next page/layout/API 薄入口、共享代理与全局样式装配；确认 root entries re-export Domain framework 实现，root layout imports global CSS，API route 仅 re-export U-03 的同源 HTTP proxy。
+- [x] 直接测试覆盖 BACKEND_ORIGIN/default target URL、GET/POST/body、响应 status/Header/body、SSE、503、no-cross-env-import 和 root thin re-export。`UI ENV/test/layout/framework-entry.test.mjs` 9/9 从 UI ENV 与 repo root 运行通过，且在 BACKEND_ORIGIN 未设置/预设时均通过；`UI ENV/test/contracts/appBridge.contract.test.mjs` 2/2、UI `npm run typecheck`、`git diff --check` 通过。未运行 UI 全套、Next production build 或浏览器/真实产品验收。
+- [x] 唯一认领：U-01 拥有 `UI ENV/src/Layout/framework/**` 与新增 `UI ENV/test/layout/framework-entry.test.mjs`；`src/shared/bridge/backendProxy.ts` 仍由 U-03 唯一拥有，无 Backend 源码导入或跨 Environment 重复 owner。
 
 ### Layout / workbench
 
