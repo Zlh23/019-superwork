@@ -4,15 +4,15 @@
 
 ## InterfaceBodyStep
 
-字段依据：`UI ENV/src/Diagram/geometry/layout/expandInterfaceInScene.ts`。
+字段依据：`UI ENV/src/shared/bridge/appBridge.ts`（App Bridge DTO）。UI wire 步骤类型，由 Documents 组件消费，不是 Diagram 内部投影类型。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | kind | "pseudo" \| "call" \| "note" | 种类判别 |
 | text | string | 文本内容 |
 | depth? | number | depth |
-| stepId? | string | 内部步骤身份 |
-| index? | number | 当前题目序号 |
+| stepId? | string | 后端投影的稳定步骤身份 |
+| sourceFile? | string | canonical source path（完整路径，不是 basename） |
 
 ## DesignReading
 

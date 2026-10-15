@@ -132,6 +132,8 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：同 basename、多 Interface step、折叠展开和 connector 渲染有真实 DOM/组件测试；source path 可追溯，轮询/观察器停用条件有测试。运行 UI Documents tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
+U-07 主 Agent 代码验收记录（2026-10-15）：测试直接证据为 `interface-pseudocode.test.mjs`（SSR step/source 身份 7 项）、`interface-pseudocode-connectors.test.mjs`（精确身份/订阅生命周期 stub 6 项）、`interface-pseudocode-dom.test.mjs`（JSDOM connector 匹配、失效与卸载 5 项），合计 18/18；UI typecheck 与 `git diff --check` 通过。以上不覆盖真实浏览器动画、滚动、前后台切换；本节产品验收勾选保持未完成。
+
 ### Documents / source-tree
 
 - [ ] 以 [source-tree](../_UI-ENV/Documents/source-tree.md) 的正式输入与当前生产入口验证：把真实源码路径/行数列表投影为可折叠目录树，负责展示排序、编号保留与比例背景。

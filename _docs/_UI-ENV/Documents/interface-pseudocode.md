@@ -51,6 +51,10 @@ InterfaceExplanation 直接展示 WorkspaceDocs 的 steps 与 segmentation，缺
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 
+### 实现完成（2026-10-15）
+
+InterfaceExplanation 使用完整 canonical source path 作为 Map key，同 basename 不同路径的源码映射到不同编号；每步暴露 `data-step-id` 和 `data-source-file`。PseudoDiagramConnectors 使用精确 env + domain + interface 三元组匹配图上锚点（通过 data-env/data-domain/data-interface 属性），移除 short-name/basename 猜测；无匹配锚点时不绘制连接。轮询改为 `pseudo-diagram-connectors` 失效事件 + ResizeObserver + scroll 监听，卸载时完整清理监听器和观察器。新增 `interface-pseudocode.test.mjs` 直接测试覆盖稳定 step identity、source path 可追溯、同 basename 编号区分、separator 身份与完整步骤保留（SSR renderToStaticMarkup）。新增 `interface-pseudocode-connectors.test.mjs` 使用 dependency-free stub 测试 matchAnchor 精确三元组匹配和各维度不匹配行为、subscription setup/cleanup（初始更新、window/root scroll 及 custom event listener 添加与移除、ResizeObserver disconnect）。新增 `interface-pseudocode-dom.test.mjs` 使用 JSDOM 直接测试 PseudoDiagramConnectors 生产组件：精确三元组匹配产生 connector、不匹配身份不产生 connector、`pseudo-diagram-connectors` 失效事件触发后身份改变导致 connector 消失、unmount 清理 overlay 和监听器。JSDOM 直接测试验证 DOM 渲染、组件生命周期和无效化更新路径；浏览器产品交互验收（动画、真实滚动、前后台切换）保持未验证，待主 Agent 独立验收。
+
 ### 依赖与责任
 
 [document-projection](../../_Backend-ENV/ProjectDocuments/document-projection.md) 文档模型、[call-structure](../../_Backend-ENV/Compiler/call-structure.md) step identity、[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md) wire contract；跨域字段变化在本单之外由主 Agent安排。
@@ -60,5 +64,7 @@ InterfaceExplanation 直接展示 WorkspaceDocs 的 steps 与 segmentation，缺
 ### 交付依据
 
 同 basename、多 Interface step、折叠展开和 connector 渲染有真实 DOM/组件测试；source path 可追溯，轮询/观察器停用条件有测试。运行 UI Documents tests/typecheck。
+
+`interface-pseudocode.test.mjs` 覆盖：稳定 step identity（stepId 暴露）、source path 可追溯（完整 canonical path 映射编号）、同 basename 多文件编号区分、separator 身份与完整步骤保留、legacy step 无身份回退。直接测试验证源码机制；产品场景（折叠展开交互、connector 实际渲染）保持未验证，待主 Agent 独立验收。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { EXPAND_ANCHOR_KIND } from "@/shared/diagramAnchors";
 import { routeOverlayCurve, type OverlayRect } from "@/Diagram/overlayRouter";
 
@@ -12,18 +12,22 @@ function rectKey(rect: DOMRect): string {
   return [q(rect.left), q(rect.top), q(rect.width), q(rect.height)].join(",");
 }
 
-function bareIface(value: string): string {
-  return String(value || "")
-    .replace(/^(?:interface|method)\s+/i, "")
-    .replace(/\s*·\s*.*$/, "")
-    .split("(")[0]
-    .trim();
-}
-
-function matchIface(a: string, b: string): boolean {
-  const left = bareIface(a);
-  const right = bareIface(b);
-  return Boolean(left) && (left === right || a === b);
+export function matchAnchor(
+  group: HTMLElement,
+  anchor: SVGElement,
+  envName: string,
+  domain: string,
+): boolean {
+  const groupIface = group.getAttribute("data-interface") || "";
+  const anchorIface = anchor.getAttribute("data-interface") || "";
+  const anchorEnv = anchor.getAttribute("data-env") || "";
+  const anchorDomain = anchor.getAttribute("data-domain") || "";
+  return (
+    Boolean(groupIface) &&
+    groupIface === anchorIface &&
+    envName === anchorEnv &&
+    domain === anchorDomain
+  );
 }
 
 function ensureOverlay(root: HTMLElement): SVGSVGElement {
@@ -107,9 +111,11 @@ export function paintPseudoDiagramConnectors(root?: HTMLElement | null): void {
   for (const group of groups) {
     const groupIndex = group.getAttribute("data-group") || "";
     const iface = group.getAttribute("data-interface") || "";
+    const envName = group.closest("[data-env]")?.getAttribute("data-env") || "";
+    const domain = group.closest("[data-domain]")?.getAttribute("data-domain") || "";
     const anchor = anchors.find((node) => {
       if ((node.getAttribute("data-group") || "") !== groupIndex) return false;
-      return matchIface(node.getAttribute("data-interface") || "", iface);
+      return matchAnchor(group, node, envName, domain);
     });
     if (!anchor) continue;
 
@@ -186,9 +192,11 @@ export function pseudoConnectorGeometryKey(root: HTMLElement): string {
   for (const group of groups) {
     const groupIndex = group.getAttribute("data-group") || "";
     const iface = group.getAttribute("data-interface") || "";
+    const envName = group.closest("[data-env]")?.getAttribute("data-env") || "";
+    const domain = group.closest("[data-domain]")?.getAttribute("data-domain") || "";
     const anchor = anchors.find((node) =>
       (node.getAttribute("data-group") || "") === groupIndex &&
-      matchIface(node.getAttribute("data-interface") || "", iface),
+      matchAnchor(group, node, envName, domain),
     );
     parts.push(`from:${groupIndex}:${iface}:${rectKey(group.getBoundingClientRect())}`);
     parts.push(
@@ -202,35 +210,71 @@ export function pseudoConnectorGeometryKey(root: HTMLElement): string {
   return parts.join("|");
 }
 
+export function setupConnectorInvalidation(
+  root: HTMLElement,
+  onInvalidate: () => void,
+): () => void {
+  let observer: ResizeObserver | null = null;
+
+  const invalidate = () => {
+    onInvalidate();
+  };
+
+  // Initial update
+  invalidate();
+
+  window.addEventListener("pseudo-diagram-connectors", invalidate);
+
+  observer = new ResizeObserver(() => {
+    onInvalidate();
+  });
+  observer.observe(root);
+
+  const diagram = root.querySelector(".flow-svg-host") as HTMLElement | null;
+  if (diagram) {
+    observer.observe(diagram);
+  }
+
+  root.addEventListener("scroll", invalidate, { capture: true, passive: true });
+  window.addEventListener("scroll", invalidate, { passive: true });
+
+  const cleanup = () => {
+    window.removeEventListener("pseudo-diagram-connectors", invalidate);
+    root.removeEventListener("scroll", invalidate, true);
+    window.removeEventListener("scroll", invalidate, false);
+    if (observer) {
+      observer.disconnect();
+    }
+    root.querySelector(`.${OVERLAY_CLASS}`)?.remove();
+  };
+
+  return cleanup;
+}
+
 /**
  * 挂在工作台分栏上：左栏伪代码分组与右栏图锚点之间画虚线。
  */
 export function PseudoDiagramConnectors() {
+  const [paintCount, setPaintCount] = useState(0);
+
   useEffect(() => {
     const root = document.querySelector(".workbench-split") as HTMLElement | null;
     if (!root) return;
 
-    let geometryKey = "";
-    const invalidate = () => { geometryKey = ""; };
-    const trackGeometry = () => {
-      const nextKey = pseudoConnectorGeometryKey(root);
-      if (nextKey !== geometryKey) {
-        geometryKey = nextKey;
-        paintPseudoDiagramConnectors(root);
-      }
+    const paint = () => {
+      setPaintCount((c) => c + 1);
     };
 
-    // 独立于 scroll 与 rAF 生命周期：前后台切换、滚动和 morph 都只表现为端点矩形变化。
-    trackGeometry();
-    const geometryClock = window.setInterval(trackGeometry, 16);
-    window.addEventListener("pseudo-diagram-connectors", invalidate);
-
-    return () => {
-      window.clearInterval(geometryClock);
-      window.removeEventListener("pseudo-diagram-connectors", invalidate);
-      root.querySelector(`.${OVERLAY_CLASS}`)?.remove();
-    };
+    const cleanup = setupConnectorInvalidation(root, paint);
+    return cleanup;
   }, []);
+
+  useEffect(() => {
+    const root = document.querySelector(".workbench-split") as HTMLElement | null;
+    if (root) {
+      paintPseudoDiagramConnectors(root);
+    }
+  }, [paintCount]);
 
   return null;
 }

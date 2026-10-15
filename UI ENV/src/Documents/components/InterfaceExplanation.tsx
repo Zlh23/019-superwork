@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { MarkdownView } from "./MarkdownView";
-import type { DomainInterface } from "@/Documents/components/EnvironmentPanel";
+import type { DomainInterface } from "@/shared/bridge/appBridge";
 
 function isCallSyntaxText(text: string): boolean {
   const value = String(text || "").trim();
@@ -29,12 +29,16 @@ export function InterfaceExplanation({
   const segmentation = iface.segmentation;
   const groups = segmentation?.groups || [];
   const separators = segmentation?.separators || [];
-  const sourceNumberByName = useMemo(() => new Map(
-    sourceFiles.map((file, index) => [file.split("/").at(-1) || file, index + 1] as const),
-  ), [sourceFiles]);
+  const sourceNumberByPath = useMemo(() => {
+    const map = new Map<string, number>();
+    sourceFiles.forEach((file, index) => {
+      map.set(file, index + 1);
+    });
+    return map;
+  }, [sourceFiles]);
   const sourceBadge = (sourceFile?: string) => {
     if (!sourceFile) return null;
-    const sourceNumber = sourceNumberByName.get(sourceFile.split("/").at(-1) || sourceFile);
+    const sourceNumber = sourceNumberByPath.get(sourceFile);
     if (!sourceNumber) return null;
     return <span className="pseudo-source-index-badge" aria-label={`由源码 ${sourceFile} 实现，编号 ${sourceNumber}`} title={sourceFile}>{sourceNumber}</span>;
   };
