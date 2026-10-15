@@ -1,4 +1,7 @@
-/* —— Workbench：文档主体 + 共用空间的上下抽屉 —— */
+@import "../Annotations/annotation.css";
+@import "../ProjectInspector/inspection.css";
+
+/* Workbench chrome and the two document/diagram columns. */
 .workbench-root {
   position: relative;
   display: flex;
@@ -12,28 +15,11 @@
 }
 
 
-.workbench-overview-body {
-  position: relative;
-}
-
-
-.workbench-overview-caption {
-  justify-content: space-between;
-}
-
-
-.workbench-overview-caption > .project-dock-inline {
-  margin-left: auto;
-}
-
-
-/* 左文档区域 | 右三栏区域（项目概览 / STAGES / CONTROL） */
+/* Left documents | right project selector and STAGES/CONTROL panes. */
 .workbench-split {
   flex: 1 1 0;
   min-height: 0;
-  display: flex;
-  flex-direction: row;
-  gap: 0;
+  display: grid;
   overflow: hidden;
   background: transparent;
 }
@@ -65,7 +51,6 @@
 
 
 .workbench-v-splitter {
-  flex: 0 0 8px;
   position: relative;
   cursor: col-resize;
   touch-action: none;
@@ -102,6 +87,14 @@
 }
 
 
+.workbench-panes {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  overflow: hidden;
+}
+
+
 .workbench-right-pane {
   flex: 0 0 auto;
   min-height: 0;
@@ -117,14 +110,7 @@
 }
 
 
-.workbench-overview {
-  flex: 0 0 auto;
-  background: #1b1f25;
-}
-
-
 .workbench-stages {
-  flex: 0 0 auto;
   background: #1b1f25;
 }
 
@@ -153,19 +139,19 @@
 }
 
 
-.workbench-overview .overview-card {
-  height: 100%;
-  border-radius: 0;
-  border: 0;
-}
-
-
 .workbench-h-splitter {
-  flex: 0 0 8px;
   position: relative;
   cursor: row-resize;
   touch-action: none;
   background: #0e1217;
+  outline: none;
+}
+
+
+.workbench-v-splitter:focus-visible,
+.workbench-h-splitter:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
 }
 
 

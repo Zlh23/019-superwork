@@ -36,8 +36,8 @@
 | Context | [项目快照、阅读状态与 Focus](./Context/Context.md) |
 | Documents | [文档阅读与导航](./Documents/Documents.md) |
 | Diagram | [StageMap、Control Flow 与绘制](./Diagram/Diagram.md) |
-| Annotations | [批注工作流目标](./Annotations/Annotations.md)，待内部设计迁移后启用公开能力 |
-| ProjectInspector | [项目检查目标](./ProjectInspector/ProjectInspector.md)，待内部设计迁移后启用公开能力 |
+| Annotations | [批注工作流](./Annotations/Annotations.md)；公开组合能力 `renderAnnotations(AnnotationWorkspaceInput) → React.ReactElement` |
+| ProjectInspector | [项目检查面](./ProjectInspector/ProjectInspector.md)；公开组合能力 `renderProjectInspector(ProjectInspectorInput) → React.ReactElement` |
 | Review | [当前诊断/批注迁移入口](./Review/Review.md)，保留实际认领直到目标接纳 |
 
 ```controlled-flow
@@ -74,8 +74,10 @@ declare environment UI ENV
     acceptFlowProjection()
 
   domain Annotations
+    renderAnnotations({{AnnotationWorkspaceInput}})
 
   domain ProjectInspector
+    renderProjectInspector({{ProjectInspectorInput}})
 
   domain Review
     event ReviewHostReady → renderReview()
@@ -92,6 +94,6 @@ declare environment UI ENV
 
 ### 重构与迁移边界
 
-目标为 Context、Documents、Diagram、Annotations、ProjectInspector、Layout 六个 Domain。Review 仅为当前过渡态保留。主 Agent维护本 Environment 的公开声明；两个新 Domain 的能力由对应内部设计完成源码迁移时才启用，不提前声明无实现的公开 Interface。现行 Review 接口维持真实执行链，不能在新设计文档中重复实现。
+目标为 Context、Documents、Diagram、Annotations、ProjectInspector、Layout 六个 Domain。Review 仅为当前过渡态保留。U-19 与 U-21 已完成迁移验收；主 Agent据此启用 Annotations 和 ProjectInspector 的公开 render Interface，由 Layout 唯一组合。Review 的旧消费者和源码 owner 仍按 U-16/U-17 顺序迁移，不提前删除或双重认领。
 
 Environment 验证包括独立安装/启动、HTTP 代理不导入 Backend、真实文档/StageMap/Control Flow/批注/检查旅程和组件资源清理；未运行场景不标通过。

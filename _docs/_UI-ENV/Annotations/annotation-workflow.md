@@ -13,6 +13,7 @@
 ## 实现位置与责任
 
 - `UI ENV/src/Annotations/components/AnnotationWorkspace.tsx`：读写、状态机、Context 揭示、目标解析、观察器和卡片层。
+- `UI ENV/src/Annotations/index.ts`：公开 `renderAnnotations(input: AnnotationWorkspaceInput): React.ReactElement` 并把输入映射到内部组件。
 - `UI ENV/src/Annotations/annotationLayout.ts`：纯卡片位置与边界连接计算。
 - `UI ENV/src/Annotations/annotation.css`：批注工具条、卡片、目标框与连线样式。
 - `UI ENV/src/Annotations/types.ts`：本地 offset、卡片大小和视图状态类型。
@@ -56,7 +57,7 @@ cleanup: abort GET; invalidate request generations; disconnect observers; cancel
 
 ## Types 与 Domain 边界
 
-字段由 [Annotations Types](types.md) 唯一说明；wire DTO 定义于 `UI ENV/src/shared/bridge/appBridge.ts`，导航参数由 `UI ENV/src/Context/model.ts` 定义。UI 仅调用 App Bridge，不读写 AnnotationSet、本地批注事实或旧 MCP 批注工具。Context 负责 Focus 和基于 `annotationKey` 的重新解析；Diagram 提供当前 UI 几何/路由能力。
+公开组合类型与字段由 [Annotations Types](types.md) 唯一说明；wire DTO 定义于 `UI ENV/src/shared/bridge/appBridge.ts`，导航参数由 `UI ENV/src/Context/model.ts` 定义。`renderAnnotations` 只把 `projectName`、当前快照、Workbench `rootRef` 和 Context `revealAnnotation` 回调传给内部组件，不改请求/响应 payload。UI 仅调用 App Bridge，不读写 AnnotationSet、本地批注事实或旧 MCP 批注工具。Context 负责 Focus 和基于 `annotationKey` 的重新解析；Diagram 提供当前 UI 几何/路由能力。
 
 ## 方法与测试映射
 
@@ -64,6 +65,7 @@ cleanup: abort GET; invalidate request generations; disconnect observers; cancel
 | --- | --- | --- |
 | ready 与 document-only | `loadAnnotations`、卡片渲染、目标匹配 | `U-19 ready view renders source annotation cards without inventing a Flow target`; `U-19 draws a Flow overlay only for the exact unique visible element reference`; `U-19 with ambiguous or off-screen Flow elements keeps the document card but no overlay`; `U-19 accepted view replacement recalculates the overlay against its new target` |
 | 卡片布局与连接几何 | `layoutAnnotationCards`、`annotationEdgeEndpoints`、`roundedRectAnchorToward`、`expandBox` | `annotation-layout.test.mjs: U-19 layout keeps cards within bounds and avoids card overlap`; `U-19 manual offsets take precedence over automatic card placement`; `U-19 layout uses measured card dimensions`; `U-19 straight connector endpoints meet the nearest rectangle edges`; `U-19 diagonal and coincident connector endpoints remain finite and on boundaries`; `U-19 connector ends on the expanded highlight box`; `U-19 rounded corner anchors use the circular arc and radial normal` |
+| 公共 renderer | `renderAnnotations` 映射 `AnnotationWorkspaceInput` 到 `AnnotationWorkspace` | `U-19 public renderer mounts AnnotationWorkspace with its declared composition input` |
 | empty | 空 `annotations` 分支 | `U-19 empty view renders the explicit empty state` |
 | 初次读取失败与重试 | `loadAnnotations` catch、`handleManualRefresh` | `U-19 read failure exposes an error and retry loads annotations` |
 | 已有视图刷新失败 | `loadAnnotations` 保留最近视图 | `U-19 failed refresh retains the last good view and reports the read error` |

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderAnnotations } from "@/Annotations";
 import { AnnotationWorkspace } from "../../../src/Annotations/components/AnnotationWorkspace.tsx";
 
 let dom;
@@ -70,6 +71,13 @@ function cleanupDom() {
 async function render(props) {
   await act(async () => {
     root.render(React.createElement(AnnotationWorkspace, props));
+    await Promise.resolve();
+  });
+}
+
+async function renderElement(element) {
+  await act(async () => {
+    root.render(element);
     await Promise.resolve();
   });
 }
@@ -143,6 +151,36 @@ test("U-19 ready view renders source annotation cards without inventing a Flow t
     assert.match(container.querySelector(".annotation-chip")?.textContent || "", /Test annotation/);
     assert.equal(container.querySelectorAll("[data-annotation-card]").length, 1, "document target remains readable without Flow geometry");
     assert.equal(container.querySelector("[data-annotation-overlay]"), null, "no overlay without a Flow target");
+  } finally { cleanupDom(); }
+});
+
+test("U-19 public renderer mounts AnnotationWorkspace with its declared composition input", async () => {
+  setupDom();
+  try {
+    let requestedUrl;
+    let revealed;
+    globalThis.fetch = async (url) => {
+      requestedUrl = String(url);
+      return response(view());
+    };
+    const input = {
+      projectName: "public-project",
+      projectSnapshot: { name: "public-project", sourceRevision: "rev-1" },
+      rootRef: { current: dom.window.document.getElementById("workspace") },
+      revealAnnotation: (target) => { revealed = target; },
+    };
+
+    await renderElement(renderAnnotations(input));
+    await flush();
+    assert.equal(new URL(requestedUrl, "http://localhost").searchParams.get("project"), "public-project");
+    assert.ok(container.querySelector("[data-annotation-card]"));
+    await click(container.querySelector(".annotation-chip"));
+    assert.deepEqual(revealed, {
+      project: "public-project",
+      sourceRevision: "rev-1",
+      sourceFile: "specs/test.md",
+      annotationKey: "key-1",
+    });
   } finally { cleanupDom(); }
 });
 

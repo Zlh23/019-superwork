@@ -43,6 +43,19 @@
 | collapsedEnvs | string[] | 折叠的 Environment |
 | focus | WorkspaceFocus \| null | 统一阅读焦点 |
 
+## PersistedLayoutState
+
+字段依据：`UI ENV/src/Layout/layoutSettings.ts`。localStorage key 为 `my-ai-workspace:layout`；格式 2 只存有效 divider 比例与 Documents chrome 比例。格式 1 的 `stagesSplit`（旧概览高度）与 `controlSplit`（旧 STAGES 绝对边界）只在读取时归一化；成功恢复后写成格式 2。旧 drawers key 仅用于一次迁移。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| version | 2 | 当前存储格式版本 |
+| mainSplit | number | 文档区域占主工作台可用宽度的比例，0.28–0.72 |
+| controlSplit | number | 项目选择器下方 STAGES 比例，0.18–0.78；CONTROL 至少占 0.22 |
+| envSplit | number | Environment/Domain 文档分栏比例，0.16–0.58 |
+| domainSplit | number | Domain/内容文档分栏比例，0.09–0.62 |
+| designSplit | number | 设计/方法文档分栏比例，0.22–0.70 |
+
 ## FlowViewModel
 
 字段依据：`Backend ENV/src/Compiler/flow/types.ts`。

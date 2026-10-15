@@ -2,6 +2,17 @@
 
 本页维护 U-19 批注工作流消费的 Bridge DTO、Context 导航参数和本地瞬时状态。源码事实来自 App Bridge；UI 不以编译 ID、Flow 引用或 DOM 节点作为批注身份。
 
+## AnnotationWorkspaceInput（Annotations 公共 Interface）
+
+由 `renderAnnotations(input: AnnotationWorkspaceInput): React.ReactElement` 消费；Layout 是唯一组合方。`UI ENV/src/Annotations/index.ts` 将该输入传给内部 `AnnotationWorkspace`，不更改 App Bridge payload。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| projectName | string | 当前项目名；空值由工作区组件呈现为空状态 |
+| projectSnapshot | Pick<WorkspaceProject, "name"> \& { sourceRevision?: string } \| null | 当前 ProjectSnapshot 的最小读取字段；Context 更新对象/修订时触发新批注读取 |
+| rootRef | RefObject<HTMLDivElement \| null> | Workbench 根节点，供目标匹配与几何测量使用 |
+| revealAnnotation | (target: SourceAnnotationNavigationTarget) => void | Context 源码导航回调；Annotations 不直接修改 Focus |
+
 ## SourceAnnotationViewDTO（Bridge）
 
 来自 `GET /api/annotations?project=...` 的完整视图。

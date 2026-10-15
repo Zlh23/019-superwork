@@ -91,6 +91,7 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 ### Layout / workbench
 
 - [ ] 以 [workbench](../_UI-ENV/Layout/workbench.md) 的正式输入与当前生产入口验证：组合工作台各 Domain 能力，维护分栏、拖动、比例持久化与框架生命周期，不拥有项目或 Focus。
+- [ ] 主 Agent直接验证 `test/layout/workbench.test.mjs` 与 `test/features/workspace/persistWorkspace.test.mjs` 共 10/10：public Annotations/ProjectInspector 接口分别由其 Domain 测试覆盖；生产分隔条的键盘/ARIA、指针中心几何、localStorage v2 旧比例归一化、恢复前无回写、Documents 比例保留与持久化往返通过。UI typecheck、U-02 scoped ESLint、`git diff --check` 通过。未运行 UI 全量、build、浏览器/真实工作台旅程，产品验收保持未验证。
 ### Bridge / app-bridge（G-02 StageMap wire-contract increment）
 
 - [x] legacy `controlPortOrder` request（inputs string[] / outputs {eventLabel,condition}[]）通过 OpenAPI schema 验证
@@ -242,15 +243,16 @@ U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and 
 
 ### Annotations / annotation-workflow
 
-- [ ] 以 [annotation-workflow](../_UI-ENV/Annotations/annotation-workflow.md) 的正式输入与当前生产入口验证：在 Annotations 下完整定义并实现批注读取/展示、选择/写回、目标揭示、观察器与瞬时几何生命周期。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：流程图/伪代码覆盖 ready/fail/race/cancel；每条状态分支映射到明确组件方法和测试；UI 测试树认领状态及异步清理。
+- [ ] 以 [annotation-workflow](../_UI-ENV/Annotations/annotation-workflow.md) 的正式输入与当前生产入口验证：公开 `renderAnnotations(AnnotationWorkspaceInput)` 将 Layout 输入委托给目标组件；U-19 消费 SourceAnnotationView、按 sourceRevision 写回选择、通过 Context 揭示源码目标，并只对唯一可见 Flow 引用生成 overlay。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：ready/empty/read error/retry/write error/409/cancel/reveal/ambiguous target/race/cleanup 均有方法-测试映射；视图替换清空 route candidate cache 并按新目标重新路由；`annotation-layout.test.mjs` 直接覆盖边界/避让、手动偏移、实测卡片尺寸及直线/斜线/重合/圆角/highlight 端点；真实浏览器与源码持久化场景仍需主 Agent验收。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- 独立验收：主 Agent 重跑工作流与布局测试合计 24/24、UI typecheck、仓库根 `git diff --check` 均通过；新增 public renderer 测试覆盖 Layout 调用入口。UI 全量测试、build、浏览器验收及源码写回持久性未验证。
 
 ### ProjectInspector / inspection-surface
 
-- [ ] 以 [inspection-surface](../_UI-ENV/ProjectInspector/inspection-surface.md) 的正式输入与当前生产入口验证：在 ProjectInspector 下完整定义并实现概览/诊断/测试/类型检查面、空错状态与公开阅读导航。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：Overview/diagnostics/tests/types 展示与 snapshot 类型字段一一对应；type reveal 支持重复/未定义/大小写目标的规范处理；selector 只有活跃消费者；组件测试覆盖显示/空态/点击导航。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [ ] 以 [inspection-surface](../_UI-ENV/ProjectInspector/inspection-surface.md) 的正式输入验证：ProjectInspector 目标组件已实现概览/诊断/测试/类型检查面、idle/loading/error 与 Context 阅读回调；主 Agent已独立验收。
+- [ ] 直接测试 `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`：主 Agent独立重跑 13/13 通过，首项经 `@/ProjectInspector` public renderer 验证；其余覆盖 snapshot 概览/errors/warnings/testTree/types 映射、idle/loading/error、空态、类型揭示身份规范、Environment/测试导航、页签交互、4px 拖动阈值与误点抑制、拖动边界、resize 最小/最大视口边界、独立 pointerId、pointercancel 和卸载监听清理、活跃 selector。命令：`cd "UI ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/features/project-inspector/inspection-surface.test.mjs`。
+- [ ] 类型与源码归属：ProjectInspector 源码、public `index.ts` 和直接测试由本设计唯一认领；旧 Review owner handoff 仍待 U-17，Documents 原组件继续保留。UI `npm run typecheck` 与 `git diff --check` 均通过。U-02 已接入目标 CSS 与 public renderer；旧 Review 样式入口待 U-17 收口。未运行 UI 全量测试、build、lint、文档 validator、浏览器场景。
 
 ## pending 源码实施进度（未实现、未运行）
 

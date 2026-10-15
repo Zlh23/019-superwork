@@ -4,7 +4,8 @@ import React, { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
-import { InspectionSurface, renderProjectInspector } from "../../../src/ProjectInspector/components/InspectionSurface.tsx";
+import { renderProjectInspector } from "@/ProjectInspector";
+import { InspectionSurface } from "../../../src/ProjectInspector/components/InspectionSurface.tsx";
 import { resolveProjectTypeTarget } from "../../../src/ProjectInspector/components/ProjectTypes.tsx";
 
 const typeEnv = (name, types) => ({ name, types, parts: { domains: [] } });
@@ -60,7 +61,7 @@ function setViewport(width, height) {
   Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
 }
 
-test("inspection surface renders snapshot overview and diagnostics without reinterpreting them", () => {
+test("public renderer mounts snapshot overview and diagnostics", () => {
   const snapshot = project({ errors: ["first compiler error", "second compiler error"], warnings: ["warning from snapshot"] });
   const html = renderToStaticMarkup(React.createElement(renderProjectInspector, { project: snapshot, onNavigate() {} }));
   assert.match(html, /Project summary\./);

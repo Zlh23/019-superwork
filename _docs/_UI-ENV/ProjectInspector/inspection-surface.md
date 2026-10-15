@@ -7,15 +7,16 @@
 - `UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx`
 - `UI ENV/src/ProjectInspector/components/TestsTree.tsx`
 - `UI ENV/src/ProjectInspector/inspection.css`
+- `UI ENV/src/ProjectInspector/index.ts` — public `renderProjectInspector(input: ProjectInspectorInput)` facade
 - `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`
 
-状态：目标组件、目标源码、类型契约、直接测试和目标路径认领已由主 Agent独立验收。当前尚未启用 UI ENV 声明的 ProjectInspector public Interface，也尚未接入 Layout；两项集成由 U-02 处理。
+状态：目标组件、目标源码、类型契约、直接测试和目标路径认领已由主 Agent独立验收。U-02 已启用并接入 `@/ProjectInspector` public facade；Review 来源迁移和唯一 owner handoff 仍由 U-17 处理。
 
 ## 责任与边界
 
 本设计在 ProjectInspector 下实现项目概览、编译诊断、测试记录、类型目录和统一阅读导航。只消费 Context 提供的 `WorkspaceProject`、`WorkspaceFocus` 与导航回调；不复制项目快照、诊断等级、类型模型、测试状态或 Focus，也不解析业务文档来重建 Backend 事实。测试状态仅展示快照记录，不执行测试。
 
-检查面独立于 Annotations。它不读取或写入源码批注，不接收批注集合，也不把本地窗口位置/尺寸当作业务状态。工作台组合、项目选择和 Context 请求生命周期归 Layout/Context；本设计只导出 `renderProjectInspector(input)` 供后续组合。
+检查面独立于 Annotations。它不读取或写入源码批注，不接收批注集合，也不把本地窗口位置/尺寸当作业务状态。工作台组合、项目选择和 Context 请求生命周期归 Layout/Context；本设计通过 `@/ProjectInspector` 导出 `renderProjectInspector(input: ProjectInspectorInput)` 供组合。
 
 ## 输入、状态与数据投影
 
@@ -52,23 +53,23 @@ renderProjectInspector(input)
 
 ## 类型与公开边界
 
-本设计类型见 [ProjectInspector Types](types.md)。`InspectionSurfaceProps` 与 `ProjectTypeTarget` 是本设计的实现类型，不是 App Bridge wire DTO。`resolveProjectTypeTarget(project, target)` 是本设计的确定性查找函数，不承担跨 Environment 类型猜测。`renderProjectInspector(input)` 是目标 Domain 入口，但仅在主 Agent 验收后由 UI ENV 正式公开；其声明与 Layout 唯一组合接线不在此设计提前改动。
+本设计类型见 [ProjectInspector Types](types.md)。`InspectionSurfaceProps` 与 `ProjectTypeTarget` 是本设计的实现类型，不是 App Bridge wire DTO。`resolveProjectTypeTarget(project, target)` 是本设计的确定性查找函数，不承担跨 Environment 类型猜测。`renderProjectInspector(input)` 是由 `UI ENV/src/ProjectInspector/index.ts` 导出的公开 Domain 入口；Layout 通过该入口传入快照、Focus 与导航回调。
 
 组件复用 Documents 当前 OverviewSectionsView、TypeHover/TypeDefinitionContent 和 ProjectSnapshot DTO。Documents 的跨 Domain 稳定公开组件 props 契约仍由相应主 Agent/提供者设计维护；本设计不把其内部源文件加入 ProjectInspector 认领。
 
 ## 迁移与源码归属
 
-本设计唯一认领上述 5 个 ProjectInspector 源文件和 U-21 直接测试文件。新目标文件已建立。旧路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 仍由 Review 的 notification-surface 持有；旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有。它们当前运行时调用和源码认领尚未转移，不能把复制目标文件写成旧 source-change 已完成。
+本设计唯一认领上述 ProjectInspector 源文件、公开 `index.ts` 和 U-21 直接测试文件。新目标文件已建立。旧路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 仍由 Review 的 notification-surface 持有；旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有。它们当前源码认领尚未转移，不能把复制目标文件写成旧 source-change 已完成。
 
-来源设计的 move 计划在 Review/Layout 消费者接线与 owner handoff 前继续 pending；Documents 原组件也继续保留。旧 Review 组合继续从原入口工作。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。当前根 Layout 仍挂载 Review 样式，目标 CSS 的应用级接线留给后续 Layout/workbench 集成，不在本卡修改 Layout、Review 或 Documents 的所有者文件。
+来源设计的 move 计划在 Review owner handoff 前继续 pending；Documents 原组件也继续保留。U-02 已将 ReviewWorkspace 从活动 Workbench 卸载，并通过 Layout 样式表装入 ProjectInspector 样式；旧 Review 样式入口待 U-17 迁移时收口。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。
 
 ## 方法到测试映射与验收证据
 
-U-21 直接测试：`UI ENV/test/features/project-inspector/inspection-surface.test.mjs`，13 项。关键行为映射如下：
+U-21 直接测试：`UI ENV/test/features/project-inspector/inspection-surface.test.mjs`，13 项；首项通过公开 `@/ProjectInspector` renderer 入口。关键行为映射如下：
 
 | 行为 / 方法 | 直接测试证据 |
 | --- | --- |
-| `InspectionSurface` 概览、诊断快照映射和 idle/loading/error 分支 | `inspection surface renders snapshot overview and diagnostics...`、`inspection surface distinguishes idle, loading, and read failure states` |
+| 公开 renderer 的概览、诊断快照映射；InspectionSurface 的 idle/loading/error 分支 | `public renderer mounts snapshot overview and diagnostics`、`inspection surface distinguishes idle, loading, and read failure states` |
 | 测试树与错误/警告页签的正常和空状态 | `test tab shows the snapshot test tree and its empty state`、`diagnostic tabs render their own snapshot messages and empty states` |
 | `resolveProjectTypeTarget` 精确身份、唯一大小写规范化、重复与未定义目标处理 | `type target resolver uses exact identity...`、`type reveal canonicalizes case...` |
 | Environment/测试阅读经 Context `onNavigate` 单向提交 | `choosing an Environment...`、`TestTree forwards document navigation...` |
@@ -88,4 +89,4 @@ cd "UI ENV" && npm run typecheck
 git diff --check
 ```
 
-主 Agent独立复验：U-21 直接测试 13/13、UI `npm run typecheck` 与 `git diff --check` 通过。没有运行 UI 全量测试、build、lint、文档 validator 或浏览器场景；真实浏览器视觉效果和正式 Layout 挂载仍未验证。
+主 Agent独立复验：U-21 直接测试 13/13、UI `npm run typecheck` 与 `git diff --check` 通过。没有运行 UI 全量测试、build、lint、文档 validator 或浏览器场景；真实浏览器视觉效果仍未验证。

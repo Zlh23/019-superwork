@@ -6,6 +6,16 @@
 import type {
   SourceAnnotationViewDTO,
 } from "@/shared/bridge/appBridge";
+import type { RefObject } from "react";
+import type { SourceAnnotationNavigationTarget, WorkspaceProject } from "@/Context/model";
+
+/** Public composition input supplied by Layout; source facts stay in App Bridge. */
+export type AnnotationWorkspaceInput = {
+  projectName: string;
+  projectSnapshot: (Pick<WorkspaceProject, "name"> & { sourceRevision?: string }) | null;
+  rootRef: RefObject<HTMLDivElement | null>;
+  revealAnnotation: (target: SourceAnnotationNavigationTarget) => void;
+};
 
 export type AnnotationOffset = {
   x: number;

@@ -2,9 +2,9 @@
 
 这些是 UI 本地展示与组件输入类型，不是 App Bridge wire DTO。项目检查事实始终由 [UI ENV `ProjectSnapshot`](../types.md#projectsnapshot) 提供；导航身份与 Focus 由 Context 所有。
 
-## InspectionSurfaceProps
+## ProjectInspectorInput
 
-`renderProjectInspector(input)` 的输入，由 Layout 在后续集成时从 Context 传入。
+`renderProjectInspector(input)` 的公开输入，由 Layout 从唯一 Context controller 和当前 snapshot 传入。运行时 `InspectionSurfaceProps` 是该公开类型的结构实现。
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |

@@ -16,7 +16,7 @@
 
 ## 实现契约
 
-目标公开 Interface：`renderAnnotations(input: AnnotationWorkspaceInput) → React.ReactElement`。输入类型见 [Annotations Types](types.md)；Layout 是其唯一组合方，导航调用 Context，几何调用 Diagram。该 Interface 仅在 `annotation-workflow` 迁移验收后加入 UI ENV 声明。
+公开 Interface：`renderAnnotations(input: AnnotationWorkspaceInput) → React.ReactElement`，由 `UI ENV/src/Annotations/index.ts` 导出。输入类型见 [Annotations Types](types.md)；Layout 是其唯一组合方，导航调用 Context，几何调用 Diagram。U-19 已完成迁移验收，主 Agent已在 UI ENV 声明启用该 Interface。
 
 ### 目标结构与职责
 
@@ -34,7 +34,7 @@
 
 UI ENV/src/Review/components/AnnotationWorkspace.tsx、annotationLayout.ts、annotation.css；旧正式设计 Review/annotation-surface.md。
 
-现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+现有实现位于 `UI ENV/src/Annotations/`，由 U-19 唯一认领；公开入口为 `index.ts`，不向 Layout 暴露实现私有项。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。
 
 ### 执行责任
 
@@ -42,4 +42,4 @@ UI ENV/src/Review/components/AnnotationWorkspace.tsx、annotationLayout.ts、ann
 
 ### 生效条件
 
-目标 Domain 已定义，当前尚无本 Domain 运行时源码；内部设计可以先声明目标文件认领，状态为 pending，公开 Interface 是否启用另行记录。旧 Review 保留实际声明和源码 owner；内部设计迁移完成时，主 Agent同步更新 Environment 声明、调用接线与源码唯一认领，允许当前内部设计提前认领不存在的目标文件并登记 pending；缺文件诊断暂时接受。
+U-19 目标实现及其 public render Interface 已迁移验收。Review 中的旧 annotation 组件继续由 U-16 持有，直到其调用者改由 Layout 接线并完成 owner handoff。

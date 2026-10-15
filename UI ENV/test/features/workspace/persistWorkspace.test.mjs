@@ -6,9 +6,6 @@ import {
   clampDomainSplit,
   clampEnvSplit,
   clampMainSplit,
-  clampStagesSplit,
-  splitOverviewStages,
-  splitStagesControl,
 } from "../../../src/Layout/layoutSettings.ts";
 import {
   defaultViewForIr,
@@ -93,10 +90,8 @@ test("viewStorageKey 与布局分割夹紧", () => {
   assert.equal(clampMainSplit(0.1), 0.28);
   assert.equal(clampMainSplit(0.9), 0.72);
   assert.equal(clampMainSplit(0.5), 0.5);
-  assert.equal(clampStagesSplit(0.05), 0.12);
-  assert.equal(clampStagesSplit(0.9), 0.4);
-  assert.equal(clampControlSplit(0.05, 0.22), 0.18);
-  assert.ok(clampControlSplit(0.9, 0.22) <= 1 - 0.22 - 0.22 + 1e-9);
+  assert.equal(clampControlSplit(0.05), 0.18);
+  assert.equal(clampControlSplit(0.9), 0.78);
   assert.equal(clampEnvSplit(0.05), 0.16);
   assert.equal(clampEnvSplit(0.9), 0.58);
   assert.equal(clampDomainSplit(0.05), 0.09);
@@ -104,17 +99,6 @@ test("viewStorageKey 与布局分割夹紧", () => {
   assert.equal(clampDesignSplit(0.1), 0.22);
   assert.equal(clampDesignSplit(0.9), 0.7);
 });
-
-test("下横线到限不挤概览；上横线冻结 CONTROL", () => {
-  const lower = splitStagesControl(0.1, 0.3);
-  assert.equal(lower.overview, 0.3);
-  assert.equal(lower.stages, 0.18);
-
-  const upper = splitOverviewStages(0.5, 0.22, 0.4);
-  assert.ok(Math.abs(upper.overview + upper.stages - (0.22 + 0.4)) < 1e-9);
-  assert.ok(upper.stages >= 0.18 - 1e-9);
-});
-
 
 test("运行期事件阅读选择重载保留，失效身份回退到首个事件", () => {
   const runtime = { ...ir, stages: ["Start", "Update", "End"], tabGroups: [{stage: "Update", tabs: [{ id: "update-entry", label: "updateWorkspace" }]}], handlerGroups: [{ stage: "Update", tabs: [{id: "Update|Context.ProjectSelected", label: "ProjectSelected"}, {id: "Update|Review.AnnotationPollRequested", label: "AnnotationPollRequested"}]}] };
