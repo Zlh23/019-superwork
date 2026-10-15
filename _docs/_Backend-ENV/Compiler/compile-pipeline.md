@@ -1,8 +1,10 @@
 # 项目编译管线
 
-实现 Interface：`compileFlow() → {{CompiledFlow}}`
-
 实现文件：`Backend ENV/src/Compiler/flow/parse.ts`
+
+测试文件：`Backend ENV/test/lib/flow/compilePipeline.test.mjs`
+
+本设计只实现 Compiler 内部的 TypeScript L2 parser adapter；生产 `compileFlow() → CompiledFlow` public facade 由 C-05 唯一实现与认领，本卡通过 parity test 对齐两者 IR。
 
 当前编译 facade `Backend ENV/src/Compiler/compileFlow.cjs` 由 `semantic-validation.md` / C-05 唯一认领其诊断输出边界；共享 Flow 类型 `Backend ENV/src/Compiler/flow/types.ts` 由 `flow-projection.md` / C-04 唯一认领 StageMap 与投影模型类型。本设计记录这些入口/类型的管线关系，但不认领或修改其源码文件。若本设计实现确需改动，须先由主 Agent协调并记录 owner 转移。
 
@@ -31,16 +33,9 @@ TabGroup 与 handlerGroup 是投影输入，只读消费，不在发射过程中
 
 流程语法与语义错误由 Compiler 返回诊断，不读取路径或构造快照。路径非法、Project 缺失和文档装配失败由 Workspace 分别处理为 400、404 或带诊断的失败快照。
 
-## 伪代码
+## L2 adapter 行为
 
-```pseudo
-compileFlow() → {{CompiledFlow}}
-  $ 接收唯一 controlled-flow source 并 parse 语法与声明 : compileFlow.cjs
-  $ resolve Domain、Interface、Event、Type 和 Message 引用 : compileFlow.cjs
-  $ 构建 CallStructure 与调用位置身份 : compileFlow.cjs
-  $ 执行严格语义检查并返回 diagnostics : compileFlow.cjs
-  $ 返回 FlowIR 与 diagnostics : compileFlow.cjs
-```
+`flow/parse.ts` 导出 `parse(source) → FlowIR`：通过现有 UMD Flow parser 建立语法/声明 FlowIR，并在本适配层补充 StageMap topology，返回完整 IR。它不运行 C-05 严格语义诊断，不产生 `{ir, errors, warnings}` 的 `CompiledFlow` envelope，也不取代生产 facade。C-02 的直接测试比较同一 fixture 的 adapter FlowIR 与 C-05 `compileFlow.cjs` `.ir`，验证跨入口的一致性。
 
 后续逻辑投影由 `flow/project.ts` 的 `project(ir, viewState)` 消费。
 
@@ -114,3 +109,7 @@ Workspace.validateProject 统一装配 source/ir/workspace，组合 FileRules.va
 - 新增直接测试：`Backend ENV/test/lib/flow/compilePipeline.test.mjs` 用同一有效 fixture 直接比较 adapter 返回的 FlowIR 与 `compileFlow.cjs` 的 `.ir`（含 C-04 `inputKinds` 拓扑字段与干净 fixture 下的解析警告形状）；测试内经 `tsx/esm/api` `register()` 加载 `parse.ts`，在纯 `node --test` 与 `run-tests.mjs` 下均可运行，未改 `run-tests.mjs`。
 - Cursor 实际运行命令：无（未运行测试、typecheck、全量套件或自检）。
 - 主 Agent独立验证：`node --test "Backend ENV/test/lib/flow/compilePipeline.test.mjs"` 3/3、Backend typecheck、`git diff --check` 均退出码 0。Backend 全量测试 277 项，262 pass、15 fail；15 个失败测试名称与 C-04 前两次结果相同，新增 3 项均通过，未引入新失败；全量仍不标通过。
+
+### 主 Agent 接口归属核对（2026-10-16）
+
+C-02 只拥有内部 `parse.ts` L2 adapter 与 parity test，不认领或伪代码实现生产 `compileFlow()` public facade；该 facade 唯一归 C-05。改为记录 adapter behavior 后，直接测试 3/3 通过，实时文档 validator 中 C-02 的 facade 来源误归属诊断已消失。

@@ -1,6 +1,10 @@
 # 语义与文档校验
 
-实现文件：`Backend ENV/src/Compiler/flow/internal/validatePlan.cjs`、`Backend ENV/src/Compiler/flow/internal/judge.cjs`、`Backend ENV/src/Compiler/flow/internal/validateStageProjections.cjs`
+实现 Interface：`compileFlow() → {{CompiledFlow}}`
+
+实现文件：`Backend ENV/src/Compiler/flow/internal/validatePlan.cjs`、`Backend ENV/src/Compiler/flow/internal/judge.cjs`、`Backend ENV/src/Compiler/flow/internal/validateStageProjections.cjs`、`Backend ENV/src/Compiler/compileFlow.cjs`
+
+测试文件：`Backend ENV/test/lib/flow/internal/judge.test.mjs`、`Backend ENV/test/lib/flow/internal/validateControlSpine.test.mjs`、`Backend ENV/test/lib/flow/parse.test.mjs`、`Backend ENV/test/lib/flow/validatePlan.test.mjs`
 
 编译完成前必须通过硬性语义检查。检测器只报告文档事实之间的矛盾，不在 renderer 或 layout 中替文档补救。
 
@@ -20,6 +24,16 @@
 结构歧义是 error；表达方式可改善但不改变语义时才是 warning。UI 必须展示 diagnostics，不能把失败快照包装成成功项目。声明 Stage 的投影为空时报告错误；项目调用链是否符合产品目标由该项目的集成验收证明。
 
 Project、Domain、Type 与源码归属的文档目录校验由 FileRules 执行。Compiler 不再维护第二套从 Controlled Flow 文本重建文档目录的校验器；它只对已解析的 FlowIR 执行流程语义检查和逻辑投影检查。
+
+## 伪代码
+
+```pseudo
+compileFlow() → {{CompiledFlow}}
+  $ 接收 Workspace 提供的唯一 controlled-flow source，解析并建立 FlowIR : compileFlow.cjs
+  $ 对 FlowIR 执行严格语义检查；Parser warnings 按阻断 errors 归类 : compileFlow.cjs
+  $ 按完整消息文本稳定去重；error 优先于同文 warning : compileFlow.cjs
+  $ 返回 { ir, errors, warnings } : compileFlow.cjs
+```
 
 同 Domain Interface 连续性规则必须保留每个调用点的所属调用者。只有被调用 Interface 的全部调用点都由同一个 Interface 发起时，才可据此证明其被固定且独占；多个 Interface 共享调用同一目标时，不得分别把该目标判为各自独占。入口绑定仍按 Event / Stage 契约单独排除。
 
@@ -84,3 +98,8 @@ Compiler→Workspace 结果契约已由主 Agent确认，详见本设计的“�
 - `git diff --check`（本设计文件）：退出码 0。
 
 跨界发现：无。未修改 Workspace/Gateway 实现、类型、测试，未改 parse/resolve/shared（C-06）文件。执行总台账 completed 状态由主 Agent 独立复核后更新。
+
+
+### 主 Agent 接口归属核对（2026-10-16）
+
+C-05 是 Compiler Environment `compileFlow() → CompiledFlow` 的唯一公开接口与 facade 源码 owner。补齐机器可读实现 Interface/文件/测试声明及与 public signature 完全匹配的伪代码；生产 `compileFlow.cjs` 原始实现和诊断责任未改变。实时文档验证已不再报告 facade 源文件无内部设计 owner 或 compileFlow 缺实现设计。本次只做文档归属修复，未重跑 C-05 测试；整体 validator 仍 `ok=false`。
