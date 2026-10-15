@@ -179,8 +179,14 @@ U-12 overlay routing scenario details:
 ### Diagram / sequence-flow
 
 - [ ] 以 [sequence-flow](../_UI-ENV/Diagram/sequence-flow.md) 的正式输入与当前生产入口验证：接纳 Control Flow 逻辑投影，组合场景/绘制/交互，把用户图形选择交给 Context。
+- [ ] 跨 Environment hop 消息方向：箭头指向目标 Domain（调用 drawMessages 验证 line x1/x2 几何）
+- [ ] hop 标签坐标：由 UI 几何计算（labelPlacement），非服务器提供（验证 payload/port 标签 x/y 坐标）
+- [ ] 消息缺少 labelPlacement：抛出 UI 几何错误（断言错误文本）
+- [ ] 接口源码 reveal：点击发出精确 envName/domain/interface 目标（调用 drawNotes 并触发 onInterfaceSelect）
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：视图顺序/消息方向/跨项目交互与 Backend projection 一致；源码跳转可测试；重命名有兼容 re-export 依据或仓外确认。运行 Sequence tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+
+U-13 直接测试命令：`cd "UI ENV" && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/lib/diagram/sequenceFlow.test.mjs`（主 Agent 7/7 通过）；`cd "UI ENV" && npm run typecheck` 与 `git diff --check` 通过。UI 全量测试、build、文档验证器和浏览器视觉验收未运行。
 
 ### Diagram / stage-map
 

@@ -69,7 +69,9 @@ acceptFlowProjection()
 
 ### 审查基线与实现差距
 
-仍有存活入口命名为弃用期 `present`；缺 label position 文案把 UI geometry 误称服务器坐标；跨项目消息方向和源码跳转没有直接行为测试；shared 三个 palette/export 是 Diagram geometry 的转发壳，但 Documents 没直接导入私有实现。
+审查基线（2026-10-15）已落实：`present` 存活入口已重命名为 `requestControlFlow`，`PresentResult` 重命名为 `RequestControlFlowResult`；label position 文案已修正为 UI 布局坐标；calls.ts 两处"消息缺少服务端标签坐标"已修正为"消息缺少 UI 计算的标签布局几何"。shared forwarding export 已核对消费者：Documents 通过 `@/shared/environmentDisplay`、`@/shared/domainColors`、`@/shared/diagramAnchors` 直接消费；Diagram 通过 `@/shared/palette`、`@/shared/envLabelStyle` 直接消费。U-10 geometry 实现所有权不变，共享入口保留。
+
+直接行为测试位于 `UI ENV/test/lib/diagram/sequenceFlow.test.mjs`（7 项），使用生产 `drawMessages`/`drawNotes` 函数覆盖跨 Environment hop 方向/箭头几何、hop 标签 UI 几何坐标、缺 labelPlacement 错误文本、接口源码 reveal 的精确 envName/domain/interface 目标。主 Agent 独立验证：上述直接测试 7/7 通过，`cd "UI ENV" && npm run typecheck` 通过，`git diff --check` 通过。UI 全量测试、build、文档验证器和浏览器视觉验收未运行。
 
 上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
 

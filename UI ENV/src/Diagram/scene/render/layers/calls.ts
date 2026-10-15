@@ -198,7 +198,7 @@ export function drawMessages(
           }
           const portText = (hopSplit.port || "").trim();
           const place = msg.labelPlacement;
-          if (!place) throw new Error("消息缺少服务端标签坐标");
+          if (!place) throw new Error("消息缺少 UI 计算的标签布局几何");
 
           if (payloadText) {
             const above = el("text", {
@@ -225,7 +225,7 @@ export function drawMessages(
           }
         } else {
           const place = msg.labelPlacement;
-          if (!place) throw new Error("消息缺少服务端标签坐标");
+          if (!place) throw new Error("消息缺少 UI 计算的标签布局几何");
           const label = el("text", {
             "data-kind": "message-label", "x": place.midX, "y": place.aboveY, "text-anchor": "middle",
             "dominant-baseline": "auto", "fill": color, "font-size": fontSize,

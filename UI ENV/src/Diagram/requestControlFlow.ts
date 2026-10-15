@@ -5,7 +5,7 @@ import { acceptFlowProjection } from "@/Diagram/acceptFlowProjection";
 import type { FlowViewModel, ViewState } from "../shared/bridge/Compiler/flow/types";
 import type { ControlFlowProjectionRequestDTO, ControlFlowProjectionDTO, ErrorEnvelope } from "../shared/bridge/appBridge";
 
-export type PresentResult = {
+export type RequestControlFlowResult = {
   svg: SVGSVGElement;
   warnings: string[];
   activeTabs: string[];
@@ -18,12 +18,12 @@ export type PresentResult = {
  * L3 → L4 串联入口（Workbench 用）。
  * L3 模型由服务端返回；浏览器只进行 L4 几何与绘制。
  */
-export async function present(
+export async function requestControlFlow(
   projectName: string,
   viewState: ViewState,
   handlers: RenderHandlers = {},
   signal?: AbortSignal,
-): Promise<PresentResult> {
+): Promise<RequestControlFlowResult> {
   const request: ControlFlowProjectionRequestDTO = { name: projectName, viewState: {
     openStages: [...viewState.openStages],
     activeTabs: viewState.activeTabs == null ? null : [...viewState.activeTabs],

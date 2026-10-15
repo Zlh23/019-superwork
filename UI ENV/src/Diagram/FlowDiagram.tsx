@@ -2,7 +2,7 @@
 import {stageRailPortOrder} from "./stageMapModel";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { present } from "./requestControlFlow";
+import { requestControlFlow } from "./requestControlFlow";
 import type { FlowIR, ViewState } from "../shared/bridge/Compiler/flow";
 import { fitSvgToHost } from "@/Diagram/fitSvg";
 import { morphFlowSvg } from "@/Diagram/morphSvg";
@@ -158,7 +158,7 @@ export function FlowDiagram({
         const stableScrollLeft = host.scrollLeft;
         const stableScrollTop = host.scrollTop;
         const projectedViewState = { ...viewState, expandedInterface };
-        const presented = await present(
+        const presented = await requestControlFlow(
           projectName,
           projectedViewState,
           {
