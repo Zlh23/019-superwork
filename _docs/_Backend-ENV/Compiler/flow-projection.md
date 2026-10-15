@@ -238,6 +238,10 @@ StageMap 的输入身份来自 Stage `in`，转移来自 `out`。缺少声明时
 
 每个 Stage 输入根的语义类型由其 `StageInput.kind` 决定。Backend `StageMapTopology` 必须提供 `inputKinds: Record<inputPortId, "scope" | "in">`，以真实声明的 Stage 输入根为定义域：每个根对应 `ids.inputs` 中的端口 ID，且恰有一个 kind；无声明根的合成空 Start 孔仍可存在于兼容 `ids.inputs`，但不进入 `inputKinds`。StageMap 生产接口不得只发送标签后让 UI 从 FlowIR blocks、测试包装器或默认值重建类型。G-02 将此字段纳入 Alpha 1.0.002 OpenAPI 与真实投影 DTO；UI 按端口 ID 读取，不推断。
 
+### ControlPortOrder 输入身份增量（Alpha 1.0.002）
+
+StageMapTopology 增加 `stageInContracts: Record<stage, Array<{eventLabel, domain, interface}>>`，每阶段真实输入与 `stageIns` 一一对应；合成空 Start 孔不产生记录。该映射使 UI 可以用请求中的 `{domain, interface}` 唯一解析 canonical `eventLabel`，不解析端口 ID、不匹配显示文本，也不依显示顺序猜测。该项是本设计的后续增量，G-02 同步 OpenAPI/UI DTO。
+
 重复消息的 morph 身份使用编译调用路径、具体步骤、分支归属和实际 Domain 端点区分；不以事件内消息序号区分。它与 SequenceModel 的行 ID 是不同契约。Environment 折叠只替换绘制端点，不能把多个 Domain 端点压成相同的 morph 身份键。
 
 ### 源码批注的 Flow 目标投影
@@ -296,3 +300,11 @@ Backend 真实生产 topology 能表达根类型；本设计输出与 Compiler t
 - 直接测试：`Backend ENV/test/lib/flow/sourceAnnotationProjection.test.mjs` 覆盖唯一映射（message/note/switch）、零匹配/仅文档、一个来源节点发射多行的歧义、Unicode UTF-8 字节偏移、重编译后 annotationKey 稳定而 elementRef 可变、折叠保留 Symbol 且 JSON 不泄漏；含真实 `parseFlow` → `emitGraph` 生产路径。
 - Cursor 实际运行命令：窄范围诊断脚本逐一复现各测试场景（唯一映射、零匹配、歧义、Unicode、折叠保留、生产路径映射与 elementRef 可变），均符合预期；未运行测试/typecheck/lint/build。
 - 主 Agent独立验收：`node --test test/lib/flow/sourceAnnotationProjection.test.mjs` 8/8 通过；`npm run typecheck` 退出码 0；`git diff --check` 与 staged diff check 通过。未运行 Backend 全量；最近全量仍为 314 项中 300 通过、14 失败，不宣称全量通过。
+
+### C-04 StageInContracts 增量交付记录（2026-10-15）
+
+- 实现：`Backend ENV/src/Compiler/flow/internal/stageTopology.cjs` 的 `collectStageIO()` 保留 `inputContracts()` 结果，`buildTopology()` 按 `stages` 顺序为每阶段输出 `stageInContracts`（无声明输入为 `[]`）。
+- 类型：`Backend ENV/src/Compiler/flow/types.ts` 的 `StageMapTopology` 新增 `stageInContracts: Record<string,Array<{eventLabel:string;domain:string;interface:string}>>`。
+- 直接测试：`Backend ENV/test/lib/flow/internal/stageTopology.test.mjs` 新增 `stageInContracts` 一一对应与语义身份、合成空 Start 孔无记录、同短名跨 Domain 可区分三个场景，均基于真实 `parseFlow` → `buildStageTopologyPages()` 生产路径。
+- Cursor 实际运行命令：无；未运行测试、typecheck、lint、build。
+- 主 Agent独立验收：`cd "Backend ENV" && node --test test/lib/flow/internal/stageTopology.test.mjs` 6/6；`cd "Backend ENV" && npm run typecheck` 退出码 0；`git diff --check` 退出码 0。未运行 Backend 全量或文档 validator，不声称通过。

@@ -20,14 +20,17 @@ function contractIdentity(contract, fallback) {
 function collectStageIO(blocks) {
     const ins = new Map();
     const outs = new Map();
+    const inContracts = new Map();
     for (const block of blocks || []) {
         const stage = String(block.label || "").trim();
         if (!stage)
             continue;
-        const inList = inputContracts(block).map(input => input.label);
+        const contracts = inputContracts(block);
+        const inList = contracts.map(input => input.label);
         // 无 in 时仍留空 input 孔（Start 可接入）
         if (!inList.length)
             inList.push("");
+        inContracts.set(stage, contracts);
         const outList = [];
         for (const o of block.outputs || []) {
             const destinations = (blocks || []).flatMap(target => inputContracts(target).filter(input => input.domain === o.domain && input.interface === o.interface));
@@ -41,17 +44,21 @@ function collectStageIO(blocks) {
         ins.set(stage, inList);
         outs.set(stage, outList);
     }
-    return { ins, outs };
+    return { ins, outs, inContracts };
 }
 function buildTopology(stages, tabGroups, blocks) {
-    const { ins, outs } = collectStageIO(blocks);
+    const { ins, outs, inContracts } = collectStageIO(blocks);
     const stageIns = new Map();
     const stageOuts = new Map();
+    const stageInContracts = new Map();
     for (const stage of stages) {
         const inList = (ins.get(stage) || []).slice();
         const outList = (outs.get(stage) || []).slice();
         stageIns.set(stage, inList);
         stageOuts.set(stage, outList);
+        const raw = inContracts.get(stage) || [];
+        const projected = raw.map(c => ({eventLabel: c.label, domain: c.domain, interface: c.interface}));
+        stageInContracts.set(stage, projected);
     }
     const links = [];
     const seen = new Set();
@@ -121,7 +128,7 @@ function buildTopology(stages, tabGroups, blocks) {
       const id = ids.inputs[JSON.stringify([stage,label])];
       navigation[id] = {domain:contract.domain,interface:contract.interface,...(tabs.length === 1 ? {tabId:tabs[0].id} : {})};
     }
-    return {stages,stageIns:Object.fromEntries(stageIns),inputKinds,exitsByStage:Object.fromEntries(exitsByStage),stageOuts:Object.fromEntries(stageOuts),links,ids,navigation};
+    return {stages,stageIns:Object.fromEntries(stageIns),stageInContracts:Object.fromEntries(stageInContracts),inputKinds,exitsByStage:Object.fromEntries(exitsByStage),stageOuts:Object.fromEntries(stageOuts),links,ids,navigation};
 }
 
 function buildStageTopologyPages(ir) {

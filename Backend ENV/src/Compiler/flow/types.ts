@@ -84,6 +84,8 @@ export type StageMapTopology = {
  ids: {nodes:Record<string,string>;inputs:Record<string,string>;outputs:Record<string,string>};
  stages: string[];
  stageIns: Record<string,string[]>;
+ /** 每阶段真实输入端口的 canonical 标签与源语义身份；与 `stageIns` 对齐；合成空 Start 孔无记录 */
+ stageInContracts: Record<string,Array<{eventLabel:string;domain:string;interface:string}>>;
  /** 输入端口 ID → 真实声明根种类；与 ids.inputs 一一对应，合成空 Start 孔无条目 */
  inputKinds: Record<string,"scope" | "in">;
  exitsByStage: Record<string,string[]>;

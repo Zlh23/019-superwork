@@ -437,9 +437,10 @@ StageMap 使用 StageMapProjection；错误响应使用 error 字段和非成功
 | ids.outputs | Record<string,string> | ids.outputs |
 | stages | string[] | 状态名称集合 |
 | stageIns | Record<string,string[]> | stageIns |
+| stageInContracts | Record<string,Array<{eventLabel:string;domain:string;interface:string}>> | 每阶段真实输入端口的 canonical 标签与源语义身份；与 `stageIns` 对齐；合成空 Start 孔无记录 |
 | inputKinds | Record<inputPortId,"scope"\|"in"> | 真实声明 Stage 输入根的端口 ID → 根种类；与对应的 `ids.inputs` 一一对应，不含无根的合成空 Start 孔 |
 | exitsByStage | Record<string,string[]> | exitsByStage |
-| stageOuts | Record<string,Array<{eventLabel:string;condition:string;switchExpression:string}>> | stageOuts |
+| stageOuts | Record<string,Array<{eventLabel:string;condition:string;switchExpression:string;domain?:string;interface?:string}>> | 带来源 Domain/Interface 的阶段输出；UI 展示标签不是排序身份 |
 | links | Array<{fromStage:string\|null;toStage:string;eventLabel:string;condition:string;switchExpression:string;edgeId:string}> | links |
 
 ## AnnotationSet

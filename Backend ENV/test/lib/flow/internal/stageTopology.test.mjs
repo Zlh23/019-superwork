@@ -83,3 +83,39 @@ test("C-04：全量页面 inputKinds 与 ids.inputs 真实声明根一一对应"
   assert.deepEqual(full.stages, ["Main", "Scoped", "Start", "End"]);
   assert.deepEqual(full.stageIns, { Main: ["run"], Scoped: ["wake"], Start: [""], End: ["done"] });
 });
+
+test("C-04：stageInContracts 与 stageIns 一一对应并保留语义身份", () => {
+  const ir = parseFlow(SOURCE);
+  const page = pageOf(ir, ["Main"]);
+  assert.deepEqual(page.stageIns.Main, ["run"]);
+  assert.deepEqual(page.stageInContracts.Main, [{ eventLabel: "run", domain: "Client", interface: "run" }]);
+  // 合成空 Start 孔无记录
+  const startPage = pageOf(ir, ["Start"]);
+  assert.deepEqual(startPage.stageIns.Start, [""]);
+  assert.deepEqual(startPage.stageInContracts.Start, []);
+});
+
+test("C-04：stageInContracts 同短名跨 Domain 可区分", () => {
+  const SOURCE_SAME_SHORT = `\`\`\`controlled-flow
+declare environment Runtime
+  domain Client
+    run()
+  domain Worker
+    run()
+stage Combined
+  in Client.run()
+  in Worker.run()
+\`\`\``;
+  const ir = parseFlow(SOURCE_SAME_SHORT);
+  const page = pageOf(ir, ["Combined"]);
+  const contracts = page.stageInContracts.Combined;
+  assert.equal(contracts.length, 2);
+  const clientContract = contracts.find(c => c.domain === "Client");
+  const workerContract = contracts.find(c => c.domain === "Worker");
+  assert.ok(clientContract, "应有 Client 输入");
+  assert.ok(workerContract, "应有 Worker 输入");
+  assert.equal(clientContract.interface, "run");
+  assert.equal(workerContract.interface, "run");
+  assert.equal(clientContract.eventLabel, "Client.run");
+  assert.equal(workerContract.eventLabel, "Worker.run");
+});
