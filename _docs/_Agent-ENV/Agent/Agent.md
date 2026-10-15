@@ -23,9 +23,10 @@ Agent 把人与 AI 对项目的规划变成正式文档，再依据已经通过�
 ### 目标与不变量
 
 - 文档先于实现：没有通过 Backend Validate 的文档不能进入 Build。
-- 一次 `Plan()` 是一次有返回值的迭代，不在同一 Invocation 中伪造无限循环。
-- 检测失败也必须返回 Plan，其中包含 diagnostics 和下一轮修订依据。
-- 检测通过后，Backend 发布项目失效通知，UI 随后请求新的 ProjectSnapshot，Agent 返回可构建的 Plan。
+- 一次 `Plan()` Invocation 只规划一个 Environment/Domain 内部设计单元，并且只返回一个 ready/revise Plan；后续修订使用新 Invocation 和新 `iterationId`。
+- 检测失败、JSON-RPC 协议错误、结果缺失或 `iterationId` 不匹配时仍返回 `revise` Plan，携带可定位 diagnostics 和可用的本轮 ValidationResult。
+- 只有对应本轮 `iterationId` 的 ValidationResult `ok=true`、设计闭合且 Validate 前后完整文档 revision 一致时才返回 `ready`；warning-only 成功可以保留 warnings。
+- 成功后 Backend 发布 project invalidation，UI 随后自行请求新的 ProjectSnapshot；Backend 不直接推送快照，Plan 不等待 UI 完成重取或渲染。
 - 项目设计必须归入正式 Domain 文档；代码、聊天和临时记录不能替代正式契约。
 
 ### 内部模型
@@ -34,7 +35,7 @@ Plan 记录本轮目标、文档差异、检测状态和 diagnostics；Validatio
 
 ### 执行管线
 
-Plan：理解要求 → 修改 docs → Validate → 有错误则立刻返回 revise；通过则返回 ready；Backend发布刷新通知，UI重新请求最新文档。当前没有等待UI渲染完成的确认协议。
+Plan：为本次调用生成 `iterationId` → 根据正式文档权威来源选定一个内部设计单元并修改 docs → 按 `plan-document-revision` 固定范围并计算 Validate 前 revision → 请求 MCP Validate → 重解析完整范围并计算 Validate 后 revision → 匹配本轮结果并检查设计闭合与 revision。业务校验失败（`ok=false`）、JSON-RPC error/结果缺失、结果错配或 revision 不一致都返回 `revise`；匹配的 `ok=true` 且 warnings-only 可以返回 `ready`。成功后 Backend 发布项目失效通知，UI 收到后重新请求快照。当前没有等待 UI 渲染完成的确认协议。
 
 Build：读取 `ready` Plan 与正式文档 → 修改系统 → 执行文档规定的验证 → 返回 BuildResult。
 

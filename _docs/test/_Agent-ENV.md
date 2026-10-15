@@ -6,9 +6,11 @@ environment Agent ENV
 
 ### Agent / plan-iteration
 
-- [ ] 以 [plan-iteration](../_Agent-ENV/Agent/plan-iteration.md) 的正式输入与当前生产入口验证：形成单内部设计的一轮 Plan，更新正式设计、请求 MCP Validate、保存诊断与已验证版本，返回 ready/revise。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：Plan type、例子、伪代码、Agent Domain 主文档和实际 MCP response 对 warning-only success 及 revision 一致；用户修改文档后 ready Plan 失效的路径可演练；Project/Agent ENV 仍保留 `declare environment Agent ENV`。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [ ] **单次调用与业务失败：** 使用 Agent Plan 运行入口，输入一个内部设计单元；检查每次调用只返回一个 Plan，`ValidationRequest.iterationId` 与 `Plan.iterationId` 相同。Backend 返回 `ok=false` 的业务 ValidationResult（MCP `isError=false`）时预期 `status=revise`、保存该结果与 diagnostics、不发布项目刷新通知；下一轮是新的 Invocation。
+- [ ] **警告成功与结果错配：** `ok=true` 且含 warning、iterationId 匹配、设计闭合、Validate 前后完整 revision 相同时预期 `ready` 并保留 warning；将结果 ID 改为不匹配，或令 Validate 前后成员/摘要变化时预期 `revise`，无 ready revision。证据须包含 request、result、两份 revision 与 Plan。
+- [ ] **协议错误与刷新链：** 让 MCP Validate 返回 JSON-RPC error/无结果，预期 Plan 为 `revise`、无伪造 ValidationResult，diagnostics 可定位协议失败。成功 `ok=true` 时核对 Backend 仅发 project invalidation，UI 收到事件后再请求 ProjectSnapshot；不得把快照描述为 MCP 推送内容。
+- [ ] **正式来源与责任闭环：** 以 [plan-iteration](../_Agent-ENV/Agent/plan-iteration.md)、[Agent Domain](../_Agent-ENV/Agent/Agent.md)、[types](../_Agent-ENV/types.md)、[document-first-change Skill](../../Agent/skills/document-first-change/SKILL.md)、[Validate tool](../_Backend-ENV/Gateway/validate-tool.md) 交叉核对字段、状态、协议结果和源码 owner；Project/Agent ENV 仍声明 `Agent ENV`。Plan/聊天记录不能代替拥有事实的正式文档。真实 Plan/Validate runner 与完整 UI re-fetch 旅程尚不可用时，保留未验证，不用静态审查冒充产品场景通过。
+- [ ] **后续门禁归属：** ready 之后文档变化的 Build 写入前 revision 检查按 [build-from-plan](../_Agent-ENV/Agent/build-from-plan.md) 验证，不计作 Plan iteration 的运行时通过证据。
 
 ### Agent / build-from-plan
 

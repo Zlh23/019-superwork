@@ -4,28 +4,30 @@
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `iterationId` | string | 本次 Plan Invocation 的稳定身份 |
+| `iterationId` | string | 本次 Plan Invocation 的唯一身份；同值用于该轮 ValidationRequest，并用于匹配 ValidationResult |
 | `status` | revise \| ready | revise 表示需再次规划；ready 表示可进入 Build |
 | `goal` | string | 从用户要求提炼出的本轮目标 |
 | `documentChanges` | string[] | 本轮修改的正式文档及其目的 |
 | `documentRevision` | DocumentRevision 或 null | ready 必填；保存 Validate 前后清单与逐文件摘要完全一致的身份，revise 为 null |
-| `validationResult` | ValidationResult 或 null | 与本轮 `iterationId` 对应的 Backend 结果；ready 必填且 `ok=true`，本地版本证明失败时可空 |
-| `diagnostics` | string[] | Backend Validate 返回的问题；ready 可含 warnings，不含未解决的阻断问题 |
+| `validationResult` | ValidationResult 或 null | 与本轮 `iterationId` 匹配的 Backend 结果；ready 必填且 `ok=true`；若结果缺失或错配则为 null。匹配结果即使 `ok=false` 或 revision 检查失败也保留 |
+| `diagnostics` | string[] | 本轮 Backend diagnostics 与可定位的 Agent 本地 revision/结果协议诊断；ready 可含 Backend warnings，不含未解决的阻断问题 |
 
 ## ValidationRequest
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `project` | string | 要从磁盘重新读取的项目目录名 |
-| `iterationId` | string | 对应的 Plan Invocation |
+| `iterationId` | string | 对应的 Plan Invocation；Plan 发起 Validate 时使用同一值 |
 
 ## ValidationResult
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `iterationId` | string | 对应的 Plan Invocation |
-| `ok` | boolean | 文档与 controlled-flow 是否通过机械检测 |
-| `diagnostics` | string[] | errors 与 warnings 的结构化结果 |
+| `iterationId` | string | 对应的 Plan Invocation；Agent 只接受与当前 Plan 相同的值 |
+| `ok` | boolean | 文档与 controlled-flow 是否通过机械检测；`ok=false` 是已执行的业务校验结果（MCP `isError=false`），不是 JSON-RPC 协议错误 |
+| `diagnostics` | string[] | Backend 返回的 errors 与 warnings；`ok=true` 可包含 warnings |
+
+参数/项目装配/执行异常按 Gateway 契约返回 JSON-RPC error，不构造 ValidationResult。Plan 对该调用返回 `revise`，其 `validationResult` 可为 null，并将可定位的协议失败说明写入 Plan diagnostics。
 
 ## BuildResult
 
