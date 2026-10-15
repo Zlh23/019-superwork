@@ -14,22 +14,20 @@ function flatten(nodes) {
   return (nodes || []).flatMap((node) => [node, ...flatten(node.children), ...(node.arms || []).flatMap((arm) => flatten(arm.children))]);
 }
 
-test("工作台 Start 只注册控制器，不等待快照、问答或批注读取", () => {
+test("工作台 Start 只注册控制器，不等待快照或组件自己的批注读取", () => {
   assert.deepEqual(ir.resolveErrors, []);
   const nodes = flatten(block("Start").children);
-  assert.deepEqual(nodes.filter((n) => n.kind === "mount").map((n) => n.domain), ["Review"]);
+  assert.deepEqual(nodes.filter((n) => n.kind === "mount"), []);
   assert.equal(nodes.some((n) => ["cross", "await", "ask-human", "switch"].includes(n.kind)), false);
   assert.deepEqual(block("Start").outputs.map((o) => [o.interface, o.condition]), [["updateWorkspace", ""]]);
 });
 
-test("工作台 Update 使用独立事件，项目与批注各有真实消息链", () => {
+test("工作台 Update 管理项目事件；Annotations 自行读取和写回", () => {
   const nodes = flatten(block("Update").children);
   const events = nodes.filter((n) => n.kind === "event");
   for (const [domain, event, type] of [
     ["Context", "ProjectSelected", "ProjectRequest"],
     ["Context", "ProjectReloadRequested", "ProjectRequest"],
-    ["Review", "AnnotationPollRequested", "AnnotationPoll"],
-    ["Review", "AnnotationSelectionRequested", "AnnotationSelection"],
   ]) {
     const handler = events.find((n) => n.domain === domain && n.event === event);
     assert.ok(handler, `${domain}.${event}`);
@@ -41,32 +39,27 @@ test("工作台 Update 使用独立事件，项目与批注各有真实消息链
   assert.equal(nodes.filter((n) => n.kind === "stage-out").length, 1);
 });
 
-test("工作台 End 释放Review 持续控制器，没有网络调用或额外阶段出口", () => {
+test("工作台 End 只释放 Context 资源；Annotations 组件自行清理", () => {
   const nodes = flatten(block("End").children);
-  assert.deepEqual(nodes.filter((n) => n.kind === "unmount").map((n) => n.domain), ["Review"]);
+  assert.deepEqual(nodes.filter((n) => n.kind === "unmount"), []);
   assert.equal(nodes.some((n) => n.kind === "cross"), false);
   assert.deepEqual(block("End").outputs, []);
 });
 
 
-test("Update 阅读选择仅投影一条事件，保留回程且不增加 Stage 入口", () => {
+test("Update 的组件批注读取和写回独立于 ProjectSnapshot 流程", () => {
   const source = loadProjectSource(docs);
   const project = compileFlow(source, new Set(["Update"]), new Set(["Update|Context.ProjectSelected"]));
-  const present = compileFlow(source, new Set(["Update"]), new Set(["Update|Review.AnnotationPollRequested"]));
   const { serializeSequenceModel } = require("../../../src/Compiler/flow/internal/sequenceModel.cjs");
   const projectText = serializeSequenceModel(project.sequenceModel);
-  const presentText = serializeSequenceModel(present.sequenceModel);
   assert.deepEqual(project.warnings, []);
   assert.match(projectText, /ProjectRequest/);
   assert.match(projectText, /ProjectSnapshot/);
   assert.doesNotMatch(projectText, /Note over Context: interface (?:acceptProject|loadProject)(?:\n|$)/);
-  assert.doesNotMatch(projectText, /PresentPoll|AnnotationPoll/);
-  assert.match(presentText, /AnnotationPoll/);
-  assert.match(presentText, /AnnotationView/);
-  assert.doesNotMatch(presentText, /ProjectRequest|PresentPoll/);
+  assert.doesNotMatch(projectText, /PresentPoll|AnnotationPoll|AnnotationChoiceRequest/);
   assert.equal(project.blocks.find((b) => b.label === "Update").inputs.length, 1);
   assert.equal(project.tabGroups.find((g) => g.stage === "Update").tabs.length, 1);
-  assert.equal(project.handlerGroups.find((g) => g.stage === "Update").tabs.length, 10);
+  assert.equal(project.handlerGroups.find((g) => g.stage === "Update").tabs.length, 8);
 });
 
 

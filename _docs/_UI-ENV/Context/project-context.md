@@ -29,7 +29,6 @@ App Bridge 通过 HTTP/JSON/SSE 连接两个独立进程。Alpha 1.0.001 的唯�
 ```pseudo
 startWorkspace()
   $ 工作台挂载；首屏目录来自 props，URL 项目选择交给运行期加载事件 : useContextController.ts
-  mount Annotations observer : useContextController.ts
   $ 建立实例与订阅即可；网络请求和 Human 输入不属于初始化完成条件 : useContextLifecycle.ts
   out Context.updateWorkspace() : useContextLifecycle.ts
 
@@ -57,22 +56,18 @@ updateWorkspace()
   handle Diagram.StageMapHostReady -> renderStageMap() : useContextController.ts
   handle Diagram.SequenceHostReady -> renderSequence() : useContextController.ts
   handle Annotations.AnnotationHostReady -> renderAnnotations() : useContextController.ts
-  handle Annotations.AnnotationRevealRequested({{sourceRevision, sourceFile, annotationKey}}) : useContextController.ts
+  handle trigger Context.AnnotationRevealRequested : useContextController.ts
+    $ 接收 {{SourceAnnotationNavigationTarget}} 并按当前修订解析位置 : useContextController.ts
     switch sourceRevision : useContextController.ts
       case 过期 => 重新读取 ProjectSnapshot 与 AnnotationView : useContextController.ts
         $ 仅以最新源码快照按 sourceFile / annotationKey 解析当前位置；无唯一匹配时不更新 Focus : model.ts
       case 当前 => 直接解析当前位置并更新 Focus : model.ts
         $ 精确匹配唯一源码归属后提交新的 Focus revision : useContextController.ts
-  handle Annotations.AnnotationChoiceRequested({{project, sourceRevision, annotationKey, solutionId}}) : useContextController.ts
-    App.out AnnotationChoiceRequest : appBridge.ts
-    await AnnotationChoiceResult : appBridge.ts
-      $ 接纳更新后的 AnnotationView；失败保留旧选择并显示可重试结果 : useContextController.ts
   handle Context.WorkspaceClosing : useContextLifecycle.ts
     out Context.endWorkspace() : useContextLifecycle.ts
 
 endWorkspace()
   $ React 卸载触发各资源所有者的 cleanup，不再设置已卸载组件的状态 : useContextLifecycle.ts
-  unmount Annotations.runAnnotations as coroutine : useContextController.ts
   $ Context 关闭 SSE，撤销在途项目请求提交权；释放 Context 的焦点观察器与子树 : useContextController.ts
 
 revealAnnotation({{SourceAnnotationNavigationTarget}})

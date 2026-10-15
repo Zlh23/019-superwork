@@ -322,23 +322,20 @@ test("OpenAPI 3.1 App Bridge contract matches live Backend routes and payloads",
   const snapshot = await snapshotResponse.json();
   validateSchema("ProjectSnapshot", snapshot);
   assert.equal(snapshot.ir?.hasFlow, snapshot.hasFlow);
-  // Snapshot assertion: actual count is 14 pending source errors after fixing malformed U-03 source-claim paragraph;
-  // docs validation remains ok=false with 43 errors (known unrelated failures).
-  // Pending diagnostics must be included in overall errors (subset, not equal).
-  assert.equal(snapshot.pendingSourceErrors.length, 14);
+  // All previously pending source claims have been implemented or retired; no pending-source diagnostic remains.
+  assert.deepEqual(snapshot.pendingSourceErrors, []);
+  assert.deepEqual(snapshot.errors, []);
   assert.ok(snapshot.pendingSourceErrors.every(error => snapshot.errors.includes(error)));
   const designFiles = snapshot.environments.flatMap(env => env.parts.domains.flatMap(domain => domain.documents || []));
   const pendingClaims = designFiles.flatMap(doc => doc.sourceClaims || []).filter(claim => claim.status === "pending");
-  assert.equal(pendingClaims.length, 9, "all nine declared future files must survive the live snapshot");
+  assert.equal(pendingClaims.length, 0, "all previously pending files must now be implemented or explicitly retired");
   assert.ok(pendingClaims.every(claim => claim.lineCount === null && claim.kind === "file"));
   const plans = designFiles.flatMap(doc => doc.sourceChanges || []);
-  assert.equal(plans.filter(plan => plan.action === "move").length, 8);
-  assert.equal(plans.filter(plan => plan.action === "delete").length, 1);
-  assert.ok(plans.every(plan => plan.status === "pending"));
+  assert.equal(plans.length, 2);
+  assert.ok(plans.every(plan => plan.action === "delete" && plan.status === "completed"));
   for (const plan of plans) {
     validateSchema("SourceChange", plan);
-    assert.ok(fs.existsSync(path.join(projectRoot, plan.path)), "reading a planned operation must not execute it");
-    if (plan.action === "move") assert.equal(fs.existsSync(path.join(projectRoot, plan.target)), false);
+    assert.equal(fs.existsSync(path.join(projectRoot, plan.path)), false, "completed deletions must match the filesystem");
   }
   pendingClaims.forEach(claim => validateSchema("SourceClaim", claim));
 

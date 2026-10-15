@@ -20,7 +20,7 @@ test("工作台 docs 编译 Backend、UI 与 Agent 的分离职责", () => {
   assert.deepEqual(ir.warnings, []);
   assert.deepEqual((ir.bridges || []).map((bridge) => bridge.name), ["App", "Mcp"]);
   assert.deepEqual(ir.envs[0].modules, ["Workspace", "ProjectDocuments", "FileRules", "Compiler", "DesignReview", "Gateway"]);
-  assert.deepEqual(ir.envs[1].modules, ["Layout", "Context", "Documents", "Diagram", "Annotations", "ProjectInspector", "Review"]);
+  assert.deepEqual(ir.envs[1].modules, ["Layout", "Context", "Documents", "Diagram", "Annotations", "ProjectInspector"]);
   assert.deepEqual(ir.envs[2].modules, ["Agent"]);
 });
 
@@ -92,10 +92,9 @@ test("Plan Stage：Agent 修改文档后经 MCP 请求 Backend Validate", () => 
   assert.match(text, /Workspace->>Compiler: ·/);
   assert.match(text, /Note over Compiler: interface compileFlow/);
   // Gateway 只适配协议；Workspace 编排完整校验并返回给 Agent。
-  assert.match(
-    text,
-    /Switch over Compiler: ok :: 有错误=>Plan \| 通过=>Build/,
-  );
+  assert.match(text, /Switch over Compiler: ValidationResult、iterationId 与 revisionBefore\/revisionAfter/);
+  assert.match(text, /ok=false/);
+  assert.match(text, /ok=true/);
   assert.match(text, /Workspace-->>Gateway: «ValidationOutcome»/);
   assert.match(text, /Gateway-->>Agent: «ValidationResult» \/ Mcp/);
   assert.doesNotMatch(text, /Switch over Agent:/);
@@ -140,9 +139,15 @@ test("离开 switch 的投影不依赖产品 Stage 名、Type 名或分支文案
   const source = workspaceSource()
     .replace("stage Plan parent Update", "stage ReviewDocs parent Update")
     .replace("stage Build parent Update", "stage Publish parent Update")
-    .replace("case 有错误 => Plan", "case retry => ReviewDocs")
-    .replace("case 通过 => Build", "case advance => Publish")
-    .replace("switch ok", "switch ValidationResult.state");
+    .replace(
+      "case JSON-RPC error、无结果、iterationId 不匹配、ok=false、设计未闭合、revision 不一致或证明不可用 => Plan",
+      "case retry => ReviewDocs",
+    )
+    .replace(
+      "case ValidationResult.iterationId 匹配、ok=true、设计闭合且完整 revision 一致 => Plan",
+      "case advance => Publish",
+    )
+    .replace("switch ValidationResult、iterationId 与 revisionBefore/revisionAfter", "switch ValidationEnvelope.state");
   const ir = Flow.parseFlow(source);
   const result = Flow.emitGraph(ir, new Set(["ReviewDocs"]), null, new Set());
   const decision = result.sequenceModel.rows.find((row) => row.kind === "switch");

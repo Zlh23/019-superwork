@@ -50,7 +50,7 @@ test("C-06：真实 workspace 的 UI Context.updateWorkspace cross 命中 Gatewa
 
 test("C-06：真实 workspace 全部 cross 在新策略下无诊断（0 或唯一有效订阅）", () => {
   const ir = parseFlow(loadProjectSource(WORKSPACE_DOCS));
-  const domains = ["DesignReview", "Gateway", "Context", "Diagram", "Review", "Agent"];
+  const domains = ["DesignReview", "Gateway", "Context", "Diagram", "Annotations", "Agent"];
   let total = 0;
   for (const domain of domains) {
     for (const c of crossesOf(ir, domain)) {
@@ -58,7 +58,7 @@ test("C-06：真实 workspace 全部 cross 在新策略下无诊断（0 或唯�
       assert.deepEqual(resolveCrossTarget(ir, domain, c), [], `${domain} ${c.portName} ${c.args}`);
     }
   }
-  assert.equal(total, 15, "现有 workspace 应有 15 个 cross 节点");
+  assert.equal(total, 10, "现有 workspace 的 cross 节点数量应与当前已声明 Domain 流程一致");
 });
 
 test("C-06：resolveCrossCall 命中形状保持兼容（成功=同结构对象，失败=null）", () => {

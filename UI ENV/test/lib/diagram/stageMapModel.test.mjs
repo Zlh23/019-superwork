@@ -25,8 +25,8 @@ test("StageMap：Plan 暴露入口与推导出口，不依赖 stage 尾代码 ou
   const plan = layout.boxes.find(b => b.stage === "Plan");
   assert.ok(plan);
   assert.ok(layout.ports.some(p => p.stage === "Plan" && p.eventLabel === "Plan"));
-  assert.ok(layout.exits.some(p => p.stage === "Plan" && p.emitsEvent === "Build"));
-  assert.ok(layout.edges.some(e => e.targetStage === "Build"));
+  assert.equal(layout.exits.some(p => p.stage === "Plan" && p.emitsEvent === "Build"), false);
+  assert.equal(layout.edges.some(e => e.targetStage === "Build"), false);
 });
 
 test("StageMap 不从 Stage 顺序推造入口与线性转移", async () => {
@@ -72,7 +72,7 @@ test("Stage containment pages keep original sibling transitions and separate the
   assert.deepEqual(new Set(rootMap.boxes.map(box => box.stage)), new Set(["Start", "Update", "End"]));
   assert.deepEqual(new Set(childMap.boxes.map(box => box.stage)), new Set(["Plan", "Build"]));
   assert.ok(rootMap.edges.some(edge => edge.targetStage === "Update"));
-  assert.ok(childMap.edges.some(edge => edge.targetStage === "Build"));
+  assert.equal(childMap.edges.some(edge => edge.targetStage === "Build"), false);
   assert.equal(children[0], "Plan");
 });
 

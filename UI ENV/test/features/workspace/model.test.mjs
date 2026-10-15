@@ -43,7 +43,7 @@ const project = {
     parts: {
       domains: [{
         name: "Layout",
-        interfaces: [{ sig: "renderDocs()" }],
+        interfaces: [{ sig: "renderDocs()", steps: [{ sourceFile: "UI ENV/Layout/docs-surface.ts" }] }],
         documents: [{
           id: "docs-surface",
           title: "文档阅读界面",
@@ -55,12 +55,12 @@ const project = {
   }],
 };
 
-test("批注导航把短内部文件 id 规范化，并补齐 Interface 所属 Stage/tab", () => {
+test("批注源码路径精确映射到 Interface 所属 Stage/tab", () => {
   assert.deepEqual(resolveAnnotationNavigation(project, {
-    envName: "UI ENV",
-    domain: "Layout",
-    internalFile: "docs-surface",
-    interface: "renderDocs",
+    project: "010-my-ai-workspace",
+    sourceRevision: "revision-1",
+    sourceFile: "UI ENV/Layout/docs-surface.ts",
+    annotationKey: "annotation-1",
   }), {
     stage: "Plan",
     stageTabId: "plan-entry",
@@ -73,21 +73,21 @@ test("批注导航把短内部文件 id 规范化，并补齐 Interface 所属 S
   });
 });
 
-test("批注导航把 UI 别名解析为真实 UI ENV 身份", () => {
+test("批注导航拒绝非精确源码路径别名", () => {
   const navigation = resolveAnnotationNavigation(project, {
-    envName: "UI",
-    domain: "Layout",
-    internalFile: "docs-surface.md",
-    interface: "renderDocs",
+    project: "010-my-ai-workspace",
+    sourceRevision: "revision-1",
+    sourceFile: "UI/Layout/docs-surface.ts",
+    annotationKey: "annotation-1",
   });
-  assert.equal(navigation.focus?.envName, "UI ENV");
-  assert.equal(navigation.focus?.internalFile, "__document__:docs-surface");
-  assert.equal(navigation.focus?.interface, "renderDocs()");
+  assert.equal(navigation.focus, null, "源码路径必须精确匹配，不对 UI 环境别名做猜测");
 });
 
-test("旧批注 Domain 不再转换成 Review",()=>{
- const review={environments:[{name:"UI ENV",parts:{domains:[{name:"Review",interfaces:[],documents:[]}]}}],ir:{tabGroups:[]}};
- assert.equal(resolveAnnotationNavigation(review,{envName:"UI ENV",domain:"Annotation"}).focus.domain,"");
- review.environments[0].parts.domains.push({name:"Annotation",interfaces:[],documents:[]});
- assert.equal(resolveAnnotationNavigation(review,{envName:"UI ENV",domain:"Annotation"}).focus.domain,"Annotation");
+test("旧批注目标不再根据 Domain 名称生成导航", () => {
+  const legacyProject = { environments: [{ name: "UI ENV", parts: { domains: [
+    { name: "Review", interfaces: [], documents: [] },
+    { name: "Annotations", interfaces: [], documents: [] },
+  ] } }], ir: { tabGroups: [] } };
+  const legacyTarget = { envName: "UI ENV", domain: "Annotations" };
+  assert.deepEqual(resolveAnnotationNavigation(legacyProject, legacyTarget), { focus: null });
 });

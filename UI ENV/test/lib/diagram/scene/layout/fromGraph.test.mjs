@@ -26,8 +26,10 @@ test("emit sequenceModel：Plan stage 可布局语义齐全", () => {
   assert.equal(messages.filter((row) => row.message?.from === "FileRules" && row.message?.to === "Workspace").length, 2, "两个 FileRules 操作分别返回结果");
   assert.ok(messages.some((row) => row.message?.from === "Workspace" && row.message?.to === "Compiler"));
   assert.ok(
-    m.rows.some((r) => r.kind === "switch" && r.decision?.cases?.some((c) => c.immediate === false && c.target === "Build")),
+    m.rows.some((r) => r.kind === "switch" && r.decision?.cases?.some((c) => c.target === "Plan")),
+    "Plan returns a ready/revise result; it does not transition directly to Build",
   );
+  assert.equal(m.rows.some((r) => r.kind === "switch" && r.decision?.cases?.some((c) => c.target === "Build")), false);
   assert.ok(
     m.rows.some(
       (r) =>
