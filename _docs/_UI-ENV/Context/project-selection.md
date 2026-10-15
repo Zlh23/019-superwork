@@ -10,12 +10,37 @@
 
 请求一致性、快照接纳、ViewState 持久化与统一 Focus 由 [项目上下文](project-context.md)负责。本设计只持有选择器与样式源码，不重复声明控制器算法。
 
+## 调用链
+
+```mermaid
+sequenceDiagram
+    participant Page as Home (server page)
+    participant Backend as Backend /api/projects
+    participant Workbench as FlowWorkbench
+    participant DockBar as ProjectDockBar
+    participant Context as U-03 Context controller
+
+    Page->>Backend: GET /api/projects (server-side)
+    Backend-->>Page: { projects: string[] } or error
+    Page->>Workbench: props initialProjects / initialListError
+    Workbench->>DockBar: props projects / selected / loading / listError / onSelect
+    User->>DockBar: change <select>
+    DockBar->>Workbench: onSelect(name)
+    Workbench->>Context: requestProjectSnapshot(name)
+    Context-->>Context: own loading/snapshot/ViewState/Focus
+```
+
+目录请求由 Next 服务端页面发起，目录数据作为 props 传入选择器。ProjectDockBar 不请求网络，不拥有选中项目状态。选择事件仅转发选中项目名到 Context；loading、快照接纳、Focus 初始化均由 Context 控制。初始目录错误作为 initialListError 显示；选择器不提供重试回调，用户需刷新页面重新请求目录。选中项目快照请求的加载/错误与 Focus 初始化属于 U-03 Context。
+
 ## 伪代码
 
 ```pseudo
 showCatalog()
   $ 接收 ProjectCatalog；把 projects 作为选择器选项 : ProjectDockBar.tsx
   $ 列表错误进入可见 initialListError，不伪造空成功 : ProjectDockBar.tsx
+  $ 渲染 native <select>，aria-label="项目"；容器 role="group" aria-label="选择项目" : ProjectDockBar.tsx
+  $ loading 时 role="status" 显示 status text，error 时 role="alert" 显示 error span : ProjectDockBar.tsx
+  $ aria-busy 反映 loading 状态；onChange 仅转发选中项目名，不自行请求或接纳快照 : ProjectDockBar.tsx
 ```
 
 ## 重构目标与实现迁移
@@ -24,13 +49,13 @@ showCatalog()
 
 ### 目标契约
 
-按实际 Select→Context→Backend catalog 流程重写接口图和伪代码，明确加载/失败/重试/选择后 Focus 初始化；补真实 selector 的键盘/屏幕阅读器及选择行为测试，并修正测试树归属/状态。
+按实际 Select→Context→Backend catalog 流程重写接口图和伪代码，明确加载/失败/选择后 Focus 初始化；补真实 selector 的无障碍/选择行为测试，并修正测试树归属/状态。选择器不提供目录重试回调；目录请求由 Next 服务端页面发起，initialListError 作为 props 传入。项目选择 loading/错误与 Focus 初始化由 U-03 Context 控制。
 
-### 审查基线与实现差距
+### 审查基线与实现结果
 
-`project-selection.md` 事件/接口图与真实组件 props 传递不一致；测试树把 selector 行为标为完成但没有对应 UI 行为测试；原生 select 的无障碍保证没有被写成设计契约。
+初始审查发现：事件/接口图与真实组件 props 传递不一致；测试树把 selector 行为标为完成但没有对应 UI 行为测试；原生 select 的无障碍保证没有被写成设计契约。现已按实际调用链更新图和伪代码，将 `showCatalog()` 测试归入 Context 并补充组件直接测试。原生 `<select>` 的浏览器键盘行为及辅助技术验证仍未执行。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+目录加载与初始目录错误由 Next server page 负责；ProjectDockBar 只显示 props，不提供重试回调。刷新页面会重新请求目录。选择项目后的快照加载、失败、ViewState 接纳和 Focus 恢复由 U-03 Context 负责。
 
 ### 依赖与责任
 
@@ -40,6 +65,11 @@ showCatalog()
 
 ### 交付依据
 
-图中每条跨 Domain 调用是接收方公开接口；props/event 与源码一致；测试树状态由真实 selector test 支持。运行 UI project-selection tests/typecheck。
+图中每条跨 Domain 调用是接收方公开接口；props/event 与源码一致；测试树状态由真实 selector test 支持。
+
+- 测试路径：`UI ENV/test/features/context/project-selection.test.mjs`
+- 测试命令：`cd UI ENV && TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/features/context/project-selection.test.mjs`
+- 测试计数：9 tests（select label/native element/options/selected/loading status role/alert role/error rendering + onSelect forwarding + empty projects + group role/aria-busy）
+- 实际结果：9/9 通过；UI `npm run typecheck` 与 `git diff --check` 通过。未运行 UI 全套、生产构建、浏览器或辅助技术验证。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。

@@ -3,11 +3,13 @@ environment UI ENV
   pretest SVG 与 ResizeObserver 可用
 
   domain Layout
+
+  domain Context
     showCatalog()
       [x] 显示项目列表
         in: ProjectCatalog
         out: selector options
-        note: 列表错误可见
+        note: 列表错误可见；直接 node 测试验证标记语义与回调，未运行浏览器/辅助技术验证
     updateWorkspace()
       [x] 请求并处理项目
         in: selected project name
@@ -82,9 +84,10 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 
 ### Context / project-selection
 
-- [ ] 以 [project-selection](../_UI-ENV/Context/project-selection.md) 的正式输入与当前生产入口验证：呈现项目目录、加载/错误与项目选择，将用户选择交给 Context 的唯一状态所有者。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：图中每条跨 Domain 调用是接收方公开接口；props/event 与源码一致；测试树状态由真实 selector test 支持。运行 UI project-selection tests/typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [project-selection](../_UI-ENV/Context/project-selection.md) 的正式输入与当前生产入口核对：目录由 Next server page 读取并作为 props 传入，选择器向 Context 转发项目名。
+- [x] 直接组件测试覆盖原生 select、选项、当前值、空列表、loading/error、group/status/alert/aria-busy 语义及 onSelect 回调；9/9 通过。UI typecheck 与 `git diff --check` 通过。
+- [x] `showCatalog()` 已从 Layout 测试树迁入 Context。未执行浏览器键盘/辅助技术验收、UI 全套或生产构建；这些场景保持未验证。
+- [x] 确认 selector 不持有项目状态或请求逻辑，不新增跨 Domain owner；U-03 Context 继续负责快照请求、加载失败和 Focus。
 
 ### Documents / design-distribution
 

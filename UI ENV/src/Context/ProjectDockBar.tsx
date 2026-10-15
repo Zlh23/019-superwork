@@ -17,7 +17,7 @@ export function ProjectDockBar({
   onSelect,
 }: Props) {
   return (
-    <div className="project-dock-inline" aria-label="选择项目">
+    <div className="project-dock-inline" role="group" aria-label="选择项目" aria-busy={loading}>
       <select
         className="project-dock-select"
         value={selected}
@@ -29,8 +29,8 @@ export function ProjectDockBar({
           <option key={name} value={name}>{name}</option>
         ))}
       </select>
-      {loading ? <span className="project-dock-status">加载中…</span> : null}
-      {listError ? <span className="project-dock-error">{listError}</span> : null}
+      {loading ? <span className="project-dock-status" role="status">加载中…</span> : null}
+      {listError ? <span className="project-dock-error" role="alert">{listError}</span> : null}
     </div>
   );
 }
