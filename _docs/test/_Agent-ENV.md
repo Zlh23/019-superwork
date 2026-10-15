@@ -14,8 +14,11 @@ environment Agent ENV
 
 ### Agent / build-from-plan
 
-- [ ] 以 [build-from-plan](../_Agent-ENV/Agent/build-from-plan.md) 的正式输入与当前生产入口验证：消费 ready Plan 与对应文档版本，执行该内部设计的文件变更、验证与交付；发现变化/缺口返回 replan。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：伪代码显式表示 ready guard、revision mismatch、replan、实现/验证和交付结果；Domain 主文档覆盖文档、源码、类型、测试；Agent Skill 行为及 Agent ENV 入口一致。按多个 Plan 状态与 revision 组合走查完整情景，并通过 Project/Domain 文档验证。
+- [ ] 以 [build-from-plan](../_Agent-ENV/Agent/build-from-plan.md) 的正式输入与 Agent Build 生产入口验证：消费 ready Plan 与对应文档版本，执行该内部设计的文件变更、验证与交付；发现变化/缺口返回 replan。
+- [ ] **Build 输入门禁：** 分别提供非 ready Plan、缺失/不完整 `documentRevision`、缺失/错配 iterationId 的 ValidationResult、`ok=false` ValidationResult。每种情形预期 `status=replan`，记录具体证据且任何文件均未写入。
+- [ ] **Build 写入前重检：** 以有效 ready Plan 分别引入文档字节变化、清单成员新增/移除、路径身份差异及无法完整枚举/读取的情况。预期在首次写入前 `status=replan`，证据指出失配成员/摘要或证明缺口，写入数为零；完全匹配时才进入实现，并只按冻结 scope 工作。
+- [ ] **执行中范围变化：** 实现前或过程中发现需依赖清单外的正式输入/写入，预期停止并 `status=replan`，不得扩展原 Plan 或产生超出冻结边界的写入。
+- [ ] 正常、失败/空态与迁移边界分别核对；预期：伪代码显式表示 ready guard、完整 manifest 重解析、revision mismatch/证明不可用时零写入 replan、范围外操作 replan、实现/验证和交付结果；Domain 主文档覆盖文档、源码、类型、测试；Agent Skill 行为及 Agent ENV 入口一致。当前没有 Agent runtime runner；以下运行场景保持未验证，静态文档核对不构成通过证据。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Agent / plan-document-revision

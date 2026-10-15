@@ -34,7 +34,9 @@
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `status` | complete \| failed \| replan | 构建结论 |
-| `evidence` | string[] | 测试、构建与真实产品证据 |
+| `evidence` | string[] | 可定位的门禁/失配原因、执行验证及真实产品证据；`status=replan` 时记录被拒绝的 Plan/Revision 条件和本次零写入结果 |
+
+Build 输入门禁要求 Plan 为 `ready`、含完整 `documentRevision`，且 `validationResult` 存在、其 `iterationId` 等于 Plan 的 `iterationId` 并且 `ok=true`。写入前按冻结目标/依赖重新解析完整清单并复算；任何身份差异或证明不可用都返回 `replan` 且不写文件。
 
 ## DocumentRevision
 

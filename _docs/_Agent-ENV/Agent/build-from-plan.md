@@ -24,17 +24,23 @@ Build 读取已经通过 Validate 的 Plan 与正式文档，并以它们作为�
 
 ```pseudo
 Build() → {{BuildResult}}
-  $ 读取 Plan；非 ready、对应 ValidationResult 缺失/不匹配或没有完整 DocumentRevision 时返回 status=replan : SKILL.md
+  $ 读取 Plan；仅当 status=ready、DocumentRevision 完整，且 ValidationResult 存在、iterationId 与 Plan.iterationId 相同并且 ok=true 时继续 : SKILL.md
+  switch ready 输入门禁
+    case Plan 非 ready、ValidationResult 缺失/错配/ok=false 或 DocumentRevision 不完整 => BuildResult : SKILL.md
+      $ 不写任何文件，返回 status=replan，并记录失败字段/ID/证明缺口及零写入证据 : SKILL.md
+      $ return {{BuildResult}} : SKILL.md
+    case 全部通过 => 继续 : SKILL.md
   $ 写入前按 plan-document-revision 的冻结目标和依赖重新解析完整清单并复算 revision : SKILL.md
-  switch 当前 revision 与 Plan.documentRevision : SKILL.md
-    case 清单、算法和摘要逐项完全一致 => 实现 : SKILL.md
+  switch 当前完整清单与 Plan.documentRevision : SKILL.md
+    case 算法、完整成员集合、排序路径和每个摘要逐项完全一致 => 实现 : SKILL.md
       $ 仅按 ready Plan 执行已冻结范围，运行设计规定的验证 : SKILL.md
       $ 按一个内部设计完成正式设计、源码、类型、测试和认领；跨 Domain 问题回交主 Agent : SKILL.md
       $ 执行所属设计的验证；失败则返回 status=failed 并保留证据 : SKILL.md
-      $ 新决定或文档缺口返回 status=replan；全部验收完成才返回 status=complete : SKILL.md
+      $ 需要范围外正式输入/写入、新决定或文档缺口时停止并返回 status=replan；不得扩展原 Plan : SKILL.md
+      $ 全部验收完成才返回 status=complete : SKILL.md
       $ return {{BuildResult}} : SKILL.md
-    case 成员/摘要失配或版本证明不可用 => BuildResult : SKILL.md
-      $ 不写任何文件，返回 status=replan 并附可定位证据 : SKILL.md
+    case 成员新增/移除、路径/摘要失配或版本证明不可用 => BuildResult : SKILL.md
+      $ 写入前立即停止；不写任何文件，返回 status=replan 并附可定位证据及零写入证据 : SKILL.md
       $ return {{BuildResult}} : SKILL.md
 ```
 
@@ -56,11 +62,11 @@ Build() → {{BuildResult}}
 
 [plan-iteration](plan-iteration.md) Plan revision type 与 Stage/Validate contract；不能 Build 一个未经同一文档版本验证的 Plan。
 
-主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；执行 Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
 ### 交付依据
 
-伪代码显式表示 ready guard、revision mismatch、replan、实现/验证和交付结果；Domain 主文档覆盖文档、源码、类型、测试；Agent Skill 行为及 Agent ENV 入口一致。按多个 Plan 状态与 revision 组合走查完整情景，并通过 Project/Domain 文档验证。
+伪代码显式表示 ready guard（含匹配且 `ok=true` 的 ValidationResult）、写入前完整清单重解析、revision mismatch/证明缺失时零写入并 replan、范围外正式输入/写入时 replan、实现/验证和交付结果；Domain 主文档覆盖文档、源码、类型、测试；Agent Skill 行为及 Agent ENV 入口一致。按多个 Plan 状态与 revision 组合走查完整情景，并通过 Project/Domain 文档验证。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 

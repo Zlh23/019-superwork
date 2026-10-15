@@ -53,7 +53,7 @@ Plan 与 Build 必须按正式 [验证文档版本](../../../_docs/_Agent-ENV/Ag
 1. Plan 先冻结本次内部设计的完整正式文档输入范围：Project/Architecture 的适用约束、Environment/Domain/内部设计、所属 types、直接依赖的公开契约与规则，以及相关 `_docs/test/` 场景。该清单不包含 Build 将创建或修改的运行时代码/测试代码；不得把尚不存在的实现输出路径放进摘要清单。若本轮要新建正式文档，须先在 Plan 中创建，再纳入 Validate 前清单。范围不完整或边界无法确定时，返回 `revise`。
 2. 按冻结范围重新解析实际文件成员。路径相对仓库根，以 `/` 分隔、Unicode NFC 规范化；拒绝绝对路径、未消解 `..`、NUL、反斜杠、规范化后重复项和仓库外路径，并按规范化路径 UTF-8 字节升序排列。使用实际枚举到的仓库路径读取文件，revision 保存其规范化路径。读取每个可证明为仓库内普通文件的原始字节，逐文件计算 SHA-256 小写十六进制摘要；不得先做文本解码、换行转换或空白规范化。缺文件、枚举不完整、读取失败、非普通文件或无法证明路径安全时，版本证明不可用，不得静默删掉该成员。
 3. Validate 前保存 `revisionBefore`，按同一 Plan 目标/依赖在 Validate 返回后再次解析完整成员并保存 `revisionAfter`。两边算法、路径成员、排序和逐文件摘要必须完全一致；只遍历旧清单重算摘要不能检测新增或移除成员。ValidationRequest 使用本次 `iterationId`；仅当 ValidationResult 匹配本次 `iterationId` 且 `ok=true`、设计无未解决阻断问题时才可返回 `ready`；warnings 可保留。JSON-RPC error、无结果、结果错配、`ok=false`、成员/摘要变化或任一边无法证明时返回 `revise`，保留可用 Backend diagnostics 与可定位的 Agent 本地 revision/协议诊断；ready Plan 保存该相同 revision 及对应 ValidationResult。后续修订由独立 Plan Invocation 执行。
-4. Build 只消费 ready Plan。执行任何文件写入前，按同一冻结目标/依赖重新解析完整清单并复算 revision。与 Plan 的算法、成员或任一摘要不完全一致，ValidationResult 缺失/不匹配，或无法完整计算证明时，立即返回 `status=replan` 和证据，本次 Build 不写任何文件。只有校验通过后才可按冻结 scope 实施；若发现需读取或写入范围外的正式文件，也须先 replan。
+4. Build 只接受 `status=ready` 且 `DocumentRevision` 完整的 Plan；对应 `ValidationResult` 必须存在、`iterationId` 与 Plan 相同且 `ok=true`。任一门禁失败时返回 `status=replan`，记录可定位原因和零写入证据，不得修改任何文件。写入前按同一冻结目标/依赖重新解析完整清单并复算 revision，比较算法、完整成员集合、排序路径及逐项摘要；任何新增/移除成员、路径/摘要差异或证明不完整都必须在写入前 `replan` 并保持零写入。门禁全部通过后才按冻结 scope 实施；若发现需要范围外正式输入或写入，停止并 `replan`，不得扩展原 Plan。
 5. 这是 Agent 协作侧检查，不是文件锁或事务，不保证 Backend Validate 使用原子快照；不改变 MCP 载荷，也不能声称消除了检查间变化后恢复的竞态。不得通过修改 Backend/Gateway 或假设服务端 snapshot revision 来补足证明。
 
 ## 适配层与回程（必须在文档里设计）
