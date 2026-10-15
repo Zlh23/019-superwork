@@ -1,6 +1,6 @@
 # 文档源装配
 
-实现 Interface：`readProject() → {{ProjectDocumentModel}}`、`prepareAnnotationSelectionWrite(model, annotationKey, solutionId) → {{SourceUpdateCandidate}}`、`commitSourceUpdate(docsDir, candidate) → {{SourceCommitResult}}`
+实现 Interface：`readProject() → {{ProjectDocumentModel}}`、`prepareAnnotationSelectionWrite() → {{SourceUpdateCandidate}}`、`commitSourceUpdate() → {{SourceCommitResult}}`
 
 实现文件：`Backend ENV/src/ProjectDocuments/readProject.cjs`、`Backend ENV/src/ProjectDocuments/loadProjectSource.cjs`、`Backend ENV/src/ProjectDocuments/sourceAnnotations.cjs`、`Backend ENV/src/ProjectDocuments/sourceMap.cjs`、`Backend ENV/src/shared/controlledFlowText.cjs`
 
@@ -89,6 +89,13 @@ readProject(docsDir) → {{ProjectDocumentModel}}
   $ 为逐字节复制的源码片段生成 UTF-8 sourceMap；合成文本与转换文本不伪造来源 : sourceMap.cjs
   $ 收集固定装配文件集，解析 marker/record 配对、UTF-8 半开字节 ranges 与路径+原始字节的 SHA-256 sourceRevision；任一错误时不返回部分有效模型 : sourceAnnotations.cjs
   $ 取既有文档阅读模型（Project、Environment、Domain、Type、测试与内部设计），与装配 source、sourceRevision、sourceAnnotations、sourceAnnotationDiagnostics 组合为 ProjectDocumentModel : readProject.cjs
+
+prepareAnnotationSelectionWrite(model, annotationKey, solutionId) → {{SourceUpdateCandidate}}
+  $ 校验项目模型与唯一 annotationKey，构造仅变更目标 YAML record selectedSolutionId 的候选 source、sourceMap 与 sourceRevision : sourceAnnotations.cjs
+
+commitSourceUpdate(docsDir, candidate) → {{SourceCommitResult}}
+  $ 重新计算当前完整 sourceRevision 并校验候选身份；版本冲突或候选非法时不写文件 : sourceAnnotations.cjs
+  $ 同目录临时文件原子替换目标源码文件，失败清理临时文件并保留原文 : sourceAnnotations.cjs
 ```
 
 ## 重构目标与实现迁移

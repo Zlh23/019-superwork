@@ -209,6 +209,15 @@ App Bridge `POST /api/annotations` 的目标请求体。MCP annotation submit/cl
 | annotationKey | string | 源文件中 marker 与下方记录的配对键；不是 Compiler/DOM ID |
 | solutionId | string \| null | 要持久化选中的方案键；null 表示清除选择 |
 
+## WorkspaceOutcome<T>
+
+Workspace 用例的领域结果。Gateway 按 `kind` 映射协议状态；Workspace 不返回 HTTP status 或 wire error envelope。
+
+| 分支 | 字段 | 含义 |
+| --- | --- | --- |
+| `{ ok: true }` | value: T | 用例成功值 |
+| `{ ok: false }` | kind: `invalid-request` \| `invalid-project` \| `project-not-found` \| `source-error` \| `invalid-annotations` \| `conflict` \| `validation-error` \| `write-error`; diagnostics: string[]; sourceRevision?: string | 可辨识的领域失败；sourceRevision 仅用于报告当前版本冲突 |
+
 ## ValidationRequest
 
 | 字段 | 类型 | 含义 |

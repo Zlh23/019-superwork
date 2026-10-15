@@ -99,6 +99,7 @@ environment Backend ENV
 - [ ] 以 [project-workflows](../_Backend-ENV/Workspace/project-workflows.md) 的正式输入与当前生产入口验证：按明确顺序编排项目目录、读取、编译、规则检查和投影，构造快照/验证结果并保持请求内复用。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：伪代码顺序与源码调用链一致，失败/通知场景与 MCP/App Bridge 约定一致；有直接负例。运行 Workspace/Gateway 验证测试和 Backend typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 批注 Workspace 用例直接测试：document target 保留、无 Flow 匹配、invalid request/project/annotation、stale sourceRevision、候选 Compiler 与 FileRules 失败不写、原子写回成功返回新修订、I/O 错误为领域 outcome；本项不声称覆盖正向 Flow target，C-04 的直接投影测试覆盖该行为。Gateway status mapping 不下沉到 Workspace。主 Agent独立运行 `TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/lib/workspace/annotationView.test.mjs`（8/8）、`npm run typecheck` 与 `git diff --check`，均退出码 0。Backend 全量未运行；最新全量仍为 314 项中 300 通过、14 失败。
 
 ### Compiler / call-structure
 

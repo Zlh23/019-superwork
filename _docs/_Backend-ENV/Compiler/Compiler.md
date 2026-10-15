@@ -48,7 +48,7 @@ Compiler 负责解析与编译设计语义、调用关系、事件和项目源�
 
 ### Interface 落地
 
-Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/project.ts` 提供 `project(ir, viewState) → FlowViewModel` 与 `projectSourceAnnotations(compiledFlow, sourceMap, records) → FlowAnnotationTarget[]`。Workspace 可调用这些受支持入口，不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
+Compiler 的跨 Domain 入口有明确分工：`compileFlow.cjs` 提供 `compileFlow(source)`、已编译流程校验和 Interface 阅读模型；`flow/index.ts` 是 Flow 投影 facade，提供 `project(ir, viewState) → FlowViewModel` 与 `projectSourceAnnotations(sequenceModel, sourceMap, records) → FlowAnnotationTarget[]`。Workspace 先用 `project()` 在本请求内生成所需 FlowViewModel，再把其 `sequenceModel` 交给源码批注投影；不得向该操作传入 FlowIR/CompiledFlow 代替 SequenceModel，也不得导入 `flow/internal/`。文件读取、完整文档规则校验及 ProjectSnapshot 由 Workspace 负责。内部实现可以调整，但不能形成额外 Domain 或循环调用。
 
 `project()` 只消费 FlowIR 与阅读选择。L3 只裁剪可见范围，不改变文档定义的调用顺序；服务端生成完整 FlowViewModel 与 executionTree，前端只消费。
 

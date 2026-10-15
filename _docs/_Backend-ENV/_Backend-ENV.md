@@ -48,13 +48,13 @@ declare environment Backend ENV
     loadProject() → {{ProjectSnapshot}}
     projectFlow() → {{FlowProjection}}
     validateProject() → {{ValidationOutcome}}
-    readAnnotationView() → {{AnnotationView}}
-    selectAnnotationSolution() → {{AnnotationView}}
+    readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}
+    selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}
 
   domain ProjectDocuments
     readProject() → {{ProjectDocumentModel}}
-    prepareAnnotationSelectionWrite(model: ProjectDocumentModel, annotationKey: string, solutionId: string | null) → {{SourceUpdateCandidate}}
-    commitSourceUpdate(docsDir: string, candidate: SourceUpdateCandidate) → {{SourceCommitResult}}
+    prepareAnnotationSelectionWrite() → {{SourceUpdateCandidate}}
+    commitSourceUpdate() → {{SourceCommitResult}}
 
   domain FileRules
     prepareSourceOwnership() → {{SourceOwnershipContext}}

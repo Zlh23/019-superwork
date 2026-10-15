@@ -1,8 +1,8 @@
 # 项目用例编排
 
-实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{AnnotationView}}`、`selectAnnotationSolution() → {{AnnotationView}}`
+实现 Interface：`listProjects() → {{ProjectCatalog}}`、`loadProject() → {{ProjectSnapshot}}`、`projectFlow() → {{FlowProjection}}`、`validateProject() → {{ValidationOutcome}}`、`readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}`、`selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}`
 
-实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`
+实现文件：`Backend ENV/src/Workspace/catalogRoot.ts`、`Backend ENV/src/Workspace/compileProject.ts`、`Backend ENV/src/Workspace/projectDiscovery.ts`、`Backend ENV/src/Workspace/projectPath.ts`、`Backend ENV/src/Workspace/projectRequest.ts`、`Backend ENV/src/Workspace/projects.ts`、`Backend ENV/src/Workspace/validateWorkspaceDocs.cjs`、`Backend ENV/src/Workspace/prepareWorkspaceModel.cjs`、`Backend ENV/src/shared/compilationFiles.cjs`；测试：`Backend ENV/test/lib/workspace/annotationView.test.mjs`
 
 Workspace 是跨 Domain 的唯一用例编排者。列表用例委托项目发现；项目读取按固定次序请求文档模型、文件规则和编译结果；响应组装只组合这些结果，不重复实现其业务判断。项目路径只允许 projects 根目录的直接子目录，且必须具有 `_docs/__Project.md`；路径解析不能接受用户提供的绝对路径或目录分隔符。流程查看请求先验证 ViewState，再从编译结果选择合法 StageMap 页面或 Control Flow 投影；客户端不能提交 source、IR 或权威步骤。StageMap 的父页面拓扑来自同一已编译模型，所有几何由 UI 计算。跨域调用只使用其他 Domain 明确声明的公开 Interface：`compileFlow.cjs` 提供编译、校验与阅读模型操作，`flow/project.ts` 提供 `project(ir, viewState)`；FileRules 只通过 `public.cjs` 提供文件规则操作。Workspace 不导入 `flow/internal/`。
 
@@ -33,21 +33,23 @@ validateProject() → {{ValidationOutcome}}
   $ 汇集文档、源码归属与流程诊断 : compileProject.ts
   $ 归一 status、errors、warnings → ValidationOutcome : diagnosticOutcome.ts
 
-readAnnotationView() → {{AnnotationView}}
+readAnnotationView() → {{WorkspaceOutcome<AnnotationView>}}
   $ 安全解析项目路径并读取当前 ProjectDocumentModel : compileProject.ts
-  Compiler.compileFlow(model.source) → {{CompiledFlow}} : compileProject.ts
-  Compiler.projectSourceAnnotations(compiledFlow, model.sourceMap, model.sourceAnnotations) → {{FlowAnnotationTarget[]}} : compileProject.ts
   DesignReview.validateSourceAnnotations(model.sourceAnnotations) → {{AnnotationRuleResult}} : compileProject.ts
-  $ 合并每条源码 document range target 与当前 Flow targets；sourceRevision 原样透传 : compileProject.ts
+  Compiler.compileFlow(model.source) → {{CompiledFlow}} : compileProject.ts
+  Compiler.project(ir, viewState) → {{FlowViewModel}} : compileProject.ts
+  Compiler.projectSourceAnnotations(viewModel.sequenceModel, model.sourceMap, model.sourceAnnotations) → {{FlowAnnotationTarget[]}} : compileProject.ts
+  $ 每条源码批注至少产生 document target；Flow target 仅由 C-04 facade 唯一确定时追加 : compileProject.ts
+  $ sourceRevision 原样透传 : compileProject.ts
 
-selectAnnotationSolution() → {{AnnotationView}}
+selectAnnotationSolution() → {{WorkspaceOutcome<AnnotationView>}}
   $ 读取同一项目的 ProjectDocumentModel；比较 request.sourceRevision : compileProject.ts
   DesignReview.validateAnnotationSelection(model.sourceAnnotations, request.annotationKey, request.solutionId) → {{AnnotationRuleResult}} : compileProject.ts
   ProjectDocuments.prepareAnnotationSelectionWrite(model, request.annotationKey, request.solutionId) → {{SourceUpdateCandidate}} : compileProject.ts
   Compiler.compileFlow(candidate.source) → {{CompiledFlow}} : compileProject.ts
-  $ 重新计算候选 Flow targets 并拒绝候选编译/文档规则错误 : compileProject.ts
+  $ 校验候选批注语义；准备候选 ownership 并由 validateWorkspaceDocs 调用 FileRules/Compiler 完整规则 : compileProject.ts
   ProjectDocuments.commitSourceUpdate(docsDir, candidate) → {{SourceCommitResult}} : compileProject.ts
-  $ 仅成功后返回新 revision 的 AnnotationView；冲突/校验/I/O 失败不返回成功模型 : compileProject.ts
+  $ 把成功/领域失败作为 WorkspaceOutcome 返回；Gateway 负责 HTTP 映射 : compileProject.ts
 ```
 
 工作区用例不得把公开用例职责下沉到 Compiler，也不得允许被调用 Domain 回调 Workspace。
@@ -64,7 +66,7 @@ selectAnnotationSolution() → {{AnnotationView}}
 
 Agent 不通过 MCP 提交/清除批注集合；新增、编辑、删除批注均作为普通项目源码修改。Human 在 UI 选择方案时，目标用例读取当前 ProjectSnapshot，校验对全部受编译文件路径和字节计算的非空 sourceRevision、项目级唯一 annotationKey 与候选 solutionId；调用 DesignReview 校验选择规则；调用 ProjectDocuments 仅更新 `workspace-annotations` YAML record 的 `selectedSolutionId`，生成候选文档并重新编译验证；原修订仍匹配时才单文件原子提交。修订已变化返回冲突，非法批注/方案返回可定位校验错误，I/O 失败不修改源文件；失败后 UI 保留旧选择并可刷新重试。Gateway 只适配 App Bridge；旧 MCP annotation/clear/read-selection 工具按各自卡片退役。
 
-目标 Interface 由 Workspace 唯一编排：`readAnnotationView(projectName) → AnnotationView` 和 `selectAnnotationSolution(request: AnnotationChoiceRequest) → AnnotationView`。读取对每条批注至少产生 sourceFile + anchorRange 的 document view target；Compiler 只有在同一源码范围对应实际 Flow 语义元素时追加 Flow target。source annotation key 是权威身份，viewTargets 只属于本次 ProjectSnapshot。选择依次检查旧 revision、调用 DesignReview 规则、让 ProjectDocuments 构造候选、让 Compiler/FileRules 校验候选、让 ProjectDocuments 提交时再次比较 revision；任何一步失败都不得写源文件。成功响应携带新 sourceRevision 和重新投影的 SourceAnnotation 列表。
+目标 Interface 由 Workspace 唯一编排：`readAnnotationView() → WorkspaceOutcome<AnnotationView>` 和 `selectAnnotationSolution() → WorkspaceOutcome<AnnotationView>`。运行时参数与字段见 `AnnotationChoiceRequest`。读取先验证 source record 结构和 DesignReview 语义；对每条有效批注保留带 sourceFile/anchorRange 的 document target。Compiler 错误时仍返回 document targets，不生成 Flow targets；Compiler 成功时仅由 C-04 facade 对同一源码范围唯一对应的实际 Flow 语义元素追加 Flow target。source annotation key 是权威身份，viewTargets 只属于本次阅读快照。选择依次检查旧 revision、调用 DesignReview 规则、让 ProjectDocuments 构造候选、验证候选批注语义并由 `validateWorkspaceDocs()` 协调 Compiler 与 FileRules、让 ProjectDocuments 提交时再次比较 revision；任何一步失败都不得写源文件。成功结果携带新 sourceRevision 和候选源码重新投影的 SourceAnnotation 列表。Gateway 独占领域结果到 HTTP 状态及错误 envelope 的映射。
 
 ### 审查基线与实现差距
 
@@ -74,7 +76,7 @@ Agent 不通过 MCP 提交/清除批注集合；新增、编辑、删除批注�
 
 ### 依赖与责任
 
-依赖 ProjectDocuments、FileRules、Compiler 的已确认输入/输出；不把协议错误映射搬入 Workspace。
+依赖 ProjectDocuments、FileRules、Compiler、DesignReview 的已确认输入/输出；WorkspaceOutcome 表达领域失败，不把协议错误映射搬入 Workspace。ProjectDocuments 的候选 prepare/commit 仅从其 Environment 已声明的 `readProject.cjs` 公共入口导入。
 
 主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
@@ -84,8 +86,9 @@ Agent 不通过 MCP 提交/清除批注集合；新增、编辑、删除批注�
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 
-## 本轮两项能力的实际实现
+## B-03 交付记录（2026-10-15）
 
-已实现 pending 源码认领与动态文件计划的读取/校验/呈现，不执行项目整体重构，也不实际移动/删除已登记脚本。sourceClaims 保留 path、existing/pending、file/pattern 和真实行数或 null；sourceChanges 保留动作、执行状态、源/目标与原因，解析错误仍可读。界面按 pending 使用虚线，动作与状态分别展示。
-
-缺文件诊断仍在 errors，Validate 仍如实失败；只有后端按已登记 pending 认领精确匹配的 pendingSourceErrors 不阻断文档规划期间的 Control Flow/StageMap 查看，其余错误继续阻断。实际文件/归属冲突仍是错误；没有创建占位文件来消除诊断。
+- 初稿由 Cursor case `eb01df1d-8dce-43fb-9863-a534044e1003` 生成，首次独立验证未通过：定向测试 7 项/5 项失败，typecheck 报 `TS2322`；Workspace 返回 HTTP status、遗漏候选 FileRules 验证、错误导入 ProjectDocuments 私有/不存在导出。Cursor 的设计文档 IDE Edit 调用报错后未停止，主 Agent记录 major issue 并接手修正。ProjectDocuments public API 缺口已在独立 B-01 correction commit `5017f69` 解决。
+- 主 Agent修正：Workspace 现在通过 `WorkspaceOutcome<T>` 返回领域错误，不映射 HTTP；`readAnnotationView()` 先验证源码批注，Flow 编译失败时保留 document targets；选择写回使用 ProjectDocuments Environment 的公共入口，验证候选批注、Compiler 和 `validateWorkspaceDocs()`/FileRules 后才提交原子写回。
+- 直接测试：`Backend ENV/test/lib/workspace/annotationView.test.mjs` 使用可清理临时项目，覆盖 document target/无 Flow 匹配、坏输入、过期 revision、无效选择、候选 FileRules/编译拒绝且不写、成功提交、写入失败领域结果。
+- 主 Agent独立验证：定向测试 8/8；Backend typecheck 通过；B-01 public entry 测试 5/5、C-04 Flow projection 测试 8/8、静态依赖图 2/2、`git diff --check` 通过。Workspace 文档 validator 测试 49/51；仍有计划错误数断言与跨设计 fixture 诊断，文档验证保持未通过。Backend 全量测试未运行，既有最新结果仍为 314 项中 300 通过、14 失败。
