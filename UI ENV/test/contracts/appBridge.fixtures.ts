@@ -173,6 +173,28 @@ export const stageMapRequest = {
   controlPortOrder: null,
 } satisfies StageMapProjectionRequestDTO;
 
+/** Legacy canonical label port order (exact string match). */
+export const legacyPortOrderRequest = {
+  ...stageMapRequest,
+  controlPortOrder: {
+    stage: "Start",
+    inputs: ["start"],
+    outputs: [{ eventLabel: "done", condition: "ok" }],
+  },
+  controlPortOrderByIdentity: null,
+} satisfies StageMapProjectionRequestDTO;
+
+/** Semantic identity port order via sibling field. */
+export const identityPortOrderRequest = {
+  ...stageMapRequest,
+  controlPortOrder: null,
+  controlPortOrderByIdentity: {
+    stage: "Start",
+    inputs: [{ domain: "Start", interface: "initialize" }],
+    outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+  },
+} satisfies StageMapProjectionRequestDTO;
+
 export const stageMapProjection = {
   modelVersion: 4,
   stages: [],
@@ -186,10 +208,12 @@ export const stageMapProjection = {
     stageOuts: {},
     links: [],
     inputKinds: {},
+    stageInContracts: {},
   },
   parentTopology: null,
   tabGroups: [],
   controlPortOrder: null,
+  controlPortOrderByIdentity: null,
 } satisfies StageMapProjectionDTO;
 
 export const projectUpdate = { project: "demo" } satisfies ProjectUpdateDTO;

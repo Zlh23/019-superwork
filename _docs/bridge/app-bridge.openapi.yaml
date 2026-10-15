@@ -797,8 +797,26 @@ components:
           description: Defaults to null; identifies the directory parent of this StageMap page.
         controlPortOrder:
           oneOf: [{ $ref: '#/components/schemas/ControlPortOrder' }, { type: 'null' }]
-          description: Defaults to null; orders existing ports for reading and never creates/removes ports.
+          description: Defaults to null; legacy canonical label form.
+        controlPortOrderByIdentity:
+          oneOf: [{ $ref: '#/components/schemas/ControlPortOrderByIdentity' }, { type: 'null' }]
+          description: Defaults to null; semantic identity form. At most one of controlPortOrder and controlPortOrderByIdentity may be non-null.
       additionalProperties: false
+      allOf:
+        - if:
+            properties:
+              controlPortOrder: { not: { type: 'null' } }
+            required: [controlPortOrder]
+          then:
+            properties:
+              controlPortOrderByIdentity: { type: 'null' }
+        - if:
+            properties:
+              controlPortOrderByIdentity: { not: { type: 'null' } }
+            required: [controlPortOrderByIdentity]
+          then:
+            properties:
+              controlPortOrder: { type: 'null' }
     ControlPortOrder:
       type: object
       required: [stage, inputs, outputs]
@@ -815,6 +833,31 @@ components:
               condition: { type: string }
             additionalProperties: false
       additionalProperties: false
+    ControlPortOrderByIdentity:
+      type: object
+      required: [stage, inputs, outputs]
+      properties:
+        stage: { type: string }
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [domain, interface]
+            properties:
+              domain: { type: string }
+              interface: { type: string }
+            additionalProperties: false
+        outputs:
+          type: array
+          items:
+            type: object
+            required: [domain, interface, condition]
+            properties:
+              domain: { type: string }
+              interface: { type: string }
+              condition: { type: string }
+            additionalProperties: false
+      additionalProperties: false
     ControlFlowProjection:
       type: object
       required: [viewModel]
@@ -823,7 +866,7 @@ components:
       additionalProperties: false
     StageMapProjection:
       type: object
-      required: [modelVersion, stages, parentStage, topology, parentTopology, tabGroups, controlPortOrder]
+      required: [modelVersion, stages, parentStage, topology, parentTopology, tabGroups, controlPortOrder, controlPortOrderByIdentity]
       properties:
         modelVersion: { const: 4 }
         stages: { type: array, items: { type: string } }
@@ -832,10 +875,11 @@ components:
         parentTopology: { oneOf: [{ $ref: '#/components/schemas/StageMapTopology' }, { type: 'null' }] }
         tabGroups: { type: array, items: { $ref: '#/components/schemas/FlowTabGroup' } }
         controlPortOrder: { oneOf: [{ $ref: '#/components/schemas/ControlPortOrder' }, { type: 'null' }] }
+        controlPortOrderByIdentity: { oneOf: [{ $ref: '#/components/schemas/ControlPortOrderByIdentity' }, { type: 'null' }] }
       additionalProperties: false
     StageMapTopology:
       type: object
-      required: [navigation, ids, stages, stageIns, exitsByStage, stageOuts, links, inputKinds]
+      required: [navigation, ids, stages, stageIns, exitsByStage, stageOuts, links, inputKinds, stageInContracts]
       properties:
         navigation: { type: object, additionalProperties: { $ref: '#/components/schemas/StageNavigationTarget' } }
         ids:
@@ -885,6 +929,24 @@ components:
           additionalProperties:
             type: string
             enum: [scope, in]
+        stageInContracts:
+          type: object
+          description: >-
+            Stage name to semantic input contract mapping for declared Stage
+            inputs. Keys are Stage names; each value array aligns 1:1 with
+            stageIns[stage] and carries the canonical eventLabel alongside its
+            domain/interface identity. Used by the client to resolve semantic
+            input identities to canonical labels for ControlPortOrder.
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [eventLabel, domain, interface]
+              properties:
+                eventLabel: { type: string }
+                domain: { type: string }
+                interface: { type: string }
+              additionalProperties: false
       additionalProperties: false
     StageNavigationTarget:
       type: object

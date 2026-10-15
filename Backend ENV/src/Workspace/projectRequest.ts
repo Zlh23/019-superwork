@@ -17,8 +17,13 @@ export async function projectRequest(input: unknown) {
   if (!input || typeof input !== "object") return response({ error: "缺少流程投影请求" }, { status: 400 });
   const { name, viewState } = input as { name?: unknown; viewState?: unknown };
   if ((input as {viewKind?:string}).viewKind === "stageMap") {
-    const selection=input as {stages?:unknown;parentStage?:unknown;controlPortOrder?:{stage:string;inputs:string[];outputs:Array<{eventLabel:string;condition:string}>}|null};
-    if (!hasOnlyKeys(input as Record<string, unknown>, ["name", "viewKind", "stages", "parentStage", "controlPortOrder"]) || typeof name !== "string" || name.length === 0 || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
+    const selection=input as {stages?:unknown;parentStage?:unknown;controlPortOrder?:{stage:string;inputs:string[];outputs:Array<{eventLabel:string;condition:string}>}|null;controlPortOrderByIdentity?:{stage:string;inputs:Array<{domain:string;interface:string}>;outputs:Array<{domain:string;interface:string;condition:string}>}|null};
+    if (!hasOnlyKeys(input as Record<string, unknown>, ["name", "viewKind", "stages", "parentStage", "controlPortOrder", "controlPortOrderByIdentity"]) || typeof name !== "string" || name.length === 0 || !Array.isArray(selection.stages) || !selection.stages.every(x=>typeof x === "string") || !(selection.parentStage == null || typeof selection.parentStage === "string")) return response({error:"StageMap查看路径无效"},{status:400});
+    if (selection.controlPortOrder != null && selection.controlPortOrderByIdentity != null) return response({error:"controlPortOrder 和 controlPortOrderByIdentity 不能同时非空"},{status:400});
+    if (selection.controlPortOrder !== undefined && selection.controlPortOrder !== null && (typeof selection.controlPortOrder !== "object" || !hasOnlyKeys(selection.controlPortOrder, ["stage", "inputs", "outputs"]) || typeof selection.controlPortOrder.stage !== "string" || !Array.isArray(selection.controlPortOrder.inputs) || !selection.controlPortOrder.inputs.every(x=>typeof x === "string") || !Array.isArray(selection.controlPortOrder.outputs) || !selection.controlPortOrder.outputs.every(x=>x && hasOnlyKeys(x as Record<string, unknown>, ["eventLabel", "condition"]) && typeof x.eventLabel === "string" && typeof x.condition === "string"))) return response({error:"legacy controlPortOrder 无效"},{status:400});
+    const validIdentityInput=(x:unknown):boolean=>typeof x==="object"&&!!x&&hasOnlyKeys(x as Record<string,unknown>,["domain","interface"])&&typeof(x as {domain?:unknown}).domain==="string"&&typeof(x as {interface?:unknown}).interface==="string";
+    const validIdentityOutput=(x:unknown):boolean=>typeof x==="object"&&!!x&&hasOnlyKeys(x as Record<string,unknown>,["domain","interface","condition"])&&typeof(x as {domain?:unknown}).domain==="string"&&typeof(x as {interface?:unknown}).interface==="string"&&typeof(x as {condition?:unknown}).condition==="string";
+    if (selection.controlPortOrderByIdentity !== undefined && selection.controlPortOrderByIdentity !== null && (typeof selection.controlPortOrderByIdentity !== "object" || !hasOnlyKeys(selection.controlPortOrderByIdentity, ["stage", "inputs", "outputs"]) || typeof selection.controlPortOrderByIdentity.stage !== "string" || !Array.isArray(selection.controlPortOrderByIdentity.inputs) || !selection.controlPortOrderByIdentity.inputs.every(validIdentityInput) || !Array.isArray(selection.controlPortOrderByIdentity.outputs) || !selection.controlPortOrderByIdentity.outputs.every(validIdentityOutput))) return response({error:"controlPortOrderByIdentity 无效"},{status:400});
     const result=loadProject(name);
     if (result.status !== 200 || !result.body.ir || blockingProjectErrors(result.body).length) return response({error:"项目未通过编译检查"},{status:422});
     const ir=result.body.ir as FlowIR;
@@ -27,13 +32,12 @@ export async function projectRequest(input: unknown) {
     const topology=pages[JSON.stringify(stages)];
     if (!topology) return response({error:"StageMap页面不属于当前项目"},{status:422});
     try {
-      const order=selection.controlPortOrder;
-      if (order !== undefined && order !== null && (typeof order !== "object" || !hasOnlyKeys(order as unknown as Record<string, unknown>, ["stage", "inputs", "outputs"]) || typeof order.stage !== "string" || !Array.isArray(order.inputs) || !order.inputs.every(x=>typeof x === "string") || !Array.isArray(order.outputs) || !order.outputs.every(x=>x && hasOnlyKeys(x as unknown as Record<string, unknown>, ["eventLabel", "condition"]) && typeof x.eventLabel === "string" && typeof x.condition === "string"))) return response({error:"端口阅读序无效"},{status:400});
       const parent=selection.parentStage as string|null;
       if (parent && stages.some(stage=>ir.stageParents?.[stage] !== parent)) return response({error:"父Stage与查看页面不匹配"},{status:422});
       return response({modelVersion:4, stages, parentStage:parent || null, topology,
         parentTopology: parent ? pages[JSON.stringify([parent])] : null,
-        tabGroups:ir.tabGroups || [], controlPortOrder:order || null});
+        tabGroups:ir.tabGroups || [], controlPortOrder:selection.controlPortOrder || null,
+        controlPortOrderByIdentity:selection.controlPortOrderByIdentity || null});
     } catch(error) {return response({error:error instanceof Error ? error.message : "StageMap投影失败"},{status:422});}
   }
   if ((input as {viewKind?:unknown}).viewKind !== undefined || !hasOnlyKeys(input as Record<string, unknown>, ["name", "viewState"]) || typeof name !== "string" || name.length === 0 || !viewState || typeof viewState !== "object" || Array.isArray(viewState)) return response({ error: "缺少项目名或阅读选择" }, { status: 400 });

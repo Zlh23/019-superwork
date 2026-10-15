@@ -47,6 +47,14 @@ environment Backend ENV
 ### Compiler / flow-projection（StageMap 输入根类型）
 
 - [x] 以真实 parse → `buildStageTopologyPages()` 生产路径验证：每个实际 Stage 输入端口由 `ids.inputs` 生成唯一 ID，并在 `inputKinds` 下得到对应的 `scope` 或 `in`；直接由 `scope Domain.behavior()` 与 `in Domain.interface()` 构造的 IR 能区分两种类型。
+### Gateway / app-bridge（G-02 StageMap wire-contract increment）
+
+- [ ] StageMap legacy `controlPortOrder`（inputs string[] / outputs {eventLabel,condition}[]）HTTP 请求验证通过，返回 200 并 echo 原值
+- [ ] StageMap sibling `controlPortOrderByIdentity`（inputs {domain,interface}[] / outputs {domain,interface,condition}[]）HTTP 请求验证通过，返回 200 并 echo 原值
+- [x] `projectRequest` 的两个字段同时非空时，在 `loadProject()` 之前返回 400；两个字段省略时不会被误拒。
+- [x] `projectRequest` 拒绝 legacy 输入类型错误和 identity 必填字段缺失（400）；OpenAPI focused test 也拒绝多余字段。
+- [x] OpenAPI `StageMapProjection` 要求 `controlPortOrderByIdentity`，接受 null 或 semantic identity object；topology schema 要求 `stageInContracts` object。
+- [ ] legacy 与 identity 两种有效 order 的 live HTTP 请求均返回 200 并 echo 原值（未执行：现存集成测试在更早的 Control Flow 422 后停止）。
 - [x] 确认无输入 Stage 的合成空 Start 孔没有伪造根类型；`inputKinds` 只覆盖真实声明根的端口 ID，stageIns、ID、navigation 与既有拓扑字段不回退。主 Agent运行 `stageTopology.test.mjs`（4/4）和 Backend typecheck，均退出码 0。
 - [x] C-04 增量：真实输入端口的 `stageInContracts` 与 `stageIns` 一一对应并保留 canonical eventLabel/domain/interface；合成空 Start 孔不产生身份记录；同短名跨 Domain 保持可区分。主 Agent运行 `stageTopology.test.mjs`（6/6）、Backend typecheck 与 `git diff --check`，均通过。Backend 全量与文档 validator 未运行。
 - [x] 本卡仅负责 Backend Compiler producer/type/direct tests；Alpha 1.0.002 OpenAPI、Gateway wire schema/serialization 与 UI 消费留 G-02/后续 UI 卡。主 Agent全量验证：Backend 274 项，259 pass/15 fail；失败的 15 个测试名称与 C-04 前的全量结果完全相同，未产生新失败，不报全量通过。

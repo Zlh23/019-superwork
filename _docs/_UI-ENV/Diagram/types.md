@@ -2,6 +2,8 @@
 
 Diagram 消费 Bridge 的 `FlowViewModel` 与其中的 `SequenceModel`，再在 UI 内部生成 `FlowScene`。`FlowScene` 是浏览器布局产物，不属于 Backend 响应契约。跨流程引用使用 stage/tab、callSite、messageMorphKey、interfaceId 和 stepId 等语义身份；UI 几何字段不作为稳定身份。
 
+StageMap Alpha 1.0.002 DTO 保留旧 `controlPortOrder`，并新增 `controlPortOrderByIdentity`，输入携带 `{domain, interface}`、输出携带 `{domain, interface, condition}`。两字段不能同时非空。旧标签只支持精确 canonical 标签匹配；显示标签及 view-local port ID 不是语义身份。
+
 ## StayEdge
 
 字段依据：`Backend ENV/src/Compiler/flow/types.ts`。

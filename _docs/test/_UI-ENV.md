@@ -75,6 +75,13 @@ Backend 提供逻辑投影与语义身份，UI 计算浏览器场景、布局、
 ### Layout / workbench
 
 - [ ] 以 [workbench](../_UI-ENV/Layout/workbench.md) 的正式输入与当前生产入口验证：组合工作台各 Domain 能力，维护分栏、拖动、比例持久化与框架生命周期，不拥有项目或 Focus。
+### Bridge / app-bridge（G-02 StageMap wire-contract increment）
+
+- [x] legacy `controlPortOrder` request（inputs string[] / outputs {eventLabel,condition}[]）通过 OpenAPI schema 验证
+- [x] sibling `controlPortOrderByIdentity` request（inputs {domain,interface}[] / outputs {domain,interface,condition}[]）通过 OpenAPI schema 验证
+- [x] StageMap response fixture 的 topology 含 `stageInContracts` 并通过 OpenAPI schema；response 同时要求 `controlPortOrderByIdentity` 字段。
+- [ ] 同时非空的两个字段被 OpenAPI schema 拒绝
+- [ ] 无效 variant（extra field/missing required field/wrong type）被 OpenAPI schema 拒绝
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：组合组件没有业务语义状态；ratio 加载/拖动/保存/恢复及键盘/ARIA 行为有组件级验证；旧算法去留有引用证据。运行 Workbench tests、UI typecheck 和 lint。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 

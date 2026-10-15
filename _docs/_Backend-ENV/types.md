@@ -548,8 +548,20 @@ Compiler 将源码批注 anchor 映射到当前 Flow 逻辑投影时的临时关
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | stage | string | 所属 Stage |
-| inputs | string[] | inputs |
-| outputs | Array<{ eventLabel: string; condition: string }> | outputs |
+| inputs | string[] | 旧 canonical 标签（仅精确匹配） |
+| outputs | Array<{eventLabel:string;condition:string}> | 旧 canonical 标签与条件（仅精确匹配） |
+
+## ControlPortOrderByIdentity
+
+字段依据：Alpha 1.0.002 App Bridge StageMap DTO。
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| stage | string | 所属 Stage |
+| inputs | Array<{domain:string;interface:string}> | 输入源语义身份 |
+| outputs | Array<{domain:string;interface:string;condition:string}> | 输出源语义身份与精确条件 |
+
+StageMap 请求可同时省略这两个 order，也可只提供一个非空字段；两个字段不得同时非空。
 
 ## StageMapProjection
 

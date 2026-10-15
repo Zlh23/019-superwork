@@ -26,6 +26,261 @@ function validateSchema(schemaName, value) {
   assert.equal(validate(value), true, `${schemaName}: ${JSON.stringify(validate.errors)}`);
 }
 
+test("G-02 StageMap ControlPortOrder variants validate independently of live server", () => {
+  const validateRequest = ajv.getSchema(`${contractId}#/components/schemas/StageMapProjectionRequest`);
+
+  // Legacy form: canonical labels
+  const legacyRequest = {
+    name: "test-project",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    parentStage: null,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start-event"],
+      outputs: [{ eventLabel: "done", condition: "success" }],
+    },
+    controlPortOrderByIdentity: null,
+  };
+  assert.equal(validateRequest(legacyRequest), true, "legacy variant must validate");
+
+  // Identity form via sibling field
+  const identityRequest = {
+    name: "test-project",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    parentStage: null,
+    controlPortOrder: null,
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "success" }],
+    },
+  };
+  assert.equal(validateRequest(identityRequest), true, "identity variant must validate");
+
+  // Both non-null must fail
+  const bothNonNull = {
+    name: "test-project",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    parentStage: null,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start-event"],
+      outputs: [{ eventLabel: "done", condition: "success" }],
+    },
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "success" }],
+    },
+  };
+  assert.equal(validateRequest(bothNonNull), false, "both non-null must fail");
+
+  // Malformed legacy: input not a string
+  const malformedLegacyInput = {
+    ...legacyRequest,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "x" }],
+      outputs: [{ eventLabel: "done", condition: "success" }],
+    },
+  };
+  assert.equal(validateRequest(malformedLegacyInput), false, "legacy input must be string");
+
+  // Malformed identity: input missing interface
+  const malformedIdentityInput = {
+    ...identityRequest,
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "success" }],
+    },
+  };
+  assert.equal(validateRequest(malformedIdentityInput), false, "identity input missing interface must fail");
+
+  // Malformed legacy: output with extra field
+  const malformedLegacyOutputExtra = {
+    ...legacyRequest,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start-event"],
+      outputs: [{ eventLabel: "done", condition: "success", unexpected: true }],
+    },
+  };
+  assert.equal(validateRequest(malformedLegacyOutputExtra), false, "legacy output with extra field must fail");
+
+  // Malformed identity: output missing condition
+  const malformedIdentityOutput = {
+    ...identityRequest,
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete" }],
+    },
+  };
+  assert.equal(validateRequest(malformedIdentityOutput), false, "identity output missing condition must fail");
+
+  // Malformed: controlPortOrder with extra top-level field
+  const malformedTopLevel = {
+    ...legacyRequest,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start-event"],
+      outputs: [{ eventLabel: "done", condition: "success" }],
+      unexpected: true,
+    },
+  };
+  assert.equal(validateRequest(malformedTopLevel), false, "controlPortOrder with extra top-level field must fail");
+
+  // Null both remains valid
+  const bothNull = {
+    name: "test-project",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    parentStage: null,
+    controlPortOrder: null,
+    controlPortOrderByIdentity: null,
+  };
+  assert.equal(validateRequest(bothNull), true, "both null must validate");
+
+  // Both omitted entirely must validate
+  const bothOmitted = {
+    name: "test-project",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    parentStage: null,
+  };
+  assert.equal(validateRequest(bothOmitted), true, "both omitted must validate");
+});
+
+test("G-02 StageMapProjection response requires controlPortOrderByIdentity field", () => {
+  const validateResponse = ajv.getSchema(`${contractId}#/components/schemas/StageMapProjection`);
+
+  // Response missing the new field must fail
+  const missingField = {
+    modelVersion: 4,
+    stages: [],
+    parentStage: null,
+    topology: {
+      navigation: {},
+      ids: { nodes: {}, inputs: {}, outputs: {} },
+      stages: [],
+      stageIns: {},
+      exitsByStage: {},
+      stageOuts: {},
+      links: [],
+      inputKinds: {},
+      stageInContracts: {},
+    },
+    parentTopology: null,
+    tabGroups: [],
+    controlPortOrder: null,
+  };
+  assert.equal(validateResponse(missingField), false, "response missing controlPortOrderByIdentity must fail");
+
+  // Response with null controlPortOrderByIdentity must pass
+  const withNull = {
+    ...missingField,
+    controlPortOrderByIdentity: null,
+  };
+  assert.equal(validateResponse(withNull), true, "response with null controlPortOrderByIdentity must validate");
+
+  // Response with object controlPortOrderByIdentity must pass
+  const withObject = {
+    ...missingField,
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+    },
+  };
+  assert.equal(validateResponse(withObject), true, "response with object controlPortOrderByIdentity must validate");
+});
+
+test("G-02 projectRequest validation rejects before loadProject", async () => {
+  const { projectRequest } = await import("../../src/Workspace/projectRequest.ts");
+
+  // Malformed legacy controlPortOrder: input not a string → 400 before load
+  const malformedLegacy = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    controlPortOrder: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "x" }],
+      outputs: [{ eventLabel: "done", condition: "ok" }],
+    },
+  });
+  assert.equal(malformedLegacy.status, 400, "malformed legacy input type must be rejected");
+
+  // Malformed identity controlPortOrderByIdentity: missing required field → 400 before load
+  const malformedIdentity = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+    },
+  });
+  assert.equal(malformedIdentity.status, 400, "malformed identity input missing field must be rejected");
+
+  // Both non-null → 400 before load
+  const bothNonNull = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start"],
+      outputs: [{ eventLabel: "done", condition: "ok" }],
+    },
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+    },
+  });
+  assert.equal(bothNonNull.status, 400, "both fields non-null must be rejected");
+
+  // Valid legacy shape: passes validation, fails downstream project load → not 400
+  const validLegacy = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start"],
+      outputs: [{ eventLabel: "done", condition: "ok" }],
+    },
+  });
+  assert.notEqual(validLegacy.status, 400, "valid legacy shape must pass request validation");
+
+  // Valid identity shape: passes validation, fails downstream → not 400
+  const validIdentity = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+    },
+  });
+  assert.notEqual(validIdentity.status, 400, "valid identity shape must pass request validation");
+
+  // Both omitted: passes validation, fails downstream → not 400
+  const bothOmitted = await projectRequest({
+    name: "impossible-project-xyz-999",
+    viewKind: "stageMap",
+    stages: ["Start"],
+  });
+  assert.notEqual(bothOmitted.status, 400, "both omitted must pass request validation");
+});
+
 test("OpenAPI 3.1 App Bridge contract matches live Backend routes and payloads", async (t) => {
   assert.equal(contract.openapi, "3.1.0");
   assert.equal(contract.info.version, "Alpha 1.0.002");
@@ -208,6 +463,7 @@ test("OpenAPI 3.1 App Bridge contract matches live Backend routes and payloads",
     stages: JSON.parse(stageKey),
     parentStage: null,
     controlPortOrder: null,
+    controlPortOrderByIdentity: null,
   };
   validateSchema("StageMapProjectionRequest", stageRequest);
   const stageResponse = await fetch(`${origin}/api/project`, {
@@ -220,6 +476,52 @@ test("OpenAPI 3.1 App Bridge contract matches live Backend routes and payloads",
   validateSchema("StageMapProjection", stageProjection);
   assert.equal(stageProjection.modelVersion, 4);
   assert.ok(typeof stageProjection.topology.inputKinds === "object" && stageProjection.topology.inputKinds !== null);
+  assert.ok(typeof stageProjection.topology.stageInContracts === "object" && stageProjection.topology.stageInContracts !== null);
+
+  // G-02 StageMap wire-contract increment: legacy port order variant
+  const legacyPortOrderRequest = {
+    ...stageRequest,
+    controlPortOrder: {
+      stage: "Start",
+      inputs: ["start"],
+      outputs: [{ eventLabel: "done", condition: "ok" }],
+    },
+    controlPortOrderByIdentity: null,
+  };
+  validateSchema("StageMapProjectionRequest", legacyPortOrderRequest);
+  const legacyPortOrderResponse = await fetch(`${origin}/api/project`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(legacyPortOrderRequest),
+  });
+  assert.equal(legacyPortOrderResponse.status, 200);
+  const legacyPortOrderProjection = await legacyPortOrderResponse.json();
+  validateSchema("StageMapProjection", legacyPortOrderProjection);
+  assert.ok(legacyPortOrderProjection.controlPortOrder);
+  assert.equal(legacyPortOrderProjection.controlPortOrder.inputs[0], "start");
+
+  // G-02 StageMap wire-contract increment: identity port order variant
+  const identityPortOrderRequest = {
+    ...stageRequest,
+    controlPortOrder: null,
+    controlPortOrderByIdentity: {
+      stage: "Start",
+      inputs: [{ domain: "Start", interface: "initialize" }],
+      outputs: [{ domain: "Start", interface: "complete", condition: "ok" }],
+    },
+  };
+  validateSchema("StageMapProjectionRequest", identityPortOrderRequest);
+  const identityPortOrderResponse = await fetch(`${origin}/api/project`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(identityPortOrderRequest),
+  });
+  assert.equal(identityPortOrderResponse.status, 200);
+  const identityPortOrderProjection = await identityPortOrderResponse.json();
+  validateSchema("StageMapProjection", identityPortOrderProjection);
+  assert.ok(identityPortOrderProjection.controlPortOrderByIdentity);
+  assert.ok(identityPortOrderProjection.controlPortOrderByIdentity.inputs[0].domain);
+  assert.ok(identityPortOrderProjection.controlPortOrderByIdentity.outputs[0].domain);
 
   const invalidStageResponse = await fetch(`${origin}/api/project`, {
     method: "POST",

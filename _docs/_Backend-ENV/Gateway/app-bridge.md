@@ -29,6 +29,10 @@ Gateway `server.ts` 注册所有路由；批注读取与方案选择由 Workspac
 
 此 breaking wire 契约升级已纳入 `Alpha 1.0.002`；StageMap `inputKinds` 字段也同步纳入同一版本。其他 App Bridge 路由和事件行为继续冻结，`Alpha 1.0.001` 语义不被静默重解释。旧 DesignReview annotationRoute 的进程内 AnnotationSet 读写语义已被移除，不再保留为目标。
 
+### StageMap ControlPortOrder 语义身份增量（Alpha 1.0.002）
+
+`controlPortOrderByIdentity` 是 Alpha 1.0.002 新增的并列 StageMap DTO 字段：输入项为 `{domain, interface}`，输出项为 `{domain, interface, condition}`；旧 `controlPortOrder` 保留原标签形态。请求中两者至多一个非空。旧字段只允许精确标签/条件匹配，不做缩写或模糊解析。语义输入由 Compiler topology `stageInContracts` 唯一映射到 canonical eventLabel；语义输出与 topology 的 Domain/Interface/condition 精确匹配。身份顺序只提示现有端口的阅读顺序，不创建或删除拓扑。U-10/U-14 完成生产接线前，当前旧 producer 继续使用旧字段；U-14 升级后使用新字段。
+
 ## 伪代码
 
 ```pseudo
@@ -96,6 +100,17 @@ OpenAPI、Backend serialization、UI wire DTO、SSE 消费/重取流程一致；
 G-02 将 source-owned annotations 和 StageMap `topology.inputKinds` 纳入 breaking `Alpha 1.0.002` OpenAPI 契约。Gateway 新增 `Backend ENV/src/Gateway/annotationRoute.ts`，读写均委托 Workspace；迁移并删除旧 `Backend ENV/src/DesignReview/annotationRoute.ts`。`Gateway/server.ts` 的 route import 是主 Agent项目集成，server transport/lifecycle 仍归 G-05。UI `appBridge.ts` 与 `Compiler/flow/types.ts` 的长期 source owner 仍为 U-03；本卡仅实现已授权的 1.0.002 DTO 增量。
 
 主 Agent定向验收：Gateway adapter tests 18/18，Backend typecheck 通过，UI App Bridge contract tests 2/2、UI typecheck 通过，C-04 StageMap producer tests 4/4，`git diff --check` 通过。Backend App Bridge contract 已运行但未全通过：注解路由断言执行通过，后续 Control Flow POST 因当前文档校验诊断得到 422、既有断言预期 200；因此后续 StageMap HTTP payload 断言未执行。文档验证仍 `ok=false`，Backend 最新全量基线仍为 314 项中 300 通过、14 失败；G-02 未重跑全量，不报告 Backend contract、全量或文档验证通过。
+
+### G-02 StageMap wire-contract increment
+
+保持 legacy `controlPortOrder`（inputs 为 string[]，outputs 为 {eventLabel,condition}[]），新增 sibling `controlPortOrderByIdentity`（inputs 为 {domain,interface}[]，outputs 为 {domain,interface,condition}[]）。两个字段至多一个非空，避免破坏 U-14 producer / U-11 geometry 边界。请求中同时非空返回 400；Backend Workspace `projectRequest.ts` 在 loadProject() 之前严格校验并 echo。`stageInContracts` 加入 OpenAPI schema 与 UI shared topology type，由 C-04 topology producer 提供。版本保持 Alpha 1.0.002。
+
+- [x] Backend focused schema and direct `projectRequest` validation tests 3/3 pass: mutual exclusion/optional omission, response-field requirement, and rejection before `loadProject()`.
+- [x] UI App Bridge contract tests with legacy and semantic port-order fixtures pass 2/2.
+- [x] Backend/UI `npm run typecheck` pass; `git diff --check` passes.
+- [x] Main-Agent diff review keeps the existing U-11 geometry implementation/tests outside G-02 acceptance and its commit.
+
+本增量未通过 live Backend App Bridge integration 验证：该测试在更早的 Control Flow POST 因已有文档诊断返回 422，后续 StageMap HTTP echo 场景未执行。Backend 全量和文档 validator 未重跑；不报告它们通过。
 
 ## 本轮两项能力的实际实现
 

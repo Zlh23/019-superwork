@@ -172,6 +172,11 @@ export type StageMapProjectionRequestDTO = {
     inputs: string[];
     outputs: Array<{ eventLabel: string; condition: string }>;
   } | null;
+  controlPortOrderByIdentity?: {
+    stage: string;
+    inputs: Array<{ domain: string; interface: string }>;
+    outputs: Array<{ domain: string; interface: string; condition: string }>;
+  } | null;
 };
 
 export type ControlFlowProjectionDTO = { viewModel: FlowViewModel };
@@ -187,6 +192,11 @@ export type StageMapProjectionDTO = {
     stage: string;
     inputs: string[];
     outputs: Array<{ eventLabel: string; condition: string }>;
+  } | null;
+  controlPortOrderByIdentity: {
+    stage: string;
+    inputs: Array<{ domain: string; interface: string }>;
+    outputs: Array<{ domain: string; interface: string; condition: string }>;
   } | null;
 };
 

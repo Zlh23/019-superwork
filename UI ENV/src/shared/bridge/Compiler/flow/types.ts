@@ -89,6 +89,8 @@ export type StageMapTopology = {
  links: Array<{fromStage:string|null;toStage:string;eventLabel:string;condition:string;switchExpression:string;edgeId:string}>;
  /** Real declared input roots only; keys are port IDs from ids.inputs. */
  inputKinds: Record<string,"scope" | "in">;
+ /** Stage name → declared input port semantic identities (canonical eventLabel + domain/interface). */
+ stageInContracts: Record<string,Array<{eventLabel:string;domain:string;interface:string}>>;
 };
 
 export type FlowIR = {
