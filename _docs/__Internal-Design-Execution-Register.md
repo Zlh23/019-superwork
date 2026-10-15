@@ -69,14 +69,14 @@
 
 提供者到消费者的卡级顺序：B-01 → B-02 → F-04 → F-05 → F-03 → F-01 → F-02 → C-06 → C-01 → C-05 → C-04 → C-02 → C-03 → D-01 → W-01 → B-03 → G-01 → G-03 → G-06 → G-07 → G-02 → G-04 → G-05 → U-01 → U-03 → U-04 → U-06 → U-05 → U-08 → U-10 → U-11 → U-12 → U-13 → U-14 → U-09 → U-07 → U-19 → U-21 → U-02 → U-16 → U-17 → U-15 → A-03 → A-01 → A-02 → A-04.
 
-截至 2026-10-15：15/46 completed，0 in-progress，31 pending；46 份设计数量不变，无新增或退役设计文档。C-04 StageMap/inputKinds 基础增量已提交 `ad94ad1`；源码批注 Flow 投影增量已由主 Agent 独立验收，正在单独提交发布。最近一次记录的 Backend 全量结果为 314 项中 300 通过、14 失败；这些跨设计失败未作为任何新阶段的全量通过证据。
+截至 2026-10-15：15/46 completed，0 in-progress，31 pending；46 份设计数量不变，无新增或退役设计文档。C-04 StageMap/inputKinds 基础增量已提交 `ad94ad1`；源码批注 Flow 投影增量已独立验收并推送为 `5fe92d0`。最近一次记录的 Backend 全量结果为 314 项中 300 通过、14 失败；这些跨设计失败未作为任何新阶段的全量通过证据。
 
 ### 已推送阶段提交
 
 - B-01: `d23591a`（源码装配、批注记录、sourceMap 与写回）；B-01 snapshot baseline: `2f07678`。
 - B-02: `0853f6a`（批注 YAML 从阅读投影中剔除）。
 - C-01: `c87e2c6`; C-02: `9039e43`; C-03: `2725d7f`。
-- C-04 StageMap/inputKinds base: `ad94ad1`；C-04 source annotation projection: tests 8/8, Backend typecheck and diff checks passed; separate commit/push follows this acceptance.
+- C-04 StageMap/inputKinds base: `ad94ad1`; C-04 source annotation projection: `5fe92d0` (tests 8/8, Backend typecheck and diff checks passed).
 - C-05/C-06 accepted validation/parser increments: `1b8d220`。
 - D-01: `ba4a17b`; W-01: `2c1190c`。
 - FileRules accepted source-layout/test work: `136c657`, `ccaa36a`; `1390c60` publishes the Domain design/status register. Commit bodies state each scope and recorded verification limits.
