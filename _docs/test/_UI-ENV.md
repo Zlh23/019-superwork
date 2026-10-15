@@ -237,9 +237,9 @@ U-11 geometry tests (`stageMapModel.test.mjs`, 25 items) remain independent and 
 
 ### Review / notification-surface
 
-- [ ] 以 [notification-surface](../_UI-ENV/Review/notification-surface.md) 的正式输入与当前生产入口验证：完整登记旧检查汇总/组合设计到 ProjectInspector、Annotations、Layout 的迁移，核对旧文档收口。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：原文档每项有效契约有接纳者；旧宿主事件/标题栏矛盾被记录并在目标解决；活跃样式/测试映射不丢失；旧路径/源码认领无残余，结论独立记录。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [notification-surface](../_UI-ENV/Review/notification-surface.md) 与生产 Layout 核对：检查面归 ProjectInspector、批注归 Annotations、唯一组合方为 Layout；U-21/U-19 public renderer 已由 U-02 接线，ReviewWorkspace 已从活动工作台卸载。
+- [x] 迁移映射和源码退役记录已完成：旧 ReviewNotifications、ProjectTypes、notifications.css 与 ReviewWorkspace 源码已删除；overview/diagnostics/tests/types、类型揭示和窗口交互由 U-21 接纳，批注由 U-19 接纳；目标直接测试映射分别由 ProjectInspector 13 项、Annotations 24 项覆盖。U-21 直接测试 13/13 通过；没有运行浏览器/完整产品场景验收。
+- [x] U-17 源路径已撤销旧 owner，ProjectInspector 目标路径及测试继续由 U-21 唯一认领，批注目标由 U-19 唯一认领。主 Agent已移除共享 shell 中的两条旧 Review CSS 导入；目标样式继续由 `Layout/layout.css` 引入。UI `npm run typecheck` 退出 0，`git diff --check` 通过；未运行 UI 全量测试/build。
 
 ### Annotations / annotation-workflow
 

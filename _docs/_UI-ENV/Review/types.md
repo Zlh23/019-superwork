@@ -1,5 +1,7 @@
 # Review · Types
 
+> **已退役（U-16/U-17）**：以下类型仅是旧 Review 实现的历史记录，不属于当前生产 UI 契约。源码批注类型现由 [Annotations Types](../Annotations/types.md) 定义；批注揭示导航由 [Context Types](../Context/types.md) 定义；检查面类型由 [ProjectInspector Types](../ProjectInspector/types.md) 定义；通用连接几何由 [Diagram Types](../Diagram/types.md) 定义。当前生产源码不导入本文件对应的旧类型。
+
 UI 读取 App Bridge 的 AnnotationView，并派生以下浏览器类型。这里的类型均不是第二份项目语义。
 
 ## AnnotationViewState

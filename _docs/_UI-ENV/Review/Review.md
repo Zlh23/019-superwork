@@ -1,5 +1,7 @@
 # Domain Review
 
+> **Domain 退役状态（U-16/U-17）**：Review 已不再承载活动 UI、公开 Interface、类型或源码 owner。本文下方的实现契约是旧设计历史，仅用于解释迁移来源，不构成当前运行时要求。批注由 [Annotations](../Annotations/Annotations.md) 与 [annotation-workflow](../Annotations/annotation-workflow.md) 负责；检查面由 [ProjectInspector](../ProjectInspector/ProjectInspector.md) 与 [inspection-surface](../ProjectInspector/inspection-surface.md) 负责；Layout 通过二者公开 renderer 组合。逐项迁移/退役记录见 [annotation-surface](annotation-surface.md) 与 [notification-surface](notification-surface.md)。
+
 ## 简介
 
 Review 负责项目评审交互：统一错误、警告与批注入口，读取批注和提交方案选择。批注是其中一种评审材料。Agent 只说明批注内容和目标的语义身份；UI 把它投影为顶部索引标签、目标高亮框、说明卡片与指向目标的曲线。
@@ -99,14 +101,12 @@ ReviewWorkspace 组合通知与批注两种阅读界面，拥有通知分类与�
 
 ### 当前实现与迁移
 
-UI ENV/src/Review/** 与 Review.md/types.md、annotation-surface.md、notification-surface.md；FlowWorkbench 当前直接组合 ReviewWorkspace。
-
-现有代码与目标职责的差距由下属内部设计分别落实；Domain 主文档不认领源码。公开 Interface 仅在所属 Environment 主文件声明，并由恰好一份内部设计实现。目标公开能力尚未启用时，不用 export 或现行私有调用冒充正式公共接口。
+U-16 与 U-17 已完成来源核对和旧源码退役。`UI ENV/src/Review/` 不再是活动实现目录；Review 不声明公开 Interface，也不认领运行时源码。当前责任以本页顶部的 Annotations、ProjectInspector、Layout 映射为准；`types.md` 仅保留历史类型说明。
 
 ### 执行责任
 
-主 Agent负责本 Domain 文档、公开边界与跨设计协调；内部设计分别交给 Cursor Agent，逐份完成与复核，不自行扩张到相邻 Domain。实现以各内部设计的正式契约为依据，项目级顺序见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。
+本Domain的来源退役由 U-16、U-17 分别记录并经主 Agent独立验收。后续跨Domain执行编排见 [正式文档执行编排](../../_Agent-ENV/Agent/refactoring-execution.md)。
 
 ### 退役条件
 
-两个旧内部设计分别核对所有有效能力、类型、源码、测试与引用的迁出。Annotations/ProjectInspector 已接受且 Layout 接线完成后，才移除 Review 声明和主入口；不得提前删除旧 owner。
+已满足：两个旧内部设计分别核对有效能力、类型、源码、测试与引用的迁出；Annotations/ProjectInspector 已接受，Layout 已经公开 renderer 接线；Review 运行时源文件已退役。历史实现契约仅供迁移追溯。

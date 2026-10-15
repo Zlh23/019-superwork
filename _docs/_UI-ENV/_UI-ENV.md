@@ -18,7 +18,7 @@
 
 1. **与人类沟通**
 
-   通过项目选择、文档导航、流程图和 Review 通知／批注操作工作台。
+   通过项目选择、文档导航、流程图、批注与项目检查面操作工作台。
 
 2. **与 Backend 沟通**
 
@@ -38,7 +38,6 @@
 | Diagram | [StageMap、Control Flow 与绘制](./Diagram/Diagram.md) |
 | Annotations | [批注工作流](./Annotations/Annotations.md)；公开组合能力 `renderAnnotations(AnnotationWorkspaceInput) → React.ReactElement` |
 | ProjectInspector | [项目检查面](./ProjectInspector/ProjectInspector.md)；公开组合能力 `renderProjectInspector(ProjectInspectorInput) → React.ReactElement` |
-| Review | [当前诊断/批注迁移入口](./Review/Review.md)，保留实际认领直到目标接纳 |
 
 ```controlled-flow
 declare environment UI ENV
@@ -79,21 +78,10 @@ declare environment UI ENV
   domain ProjectInspector
     renderProjectInspector({{ProjectInspectorInput}})
 
-  domain Review
-    event ReviewHostReady → renderReview()
-    renderReview()
-    event WorkspaceMounted → runAnnotations()
-    event AnnotationPollRequested → readAnnotations()
-    event AnnotationRevealRequested → revealAnnotation()
-    event AnnotationSelectionRequested → chooseAnnotation()
-    runAnnotations()
-    readAnnotations() [App.out AnnotationPoll, App.in AnnotationView]
-    revealAnnotation()
-    chooseAnnotation() [App.out AnnotationSelection, App.in AnnotationView]
 ```
 
 ### 重构与迁移边界
 
-目标为 Context、Documents、Diagram、Annotations、ProjectInspector、Layout 六个 Domain。Review 仅为当前过渡态保留。U-19 与 U-21 已完成迁移验收；主 Agent据此启用 Annotations 和 ProjectInspector 的公开 render Interface，由 Layout 唯一组合。Review 的旧消费者和源码 owner 仍按 U-16/U-17 顺序迁移，不提前删除或双重认领。
+当前为 Context、Documents、Diagram、Annotations、ProjectInspector、Layout 六个活动 Domain。U-16 与 U-17 已完成 Review 的批注和检查职责迁移、源码退役及主 Domain 文档收口。U-19/U-21 的公开 renderer 由 Layout 唯一组合；[Review/Review.md](./Review/Review.md) 只保留历史迁移说明，不再属于活动 Domain 注册。
 
 Environment 验证包括独立安装/启动、HTTP 代理不导入 Backend、真实文档/StageMap/Control Flow/批注/检查旅程和组件资源清理；未运行场景不标通过。

@@ -1,26 +1,26 @@
 # 评审汇总与通知
 
-实现 Interface：`renderReview()`
+状态：迁移与退役已由 U-17 执行；本文件保留为来源设计和可追溯迁移记录，不再声明活动 `renderReview()` Interface 或旧源码 owner。
 
-实现文件：`UI ENV/src/Review/ReviewWorkspace.tsx`、`UI ENV/src/Review/components/ReviewNotifications.tsx`、`UI ENV/src/Review/components/ProjectTypes.tsx`、`UI ENV/src/Review/notifications.css`
+来源实现文件（已退役）：`UI ENV/src/Review/ReviewWorkspace.tsx`、`UI ENV/src/Review/components/ReviewNotifications.tsx`、`UI ENV/src/Review/components/ProjectTypes.tsx`、`UI ENV/src/Review/notifications.css`
 
-Review 的汇总入口组合通知和批注。编译错误、警告分类与计数由项目事实构建。指针拖动是瞬时视图状态。
+原 Review 汇总入口组合通知和批注。迁移后，项目检查由 ProjectInspector 消费 Context 的快照与 Focus；批注由 Annotations 消费源码批注视图；Layout 通过两个 Domain 的公开 renderer 组合它们。诊断原文和计数仍来自项目快照，窗口几何仍是检查面的本地视图状态。
 
 ## 导航契约
 
-Review 接收项目文档、诊断与批注只读快照。批注导航目标携带语义身份，通过 onAnnotationNavigate 请求 Context 更新唯一导航状态；导航目标使用当前快照中的真实 Environment、Domain 与 Tab 身份，不把旧 UI Domain 或旧 Tab ID 转换成新身份。
+历史 Review 接收项目文档、诊断与批注只读快照。当前 ProjectInspector 将测试、Environment 和类型导航交给 Context；Annotations 将源码批注揭示交给 Context。两者不维护第二份 Focus，也不依赖旧 Review UI 身份。
 
 ## 生命周期
 
-ReviewHostReady 在 Update 的宿主就绪回调挂载汇总表面，不是独立业务 Stage。批注观察器的 Start 注册/End 清理保持原契约。通知拖动不触发项目重新编译。
+旧 `ReviewHostReady` 事件和 `renderReview()` 并不存在于生产实现；活动 Workbench 由 Layout 直接组合目标 Domain。Annotations 的观察器生命周期归其目标设计；检查窗口拖动不触发项目重新编译。
 
 ## 伪代码
 
 ```pseudo
-renderReview()
-  $ 挂载 ReviewWorkspace，组合诊断通知与 AnnotationWorkspace；业务事实保持各自来源 : ReviewWorkspace.tsx
-  $ 汇总错误、警告和项目概览、测试、类型 : ReviewNotifications.tsx
-  $ 分类与拖动只修改本地视图 : ReviewNotifications.tsx
+Layout composition
+  $ 以同一 Context snapshot / focus / navigation 分别调用公开 renderAnnotations 与 renderProjectInspector : FlowWorkbench.tsx
+  $ ProjectInspector 显示概览、错误、警告、测试与类型事实 : ProjectInspector/InspectionSurface.tsx
+  $ Annotations 展示源码批注并通过 Context 揭示 : Annotations/AnnotationWorkspace.tsx
 ```
 
 ### 通知展开与遮挡
@@ -51,60 +51,65 @@ renderReview()
 
 ### 目标契约
 
-对旧检查面和组合职责逐项映射：overview/diagnostics/tests/types 与页签交互到 [inspection-surface](../ProjectInspector/inspection-surface.md)，批注能力到 [annotation-workflow](../Annotations/annotation-workflow.md)，ReviewWorkspace 组合到 Layout/[workbench](../Layout/workbench.md)。统一旧设计迁移说明与引用；目标接纳后撤销旧认领、退役 notification-surface。若不拆分，本卡直接调整原设计并记录新设计不新增的结论。
+已完成逐项映射：overview、errors、warnings、tests、types、五页签、类型揭示及检查窗口拖动/尺寸行为由 [inspection-surface](../ProjectInspector/inspection-surface.md) 接纳；批注事实、导航和 Overlay 由 [annotation-workflow](../Annotations/annotation-workflow.md) 接纳；组合由 Layout/[workbench](../Layout/workbench.md) 接纳。U-21 已建立目标实现与 public renderer，U-19 已建立批注目标实现与 public renderer，U-02 已在生产工作台接线并卸载 ReviewWorkspace。旧宿主事件/标题栏叙述按上述生产边界废止；目标行为的直接测试由 U-19 与 U-21 分别维护。
 
 ### 审查基线与实现差距
 
-设计前半写独立通知标题栏/收起按钮，后半明确没有标题栏、只有可拖动页签；实际仅有 `ReviewNotifications` tab。`ReviewHostReady→renderReview` 文档事件在源码不存在，`FlowWorkbench` 直接组合挂载。CSS `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle` 无 TSX 使用；动态 `overview/tests` 选择器仍活跃。
+历史差异：设计前半写独立通知标题栏/收起按钮，后半明确没有标题栏、只有可拖动页签；实际组件只有 `ReviewNotifications` 页签。`ReviewHostReady→renderReview` 文档事件不存在，旧 `FlowWorkbench` 曾直接组合挂载。CSS `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle` 无 TSX 使用；剩余 overview/tests 活跃样式由 ProjectInspector 目标样式承接。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+上述审查基线用于说明为什么旧文档叙述不再是目标契约。迁移后的检查面直接行为由 U-21 测试映射，批注行为由 U-19 测试映射；本卡的静态退役核对不代替浏览器/产品场景验收。
 
 ### 依赖与责任
 
-主 Agent先明确 [Review](Review.md) 与 [Layout](../Layout/Layout.md)/[Annotations](../Annotations/Annotations.md)/[ProjectInspector](../ProjectInspector/ProjectInspector.md) 的职责映射；新目标实现完成后，本卡逐项确认源设计收口。
+主 Agent已明确 [Review](Review.md) 与 [Layout](../Layout/Layout.md)/[Annotations](../Annotations/Annotations.md)/[ProjectInspector](../ProjectInspector/ProjectInspector.md) 的职责映射；本卡记录独立来源收口。Review 主文档/类型、Environment Domain 注册和 Layout shell 入口已由主 Agent在 U-16/U-17 汇合时统一退役收口。
 
-主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；本卡执行者负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
 
 ### 交付依据
 
-原文档每项有效契约有接纳者；旧宿主事件/标题栏矛盾被记录并在目标解决；活跃样式/测试映射不丢失；旧路径/源码认领无残余，结论独立记录。
+原文档每项有效契约有接纳者；不存在的宿主事件/矛盾标题栏已从目标契约移除；活跃检查样式与直接测试映射由 ProjectInspector 维护；Review 运行时源码已删除且不再由本设计认领。Layout shell 的旧 CSS import 由主 Agent同步删除。文档和直接代码测试不证明浏览器产品场景通过。
 
 一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
 
 ## 源码变更计划
 
-检查面归 ProjectInspector，组合归 Layout；旧文件保持当前状态和认领。这里的 delete 是带前置条件的待删除计划，没有立即删除任何文件。
+检查面归 ProjectInspector，批注归 Annotations，组合归 Layout。Review 中四份 U-17 旧文件已删除；目标实现并非机械 move，而是已由目标设计实现并独立验证的承接者。Delete 状态仅在消费者/替代能力核对后标为 completed。
 
 ```source-changes
 - id: inspector-surface-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/components/ReviewNotifications.tsx
-  target: UI ENV/src/ProjectInspector/components/InspectionSurface.tsx
-  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
-  reason: 检查面与批注能力分开
-  verification: [五页检查面交互, 类型揭示, 导入与唯一 owner]
+  reason: 已由 ProjectInspector inspection-surface 目标实现承接；旧组件不再有消费者
+  dependsOn: [ProjectInspector/inspection-surface, Layout/workbench]
+  verification: [目标五页检查面与类型揭示测试映射, 全仓引用核对, 旧路径唯一 owner 撤销]
 - id: inspector-types-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/components/ProjectTypes.tsx
-  target: UI ENV/src/ProjectInspector/components/ProjectTypes.tsx
-  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
-  reason: 类型检查目录随检查面迁移
-  verification: [类型读取与导航, 唯一 owner]
+  reason: 类型目录与揭示由 ProjectInspector inspection-surface 目标实现承接；旧组件不再有消费者
+  dependsOn: [ProjectInspector/inspection-surface, Layout/workbench]
+  verification: [类型目标解析与 Context 导航测试映射, 全仓引用核对, 旧路径唯一 owner 撤销]
 - id: inspector-style-move
-  action: move
-  status: pending
+  action: delete
+  status: completed
   path: UI ENV/src/Review/notifications.css
-  target: UI ENV/src/ProjectInspector/inspection.css
-  targetDesign: _docs/_UI-ENV/ProjectInspector/inspection-surface.md
-  reason: 检查面样式随能力迁移
-  verification: [活跃选择器保留, 全局挂载更新, 唯一 owner]
+  reason: 检查面所需活跃样式已由 ProjectInspector inspection-surface 独立维护；Review-only 无效 selector 随旧实现退役
+  dependsOn: [ProjectInspector/inspection-surface, Layout/workbench]
+  verification: [ProjectInspector selector 测试映射, 唯一 owner 撤销, 主 Agent移除 Layout shell 的旧 CSS import]
 - id: review-wrapper-delete
   action: delete
-  status: pending
+  status: completed
   path: UI ENV/src/Review/ReviewWorkspace.tsx
-  reason: 两个目标 Domain 独立挂载后旧组合壳不再需要
-  dependsOn: [annotations-workspace-move, inspector-surface-move, Layout/workbench]
-  verification: [Layout 接纳两个公开能力, 全仓调用与测试引用已迁移, 无有效消费者, 唯一 owner 同步]
+  reason: 两个目标 Domain 已由 Layout 经各自公开 renderer 组合；Review 组合壳不再需要
+  dependsOn: [Annotations/annotation-workflow, ProjectInspector/inspection-surface, Layout/workbench]
+  verification: [Layout 接纳两个公开能力, 全仓调用与测试引用已迁移, 无有效消费者, 唯一 owner 撤销]
 ```
+
+## U-17 执行记录
+
+- 目标实现比较：ProjectInspector 已独立实现检查状态、概览/诊断/测试/类型、类型揭示与窗口交互；旧 ReviewNotifications/ProjectTypes 与目标实现的行为契约一致，无需复制或保留旧组件。Annotations 已独立实现批注工作流；Layout 是唯一组合方。
+- 删除旧源码：`ReviewWorkspace.tsx`、`components/ReviewNotifications.tsx`、`components/ProjectTypes.tsx`、`notifications.css`。旧 `ReviewWorkspace` 组合不再拥有批注或检查面的挂载。
+- 源码与测试静态核对：源组件旧路径无代码/测试消费者；Layout 已删除旧 Review CSS 导入，并由 `UI ENV/src/Layout/layout.css` 引入 `../ProjectInspector/inspection.css`，无悬空 CSS 导入。该共享 Layout 文件已由主 Agent在 U-16/U-17 汇合时整合。
+- 目标检查直接测试映射：`UI ENV/test/features/project-inspector/inspection-surface.test.mjs`（U-21，13 项）；批注直接测试映射：`UI ENV/test/features/annotations/annotation-workflow.test.mjs`（U-19，24 项含公开 renderer）。U-17 不添加重复的第二套目标组件测试。
+- 主 Agent独立验收：U-21 ProjectInspector 直接测试串行 13/13；UI `npm run typecheck` 退出 0；根目录源码/测试搜索未发现退役 Review 路径消费者；两个目标 CSS 文件存在；`git diff --check` 通过。未运行 UI 全量测试、build、文档 validator 或浏览器/产品场景；视觉和真实浏览器行为仍未验证。

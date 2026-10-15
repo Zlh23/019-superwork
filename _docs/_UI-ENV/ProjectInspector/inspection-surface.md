@@ -59,9 +59,9 @@ renderProjectInspector(input)
 
 ## 迁移与源码归属
 
-本设计唯一认领上述 ProjectInspector 源文件、公开 `index.ts` 和 U-21 直接测试文件。新目标文件已建立。旧路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 仍由 Review 的 notification-surface 持有；旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有。它们当前源码认领尚未转移，不能把复制目标文件写成旧 source-change 已完成。
+本设计唯一认领上述 ProjectInspector 源文件、公开 `index.ts` 和 U-21 直接测试文件。旧 Review 路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 已由 U-17 比较目标后删除；这些是冗余来源实现的退役，不是把目标文件冒充源文件 move。旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有，ProjectInspector 复用相应公开阅读组件。
 
-来源设计的 move 计划在 Review owner handoff 前继续 pending；Documents 原组件也继续保留。U-02 已将 ReviewWorkspace 从活动 Workbench 卸载，并通过 Layout 样式表装入 ProjectInspector 样式；旧 Review 样式入口待 U-17 迁移时收口。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。
+Review 的检查面源码 owner handoff 已完成。U-02 已将 ReviewWorkspace 从活动 Workbench 卸载，并通过 Layout 样式表装入 ProjectInspector 样式。Layout 已删除失效的 Review CSS 导入；`UI ENV/src/Layout/layout.css` 直接引入本设计的 `inspection.css`。共享 Layout 文件不属于本设计。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。
 
 ## 方法到测试映射与验收证据
 
