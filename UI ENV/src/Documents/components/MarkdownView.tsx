@@ -29,7 +29,8 @@ function enrichTypeRefs(node: ReactNode): ReactNode {
 
 /** react-markdown 会传入 node；不可落到 DOM */
 function omitNode<T extends Record<string, unknown>>(props: T): Omit<T, "node"> {
-  const { node: _node, ...rest } = props;
+  const { node, ...rest } = props;
+  void node;
   return rest;
 }
 

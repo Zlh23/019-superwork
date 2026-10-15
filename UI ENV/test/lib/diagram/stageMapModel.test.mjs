@@ -5,10 +5,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildStageMapLayout as layoutCompiled,
-  buildStageMapEdges as edgesCompiled,
-  findMergeArrows,
-  PORT_R,
-  EXIT_R,
 } from "../../../src/Diagram/geometry/stageMapLayout.ts";
 
 const require = createRequire(import.meta.url);
@@ -16,7 +12,6 @@ const Flow = require("../../../../Backend ENV/src/Compiler/flow.cjs");
 const { loadProjectSource } = require("../../../../Backend ENV/src/ProjectDocuments/loadProjectSource.cjs");
 const {buildStageTopology}=require("../../../../Backend ENV/src/Compiler/flow/internal/stageTopology.cjs");
 const buildStageMapLayout=(stages,tabs,blocks,order,identityOrder)=>layoutCompiled(stages,tabs,blocks,order,buildStageTopology(stages,tabs,blocks),identityOrder);
-const buildStageMapEdges=(stages,tabs,blocks)=>edgesCompiled(stages,tabs,blocks,buildStageTopology(stages,tabs,blocks));
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 test("StageMap：Plan 暴露入口与推导出口，不依赖 stage 尾代码 out", async () => {
@@ -232,7 +227,6 @@ test("同短名端口跨Domain使用精确canonical事件身份", async () => {
 test("编译边身份确定性不受布局重排影响", async () => {
   const stages=["Source","End"];
   const blocks=[{label:"Source",inputs:[{domain:"A",interface:"start"}],outputs:[{domain:"B",interface:"finish"}]},{label:"End",inputs:[{domain:"B",interface:"finish"}]}];
-  const baseTopology=buildStageTopology(stages,[],blocks);
   const first=await buildStageMapLayout(stages,[],blocks);
   const order={stage:"Source",inputs:["start"],outputs:[{eventLabel:"finish",condition:""}]};
   const second=await buildStageMapLayout(stages,[],blocks,order);

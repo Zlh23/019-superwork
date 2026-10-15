@@ -416,7 +416,7 @@ export function mountStageRailOverlay(
   }
 
   // Draw curves after routing all of them
-  for (const {curve, end, side, plan, channelX, socket, labelLayout} of routedCurves) {
+  for (const {curve, side, plan, labelLayout} of routedCurves) {
     const color = side === "in" ? SEMANTIC.stageIn : SEMANTIC.stageOut;
     const path = el("path", {
       "d": plan.path,

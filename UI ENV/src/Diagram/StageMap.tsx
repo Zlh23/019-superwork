@@ -198,7 +198,7 @@ export function StageMap({
     sourceRef.current = onSourceReveal;
   }, [onStageSelect, onStageOpen, onSourceReveal]);
 
-  const tabGroups = ir.tabGroups || [];
+  const tabGroups = useMemo(() => ir.tabGroups || [], [ir.tabGroups]);
   const stages = stagesProp ?? ir.stages ?? [];
   const stagesKey = stagesKeyOf(stages);
   const identityOrderKey = controlPortOrderByIdentity
@@ -286,7 +286,6 @@ export function StageMap({
     // Use shared production resolvers for target resolution
     const resolvePortTarget = (portId: string) => layout ? resolveStageMapTarget(layout, portId) : undefined;
     const resolveExitTargetForId = (exitId: string) => layout ? resolveExitTarget(layout.exitNavigation, exitId) : undefined;
-    const resolveParentPortTarget = (portId: string) => layout?.parentLayout ? resolveStageMapTarget(layout, portId, layout.parentLayout) : undefined;
     const resolveParentExitTarget = (exitId: string) => layout?.parentExitNavigation ? resolveExitTarget(layout.parentExitNavigation, exitId) : undefined;
 
     const onClick = (ev: Event) => {

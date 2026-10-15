@@ -120,7 +120,7 @@ test("requestStageMap sends identity order when provided", async () => {
 });
 
 test("requestStageMap consumes echoed identity order via geometry", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -170,7 +170,7 @@ test("requestStageMap consumes echoed identity order via geometry", async () => 
 });
 
 test("requestStageMap applies production inputKinds by port ID", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -211,7 +211,7 @@ test("requestStageMap applies production inputKinds by port ID", async () => {
 });
 
 test("requestStageMap builds unique exact exit navigation from stageOuts", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -253,7 +253,7 @@ test("requestStageMap builds unique exact exit navigation from stageOuts", async
 });
 
 test("requestStageMap omits exit navigation for ambiguous output identity", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -376,7 +376,7 @@ test("requestStageMap prefers identity over legacy when both provided", async ()
 });
 
 test("edge click resolves destination port navigation from exact toPortId", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -424,7 +424,7 @@ test("edge click resolves destination port navigation from exact toPortId", asyn
 });
 
 test("parent port click resolves compiled navigation by port ID", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     // Single request with parentStage set - child response includes parentTopology
     return {
       ok: true,
@@ -496,7 +496,7 @@ test("parent port click resolves compiled navigation by port ID", async () => {
 });
 
 test("exit click resolves unique exact exit navigation via shared resolver", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({
@@ -539,7 +539,7 @@ test("exit click resolves unique exact exit navigation via shared resolver", asy
 });
 
 test("framed parent SVG renders compiled port/exit IDs and resolves via production resolvers", async () => {
-  global.fetch = async (url, opts) => {
+  global.fetch = async () => {
     return {
       ok: true,
       json: async () => ({

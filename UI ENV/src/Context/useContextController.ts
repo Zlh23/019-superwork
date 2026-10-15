@@ -7,14 +7,11 @@ import {resolveDocumentNavigation} from "./documentNavigation";
 import { mergeTypeCatalogs } from "../shared/bridge/ProjectDocuments/typeRefs";
 import {
   type FocusInput,
-  type AnnotationNavigationTarget,
   type AnyAnnotationNavigationTarget,
   type WorkspaceFocus,
   type InterfaceSelection,
   type WorkspaceProject,
   type WorkspaceViewState,
-  resolveAnnotationNavigation,
-  matchAnnotation,
   revealAnnotation,
 } from "./model";
 import type { SourceAnnotationNavigationTarget } from "./model";

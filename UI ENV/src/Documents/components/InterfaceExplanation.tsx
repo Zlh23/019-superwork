@@ -27,8 +27,6 @@ export function InterfaceExplanation({
 }) {
   const steps = iface.steps || [];
   const segmentation = iface.segmentation;
-  const groups = segmentation?.groups || [];
-  const separators = segmentation?.separators || [];
   const sourceNumberByPath = useMemo(() => {
     const map = new Map<string, number>();
     sourceFiles.forEach((file, index) => {
@@ -43,16 +41,16 @@ export function InterfaceExplanation({
     return <span className="pseudo-source-index-badge" aria-label={`由源码 ${sourceFile} 实现，编号 ${sourceNumber}`} title={sourceFile}>{sourceNumber}</span>;
   };
   const displayItems = useMemo(() => [
-    ...groups.map((group, groupIndex) => ({ kind: "group" as const, index: group.stepIndexes[0], group, groupIndex })),
-    ...separators.map((separator) => ({ kind: "separator" as const, index: separator.stepIndex, stepIndex: separator.stepIndex })),
-  ].sort((a, b) => a.index - b.index), [groups, separators]);
+    ...(segmentation?.groups || []).map((group, groupIndex) => ({ kind: "group" as const, index: group.stepIndexes[0], group, groupIndex })),
+    ...(segmentation?.separators || []).map((separator) => ({ kind: "separator" as const, index: separator.stepIndex, stepIndex: separator.stepIndex })),
+  ].sort((a, b) => a.index - b.index), [segmentation?.groups, segmentation?.separators]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("pseudo-diagram-connectors"));
     return () => {
       window.dispatchEvent(new CustomEvent("pseudo-diagram-connectors"));
     };
-  }, [iface.sig, groups.length]);
+  }, [iface.sig, segmentation?.groups?.length]);
 
   return <div className="interface-explanation" aria-label="接口伪代码">
     {iface.desc ? <header className="interface-explanation__header"><MarkdownView className="interface-explanation__desc" markdown={iface.desc} /></header> : null}

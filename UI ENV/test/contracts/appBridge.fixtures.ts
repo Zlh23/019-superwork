@@ -7,7 +7,6 @@ import type {
   ProjectUpdateDTO,
   StageMapProjectionDTO,
   StageMapProjectionRequestDTO,
-  SourceAnnotationDTO,
   SourceAnnotationViewDTO,
 } from "../../src/shared/bridge/appBridge";
 

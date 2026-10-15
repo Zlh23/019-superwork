@@ -94,7 +94,7 @@ test("stale-refresh: resolves using NEW snapshot after refresh", async () => {
 
   const deps = {
     currentProject: oldProject,
-    readAnnotationView: async (project) => {
+    readAnnotationView: async () => {
       callCount++;
       if (callCount === 1) {
         // First call: stale revision (triggers refresh)
@@ -103,12 +103,12 @@ test("stale-refresh: resolves using NEW snapshot after refresh", async () => {
       // Second call after refresh: fresh revision
       return { sourceRevision: "new-rev-123", annotations: [annotation] };
     },
-    refreshProjectSnapshot: async (project) => {
+    refreshProjectSnapshot: async () => {
       generation++;
       return newProject;
     },
     getGeneration: () => generation,
-    isSelectedProject: (project) => true,
+    isSelectedProject: (project) => project === "demo",
   };
 
   const navigation = await revealAnnotation(sourceTarget, deps);
@@ -133,10 +133,10 @@ test("stale-refresh: rejects when project changes during refresh", async () => {
 
   const deps = {
     currentProject: oldProject,
-    readAnnotationView: async (project) => {
+    readAnnotationView: async () => {
       return { sourceRevision: "stale-rev", annotations: [annotation] };
     },
-    refreshProjectSnapshot: async (project) => {
+    refreshProjectSnapshot: async () => {
       generation++;
       // Simulate external project switch during refresh
       selected = "other-project";

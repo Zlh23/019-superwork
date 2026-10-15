@@ -40,7 +40,7 @@ function setupDom() {
 }
 
 function teardownDom(dom) {
-  global.window.close();
+  dom.window.close();
   delete global.window;
   delete global.document;
   delete global.getComputedStyle;

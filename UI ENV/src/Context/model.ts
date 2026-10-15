@@ -80,14 +80,6 @@ const bareInterface = (value: string) => String(value || "")
   .split("(")[0]
   .trim();
 
-const environmentIdentity = (value: string) => String(value || "")
-  .trim()
-  .replace(/\s*ENV$/i, "")
-  .trim()
-  .toLowerCase();
-
-import type { DomainDocumentFile } from "../shared/bridge/appBridge";
-
 interface FileOwnerEntry {
   envName: string;
   domainName: string;

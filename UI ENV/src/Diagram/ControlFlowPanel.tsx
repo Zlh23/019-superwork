@@ -3,7 +3,6 @@ import {useCallback, useState} from "react";
 import type {ContextController} from "@/Context/useContextController";
 import type {ControlPortOrder, ControlPortOrderByIdentity} from "./stageMapModel";
 import {FlowDiagram} from "./FlowDiagram";
-import {MarkdownView} from "@/Documents/components/MarkdownView";
 import {TypeHoverProvider,TypeHoverScope} from "@/Documents/components/TypeHover";
 export function ControlFlowPanel({context:workspace,onStagePortOrder,onStagePortOrderByIdentity}:{context:ContextController;onStagePortOrder:(order:ControlPortOrder | null)=>void;onStagePortOrderByIdentity:(order:ControlPortOrderByIdentity | null)=>void}) {
  const payload=workspace.project; const ir=payload?.ir;

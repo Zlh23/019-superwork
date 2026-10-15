@@ -1,11 +1,9 @@
-import type {ActivationNode, ActorNode, MessageNode, NoteNode, StageNode, DecisionNode} from './types.ts';
+import type {ActivationNode, ActorNode, MessageNode, NoteNode, DecisionNode} from './types.ts';
 import type {StayEdge} from '../../shared/bridge/Compiler/flow/types';
 
 /** Project explicit compiled stay anchors. Geometry cannot invent control ownership. */
 export function buildLitTimelineSegments(
  messages:MessageNode[], notes:NoteNode[], actors:ActorNode[],
- _stages:StageNode[]=[],
- _awaitSpans:Array<{waitDomain:string;startMessageId:string;endMessageId:string}>=[],
  stayEdges:StayEdge[]=[], decisions:DecisionNode[]=[],
 ):ActivationNode[] {
  const actorMap=new Map<string,ActorNode>();

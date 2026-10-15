@@ -1,4 +1,4 @@
-import type { FlowScene, MessageNode, Rect } from "../types.ts";
+import type { FlowScene, Rect } from "../types.ts";
 import { estimateLabelWidth, UI_FONT_SIZE } from "../metrics.ts";
 
 export type OverlayObstacle = NonNullable<FlowScene["overlayObstacles"]>[number];

@@ -6,7 +6,7 @@ function makeElement(attrs) {
   const el = { attrs, children: [] };
   el.getAttribute = function(name) { return this.attrs[name] || null; };
   el.setAttribute = function(name, value) { this.attrs[name] = value; };
-  el.closest = function(selector) { return el; };
+  el.closest = function() { return el; };
   return el;
 }
 

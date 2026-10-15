@@ -110,7 +110,6 @@ export function paintPseudoDiagramConnectors(root?: HTMLElement | null): void {
 
   for (const group of groups) {
     const groupIndex = group.getAttribute("data-group") || "";
-    const iface = group.getAttribute("data-interface") || "";
     const envName = group.closest("[data-env]")?.getAttribute("data-env") || "";
     const domain = group.closest("[data-domain]")?.getAttribute("data-domain") || "";
     const anchor = anchors.find((node) => {

@@ -154,7 +154,7 @@ function createHost() {
 
 function mockBrowser() {
   globalThis.window = {
-    matchMedia: (query) => ({ matches: false }),
+    matchMedia: (query) => ({ matches: false, media: query }),
   };
   globalThis.getComputedStyle = (el) => ({
     position: el.style.position || "static",
@@ -168,9 +168,7 @@ function mockBrowser() {
   globalThis.CSS = {
     escape: (s) => s,
   };
-  let rafId = 0;
   globalThis.requestAnimationFrame = (cb) => {
-    rafId++;
     return setTimeout(() => cb(globalThis.performance.now()), 1);
   };
   globalThis.cancelAnimationFrame = (id) => {
@@ -523,8 +521,8 @@ test("settleAnimation releases on finish", async () => {
 
   const animation = {
     playState: "finished",
-    addEventListener(t, cb, opts) { animListeners++; },
-    removeEventListener(t, cb) { animListeners--; },
+    addEventListener(_type, callback) { animListeners++; this.listener = callback; },
+    removeEventListener(_type, callback) { if (this.listener === callback) animListeners--; },
     cancel() { this.playState = "idle"; },
   };
 

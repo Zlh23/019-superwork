@@ -33,7 +33,7 @@ function restoreFetch() {
   globalThis.fetch = ORIGINAL_FETCH;
 }
 
-async function collectBody(body, signal) {
+async function collectBody(body) {
   if (!body) return "";
   if (typeof body === "string") return body;
   if (typeof body === "object" && typeof body.getReader === "function") {

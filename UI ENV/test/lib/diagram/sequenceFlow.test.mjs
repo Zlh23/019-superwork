@@ -48,23 +48,6 @@ function findHopStubLine(group) {
   return search(group);
 }
 
-// Patch document.createElementNS for tests that use it
-const originalCreateElementNS = typeof document !== "undefined"
-  ? document.createElementNS
-  : null;
-
-function setupFakeDom() {
-  globalThis.document = {
-    createElementNS: (ns, name) => createFakeElement(name),
-  };
-}
-
-function restoreDom() {
-  if (originalCreateElementNS) {
-    document.createElementNS = originalCreateElementNS;
-  }
-}
-
 function createActorNode(id, name, kind, envId, centerX) {
   return {
     id,

@@ -460,8 +460,6 @@ export function finalizeScene(scene: FlowScene, meta: SceneMeta): FlowScene {
       scene.messages,
       scene.notes,
       scene.actors,
-      scene.stages,
-      meta.awaitSpans || [],
       meta.stayEdges || [],
       scene.decisions || [],
     ),
