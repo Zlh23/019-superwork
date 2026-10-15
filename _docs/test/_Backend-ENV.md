@@ -162,11 +162,11 @@ environment Backend ENV
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：OpenAPI、Backend serialization、UI wire DTO、SSE 消费/重取流程一致；contract tests 覆盖真实 scope/in production payload 和错误状态；运行 Backend contract tests/typecheck，UI Bridge tests/typecheck。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
-### Gateway / clear-annotation-tool
+### Gateway / clear-annotation-tool（已退役）
 
-- [ ] 以 [clear-annotation-tool](../_Backend-ENV/Gateway/clear-annotation-tool.md) 的正式输入与当前生产入口验证：适配 MCP 清理请求到公开批注清理能力，保留按项目清理与幂等回执。
-- [ ] 正常、失败/空态与迁移边界分别核对；预期：空白拒绝、未知项目幂等回执、工具注册及正常清理均有直接测试；运行 MCP clear tests 和 Backend typecheck。
-- [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
+- [x] 以 [clear-annotation-tool](../_Backend-ENV/Gateway/clear-annotation-tool.md) 的退役设计验证：`serveClearAnnotations()` 对任意输入立即返回确定性 MCP 错误（"已退役"），不调用 DesignReview clear/get、不读取/清除 AnnotationSet。
+- [x] 直接测试 `Backend ENV/test/lib/gateway/mcpClearAnnotations.retired.test.mjs`：任意输入返回 `isError: true` 且文本含"已退役"；不修改内存中的 AnnotationSet；工具描述符 `CLEAR_WORKSPACE_ANNOTATIONS_TOOL` 保留以便 G-04 清理路由。
+- [x] 确认 Type、公开 Interface 与真实源码 owner 一致：G-03 唯一认领 mcpClearAnnotationsTool.ts；导出形状保留至 G-04 移除路由注册。
 
 ### Gateway / json-rpc-surface
 

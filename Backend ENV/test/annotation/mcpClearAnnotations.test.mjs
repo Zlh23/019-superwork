@@ -10,27 +10,29 @@ test("clear_workspace_annotations：工具 schema 只要求 project", () => {
   assert.deepEqual(CLEAR_WORKSPACE_ANNOTATIONS_TOOL.inputSchema.required, ["project"]);
 });
 
-test("clear_workspace_annotations：清除当前集合且重复调用幂等", () => {
-  replaceAnnotationSet({
-    project: "clear-test",
-    annotations: [{ message: "x", target: { domain: "Layout" } }],
-  });
-  const first = payload(serveClearAnnotations(1, { project: "clear-test" }));
-  assert.equal(first.ok, true);
-  assert.equal(first.cleared, true);
-  assert.equal(first.count, 1);
-  assert.equal(getAnnotationSet("clear-test"), null);
+test("clear_workspace_annotations：任意输入立即返回退役错误", () => {
+  const empty = payload(serveClearAnnotations(1, {}));
+  assert.equal(empty.ok, false);
+  assert.ok(empty.reason.includes("已退役"));
 
-  const second = payload(serveClearAnnotations(2, { project: "clear-test" }));
-  assert.deepEqual(second, { ok: true, cleared: false, setId: null, count: 0 });
+  const withProject = payload(serveClearAnnotations(2, { project: "clear-test" }));
+  assert.equal(withProject.ok, false);
+  assert.ok(withProject.reason.includes("已退役"));
 });
 
-test("clear_workspace_annotations：拒绝空 project 且不清除其他项目", () => {
+test("clear_workspace_annotations：退役调用不修改内存 AnnotationSet", () => {
   replaceAnnotationSet({
-    project: "keep-test",
-    annotations: [{ message: "keep", target: { environment: "UI" } }],
+    project: "clear-retire-test",
+    annotations: [{ message: "should survive", target: { domain: "Layout" } }],
   });
-  const response = serveClearAnnotations(3, { project: "" });
+  const existing = getAnnotationSet("clear-retire-test");
+  assert.ok(existing, "setup: annotation set should exist before retired call");
+
+  const response = serveClearAnnotations(3, { project: "clear-retire-test" });
   assert.equal(response.result.isError, true);
-  assert.ok(getAnnotationSet("keep-test"));
+
+  const after = getAnnotationSet("clear-retire-test");
+  assert.ok(after, "retired clear call must not remove annotation set");
+  assert.equal(after.id, existing.id, "annotation set id must be unchanged");
+  assert.equal(after.annotations.length, 1, "annotation set contents must be unchanged");
 });

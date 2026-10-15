@@ -1,49 +1,75 @@
-# clear_workspace_annotations 工具
+# clear_workspace_annotations 工具（已退役）
 
 实现 Interface：`serveClearAnnotations()`
 
 实现文件：`Backend ENV/src/Gateway/mcpClearAnnotationsTool.ts`
 
-Agent 清除指定项目当前的完整 AnnotationSet。清除是幂等操作，且与提交新集合分离，不能通过向 `annotate_workspace` 传空数组模拟。
+**当前状态：** 工具已退役。`serveClearAnnotations()` 不再调用 DesignReview clear、不读取/清除 AnnotationSet、不验证 project 参数；它对所有输入立即返回确定性的 MCP 错误，告知调用者 `clear_workspace_annotations` 已退役并应使用源码编辑清除批注。工具描述符（`CLEAR_WORKSPACE_ANNOTATIONS_TOOL`）暂时保留，以便 G-04 在清理 MCP 路由注册时一并移除。
 
-## 输入输出
+## 退役行为
 
-- 输入 `project`：必填的项目目录名。
-- 有集合时返回 `{ ok: true, cleared: true, setId, count }`。
-- 没有集合时返回 `{ ok: true, cleared: false, setId: null, count: 0 }`。
-- project 为空时返回 `{ ok: false, reason }` 并标记 MCP tool error。
+- 调用 `serveClearAnnotations(id, args)` 立即返回 JSON-RPC result：
+  ```json
+  {
+    "ok": false,
+    "reason": "clear_workspace_annotations 已退役：Agent 批注现在记录在源码中的 workspace-annotation marker 与 workspace-annotations YAML block；请使用源码编辑清除批注，而不是本 MCP 工具。"
+  }
+  ```
+- `isError` 标记为 `true`；`content` 为上述 JSON 字符串的 `text` 项。
+- 不读取文件系统、不调用 DesignReview clear/get、不读写 AnnotationSet Store、不产生任何副作用。
+- 不验证 `project` 参数；所有参数值都被忽略。
+
+## 迁移边界
+
+- Agent 新增、修改、删除批注：使用普通源码编辑，在项目文档中维护 workspace-annotation marker 与 workspace-annotations YAML block。
+- 批注事实的唯一来源：项目源码文件中的批注记录；不再通过 MCP 工具提交或清除 AnnotationSet。
+- G-04 负责从 `tools/list` 与路由分发中移除 `clear_workspace_annotations` 注册；本设计（G-03）只负责将 handler 退役为确定性错误。
+
+## 保留的导入/导出形状
+
+`CLEAR_WORKSPACE_ANNOTATIONS_TOOL` 和 `serveClearAnnotations` 的导出名称与签名保持不变，以维持 G-04 的 `mcpRoute.ts` 编译：
+
+```typescript
+// mcpRoute.ts (G-04 owned, not changed here)
+import { CLEAR_WORKSPACE_ANNOTATIONS_TOOL, serveClearAnnotations } from "@backend/Gateway/mcpClearAnnotationsTool";
+```
 
 ## 伪代码
 
 ```pseudo
 serveClearAnnotations()
-  $ 校验 project 并读取清除前集合 : mcpClearAnnotationsTool.ts
-  DesignReview.clear project : mcpClearAnnotationsTool.ts
-  Mcp.out AnnotationClearReceipt : mcpClearAnnotationsTool.ts
+  $ 忽略 id/args 并返回确定性退役错误 : mcpClearAnnotationsTool.ts
 ```
 
-## 重构目标与实现迁移
+## 测试预期
 
-该设计承担：适配 MCP 清理请求到公开批注清理能力，保留按项目清理与幂等回执。
+- 对任意输入调用 `serveClearAnnotations(id, args)`，返回 `isError: true` 且 result 文本包含"已退役"。
+- 调用不创建、不替换、不清除内存中的 AnnotationSet。
+- 不依赖 Workspace、Compiler 或 DesignReview store 的内部状态。
+- 直接测试：`Backend ENV/test/lib/gateway/mcpClearAnnotations.retired.test.mjs`
 
-### 目标契约
+## 重构目标与实现迁移（历史记录）
 
-在 消费者/接入边界迁移后保持其只负责参数、路由、回执与错误映射；补纯空白输入测试，明确“项目不存在”与“空 annotation set”回执含义，不把无项目判成编译故障。
+该设计原本承担：适配 MCP 清理请求到公开批注清理能力，保留按项目清理与幂等回执。
 
-### 审查基线与实现差距
+### 目标契约（历史）
 
-Gateway 清理路径调用 DesignReview clear，幂等回执和工具注册与设计一致；缺少纯空白 project 输入的直接测试，不存在项目时返回空集合回执且不编译项目。
+Gateway 清理路径调用 DesignReview clear，幂等回执和工具注册与设计一致。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+### 退役决策
+
+用户确认的架构决定退役旧 AnnotationSet 操作路径。Agent 批注改为项目源码中的 workspace-annotation marker 与 workspace-annotations YAML block；批注事实来自源码而非 MCP 操作的 AnnotationSet。本工具作为过渡期确定性错误返回，直到 G-04 完成路由清理。
 
 ### 依赖与责任
 
-Gateway 保留 Domain；DesignReview public clear behavior 不变，只在适配依赖变化时激活。
-
-主 Agent负责所属 Domain 的职责、公开 Interface、类型边界与跨设计接线；Cursor Agent负责该内部设计的完整文档、实现、相关类型、测试和唯一认领闭环。相邻设计的私有实现不属于当前任务。
+- G-04 负责从 MCP 工具清单与路由分发中移除 `clear_workspace_annotations`。
+- 本设计（G-03）只负责 `mcpClearAnnotationsTool.ts` 的实现退役。
+- 相邻设计的私有实现不属于当前任务。
 
 ### 交付依据
 
-空白拒绝、未知项目幂等回执、工具注册及正常清理均有直接测试；运行 MCP clear tests 和 Backend typecheck。
-
-一次只交付该内部设计，记录实际变更、命令/退出码与证据；主 Agent独立复核后才认定完成。未运行的场景保持未验证。
+- `serveClearAnnotations()` 对任意输入立即返回退役错误。
+- 不调用 DesignReview clear/get、不读取/清除 AnnotationSet state。
+- 工具描述符与导出形状保持编译兼容，直到 G-04 清理。
+- 更新本设计文档描述退役行为与迁移边界。
+- 添加直接测试证明退役 handler 返回错误且不产生副作用。
