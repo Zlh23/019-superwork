@@ -41,11 +41,26 @@ serveValidate()
 
 按 [project-workflows](../Workspace/project-workflows.md)/[semantic-validation](../Compiler/semantic-validation.md)/[json-rpc-surface](json-rpc-surface.md) 已批准契约实现 validate request→Workspace ValidationOutcome→MCP result/error，并在仅成功时发布 project invalidation；缺 Project/装配失败返回有意义且不伪装为业务诊断的结果。重建测试树，直接调用工具路由覆盖非法输入、warning-only success、errors、异常、通知条件及 diagnostics 去重。
 
+#### G-07 已确认的协议语义
+
+| 场景 | 返回 | MCP isError | JSON-RPC code | SSE 发布 |
+| --- | --- | --- | --- | --- |
+| 验证成功（ok:true，可带 warnings） | ValidationResult {ok:true, diagnostics} | false | — | 一次 project-update |
+| 业务验证失败（ok:false，有 errors/warnings） | ValidationResult {ok:false, diagnostics} | false | — | 无 |
+| 参数缺失/类型错误（非 string project/iterationId） | JSON-RPC invalid-params | — | -32602（路由） | 无 |
+| 缺 Project 文档/装配失败（ok:false, errors:[], warnings:[]） | JSON-RPC application error | — | -32001 | 无 |
+| Workspace 执行异常（抛错） | JSON-RPC internal-error | — | -32603 | 无 |
+| publishProjectUpdate 抛错 | JSON-RPC internal-error | — | -32603 | 无 |
+
+- `ok:false` 的业务结果不是 JSON-RPC error；`isError:false` 在 MCP 层面表达"校验运行了但发现问题"。
+- 缺项目/装配失败（`ok:false` 且无任何诊断）是结构性失败，使用 JSON-RPC -32001，不返回业务诊断对象。
+- 协议错误消息不包含原始异常细节（路径、堆栈），仅说明失败类别。
+
 ### 审查基线与实现差距
 
 测试树把 `serveValidate()` 成功刷新/失败不刷新标为已测，但现存测试只测工具名或直接测 SSE publisher；缺 MCP validate 调用测试。缺 Project 文档时可能无诊断；异常未转 JSON-RPC error；errors/warnings 拼接会重复同源问题；业务 `ok:false` 是否 `isError:true` 未定义。
 
-上述为 2026-10-14 本轮正式文档更新前的审查基线；部分文档措辞已在本轮修正，源码机制尚按各设计迁移。这些静态证据，不代表相关场景已经通过执行验证。现有实现载体和源码认领保持有效，目标尚未落实的部分由本设计的实现任务完成；不得把文档更新视为实现完成。
+G-07 已实现：新增直接测试 `Backend ENV/test/lib/gateway/mcpValidateTool.test.mjs`（本设计唯一认领）——覆盖正常/警告成功与一次发布、业务失败不发布、缺项目 JSON-RPC -32001 错误、参数缺失回调、异常 JSON-RPC -32603。W-01 已处理诊断去重。主 Agent 独立验收待运行。
 
 ### 依赖与责任
 

@@ -190,6 +190,7 @@ environment Backend ENV
 
 - [ ] 以 [validate-tool](../_Backend-ENV/Gateway/validate-tool.md) 的正式输入与当前生产入口验证：适配 MCP Validate 到 Workspace 验证用例，投影诊断及成功通知条件，区分业务失败与协议异常。
 - [ ] 正常、失败/空态与迁移边界分别核对；预期：validate 工具端到端测试直接验证 Gateway 层条件；测试清单不得声称未测试行为已完成；SSE event 仍只表示失效，UI 后续重取。运行 MCP validate/route/Workspace tests 和 Backend typecheck。
+- [ ] G-07 直接测试 `Backend ENV/test/lib/gateway/mcpValidateTool.test.mjs`（本设计唯一认领）覆盖：正常成功+一次发布、警告成功+一次发布、业务失败 isError:false 不发布、缺项目 JSON-RPC -32001 不发布、参数缺失/类型错误 invalid 回调不呼叫 Workspace、Workspace 执行异常 -32603 不发布、publish 失败 -32603 且不泄漏原始异常细节、工具描述符保留。依赖注入通过 `createServeValidate({validateProjectFn, publishFn})`；不变更 mcpRoute.ts。命令 `TSX_TSCONFIG_PATH="$PWD/tsconfig.json" node --import "$PWD/node_modules/tsx/dist/loader.mjs" --test test/lib/gateway/mcpValidateTool.test.mjs`。主 Agent 独立验收待运行。
 - [ ] 确认 Type、公开 Interface 与真实源码 owner 一致；新增 Domain 不重复认领，未完成迁移的源 owner 不提前解除。
 
 ### Workspace / diagnostic-outcome
