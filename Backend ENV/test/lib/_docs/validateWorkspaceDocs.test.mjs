@@ -51,11 +51,10 @@ test("仓内独立样例文档 validateWorkspaceDocs：无硬错误", () => {
   assert.ok(Array.isArray(r.warnings));
 });
 
-test("工作台 docs：计划认领保留 pending 缺文件诊断，未编排 Interface 诚实告警", () => {
+test("工作台 docs：源码认领无硬错误，未编排 Interface 保留 Stage 覆盖告警", () => {
   const result = validateWorkspaceDocs(workspaceDocsDir);
-  assert.equal(result.ok, false);
-  assert.equal(result.errors.length, 14);
-  assert.ok(result.errors.every(error => error.includes("实现文件不存在：")), result.errors.join("\n"));
+  assert.equal(result.ok, true, result.errors.join("\n"));
+  assert.deepEqual(result.errors, []);
   assert.ok(result.warnings.length > 0);
   assert.ok(result.warnings.every((warning) => warning.startsWith("Stage 未覆盖 Interface：")));
   assert.ok(result.warnings.includes("Stage 未覆盖 Interface：UI ENV/Context.showCatalog()"));

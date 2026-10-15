@@ -1,6 +1,6 @@
 # Project Progress
 
-Current stage: all 46 internal design cards have individually passed main-Agent acceptance, including A-04; the overall integration audit remains open. On 2026-10-16, bounded live documentation validation changed from `ok=false`, 28 errors to `ok=true`, 0 errors, 13 Stage-coverage warnings after reconciling Gateway annotation HTTP interfaces, retired MCP tool declarations, UI type indexing/composition, Context annotation flow, Agent MCP request/response flow, and Workspace↔Compiler result types. `git diff --check` passes. The latest Backend full result remains 314 tests: 300 passed, 14 failed; no tests or full suite were rerun for this documentation-only integration change. Agent has no Plan/Build runtime runner, so those product scenarios remain unverified. UI full suite/build/browser acceptance were not run. No frontend recovery is claimed.
+Current stage: all 46 internal design cards have individually passed main-Agent acceptance, including A-04; the overall integration audit remains open. On 2026-10-16, bounded live documentation validation changed from `ok=false`, 28 errors to `ok=true`, 0 errors, 13 Stage-coverage warnings after reconciling Gateway annotation HTTP interfaces, retired MCP tool declarations, UI type indexing/composition, Context annotation flow, Agent MCP request/response flow, and Workspace↔Compiler result types. The Backend docs-validator test file now passes 51/51 after updating one stale workspace-baseline assertion and canonical pseudo headings in two designs. `git diff --check` passes. The latest Backend full result remains 314 tests: 300 passed, 14 failed; that full suite was not rerun. Agent has no Plan/Build runtime runner, so those product scenarios remain unverified. UI full suite/build/browser acceptance were not run. No frontend recovery is claimed.
 
 ## Confirmed decisions
 
@@ -72,7 +72,7 @@ Current stage: all 46 internal design cards have individually passed main-Agent 
 
 ## Next action
 
-Current remaining work is integration audit and product-level verification, not new card execution. The live `validateWorkspaceDocs("../_docs")` run now returns `ok=true`, 0 errors, and 13 warnings for interfaces without Stage coverage; these include event/lifecycle-driven entry points. `git diff --check` passes. The latest Backend full suite remains 314 tests: 300 passed, 14 failed; no test suite was run for this documentation-only change. UI full suite/build/browser acceptance and Agent Plan/Build runtime scenarios remain unverified. No frontend recovery is claimed.
+Current remaining work is integration audit and product-level verification, not new card execution. The live `validateWorkspaceDocs("../_docs")` run now returns `ok=true`, 0 errors, and 13 warnings for interfaces without Stage coverage; these include event/lifecycle-driven entry points. `Backend ENV/test/lib/_docs/validateWorkspaceDocs.test.mjs` passes 51/51, and `git diff --check` passes. The latest Backend full suite remains 314 tests: 300 passed, 14 failed; it was not rerun. UI full suite/build/browser acceptance and Agent Plan/Build runtime scenarios remain unverified. No frontend recovery is claimed.
 
 ## Evidence
 

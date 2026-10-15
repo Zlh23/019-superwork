@@ -26,7 +26,7 @@
 
 `workspace-type-reveal` 事件的 `name` 和可选 `envName` 仅作为当前快照查找请求。先按精确 Environment/类型名匹配；仅在精确匹配失败且大小写折叠后恰有一个候选时，才采用其规范名称。已给 Environment 但找不到该 Environment 时不退回全局查找。未给 Environment 时，只有跨所有 Environment 的结果唯一才接受；同名类型跨 Environment 重复或大小写折叠仍有多个候选时不猜测。未知、空或歧义目标不改变当前选择。成功揭示后切到类型页签、展开面板和目标 Environment/类型行，滚动目标到可见区域。点击另一个 Environment 只调用 `onNavigate({envName})`，不维护私有 Focus。
 
-## 行为流程
+## 伪代码
 
 ```pseudo
 renderProjectInspector(input)

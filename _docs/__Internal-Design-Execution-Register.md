@@ -76,7 +76,7 @@
 
 ## 卡片完成后的集成审计（2026-10-16）
 
-46 张内部设计卡仍为 46/46 independently accepted；这不等于项目级产品验收全部完成。此前有界 `validateWorkspaceDocs("../_docs")` 为 `ok=false`、28 errors、0 warnings；本轮主 Agent 集成修复后复验为 `ok=true`、0 errors、13 Stage-coverage warnings。修复对齐 Gateway App Bridge 批注入口与 Workspace 调用、退役 MCP handler 状态、UI 类型索引/Context/Workbench 组合、Agent MCP request/response 和 Workspace↔Compiler 返回类型。`git diff --check` 通过；本轮仅修改文档，没有重跑测试。Backend 全量最新记录仍为 314/300/14；UI full suite/build/browser 和 Agent Plan/Build runtime 仍未验证。
+46 张内部设计卡仍为 46/46 independently accepted；这不等于项目级产品验收全部完成。此前有界 `validateWorkspaceDocs("../_docs")` 为 `ok=false`、28 errors、0 warnings；本轮主 Agent 集成修复后复验为 `ok=true`、0 errors、13 Stage-coverage warnings。修复对齐 Gateway App Bridge 批注入口与 Workspace 调用、退役 MCP handler 状态、UI 类型索引/Context/Workbench 组合、Agent MCP request/response 和 Workspace↔Compiler 返回类型；同步修正过期的文档验证基线断言并补齐两份内部设计的规范伪代码标题。文档验证器测试 51/51，实时 validator 0 errors/13 warnings，`git diff --check` 通过。Backend 全量最新记录仍为 314/300/14；UI full suite/build/browser 和 Agent Plan/Build runtime 仍未验证。
 
 - B-01: `d23591a`（源码装配、批注记录、sourceMap 与写回）；B-01 snapshot baseline: `2f07678`。
 - B-02: `0853f6a`（批注 YAML 从阅读投影中剔除）。

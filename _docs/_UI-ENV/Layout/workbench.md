@@ -22,6 +22,8 @@ Layout通过Diagram的useDiagramPortOrder取得图间协调结果；端口顺序
 
 Layout 在工作台宿主挂载 Documents 的滚动边缘观察，覆盖文档与浮动汇总正文；算法与样式属于 Documents。
 
+## 伪代码
+
 ```pseudo
 renderWorkbench()
   Documents.renderDocs() : FlowWorkbench.tsx

@@ -27,7 +27,7 @@
 
 Review 中旧组件已由 U-16 退役；U-19 是当前 Annotations 源码、公开 renderer 和直接测试的唯一 owner。本卡不认领 Layout、Review、Context 或 Gateway 源码。
 
-## 公开 renderer 伪代码
+## 伪代码
 
 ```pseudo
 renderAnnotations(input)
