@@ -1,43 +1,91 @@
 # 项目检查面
 
-实现文件：`UI ENV/src/ProjectInspector/components/InspectionSurface.tsx`、`UI ENV/src/ProjectInspector/components/ProjectTypes.tsx`、`UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx`、`UI ENV/src/ProjectInspector/components/TestsTree.tsx`、`UI ENV/src/ProjectInspector/inspection.css`
+实现文件：
 
-在 ProjectInspector 下完整定义并实现概览/诊断/测试/类型检查面、空错状态与公开阅读导航。
+- `UI ENV/src/ProjectInspector/components/InspectionSurface.tsx`
+- `UI ENV/src/ProjectInspector/components/ProjectTypes.tsx`
+- `UI ENV/src/ProjectInspector/components/ProjectOverviewCard.tsx`
+- `UI ENV/src/ProjectInspector/components/TestsTree.tsx`
+- `UI ENV/src/ProjectInspector/inspection.css`
+- `UI ENV/test/features/project-inspector/inspection-surface.test.mjs`
 
-## 当前实现与迁移来源
+状态：目标组件、目标源码、类型契约、直接测试和目标路径认领已由主 Agent独立验收。当前尚未启用 UI ENV 声明的 ProjectInspector public Interface，也尚未接入 Layout；两项集成由 U-02 处理。
 
-来源为 `UI ENV/src/Review/components/ReviewNotifications.tsx`、`ProjectTypes.tsx`、`notifications.css`，以及 Documents 当前仅被 Review 使用的 `ProjectOverviewCard.tsx`、`TestsTree.tsx`；目标目录 `UI ENV/src/ProjectInspector/`，旧组合代码另归 [workbench](../Layout/workbench.md)。`ProjectDocView` 是 App Bridge 响应类型，由 [framework-entry](../Layout/framework-entry.md) 移入 `shared/bridge/appBridge.ts`，解除 Context/Bridge 对 Documents 组件的反向类型依赖。
+## 责任与边界
 
-目标机制尚未完成源码迁移；实现文件声明是允许提前登记的计划认领，以下尚不存在的目标文件属于 pending。当前校验器仍会产生“实现文件不存在”诊断，该实施缺口暂时接受，不能写成实现完成。来源路径保留其原 owner，目标路径由当前内部设计唯一认领；公开 Interface 是否启用独立于文件是否存在，由主 Agent维护。
+本设计在 ProjectInspector 下实现项目概览、编译诊断、测试记录、类型目录和统一阅读导航。只消费 Context 提供的 `WorkspaceProject`、`WorkspaceFocus` 与导航回调；不复制项目快照、诊断等级、类型模型、测试状态或 Focus，也不解析业务文档来重建 Backend 事实。测试状态仅展示快照记录，不执行测试。
 
-## 目标机制
+检查面独立于 Annotations。它不读取或写入源码批注，不接收批注集合，也不把本地窗口位置/尺寸当作业务状态。工作台组合、项目选择和 Context 请求生命周期归 Layout/Context；本设计只导出 `renderProjectInspector(input)` 供后续组合。
 
-在新路径完整建立正式设计、类型、源码/测试认领并迁移 ReviewNotifications、ProjectTypes、ProjectOverviewCard、TestsTree、notifications.css 的检查面部分；定义检查面板的四类数据投影、empty/loading/error 状态、diagnostic 排序/严重级别展示、type reveal 回调与 Context focus。明确文档标题别名从 Backend ProjectSnapshot 提供，UI 不额外解析另一套 overview sections。
+## 输入、状态与数据投影
 
-## 上下游与职责
+`InspectionSurfaceProps` 消费 `project: WorkspaceProject | null`、可选 `focus: WorkspaceFocus | null`、必需的 `onNavigate(FocusInput)`，以及可选读取状态 `status`/`readError`。读取状态区分 `idle`、`loading`、`ready` 与 `error`；未传 `status` 时从当前快照推导 ready/idle，读取错误不得混入编译诊断数组。项目为空时显示选择提示，加载时显示状态提示，读取失败时以 alert 显示读取错误，成功快照则显示其概览与事实。`project.errors`、`project.warnings` 保持快照顺序和原始文本。
 
-[ProjectInspector](ProjectInspector.md) 结构准备、主 Agent为 [notification-surface](../Review/notification-surface.md)/[inspection-surface](inspection-surface.md) 制定的迁移映射、[document-projection](../../_Backend-ENV/ProjectDocuments/document-projection.md)/[app-bridge](../../_Backend-ENV/Gateway/app-bridge.md)、[project-context](../Context/project-context.md) 和 Documents public reveal Interface。
+概览使用 ProjectSnapshot 的 `projectDoc.headText || projectDoc.markdown`，标题章节解析复用 Documents 的 `OverviewSectionsView`，类型悬停目录由当前快照 Environment 类型合并产生。诊断页签分别显示原始 `errors`/`warnings` 及计数；空集合保留页签并显示准确空态。测试页签消费 `testTree`，展示目录 `passed/total`、测试状态及输入/预期/记录，并经 Context 回调提交阅读 Focus。类型页签消费 Environment `types`；Environment 展开、类型展开与窗口状态都是本地视图状态。
 
-## 状态与失败
+页签固定为概览、错误、警告、测试、类型。点击当前页签切换展开状态，点击另一页签切换并展开。浮动页签栏可拖动；移动距离超过 4px 后才改位置，并吞掉本次误触点击。右下角尺寸柄仅在展开时存在，最小展开尺寸为 320×160，且受视口剩余空间约束；收起保留已有尺寸。拖动和调整尺寸用互不共享的指针会话，pointerup、pointercancel 和卸载都会结束会话与窗口监听。
 
-五个浮动页签分别为 overview/errors/warnings/tests/types。数据来自当前 ProjectSnapshot；检查面不重新解析文档或改变诊断等级。无诊断和空测试仍显示可操作的页签及准确空态。加载/失败与成功空集合有不同呈现。
+## 类型揭示规范
 
-短点击其他页签切换并展开；点击当前页签切换展开。超过 4px 的移动进入拖动并阻止误点击，无独立标题栏或收起按钮。尺寸与拖动使用独立指针会话，取消/卸载清理。类型揭示使用所属 Environment 与类型身份，经 Documents/Context 的公共能力阅读；未定义身份不猜目标，重复名称保持引用处 Environment。测试状态只呈现文档记录，不自动执行测试。
+`workspace-type-reveal` 事件的 `name` 和可选 `envName` 仅作为当前快照查找请求。先按精确 Environment/类型名匹配；仅在精确匹配失败且大小写折叠后恰有一个候选时，才采用其规范名称。已给 Environment 但找不到该 Environment 时不退回全局查找。未给 Environment 时，只有跨所有 Environment 的结果唯一才接受；同名类型跨 Environment 重复或大小写折叠仍有多个候选时不猜测。未知、空或歧义目标不改变当前选择。成功揭示后切到类型页签、展开面板和目标 Environment/类型行，滚动目标到可见区域。点击另一个 Environment 只调用 `onNavigate({envName})`，不维护私有 Focus。
 
-## 源码转移
+## 行为流程
 
-ReviewNotifications 的检查面迁入 `components/InspectionSurface.tsx`，ProjectTypes 迁入 `components/ProjectTypes.tsx`，ProjectOverviewCard 和 TestsTree 从 Documents 迁入 ProjectInspector，notifications.css 的检查面部分迁入 `inspection.css`，均位于 `UI ENV/src/ProjectInspector/`。ReviewWorkspace 的组合拆回 Layout；批注读取/空间层不属于本设计。来源设计 [评审汇总与通知](../Review/notification-surface.md)核对迁出后的引用、源码和测试，无重复认领。
+```pseudo
+renderProjectInspector(input)
+  $ 将 ProjectSnapshot / WorkspaceFocus / Context 导航回调传入 InspectionSurface : InspectionSurface.tsx
+  if status == loading
+    $ 显示读取中状态，不显示成功空集 : InspectionSurface.tsx
+  else if status == error
+    $ 显示读取错误，不混入编译 diagnostics : InspectionSurface.tsx
+  else if project == null
+    $ 显示未选择项目提示 : InspectionSurface.tsx
+  else
+    $ Overview → projectDoc；Errors/Warnings → 快照原数组；Tests → testTree；Types → environments[].types : InspectionSurface.tsx
+    $ tab click 更新本地 activeKind / expanded；Focus 只由 Context 回调提供 : InspectionSurface.tsx
+  on workspace-type-reveal(name, envName)
+    $ 规范化到恰好一个当前快照身份；未知或多义时忽略 : ProjectTypes.tsx
+    $ 展开类型页与目标 Environment/类型行 : InspectionSurface.tsx / ProjectTypes.tsx
+  pointer drag / resize
+    $ 独立会话、阈值、视口限制；up/cancel/unmount 清理 : InspectionSurface.tsx
+```
 
-## 交付条件
+## 类型与公开边界
 
-Overview/diagnostics/tests/types 展示与 snapshot 类型字段一一对应；type reveal 支持重复/未定义/大小写目标的规范处理；selector 只有活跃消费者；组件测试覆盖显示/空态/点击导航。
+本设计类型见 [ProjectInspector Types](types.md)。`InspectionSurfaceProps` 与 `ProjectTypeTarget` 是本设计的实现类型，不是 App Bridge wire DTO。`resolveProjectTypeTarget(project, target)` 是本设计的确定性查找函数，不承担跨 Environment 类型猜测。`renderProjectInspector(input)` 是目标 Domain 入口，但仅在主 Agent 验收后由 UI ENV 正式公开；其声明与 Layout 唯一组合接线不在此设计提前改动。
 
-Cursor Agent负责该设计的实现闭环，主 Agent负责 Domain 边界和独立复核；测试场景维护在所属 `_docs/test/` 文档，实际结果未产生前保持未验证。
+组件复用 Documents 当前 OverviewSectionsView、TypeHover/TypeDefinitionContent 和 ProjectSnapshot DTO。Documents 的跨 Domain 稳定公开组件 props 契约仍由相应主 Agent/提供者设计维护；本设计不把其内部源文件加入 ProjectInspector 认领。
 
-## 输入输出与类型
+## 迁移与源码归属
 
-消费 UI Environment 的 ProjectSnapshot 和 WorkspaceFocus，局部状态使用 {{ProjectInspectorViewState}}。数据加载/导航/选择的 wire 契约不由当前设计另造；具体公开签名由主 Agent在 Environment 中声明并映射唯一实现。类型定义见 [本 Domain Types](types.md)。当前目标类型尚未声称已有 TS 实现。
+本设计唯一认领上述 5 个 ProjectInspector 源文件和 U-21 直接测试文件。新目标文件已建立。旧路径 `Review/components/ReviewNotifications.tsx`、`Review/components/ProjectTypes.tsx`、`Review/notifications.css` 仍由 Review 的 notification-surface 持有；旧 Documents `ProjectOverviewCard.tsx`/`TestsTree.tsx` 仍由 Documents 的 docs-surface 持有。它们当前运行时调用和源码认领尚未转移，不能把复制目标文件写成旧 source-change 已完成。
 
-## 迁入动作关联
+来源设计的 move 计划在 Review/Layout 消费者接线与 owner handoff 前继续 pending；Documents 原组件也继续保留。旧 Review 组合继续从原入口工作。`inspection.css` 包含本设计目标组件使用的样式，不含已无 JSX 消费的 `.workspace-diagnostics-drag`、`.workspace-notice-target`、`.workspace-diagnostics-toggle`。当前根 Layout 仍挂载 Review 样式，目标 CSS 的应用级接线留给后续 Layout/workbench 集成，不在本卡修改 Layout、Review 或 Documents 的所有者文件。
 
-源码创建/迁移对应 [来源设计](../Review/notification-surface.md)中的 inspector-surface-move、inspector-types-move、inspector-style-move，以及 Documents [docs-surface](../Documents/docs-surface.md) 中的 inspector-overview-move、inspector-tests-move。来源设计拥有迁移动作与当前路径；本设计只认领目标路径，并在迁移完成后接收唯一 owner。旧 ReviewWorkspace 待删除由来源设计/Layout 前置条件共同核对；当前设计不提前删除旧组合壳。
+## 方法到测试映射与验收证据
+
+U-21 直接测试：`UI ENV/test/features/project-inspector/inspection-surface.test.mjs`，13 项。关键行为映射如下：
+
+| 行为 / 方法 | 直接测试证据 |
+| --- | --- |
+| `InspectionSurface` 概览、诊断快照映射和 idle/loading/error 分支 | `inspection surface renders snapshot overview and diagnostics...`、`inspection surface distinguishes idle, loading, and read failure states` |
+| 测试树与错误/警告页签的正常和空状态 | `test tab shows the snapshot test tree and its empty state`、`diagnostic tabs render their own snapshot messages and empty states` |
+| `resolveProjectTypeTarget` 精确身份、唯一大小写规范化、重复与未定义目标处理 | `type target resolver uses exact identity...`、`type reveal canonicalizes case...` |
+| Environment/测试阅读经 Context `onNavigate` 单向提交 | `choosing an Environment...`、`TestTree forwards document navigation...` |
+| 页签点击展开/收起 | `clicking active tab collapses; selecting another tab expands` |
+| 页签拖动 4px 阈值、窗口边界和拖动释放 click 抑制 | `tab drag begins only beyond 4px...` |
+| resize 的最小值/视口最大值、pointer identity 隔离、pointercancel | `resize has independent pointer identity and clamps...` |
+| pointer 全局监听与活动会话的卸载清理 | `pointer listeners are removed and active sessions are cleared on unmount` |
+| CSS 有效/失效 selector 与目标元素关系 | `inspection stylesheet retains selectors used by the surface...` |
+
+实现回合运行 13/13 通过。
+
+验收命令：
+
+```sh
+cd "UI ENV" && node --import ./node_modules/tsx/dist/loader.mjs --test test/features/project-inspector/inspection-surface.test.mjs
+cd "UI ENV" && npm run typecheck
+git diff --check
+```
+
+主 Agent独立复验：U-21 直接测试 13/13、UI `npm run typecheck` 与 `git diff --check` 通过。没有运行 UI 全量测试、build、lint、文档 validator 或浏览器场景；真实浏览器视觉效果和正式 Layout 挂载仍未验证。
