@@ -56,3 +56,11 @@ This document records implementation and cleanup work. Its entries are developme
 - Removed the old Project, Environment, Domain, interface Markdown, and standalone source map files from `_docs`; retained the seven development specs, architecture note, OpenAPI document, and this history.
 - Updated the development specs and interface descriptions to match JSON-only reads. The App Bridge response shape and UI reading behavior remain unchanged.
 - Verification: Backend tests 56/56 and typecheck passed; UI tests 49/49, typecheck, lint, and production build passed. The live project snapshot has 2 Environments, 7 Domains, 7 Aspects, 21 Feature Groups, 76 Features, 13 Interfaces, and zero errors or warnings. All 43 source files are claimed.
+
+## Agent document management and distribution summary — 1.1.24-alpha
+
+- Added a loopback-only Streamable HTTP MCP endpoint at `/mcp` with list, read, create, update, and delete tools for Environment, Domain, Aspect, and source ownership.
+- MCP document writes validate the full project before atomically replacing `project.json`. Cascade deletion never edits source files or source claims; if the resulting project fails validation, the operation reports an error and preserves the JSON. Source claims can be changed separately through their MCP tools.
+- Updated Backend setup and MCP documentation, the Gateway Aspect spec, and source ownership inventory.
+- Removed the source-extension selector from the UI distribution chart and simplified its layout: selected scope statistics align left, overall statistics align right, and both show lines before files. Removed 76 net production lines and 13 net test lines across this UI cleanup.
+- Verification: Backend tests 62/62 and typecheck passed; MCP Streamable HTTP integration tests 6/6 passed; UI tests 48/48, typecheck, lint, and production build passed. Live App Bridge project reads returned HTTP 200, MCP initialization returned HTTP 200, and `git diff --check` passed. No screenshot-based acceptance was used.

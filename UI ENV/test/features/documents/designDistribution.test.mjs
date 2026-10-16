@@ -7,7 +7,6 @@ import {
   aspectDistributionGroups,
   environmentDistributionGroups,
   projectDistributionGroups,
-  fileSuffix,
   computeItems,
   computeDistributionGeometry,
   resolveTabNavigation,
@@ -94,13 +93,15 @@ test('active item is highlighted with full opacity, others are dimmed', () => {
   assert.match(html, /opacity="0\.35"/);
 });
 
-test('suffix filter buttons are rendered for all file types', () => {
+test('file suffix filtering controls are not rendered', () => {
   const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
     React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
-  assert.match(html, /aria-pressed="true"/);
-  assert.match(html, />\.(tsx|py|txt)</);
+  assert.doesNotMatch(html, /按源码后缀筛选/);
+  assert.doesNotMatch(html, /aria-pressed=/);
+  assert.match(html, /160 行 · 3 文件/);
+  assert.match(html, /100 行 · 1 文件/);
 });
 
 test('tablist structure is correctly formed', () => {
@@ -146,32 +147,18 @@ test('environment and project level aggregation deduplicates paths', () => {
 
 // Pure helper tests (no SSR)
 
-test('fileSuffix extracts lowercase extension or "无后缀"', () => {
-  assert.equal(fileSuffix('path/to/File.TSX'), '.tsx');
-  assert.equal(fileSuffix('README'), '无后缀');
-  assert.equal(fileSuffix('dir/UPPER.CPP'), '.cpp');
-});
-
-test('computeItems filters line and file counts by suffix selection', () => {
+test('computeItems counts all files and lines without filtering', () => {
   const groups = aspectDistributionGroups(domain);
-  const allSelected = new Set(['.tsx', '.py', '.txt']);
-  const allItems = computeItems(groups, allSelected);
+  const allItems = computeItems(groups);
   assert.equal(allItems[0].lineCount, 100);
   assert.equal(allItems[0].fileCount, 1);
   assert.equal(allItems[1].lineCount, 60);
   assert.equal(allItems[1].fileCount, 2);
-
-  const noTsx = new Set(['.py', '.txt']);
-  const tsxFiltered = computeItems(groups, noTsx);
-  assert.equal(tsxFiltered[0].lineCount, 0);
-  assert.equal(tsxFiltered[0].fileCount, 0);
-  assert.equal(tsxFiltered[1].lineCount, 60);
-  assert.equal(tsxFiltered[1].fileCount, 2);
 });
 
 test('computeDistributionGeometry: line sector angles sum to 360 by line-count share', () => {
   const groups = aspectDistributionGroups(domain);
-  const items = computeItems(groups, new Set(['.tsx', '.py', '.txt']));
+  const items = computeItems(groups);
   const arcs = computeDistributionGeometry(items);
   const sectorSum = arcs.reduce((sum, arc) => sum + arc.sectorSpan, 0);
   assert.ok(Math.abs(sectorSum - 360) < 0.001, `sector angles must sum to 360, got ${sectorSum}`);
@@ -181,7 +168,7 @@ test('computeDistributionGeometry: line sector angles sum to 360 by line-count s
 
 test('computeDistributionGeometry: outer arc spans follow file-count share without shortening', () => {
   const groups = aspectDistributionGroups(domain);
-  const items = computeItems(groups, new Set(['.tsx', '.py', '.txt']));
+  const items = computeItems(groups);
   const arcs = computeDistributionGeometry(items);
   const spanSum = arcs.reduce((sum, arc) => sum + arc.span, 0);
   assert.ok(Math.abs(spanSum - 336) < 0.001, `arc spans must sum to 336, got ${spanSum}`);

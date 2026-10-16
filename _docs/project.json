@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "name": "Alpha 1.1",
-  "summaryMarkdown": "Alpha 1.1 是项目结构阅读工作台，只保留 Environment、Domain、Aspect、Feature、源码和接口。Backend 从项目 JSON 建立只读快照并校验源码归属；UI 提供结构导航、Feature Group 卡片、源码树和接口 Markdown 阅读。",
+  "summaryMarkdown": "Alpha 1.1 是项目结构阅读工作台，只保留 Environment、Domain、Aspect、Feature、源码和接口。Backend 从项目 JSON 建立只读快照、校验源码归属，并通过 MCP 提供 Agent 文档管理；UI 提供结构导航、Feature Group 卡片、源码树和接口 Markdown 阅读。",
   "environments": [
     {
       "name": "Backend ENV",
-      "introMarkdown": "独立 Node HTTP 服务，负责 JSON 项目读取、源码归属校验和只读 HTTP 接入。通过 App Bridge 提供项目列表与项目快照。",
+      "introMarkdown": "独立 Node HTTP 服务，负责 JSON 项目读取、源码归属校验、App Bridge 快照读取和 Agent 文档管理。",
       "domains": [
         {
           "name": "FileRules",
@@ -60,7 +60,7 @@
         },
         {
           "name": "Gateway",
-          "introMarkdown": "只读 HTTP 接入。",
+          "introMarkdown": "提供 App Bridge 快照读取和 MCP 文档管理接入。",
           "aspects": [
             {
               "id": "http-reading.md",
@@ -82,11 +82,21 @@
                     "文档读取失败返回 422。",
                     "对已存在路径使用不支持的方法时返回 405。"
                   ]
+                },
+                {
+                  "title": "让 Agent 通过 MCP 管理四种粒度的项目文档",
+                  "features": [
+                    "Agent 通过 Streamable HTTP 读取、创建、更新和删除 Environment、Domain、Aspect 及源码认领。",
+                    "Environment 和 Domain 修改其描述；Aspect 修改 Feature Group 与接口 README；源码认领单独管理源码路径与 Aspect 的关联。",
+                    "文档删除只操作 project.json；不会删除源码文件或自动修改源码认领。",
+                    "MCP 在写入前校验完整项目；会导致结构或源码认领无效的修改报错并保持原文件不变。"
+                  ]
                 }
               ],
               "implementedInterfaces": [
                 "serveProjects()",
-                "serveProject()"
+                "serveProject()",
+                "serveMcp()"
               ]
             }
           ],
@@ -98,6 +108,10 @@
             {
               "sig": "serveProjects()",
               "markdown": "# serveProjects()\n\nGET /api/projects 返回可读取的项目目录。"
+            },
+            {
+              "sig": "serveMcp()",
+              "markdown": "# serveMcp()\n\n在 POST /mcp 挂载 Streamable HTTP MCP 服务，提供 Environment、Domain、Aspect 和源码认领四种粒度的读取、创建、更新、删除工具。写入前执行完整项目结构与源码认领校验，并以原子替换保存 project.json；校验失败时保留原文件，且文档操作不修改源码文件。"
             }
           ]
         },
@@ -391,6 +405,9 @@
       "Backend ENV/Gateway/http-reading.md"
     ],
     "Backend ENV/src/Gateway/server.ts": [
+      "Backend ENV/Gateway/http-reading.md"
+    ],
+    "Backend ENV/src/Gateway/mcpServer.ts": [
       "Backend ENV/Gateway/http-reading.md"
     ],
     "Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs": [

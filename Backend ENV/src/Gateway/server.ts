@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { GET as getProject } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
+import { createMcpHandler } from "@backend/Gateway/mcpServer";
 
 type Route = (request: Request) => Response | Promise<Response>;
 
@@ -39,8 +40,50 @@ async function sendResponse(response: Response, outgoing: ServerResponse) {
   Readable.fromWeb(response.body as import("node:stream/web").ReadableStream).pipe(outgoing);
 }
 
+function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const normalized = address.toLowerCase().replace(/^::ffff:/, "");
+  return normalized === "::1" || normalized === "localhost" || /^127(?:\.\d{1,3}){3}$/.test(normalized);
+}
+
+function isLoopbackHost(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const hostname = new URL(`http://${value}`).hostname.toLowerCase();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+function allowsMcpRequest(incoming: IncomingMessage): boolean {
+  if (!isLoopbackAddress(incoming.socket.remoteAddress) || !isLoopbackHost(incoming.headers.host)) return false;
+  const origin = incoming.headers.origin;
+  if (origin === undefined) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "http:" && !parsed.username && !parsed.password && isLoopbackHost(parsed.host);
+  } catch {
+    return false;
+  }
+}
+
 export function createBackendServer() {
-  return createServer(async (incoming, outgoing) => {
+  const mcp = createMcpHandler();
+
+  const backend = createServer(async (incoming, outgoing) => {
+    // MCP Streamable HTTP endpoint
+    const requestUrl = new URL(incoming.url || "/", "http://127.0.0.1");
+    if (requestUrl.pathname === "/mcp") {
+      if (!allowsMcpRequest(incoming)) {
+        await sendResponse(Response.json({ error: "MCP 仅允许来自本机的请求" }, { status: 403 }), outgoing);
+        return;
+      }
+      await mcp.ready;
+      await mcp.transport.handleRequest(incoming, outgoing);
+      return;
+    }
+
     const controller = new AbortController();
     incoming.once("aborted", () => controller.abort());
     outgoing.once("close", () => {
@@ -65,6 +108,8 @@ export function createBackendServer() {
       );
     }
   });
+  backend.once("close", () => { void mcp.close(); });
+  return backend;
 }
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {

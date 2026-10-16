@@ -1,15 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useState, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
 
 export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
-
-export function fileSuffix(path: string): string {
-  const name = path.split("/").at(-1) || path;
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot).toLowerCase() : "无后缀";
-}
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
   const radians = (degrees - 90) * Math.PI / 180;
@@ -77,9 +71,9 @@ export function projectDistributionGroups(environments: Array<{ name: string; pa
   }));
 }
 
-export function computeItems(groups: DistributionGroup[], selectedSuffixes: Set<string>): DistributionItem[] {
+export function computeItems(groups: DistributionGroup[]): DistributionItem[] {
   return groups.map((doc, index) => {
-    const stats = uniqueStats(doc.stats).filter((entry) => selectedSuffixes.has(fileSuffix(entry.path)));
+    const stats = uniqueStats(doc.stats);
     return {
       ...doc,
       stats,
@@ -166,20 +160,7 @@ export function DesignDistribution({
     return () => observer.disconnect();
   }, [groupKey, groups]);
 
-  const suffixes = useMemo(
-    () =>
-      [...new Set(
-        groups.flatMap((group) =>
-          group.stats.map((entry) => fileSuffix(entry.path))
-        )
-      )].sort(),
-    [groups]
-  );
-  const suffixKey = suffixes.join("\u0000");
-  const [selection, setSelection] = useState({ key: suffixKey, values: suffixes });
-  if (selection.key !== suffixKey) setSelection({ key: suffixKey, values: suffixes });
-  const selected = new Set(selection.key === suffixKey ? selection.values : suffixes);
-  const items = computeItems(groups, selected);
+  const items = computeItems(groups);
 
   if (!items.length) return <p>暂无分布</p>;
 
@@ -195,46 +176,21 @@ export function DesignDistribution({
   const totalFiles = items.reduce((sum, item) => sum + item.fileCount, 0);
   const arcLaneStep = arcs.length > 1 ? Math.min(10, 20 / (arcs.length - 1)) : 0;
 
-  const toggleSuffix = (suffix: string) =>
-    setSelection((current) => {
-      const values = current.key === suffixKey ? current.values : suffixes;
-      return {
-        key: suffixKey,
-        values: values.includes(suffix) ? values.filter((item) => item !== suffix) : [...values, suffix],
-      };
-    });
-
   return (
     <section className="domain-design-distribution distribution-navigation" data-distribution-level={label} aria-label={label}>
       <div className="domain-design-distribution__head">
-        <h4>
-          {label}{" "}
-          <small>{totalFiles} 文件 · {totalLines} 行</small>
-          {activeItem ? (
-            <span className="distribution-navigation__selected-stats">
-              <span className="distribution-navigation__selected-title" style={{ color: activeItem.color }}>
-                {activeItem.title}
-              </span> {activeItem.lineCount} 行 ·{" "}
-              {activeItem.fileCount} 文件
+        {activeItem ? (
+          <div className="distribution-navigation__selected-stats">
+            <span className="distribution-navigation__selected-title" style={{ color: activeItem.color }}>
+              {activeItem.title}
             </span>
-          ) : null}
+            <span>{activeItem.lineCount} 行 · {activeItem.fileCount} 文件</span>
+          </div>
+        ) : <span />}
+        <h4>
+          <span>{label}</span>
+          <small>{totalLines} 行 · {totalFiles} 文件</small>
         </h4>
-        <div className="domain-design-suffixes" role="group" aria-label="按源码后缀筛选">
-          {suffixes.map((suffix) => {
-            const checked = selected.has(suffix);
-            return (
-              <button
-                key={suffix}
-                type="button"
-                className={`domain-design-suffix${checked ? " is-selected" : ""}`}
-                aria-pressed={checked}
-                onClick={() => toggleSuffix(suffix)}
-              >
-                {suffix}
-              </button>
-            );
-          })}
-        </div>
       </div>
       <div className="domain-design-distribution__body">
         <div className="domain-design-distribution__chart" title="外弧：源码文件数量；内圆：源码行数">
