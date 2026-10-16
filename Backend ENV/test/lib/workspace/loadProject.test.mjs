@@ -12,8 +12,7 @@ register();
 
 import { listProjects } from "../../../src/Workspace/projectDiscovery.ts";
 import { loadProject } from "../../../src/Workspace/loadProject.ts";
-import { validateProject } from "../../../src/Workspace/loadProject.ts";
-import { normalizeValidationOutcome } from "../../../src/Workspace/diagnosticOutcome.ts";
+import { validateProject, normalizeValidationOutcome } from "../../../src/Workspace/loadProject.ts";
 import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 
 // 辅助：创建临时项目目录
@@ -188,12 +187,8 @@ test("W-03：validateProject 返回标准化结果", () => {
   assert.ok(Array.isArray(outcome.errors));
   assert.ok(Array.isArray(outcome.warnings));
 
-  // 验证与 normalizeValidationOutcome 行为一致
+  // 验证 validateProject 输出与 loadProject 结果一致
   const loadResult = loadProject(target);
-  const errors = loadResult.body.errors || [];
-  const warnings = loadResult.body.warnings || [];
-  const expected = normalizeValidationOutcome(loadResult.status, errors, warnings);
-  assert.equal(outcome.ok, expected.ok);
-  assert.deepEqual(outcome.errors, expected.errors);
-  assert.deepEqual(outcome.warnings, expected.warnings);
+  const expected = normalizeValidationOutcome(loadResult.status, loadResult.body.errors || [], loadResult.body.warnings || []);
+  assert.deepEqual(outcome, expected);
 });

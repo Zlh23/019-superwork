@@ -26,7 +26,7 @@
   "Backend ENV/src/Workspace/catalogRoot.ts": [
     "Backend ENV/Workspace/project-reading.md"
   ],
-  "Backend ENV/src/Workspace/diagnosticOutcome.ts": [
+  "Backend ENV/src/Workspace/projects.ts": [
     "Backend ENV/Workspace/project-reading.md"
   ],
   "Backend ENV/src/Workspace/loadProject.ts": [
@@ -36,9 +36,6 @@
     "Backend ENV/Workspace/project-reading.md"
   ],
   "Backend ENV/src/Workspace/projectPath.ts": [
-    "Backend ENV/Workspace/project-reading.md"
-  ],
-  "Backend ENV/src/Workspace/projects.ts": [
     "Backend ENV/Workspace/project-reading.md"
   ],
   "Backend ENV/src/shared/documentFiles.cjs": [

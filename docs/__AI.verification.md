@@ -126,6 +126,12 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 
 源码 diff：新增 0 行、删除 0 行。验证：Backend 全量测试、类型检查与 diff 检查通过；本阶段只更新版本和验收记录。
 
+## Aspect 优化 3/7 — B-03 Workspace — 1.1.14-alpha
+
+合并单消费者的诊断归一模块到 `loadProject.ts`，以集合操作保留错误/警告去重和错误优先规则，并恢复全部直接边界测试。删除被该模块取代的 `diagnosticOutcome.ts`。独立验收发现 Gateway 实际消费 `projects.ts`，所以保留该转发入口和 Gateway 调用路径，不跨改 Gateway spec。
+
+最终源码 diff：新增 11 行、删除 40 行，净减少 29 行；测试 diff 新增 8 行、删除 21 行。验证：Backend 61/61 测试、类型检查、`git diff --check` 均通过。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。
