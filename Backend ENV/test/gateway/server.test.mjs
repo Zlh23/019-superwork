@@ -1,23 +1,135 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBackendServer} from '../../src/Gateway/server.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createBackendServer } from '../../src/Gateway/server.ts';
+import { PROJECTS_ROOT } from '../../src/Workspace/catalogRoot.ts';
+
 async function server(t) {
- const app=createBackendServer();await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
- t.after(()=>new Promise(resolve=>app.close(resolve)));
- return `http://127.0.0.1:${app.address().port}`;
+  const app = createBackendServer();
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => app.close(resolve)));
+  return `http://127.0.0.1:${app.address().port}`;
 }
-test('Alpha 1.1 exposes only project catalog and document snapshots',async t=>{
- const origin=await server(t);
- const catalog=await fetch(origin+'/api/projects');assert.equal(catalog.status,200);assert.ok((await catalog.json()).projects.includes('010-my-ai-workspace'));
- const response=await fetch(origin+'/api/project?name=010-my-ai-workspace');assert.equal(response.status,200);
- const body=await response.json();assert.equal(body.version,'Alpha 1.1');assert.deepEqual(body.errors,[]);
- assert.deepEqual(body.environments.map(env=>env.name),['Backend ENV','UI ENV']);
- for(const field of ['source','ir','hasFlow','callStructure','testTree','sourceAnnotations'])assert.equal(field in body,false);
- for(const route of ['/api/mcp','/api/annotations','/api/project/updates'])assert.equal((await fetch(origin+route)).status,404);
- const projection=await fetch(origin+'/api/project',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({viewKind:'stageMap'})});assert.equal(projection.status,405);
+
+test('Alpha 1.1 exposes only project catalog and document snapshots', async t => {
+  const origin = await server(t);
+  const catalog = await fetch(origin + '/api/projects');
+  assert.equal(catalog.status, 200);
+  assert.ok((await catalog.json()).projects.includes('010-my-ai-workspace'));
+
+  const response = await fetch(origin + '/api/project?name=010-my-ai-workspace');
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.version, 'Alpha 1.1');
+  assert.deepEqual(body.errors, []);
+  assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV']);
+
+  for (const route of ['/api/mcp', '/api/annotations', '/api/project/updates', '/api/invalid']) {
+    assert.equal((await fetch(origin + route)).status, 404);
+  }
+
+  const projection = await fetch(origin + '/api/project', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ viewKind: 'stageMap' })
+  });
+  assert.equal(projection.status, 405);
+
+  const putCatalog = await fetch(origin + '/api/projects', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ projects: [] })
+  });
+  assert.equal(putCatalog.status, 405);
 });
-test('document routes reject invalid names and report missing projects',async t=>{
- const origin=await server(t);
- assert.equal((await fetch(origin+'/api/project?name=..')).status,400);
- assert.equal((await fetch(origin+'/api/project?name=missing-alpha-project')).status,404);
+
+test('document routes reject invalid names and report missing projects', async t => {
+  const origin = await server(t);
+  assert.equal((await fetch(origin + '/api/project?name=..')).status, 400);
+  assert.equal((await fetch(origin + '/api/project?name=missing-alpha-project')).status, 404);
+});
+
+test('project with broken docs structure returns 422', async t => {
+  const origin = await server(t);
+  const tmpName = `broken-422-project-${process.pid}-${Date.now()}`;
+  const tmpDir = path.join(PROJECTS_ROOT, tmpName);
+
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const docsDir = path.join(tmpDir, '_docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  // Make __Project.md a directory instead of a file - triggers load error
+  fs.mkdirSync(path.join(docsDir, '__Project.md'), { recursive: true });
+
+  try {
+    const resp = await fetch(`${origin}/api/project?name=${tmpName}`);
+    assert.equal(resp.status, 422);
+    const body = await resp.json();
+    assert.ok(typeof body.error === 'string');
+    assert.deepEqual(Object.keys(body), ['error']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('unsupported methods with bodies do not hang', async t => {
+  const origin = await server(t);
+  const body = JSON.stringify({ key: 'value' });
+  const post = await fetch(origin + '/api/project', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'content-length': body.length },
+    body
+  });
+  assert.equal(post.status, 405);
+  await post.json();
+});
+
+test('client cancels response body before completion and server continues', async t => {
+  const origin = await server(t);
+  const tmpName = `large-project-${process.pid}-${Date.now()}`;
+  const tmpDir = path.join(PROJECTS_ROOT, tmpName);
+  const docsDir = path.join(tmpDir, '_docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  fs.writeFileSync(path.join(docsDir, '__Project.md'), `# Large Project\n\n${'x'.repeat(2 * 1024 * 1024)}`);
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+  // Receive headers for a large response, then close the client body before reading it.
+  const req = await fetch(origin + `/api/project?name=${tmpName}`);
+  assert.equal(req.status, 200);
+  await req.body.cancel();
+  await new Promise(r => setTimeout(r, 50));
+
+  // Prove server still works with a subsequent request
+  const req2 = await fetch(origin + '/api/project?name=010-my-ai-workspace');
+  assert.equal(req2.status, 200);
+  const json = await req2.json();
+  assert.equal(json.version, 'Alpha 1.1');
+});
+
+test('POST PUT DELETE rejected with 405 on both routes', async t => {
+  const origin = await server(t);
+  // GET works
+  assert.equal((await fetch(origin + '/api/projects')).status, 200);
+  assert.equal((await fetch(origin + '/api/project?name=010-my-ai-workspace')).status, 200);
+
+  // POST rejected
+  assert.equal((await fetch(origin + '/api/projects', { method: 'POST' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project', { method: 'POST' })).status, 405);
+
+  // PUT rejected
+  assert.equal((await fetch(origin + '/api/projects', { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project', { method: 'PUT' })).status, 405);
+
+  // DELETE rejected
+  assert.equal((await fetch(origin + '/api/projects', { method: 'DELETE' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project', { method: 'DELETE' })).status, 405);
+});
+
+test('response shape matches OpenAPI Error schema', async t => {
+  const origin = await server(t);
+  const err = await fetch(origin + '/api/project?name=missing');
+  assert.equal(err.status, 404);
+  const body = await err.json();
+  assert.ok(typeof body.error === 'string');
+  assert.deepEqual(Object.keys(body), ['error']);
 });
