@@ -6,11 +6,10 @@ import type {FocusInput} from "@/Context/model";
 import {colorsForDomains} from "@/shared/domainColors";
 import {displayEnvName} from "@/shared/environmentDisplay";
 import {useDocsPanelLayout} from "@/Documents/useDocsPanelLayout";
-import {ENV_SPLIT_MIN,ENV_SPLIT_MAX,DESIGN_SPLIT_MIN,DESIGN_SPLIT_MAX} from "@/Layout/layoutSettings";
+import {ENV_SPLIT_MIN,ENV_SPLIT_MAX} from "@/Layout/layoutSettings";
 import {EnvironmentIntro,DomainOverview} from "./OverviewSectionsView";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
-import {buildSourceTree,SourceTree} from "./SourceTree";
 type Props={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
 function usePanelSplit(onChange:(ratio:number)=>void) {
   const ref=useRef<HTMLDivElement>(null),dragging=useRef(false);
@@ -59,25 +58,13 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
   const docs=domain?.documents || [];
   const aspect=docs.find(doc=>`__document__:${doc.id}`===view.designTab) || docs[0];
   const colors=useMemo(()=>colorsForDomains(environments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments]);
-  const {designSplit,setDesignSplit}=useDocsPanelLayout();const {ref:stackRef,handlers:splitHandlers}=usePanelSplit(setDesignSplit);
-  const files=aspect?.resolvedImplementationFiles || [];
-  const counts=new Map((aspect?.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount]));
-  const tree=buildSourceTree(files,counts);
   if(!env || !domain)return <div className="aspect-panel"/>;
   const activeId=aspect?`__document__:${aspect.id}`:"";
-  const selectedIface=aspect?.implementedInterfaces.includes(view.ifaceSig)?view.ifaceSig:aspect?.implementedInterfaces[0];
   return <div className="aspect-panel" aria-label="Aspect 内容"><div className="aspect-panel__scope">
     <div className="domain-content-slot doc-tabbed" style={{"--domain-accent":colors[domain.name]} as CSSProperties}>
       <DesignDistribution label="Aspect" groups={aspectDistributionGroups(domain).map((group,index)=>({...group,id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:env.name,domain:domain.name,internalFile:`__document__:${group.id}`}))} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:env.name,domain:domain.name,internalFile})}/>
-      {aspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" ref={stackRef} data-env={env.name} data-domain={domain.name} data-internal-file={activeId} data-entity-type="Aspect">
-        <div className="domain-design-desc" style={{flex:`0 0 ${designSplit*100}%`}}><DesignDescription key={`${env.name}:${domain.name}:${aspect.id}`} reading={aspect.reading}/></div>
-        <PanelSplit label="拖动调整 Feature 与源码接口高度" min={DESIGN_SPLIT_MIN} max={DESIGN_SPLIT_MAX} value={designSplit} onChange={setDesignSplit} handlers={splitHandlers}/>
-        <div className="domain-design-methods">
-          <aside className="domain-design-source-list" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={tree} maxLines={Math.max(0,...counts.values())}/></aside>
-          <nav className="domain-design-interface-pane domain-design-interface-list" aria-label="接口列表"><span className="domain-design-pane-label">接口</span>
-            <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${selectedIface===sig?" is-active":""}`} aria-current={selectedIface===sig?"true":undefined} onClick={()=>onDocsFocus({envName:env.name,domain:domain.name,internalFile:activeId,interface:sig})}>{sig}</button></li>)}</ul>
-          </nav>
-        </div>
+      {aspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" data-env={env.name} data-domain={domain.name} data-internal-file={activeId} data-entity-type="Aspect">
+        <div className="domain-design-desc"><DesignDescription key={`${env.name}:${domain.name}:${aspect.id}`} reading={aspect.reading}/></div>
       </div> : null}
     </div>
   </div></div>;

@@ -47,6 +47,6 @@ test('saved workbench ratios restore with the configured limits',t=>{
  const saved=globalThis.localStorage;
  globalThis.localStorage=dom.window.localStorage;
  t.after(()=>{dom.window.close();globalThis.localStorage=saved;});
- writePersistedLayout({mainSplit:.99,documentSplit:.1,envSplit:.4,designSplit:.6});
- assert.deepEqual(readPersistedLayout(),{mainSplit:.85,documentSplit:.25,envSplit:.4,designSplit:.6});
+ writePersistedLayout({mainSplit:.99,documentSplit:.1,envSplit:.4});
+ assert.deepEqual(readPersistedLayout(),{mainSplit:.85,documentSplit:.25,envSplit:.4});
 });

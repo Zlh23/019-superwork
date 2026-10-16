@@ -1,15 +1,14 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
-import {ENV_SPLIT_DEFAULT,DESIGN_SPLIT_DEFAULT,clampEnvSplit,clampDesignSplit,readPersistedLayout,writePersistedLayout} from "@/Layout/layoutSettings";
+import {ENV_SPLIT_DEFAULT,clampEnvSplit,readPersistedLayout,writePersistedLayout} from "@/Layout/layoutSettings";
 export function useDocsPanelLayout() {
-  const [ratios,setRatios]=useState({envSplit:ENV_SPLIT_DEFAULT,designSplit:DESIGN_SPLIT_DEFAULT});
+  const [envSplit,setEnvSplitState]=useState(ENV_SPLIT_DEFAULT);
   useEffect(()=>{
     const saved=readPersistedLayout();
     // Restore external browser preferences after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if(saved)setRatios({envSplit:saved.envSplit,designSplit:saved.designSplit});
+    if(saved)setEnvSplitState(saved.envSplit);
   },[]);
-  const setEnvSplit=useCallback((value:number)=>{const envSplit=clampEnvSplit(value);setRatios(current=>({...current,envSplit}));writePersistedLayout({envSplit});},[]);
-  const setDesignSplit=useCallback((value:number)=>{const designSplit=clampDesignSplit(value);setRatios(current=>({...current,designSplit}));writePersistedLayout({designSplit});},[]);
-  return {...ratios,setEnvSplit,setDesignSplit};
+  const setEnvSplit=useCallback((value:number)=>{const next=clampEnvSplit(value);setEnvSplitState(next);writePersistedLayout({envSplit:next});},[]);
+  return {envSplit,setEnvSplit};
 }

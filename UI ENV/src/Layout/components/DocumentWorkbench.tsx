@@ -5,6 +5,7 @@ import {useContextFocus} from "@/Context/useContextFocus";
 import {useDocumentScrollEdges} from "@/Documents/useDocumentScrollEdges";
 import {EnvironmentPanel,AspectPanel} from "@/Documents/components/EnvironmentPanel";
 import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation";
+import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
 import {MAIN_SPLIT_MIN,MAIN_SPLIT_MAX,DOCUMENT_SPLIT_MIN,DOCUMENT_SPLIT_MAX,DIVIDER_SIZE_PX,splitRatioFromDividerCenter} from "@/Layout/layoutSettings";
@@ -136,8 +137,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const env=payload?.environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const aspect=domain?.documents?.find(item=>`__document__:${item.id}`===view.designTab) || domain?.documents?.[0];
-  const sig=aspect?.implementedInterfaces.includes(view.ifaceSig)?view.ifaceSig:aspect?.implementedInterfaces[0];
-  const iface=domain?.interfaces.find(item=>item.sig===sig);
+  const iface=domain?.interfaces.find(item=>item.sig===view.ifaceSig);
   return <div ref={rootRef} className="workbench-root">
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
       <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
@@ -156,7 +156,17 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
         <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${view.activeName}:${view.sectionId}`}/>
       </div>
       <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={MAIN_SPLIT_MIN} max={MAIN_SPLIT_MAX} value={layout.mainSplit} onValueChange={layout.setMainSplit} onPointerDown={event=>layout.beginDrag("main",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
-      <section className="workbench-card workbench-interface" aria-label="接口"><header className="workbench-pane-caption">接口</header><div className="interface-reading docs-workspace">{iface ? <InterfaceExplanation iface={iface}/> : <p className="workbench-empty">选择接口查看内容</p>}</div></section>
+        <section className="workbench-card workbench-interface" aria-label="接口">
+          {aspect && env && domain ? <>
+            <div className="workbench-interface-navigation">
+              <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={buildSourceTree(aspect.resolvedImplementationFiles || [], new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/></aside>
+              <nav className="workbench-interface-list" aria-label="接口列表"><span className="domain-design-pane-label">接口</span>
+                <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${sig===iface?.sig?" is-active":""}`} aria-current={sig===iface?.sig?"true":undefined} onClick={()=>workspace.setDocsFocus({envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.id}`,interface:sig})}>{sig}</button></li>)}</ul>
+              </nav>
+            </div>
+            {iface ? <div className="workbench-interface-reading docs-workspace"><InterfaceExplanation iface={iface}/></div> : <p className="workbench-empty">选择接口查看内容</p>}
+          </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
+        </section>
     </div>
   </div>;
 }

@@ -37,3 +37,9 @@ This document records implementation and cleanup work. Its entries are developme
 - 仅替换标题，没有删除或改写项目 Feature 条目，也没有删除实现代码。
 - 由 Cursor Agent 分别处理各 Aspect，主 Agent 独立检查每份 spec 的 diff 和 Feature 列表。
 - 验证：`git diff --check` 通过；Feature 列表逐项未改。未运行代码测试，因为改动仅涉及文档标题。
+## Move source and interface navigation above the README — 1.1.21-alpha
+
+- Moved the Aspect source tree and interface list side by side into the right interface pane, above the selected interface README; the middle pane now contains Aspect Feature Groups.
+- Removed the obsolete Feature/source height split and its persisted `designSplit` setting.
+- Updated the Layout and Documents specs to match the new reading order.
+- Verification: UI tests 49/49, typecheck, lint, and production build passed. No screenshot-based acceptance was used.
