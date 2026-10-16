@@ -43,3 +43,9 @@ This document records implementation and cleanup work. Its entries are developme
 - Removed the obsolete Feature/source height split and its persisted `designSplit` setting.
 - Updated the Layout and Documents specs to match the new reading order.
 - Verification: UI tests 49/49, typecheck, lint, and production build passed. No screenshot-based acceptance was used.
+
+## Swap the right-pane navigation columns — 1.1.22-alpha
+
+- Placed the interface list on the left and the source tree on the right, side by side above the README.
+- Updated the Layout and Documents specs to state the exact left-to-right order.
+- Verification: UI tests, typecheck, lint, and production build passed.

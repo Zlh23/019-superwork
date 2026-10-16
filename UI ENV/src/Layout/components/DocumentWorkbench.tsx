@@ -159,10 +159,10 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
         <section className="workbench-card workbench-interface" aria-label="接口">
           {aspect && env && domain ? <>
             <div className="workbench-interface-navigation">
-              <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={buildSourceTree(aspect.resolvedImplementationFiles || [], new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/></aside>
               <nav className="workbench-interface-list" aria-label="接口列表"><span className="domain-design-pane-label">接口</span>
                 <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${sig===iface?.sig?" is-active":""}`} aria-current={sig===iface?.sig?"true":undefined} onClick={()=>workspace.setDocsFocus({envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.id}`,interface:sig})}>{sig}</button></li>)}</ul>
               </nav>
+              <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={buildSourceTree(aspect.resolvedImplementationFiles || [], new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/></aside>
             </div>
             {iface ? <div className="workbench-interface-reading docs-workspace"><InterfaceExplanation iface={iface}/></div> : <p className="workbench-empty">选择接口查看内容</p>}
           </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
