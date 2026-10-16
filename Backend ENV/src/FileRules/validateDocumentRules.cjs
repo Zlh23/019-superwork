@@ -38,6 +38,9 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
       const owners=new Map();
       for(const aspect of domain.documents || []) {
         if(!/^#\s+\S.+$/m.test(aspect.markdown))errors.push(`${env.name}/${domain.name}/${aspect.id}: 缺少 Aspect 标题`);
+        for(const group of aspect.reading?.featureGroups || []) {
+          if(!group.features?.length)errors.push(`${env.name}/${domain.name}/${aspect.id}: Feature Group「${group.title}」必须至少包含一个 Feature`);
+        }
         for(const sig of aspect.implementedInterfaces) {
           const name=interfaceKey(sig);
           if(owners.has(name))errors.push(`${env.name}/${domain.name}.${name}: 接口被多个 Aspect 认领`);

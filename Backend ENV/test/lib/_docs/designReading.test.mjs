@@ -23,8 +23,8 @@ test('Aspect reading maps each second-level heading to a Feature Group and list 
 test('Aspect reading ignores introductions, free prose, old nested headings, and interface metadata',()=>{
  const result=projectDesignReading([
   '# Aspect','intro prose','## 简介','intro section','## Product behavior','Free prose is not a Feature.',
-  '实现 Interface：`read(left, right)`','### Nested heading','- Nested headings do not create Features.',
-  '- Users can read the project description.',
+  '实现 Interface：`read(left, right)`','- Users can read the project description.',
+  '### Nested heading','- Nested headings do not create Features.',
  ].join('\n'));
  assert.deepEqual(result,{featureGroups:[{title:'Product behavior',features:['Users can read the project description.']}]});
 });

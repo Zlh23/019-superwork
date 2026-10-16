@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.18-alpha
+  version: 1.1.19-alpha
 paths:
   /api/projects:
     get:
@@ -55,20 +55,17 @@ paths:
                 $ref: "#/components/schemas/Error"
 components:
   schemas:
-    Feature:
+    FeatureGroup:
       type: object
       additionalProperties: false
       properties:
         title: *a1
-        markdown: *a1
-        children:
+        features:
           type: array
-          items:
-            $ref: "#/components/schemas/Feature"
+          items: *a1
       required:
         - title
-        - markdown
-        - children
+        - features
     Aspect:
       type: object
       additionalProperties: false
@@ -81,12 +78,12 @@ components:
           type: object
           additionalProperties: false
           properties:
-            features:
+            featureGroups:
               type: array
               items:
-                $ref: "#/components/schemas/Feature"
+                $ref: "#/components/schemas/FeatureGroup"
           required:
-            - features
+            - featureGroups
         implementedInterfaces:
           type: array
           items: *a1

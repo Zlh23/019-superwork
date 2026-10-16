@@ -5,7 +5,7 @@ import { MarkdownView } from "./MarkdownView";
 
 function FeatureGroupCard({ group }: { group: { title: string; features: string[] } }) {
   return (
-    <details className="design-topic" data-entity-type="Feature">
+    <details className="design-topic" data-entity-type="FeatureGroup">
       <summary><MarkdownView markdown={group.title} /></summary>
       <div className="design-topic__body">
         <ul className="feature-list">
@@ -23,7 +23,7 @@ function FeatureGroupCard({ group }: { group: { title: string; features: string[
 export function DesignDescription({ reading }: { reading?: DesignReading }) {
   return (
     <div className="design-description">
-      {(reading?.featureGroups || []).map((group, index) => (
+      {(reading?.featureGroups || []).filter(group => group.features.length > 0).map((group, index) => (
         <FeatureGroupCard key={`${group.title}:${index}`} group={group} />
       ))}
     </div>

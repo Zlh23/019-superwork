@@ -55,6 +55,14 @@ test('interface implementation remains unique and every interface has an Aspect'
   assert.match(errors,/write\(\).*接口缺少实现 Aspect/);
 });
 
+test('every Feature Group must contain at least one project Feature',t=>{
+  const {docsDir,workspace}=fixture(t,[],[
+    ['Backend-ENV/Example/capabilities.md','# Capabilities\n## Project reading\n- The workspace lists available projects.\n## Empty group\n'],
+  ]);
+  const errors=validateDocumentRules(docsDir,{workspace}).errors;
+  assert.ok(errors.some(error=>error.includes('Feature Group「Empty group」必须至少包含一个 Feature')));
+});
+
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{
   const pathName='Backend ENV/src/Example/empty.ts';
   const {docsDir,workspace}=fixture(t,[[pathName,'']],[['Backend-ENV/Example/one.md','# One']],{

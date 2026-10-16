@@ -18,7 +18,7 @@ function fixture(t) {
  fs.writeFileSync(path.join(docs,'_Backend-ENV/Example/Example.md'),'# Example\n## 简介\nDomain 简介\n## 接口\n```interfaces\nread() → {{Data}}\n```');
  fs.mkdirSync(path.join(docs,'_Backend-ENV/Example/Interfaces'),{recursive:true});
  fs.writeFileSync(path.join(docs,'_Backend-ENV/Example/Interfaces/read.md'),'# read() → {{Data}}\n\n读取数据。');
- fs.writeFileSync(path.join(docs,'_Backend-ENV/Example/read.md'),'# 读取\n实现 Interface：`read() → {{Data}}`\n## 读取 Feature\n功能正文\n### 子 Feature\n细节\n');
+ fs.writeFileSync(path.join(docs,'_Backend-ENV/Example/read.md'),'# 读取\n实现 Interface：`read() → {{Data}}`\n## Feature Group\n- Users can read the data.\n- The reader reports failures.\n');
  return docs;
 }
 
@@ -26,7 +26,7 @@ test('loads all six entities without a flow source or compiler',t=>{
  const docs=fixture(t),model=readProject(docs),env=model.environments[0],domain=env.parts.domains[0],aspect=domain.documents[0];
  assert.equal(env.name,'Backend ENV');assert.equal(domain.name,'Example');
  assert.equal(domain.hasMainDocument,true);assert.equal(Object.keys(domain).includes('hasMainDocument'),false);assert.equal(JSON.stringify(domain).includes('hasMainDocument'),false);
- assert.equal(aspect.reading.features[0].title,'读取 Feature');assert.equal(aspect.reading.features[0].children[0].title,'子 Feature');
+ assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:['Users can read the data.','The reader reports failures.']}]);
  assert.equal(aspect.implementedInterfaces.length,1);assert.equal(aspect.implementedInterfaces[0],'read() → {{Data}}');
  assert.deepEqual(validateDocumentRules(docs,{workspace:model}),{ok:true,errors:[],warnings:[]});
  for(const field of ['source','ir','hasFlow','callStructure','testTree','sourceAnnotations'])assert.equal(field in model,false);
@@ -66,10 +66,10 @@ test('a document symlink cannot escape the document root',t=>{
 
 test('interface arguments keep commas and examples outside the pseudocode section stay Features',t=>{
  const docs=fixture(t),file=path.join(docs,'_Backend-ENV/Example/read.md');
- fs.writeFileSync(file,'# 读取\n实现 Interface：`read(left, right) → {{Data}}`、`write(value)`\n## Feature\n```pseudo\nread(left, right) → {{Data}}\n  example only\n```');
+ fs.writeFileSync(file,'# 读取\n实现 Interface：`read(left, right) → {{Data}}`、`write(value)`\n## Feature Group\n```pseudo\nread(left, right) → {{Data}}\n  example only\n```');
  const aspect=readProject(docs).environments[0].parts.domains[0].documents[0];
  assert.deepEqual(aspect.implementedInterfaces,['read(left, right) → {{Data}}','write(value)']);
- assert.equal(aspect.reading.features[0].title,'Feature');
+ assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:[]}]);
 });
 
 test('overloaded interfaces are declared separately in aspects',t=>{
