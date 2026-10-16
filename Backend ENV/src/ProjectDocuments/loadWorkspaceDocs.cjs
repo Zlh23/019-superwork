@@ -288,21 +288,14 @@ function loadWorkspaceDocs(docsDir) {
           }
         }
       const domain = {name: domainName, intro: intro(implMarkdown), documents, interfaces};
-      Object.defineProperty(domain, "hasMainDocument", {value: Boolean(implMarkdown.trim()), enumerable: true});
+      Object.defineProperty(domain, "hasMainDocument", {value: Boolean(implMarkdown.trim())});
       return domain;
       });
       return {
         name,
         file,
         markdown: stripStructure(raw),
-        parts: {
-          intro: prose(raw),
-          domains: domains.map(domain => {
-            const result = {name: domain.name, intro: domain.intro, interfaces: domain.interfaces, documents: domain.documents};
-            Object.defineProperty(result, "hasMainDocument", {value: domain.hasMainDocument});
-            return result;
-          })
-        },
+        parts: {intro: prose(raw), domains},
         ...(raw.length === 0 ? {error: "缺少 Environment 文档"} : {})
       };
     });

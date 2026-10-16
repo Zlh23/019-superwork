@@ -114,6 +114,12 @@ Validation: Backend 61/61 tests; UI 48/48 tests; Backend and UI typechecks passe
 
 按阶段 diff 合计，生产源码与样式新增 33 行、删除 264 行；其中 UI 阶段的 27 行新增包含恢复的 9 行 FileRules 注释。相对 1.1.7 基线，生产源码实际新增 24 行、删除 255 行，净减少 231 行。测试文件按 Git 默认重命名识别统计，新增 78 行、删除 218 行，净减少 140 行；覆盖真实文件统计、零行文件、项目请求竞争、API 字段缺失和 UI 渲染。
 
+## Aspect 优化 1/7 — B-01 ProjectDocuments — 1.1.12-alpha
+
+Cursor Agent 审查并建议复用构建完成的 Domain 数组，移除重复 projection。独立验收发现直接复用时 `hasMainDocument` 会意外进入 JSON；主 Agent修正属性枚举性并补充序列化断言，保留 FileRules 内部读取且不改变 API 响应字段。
+
+源码 diff：新增 2 行、删除 9 行，净减少 7 行；测试新增 1 行。验证：`npm test` 61/61、`npm run typecheck`、`git diff --check` 均通过。Cursor 尝试的测试运行器命令未发现测试，未计为通过；主 Agent使用 Backend 正式脚本独立完成全量验证。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。

@@ -25,6 +25,7 @@ function fixture(t) {
 test('loads all six entities without a flow source or compiler',t=>{
  const docs=fixture(t),model=readProject(docs),env=model.environments[0],domain=env.parts.domains[0],aspect=domain.documents[0];
  assert.equal(env.name,'Backend ENV');assert.equal(domain.name,'Example');
+ assert.equal(domain.hasMainDocument,true);assert.equal(Object.keys(domain).includes('hasMainDocument'),false);assert.equal(JSON.stringify(domain).includes('hasMainDocument'),false);
  assert.equal(aspect.reading.features[0].title,'读取 Feature');assert.equal(aspect.reading.features[0].children[0].title,'子 Feature');
  assert.equal(aspect.implementedInterfaces.length,1);assert.equal(aspect.implementedInterfaces[0],'read() → {{Data}}');
  assert.deepEqual(validateDocumentRules(docs,{workspace:model}),{ok:true,errors:[],warnings:[]});
