@@ -106,18 +106,18 @@ test('duplicate claims detected for same file',t=>{
   assert.ok(result.errors.some(e=>e.includes('重复认领')));
 });
 
-test('pending vs real zero-line distinction',t=>{
+test('uncreated source is a clear validation error; real zero-line files are reported as zero',t=>{
   const {dir}=fixture(t,[['Backend ENV/src/Example/empty.ts','']],[['Backend-ENV/Example/one.md','# A\n实现文件：`Backend ENV/src/Example/future.ts`\n实现文件：`Backend ENV/src/Example/empty.ts`']]);
   const docsDir=path.join(dir,'_docs');
   const workspace=readProject(docsDir);
   const index=prepareSourceOwnership({projectDir:dir,environments:workspace.environments,options:{enforceDomainLayout:true}});
-  const claims=index.owners.find(r=>r.ownerId==='one.md').document.sourceClaims;
-  const future=claims.find(c=>c.path.endsWith('future.ts'));
-  const empty=claims.find(c=>c.path.endsWith('empty.ts'));
-  assert.equal(future.status,'pending');
-  assert.equal(future.lineCount,null);
-  assert.equal(empty.status,'existing');
-  assert.equal(empty.lineCount,0);
+  const record=index.owners.find(r=>r.ownerId==='one.md');
+  const doc=record.document;
+  assert.equal(doc.resolvedImplementationFiles.length,1);
+  assert.ok(doc.resolvedImplementationFiles[0].endsWith('empty.ts'));
+  assert.equal(doc.resolvedImplementationFileStats[0].lineCount,0);
+  assert.ok(index.errors.some(e=>e.includes('实现文件不存在') && e.includes('future.ts')));
+  assert.equal(doc.sourceClaims,undefined);
 });
 
 test('validation is read-only',t=>{
@@ -182,10 +182,11 @@ test('unclaimed source files are reported',t=>{
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/unclaimed.ts'),'');
   const env=[{name:'Backend ENV',parts:{domains:[{name:'Example',documents:[]}]}}];
   const index=buildSourceOwnershipIndex(dir,env,{enforceDomainLayout:true});
-  const claims=index.owners.find(r=>r.ownerId==='Example.md').document.sourceClaims;
-  assert.equal(claims.length,0);
+  const record=index.owners.find(r=>r.ownerId==='Example.md');
+  assert.equal(record.document.resolvedImplementationFiles.length,0);
   assert.equal(index.coveredCanonicalPaths.size,0);
   assert.ok(index.sourceFiles.length>=2);
+  assert.equal(record.document.sourceClaims,undefined);
 });
 
 test('pattern-based claims',t=>{
@@ -194,6 +195,8 @@ test('pattern-based claims',t=>{
   const docsDir=path.join(dir,'_docs');
   const workspace=readProject(docsDir);
   const index=prepareSourceOwnership({projectDir:dir,environments:workspace.environments,options:{enforceDomainLayout:true}});
-  const claims=index.owners.find(r=>r.ownerId==='one.md').document.sourceClaims;
-  assert.equal(claims.length,2);
+  const record=index.owners.find(r=>r.ownerId==='one.md');
+  assert.equal(record.document.resolvedImplementationFiles.length,2);
+  assert.equal(record.document.resolvedImplementationFileStats.length,2);
+  assert.equal(record.document.sourceClaims,undefined);
 });

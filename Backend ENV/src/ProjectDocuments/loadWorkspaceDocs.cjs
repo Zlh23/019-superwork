@@ -3,7 +3,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readDocumentFile, withDocumentFiles } = require("../shared/documentFiles.cjs");
 const { parseEnvTypesMarkdown } = require("./parseEnvTypes.cjs");
-const { parseSourceChanges } = require("./sourceChanges.cjs");
 const ANNOTATION_FENCE_INFO = "workspace-annotations";
 const ANNOTATION_FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
 const ANNOTATION_FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
@@ -235,7 +234,7 @@ function loadDomainDocuments(docsDir, envFile, domainName) {
       const file=path.posix.join(relative,entry.name);
       const markdown=stripAnnotationStorageFences(readRelative(docsDir,file)).trim();
       return {id:entry.name,title:markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || entry.name.replace(/\.md$/i,""),path:file,markdown,
-        reading:projectDesignReading(markdown),implementedInterfaces:implementedInterfaces(markdown),implementationFiles:implementationFiles(markdown),...parseSourceChanges(markdown)};
+        reading:projectDesignReading(markdown),implementedInterfaces:implementedInterfaces(markdown),implementationFiles:implementationFiles(markdown)};
     }).filter(doc=>doc.markdown).sort((a,b)=>a.title.localeCompare(b.title,"zh-CN"));
 }
 function loadEnvTypes(docsDir, envFile, envName, domains=[]) {

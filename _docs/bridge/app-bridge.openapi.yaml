@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.7-alpha
+  version: 1.1.8-alpha
 paths:
   /api/projects:
     get:
@@ -69,64 +69,6 @@ components:
         - title
         - markdown
         - children
-    SourceClaim:
-      type: object
-      additionalProperties: false
-      properties:
-        path: *a1
-        status:
-          enum:
-            - existing
-            - pending
-        kind:
-          enum:
-            - file
-            - pattern
-        lineCount:
-          type:
-            - integer
-            - "null"
-      required:
-        - path
-        - status
-        - kind
-        - lineCount
-    SourceChange:
-      type: object
-      additionalProperties: false
-      properties:
-        id: *a1
-        action:
-          enum:
-            - keep
-            - create
-            - modify
-            - deprecate
-            - delete
-            - move
-        status:
-          enum:
-            - pending
-            - in-progress
-            - completed
-            - blocked
-            - cancelled
-        path: *a1
-        reason: *a1
-        target: *a1
-        targetDesign: *a1
-        dependsOn:
-          type: array
-          items: *a1
-        verification:
-          type: array
-          items: *a1
-      required:
-        - id
-        - action
-        - status
-        - path
-        - reason
     Aspect:
       type: object
       additionalProperties: false
@@ -166,17 +108,6 @@ components:
             required:
               - path
               - lineCount
-        sourceClaims:
-          type: array
-          items:
-            $ref: "#/components/schemas/SourceClaim"
-        sourceChanges:
-          type: array
-          items:
-            $ref: "#/components/schemas/SourceChange"
-        sourceChangeErrors:
-          type: array
-          items: *a1
       required:
         - id
         - title
@@ -187,9 +118,6 @@ components:
         - implementationFiles
         - resolvedImplementationFiles
         - resolvedImplementationFileStats
-        - sourceClaims
-        - sourceChanges
-        - sourceChangeErrors
     Domain:
       type: object
       additionalProperties: false
@@ -224,10 +152,6 @@ components:
             required:
               - path
               - lineCount
-        sourceClaims:
-          type: array
-          items:
-            $ref: "#/components/schemas/SourceClaim"
       required:
         - name
         - intro
@@ -238,7 +162,6 @@ components:
         - documents
         - resolvedImplementationFiles
         - resolvedImplementationFileStats
-        - sourceClaims
     Environment:
       type: object
       additionalProperties: false
