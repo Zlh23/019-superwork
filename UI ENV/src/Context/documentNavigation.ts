@@ -2,7 +2,7 @@ import type {EnvironmentDoc} from "../shared/bridge/appBridge";
 import type {WorkspaceFocus} from "./model";
 
 export type DocumentNavigation = {activeName:string;sectionId:string;ifaceSig:string;designTab:string};
-const interfaceName=(value:string)=>value.replace(/^(?:interface|method)\s+/i, "").split("(")[0].trim();
+export const interfaceName=(value:string)=>value.replace(/^(?:interface|method)\s+/i, "").split("(")[0].trim();
 
 /** Reading defaults are projections, never a second Focus owner. */
 export function resolveDocumentNavigation(environments:EnvironmentDoc[],focus:WorkspaceFocus | null):DocumentNavigation {

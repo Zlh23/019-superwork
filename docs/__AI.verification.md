@@ -138,6 +138,12 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 
 源码 diff：新增 1 行、删除 8 行，净减少 7 行；Gateway 测试新增 16 行。验证：Backend 62/62 测试、类型检查、`git diff --check` 均通过。
 
+## Aspect 优化 5/7 — U-01 Context — 1.1.16-alpha
+
+复用 `documentNavigation.ts` 已有的接口名归一化函数，避免 Focus 高亮逻辑维护重复规则；简化 `setDocsFocus` 中已验证 Environment 后的冗余可选访问。未删除文件，未改变 DTO、持久化层级验证或项目请求隔离行为。
+
+源码 diff：新增 5 行、删除 5 行，净变化 0 行；测试与文档内容无代码行变更。验证：UI 全量测试 48/48、类型检查、lint、`git diff --check` 均通过。真实浏览器操作未在此阶段验证。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。

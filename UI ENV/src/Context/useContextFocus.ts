@@ -2,6 +2,7 @@
 
 import {useEffect, type RefObject} from "react";
 import type {WorkspaceFocus} from "./model";
+import {interfaceName} from "./documentNavigation";
 
 export function useContextFocus(rootRef: RefObject<HTMLDivElement | null>, focus: WorkspaceFocus | null) {
   useEffect(() => {
@@ -15,13 +16,12 @@ export function useContextFocus(rootRef: RefObject<HTMLDivElement | null>, focus
         const domain = element.getAttribute("data-domain") || "";
         const internalFile = element.getAttribute("data-internal-file") || "";
         const iface = element.getAttribute("data-interface") || "";
-        const bare = (value: string) => value.replace(/^(?:interface|method)\s+/i, "").split("(")[0].trim();
         const muted = Boolean(
           focus && (
             (envName && envName !== focus.envName) ||
             (envName === focus.envName && focus.domain && domain && domain !== focus.domain) ||
             (domain === focus.domain && focus.internalFile && internalFile && internalFile !== focus.internalFile) ||
-            (domain === focus.domain && focus.interface && iface && bare(iface) !== bare(focus.interface))
+            (domain === focus.domain && focus.interface && iface && interfaceName(iface) !== interfaceName(focus.interface))
           )
         );
         if (muted) element.setAttribute("data-focus-muted", "1");

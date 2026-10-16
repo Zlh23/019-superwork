@@ -77,10 +77,10 @@ export function useContextController(projects:string[]) {
   const setDocsFocus=useCallback((target:FocusInput)=>{
     const env=project?.environments.find(item=>item.name===target.envName);
     if(!env)return;
-    const domain=env?.parts.domains.find(item=>item.name===target.domain);
-    const selectedDomain=target.domain && domain ? domain : undefined;
+    const domain=env.parts.domains.find(item=>item.name===target.domain);
+    const selectedDomain=target.domain ? domain : undefined;
     const aspect=domain?.documents?.find(item=>`__document__:${item.id}`===target.internalFile);
-    const selectedAspect=target.internalFile && aspect ? aspect : undefined;
+    const selectedAspect=target.internalFile ? aspect : undefined;
     const selectedInterface=selectedAspect?.implementedInterfaces.includes(target.interface || "")
       ? target.interface
       : selectedAspect?.implementedInterfaces[0];
