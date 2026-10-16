@@ -1,0 +1,80 @@
+# Alpha 1.1 runtime verification
+
+This plan records the scenarios already accepted in the Alpha 1.1 cleanup plan. It adds no product behavior. Run against the repository README startup commands and the real project `010-my-ai-workspace`.
+
+## Test API.Read.01 — Read-only project endpoints
+
+Action: Start Backend and UI; request the project catalog and the current project snapshot through the documented GET endpoints.
+Expected: Only `/api/projects` and `/api/project` serve the read-only contract; the selected project returns the Alpha 1.1 six-entity snapshot and diagnostics without a protocol or body write path.
+Evidence Mode: backend
+
+Observed: Against the running README Backend, GET `/api/projects` and GET `/api/project?name=010-my-ai-workspace` returned 200. The current snapshot reported `Alpha 1.1`, two Environments, seven Domains, zero errors and zero warnings. A traversal name returned 400, a missing project returned 404, and POST `/api/projects` returned 405. The Backend HTTP suite also passed its 422, cancellation and shutdown cases.
+Evidence: [HTTP response evidence](./_AI-verification/api-read-01.json)
+Judgment: PASS
+
+## Test UI.Project.01 — Open and refresh a project
+
+Action: Open the workbench with `?project=010-my-ai-workspace`, wait for its snapshot, then use Refresh and reload the page.
+Expected: The project remains selected, document problems remain visible when present, and the page returns to the same valid reading position without showing another project's Focus.
+Evidence Mode: frontend
+
+Observed: Refresh and page reload kept `010-my-ai-workspace` selected and restored its saved `Documents` / `结构内容阅读` / `InterfaceExplanation()` position. The snapshot had no document problems. The cleanup fixture separately displayed 14 document problems during the project-isolation check.
+Evidence: ![项目刷新后恢复阅读位置](./_AI-verification/project-01.jpg)
+Judgment: PASS
+
+## Test UI.Reading.02 — Read all six entities
+
+Action: Navigate Environment → Domain → Aspect → expand a Feature → inspect its source tree → select an interface.
+Expected: Feature remains an internal card title without a separate Feature label or introduction; source ownership and pending state remain readable; selecting an interface shows its signature, description and literal text pseudocode in the reading pane.
+Evidence Mode: frontend
+
+Observed: The `Feature 卡片` remains the card title; expanding it showed the existing description without adding a Feature tag. The source tree, selected `InterfaceExplanation()` and its literal signature and pseudocode were visible together.
+Evidence: ![Feature、源码与接口文字阅读](./_AI-verification/reading-02.jpg)
+Judgment: PASS
+
+## Test UI.Context.03 — Isolate project reading position
+
+Action: Select a valid project, choose a Domain/Aspect/interface, switch to another valid project, and return to the first project.
+Expected: Focus clears while the new project is loading, no previous project's child selection appears in the new project, and each project's valid saved position restores independently.
+Evidence Mode: frontend
+
+Observed: Switching to the disposable fixture replaced the original `InterfaceExplanation()` focus with that project's `prepareSourceOwnership()` entry; returning to `010-my-ai-workspace` restored `InterfaceExplanation()`. The fixture also displayed a real zero-line file separately from a pending file.
+Evidence: ![切换项目后的独立 Focus 与源码状态](./_AI-verification/source-status-03.jpg)
+Judgment: PASS
+
+## Test UI.Frame.04 — Measure the joint Domain/Aspect outline
+
+Action: At the available viewport, inspect the Domain/Aspect frame, then change the panel widths and heights.
+Expected: One continuous outline encloses Domain and Aspect, Environment stays outside it, and the outline follows the resized content without stale edges.
+Evidence Mode: frontend
+
+Observed: The outline remained continuous around Domain and Aspect with Environment outside it. Pointer dragging changed the structure/interface ratio from 55 to 58; changing the Environment/Domain height from 30 to 32 and back left the frame aligned. Reload restored the saved width ratio of 58. The viewport itself remained 2071×933 screenshot pixels.
+Evidence: ![调整面板后 Domain 与 Aspect 的联合外框](./_AI-verification/frame-04.jpg)
+Judgment: PASS
+
+## Test UI.Divider.05 — Adjust and restore layout
+
+Action: Use keyboard controls and pointer dragging on workbench separators, reach the configured bounds, reload, and inspect a narrow viewport.
+Expected: Separators expose their orientation and bounds, keyboard and pointer adjustments stay within limits, saved ratios restore after reload, and all panes remain reachable at a narrow width.
+Evidence Mode: frontend
+
+Observed: The real divider responded to ArrowDown (30→32), ArrowRight (45→57), End (85) and Home (45); pointer dragging then set the width ratio to 58. Reload restored 58. UI tests confirmed its orientation and 45/85 accessible bounds. The CUA browser surface did not expose a viewport-size control, and browser zoom shortcuts did not change the viewport, so the narrow-window case remains unverified.
+Evidence: ![分隔条与布局恢复](./_AI-verification/frame-04.jpg)
+Judgment: INCONCLUSIVE
+
+## Stage cleanup counts
+
+Line counts below are source-file diff additions and deletions for each spec stage; tests, docs, package metadata and version edits are excluded.
+
+| Stage | Version | Source added | Source deleted | Commit |
+| --- | --- | ---: | ---: | --- |
+| B-01 | 1.1.1-alpha | 39 | 8 | `cb0a5b1` + `c1c510a` |
+| B-02 | 1.1.2-alpha | 20 | 4 | `2b2d858` |
+| B-03 | 1.1.3-alpha | 6 | 6 | `5cc853c` |
+| B-04 | 1.1.4-alpha | 0 | 0 | `a03dcc7` |
+| U-01 | 1.1.5-alpha | 54 | 10 | `12c35bf` |
+| U-02 | 1.1.6-alpha | 3 | 148 | `bee9a72` |
+| U-03 | 1.1.7-alpha | 5 | 102 | `b14c9ad` |
+| **Total** |  | **127** | **278** |  |
+
+Across Backend and UI source, this is a net reduction of 151 lines. The 278 deleted source lines include obsolete implementations, unused types and helpers, old styles and layout artifacts, as well as lines replaced while tightening parsing and validation. The final ownership inventory contained 53 source files: 53 claimed, zero unclaimed.
