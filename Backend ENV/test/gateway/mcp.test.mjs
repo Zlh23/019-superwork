@@ -35,7 +35,7 @@ function makeProject(t, { source = false } = {}) {
     const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
     fs.mkdirSync(path.dirname(path.join(projectDir, sourcePath)), { recursive: true });
     fs.writeFileSync(path.join(projectDir, sourcePath), 'export const fixture = true;\n');
-    owners[sourcePath] = ['Backend ENV//Gateway//Base Gateway'];
+    owners[sourcePath] = ['Backend ENV.Gateway.Base Gateway'];
   }
   const data = {
     schemaVersion: 3,
@@ -67,6 +67,7 @@ async function call(client, name, args) {
   return {
     ...result,
     value: !result.isError && result.content?.[0]?.type === 'text' ? JSON.parse(result.content[0].text) : null,
+    warnings: result.content?.slice(1).filter(item => item.type === 'text').map(item => item.text) || [],
   };
 }
 
@@ -130,6 +131,9 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   const splitAspectPath = await call(client, 'aspect', { project: project.name, action: 'read', path: 'Backend ENV', });
   assert.equal(splitAspectPath.isError, true);
   assert.match(splitAspectPath.content[0].text, /path 必须/);
+  const legacySeparator = await call(client, 'aspect', { project: project.name, action: 'list', path: 'Backend ENV//Gateway' });
+  assert.equal(legacySeparator.isError, true);
+  assert.match(legacySeparator.content[0].text, /path 必须/);
 
   const createdEnv = await call(client, 'environment', {
     action: 'create',
@@ -142,41 +146,41 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
 
   await call(client, 'domain', {
     action: 'create',
-    project: project.name, path: 'UI ENV//Documents', introMarkdown: 'Document reading.',
+    project: project.name, path: 'UI ENV.Documents', introMarkdown: 'Document reading.',
   });
   const domainList = await call(client, 'domain', { project: project.name, action: 'list', path: 'UI ENV' });
   assert.equal(domainList.value.length, 1);
   assert.equal(domainList.value[0].introMarkdown, 'Document reading.');
-  assert.equal((await call(client, 'domain', { project: project.name, action: 'read', path: 'UI ENV//Documents' })).value.introMarkdown,
+  assert.equal((await call(client, 'domain', { project: project.name, action: 'read', path: 'UI ENV.Documents' })).value.introMarkdown,
     'Document reading.');
   await call(client, 'domain', {
     action: 'update',
-    project: project.name, path: 'UI ENV//Documents', introMarkdown: 'Updated domain description.',
+    project: project.name, path: 'UI ENV.Documents', introMarkdown: 'Updated domain description.',
   });
 
   await call(client, 'aspect', {
     action: 'create',
-    project: project.name, path: 'UI ENV//Documents//Document reading',
+    project: project.name, path: 'UI ENV.Documents.Document reading',
     featureGroups: [{ title: 'Navigation', features: [{ summary: 'Read documents in order', descriptionMarkdown: 'The client reads the selected project hierarchy.' }] }],
     interfaces: [{ sig: 'read()', markdown: '# read\nReturns a document.' }],
   });
   const aspectList = await call(client, 'aspect', {
-    project: project.name, action: 'list', path: 'UI ENV//Documents',
+    project: project.name, action: 'list', path: 'UI ENV.Documents',
   });
   assert.equal(aspectList.value.length, 1);
   assert.match(aspectList.value[0].descriptionMarkdown, /Read documents in order/);
   const aspect = await call(client, 'aspect', {
     action: 'read',
-    project: project.name, path: 'UI ENV//Documents//Document reading',
+    project: project.name, path: 'UI ENV.Documents.Document reading',
   });
   assert.deepEqual(aspect.value.featureGroups[0].features, [{ summary: 'Read documents in order', descriptionMarkdown: 'The client reads the selected project hierarchy.' }]);
   assert.equal(aspect.value.interfaces[0].markdown, '# read\nReturns a document.');
   const search = await call(client, 'aspect', { project: project.name, action: 'search', implementedInterface: 'read()' });
-  assert.deepEqual(search.value.matches.map(match => match.path), ['UI ENV//Documents//Document reading']);
+  assert.deepEqual(search.value.matches.map(match => match.path), ['UI ENV.Documents.Document reading']);
   assert.equal(search.value.matches[0].interface.markdown, '# read\nReturns a document.');
   await call(client, 'aspect', {
     action: 'update',
-    project: project.name, path: 'UI ENV//Documents//Document reading',
+    project: project.name, path: 'UI ENV.Documents.Document reading',
     featureGroups: [{ title: 'Navigation', features: [
       { summary: 'Read documents', descriptionMarkdown: 'The client loads content for the selected project.' },
       { summary: 'Restore location', descriptionMarkdown: 'A valid saved Focus is restored after reload.' },
@@ -185,42 +189,42 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   });
   const updatedAspect = await call(client, 'aspect', {
     action: 'read',
-    project: project.name, path: 'UI ENV//Documents//Document reading',
+    project: project.name, path: 'UI ENV.Documents.Document reading',
   });
   assert.equal(updatedAspect.value.featureGroups[0].features.length, 2);
   assert.equal(updatedAspect.value.interfaces[0].sig, 'readUpdated()');
 
   await call(client, 'aspect', {
     action: 'delete',
-    project: project.name, path: 'UI ENV//Documents//Document reading',
+    project: project.name, path: 'UI ENV.Documents.Document reading',
   });
-  await call(client, 'domain', { action: 'delete', project: project.name, path: 'UI ENV//Documents' });
+  await call(client, 'domain', { action: 'delete', project: project.name, path: 'UI ENV.Documents' });
   await call(client, 'environment', { action: 'delete', project: project.name, path: 'UI ENV' });
   const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8'));
   assert.deepEqual(saved.environments.map(environment => environment.name), ['Backend ENV']);
 });
 
-test('source ownership tools edit mappings but reject any change that leaves code unclaimed', async t => {
+test('source ownership edits may leave document warnings without failing or editing source files', async t => {
   const { origin, clients } = await startServer(t);
   const project = makeProject(t, { source: true });
   const client = await connect(origin, clients);
   const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
   const created = await call(client, 'source_ownership', { action: 'read', project: project.name, path: sourcePath });
-  assert.deepEqual(created.value.aspects, ['Backend ENV//Gateway//Base Gateway']);
+  assert.deepEqual(created.value.aspects, ['Backend ENV.Gateway.Base Gateway']);
   const extraPath = 'Backend ENV/src/Gateway/extra.ts';
   fs.writeFileSync(path.join(project.projectDir, extraPath), 'export const extra = true;\n');
   const mappingCreated = await call(client, 'source_ownership', {
     action: 'create',
-    project: project.name, path: extraPath, aspects: ['Backend ENV//Gateway//Base Gateway'],
+    project: project.name, path: extraPath, aspects: ['Backend ENV.Gateway.Base Gateway'],
   });
-  assert.deepEqual(mappingCreated.value.created.aspects, ['Backend ENV//Gateway//Base Gateway']);
+  assert.deepEqual(mappingCreated.value.created.aspects, ['Backend ENV.Gateway.Base Gateway']);
   await call(client, 'aspect', {
     action: 'create',
-    project: project.name, path: 'Backend ENV//Gateway//Second Aspect',
+    project: project.name, path: 'Backend ENV.Gateway.Second Aspect',
   });
   const mappingUpdated = await call(client, 'source_ownership', {
     action: 'update',
-    project: project.name, path: extraPath, aspects: ['Backend ENV//Gateway//Base Gateway', 'Backend ENV//Gateway//Second Aspect'],
+    project: project.name, path: extraPath, aspects: ['Backend ENV.Gateway.Base Gateway', 'Backend ENV.Gateway.Second Aspect'],
   });
   assert.equal(mappingUpdated.isError, undefined);
   const ownershipList = await call(client, 'source_ownership', { project: project.name, action: 'list' });
@@ -230,19 +234,18 @@ test('source ownership tools edit mappings but reject any change that leaves cod
   assert.equal((await call(client, 'source_ownership', { action: 'read', project: project.name, path: extraPath })).value.aspects.length, 2);
   const mappingDeleted = await call(client, 'source_ownership', {
     action: 'delete',
-    project: project.name, path: extraPath, aspect: 'Backend ENV//Gateway//Second Aspect',
+    project: project.name, path: extraPath, aspect: 'Backend ENV.Gateway.Second Aspect',
   });
   assert.equal(mappingDeleted.isError, undefined);
   assert.deepEqual((await call(client, 'source_ownership', { action: 'read', project: project.name, path: extraPath })).value.aspects,
-    ['Backend ENV//Gateway//Base Gateway']);
-  const rejected = await call(client, 'source_ownership', {
+    ['Backend ENV.Gateway.Base Gateway']);
+  const removedLastOwner = await call(client, 'source_ownership', {
     action: 'delete',
-    project: project.name, path: sourcePath, aspect: 'Backend ENV//Gateway//Base Gateway',
+    project: project.name, path: sourcePath, aspect: 'Backend ENV.Gateway.Base Gateway',
   });
-  assert.equal(rejected.isError, true);
-  assert.match(rejected.content[0].text, /未被任何 Aspect 认领/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).sourceOwnership[sourcePath],
-    ['Backend ENV//Gateway//Base Gateway']);
+  assert.equal(removedLastOwner.isError, undefined);
+  assert.ok(removedLastOwner.warnings.some(warning => /源码未被任何 Aspect 认领/.test(warning)));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).sourceOwnership[sourcePath], undefined);
   assert.ok(fs.existsSync(path.join(project.projectDir, sourcePath)), 'source code remains untouched');
 });
 
@@ -261,7 +264,7 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   assert.deepEqual(found.value, {
     implementedInterface: 'compile(input)',
     matches: [{
-      path: 'Backend ENV//Gateway//Base Gateway',
+      path: 'Backend ENV.Gateway.Base Gateway',
       aspect: 'Base Gateway',
       featureGroups: project.data.environments[0].domains[0].aspects[0].featureGroups,
       interface: { sig: 'compile(input)', markdown: '# compile(input)\nBuilds the requested output.' },
@@ -274,19 +277,75 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   assert.deepEqual(missing.value.matches, []);
 });
 
-test('deleting a document whose Aspect owns source files fails without editing docs or source', async t => {
+test('deleting an Aspect with claimed source succeeds with an ownership warning and preserves source', async t => {
   const { origin, clients } = await startServer(t);
   const project = makeProject(t, { source: true });
   const client = await connect(origin, clients);
-  const before = fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8');
   const removed = await call(client, 'aspect', {
     action: 'delete',
-    project: project.name, path: 'Backend ENV//Gateway//Base Gateway',
+    project: project.name, path: 'Backend ENV.Gateway.Base Gateway',
   });
-  assert.equal(removed.isError, true);
-  assert.match(removed.content[0].text, /源码映射的 Aspect 不存在/);
-  assert.equal(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8'), before);
+  assert.equal(removed.isError, undefined);
+  assert.ok(removed.warnings.some(warning => /源码映射的 Aspect 不存在/.test(warning)));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
   assert.ok(fs.existsSync(path.join(project.projectDir, 'Backend ENV/src/Gateway/fixture.ts')));
+});
+
+test('MCP reads and mutates projects with document warnings and returns warnings separately', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  const client = await connect(origin, clients);
+  project.data.environments[0].domains[0].aspects[0].featureGroups = [{ title: '', features: [] }];
+  fs.writeFileSync(path.join(project.projectDir, '_docs/project.json'), JSON.stringify(project.data, null, 2));
+
+  const read = await call(client, 'aspect', {
+    project: project.name, action: 'read', path: 'Backend ENV.Gateway.Base Gateway',
+  });
+  assert.equal(read.isError, undefined);
+  assert.ok(read.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
+
+  const created = await call(client, 'aspect', {
+    project: project.name, action: 'create', path: 'Backend ENV.Gateway.Empty Group Aspect',
+    featureGroups: [{ title: '', features: [{ summary: '', descriptionMarkdown: '' }] }],
+  });
+  assert.equal(created.isError, undefined);
+  assert.ok(created.warnings.some(warning => /Feature Group「」必须至少包含一个 Feature/.test(warning)));
+  assert.ok(created.warnings.some(warning => /Feature 缺少摘要/.test(warning)));
+  assert.ok(created.warnings.some(warning => /Feature 缺少详细描述/.test(warning)));
+
+  const changed = await call(client, 'environment', {
+    project: project.name, action: 'update', path: 'Backend ENV', introMarkdown: 'Updated despite warnings.',
+  });
+  assert.equal(changed.isError, undefined);
+  assert.ok(changed.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).environments[0].introMarkdown,
+    'Updated despite warnings.');
+});
+
+test('MCP applies duplicate document identities and reports them as warnings', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  const client = await connect(origin, clients);
+  const duplicate = await call(client, 'domain', {
+    project: project.name, action: 'create', path: 'Backend ENV.Gateway',
+  });
+  assert.equal(duplicate.isError, undefined);
+  assert.ok(duplicate.warnings.some(warning => /Domain 名称必须在 Project 内全局唯一/.test(warning)));
+
+  const duplicateAspect = await call(client, 'aspect', {
+    project: project.name, action: 'create', path: 'Backend ENV.Gateway.Base Gateway',
+  });
+  assert.equal(duplicateAspect.isError, undefined);
+  assert.ok(duplicateAspect.warnings.some(warning => /Aspect 名称在同一 Domain 内必须唯一/.test(warning)));
+  const removedOne = await call(client, 'aspect', {
+    project: project.name, action: 'delete', path: 'Backend ENV.Gateway.Base Gateway',
+  });
+  assert.equal(removedOne.isError, undefined);
+  assert.equal(removedOne.warnings.some(warning => /Aspect 名称在同一 Domain 内必须唯一/.test(warning)), false);
+  const remaining = await call(client, 'aspect', {
+    project: project.name, action: 'list', path: 'Backend ENV.Gateway',
+  });
+  assert.equal(remaining.value.length, 1);
 });
 
 test('MCP rejects non-loopback Host and Origin headers', async t => {

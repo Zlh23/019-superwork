@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { readProject } = require('../../../src/ProjectDocuments/readProject.cjs');
+const { validateDocumentRules } = require('../../../src/FileRules/public.cjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesRoot = path.join(__dirname, '..', '..', 'fixtures', 'project-docs');
@@ -32,7 +33,7 @@ test('valid project.json loads and normalizes', () => {
 
   const aspect = domain.documents[0];
   assert.equal(aspect.aspect, 'Project reading');
-  assert.equal(aspect.path, 'Backend ENV//Workspace//Project reading');
+  assert.equal(aspect.path, 'Backend ENV.Workspace.Project reading');
   assert.equal(Object.hasOwn(aspect, 'id'), false);
   assert.equal(Object.hasOwn(aspect, 'title'), false);
   assert.equal(aspect.reading.featureGroups.length, 1);
@@ -75,15 +76,20 @@ test('aspect featureGroups separated from interface markdown', () => {
   assert.ok(aspect.markdown.includes('catalog'));
 });
 
-test('Feature detail is required in project.json', (t) => {
+test('blank Feature text remains readable and is reported as a warning', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feature-detail-required-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const docsDir = path.join(root, '_docs');
   fs.mkdirSync(docsDir, { recursive: true });
   const project = JSON.parse(fs.readFileSync(path.join(fixturesRoot, 'valid', 'project.json'), 'utf8'));
   project.environments[0].domains[0].aspects[0].featureGroups[0].features[0].descriptionMarkdown = '  ';
+  project.environments[0].domains[0].aspects[0].featureGroups[0].features[0].summary = ' ';
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(project));
-  assert.throws(() => readProject(docsDir), /Feature 缺少摘要或详细描述/);
+  const workspace = readProject(docsDir);
+  const diagnostics = validateDocumentRules(docsDir, { workspace });
+  assert.deepEqual(diagnostics.errors, []);
+  assert.ok(diagnostics.warnings.some(warning => warning.includes('Feature 缺少摘要')));
+  assert.ok(diagnostics.warnings.some(warning => warning.includes('Feature 缺少详细描述')));
 });
 
 test('legacy Markdown cannot replace project.json', (t) => {

@@ -120,3 +120,29 @@ This document records implementation and cleanup work. Its entries are developme
 - Added `environment` MCP action `configure` to set that project's label without adding another MCP tool; an empty label hides it.
 - Moved the label to the far right of the Environment toolbar and removed the hardcoded Alpha 1.1 toolbar text.
 - Set the existing project's label to `Alpha 1.1` through Backend MCP and updated the user-level Cursor MCP URL cache-buster to `?v=5`.
+
+## Dot-separated hierarchy paths — 1.1.32-alpha
+
+- Changed Environment, Domain, and Aspect paths from `Environment//Domain//Aspect` to `Environment.Domain.Aspect`; source file paths retain `/`.
+- Migrated all active project source ownership references through Backend MCP and verified the live project snapshot has no diagnostics.
+- Updated MCP usage docs, source ownership rules, App Bridge path description, and hierarchy tests. No legacy `//` hierarchy path is accepted.
+- Updated the user-level Cursor MCP URL cache-buster to `?v=6` for the updated path contract.
+- Verification: Backend tests 66/66 and typecheck pass; UI tests 48/48, typecheck, lint, and production build pass; live MCP rejects old paths and returns 44 migrated source mappings; project snapshot has zero diagnostics.
+
+## UI warning panel — 1.1.35-alpha
+
+- Added a draggable, collapsible floating panel for document warnings; hard errors remain in the Environment toolbar.
+- Assigned the panel source to the UI workbench Aspect through Backend MCP.
+- UI typecheck and lint pass; the live project status reports no warnings.
+
+## MCP project status — 1.1.36-alpha
+
+- Added the read-only `status` MCP tool, returning the explicit project name and its current document warnings.
+- Kept warnings in the structured result so future status categories can be added without changing the current warning semantics.
+- Updated the Backend and Agent MCP usage instructions; verified the tool over live Streamable HTTP.
+
+## Feature Group categories — 1.1.37-alpha
+
+- Renamed the 22 Feature Group headings across all seven Aspects to concise category labels through Backend MCP.
+- Preserved the 75 Feature titles and their detailed descriptions; the existing UI renders each title and its expandable detail.
+- Backend and UI typechecks pass; the live MCP status reports no warnings.

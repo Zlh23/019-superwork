@@ -22,8 +22,8 @@ function readJson(docsDir, filename) {
   }
 }
 
-function loadWorkspaceDocs(docsDir) {
-    const projectJson = readJson(docsDir, "project.json");
+function loadWorkspaceDocs(docsDir, projectOverride) {
+    const projectJson = projectOverride === undefined ? readJson(docsDir, "project.json") : projectOverride;
     if (!projectJson || typeof projectJson !== "object" || Array.isArray(projectJson)) {
       throw new Error("project.json 顶层必须为对象");
     }
@@ -73,11 +73,11 @@ function loadWorkspaceDocs(docsDir) {
             throw new Error(`aspects[].implementedInterfaces 无效（${aspect.aspect}）`);
           }
           for (const group of aspect.featureGroups) {
-            if (!group || typeof group.title !== "string" || !group.title.trim() || !Array.isArray(group.features)) {
+            if (!group || typeof group.title !== "string" || !Array.isArray(group.features)) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
             }
-            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || !feature.summary.trim() || typeof feature.descriptionMarkdown !== "string" || !feature.descriptionMarkdown.trim())) {
-              throw new Error(`Feature 缺少摘要或详细描述（${aspect.aspect}/${group.title}）`);
+            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string")) {
+              throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
           }
           const markdown = [
@@ -89,7 +89,7 @@ function loadWorkspaceDocs(docsDir) {
           ].join("\n");
           return {
             aspect: aspect.aspect,
-            path: `${env.name}//${domain.name}//${aspect.aspect}`,
+            path: `${env.name}.${domain.name}.${aspect.aspect}`,
             markdown,
             reading: { featureGroups: aspect.featureGroups },
             implementedInterfaces: aspect.implementedInterfaces,

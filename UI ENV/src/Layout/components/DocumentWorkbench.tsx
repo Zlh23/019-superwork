@@ -7,6 +7,7 @@ import {EnvironmentPanel,AspectPanel} from "@/Documents/components/EnvironmentPa
 import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation";
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
+import {WarningFloat} from "@/Layout/components/WarningFloat";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
 import {MAIN_SPLIT_MIN,MAIN_SPLIT_MAX,DOCUMENT_SPLIT_MIN,DOCUMENT_SPLIT_MAX,DIVIDER_SIZE_PX,splitRatioFromDividerCenter} from "@/Layout/layoutSettings";
 type Props={initialProjects:string[];initialListError?:string};
@@ -138,6 +139,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===view.designTab) || domain?.documents?.[0];
   const iface=domain?.interfaces.find(item=>item.sig===view.ifaceSig);
+  const documentErrors=payload?.errors || [],documentWarnings=payload?.warnings || [];
   return <div ref={rootRef} className="workbench-root">
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
       <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
@@ -145,7 +147,12 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
             <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
             {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
-            {payload?.errors.length ? <details className="workbench-errors"><summary>文档问题 {payload.errors.length}</summary><ul>{payload.errors.map((error,index)=><li key={index}>{error}</li>)}</ul></details> : null}
+            {documentErrors.length ? <details className="workbench-diagnostics">
+              <summary><span>{documentErrors.length} 个错误</span></summary>
+              <ul>
+                {documentErrors.map((error,index)=><li className="workbench-diagnostic-error" key={`error:${index}`}>错误：{error}</li>)}
+              </ul>
+            </details> : null}
             {payload?.projectVersionLabel ? <strong className="workbench-project-version">{payload.projectVersionLabel}</strong> : null}
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
@@ -168,5 +175,6 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
           </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
         </section>
     </div>
+    <WarningFloat warnings={documentWarnings}/>
   </div>;
 }

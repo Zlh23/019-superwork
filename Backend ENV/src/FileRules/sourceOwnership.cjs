@@ -52,14 +52,14 @@ function ownerRecords(environments) {
   return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
     (domain.documents || []).map((document) => ({
       environment, domain, document,
-      ownerPath: `${environment.name}//${domain.name}//${document.aspect}`,
+      ownerPath: `${environment.name}.${domain.name}.${document.aspect}`,
     })),
   ));
 }
 
-function readSourceOwnership(value, errors) {
+function readSourceOwnership(value, warnings) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    errors.push("project.json 缺少有效的 sourceOwnership 对象");
+    warnings.push("project.json 缺少有效的 sourceOwnership 对象");
     return {};
   }
   return value;
@@ -67,24 +67,27 @@ function readSourceOwnership(value, errors) {
 
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const { files: sourceFiles, links } = sourceInventory(projectDir);
-  const errors = [];
-  const sourceMap = readSourceOwnership(options.sourceOwnership, errors);
+  const warnings = [];
+  const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
-  const ownerByPath = new Map(owners.map((record) => [record.ownerPath, record]));
+  const ownerByPath = new Map();
+  for (const record of owners) {
+    ownerByPath.set(record.ownerPath, record);
+  }
   const claimsByPath = new Map();
   const sourceSet = new Set(sourceFiles);
 
   for (const file of sourceFiles) {
-    if (!sourceEnvironment(file)) errors.push(`源码必须位于 <Environment>/src/：${file}`);
-    if (/\.(?:test|spec)\.[^/]+$/.test(file)) errors.push(`测试文件不得位于 src/：${file}`);
+    if (!sourceEnvironment(file)) warnings.push(`源码必须位于 <Environment>/src/：${file}`);
+    if (/\.(?:test|spec)\.[^/]+$/.test(file)) warnings.push(`测试文件不得位于 src/：${file}`);
     const domain = sourceDomain(file);
-    if (!domain) errors.push(`源码不得位于 src 根部：${file}；必须位于 Domain 或 shared 目录`);
+    if (!domain) warnings.push(`源码不得位于 src 根部：${file}；必须位于 Domain 或 shared 目录`);
     if (options.enforceDomainLayout && domain && domain !== "shared" &&
         !environments.some((environment) => environment.parts?.domains?.some((item) => item.name === domain))) {
-      errors.push(`src 一级目录必须属于已声明 Domain：${file}`);
+      warnings.push(`src 一级目录必须属于已声明 Domain：${file}`);
     }
   }
-  for (const link of links) errors.push(`源码树禁止符号链接：${link}`);
+  for (const link of links) warnings.push(`源码树禁止符号链接：${link}`);
 
   const appDir = path.join(projectDir, "UI ENV", "app");
   const checkAdapters = (dir) => {
@@ -95,7 +98,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
         const source = readDocumentFile(file, "utf8");
         const body = source.replace(/import\s+[\s\S]*?;|export\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;|export\s+const\s+(?:dynamic|runtime|revalidate|maxDuration)\s*=\s*(?:["'][^"']+["']|\d+)\s*;/g, "").trim();
-        if (body) errors.push(`框架入口必须是薄转发清单：${path.relative(projectDir, file)}`);
+        if (body) warnings.push(`框架入口必须是薄转发清单：${path.relative(projectDir, file)}`);
       }
     }
   };
@@ -108,48 +111,48 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   }));
   for (const [file, aspectPaths] of Object.entries(sourceMap)) {
     if (file.includes("\\") || file.includes("\0") || path.posix.normalize(file) !== file || path.posix.isAbsolute(file)) {
-      errors.push(`非法源码路径：${file}`);
+      warnings.push(`非法源码路径：${file}`);
       continue;
     }
     if (!sourceSet.has(file)) {
-      errors.push(`源码映射目标不存在或不是受支持的源码文件：${file}`);
+      warnings.push(`源码映射目标不存在或不是受支持的源码文件：${file}`);
       continue;
     }
     if (!Array.isArray(aspectPaths) || aspectPaths.length === 0) {
-      errors.push(`源码必须至少映射到一个 Aspect：${file}`);
+      warnings.push(`源码必须至少映射到一个 Aspect：${file}`);
       continue;
     }
     const uniqueAspects = new Set();
     for (const aspectPath of aspectPaths) {
       if (typeof aspectPath !== "string" || uniqueAspects.has(aspectPath)) {
-        errors.push(`源码映射中的 Aspect path 无效或重复：${file} → ${String(aspectPath)}`);
+        warnings.push(`源码映射中的 Aspect path 无效或重复：${file} → ${String(aspectPath)}`);
         continue;
       }
       uniqueAspects.add(aspectPath);
       const owner = ownerByPath.get(aspectPath);
       if (!owner) {
-        errors.push(`源码映射的 Aspect 不存在：${file} → ${aspectPath}`);
+        warnings.push(`源码映射的 Aspect 不存在：${file} → ${aspectPath}`);
         continue;
       }
       const environment = sourceEnvironment(file);
       if (environment !== owner.environment.name) {
-        errors.push(`源码跨 Environment 认领：${file} → ${aspectPath}`);
+        warnings.push(`源码跨 Environment 认领：${file} → ${aspectPath}`);
         continue;
       }
       const domain = sourceDomain(file);
       if (domain && domain !== owner.domain.name && domain !== "shared") {
-        errors.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectPath} 认领`);
+        warnings.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectPath} 认领`);
         continue;
       }
-      filesByOwner.get(aspectPath).push(file);
+      filesByOwner.get(owner.ownerPath).push(file);
       const claims = claimsByPath.get(file) || [];
-      claims.push(aspectPath);
+      claims.push(owner.ownerPath);
       claimsByPath.set(file, claims);
     }
   }
 
   for (const file of sourceFiles) {
-    if (!claimsByPath.has(file)) errors.push(`源码未被任何 Aspect 认领：${file}`);
+    if (!claimsByPath.has(file)) warnings.push(`源码未被任何 Aspect 认领：${file}`);
   }
   for (const [ownerPath, files] of filesByOwner) {
     const record = ownerByPath.get(ownerPath);
@@ -159,7 +162,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     record.document.resolvedImplementationFileStats = stats.map(({ file, lineCount: count }) => ({ path: file, lineCount: count }));
   }
 
-  return { sourceFiles, owners, claimsByPath, errors };
+  return { sourceFiles, owners, claimsByPath, warnings };
 }
 
 module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files };

@@ -18,7 +18,7 @@ const existingPath3 = 'UI ENV/src/DomainA/components/C.txt';
 
 const documentA = {
   aspect: '设计 A',
-  path: 'UI ENV//Annotations//设计 A',
+  path: 'UI ENV.Annotations.设计 A',
   markdown: '',
   implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath1],
@@ -27,7 +27,7 @@ const documentA = {
 
 const documentB = {
   aspect: '设计 B',
-  path: 'UI ENV//Annotations//设计 B',
+  path: 'UI ENV.Annotations.设计 B',
   markdown: '',
   implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath2, existingPath3],

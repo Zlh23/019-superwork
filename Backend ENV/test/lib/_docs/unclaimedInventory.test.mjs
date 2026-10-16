@@ -36,8 +36,8 @@ function fixture(t, aspects, sourceClaims) {
 
 test('inventory all retained source and report unclaimed files',t=>{
   const {dir,docsDir}=fixture(t,[{aspect: 'One',featureGroups:[],implementedInterfaces:[]}],{
-    'Backend ENV/src/Example/one.ts':['Backend ENV//Example//One'],
-    'Backend ENV/src/Example/two.ts':['Backend ENV//Example//One'],
+    'Backend ENV/src/Example/one.ts':['Backend ENV.Example.One'],
+    'Backend ENV/src/Example/two.ts':['Backend ENV.Example.One'],
   });
   fs.mkdirSync(path.join(dir,'Backend ENV/src/Example'),{recursive:true});
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/one.ts'),'one');
@@ -47,7 +47,7 @@ test('inventory all retained source and report unclaimed files',t=>{
   const workspace=readProject(docsDir);
   const index=prepareSourceOwnership({projectDir:dir,environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const allSource=listSourceFiles(dir);
-  const unclaimed=index.errors.filter(error=>error.includes('未被任何 Aspect 认领'));
+  const unclaimed=index.warnings.filter(warning=>warning.includes('未被任何 Aspect 认领'));
   assert.equal(allSource.length,4);
   assert.equal(unclaimed.length,2);
   assert.ok(unclaimed.some(f=>f.endsWith('orphan1.ts')));

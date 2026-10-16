@@ -65,7 +65,8 @@ test('Domain names are globally unique',t=>{
   };
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
   const result=validateDocumentRules(docsDir,{workspace:readProject(docsDir)});
-  assert.ok(result.errors.some(error=>error.includes('全局唯一')));
+  assert.ok(result.warnings.some(warning=>warning.includes('全局唯一')));
+  assert.deepEqual(result.errors, []);
 });
 
 test('Aspect display names are unique within their Domain',t=>{
@@ -77,7 +78,7 @@ test('Aspect display names are unique within their Domain',t=>{
     ],
     interfaces:[]
   }]);
-  assert.ok(validateDocumentRules(docsDir,{workspace}).errors.some(error=>error.includes('Aspect 名称在同一 Domain 内必须唯一')));
+  assert.ok(validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('Aspect 名称在同一 Domain 内必须唯一')));
 });
 
 test('interface implementation remains unique and every interface has an Aspect',t=>{
@@ -93,9 +94,9 @@ test('interface implementation remains unique and every interface has an Aspect'
       ]
     }
   ]);
-  const errors=validateDocumentRules(docsDir,{workspace}).errors.join('\n');
-  assert.match(errors,/接口被多个 Aspect 认领/);
-  assert.match(errors,/write\(\).*接口缺少实现 Aspect/);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/接口被多个 Aspect 认领/);
+  assert.match(warnings,/write\(\).*接口缺少实现 Aspect/);
 });
 
 test('every Feature Group must contain at least one project Feature',t=>{
@@ -114,8 +115,9 @@ test('every Feature Group must contain at least one project Feature',t=>{
       ]
     }
   ]);
-  const errors=validateDocumentRules(docsDir,{workspace}).errors;
-  assert.ok(errors.some(error=>error.includes('Feature Group「Empty group」必须至少包含一个 Feature')));
+  const result=validateDocumentRules(docsDir,{workspace});
+  assert.ok(result.warnings.some(warning=>warning.includes('Feature Group「Empty group」必须至少包含一个 Feature')));
+  assert.deepEqual(result.errors, []);
 });
 
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{
@@ -123,7 +125,7 @@ test('each real source is mapped to an existing Aspect and zero-line files stay 
   const {docsDir,workspace}=fixture(t,[[pathName,'']],[
     { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [pathName]:['Backend ENV//Example//One'],
+    [pathName]:['Backend ENV.Example.One'],
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
@@ -143,7 +145,7 @@ test('one source can be mapped to multiple Aspects',t=>{
       ],
       interfaces: []
     }
-  ],{[file]:['Backend ENV//Example//One','Backend ENV//Example//Two']});
+  ],{[file]:['Backend ENV.Example.One','Backend ENV.Example.Two']});
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
   assert.deepEqual(workspace.environments[0].parts.domains[0].documents.map(aspect=>aspect.resolvedImplementationFiles),[[file],[file]]);
@@ -154,11 +156,11 @@ test('missing and unclaimed files are diagnosed independently',t=>{
   const {dir,docsDir,workspace}=fixture(t,[[file,'']],[
     { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    'Backend ENV/src/Example/missing.ts':['Backend ENV//Example//One'],
+    'Backend ENV/src/Example/missing.ts':['Backend ENV.Example.One'],
   });
   const result=validateDocumentRules(docsDir,{workspace});
-  assert.ok(result.errors.some(error=>error.includes('映射目标不存在')&&error.includes('missing.ts')));
-  assert.ok(result.errors.some(error=>error.includes('未被任何 Aspect 认领')&&error.includes('present.ts')));
+  assert.ok(result.warnings.some(warning=>warning.includes('映射目标不存在')&&warning.includes('missing.ts')));
+  assert.ok(result.warnings.some(warning=>warning.includes('未被任何 Aspect 认领')&&warning.includes('present.ts')));
   const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
   assert.equal(index.sourceFiles.length,1);
 });
@@ -168,13 +170,13 @@ test('source map rejects unsafe paths, duplicate owners and unknown Aspects',t=>
   const {docsDir,workspace}=fixture(t,[[present,'']],[
     { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [present]:['Backend ENV//Example//One','Backend ENV//Example//One','Backend ENV//Example//Missing'],
-    'Backend ENV/src/Example/../escape.ts':['Backend ENV//Example//One'],
+    [present]:['Backend ENV.Example.One','Backend ENV.Example.One','Backend ENV.Example.Missing'],
+    'Backend ENV/src/Example/../escape.ts':['Backend ENV.Example.One'],
   });
-  const errors=validateDocumentRules(docsDir,{workspace}).errors.join('\n');
-  assert.match(errors,/非法源码路径/);
-  assert.match(errors,/重复/);
-  assert.match(errors,/Aspect 不存在/);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/非法源码路径/);
+  assert.match(warnings,/重复/);
+  assert.match(warnings,/Aspect 不存在/);
 });
 
 test('source claims stay within the source Environment and Domain; shared can be shared',t=>{
@@ -188,9 +190,9 @@ test('source claims stay within the source Environment and Domain; shared can be
   for(const [name,content] of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);}
   const docsDir=path.join(dir,'_docs');fs.mkdirSync(docsDir,{recursive:true});
   const sourceOwnership={
-    'Backend ENV/src/Other/one.ts':['Backend ENV//Example//One'],
-    'Backend ENV/src/shared/common.ts':['Backend ENV//Example//One'],
-    'UI ENV/src/Example/foreign.ts':['Backend ENV//Example//One'],
+    'Backend ENV/src/Other/one.ts':['Backend ENV.Example.One'],
+    'Backend ENV/src/shared/common.ts':['Backend ENV.Example.One'],
+    'UI ENV/src/Example/foreign.ts':['Backend ENV.Example.One'],
   };
   const projectJson = {
     schemaVersion: 3,
@@ -206,8 +208,8 @@ test('source claims stay within the source Environment and Domain; shared can be
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
   const workspace = readProject(docsDir);
   const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
-  assert.ok(index.errors.some(error=>error.includes('跨 Domain')));
-  assert.ok(index.errors.some(error=>error.includes('跨 Environment')));
+  assert.ok(index.warnings.some(warning=>warning.includes('跨 Domain')));
+  assert.ok(index.warnings.some(warning=>warning.includes('跨 Environment')));
 });
 
 test('source tree symlinks are rejected and excluded from inventory',t=>{
@@ -218,8 +220,8 @@ test('source tree symlinks are rejected and excluded from inventory',t=>{
   fs.mkdirSync(path.join(dir,'_docs'),{recursive:true});
   assert.deepEqual(listSourceFiles(dir),['Backend ENV/src/Example/real.ts']);
   const env=[{name:'Backend ENV',parts:{domains:[]}}];
-  const errors=buildSourceOwnershipIndex(dir,env,{docsDir:path.join(dir,'_docs'),sourceOwnership:{}}).errors.join('\n');
-  assert.match(errors,/禁止符号链接/);
+  const warnings=buildSourceOwnershipIndex(dir,env,{docsDir:path.join(dir,'_docs'),sourceOwnership:{}}).warnings.join('\n');
+  assert.match(warnings,/禁止符号链接/);
 });
 
 test('source validation is read-only',t=>{
@@ -227,7 +229,7 @@ test('source validation is read-only',t=>{
   const {docsDir}=fixture(t,[[file,'source']],[
     { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [file]:['Backend ENV//Example//One'],
+    [file]:['Backend ENV.Example.One'],
   });
   const full=path.join(path.dirname(docsDir),file),before=fs.readFileSync(full,'utf8');
   validateDocumentRules(docsDir,{workspace:readProject(docsDir)});
@@ -241,5 +243,5 @@ test('test files are rejected inside src',t=>{
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/one.test.ts'),'');
   fs.mkdirSync(path.join(dir,'_docs'),{recursive:true});
   const index=buildSourceOwnershipIndex(dir,[],{docsDir:path.join(dir,'_docs'),sourceOwnership:{}});
-  assert.ok(index.errors.some(error=>error.includes('测试文件不得位于 src/')));
+  assert.ok(index.warnings.some(warning=>warning.includes('测试文件不得位于 src/')));
 });

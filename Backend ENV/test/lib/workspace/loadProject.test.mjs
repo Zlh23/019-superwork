@@ -160,9 +160,9 @@ test("W-03：loadProject 不缓存，重新读取变化内容", async (t) => {
   assert.doesNotMatch(secondLoad.body.projectDoc.markdown, /Original Content/);
 });
 
-test("W-03：临时项目有诊断错误时随快照交付", async (t) => {
+test("W-03：文档结构问题作为警告随快照交付，且不令校验失败", async (t) => {
   const name = "test-diagnostics-" + Date.now();
-  // 创建一个结构无效的文档（缺少必需字段或格式错误）
+  // 创建可读取但不符合 Feature Group 约定的文档。
   const dir = makeTempProject(name, "Broken fixture");
   const projectFile = path.join(dir, "_docs", "project.json");
   const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
@@ -177,7 +177,12 @@ test("W-03：临时项目有诊断错误时随快照交付", async (t) => {
   assert.equal(result.status, 200, "诊断错误不应导致读取失败");
   assert.ok(Array.isArray(result.body.errors), "errors 应为数组");
   assert.ok(Array.isArray(result.body.warnings), "warnings 应为数组");
-  assert.ok(result.body.errors.some((error) => String(error).includes("必须至少包含一个 Feature")));
+  assert.deepEqual(result.body.errors, []);
+  assert.ok(result.body.warnings.some((warning) => String(warning).includes("必须至少包含一个 Feature")));
+  const outcome = validateProject(name);
+  assert.equal(outcome.ok, true);
+  assert.deepEqual(outcome.errors, []);
+  assert.ok(outcome.warnings.some((warning) => warning.includes("必须至少包含一个 Feature")));
 });
 
 test("W-03：validateProject 返回标准化结果", () => {

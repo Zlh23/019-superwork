@@ -12,7 +12,7 @@
 ## 从项目 JSON 验证源码归属
 
 - `_docs/project.json` 使用 `schemaVersion: 3`；`sourceOwnership` 使用精确源码路径，将源码映射到一个或多个 Aspect path。
-- Aspect path 格式为 `Environment//Domain//Aspect`，例如 `Backend ENV//Gateway//HTTP 文档读取`。
+- Aspect path 格式为 `Environment.Domain.Aspect`，例如 `Backend ENV.Gateway.HTTP 文档读取`。
 - 每个 Environment/src 中的真实源码至少由一个存在的 Aspect 认领。
 - 不存在的源码或 Aspect、越界路径和符号链接均视为错误。
 - 同一源码可被多个 Aspect 认领；源码仍须位于所属 Environment 和 Domain 的目录范围内。

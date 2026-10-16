@@ -4,9 +4,20 @@
 .workbench-toolbar .workbench-project-version {margin-left:auto;}
 .workbench-refresh {padding:4px 10px;border:1px solid #343c46;border-radius:4px;background:#151a21;cursor:pointer;}
 .workbench-refresh:hover {background:#202832;}
-.workbench-errors {margin-left:auto;font-size:11px;color:#fbbf24;}
-.workbench-errors summary {cursor:pointer;}
-.workbench-errors ul {position:absolute;left:8px;right:8px;top:calc(100% - 2px);max-height:55vh;overflow:auto;background:#181e26;border:1px solid #434c59;padding:14px 24px;box-shadow:0 10px 30px #0008;}
+.workbench-diagnostics {margin-left:auto;font-size:11px;color:#fca5a5;}
+.workbench-diagnostics summary {display:flex;gap:8px;cursor:pointer;}
+.workbench-diagnostics ul {position:absolute;left:8px;right:8px;top:calc(100% - 2px);max-height:55vh;overflow:auto;background:#181e26;border:1px solid #434c59;padding:14px 24px;box-shadow:0 10px 30px #0008;}
+.workbench-diagnostic-error {color:#fca5a5;}
+.warning-float {position:fixed;right:16px;bottom:16px;z-index:80;width:min(360px,calc(100vw - 24px));max-height:min(45vh,360px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #806322;border-radius:9px;background:rgba(25,27,30,.98);box-shadow:0 10px 28px #0008;color:#f4d27b;font-size:12px;}
+.warning-float-head {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:0 8px 0 12px;cursor:grab;touch-action:none;user-select:none;}
+.warning-float-head:active {cursor:grabbing;}
+.warning-float-title {display:flex;align-items:center;gap:8px;font-weight:600;}
+.warning-float-count {display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:1px solid currentColor;border-radius:999px;font-size:11px;line-height:1;}
+.warning-float-head button {width:26px;height:26px;border:0;border-radius:4px;background:#ffffff10;color:inherit;font-size:18px;line-height:1;cursor:pointer;}
+.warning-float-head button:hover {background:#ffffff20;}
+.warning-float-list {min-height:0;max-height:calc(min(45vh,360px) - 40px);overflow:auto;margin:0;padding:0 12px 6px 28px;scrollbar-gutter:stable;line-height:1.5;word-break:break-word;}
+.warning-float-list li {padding:7px 0;border-top:1px solid #ffffff12;}
+.warning-float:not(.is-expanded) {width:auto;max-height:none;}
 .workbench-error {margin:8px 12px 0;color:#fca5a5;font-size:12px;}
 .workbench-split,.workbench-documents {display:grid;min-height:0;min-width:0;overflow:hidden;}
 .workbench-split {flex:1 1 0;}

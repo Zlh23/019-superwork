@@ -27,7 +27,7 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV']);
   const firstAspect = body.environments[0].parts.domains[0].documents[0];
   assert.equal(firstAspect.aspect, '结构与源码规则');
-  assert.equal(firstAspect.path, 'Backend ENV//FileRules//结构与源码规则');
+  assert.equal(firstAspect.path, 'Backend ENV.FileRules.结构与源码规则');
   assert.equal(Object.hasOwn(firstAspect, 'id'), false);
   assert.equal(Object.hasOwn(firstAspect, 'title'), false);
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.31-alpha
+  version: 1.1.32-alpha
 paths:
   /api/projects:
     get:
@@ -81,7 +81,9 @@ components:
       additionalProperties: false
       properties:
         aspect: *a1
-        path: *a1
+        path:
+          type: string
+          description: Full Aspect path in Environment.Domain.Aspect form.
         markdown: *a1
         reading:
           type: object
@@ -199,9 +201,13 @@ components:
         errors:
           type: array
           items: *a1
+          description: >-
+            阻止本次读取或操作的错误。成功快照中为空；读取失败时由 HTTP 错误响应返回。
         warnings:
           type: array
           items: *a1
+          description: >-
+            可读取项目中的文档结构、内容或源码归属诊断。警告随成功快照返回，不阻断读取或 MCP 文档操作。
       required:
         - version
         - projectVersionLabel
