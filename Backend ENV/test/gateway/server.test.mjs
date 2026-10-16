@@ -58,8 +58,8 @@ test('project with broken docs structure returns 422', async t => {
   fs.mkdirSync(tmpDir, { recursive: true });
   const docsDir = path.join(tmpDir, '_docs');
   fs.mkdirSync(docsDir, { recursive: true });
-  // Make __Project.md a directory instead of a file - triggers load error
-  fs.mkdirSync(path.join(docsDir, '__Project.md'), { recursive: true });
+  // Make project.json a directory instead of a file - triggers load error
+  fs.mkdirSync(path.join(docsDir, 'project.json'), { recursive: true });
 
   try {
     const resp = await fetch(`${origin}/api/project?name=${tmpName}`);
@@ -90,7 +90,13 @@ test('client cancels response body before completion and server continues', asyn
   const tmpDir = path.join(PROJECTS_ROOT, tmpName);
   const docsDir = path.join(tmpDir, '_docs');
   fs.mkdirSync(docsDir, { recursive: true });
-  fs.writeFileSync(path.join(docsDir, '__Project.md'), `# Large Project\n\n${'x'.repeat(2 * 1024 * 1024)}`);
+  fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: tmpName,
+    summaryMarkdown: 'Large Project\n\n' + 'x'.repeat(2 * 1024 * 1024),
+    sourceOwnership: {},
+    environments: [],
+  }));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   // Receive headers for a large response, then close the client body before reading it.

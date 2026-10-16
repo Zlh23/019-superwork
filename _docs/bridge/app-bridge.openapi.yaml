@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.22-alpha
+  version: 1.1.23-alpha
 paths:
   /api/projects:
     get:

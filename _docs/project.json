@@ -1,0 +1,508 @@
+{
+  "schemaVersion": 1,
+  "name": "Alpha 1.1",
+  "summaryMarkdown": "Alpha 1.1 是项目结构阅读工作台，只保留 Environment、Domain、Aspect、Feature、源码和接口。Backend 从项目 JSON 建立只读快照并校验源码归属；UI 提供结构导航、Feature Group 卡片、源码树和接口 Markdown 阅读。",
+  "environments": [
+    {
+      "name": "Backend ENV",
+      "introMarkdown": "独立 Node HTTP 服务，负责 JSON 项目读取、源码归属校验和只读 HTTP 接入。通过 App Bridge 提供项目列表与项目快照。",
+      "domains": [
+        {
+          "name": "FileRules",
+          "introMarkdown": "结构与源码归属检查。",
+          "aspects": [
+            {
+              "id": "structure-rules.md",
+              "title": "结构与源码规则",
+              "featureGroups": [
+                {
+                  "title": "避免 Domain 重名或接口重复归属",
+                  "features": [
+                    "Domain 名称在项目内保持唯一。",
+                    "每个接口的签名和 Markdown 说明独立保存，并且只由一个 Aspect 实现。",
+                    "接口按完整签名比较，重载接口可由不同 Aspect 分别实现。"
+                  ]
+                },
+                {
+                  "title": "明确每个源码文件被哪些 Aspect 认领",
+                  "features": [
+                    "project.json 的 sourceOwnership 用精确源码路径将源码映射到一个或多个 Aspect。",
+                    "每个 Environment/src 中的真实源码至少映射到一个存在的 Aspect。",
+                    "不存在的源码或 Aspect、越界路径和越界符号链接均视为错误。",
+                    "多个 Aspect 可以认领同一源码，源码路径仍须位于所属 Environment 和 Domain 的目录范围内。"
+                  ]
+                },
+                {
+                  "title": "找出未被认领的源码并统计真实行数",
+                  "features": [
+                    "sourceOwnership 只列真实源码路径，不支持 glob。",
+                    "未映射的真实源码会触发错误。",
+                    "源码行数按实际内容统计，零行文件的行数为 0。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "prepareSourceOwnership()",
+                "validateDocumentRules()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "prepareSourceOwnership()",
+              "markdown": "# prepareSourceOwnership()\n\n扫描 Environment/src 下的真实源码，从项目 JSON 的 sourceOwnership 读取认领关系，验证每个文件至少由一个 Aspect 认领，并计算实际行数。"
+            },
+            {
+              "sig": "validateDocumentRules()",
+              "markdown": "# validateDocumentRules()\n\n验证 Domain 唯一性、接口与 Aspect 的唯一归属，并汇总源码映射诊断。检查过程只读。"
+            }
+          ]
+        },
+        {
+          "name": "Gateway",
+          "introMarkdown": "只读 HTTP 接入。",
+          "aspects": [
+            {
+              "id": "http-reading.md",
+              "title": "HTTP 文档读取",
+              "featureGroups": [
+                {
+                  "title": "让客户端找到项目并读取对应文档",
+                  "features": [
+                    "客户端通过 `GET /api/projects` 获取项目目录。",
+                    "客户端通过 `GET /api/project` 获取所选项目快照。",
+                    "HTTP 层不解释文档语义，也不维护额外业务状态。"
+                  ]
+                },
+                {
+                  "title": "让客户端按状态码区分请求失败原因",
+                  "features": [
+                    "非法项目名返回 400。",
+                    "缺少项目入口返回 404。",
+                    "文档读取失败返回 422。",
+                    "对已存在路径使用不支持的方法时返回 405。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "serveProjects()",
+                "serveProject()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "serveProject()",
+              "markdown": "# serveProject()\n\nGET /api/project 返回所选项目的 Alpha 1.1 快照与诊断。非法名称、缺少 project.json、读取失败和不支持的方法使用明确 HTTP 状态。"
+            },
+            {
+              "sig": "serveProjects()",
+              "markdown": "# serveProjects()\n\nGET /api/projects 返回可读取的项目目录。"
+            }
+          ]
+        },
+        {
+          "name": "ProjectDocuments",
+          "introMarkdown": "六项基础结构的文档读取。",
+          "aspects": [
+            {
+              "id": "document-reading.md",
+              "title": "基础文档读取",
+              "featureGroups": [
+                {
+                  "title": "从项目文档定位 Environment 和 Domain",
+                  "features": [
+                    "Project JSON 的 environments 数组定义项目包含的 Environment。",
+                    "Environment 的 domains 数组定义其 Domain，读取过程不依赖目录发现。",
+                    "运行时不读取或合并旧 Markdown 结构文件。"
+                  ]
+                },
+                {
+                  "title": "从 JSON 接口数据读取签名和完整说明",
+                  "features": [
+                    "每个接口在 JSON 中分别保存签名和完整 Markdown 说明。",
+                    "接口说明按 Markdown 原文交给 UI 渲染，不从伪代码或其他文本推导。",
+                    "接口说明与 Aspect 的 Feature Group 分开保存和展示。"
+                  ]
+                },
+                {
+                  "title": "按能力组呈现 Aspect 中的项目 Feature",
+                  "features": [
+                    "Aspect 在 JSON 中直接列出 Feature Group 及其 Feature。",
+                    "每个项目 Feature 使用一个句子表达，并且必须属于一个 Feature Group。",
+                    "每个 Feature Group 至少包含一个项目 Feature。",
+                    "Feature Group 中的 Feature 按 JSON 数组顺序展示。",
+                    "空 Feature Group 会产生结构诊断，避免界面显示无内容卡片。",
+                    "UI 将每个 Feature Group 渲染为一张卡片，并以项目符号列表展示其 Feature。"
+                  ]
+                },
+                {
+                  "title": "分别读取各 Aspect 的接口实现声明与源码归属",
+                  "features": [
+                    "Aspect 的 implementedInterfaces 数组记录其实现的接口签名。",
+                    "接口签名和 Markdown 说明作为独立数据保存在对应 Domain 中。",
+                    "源码归属由项目 JSON 顶层的 sourceOwnership 记录。"
+                  ]
+                },
+                {
+                  "title": "限制文档解析范围并隔离请求缓存",
+                  "features": [
+                    "结构数据只从固定入口 _docs/project.json 读取，不扫描 Markdown 文件。",
+                    "接口签名按名称及参数列表区分，返回类型的书写差异不改变接口归属。",
+                    "重载接口作为独立接口项保留。",
+                    "JSON 解析及字段验证在每次项目读取中执行，不跨请求共享解析结果。",
+                    "项目 JSON 必须是位于文档根目录中的普通文件，不能通过符号链接逃逸。",
+                    "接口说明和 Aspect Feature 数据分别读取，内容不会相互串入。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "readProject()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "readProject()",
+              "markdown": "# readProject()\n\n读取唯一项目 JSON 并标准化 Project、Environment、Domain、Aspect、Feature Group、接口 Markdown 和源码归属数据。不读取其他结构文件。"
+            }
+          ]
+        },
+        {
+          "name": "Workspace",
+          "introMarkdown": "项目读取与目录。",
+          "aspects": [
+            {
+              "id": "project-reading.md",
+              "title": "项目读取",
+              "featureGroups": [
+                {
+                  "title": "让项目读取同时返回结构快照和文档诊断",
+                  "features": [
+                    "项目读取发现包含 _docs/project.json 的目录并读取结构和源码归属。",
+                    "项目读取会返回 Alpha 1.1 项目快照。",
+                    "文档问题会随快照提供，非法名称和缺失入口使用明确的 HTTP 错误状态。"
+                  ]
+                },
+                {
+                  "title": "防止项目路径越界并准确报告读取失败",
+                  "features": [
+                    "项目名称不接受路径分隔符或上级目录跳转。",
+                    "项目目录的符号链接目标必须留在 projects 根目录内。",
+                    "读取失败返回明确错误，不伪造空快照或隐藏结构诊断。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "listProjects()",
+                "loadProject()",
+                "validateProject()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "listProjects()",
+              "markdown": "# listProjects()\n\n扫描 projects 中含 _docs/project.json 的项目，按名称排序并返回项目目录。"
+            },
+            {
+              "sig": "loadProject()",
+              "markdown": "# loadProject()\n\n校验项目名称与 JSON 入口，读取项目快照，运行只读结构和源码检查，并返回快照及诊断。"
+            },
+            {
+              "sig": "validateProject()",
+              "markdown": "# validateProject()\n\n读取项目快照并归一化为 ok、errors、warnings。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UI ENV",
+      "introMarkdown": "独立 React / Next.js 页面，通过 App Bridge 读取项目列表和项目快照，提供结构导航与阅读界面。",
+      "domains": [
+        {
+          "name": "Context",
+          "introMarkdown": "项目选择和阅读位置。",
+          "aspects": [
+            {
+              "id": "project-context.md",
+              "title": "项目与阅读位置",
+              "featureGroups": [
+                {
+                  "title": "切换项目时清除旧 Focus 并阻止旧请求覆盖新项目",
+                  "features": [
+                    "项目切换会递增请求代数，并立即清除旧项目的 Focus 和快照。",
+                    "过期请求不能覆盖新项目的读取结果。",
+                    "失败请求可以重试，错误和空项目都有明确状态。"
+                  ]
+                },
+                {
+                  "title": "只恢复当前项目中有效的阅读位置",
+                  "features": [
+                    "选择父级时会清除不属于该范围的子级选择。",
+                    "恢复保存位置时会逐级验证 Environment、Domain、Aspect 和接口。",
+                    "祖先选择失效时，其下级选择也会清除。",
+                    "Focus 按项目隔离。"
+                  ]
+                },
+                {
+                  "title": "选中 Aspect 后同步显示其接口说明",
+                  "features": [
+                    "选择 Aspect 后默认选中其首个接口。",
+                    "点击接口会更新唯一 Focus，并同步右侧接口内容。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "useContextController()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "useContextController()",
+              "markdown": "# useContextController()\n\n读取项目快照并校验版本。请求代数隔离过期响应；选择变化时清除失效的子级 Focus，并按项目恢复和保存阅读位置。"
+            }
+          ]
+        },
+        {
+          "name": "Documents",
+          "introMarkdown": "Feature、源码和接口文字阅读。",
+          "aspects": [
+            {
+              "id": "document-reading.md",
+              "title": "结构内容阅读",
+              "featureGroups": [
+                {
+                  "title": "浏览项目中的功能特性",
+                  "features": [
+                    "每个 Feature Group 显示为一张可折叠卡片，卡片标题使用组标题。",
+                    "卡片主体使用项目符号列表展示组内的项目 Feature。",
+                    "每个 Feature 是一句项目功能描述，并且必须归属于一个 Feature Group。",
+                    "每个 Feature Group 至少包含一个 Feature。",
+                    "卡片不显示额外的“Feature”标签，也不允许递归子卡片。"
+                  ]
+                },
+                {
+                  "title": "查看各方面认领的真实源码",
+                  "features": [
+                    "project.json 的 sourceOwnership 将真实源码映射到对应 Aspect。",
+                    "源码树只展示当前 Aspect 认领的真实源码文件及其实际行数，显示在右侧接口栏上方，与左侧接口列表横向并列。",
+                    "文件保留稳定编号，单子目录链可以合并展示，文件按行数排序。",
+                    "同一源码可以被多个 Aspect 认领。"
+                  ]
+                },
+                {
+                  "title": "阅读完整接口说明",
+                  "features": [
+                    "接口列表显示在右侧接口栏上方左侧，与源码树横向并列，位于完整 Markdown 内容上方。",
+                    "接口列表中的条目可以选择。",
+                    "选中接口后，右侧按 Markdown 渲染 JSON 中保存的完整说明。",
+                    "UI 不提取或拼装伪代码，也不把接口与源码建立关联。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "EnvironmentPanel()",
+                "AspectPanel()",
+                "InterfaceExplanation()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "AspectPanel()",
+              "markdown": "# AspectPanel()\n\n显示当前 Domain 的 Aspect、Feature Group 卡片、已认领源码和可选接口。源码归属与接口说明独立。"
+            },
+            {
+              "sig": "EnvironmentPanel()",
+              "markdown": "# EnvironmentPanel()\n\n显示 Environment 与 Domain 导航和正文，并将选择同步到唯一 Focus。"
+            },
+            {
+              "sig": "InterfaceExplanation()",
+              "markdown": "# InterfaceExplanation()\n\n将所选接口在 JSON 中保存的完整 Markdown 交给 MarkdownView 渲染。"
+            }
+          ]
+        },
+        {
+          "name": "Layout",
+          "introMarkdown": "页面组合、联合外框与分隔条。",
+          "aspects": [
+            {
+              "id": "workbench.md",
+              "title": "最小工作台",
+              "featureGroups": [
+                {
+                  "title": "连续浏览 Environment、Domain、Aspect、Feature Group、源码与接口说明",
+                  "features": [
+                    "左侧区域展示 Environment 和 Domain。",
+                    "中间区域展示 Aspect 和 Feature Group 卡片。",
+                    "右侧上方从左到右并列展示接口列表和源码树，下方展示所选接口的 Markdown 说明。"
+                  ]
+                },
+                {
+                  "title": "Domain 与 Aspect 作为连续外框呈现，Environment 位于框外",
+                  "features": [
+                    "Domain 和 Aspect 共用一个连续外框。",
+                    "Environment 显示在联合外框之外。",
+                    "栏宽或高度改变后，外框会重新测量边界。"
+                  ]
+                },
+                {
+                  "title": "调整各阅读区域尺寸并保存与恢复比例",
+                  "features": [
+                    "左右栏宽度可以调整。",
+                    "Environment 与 Domain 的高度可以分别调整。",
+                    "右侧接口栏将接口列表放在源码树左侧，两者横向并列在 Markdown 内容上方，各区域在可用空间内滚动。",
+                    "布局会保存各区域的比例，不会保存图形状态。"
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "DocumentWorkbench()"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "DocumentWorkbench()",
+              "markdown": "# DocumentWorkbench()\n\n组合 Environment、Domain、Aspect、Feature、源码和接口阅读区；测量 Domain 与 Aspect 联合外框，并连接分隔条和布局恢复。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sourceOwnership": {
+    "Backend ENV/src/FileRules/public.cjs": [
+      "Backend ENV/FileRules/structure-rules.md"
+    ],
+    "Backend ENV/src/FileRules/sourceOwnership.cjs": [
+      "Backend ENV/FileRules/structure-rules.md"
+    ],
+    "Backend ENV/src/FileRules/validateDocumentRules.cjs": [
+      "Backend ENV/FileRules/structure-rules.md"
+    ],
+    "Backend ENV/src/Gateway/projectRoute.ts": [
+      "Backend ENV/Gateway/http-reading.md"
+    ],
+    "Backend ENV/src/Gateway/projectsRoute.ts": [
+      "Backend ENV/Gateway/http-reading.md"
+    ],
+    "Backend ENV/src/Gateway/server.ts": [
+      "Backend ENV/Gateway/http-reading.md"
+    ],
+    "Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs": [
+      "Backend ENV/ProjectDocuments/document-reading.md"
+    ],
+    "Backend ENV/src/ProjectDocuments/readProject.cjs": [
+      "Backend ENV/ProjectDocuments/document-reading.md"
+    ],
+    "Backend ENV/src/Workspace/catalogRoot.ts": [
+      "Backend ENV/Workspace/project-reading.md"
+    ],
+    "Backend ENV/src/Workspace/projects.ts": [
+      "Backend ENV/Workspace/project-reading.md"
+    ],
+    "Backend ENV/src/Workspace/loadProject.ts": [
+      "Backend ENV/Workspace/project-reading.md"
+    ],
+    "Backend ENV/src/Workspace/projectDiscovery.ts": [
+      "Backend ENV/Workspace/project-reading.md"
+    ],
+    "Backend ENV/src/Workspace/projectPath.ts": [
+      "Backend ENV/Workspace/project-reading.md"
+    ],
+    "Backend ENV/src/shared/documentFiles.cjs": [
+      "Backend ENV/ProjectDocuments/document-reading.md"
+    ],
+    "UI ENV/src/Context/ProjectDockBar.tsx": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/context.css": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/documentNavigation.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/model.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/persistContext.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/useContextController.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Context/useContextFocus.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/Documents/components/DesignDescription.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/DomainDesignDistribution.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/EnvironmentPanel.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/InterfaceExplanation.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/MarkdownView.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/OverviewSectionsView.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/components/SourceTree.tsx": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/documents.css": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/useDocsPanelLayout.ts": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Documents/useDocumentScrollEdges.ts": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/Layout/components/DocumentWorkbench.tsx": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/framework/globals.css": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/framework/layout.tsx": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/framework/page.tsx": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/layout.css": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/layoutSettings.ts": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/shared/bridge/ProjectDocuments/overviewSections.ts": [
+      "UI ENV/Documents/document-reading.md"
+    ],
+    "UI ENV/src/shared/bridge/appBridge.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/shared/bridge/backendProxy.ts": [
+      "UI ENV/Layout/workbench.md"
+    ],
+    "UI ENV/src/shared/domainColors.ts": [
+      "UI ENV/Context/project-context.md"
+    ],
+    "UI ENV/src/shared/environmentDisplay.ts": [
+      "UI ENV/Context/project-context.md"
+    ]
+  }
+}

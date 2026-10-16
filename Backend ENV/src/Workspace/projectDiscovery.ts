@@ -5,13 +5,13 @@ import { PROJECTS_ROOT } from "./catalogRoot";
 /** Workspace 公开 Interface：跨 Domain 唯一的项目目录返回形状。 */
 export type ProjectCatalog = { projects: string[]; root: string };
 
-/** 列出带 _docs/__Project.md 的工作目录（含本仓库，便于自观测）。 */
+/** 列出带 _docs/project.json 的工作目录（含本仓库，便于自观测）。 */
 export function listProjects(): ProjectCatalog {
   const projects = fs
     .readdirSync(PROJECTS_ROOT, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .filter((entry) =>
-      fs.existsSync(path.join(PROJECTS_ROOT, entry.name, "_docs", "__Project.md")),
+      fs.existsSync(path.join(PROJECTS_ROOT, entry.name, "_docs", "project.json")),
     )
     .map((entry) => entry.name)
     .sort((left, right) => left.localeCompare(right));

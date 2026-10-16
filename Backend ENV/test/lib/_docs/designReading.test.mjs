@@ -1,34 +1,90 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {createRequire} from 'node:module';
-const require=createRequire(import.meta.url);
-const {projectDesignReading}=require('../../../src/ProjectDocuments/loadWorkspaceDocs.cjs');
+const require = createRequire(import.meta.url);
+const { readProject } = require('../../../src/ProjectDocuments/readProject.cjs');
 
-test('Aspect reading maps each second-level heading to a Feature Group and list items to Features',()=>{
- const result=projectDesignReading([
-  '# Design','实现文件：`UI ENV/src/ProjectDocuments/view.tsx`','Aspect intro prose is not a Feature.',
-  '## Workspace selection','- Users can select a project workspace.','- The selected workspace remains visible.',
-  '### Not a group','- This nested list item is not a Feature.',
-  '## Interface reading','1. Users can open an interface README.','2. The README renders as Markdown.',
-  '```md','## Fenced heading','- Fenced content is ignored.','```',
-  '## 伪代码','```pseudo','run()','```','## Source ownership','- Every source file belongs to an Aspect.',
- ].join('\n'));
- assert.deepEqual(result,{featureGroups:[
-  {title:'Workspace selection',features:['Users can select a project workspace.','The selected workspace remains visible.']},
-  {title:'Interface reading',features:['Users can open an interface README.','The README renders as Markdown.']},
-  {title:'Source ownership',features:['Every source file belongs to an Aspect.']},
- ]});
+function fixture(t, domains) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'design-reading-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const docs = path.join(dir, '_docs');
+  fs.mkdirSync(docs, { recursive: true });
+  const projectJson = {
+    schemaVersion: 1,
+    name: "Demo",
+    summaryMarkdown: "Demo",
+    sourceOwnership: {},
+    environments: [{
+      name: "Backend ENV",
+      introMarkdown: "",
+      domains: domains
+    }]
+  };
+  fs.writeFileSync(path.join(docs, 'project.json'), JSON.stringify(projectJson, null, 2));
+  return { dir, docs };
+}
+
+test('Aspect reading maps feature groups and features directly from JSON', async (t) => {
+  const { docs } = fixture(t, [{
+    name: "Workspace",
+    introMarkdown: "",
+    aspects: [{
+      id: "selection.md",
+      title: "Workspace selection",
+      featureGroups: [
+        { title: "Selection", features: ["Users can select a workspace", "The selection persists"] },
+        { title: "Interface reading", features: ["Users can open an interface README"] }
+      ],
+      implementedInterfaces: []
+    }],
+    interfaces: []
+  }]);
+  const model = readProject(docs);
+  const aspect = model.environments[0].parts.domains[0].documents[0];
+  assert.deepEqual(aspect.reading, {
+    featureGroups: [
+      { title: "Selection", features: ["Users can select a workspace", "The selection persists"] },
+      { title: "Interface reading", features: ["Users can open an interface README"] }
+    ]
+  });
 });
 
-test('Aspect reading ignores introductions, free prose, old nested headings, and interface metadata',()=>{
- const result=projectDesignReading([
-  '# Aspect','intro prose','## 简介','intro section','## Product behavior','Free prose is not a Feature.',
-  '实现 Interface：`read(left, right)`','- Users can read the project description.',
-  '### Nested heading','- Nested headings do not create Features.',
- ].join('\n'));
- assert.deepEqual(result,{featureGroups:[{title:'Product behavior',features:['Users can read the project description.']}]});
+test('empty feature groups are returned as-is', async (t) => {
+  const { docs } = fixture(t, [{
+    name: "Workspace",
+    introMarkdown: "",
+    aspects: [{
+      id: "empty.md",
+      title: "Empty",
+      featureGroups: [],
+      implementedInterfaces: []
+    }],
+    interfaces: []
+  }]);
+  const model = readProject(docs);
+  const aspect = model.environments[0].parts.domains[0].documents[0];
+  assert.deepEqual(aspect.reading, { featureGroups: [] });
 });
 
-test('an Aspect without Feature Groups returns an empty group list',()=>{
- assert.deepEqual(projectDesignReading('# Aspect\nintro prose\n## 简介\nintro section'),{featureGroups:[]});
+test('interface markdown is stored separately from aspect feature groups', async (t) => {
+  const { docs } = fixture(t, [{
+    name: "Workspace",
+    introMarkdown: "",
+    aspects: [{
+      id: "one.md",
+      title: "One",
+      featureGroups: [{ title: "Group", features: ["Feature one"] }],
+      implementedInterfaces: ["read()"]
+    }],
+    interfaces: [{ sig: "read()", markdown: "# read()\nLoads data." }]
+  }]);
+  const model = readProject(docs);
+  const domain = model.environments[0].parts.domains[0];
+  const aspect = domain.documents[0];
+  const iface = domain.interfaces[0];
+  assert.equal(aspect.reading.featureGroups.length, 1);
+  assert.equal(iface.markdown, "# read()\nLoads data.");
 });

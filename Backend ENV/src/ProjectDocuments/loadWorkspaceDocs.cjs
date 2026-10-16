@@ -1,305 +1,120 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { readDocumentFile, withDocumentFiles } = require("../shared/documentFiles.cjs");
-const ANNOTATION_FENCE_INFO = "workspace-annotations";
-const ANNOTATION_FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
-const ANNOTATION_FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
-function stripAnnotationStorageFences(md) {
-  const text = String(md || "");
-  const removals = [];
-  let open = null;
-  let offset = 0;
-  for (const line of text.split(/(?<=\n)/)) {
-    const body = line.replace(/\r?\n$/, "");
-    const lineStart = offset;
-    const lineEnd = offset + line.length;
-    if (open) {
-      const close = body.match(ANNOTATION_FENCE_CLOSE_RE);
-      if (close && close[1][0] === open.char && close[1].length >= open.len) {
-        if (open.info === ANNOTATION_FENCE_INFO) removals.push([open.start, lineEnd]);
-        open = null;
-      }
-      offset = lineEnd;
-      continue;
-    }
-    const openMatch = body.match(ANNOTATION_FENCE_OPEN_RE);
-    if (openMatch) {
-      const info = (openMatch[2] || "").trim();
-      open = { char: openMatch[1][0], len: openMatch[1].length, start: lineStart, info };
-    }
-    offset = lineEnd;
+const EXPECTED_SCHEMA_VERSION = 1;
+
+function readJson(docsDir, filename) {
+  const filePath = path.join(docsDir, filename);
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`缺少必需的 JSON 文档：${filename}`);
   }
-  if (!removals.length) return text;
-  let out = "";
-  let cursor = 0;
-  for (const [start, end] of removals) {
-    out += text.slice(cursor, start);
-    cursor = end;
+  if (fs.lstatSync(docsDir).isSymbolicLink()) throw new Error("项目文档目录不能是符号链接");
+  const root = fs.realpathSync(docsDir);
+  if (fs.lstatSync(filePath).isSymbolicLink() || !fs.statSync(filePath).isFile() || !fs.realpathSync(filePath).startsWith(`${root}${path.sep}`)) {
+    throw new Error(`JSON 文档路径无效：${filename}`);
   }
-  out += text.slice(cursor);
-  return out.replace(/\n{3,}/g, "\n\n");
-}
-
-function projectDesignReading(markdown) {
-  const featureGroups = [];
-  let fence = null, skipPseudo = false, currentGroup = null;
-  for (const line of String(markdown || "").split(/\r?\n/)) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
-      continue;
-    }
-    if (marker) {
-      fence = {char: marker[1][0], length: marker[1].length};
-      continue;
-    }
-    const heading = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
-    if (heading) {
-      const level = heading[1].length, title = heading[2];
-      if (level <= 2) {
-        skipPseudo = level === 2 && title === "伪代码";
-        currentGroup = null;
-        if (level === 2 && !skipPseudo && !/^(?:简介|intro|introduction)$/i.test(title)) {
-          currentGroup = {title, features: []};
-          featureGroups.push(currentGroup);
-        }
-      } else currentGroup = null;
-      continue;
-    }
-    if (skipPseudo || !currentGroup || /^(?:实现\s*(?:Interface|Stage\s+Behavior))\s*[：:]/i.test(line)) continue;
-    const item = line.match(/^ {0,3}(?:[-+*]|\d+[.)])\s+(.+?)\s*$/);
-    if (item) currentGroup.features.push(item[1]);
+  const raw = fs.readFileSync(filePath, "utf8");
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    throw new Error(`JSON 解析失败（${filename}）：${e.message}`);
   }
-  return {featureGroups};
-}
-
-function documentPath(docsDir, relative) {
-  const root = path.resolve(docsDir);
-  const target = path.resolve(root, relative);
-  if (target !== root && !target.startsWith(root + path.sep)) throw new Error(`文档路径越界：${relative}`);
-  if (fs.existsSync(target)) {
-    const realRoot = fs.realpathSync(root), real = fs.realpathSync(target);
-    if (real !== realRoot && !real.startsWith(realRoot + path.sep)) throw new Error(`文档路径越界：${relative}`);
-  }
-  return target;
-}
-
-function readRelative(docsDir, relative) {
-  const file = documentPath(docsDir, relative);
-  return fs.existsSync(file) ? readDocumentFile(file, "utf8") : "";
-}
-
-function stripStructure(markdown) {
-  return stripAnnotationStorageFences(markdown)
-    .replace(/```(?:structure|interfaces|controlled-flow|flow-tests)[^\n]*\r?\n[\s\S]*?```/gi, "")
-    .replace(/\n{3,}/g, "\n\n").trim();
-}
-
-function metadata(markdown, label) {
-  const result = [];
-  const re = new RegExp(`^${label}\\s*[：:]\\s*(.+)$`, "gm");
-  for (const match of markdown.matchAll(re)) {
-    const quoted = [...match[1].matchAll(/`([^`]+)`/g)].map(item=>item[1]);
-    const tokens = [];
-    if (quoted.length) tokens.push(...quoted);
-    else {
-      let depth=0,token="";
-      for(const character of match[1]) {
-        if("([{<".includes(character))depth++;
-        else if(")]}>".includes(character))depth=Math.max(0,depth-1);
-        if(/[、,，]/.test(character) && depth===0){tokens.push(token);token="";}else token+=character;
-      }
-      tokens.push(token);
-    }
-    for (const token of tokens) {
-      const value = token.trim();
-      if (value && !result.includes(value)) result.push(value);
-    }
-  }
-  return result;
-}
-
-function implementedInterfaces(markdown) { return metadata(markdown, "实现\\s*Interface"); }
-
-function parseInterfaceFile(raw) {
-  const text = String(raw || "").trim();
-  const lines = text.split(/\r?\n/);
-  let sig = "";
-  let fence = null;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
-      continue;
-    }
-    if (marker) { fence = {char: marker[1][0], length: marker[1].length}; continue; }
-    const heading = line.match(/^ {0,3}#(?!#)\s+(.+?)\s*#*\s*$/);
-    if (heading) {
-      sig = heading[1].trim();
-      break;
-    }
-  }
-  if (!sig) return null;
-  return {sig, markdown: text};
-}
-
-function loadDomainInterfaces(docsDir, envFile, domainName) {
-  const relative = path.posix.join(path.posix.dirname(envFile), domainName, "Interfaces");
-  const dir = documentPath(docsDir, relative);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, {withFileTypes: true})
-    .filter(entry => (entry.isFile() || entry.isSymbolicLink()) && /\.md$/i.test(entry.name))
-    .map(entry => {
-      const file = path.posix.join(relative, entry.name);
-      const absolute = documentPath(docsDir, file);
-      if (!fs.statSync(absolute).isFile()) return null;
-      const content = readRelative(docsDir, file);
-      const parsed = parseInterfaceFile(content);
-      if (!parsed) return null;
-      return parsed;
-    })
-    .filter(item => item)
-    .sort((a, b) => a.sig.localeCompare(b.sig));
-}
-
-function signatureKey(sig) {
-  const value = sig.replace(/^(?:interface|method)\s+/i, "").trim();
-  const open = value.indexOf("(");
-  let depth = 0, close = -1;
-  if (open >= 0) {
-    for (let index = open; index < value.length; index++) {
-      if (value[index] === "(") depth++;
-      else if (value[index] === ")" && --depth === 0) { close = index; break; }
-    }
-  }
-  return (close >= 0 ? value.slice(0, close + 1) : value).replace(/\s*,\s*/g, ",").replace(/\s+/g, " ");
-}
-
-function signature(line) {
-  const value = line.trim().replace(/^(?:interface|method)\s+/i, "").replace(/\s+\[[^\]]*\]\s*$/, "");
-  return /^[A-Za-z_]\w*\([^\n]*\)(?:\s*(?:→|->)\s*.+)?$/.test(value) ? value : "";
-}
-
-function intro(markdown) {
-  const match = String(markdown || "").match(/^##\s+简介\s*\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/m);
-  return match ? match[1].trim() : "";
-}
-
-function prose(markdown) {
-  return stripStructure(markdown).replace(/^#\s+.+$/m, "").trim();
-}
-
-function declarationDomains(markdown) {
-  const domains = [];
-  let current = null;
-  for (const block of markdown.matchAll(/```(?:structure|controlled-flow)[^\n]*\n([\s\S]*?)```/g)) {
-    for (const line of block[1].split(/\r?\n/)) {
-      const domain = line.trim().match(/^domain\s+([A-Za-z_]\w*)$/);
-      const depth = line.match(/^\s*/)[0].length;
-      if (domain) { current = {name: domain[1], interfaces: [], depth}; domains.push(current); }
-      else if (current && depth === current.depth + 2 && signature(line)) current.interfaces.push(signature(line));
-      else if (current && line.trim() && depth <= current.depth) current = null;
-    }
-  }
-  return domains;
-}
-
-function listLinkedEnvironments(projectRaw, docsDir) {
-  const declared = [...projectRaw.matchAll(/^(?:declare\s+)?environment\s+(.+)$/gm)].map(match => match[1].trim());
-  if (declared.length) return [...new Set(declared)].map(name => {
-    const stem = "_" + name.replace(/\s+/g, "-");
-    return {name, file: `${stem}/${stem}.md`};
-  });
-  const linked = [];
-  for (const match of projectRaw.matchAll(/\[([^\]]+)\]\(([^)]+\.md)\)/g)) {
-    const file = match[2].replace(/^\.\//, "");
-    if (path.basename(file) !== path.basename(path.dirname(file)) + ".md") continue;
-    if (!/^_.*-ENV\//i.test(file)) continue;
-    if (!linked.some(item => item.file === file)) linked.push({name: match[1].trim(), file});
-  }
-  if (linked.length) return linked;
-  if (!fs.existsSync(docsDir)) return [];
-  return fs.readdirSync(docsDir, {withFileTypes: true})
-    .filter(entry => entry.isDirectory() && /^_.*-ENV$/i.test(entry.name))
-    .filter(entry => fs.existsSync(path.join(docsDir, entry.name, entry.name + ".md")))
-    .map(entry => ({name: entry.name.slice(1).replace(/-/g, " "), file: `${entry.name}/${entry.name}.md`}));
-}
-
-function loadDomainDocuments(docsDir, envFile, domainName) {
-  const relative = path.posix.join(path.posix.dirname(envFile), domainName);
-  const dir = documentPath(docsDir, relative);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, {withFileTypes: true})
-    .filter(entry => entry.isFile() && /\.md$/i.test(entry.name))
-    .filter(entry => entry.name.toLowerCase() !== `${domainName}.md`.toLowerCase())
-    .map(entry => {
-      const file = path.posix.join(relative, entry.name);
-      const markdown = stripAnnotationStorageFences(readRelative(docsDir, file)).trim();
-      return {
-        id: entry.name,
-        title: markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || entry.name.replace(/\.md$/i, ""),
-        path: file,
-        markdown,
-        reading: projectDesignReading(markdown),
-        implementedInterfaces: implementedInterfaces(markdown)
-      };
-    })
-    .filter(doc => doc.markdown)
-    .sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
 }
 
 function loadWorkspaceDocs(docsDir) {
-  return withDocumentFiles(() => {
-    const projectRaw = readRelative(docsDir, "__Project.md");
-    const projectDoc = {path: "_docs/__Project.md", markdown: stripStructure(projectRaw), headText: stripStructure(projectRaw)};
-    const environments = listLinkedEnvironments(projectRaw, docsDir).map(({name, file}) => {
-      const raw = readRelative(docsDir, file);
-      const directory = documentPath(docsDir, path.posix.dirname(file));
-      const declared = declarationDomains(raw);
-      const discovered = fs.existsSync(directory)
-        ? fs.readdirSync(directory, {withFileTypes: true})
-            .filter(entry => entry.isDirectory() && fs.existsSync(path.join(directory, entry.name, entry.name + ".md")))
-            .map(entry => entry.name)
-        : [];
-      const names = [...new Set([...declared.map(domain => domain.name), ...discovered])];
-      const domains = names.map(domainName => {
-        const main = path.posix.join(path.posix.dirname(file), domainName, `${domainName}.md`);
-        const implMarkdown = stripAnnotationStorageFences(readRelative(docsDir, main));
-        const documents = loadDomainDocuments(docsDir, file, domainName);
-        const interfaces = loadDomainInterfaces(docsDir, file, domainName);
-        const declaredInterfaces = declared.find(domain => domain.name === domainName)?.interfaces || [];
-        for (const sig of declaredInterfaces) {
-          const key = signatureKey(sig);
-          if (!interfaces.find(iface => signatureKey(iface.sig) === key)) {
-            interfaces.push({sig, markdown: ""});
+    const projectJson = readJson(docsDir, "project.json");
+    if (!projectJson || typeof projectJson !== "object" || Array.isArray(projectJson)) {
+      throw new Error("project.json 顶层必须为对象");
+    }
+
+    // Validate schema version
+    if (typeof projectJson.schemaVersion !== "number" || projectJson.schemaVersion !== EXPECTED_SCHEMA_VERSION) {
+      throw new Error(`schemaVersion 不匹配：期望 ${EXPECTED_SCHEMA_VERSION}，实际 ${projectJson.schemaVersion}`);
+    }
+
+    // Validate required top-level fields
+    if (typeof projectJson.name !== "string" || !projectJson.name.trim()) throw new Error("project.json 缺少 name");
+    if (typeof projectJson.summaryMarkdown !== "string") throw new Error("project.json 缺少 summaryMarkdown");
+    if (!Array.isArray(projectJson.environments)) throw new Error("project.json 缺少 environments 数组");
+    if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
+      throw new Error("project.json 缺少 sourceOwnership 对象");
+    }
+    for (const [file, owners] of Object.entries(projectJson.sourceOwnership)) {
+      if (typeof file !== "string" || !Array.isArray(owners) || owners.some((owner) => typeof owner !== "string")) {
+        throw new Error(`sourceOwnership 项无效：${file}`);
+      }
+    }
+
+    // Build normalized response
+    const projectDoc = {
+      path: "_docs/project.json",
+      markdown: projectJson.summaryMarkdown || "",
+      headText: projectJson.summaryMarkdown || "",
+    };
+
+    const environments = projectJson.environments.map((env) => {
+      if (!env || typeof env.name !== "string" || !env.name.trim()) throw new Error("environments[] 缺少 name");
+      if (typeof env.introMarkdown !== "string") throw new Error(`environments[].introMarkdown 无效（${env.name}）`);
+      if (!Array.isArray(env.domains)) throw new Error(`environments[].domains 不是数组（${env.name}）`);
+
+      const domains = env.domains.map((domain) => {
+        if (!domain || typeof domain.name !== "string" || !domain.name.trim()) throw new Error("domains[] 缺少 name");
+        if (typeof domain.introMarkdown !== "string") throw new Error(`domains[].introMarkdown 无效（${domain.name}）`);
+        if (!Array.isArray(domain.aspects)) throw new Error(`domains[].aspects 不是数组（${domain.name}）`);
+        if (!Array.isArray(domain.interfaces)) throw new Error(`domains[].interfaces 不是数组（${domain.name}）`);
+
+        const documents = domain.aspects.map((aspect) => {
+          if (!aspect || typeof aspect.id !== "string" || !aspect.id.trim()) throw new Error("aspects[] 缺少 id");
+          if (typeof aspect.title !== "string" || !aspect.title.trim()) throw new Error(`aspects[].title 无效（${aspect.id}）`);
+          if (!Array.isArray(aspect.featureGroups)) throw new Error(`aspects[].featureGroups 不是数组（${aspect.id}）`);
+          if (!Array.isArray(aspect.implementedInterfaces) || aspect.implementedInterfaces.some((sig) => typeof sig !== "string")) {
+            throw new Error(`aspects[].implementedInterfaces 无效（${aspect.id}）`);
           }
-        }
-      const domain = {name: domainName, intro: intro(implMarkdown), documents, interfaces};
-      Object.defineProperty(domain, "hasMainDocument", {value: Boolean(implMarkdown.trim())});
-      return domain;
+          for (const group of aspect.featureGroups) {
+            if (!group || typeof group.title !== "string" || !group.title.trim() || !Array.isArray(group.features) || group.features.some((feature) => typeof feature !== "string")) {
+              throw new Error(`Feature Group 无效（${aspect.id}）`);
+            }
+          }
+          const markdown = [
+            `# ${aspect.title}`,
+            ...aspect.featureGroups.flatMap((group) => [`\n## ${group.title}`, ...group.features.map((feature) => `- ${feature}`)]),
+          ].join("\n");
+          return {
+            id: aspect.id,
+            title: aspect.title,
+            path: "_docs/project.json",
+            markdown,
+            reading: { featureGroups: aspect.featureGroups },
+            implementedInterfaces: aspect.implementedInterfaces,
+          };
+        });
+
+        const interfaces = domain.interfaces.map((iface) => {
+          if (!iface || typeof iface.sig !== "string" || !iface.sig.trim()) throw new Error("interfaces[] 缺少 sig");
+          if (typeof iface.markdown !== "string") throw new Error(`interfaces[].markdown 无效（${iface.sig}）`);
+          return { sig: iface.sig, markdown: iface.markdown };
+        });
+
+        return {
+          name: domain.name,
+          intro: domain.introMarkdown || "",
+          documents,
+          interfaces,
+        };
       });
+
       return {
-        name,
-        file,
-        markdown: stripStructure(raw),
-        parts: {intro: prose(raw), domains},
-        ...(raw.length === 0 ? {error: "缺少 Environment 文档"} : {})
+        name: env.name,
+        file: "_docs/project.json",
+        markdown: env.introMarkdown,
+        parts: { intro: env.introMarkdown || "", domains },
       };
     });
-    return {projectDoc, environments};
-  });
+
+    const model = { projectDoc, environments };
+    Object.defineProperty(model, "sourceOwnership", { value: projectJson.sourceOwnership });
+    return model;
 }
 
-module.exports = {
-  loadWorkspaceDocs,
-  loadDomainDocuments,
-  loadDomainInterfaces,
-  listLinkedEnvironments,
-  projectDesignReading,
-  implementedInterfaces,
-  stripAnnotationStorageFences,
-  documentPath
-};
+module.exports = { loadWorkspaceDocs };

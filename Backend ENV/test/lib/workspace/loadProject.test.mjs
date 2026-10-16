@@ -16,12 +16,18 @@ import { validateProject, normalizeValidationOutcome } from "../../../src/Worksp
 import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 
 // 辅助：创建临时项目目录
-function makeTempProject(name, content) {
+function makeTempProject(name, summaryMarkdown) {
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
   const docsDir = path.join(dir, "_docs");
   fs.mkdirSync(docsDir, { recursive: true });
-  fs.writeFileSync(path.join(docsDir, "__Project.md"), content);
+  fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({
+    schemaVersion: 1,
+    name,
+    summaryMarkdown,
+    sourceOwnership: {},
+    environments: [],
+  }));
   return dir;
 }
 
@@ -61,7 +67,7 @@ test("W-03：项目目录符号链接不能读取 projects 根目录之外的内
   const name = "test-project-symlink-" + Date.now();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-outside-"));
   fs.mkdirSync(path.join(outside, "_docs"), { recursive: true });
-  fs.writeFileSync(path.join(outside, "_docs", "__Project.md"), "# Outside Project");
+  fs.writeFileSync(path.join(outside, "_docs", "project.json"), JSON.stringify({schemaVersion:1,name:"Outside",summaryMarkdown:"Outside",sourceOwnership:{},environments:[]}));
   fs.symlinkSync(outside, path.join(PROJECTS_ROOT, name), "dir");
   t.after(() => {
     fs.rmSync(path.join(PROJECTS_ROOT, name), { recursive: true, force: true });
@@ -76,35 +82,35 @@ test("W-03：loadProject 缺失入口返回 404", () => {
   assert.equal(result.status, 404, "不存在的名称应返回 404");
 });
 
-test("W-03：临时项目缺失 _docs/__Project.md 返回 404", async (t) => {
+test("W-03：临时项目缺失 _docs/project.json 返回 404", async (t) => {
   const name = "test-missing-entry-" + Date.now();
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
-  // 创建项目目录但不创建 _docs/__Project.md
+  // 创建项目目录但不创建 _docs/project.json
 
   t.after(() => {
     cleanupTempProject(name);
   });
 
   const result = loadProject(name);
-  assert.equal(result.status, 404, "缺少 _docs/__Project.md 应返回 404");
+  assert.equal(result.status, 404, "缺少 _docs/project.json 应返回 404");
 });
 
-test("W-03：临时项目 __Project.md 不可读（为目录）返回 422", async (t) => {
+test("W-03：临时项目 project.json 不可读（为目录）返回 422", async (t) => {
   const name = "test-unreadable-entry-" + Date.now();
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
   const docsDir = path.join(dir, "_docs");
   fs.mkdirSync(docsDir, { recursive: true });
-  // 用目录而非文件作为 __Project.md
-  fs.mkdirSync(path.join(docsDir, "__Project.md"), { recursive: true });
+  // 用目录而非文件作为 project.json
+  fs.mkdirSync(path.join(docsDir, "project.json"), { recursive: true });
 
   t.after(() => {
     cleanupTempProject(name);
   });
 
   const result = loadProject(name);
-  assert.equal(result.status, 422, "__Project.md 为目录时应返回 422");
+  assert.equal(result.status, 422, "project.json 为目录时应返回 422");
 });
 
 test("W-03：两个临时项目返回各自独立内容", async (t) => {
@@ -146,7 +152,7 @@ test("W-03：loadProject 不缓存，重新读取变化内容", async (t) => {
 
   // 修改项目内容
   const docsDir = path.join(PROJECTS_ROOT, name, "_docs");
-  fs.writeFileSync(path.join(docsDir, "__Project.md"), "# Updated Content");
+  fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({schemaVersion:1,name,summaryMarkdown:"Updated Content",sourceOwnership:{},environments:[]}));
 
   const secondLoad = loadProject(name);
   assert.equal(secondLoad.status, 200);
@@ -157,10 +163,11 @@ test("W-03：loadProject 不缓存，重新读取变化内容", async (t) => {
 test("W-03：临时项目有诊断错误时随快照交付", async (t) => {
   const name = "test-diagnostics-" + Date.now();
   // 创建一个结构无效的文档（缺少必需字段或格式错误）
-  makeTempProject(name, "# Project\n- [Backend ENV](_Backend-ENV/_Backend-ENV.md)");
-  fs.mkdirSync(path.join(PROJECTS_ROOT, name, "_docs/_Backend-ENV"), { recursive: true });
-  // 链接到一个空的 Environment 文档，让读取器将问题作为结构诊断带回快照。
-  fs.writeFileSync(path.join(PROJECTS_ROOT, name, "_docs/_Backend-ENV/_Backend-ENV.md"), "");
+  const dir = makeTempProject(name, "Broken fixture");
+  const projectFile = path.join(dir, "_docs", "project.json");
+  const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
+  project.environments = [{name:"Backend ENV",introMarkdown:"",domains:[{name:"Workspace",introMarkdown:"",aspects:[{id:"bad.md",title:"Broken",featureGroups:[{title:"Empty group",features:[]}],implementedInterfaces:[]}],interfaces:[]}]}];
+  fs.writeFileSync(projectFile, JSON.stringify(project));
 
   t.after(() => {
     cleanupTempProject(name);
@@ -170,7 +177,7 @@ test("W-03：临时项目有诊断错误时随快照交付", async (t) => {
   assert.equal(result.status, 200, "诊断错误不应导致读取失败");
   assert.ok(Array.isArray(result.body.errors), "errors 应为数组");
   assert.ok(Array.isArray(result.body.warnings), "warnings 应为数组");
-  assert.ok(result.body.errors.some((error) => String(error).includes("缺少 Environment 文档")));
+  assert.ok(result.body.errors.some((error) => String(error).includes("必须至少包含一个 Feature")));
 });
 
 test("W-03：validateProject 返回标准化结果", () => {

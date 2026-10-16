@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "Alpha 1.1",
+  "summaryMarkdown": "Alpha 1.1 project documentation.",
+  "sourceOwnership": {},
+  "environments": [
+    {
+      "name": "Backend ENV",
+      "introMarkdown": "Backend environment.",
+      "domains": [
+        {
+          "name": "Workspace",
+          "introMarkdown": "Workspace domain.",
+          "aspects": [
+            {
+              "id": "project-reading.md",
+              "title": "Project reading",
+              "featureGroups": [
+                {
+                  "title": "Project discovery",
+                  "features": ["List available projects"]
+                }
+              ],
+              "implementedInterfaces": ["loadProject(name)"]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "loadProject(name)",
+              "markdown": "# loadProject(name)\nLoads a project by name."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

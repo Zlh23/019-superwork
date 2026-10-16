@@ -12,7 +12,7 @@ export function loadProject(name:string):ProjectResult {
     const dir=safeProjectDir(name);
     if(!dir)return {status:400,body:{error:"非法项目名"}};
     const docsDir=path.join(dir,"_docs");
-    if(!fs.existsSync(path.join(docsDir,"__Project.md")))return {status:404,body:{error:"没有 _docs/__Project.md"}};
+    if(!fs.existsSync(path.join(docsDir,"project.json")))return {status:404,body:{error:"没有 _docs/project.json"}};
     try {
       const model=readProject(docsDir);
       const diagnostics=validateDocumentRules(docsDir,{workspace:model});

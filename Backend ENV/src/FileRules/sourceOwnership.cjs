@@ -5,7 +5,6 @@ const path = require("node:path");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
 const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css)$/;
-const SOURCE_MAP = "__SourceMap.json";
 
 function isSymlink(absolute) {
   try { return fs.lstatSync(absolute).isSymbolicLink(); }
@@ -58,30 +57,18 @@ function ownerRecords(environments) {
   ));
 }
 
-function readSourceMap(docsDir, errors) {
-  const file = path.join(docsDir, SOURCE_MAP);
-  if (!fs.existsSync(file)) {
-    errors.push(`缺少源码映射文件：${SOURCE_MAP}`);
+function readSourceOwnership(value, errors) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push("project.json 缺少有效的 sourceOwnership 对象");
     return {};
   }
-  try {
-    if (isSymlink(file) || !fs.realpathSync(file).startsWith(`${fs.realpathSync(docsDir)}${path.sep}`)) {
-      throw new Error("文件路径越界或为符号链接");
-    }
-    const value = JSON.parse(readDocumentFile(file, "utf8"));
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("顶层必须是对象");
-    return value;
-  } catch (error) {
-    errors.push(`${SOURCE_MAP} 无法读取：${error instanceof Error ? error.message : "JSON 格式错误"}`);
-    return {};
-  }
+  return value;
 }
 
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
-  const docsDir = options.docsDir || path.join(projectDir, "_docs");
   const { files: sourceFiles, links } = sourceInventory(projectDir);
   const errors = [];
-  const sourceMap = readSourceMap(docsDir, errors);
+  const sourceMap = readSourceOwnership(options.sourceOwnership, errors);
   const owners = ownerRecords(environments);
   const ownerById = new Map(owners.map((record) => [record.ownerId, record]));
   const claimsByPath = new Map();

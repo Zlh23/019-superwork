@@ -49,3 +49,10 @@ This document records implementation and cleanup work. Its entries are developme
 - Placed the interface list on the left and the source tree on the right, side by side above the README.
 - Updated the Layout and Documents specs to state the exact left-to-right order.
 - Verification: UI tests, typecheck, lint, and production build passed.
+
+## Store project structure in one JSON file — 1.1.23-alpha
+
+- Migrated the project structure, Feature Groups, interface Markdown, and source ownership map into `_docs/project.json`; the Backend now reads JSON only.
+- Removed the old Project, Environment, Domain, interface Markdown, and standalone source map files from `_docs`; retained the seven development specs, architecture note, OpenAPI document, and this history.
+- Updated the development specs and interface descriptions to match JSON-only reads. The App Bridge response shape and UI reading behavior remain unchanged.
+- Verification: Backend tests 56/56 and typecheck passed; UI tests 49/49, typecheck, lint, and production build passed. The live project snapshot has 2 Environments, 7 Domains, 7 Aspects, 21 Feature Groups, 76 Features, 13 Interfaces, and zero errors or warnings. All 43 source files are claimed.
