@@ -132,6 +132,12 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 
 最终源码 diff：新增 11 行、删除 40 行，净减少 29 行；测试 diff 新增 8 行、删除 21 行。验证：Backend 61/61 测试、类型检查、`git diff --check` 均通过。
 
+## Aspect 优化 4/7 — B-04 Gateway — 1.1.15-alpha
+
+移除项目目录路由上的重复 try/catch，改由 Gateway 统一的错误包装返回 OpenAPI 规范的 `{error}`。新增真实 HTTP 500 测试验证项目目录读取失败时不会额外返回 `projects` 字段；保留客户端断开和服务关闭的资源清理逻辑。
+
+源码 diff：新增 1 行、删除 8 行，净减少 7 行；Gateway 测试新增 16 行。验证：Backend 62/62 测试、类型检查、`git diff --check` 均通过。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。

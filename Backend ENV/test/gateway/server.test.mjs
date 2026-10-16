@@ -133,3 +133,19 @@ test('response shape matches OpenAPI Error schema', async t => {
   assert.ok(typeof body.error === 'string');
   assert.deepEqual(Object.keys(body), ['error']);
 });
+
+test('project catalog failures use the shared OpenAPI Error response', async t => {
+  const originalReadDir = fs.readdirSync;
+  fs.readdirSync = (target, ...args) => {
+    if (path.resolve(target) === path.resolve(PROJECTS_ROOT)) throw new Error('catalog unavailable');
+    return originalReadDir(target, ...args);
+  };
+  t.after(() => { fs.readdirSync = originalReadDir; });
+
+  const origin = await server(t);
+  const response = await fetch(origin + '/api/projects');
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.deepEqual(Object.keys(body), ['error']);
+  assert.equal(body.error, 'catalog unavailable');
+});
