@@ -38,8 +38,8 @@ Action: Select a valid project, choose a Domain/Aspect/interface, switch to anot
 Expected: Focus clears while the new project is loading, no previous project's child selection appears in the new project, and each project's valid saved position restores independently.
 Evidence Mode: frontend
 
-Observed: Switching to the disposable fixture replaced the original `InterfaceExplanation()` focus with that project's `prepareSourceOwnership()` entry; returning to `010-my-ai-workspace` restored `InterfaceExplanation()`.
-Judgment: PASS
+Observed: The earlier run recorded switching to a disposable fixture and restoring `InterfaceExplanation()`, but its screenshot evidence is missing. In the current live catalog only `010-my-ai-workspace` is available, so I could not repeat the cross-project UI action without creating a fixture. Automated UI tests still cover a late response, saved Focus isolation, and retry.
+Judgment: INCONCLUSIVE
 
 ## Test UI.Frame.04 — Measure the joint Domain/Aspect outline
 
@@ -47,7 +47,7 @@ Action: At the available viewport, inspect the Domain/Aspect frame, then change 
 Expected: One continuous outline encloses Domain and Aspect, Environment stays outside it, and the outline follows the resized content without stale edges.
 Evidence Mode: frontend
 
-Observed: The outline remained continuous around Domain and Aspect with Environment outside it. Pointer dragging changed the structure/interface ratio from 55 to 58; changing the Environment/Domain height from 30 to 32 and back left the frame aligned. Reload restored the saved width ratio of 58. The viewport itself remained 2071×933 screenshot pixels.
+Observed: At 2071×933, the outline remained continuous around Domain and Aspect with Environment outside it. In this final integration run, pointer dragging changed the structure/interface ratio from 57 to 62; the outline stayed aligned. Dragging the Feature/source splitter changed its value from 65 to 70 and back to 65. Reload restored ratios 57 and 65. The live screenshot was captured and visually inspected in the Codex conversation.
 Evidence: ![调整面板后 Domain 与 Aspect 的联合外框](./_AI-verification/frame-04.jpg)
 Judgment: PASS
 
@@ -85,7 +85,7 @@ Expected: Environment, Domain, Aspect and Feature remain readable in the existin
 Evidence Mode: both
 
 Observed: The live project snapshot returned 200 with two Environments and seven Aspects. Recursive snapshot inspection found no source claim or change-plan fields. The browser showed the Documents reading path, expanded Feature card, real source tree, and selected `InterfaceExplanation()` content. No source plan/status labels appeared. Existing zero-line files continue to report zero in backend and UI tests.
-Evidence: ![当前版本的真实源码与接口阅读界面](./_AI-verification/source-removal-01.jpg)
+Evidence: [Current API and source ownership evidence](./_AI-verification/alpha-1.1.18-api-reading.json). The corresponding live UI screenshot was captured and visually inspected in the Codex conversation, but the CUA screenshot interface did not provide a local export path.
 Judgment: PASS
 
 ## Test UI.Interface.07 — Render the complete interface README
@@ -94,8 +94,8 @@ Action: Refresh the live project snapshot and select `InterfaceExplanation()`.
 Expected: The right pane renders the full interface README, including its H1 signature and Markdown body; interface display does not depend on source ownership.
 Evidence Mode: both
 
-Observed: GET `/api/project?name=010-my-ai-workspace` returned 200 with zero errors and warnings. Its `InterfaceExplanation()` payload contained the full `# InterfaceExplanation()` README. The live page displayed that heading and the README paragraph in the right pane; the source tree remained independently populated with real files.
-Evidence: Live browser capture was opened and visually inspected during the 1.1.10-alpha acceptance run.
+Observed: GET `/api/project?name=010-my-ai-workspace` returned 200 with zero errors and warnings. Its `InterfaceExplanation()` payload contained the full README. The current live page displayed the `InterfaceExplanation()` heading and Markdown paragraph in the right pane; the source tree remained independently populated with real files.
+Evidence: [Current API and source ownership evidence](./_AI-verification/alpha-1.1.18-api-reading.json). A current browser screenshot was captured and visually inspected in the Codex conversation, but no local screenshot path was exposed by the capture interface.
 Judgment: PASS
 
 ## Optimization and structure redesign — 1.1.10-alpha
@@ -159,6 +159,12 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 ## Aspect 优化累计统计 — B-01 至 U-03
 
 七阶段生产源码合计新增 21 行、删除 65 行，净减少 44 行；测试文件合计新增 25 行、删除 21 行，净增加 4 行。删除生产文件 1 个：`Backend ENV/src/Workspace/diagnosticOutcome.ts`（B-03，逻辑已合并进 `loadProject.ts`）。统计按每阶段相对前一阶段提交的 Git diff 合计，版本、锁文件与文档不计入生产源码行数。
+
+## Final integration — 1.1.18-alpha
+
+验证：Backend `npm test` 62/62、`npm run typecheck` 通过；UI `npm test` 48/48、`npm run typecheck`、`npm run lint`、`npm run build` 通过。运行服务的 UI 与 Backend 均返回 HTTP 200。实时 `/api/project` 归属盘点：43 个源码文件、43 个唯一认领、0 个未认领、0 errors、0 warnings；`InterfaceExplanation()` README 完整存在，见 `alpha-1.1.18-api-reading.json`。浏览器真实页面在 2071×933 下完成接口阅读和两处分隔条拖动/恢复，联合外框保持连续，刷新恢复比例。窄窗口未验证。
+
+证据限制：CUA 截图已在本次会话中捕获并人工检查，但截图 API 未返回可写入仓库的路径。`check_ai_verification.py <project-root> evidence` 仍报告 UI.Context.03 缺截图、UI.Interface.07 缺截图；UI.Source.06 和 UI.Interface.07 的当前 Backend 证据已补齐。UI.Context.03 保持 INCONCLUSIVE，因为当前项目目录中只有一个可选项目，无法在真实 UI 复现切换项目。
 
 ## Environment 工具栏位置 — 1.1.11-alpha
 
