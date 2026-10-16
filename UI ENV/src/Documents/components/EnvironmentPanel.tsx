@@ -37,8 +37,7 @@ import {
   ENV_SPLIT_MIN,
 } from "@/Layout/layoutSettings";
 import { buildSourceTree, SourceTree, SourceChangeList } from "@/Documents/components/SourceTree";
-import { DesignDistribution, domainDistributionGroups, environmentDistributionGroups, projectDistributionGroups, INTERNAL_DOCUMENT_COLORS } from "@/Documents/components/DomainDesignDistribution";
-import { InterfaceExplanation } from "@/Documents/components/InterfaceExplanation";
+import { DesignDistribution, aspectDistributionGroups, environmentDistributionGroups, projectDistributionGroups, ASPECT_COLORS } from "@/Documents/components/DomainDesignDistribution";
 
 function resolveRowStatus(r: TestRow): TestStatus {
   if (r.status === "pass" || r.status === "fail" || r.status === "pending") {
@@ -207,7 +206,7 @@ const DOMAIN_DOC_TAB_PREFIX = "__document__:";
 
 const EMPTY_DOMAINS: EnvDomain[] = [];
 
-/** 右侧：Environment 顶层页签 → 固定概览框 / Domain 框（中间可拖分割） */
+/** Left pane: the original Environment and Domain selector/content arrangement. */
 export function EnvironmentPanel({
   environments,
   view,
@@ -264,15 +263,13 @@ export function EnvironmentPanel({
   );
 
   const sectionTabs = useMemo(
-    () =>
-      domains.map((d) => ({
-        id: d.name,
-        label: d.name,
-        envName: env?.name,
-        domain: d.name,
-        color: domainColors[d.name],
-        status: aggregateStatus(domainTestRows(d)),
-      })),
+    () => domains.map((domain) => ({
+      id: domain.name,
+      envName: env?.name,
+      domain: domain.name,
+      color: domainColors[domain.name],
+      status: aggregateStatus(domainTestRows(domain)),
+    })),
     [domains, domainColors, env?.name],
   );
 
@@ -280,8 +277,17 @@ export function EnvironmentPanel({
 
   return (
     <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
-      <DesignDistribution label="Environment" groups={projectDistributionGroups(environments).map((group,index)=>({...group,title:displayEnvName(group.title),envName:group.id,status:aggregateStatus(envTestRows(environments[index]))}))}
-        activeId={activeName} onChange={id=>reportFocus({envName:id,domain:"",interface:"",internalFile:""})} />
+      <DesignDistribution
+        label="Environment"
+        groups={projectDistributionGroups(environments).map((group, index) => ({
+          ...group,
+          title: displayEnvName(group.title),
+          envName: group.id,
+          status: aggregateStatus(envTestRows(environments[index])),
+        }))}
+        activeId={activeName}
+        onChange={(id) => reportFocus({ envName: id, domain: "", interface: "", internalFile: "" })}
+      />
 
       {!env ? (
         <div className="doc-tabbed-panel env-scroll min-h-0 flex-1 overflow-auto">
@@ -331,17 +337,25 @@ export function EnvironmentPanel({
                 />
 
                 <div className="env-domains-slot doc-tabbed">
-                  {!sectionTabs.length ? (
+                  {!domains.length ? (
                     <div className="doc-tabbed-panel">
                       <p className="domain-empty">没有 Domain</p>
                     </div>
                   ) : (
                     <>
-                      <DesignDistribution label="Domain" groups={environmentDistributionGroups(domains).map(group=>({...group,...sectionTabs.find(tab=>tab.id===group.id)}))}
-                        activeId={sectionId} onChange={id=>reportFocus({envName:activeName,domain:id,interface:"",internalFile:""})} />
+                      <DesignDistribution
+                        label="Domain"
+                        groups={environmentDistributionGroups(domains).map((group) => ({
+                          ...group,
+                          ...sectionTabs.find((tab) => tab.id === group.id),
+                        }))}
+                        activeId={sectionId}
+                        onChange={(id) => reportFocus({ envName: activeName, domain: id, interface: "", internalFile: "" })}
+                      />
                       <div className="doc-tabbed-panel env-domain-scroll">
                         {activeDomain ? (
                           <DomainSection
+                            mode="overview"
                             envName={env.name}
                             domain={activeDomain}
                             activeTab={ifaceSig}
@@ -353,13 +367,13 @@ export function EnvironmentPanel({
                             onDomainSplitChange={setDomainSplit}
                             onDesignSplitChange={setDesignSplit}
                             onIfaceChange={(sig) => {
+                              if (sig === ifaceSig) return;
                               const target = {
                                 envName: activeName,
                                 domain: sectionId,
                                 interface: sig,
                               };
                               onInterfaceActivate?.(target);
-                              if (sig === ifaceSig) return;
 
                               reportFocus({
                                 envName: target.envName,
@@ -396,7 +410,49 @@ export function EnvironmentPanel({
   );
 }
 
+type AspectPanelProps = Pick<Props, "environments" | "view" | "focus" | "onDocsFocus" | "onInterfaceActivate">;
+
+/** Aspect navigation and the selected document's original Feature reading surface. */
+export function AspectPanel({ environments, view, focus = null, onDocsFocus, onInterfaceActivate }: AspectPanelProps) {
+  const env = environments.find((item) => item.name === view.activeName) || null;
+  const domain = env?.parts.domains.find((item) => item.name === view.sectionId) || null;
+  const domainColors = useMemo(() => colorsForDomains(environments.flatMap((item) => (item.parts?.domains || []).map((entry) => entry.name))), [environments]);
+  const { domainSplit, designSplit, setDomainSplit, setDesignSplit } = useDocsPanelLayout();
+  if (!env || !domain) return <div className="aspect-panel" />;
+
+  return (
+    <div className="aspect-panel" aria-label="Aspect 内容">
+      <DomainColorProvider colors={domainColors}>
+        <TypeHoverProvider catalog={Object.assign({}, ...environments.map((item) => item.types || {}), env.types || {})} envName={env.name}>
+          <TypeHoverScope className="aspect-panel__scope">
+            <DomainSection
+              mode="aspect"
+              envName={env.name}
+              domain={domain}
+              activeTab={view.ifaceSig}
+              designTab={view.designTab}
+              focus={focus}
+              accentColor={domainColors[domain.name]}
+              domainSplit={domainSplit}
+              designSplit={designSplit}
+              onDomainSplitChange={setDomainSplit}
+              onDesignSplitChange={setDesignSplit}
+              onIfaceChange={(sig) => {
+                const target = { envName: env.name, domain: domain.name, interface: sig };
+                onInterfaceActivate?.(target);
+                onDocsFocus?.({ ...target, internalFile: view.designTab });
+              }}
+              onDesignTabChange={(tab) => onDocsFocus?.({ envName: env.name, domain: domain.name, interface: "", internalFile: tab })}
+            />
+          </TypeHoverScope>
+        </TypeHoverProvider>
+      </DomainColorProvider>
+    </div>
+  );
+}
+
 export function DomainSection({
+  mode = "all",
   envName,
   domain,
   activeTab,
@@ -409,6 +465,7 @@ export function DomainSection({
   onIfaceChange,
   onDesignTabChange,
 }: {
+  mode?: "all" | "overview" | "aspect";
   envName: string;
   domain: EnvDomain;
   activeTab: string;
@@ -427,22 +484,22 @@ export function DomainSection({
   const designStackRef = useRef<HTMLDivElement>(null);
   const draggingSplit = useRef(false);
   const draggingDesignSplit = useRef(false);
-  const designItems = (domain.documents || []).map((doc, index) => ({
+  const aspectItems = (domain.documents || []).map((doc, index) => ({
       id: `${DOMAIN_DOC_TAB_PREFIX}${doc.id}`,
       label: doc.title,
-      color: INTERNAL_DOCUMENT_COLORS[index % INTERNAL_DOCUMENT_COLORS.length],
+      color: ASPECT_COLORS[index % ASPECT_COLORS.length],
       envName,
       domain: domain.name,
       internalFile: `${DOMAIN_DOC_TAB_PREFIX}${doc.id}`,
     }));
-  const resolvedDesignTab =
-    designTab && designItems.some((item) => item.id === designTab)
+  const resolvedAspectId =
+    designTab && aspectItems.some((item) => item.id === designTab)
       ? designTab
-      : designItems[0]?.id || "";
-  const activeDocument = domain.documents?.find(
-    (doc) => `${DOMAIN_DOC_TAB_PREFIX}${doc.id}` === resolvedDesignTab,
+      : aspectItems[0]?.id || "";
+  const activeAspectDoc = domain.documents?.find(
+    (doc) => `${DOMAIN_DOC_TAB_PREFIX}${doc.id}` === resolvedAspectId,
   );
-  const ownedIfaces = activeDocument?.implementedInterfaces || [];
+  const ownedIfaces = activeAspectDoc?.implementedInterfaces || [];
   const selectionScope = `${envName}|${domain.name}`;
   const localSelection = expandedSelection.scope === selectionScope ? expandedSelection.sig : "";
   // Context-selected methods win; otherwise keep a valid local choice, then use the first owned method.
@@ -488,29 +545,25 @@ export function DomainSection({
 
   const hasFields = Boolean(domain.fields?.length);
   const fields = domain.fields || [];
-  const expandedIface =
-    expandedIfaceSig
-      ? domain.interfaces.find((i) => i.sig === expandedIfaceSig) || null
-      : null;
   const selectImplementedInterface = (sig: string) => {
     setExpandedSelection({ scope: selectionScope, sig });
     onIfaceChange(sig);
   };
-  const activeSourceFiles = activeDocument?.sourceClaims
-    ? activeDocument.sourceClaims.map(claim => claim.path)
-    : [...new Set([...(activeDocument?.resolvedImplementationFiles || []), ...(activeDocument?.implementationFiles || [])])];
+  const activeSourceFiles = activeAspectDoc?.sourceClaims
+    ? activeAspectDoc.sourceClaims.map(claim => claim.path)
+    : [...new Set([...(activeAspectDoc?.resolvedImplementationFiles || []), ...(activeAspectDoc?.implementationFiles || [])])];
   const activeSourceLineCounts = new Map(
-    (activeDocument?.resolvedImplementationFileStats || []).map(({ path, lineCount }) => [path, lineCount]),
+    (activeAspectDoc?.resolvedImplementationFileStats || []).map(({ path, lineCount }) => [path, lineCount]),
   );
   const activeSourceMaxLines = activeSourceFiles.reduce(
     (maximum, file) => Math.max(maximum, activeSourceLineCounts.get(file) || 0),
     0,
   );
-  const activeSourceTree = buildSourceTree(activeSourceFiles, activeSourceLineCounts, activeDocument?.sourceClaims || [], activeDocument?.sourceChanges || []);
+  const activeSourceTree = buildSourceTree(activeSourceFiles, activeSourceLineCounts, activeAspectDoc?.sourceClaims || [], activeAspectDoc?.sourceChanges || []);
 
   return (
     <div
-      className="domain-section"
+      className={`domain-section${mode === "all" ? "" : ` domain-section--${mode}`}`}
       data-env={envName}
       data-domain={domain.name}
       style={
@@ -575,35 +628,36 @@ export function DomainSection({
       />
 
       <div className="domain-content-slot doc-tabbed">
-        {!designItems.length ? (
+        {!aspectItems.length ? (
           <div className="doc-tabbed-panel">
-            <p className="domain-empty">没有内部设计文档</p>
+          <p className="domain-empty">当前 Aspect 没有内容</p>
           </div>
         ) : (
           <>
-            <DesignDistribution label="内部设计" groups={domainDistributionGroups(domain).map((group,index)=>({...group,...designItems[index],title:group.title}))}
-              activeId={resolvedDesignTab} onChange={id=>{setExpandedSelection({ scope: selectionScope, sig: "" });onDesignTabChange(id);}} />
+            <DesignDistribution label="Aspect" groups={aspectDistributionGroups(domain).map((group,index)=>({...group,...aspectItems[index],title:group.title}))}
+              activeId={resolvedAspectId} onChange={id=>{setExpandedSelection({ scope: selectionScope, sig: "" });onDesignTabChange(id);}} />
             <div
               className="doc-tabbed-panel domain-content-body domain-design-document"
               role="tabpanel"
               ref={designStackRef}
               data-env={envName}
               data-domain={domain.name}
-              data-internal-file={resolvedDesignTab}
+              data-entity-type="Aspect"
+              data-internal-file={resolvedAspectId}
             >
                 <div
                   className="domain-design-desc"
                   style={{ flex: `0 0 ${designSplit * 100}%` }}
                 >
-                  {activeDocument?.implementationSkills?.length ? (
-                    <div className="design-source-files" aria-label="该设计使用的 Skill">
+                  {activeAspectDoc?.implementationSkills?.length ? (
+                    <div className="design-source-files" aria-label="该 Aspect 使用的 Skill">
                       <span className="design-interface-links__label">Skill</span>
-                      {(activeDocument.implementationSkills || []).map((skill) => (
+                      {(activeAspectDoc.implementationSkills || []).map((skill) => (
                         <code key={skill}>{skill}</code>
                       ))}
                     </div>
                   ) : null}
-                  <DesignDescription key={activeDocument?.path} reading={activeDocument?.reading} />
+                  <DesignDescription key={activeAspectDoc?.path} reading={activeAspectDoc?.reading} />
                 </div>
 
                 <div
@@ -623,7 +677,7 @@ export function DomainSection({
                 <div className="domain-design-methods">
                   <aside
                     className="domain-design-source-list"
-                    aria-label="该设计认领的源码"
+                    aria-label="该 Aspect 认领的源码"
                   >
                     <span className="domain-design-pane-label">源码</span>
                     {!activeSourceFiles.length ? (
@@ -631,50 +685,37 @@ export function DomainSection({
                     ) : (
                       <SourceTree node={activeSourceTree} maxLines={activeSourceMaxLines} />
                     )}
-                    <SourceChangeList changes={activeDocument?.sourceChanges || []} errors={activeDocument?.sourceChangeErrors || []} />
+                    <SourceChangeList changes={activeAspectDoc?.sourceChanges || []} errors={activeAspectDoc?.sourceChangeErrors || []} />
                   </aside>
                   <div className="domain-design-interface-pane">
-                    <nav
-                      className="domain-design-interface-tabs"
-                      aria-label="该设计的方法与阶段行为"
-                      role="tablist"
-                    >
+                    <nav className="domain-design-interface-list" aria-label="该 Aspect 的方法与阶段行为">
+                      <span className="domain-design-pane-label">接口</span>
                       {!ownedIfaces.length ? (
-                        <span className="domain-design-pane-label">未认领方法或阶段行为</span>
-                      ) : ownedIfaces.map((sig) => {
+                        <p className="domain-empty">未认领方法或阶段行为</p>
+                      ) : <ul className="domain-design-interface-list__items">{ownedIfaces.map((sig) => {
                           const selected = expandedIfaceSig === sig;
                           const status = aggregateStatus(
                             (domain.interfaces.find((i) => i.sig === sig)?.phases || [])
                               .flatMap((p) => p.rows || p.aiRows || []),
                           );
                           return (
-                            <button
-                              key={sig}
-                              type="button"
-                              role="tab"
-                              className={`design-method-tab${selected ? " is-active" : ""}${status ? ` is-${status}` : ""}`}
-                              aria-selected={selected}
-                              onClick={() => selectImplementedInterface(sig)}
-                              data-env={envName}
-                              data-domain={domain.name}
-                              data-internal-file={resolvedDesignTab}
-                              data-interface={sig}
-                            >
-                              {domain.interfaces.find((i) => i.sig === sig)?.declarationKind === "stage-behavior" ? `阶段行为 · ${sig}` : sig}
-                            </button>
+                            <li key={sig}>
+                              <button
+                                type="button"
+                                className={`design-method-list-item${selected ? " is-active" : ""}${status ? ` is-${status}` : ""}`}
+                                aria-current={selected ? "true" : undefined}
+                                onClick={() => selectImplementedInterface(sig)}
+                                data-env={envName}
+                                data-domain={domain.name}
+                                data-internal-file={resolvedAspectId}
+                                data-interface={sig}
+                              >
+                                {domain.interfaces.find((i) => i.sig === sig)?.declarationKind === "stage-behavior" ? `阶段行为 · ${sig}` : sig}
+                              </button>
+                            </li>
                           );
-                        })}
+                        })}</ul>}
                     </nav>
-                    <div className="domain-design-method-pseudo" role="tabpanel">
-                      {expandedIface ? (
-                        <InterfaceExplanation
-                          iface={expandedIface}
-                          sourceFiles={activeSourceFiles}
-                        />
-                      ) : (
-                        <p className="domain-empty">选择上方接口查看伪代码</p>
-                      )}
-                    </div>
                   </div>
                 </div>
             </div>

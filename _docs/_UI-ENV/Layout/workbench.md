@@ -8,7 +8,7 @@
 
 ## 几何与持久化
 
-左侧为文档区域，右侧上方为项目选择，下方为 STAGES 与 CONTROL。左右两大区域不绘制外边框或内阴影，保留区域背景、内部卡片和可拖动分隔条。mainSplit 默认 0.5，范围 0.28–0.72；controlSplit 默认 0.48，表示项目选择下方区域中 STAGES 所占比例，范围 0.18–0.78（CONTROL 最小 0.22）。旧概览比例只在读取旧存储时用于一次性归一化；格式 2 不再保存概览比例。
+左侧为文档区域，右侧上方为项目选择，下方为 STAGES 与 CONTROL。Domain 区与中间 Aspect 共用一条连续外框，Environment 留在框外。外框沿两区联合轮廓形成带折角的十边形，使用当前 Domain 的强调色；跟随栏宽与 Environment/Domain 高度拖动更新。Aspect 不另加独立外框。保留区域背景、内部卡片和可拖动分隔条。mainSplit 默认 0.5，范围 0.28–0.72；controlSplit 默认 0.48，表示项目选择下方区域中 STAGES 所占比例，范围 0.18–0.78（CONTROL 最小 0.22）。旧概览比例只在读取旧存储时用于一次性归一化；格式 2 不再保存概览比例。
 
 layoutSettings 保存 `my-ai-workspace:layout`，兼容旧 drawers 键及旧 overview/stages 比例；成功读取后写为 {{PersistedLayoutState}}。局部更新保留其他 Domain 字段，防止文档分栏覆盖工作台分栏。Documents 的 env/domain/design 比例使用同一 chrome 存储，默认 0.3 / 0.34 / 0.42，范围分别 0.16–0.58 / 0.09–0.62 / 0.22–0.70。首帧使用默认值，挂载后恢复，恢复前不回写。
 

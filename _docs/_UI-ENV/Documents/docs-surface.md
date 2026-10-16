@@ -105,7 +105,7 @@ Domain 内容分为概览与内部设计两栏；简介与状态在同一概览�
 
 可滚动文档区域仅在相应方向仍有被裁切内容时显示边缘渐隐：到顶取消上边缘，到底取消下边缘，无溢出不显示。横向表格与代码同理。浏览器根据 scrollTop/Left、client 与 scroll 尺寸更新显示标记；滚动、内容变更和尺寸变化刷新，不解释文档语义，不修改 Focus，卸载释放观察器。
 
-类型引用由当前 Environment 的合并类型目录解析，支持显式标记与正文、字段中的已声明类型名称；点击或键盘激活后向浮动窗口提交真实 Environment/类型身份。阅读内容使用 {{DesignReading}} 的 intro 与 sections，字段定义来自文档解析器。
+类型引用由当前 Environment 的合并类型目录解析，支持显式标记与正文、字段中的已声明类型名称；点击或键盘激活后向浮动窗口提交真实 Environment/类型身份。Aspect 阅读内容只使用 {{DesignReading}} 的 features；每个 Feature 沿用可展开卡片样式，不增加可见 Feature 标签或简介。Aspect 文档仍通过原有导航选择；接口选择保留在原位置，使用可点击列表，对应伪代码在 Control Flow 左侧展示。字段定义来自文档解析器。
 
 
 类型引用与定义目录共用 TypeRichText / TypeDefinitionContent 和类型预览样式。悬停显示临时定义预览；点击后关闭悬停层并将 Environment 与类型身份交给 Review 浮动窗口，字段沿用三列定义表，不创建另一套卡片字段布局。

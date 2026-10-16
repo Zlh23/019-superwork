@@ -1,7 +1,7 @@
 @import "../Annotations/annotation.css";
 @import "../ProjectInspector/inspection.css";
 
-/* Workbench chrome and the two document/diagram columns. */
+/* Workbench chrome and the Environment/Domain, Aspect, and diagram columns. */
 .workbench-root {
   position: relative;
   display: flex;
@@ -15,7 +15,7 @@
 }
 
 
-/* Left documents | right project selector and STAGES/CONTROL panes. */
+/* Original Environment/Domain layout | Aspect | project selector and diagrams. */
 .workbench-split {
   flex: 1 1 0;
   min-height: 0;
@@ -24,6 +24,36 @@
   background: transparent;
 }
 
+.workbench-documents {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.domain-aspect-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.workbench-documents:has(> .domain-aspect-frame) .env-domains-slot.doc-tabbed {
+  border-color: transparent;
+}
+
+.workbench-documents:has(> .domain-aspect-frame) .workbench-middle,
+.workbench-documents:has(> .domain-aspect-frame) .workbench-document-splitter {
+  background: var(--doc-tab-surface, #14181e);
+}
+
+.workbench-documents:has(> .domain-aspect-frame) .aspect-panel {
+  padding: 1px;
+}
 
 .workbench-card {
   background: #15181d;
@@ -33,15 +63,24 @@
 
 .workbench-left {
   flex: 0 0 auto;
-  min-width: 240px;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: #15181d;
 }
 
+.workbench-middle {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #15181d;
+}
 
-.workbench-left .flow-workbench-panel {
+.workbench-left .flow-workbench-panel,
+.workbench-middle .flow-workbench-panel {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
@@ -58,6 +97,9 @@
   align-self: stretch;
 }
 
+.workbench-document-splitter {
+  z-index: 1;
+}
 
 .workbench-v-splitter::before {
   content: "";
@@ -138,6 +180,65 @@
   overflow: auto;
 }
 
+.workbench-control .workbench-pane-body {
+  overflow: hidden;
+}
+
+.control-flow-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 32%) minmax(0, 1fr);
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.control-pseudocode-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid #303741;
+  background: #14181e;
+}
+
+.control-pseudocode-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 28px;
+  padding: 6px 9px;
+  border-bottom: 1px solid #2a3038;
+  color: #aeb6c2;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.control-pseudocode-caption small {
+  min-width: 0;
+  overflow: hidden;
+  color: #788392;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-pseudocode-scroll {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
+.control-diagram-pane {
+  min-width: 0;
+  min-height: 0;
+}
+
 
 .workbench-h-splitter {
   position: relative;
@@ -201,6 +302,7 @@
 .workbench-empty {
   margin: 16px 12px;
 }
+
 
 
 .workbench-control .diagram-section-canvas,

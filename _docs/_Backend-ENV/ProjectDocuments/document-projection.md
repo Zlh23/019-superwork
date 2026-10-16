@@ -32,7 +32,7 @@ Domain 源码仅来自内部设计。历史 `view.md` 导航页已退役；Proje
 
 ## 内部设计描述投影
 
-loadWorkspaceDocs为每份内部设计提供reading：无标题intro与按Markdown标题层级组织的sections（title、markdown、children）。标题与实现元数据不进入intro。内部设计直接使用无标题正文；`简要描述` 不再被隐藏或视为简介标记。独立「伪代码」章节仍由方法阅读界面解析，从描述投影去除。围栏内的标题行保留为代码；跨段Markdown引用定义在分段后仍有效。描述结构是文档读取投影，不改变FlowIR、Interface体或源码归属。FileRules要求每份内部设计存在非空开头简述。
+loadWorkspaceDocs 为每份 Aspect 提供 `reading.features`，每个 Feature 具有 title、markdown、children，按 Markdown 标题层级组织。无标题开头简述和明确的「简介 / intro / introduction」章节不进入 Feature 阅读投影；实现元数据与独立「伪代码」章节也不进入卡片。原始 Markdown 保留，FileRules 不再要求开头简述。`简要描述` 仍是普通主题；围栏内标题保留为代码，Markdown 引用定义随 Feature 分段保留。该投影不改变 FlowIR、Interface 体或源码归属。
 
 ## Environment 简介段
 

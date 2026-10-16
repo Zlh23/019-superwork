@@ -121,7 +121,7 @@ test("工作台内部设计遵守统一文件格式", () => {
     for (const domain of environment.parts.domains || []) {
       for (const document of domain.documents || []) {
         assert.match(document.markdown, /^#\s+\S.+$/m, document.path);
-        assert.ok(document.reading.intro.trim(), document.path);
+        assert.ok(Array.isArray(document.reading.features), document.path);
         if (document.implementedInterfaces.length > 0) {
           assert.ok(
             document.implementationFiles.length > 0 || document.implementationSkills.length > 0,
@@ -550,20 +550,13 @@ test("伪代码块缺失与缺 Interface 体是两种不同诊断", () => {
   );
 });
 
-test("内部设计开头简述使用 document.reading.intro", () => {
+test("Aspect 只有 Feature 时不要求额外的开头简述", () => {
   const model = cloneModel(readProject(workspaceDocsDir));
-  const doc = model.environments
-    .find((environment) => environment.name === "Backend ENV")
-    .parts.domains.find((domain) => domain.name === "Workspace")
-    .documents.find((document) => document.id === "project-workflows.md");
-  doc.reading.intro = "";
+  const env = model.environments.find(environment => environment.parts.domains.some(domain => domain.name === "Workspace"));
+  const doc = env.parts.domains.find(domain => domain.name === "Workspace").documents[0];
+  doc.reading = { features: [{title: "目标", markdown: "卡片内容", children: []}] };
   const result = validateDocumentRules(workspaceDocsDir, { workspace: model });
-  assert.ok(
-    result.errors.includes(
-      "Backend ENV/Workspace/project-workflows.md: 内部设计缺少无标题的开头简述",
-    ),
-    result.errors.join("\n"),
-  );
+  assert.ok(!result.errors.some(error => error.includes("缺少无标题的开头简述")), result.errors.join("\n"));
 });
 
 test("UI 合并投影不能替代原始声明：FileRules 只读原始事实", () => {
@@ -744,7 +737,7 @@ test("F-04 同一 owner 认领两个同 basename 文件时逐行映射歧义必�
             id: "d.md",
             path: "_Backend-ENV/Compiler/d.md",
             markdown: "# 标题\n\n简述",
-            reading: { intro: "简述", sections: [] },
+            reading: { features: [] },
             implementationFiles: ["Backend ENV/src/Compiler/a/x.cjs", "Backend ENV/src/Compiler/b/x.cjs"],
             implementationSkills: [],
             implementedInterfaces: ["sig()"],
@@ -875,7 +868,7 @@ test("F-03 已声明 Environment/Domain 内的无 owner 运行时源码必须报
             id: "d.md",
             path: "_Backend-ENV/Compiler/d.md",
             markdown: "# 标题\n\n简述",
-            reading: { intro: "简述", sections: [] },
+            reading: { features: [] },
             implementationFiles: ["Backend ENV/src/Compiler/claimed.cjs"],
             implementationSkills: [],
             implementedInterfaces: [],

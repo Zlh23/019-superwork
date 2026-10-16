@@ -256,7 +256,9 @@ function projectDesignReading(markdown) {
     node.children.forEach(finish);
   };
   finish(root);
-  return {intro: root.markdown, sections: root.children};
+  // Aspect reading contains Feature cards only; introductory prose is not a card.
+  const features = root.children.filter(feature => !/^(?:简介|intro|introduction)$/i.test(feature.title));
+  return {features};
 }
 
 const { parseSourceChanges } = require("./sourceChanges.cjs");

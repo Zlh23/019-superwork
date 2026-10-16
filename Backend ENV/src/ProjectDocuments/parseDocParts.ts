@@ -44,6 +44,7 @@ export type ProjectDocPayload = {
   phases: DocPhase[];
 };
 
-export type DesignSection = { title: string; markdown: string; children: DesignSection[] };
+export type Feature = { title: string; markdown: string; children: Feature[] };
 
-export type DesignReading = { intro: string; sections: DesignSection[] };
+/** The selected Aspect document projects only its Feature cards. */
+export type DesignReading = { features: Feature[] };

@@ -8,6 +8,7 @@ export type PersistedLayoutState = {
   /** Format 2 stores the actual STAGES share of the area below the project selector. */
   version: 2;
   mainSplit: number;
+  documentSplit: number;
   controlSplit: number;
   envSplit: number;
   domainSplit: number;
@@ -33,6 +34,9 @@ export const CONTROL_SPLIT_DEFAULT = 0.48;
 export const MAIN_SPLIT_MIN = 0.28;
 export const MAIN_SPLIT_MAX = 0.72;
 export const MAIN_SPLIT_DEFAULT = 0.5;
+export const DOCUMENT_SPLIT_MIN = 0.3;
+export const DOCUMENT_SPLIT_MAX = 0.75;
+export const DOCUMENT_SPLIT_DEFAULT = 0.58;
 export const DIVIDER_SIZE_PX = 8;
 
 /** Convert the pointer's divider-center coordinate to the panes-only ratio. */
@@ -67,6 +71,10 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 
 export function clampMainSplit(value: unknown): number {
   return clamp(value, MAIN_SPLIT_MIN, MAIN_SPLIT_MAX, MAIN_SPLIT_DEFAULT);
+}
+
+export function clampDocumentSplit(value: unknown): number {
+  return clamp(value, DOCUMENT_SPLIT_MIN, DOCUMENT_SPLIT_MAX, DOCUMENT_SPLIT_DEFAULT);
 }
 
 export function clampControlSplit(value: unknown): number {
@@ -111,6 +119,7 @@ function toCurrentLayout(value: StoredLayout): PersistedLayoutState {
   return {
     version: LAYOUT_STORAGE_VERSION,
     mainSplit: clampMainSplit(value.mainSplit),
+    documentSplit: clampDocumentSplit(value.documentSplit),
     controlSplit,
     envSplit: clampEnvSplit(value.envSplit),
     domainSplit: clampDomainSplit(value.domainSplit),
@@ -150,6 +159,7 @@ export function writePersistedLayout(state: Partial<PersistedLayoutState>): void
     const next = toCurrentLayout({
       version: LAYOUT_STORAGE_VERSION,
       mainSplit: state.mainSplit ?? previous?.mainSplit ?? MAIN_SPLIT_DEFAULT,
+      documentSplit: state.documentSplit ?? previous?.documentSplit ?? DOCUMENT_SPLIT_DEFAULT,
       controlSplit: state.controlSplit ?? previous?.controlSplit ?? CONTROL_SPLIT_DEFAULT,
       envSplit: state.envSplit ?? previous?.envSplit ?? ENV_SPLIT_DEFAULT,
       domainSplit: state.domainSplit ?? previous?.domainSplit ?? DOMAIN_SPLIT_DEFAULT,

@@ -20,5 +20,4 @@
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| intro | string | 开头简述 |
-| sections | DesignSection[] | 可折叠主题集合 |
+| features | Feature[] | 可折叠卡片集合，每个 Feature 包含 title、markdown、children；无独立简介字段 |

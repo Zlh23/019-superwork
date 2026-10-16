@@ -11,16 +11,19 @@ import {
 import {
   CONTROL_SPLIT_DEFAULT,
   clampControlSplit,
+  DOCUMENT_SPLIT_DEFAULT,
+  clampDocumentSplit,
   MAIN_SPLIT_DEFAULT,
   clampMainSplit,
   readPersistedLayout,
   writePersistedLayout,
 } from "../layoutSettings";
 
-export type LayoutDragEdge = "main" | "control";
+export type LayoutDragEdge = "main" | "documents" | "control";
 
 type LayoutSnapshot = {
   mainSplit: number;
+  documentSplit: number;
   controlSplit: number;
   hydrated: boolean;
 };
@@ -31,11 +34,13 @@ type LayoutStore = {
   subscribe: (listener: () => void) => () => void;
   restore: () => void;
   setMainSplit: (value: number | ((previous: number) => number)) => void;
+  setDocumentSplit: (value: number | ((previous: number) => number)) => void;
   setControlSplit: (value: number | ((previous: number) => number)) => void;
 };
 
 const DEFAULT_LAYOUT_SNAPSHOT: LayoutSnapshot = {
   mainSplit: MAIN_SPLIT_DEFAULT,
+  documentSplit: DOCUMENT_SPLIT_DEFAULT,
   controlSplit: CONTROL_SPLIT_DEFAULT,
   hydrated: false,
 };
@@ -46,18 +51,23 @@ function createLayoutStore(): LayoutStore {
   const publish = (next: LayoutSnapshot) => {
     if (
       next.mainSplit === snapshot.mainSplit &&
+      next.documentSplit === snapshot.documentSplit &&
       next.controlSplit === snapshot.controlSplit &&
       next.hydrated === snapshot.hydrated
     ) return;
     snapshot = next;
     listeners.forEach((listener) => listener());
   };
-  const update = (key: "mainSplit" | "controlSplit", value: number | ((previous: number) => number)) => {
+  const update = (key: "mainSplit" | "documentSplit" | "controlSplit", value: number | ((previous: number) => number)) => {
     const previous = snapshot[key];
     const requested = typeof value === "function" ? value(previous) : value;
     publish({
       ...snapshot,
-      [key]: key === "mainSplit" ? clampMainSplit(requested) : clampControlSplit(requested),
+      [key]: key === "mainSplit"
+        ? clampMainSplit(requested)
+        : key === "documentSplit"
+          ? clampDocumentSplit(requested)
+          : clampControlSplit(requested),
     });
   };
 
@@ -72,11 +82,13 @@ function createLayoutStore(): LayoutStore {
       const persisted = readPersistedLayout();
       publish({
         mainSplit: persisted ? clampMainSplit(persisted.mainSplit) : MAIN_SPLIT_DEFAULT,
+        documentSplit: persisted ? clampDocumentSplit(persisted.documentSplit) : DOCUMENT_SPLIT_DEFAULT,
         controlSplit: persisted ? clampControlSplit(persisted.controlSplit) : CONTROL_SPLIT_DEFAULT,
         hydrated: true,
       });
     },
     setMainSplit(value) { update("mainSplit", value); },
+    setDocumentSplit(value) { update("documentSplit", value); },
     setControlSplit(value) { update("controlSplit", value); },
   };
 }
@@ -84,7 +96,7 @@ function createLayoutStore(): LayoutStore {
 /** Owns only divider geometry and restoration for the shared chrome. */
 export function useWorkbenchLayout() {
   const [store] = useState(createLayoutStore);
-  const { mainSplit, controlSplit, hydrated } = useSyncExternalStore(
+  const { mainSplit, documentSplit, controlSplit, hydrated } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
@@ -97,11 +109,15 @@ export function useWorkbenchLayout() {
 
   useEffect(() => {
     if (!hydrated) return;
-    writePersistedLayout({ mainSplit, controlSplit });
-  }, [hydrated, mainSplit, controlSplit]);
+    writePersistedLayout({ mainSplit, documentSplit, controlSplit });
+  }, [hydrated, mainSplit, documentSplit, controlSplit]);
 
   const setMainSplit = useCallback((value: number | ((previous: number) => number)) => {
     store.setMainSplit(value);
+  }, [store]);
+
+  const setDocumentSplit = useCallback((value: number | ((previous: number) => number)) => {
+    store.setDocumentSplit(value);
   }, [store]);
 
   const setControlSplit = useCallback((value: number | ((previous: number) => number)) => {
@@ -122,9 +138,11 @@ export function useWorkbenchLayout() {
 
   return {
     mainSplit,
+    documentSplit,
     controlSplit,
     hydrated,
     setMainSplit,
+    setDocumentSplit,
     setControlSplit,
     beginDrag,
     endDrag,

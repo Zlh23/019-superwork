@@ -33,8 +33,8 @@ function clampPosition(point: Point, width: number, height: number): Point {
 }
 
 export function InspectionSurface({ project, focus = null, onNavigate, status, readError }: InspectionSurfaceProps) {
-  const [activeKind, setActiveKind] = useState<InspectionTab>("overview");
-  const [expanded, setExpanded] = useState(true);
+  const [activeKind, setActiveKind] = useState<InspectionTab | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [position, setPosition] = useState<Point | null>(null);
   const [typeTarget, setTypeTarget] = useState<ProjectTypeTarget | null>(null);
@@ -135,7 +135,7 @@ export function InspectionSurface({ project, focus = null, onNavigate, status, r
     ...(size ? { width: size.width, height: expanded ? size.height : "auto", maxHeight: "calc(100vh - 12px)" } : {}),
   };
 
-  return <section ref={panel} style={style} className={`workspace-diagnostics workspace-diagnostics-${activeKind}`}
+  return <section ref={panel} style={style} className={`workspace-diagnostics${activeKind ? ` workspace-diagnostics-${activeKind}` : ""}`}
     role="region" aria-label="项目检查" data-inspection-status={effectiveStatus}>
     <div className="workspace-diagnostics-tabs" role="tablist" aria-label="项目检查页签"
       onPointerDown={(event) => {
@@ -156,11 +156,19 @@ export function InspectionSurface({ project, focus = null, onNavigate, status, r
       }}>
       {tabs.map(({ kind, label }) => <button key={kind} type="button" role="tab" aria-selected={activeKind === kind}
         aria-controls={expanded ? "project-inspector-panel" : undefined} className={activeKind === kind ? "is-active" : ""}
-        onClick={() => { setExpanded((value) => activeKind === kind ? !value : true); setActiveKind(kind); }}>
+        onClick={() => {
+          if (activeKind === kind && expanded) {
+            setExpanded(false);
+            setActiveKind(null);
+          } else {
+            setActiveKind(kind);
+            setExpanded(true);
+          }
+        }}>
         <span>{label}</span>{kind === "error" || kind === "warn" ? <span className="workspace-diagnostics-count">{(kind === "error" ? project?.errors : project?.warnings)?.length || 0}</span> : null}
       </button>)}
     </div>
-    {expanded ? <div id="project-inspector-panel" className="workspace-diagnostics-body" role="tabpanel" aria-label={labels[activeKind]}>
+    {expanded && activeKind ? <div id="project-inspector-panel" className="workspace-diagnostics-body" role="tabpanel" aria-label={labels[activeKind]}>
       {effectiveStatus === "loading" ? <p role="status">正在读取项目检查信息</p>
         : effectiveStatus === "error" ? <p role="alert">{readError || project?.error || "项目检查信息读取失败"}</p>
           : effectiveStatus === "idle" && !project ? <p>选择项目查看检查信息</p>

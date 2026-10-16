@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useDocumentScrollEdges } from "@/Documents/useDocumentScrollEdges";
-import { EnvironmentPanel } from "@/Documents/components/EnvironmentPanel";
+import { AspectPanel, EnvironmentPanel } from "@/Documents/components/EnvironmentPanel";
 import { ProjectDockBar } from "@/Context/ProjectDockBar";
 import { PseudoDiagramConnectors } from "@/Documents/components/PseudoDiagramConnectors";
 import { useContextFocus } from "@/Context/useContextFocus";
@@ -16,6 +16,8 @@ import { renderProjectInspector } from "@/ProjectInspector";
 import {
   CONTROL_SPLIT_MAX,
   CONTROL_SPLIT_MIN,
+  DOCUMENT_SPLIT_MIN,
+  DOCUMENT_SPLIT_MAX,
   DIVIDER_SIZE_PX,
   MAIN_SPLIT_MIN,
   MAIN_SPLIT_MAX,
@@ -24,6 +26,64 @@ import {
 
 
 type Props = { initialProjects: string[]; initialListError?: string };
+
+/** One outline follows the union of Domain and Aspect, leaving Environment outside. */
+function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string }) {
+  const [frame, setFrame] = useState<{ points: string; color: string } | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const domain = container.querySelector<HTMLElement>(".env-domains-slot");
+    const aspect = container.querySelector<HTMLElement>(".workbench-middle");
+    let animation = 0;
+    const measure = () => {
+      if (!domain || !aspect) {
+        setFrame(null);
+        return;
+      }
+      const bounds = container.getBoundingClientRect();
+      const d = domain.getBoundingClientRect();
+      const a = aspect.getBoundingClientRect();
+      if (!d.width || !d.height || !a.width || !a.height) {
+        setFrame(null);
+        return;
+      }
+      const left = d.left - bounds.left + 0.5;
+      const top = a.top - bounds.top + 0.5;
+      const right = a.right - bounds.left - 0.5;
+      const bottom = Math.min(bounds.height, Math.max(d.bottom, a.bottom) - bounds.top) - 0.5;
+      const elbowX = a.left - bounds.left + 0.5;
+      const elbowY = d.top - bounds.top + 0.5;
+      const cut = Math.max(0, Math.min(10, (right - elbowX) / 4, (elbowY - top) / 4, (bottom - elbowY) / 4));
+      // The stepped rectangle has ten vertices: four outer chamfers and the Domain/Aspect elbow.
+      const points = [
+        [elbowX + cut, top], [right - cut, top], [right, top + cut],
+        [right, bottom - cut], [right - cut, bottom], [left + cut, bottom],
+        [left, bottom - cut], [left, elbowY], [elbowX, elbowY], [elbowX, top + cut],
+      ].map(point => point.join(",")).join(" ");
+      const color = getComputedStyle(domain).getPropertyValue("--domain-accent").trim() || "#59677a";
+      setFrame(current => current?.points === points && current.color === color ? current : { points, color });
+    };
+    const scheduleMeasure = () => {
+      cancelAnimationFrame(animation);
+      animation = requestAnimationFrame(measure);
+    };
+    const observer = new ResizeObserver(scheduleMeasure);
+    observer.observe(container);
+    if (domain) observer.observe(domain);
+    if (aspect) observer.observe(aspect);
+    scheduleMeasure();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(animation);
+    };
+  }, [containerRef, scopeKey]);
+
+  return frame ? <svg className="domain-aspect-frame" aria-hidden="true">
+    <polygon points={frame.points} fill="none" stroke={frame.color} strokeWidth="1" strokeLinejoin="miter" />
+  </svg> : null;
+}
 
 type DividerOrientation = "vertical" | "horizontal";
 type WorkbenchDividerProps = {
@@ -83,6 +143,7 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
   const layout = useWorkbenchLayout();
   const {controlPortOrder,controlPortOrderByIdentity,onStagePortOrder,onStagePortOrderByIdentity} = useDiagramPortOrder(workspace.project?.name || "");
   const mainSplitRef = useRef<HTMLDivElement>(null);
+  const documentSplitRef = useRef<HTMLDivElement>(null);
   const panesRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -91,9 +152,11 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
 
   const onMainSplitMove = useCallback((event: ReactPointerEvent) => {
     if (layout.draggingRef.current !== "main") return;
-    const box = mainSplitRef.current?.getBoundingClientRect();
-    if (!box || box.width <= DIVIDER_SIZE_PX) return;
-    layout.setMainSplit(splitRatioFromDividerCenter(event.clientX - box.left, box.width));
+    const split = mainSplitRef.current;
+    const box = split?.getBoundingClientRect();
+    const availableWidth = box?.width || 0;
+    if (!box || availableWidth <= DIVIDER_SIZE_PX) return;
+    layout.setMainSplit(splitRatioFromDividerCenter(event.clientX - box.left, availableWidth));
   }, [layout]);
 
   const onControlSplitMove = useCallback((event: ReactPointerEvent) => {
@@ -101,6 +164,15 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
     const box = panesRef.current?.getBoundingClientRect();
     if (!box || box.height <= DIVIDER_SIZE_PX) return;
     layout.setControlSplit(splitRatioFromDividerCenter(event.clientY - box.top, box.height));
+  }, [layout]);
+
+  const onDocumentSplitMove = useCallback((event: ReactPointerEvent) => {
+    if (layout.draggingRef.current !== "documents") return;
+    const split = documentSplitRef.current;
+    const box = split?.getBoundingClientRect();
+    const availableWidth = box?.width || 0;
+    if (!box || availableWidth <= DIVIDER_SIZE_PX) return;
+    layout.setDocumentSplit(splitRatioFromDividerCenter(event.clientX - box.left, availableWidth));
   }, [layout]);
 
   const payload = workspace.project;
@@ -117,23 +189,21 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
 
       <div className="workbench-split" ref={mainSplitRef} style={{ gridTemplateColumns: `minmax(0, ${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0, ${1 - layout.mainSplit}fr)` }}>
         <PseudoDiagramConnectors />
-        <section
-          className="workbench-card workbench-left"
-          aria-label="文档"
+        <div
+          className="workbench-documents"
+          ref={documentSplitRef}
+          style={{ gridTemplateColumns: `minmax(0, ${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0, ${1 - layout.documentSplit}fr)` }}
         >
+        <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           {payload ? (
             <main key={payload.name || "empty"} className="flow-workbench-panel docs-workspace">
-              <div className="side-pane docs-pane">
-                <div className="side-panel-content">
-                  <EnvironmentPanel
-                    environments={payload.environments || []}
-                    view={workspace.documentView}
-                    focus={workspace.focus}
-                    onDocsFocus={workspace.setDocsFocus}
-                    onInterfaceActivate={workspace.activateVisibleInterface}
-                  />
-                </div>
-              </div>
+              <EnvironmentPanel
+                environments={payload.environments || []}
+                view={workspace.documentView}
+                focus={workspace.focus}
+                onDocsFocus={workspace.setDocsFocus}
+                onInterfaceActivate={workspace.activateVisibleInterface}
+              />
             </main>
           ) : (
             <p className="workbench-empty text-sm text-zinc-500">选择一个项目查看文档</p>
@@ -141,12 +211,44 @@ export function FlowWorkbench({ initialProjects, initialListError = "" }: Props)
         </section>
 
         <WorkbenchDivider
+          className="workbench-v-splitter workbench-document-splitter"
+          orientation="vertical"
+          min={DOCUMENT_SPLIT_MIN}
+          max={DOCUMENT_SPLIT_MAX}
+          value={layout.documentSplit}
+          label="拖动调整 Environment/Domain 与 Aspect 宽度"
+          onValueChange={layout.setDocumentSplit}
+          onPointerDown={(event) => layout.beginDrag("documents", event)}
+          onPointerMove={onDocumentSplitMove}
+          onPointerUp={layout.endDrag}
+          onPointerCancel={layout.endDrag}
+        />
+
+        <section className="workbench-card workbench-middle" aria-label="Aspect 内容">
+          {payload ? (
+            <main key={`${payload.name || "empty"}:${workspace.documentView.activeName}:${workspace.documentView.sectionId}`} className="flow-workbench-panel docs-workspace">
+              <AspectPanel
+                environments={payload.environments || []}
+                view={workspace.documentView}
+                focus={workspace.focus}
+                onDocsFocus={workspace.setDocsFocus}
+                onInterfaceActivate={workspace.activateVisibleInterface}
+              />
+            </main>
+          ) : (
+            <p className="workbench-empty text-sm text-zinc-500">选择一个项目查看 Aspect</p>
+          )}
+        </section>
+        <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${workspace.documentView.activeName}:${workspace.documentView.sectionId}`} />
+        </div>
+
+        <WorkbenchDivider
           className="workbench-v-splitter"
           orientation="vertical"
           min={MAIN_SPLIT_MIN}
           max={MAIN_SPLIT_MAX}
           value={layout.mainSplit}
-          label="拖动调整文档与右侧栏宽度"
+          label="拖动调整文档与右侧图示宽度"
           onValueChange={layout.setMainSplit}
           onPointerDown={(event) => layout.beginDrag("main", event)}
           onPointerMove={onMainSplitMove}

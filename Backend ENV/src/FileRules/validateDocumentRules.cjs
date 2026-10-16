@@ -338,9 +338,6 @@ function validateDocumentRulesFromFiles(docsDir, compiled) {
         if (!/^#\s+\S.+$/m.test(designMarkdown)) {
           errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少一级标题`);
         }
-        if (!String(document.reading?.intro || "").replace(/<!--[\s\S]*?-->/g, "").trim()) {
-          errors.push(`${env.name}/${domain.name}/${document.id}: 内部设计缺少无标题的开头简述`);
-        }
         if (
           sourceMappingEnabled &&
           (document.implementedInterfaces || []).length > 0 &&

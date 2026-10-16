@@ -4,8 +4,19 @@ import type {ContextController} from "@/Context/useContextController";
 import type {ControlPortOrder, ControlPortOrderByIdentity} from "./stageMapModel";
 import {FlowDiagram} from "./FlowDiagram";
 import {TypeHoverProvider,TypeHoverScope} from "@/Documents/components/TypeHover";
+import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation";
 export function ControlFlowPanel({context:workspace,onStagePortOrder,onStagePortOrderByIdentity}:{context:ContextController;onStagePortOrder:(order:ControlPortOrder | null)=>void;onStagePortOrderByIdentity:(order:ControlPortOrderByIdentity | null)=>void}) {
  const payload=workspace.project; const ir=payload?.ir;
+ const documentView=workspace.documentView;
+ const selectedEnv=payload?.environments.find((env)=>env.name===documentView.activeName);
+ const selectedDomain=selectedEnv?.parts.domains.find((domain)=>domain.name===documentView.sectionId);
+ const selectedAspect=selectedDomain?.documents?.find((doc)=>`__document__:${doc.id}`===documentView.designTab) || selectedDomain?.documents?.[0];
+ const ownedInterfaces=selectedAspect?.implementedInterfaces || [];
+ const selectedInterfaceSig=ownedInterfaces.includes(documentView.ifaceSig) ? documentView.ifaceSig : ownedInterfaces[0] || "";
+ const selectedInterface=selectedDomain?.interfaces.find((iface)=>iface.sig===selectedInterfaceSig) || null;
+ const selectedAspectSourceFiles=selectedAspect?.sourceClaims
+  ? selectedAspect.sourceClaims.map((claim)=>claim.path)
+  : [...new Set([...(selectedAspect?.resolvedImplementationFiles || []), ...(selectedAspect?.implementationFiles || [])])];
  const activeScope=ir?.stageScopes?.find(scope=>scope.stage===workspace.activeStage);
  const runtimeEvents=ir?.handlerGroups?.find(group=>group.stage===workspace.activeStage);
  const runtimeEventId=runtimeEvents?.tabs.find(tab=>workspace.activeTabs.includes(tab.id))?.id || runtimeEvents?.tabs[0]?.id || "";
@@ -20,35 +31,59 @@ export function ControlFlowPanel({context:workspace,onStagePortOrder,onStagePort
               ) : null}
             </div>
             <div className="workbench-pane-body">
-              {payload?.hasFlow && ir ? (
-                <div className="diagram-section-canvas">
-                  <TypeHoverProvider catalog={workspace.types}>
-                    <TypeHoverScope className="h-full min-h-0">
-                      <FlowDiagram
-                        projectName={payload.name}
-                        ir={ir}
-                        source={payload.source || ""}
-                        viewState={{
-                          openStages: workspace.openStages,
-                          activeTabs: workspace.activeTabs,
-                          collapsedEnvs: workspace.collapsedEnvs,
-                        }}
-                        onEnvToggle={workspace.handleEnvToggle}
-                        onDomainSelect={workspace.selectDomain}
-                        onInterfaceSelect={workspace.selectInterface}
-                        onVisibleInterfacesChange={workspace.setVisibleInterfaces}
-                        expandedInterface={workspace.expandedInterface}
-                        onStagePortOrder={onStagePortOrder}
-                        onStagePortOrderByIdentity={onStagePortOrderByIdentity}
-                      />
-                    </TypeHoverScope>
-                  </TypeHoverProvider>
-                </div>
-              ) : (
-                <p className="workbench-empty text-sm text-zinc-500">
-                  {workspace.loading ? "正在加载…" : "无 Control 图"}
-                </p>
-              )}
+              <div className="control-flow-layout">
+                  <aside
+                    className="control-pseudocode-pane"
+                    aria-label="选中接口的伪代码"
+                    data-env={selectedEnv?.name}
+                    data-domain={selectedDomain?.name}
+                  >
+                    <header className="control-pseudocode-caption">
+                      <span>伪代码</span>
+                      {selectedInterface ? <small>{selectedInterface.sig}</small> : null}
+                    </header>
+                    <div className="control-pseudocode-scroll">
+                      {selectedInterface ? (
+                        <TypeHoverProvider catalog={workspace.types}>
+                          <TypeHoverScope className="h-full min-h-0">
+                            <InterfaceExplanation iface={selectedInterface} sourceFiles={selectedAspectSourceFiles} />
+                          </TypeHoverScope>
+                        </TypeHoverProvider>
+                      ) : (
+                        <p className="workbench-empty text-sm text-zinc-500">选择接口查看伪代码</p>
+                      )}
+                    </div>
+                  </aside>
+                  <div className="control-diagram-pane diagram-section-canvas">
+                    {payload?.hasFlow && ir ? (
+                      <TypeHoverProvider catalog={workspace.types}>
+                        <TypeHoverScope className="h-full min-h-0">
+                          <FlowDiagram
+                            projectName={payload.name}
+                            ir={ir}
+                            source={payload.source || ""}
+                            viewState={{
+                              openStages: workspace.openStages,
+                              activeTabs: workspace.activeTabs,
+                              collapsedEnvs: workspace.collapsedEnvs,
+                            }}
+                            onEnvToggle={workspace.handleEnvToggle}
+                            onDomainSelect={workspace.selectDomain}
+                            onInterfaceSelect={workspace.selectInterface}
+                            onVisibleInterfacesChange={workspace.setVisibleInterfaces}
+                            expandedInterface={workspace.expandedInterface}
+                            onStagePortOrder={onStagePortOrder}
+                            onStagePortOrderByIdentity={onStagePortOrderByIdentity}
+                          />
+                        </TypeHoverScope>
+                      </TypeHoverProvider>
+                    ) : (
+                      <p className="workbench-empty text-sm text-zinc-500">
+                        {workspace.loading ? "正在加载…" : "无 Control 图"}
+                      </p>
+                    )}
+                  </div>
+              </div>
             </div>
  </>;
 }

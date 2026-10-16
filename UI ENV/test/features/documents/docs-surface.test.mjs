@@ -148,7 +148,7 @@ test('DomainSection shows interface selection prompt when no Interface selected'
         title: '文档表面',
         path: '_UI-ENV/Documents/docs-surface.md',
         markdown: '## intro\n\nintro text',
-        reading: { intro: 'intro text', sections: [] },
+        reading: { features: [] },
         implementedInterfaces: [],
         implementationFiles: [],
         implementationSkills: [],

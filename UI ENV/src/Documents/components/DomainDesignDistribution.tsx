@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useState, useRef, type CSSProperties } from "
 import type { SourceChangeDTO } from "@/shared/bridge/appBridge";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
 
-export const INTERNAL_DOCUMENT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
+export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
 
 export function fileSuffix(path: string): string {
   const name = path.split("/").at(-1) || path;
@@ -76,7 +76,7 @@ function domainStats(domain: EnvDomain): FileStat[] {
   return uniqueStats([...(domain.documents || []).flatMap((doc) => doc.resolvedImplementationFileStats || [])]);
 }
 
-export function domainDistributionGroups(domain: EnvDomain): DistributionGroup[] {
+export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[] {
   return [...(domain.documents || []).map((doc) => ({
     id: doc.id,
     title: doc.title,
@@ -116,7 +116,7 @@ export function computeItems(groups: DistributionGroup[], selectedSuffixes: Set<
     return {
       ...doc,
       stats,
-      color: doc.color || INTERNAL_DOCUMENT_COLORS[index % INTERNAL_DOCUMENT_COLORS.length],
+      color: doc.color || ASPECT_COLORS[index % ASPECT_COLORS.length],
       lineCount: stats.reduce((sum, entry) => sum + entry.lineCount, 0),
       fileCount: stats.length,
       pendingCount: pendingPaths.length,
@@ -252,7 +252,9 @@ export function DesignDistribution({
           </small>
           {activeItem ? (
             <span className="distribution-navigation__selected-stats">
-              <span style={{ color: activeItem.color }}>{activeItem.title}</span> {activeItem.lineCount} 行 ·{" "}
+              <span className="distribution-navigation__selected-title" style={{ color: activeItem.color }}>
+                {activeItem.title}
+              </span> {activeItem.lineCount} 行 ·{" "}
               {activeItem.fileCount} 文件
             </span>
           ) : null}
@@ -367,6 +369,8 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
+                      aria-label={item.title}
+                      data-entity-type={label === "Aspect" ? "Aspect" : undefined}
                       className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
@@ -392,7 +396,7 @@ export function DesignDistribution({
                         <span className="distribution-pending-badge">pending · {item.pendingCount}</span>
                       ) : null}
                       {(item.changes || []).some((change) => change.status !== "completed" && change.status !== "cancelled") ? (
-                        <span className="distribution-plan-badge" title="该设计包含待执行的源码变更">
+                        <span className="distribution-plan-badge" title="包含待执行的源码变更">
                           计划
                         </span>
                       ) : null}
