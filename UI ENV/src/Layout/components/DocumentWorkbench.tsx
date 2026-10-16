@@ -139,14 +139,18 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const sig=aspect?.implementedInterfaces.includes(view.ifaceSig)?view.ifaceSig:aspect?.implementedInterfaces[0];
   const iface=domain?.interfaces.find(item=>item.sig===sig);
   return <div ref={rootRef} className="workbench-root">
-    <header className="workbench-toolbar"><strong>Alpha 1.1</strong><ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
-      {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
-      {payload?.errors.length ? <details className="workbench-errors"><summary>文档问题 {payload.errors.length}</summary><ul>{payload.errors.map((error,index)=><li key={index}>{error}</li>)}</ul></details> : null}
-    </header>
-    {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
       <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
-        <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容"><main className="workbench-panel docs-workspace">{payload ? <EnvironmentPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : <p className="workbench-empty">{workspace.loading?"正在加载…":"选择项目查看文档"}</p>}</main></section>
+        <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
+          <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
+            <strong>Alpha 1.1</strong>
+            <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
+            {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
+            {payload?.errors.length ? <details className="workbench-errors"><summary>文档问题 {payload.errors.length}</summary><ul>{payload.errors.map((error,index)=><li key={index}>{error}</li>)}</ul></details> : null}
+          </header>
+          {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
+          <main className="workbench-panel docs-workspace">{payload ? <EnvironmentPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : <p className="workbench-empty">{workspace.loading?"正在加载…":"选择项目查看文档"}</p>}</main>
+        </section>
         <WorkbenchDivider className="workbench-v-splitter workbench-document-splitter" orientation="vertical" label="拖动调整 Environment/Domain 与 Aspect 宽度" min={DOCUMENT_SPLIT_MIN} max={DOCUMENT_SPLIT_MAX} value={layout.documentSplit} onValueChange={layout.setDocumentSplit} onPointerDown={event=>layout.beginDrag("documents",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
         <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace">{payload ? <AspectPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : null}</main></section>
         <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${view.activeName}:${view.sectionId}`}/>

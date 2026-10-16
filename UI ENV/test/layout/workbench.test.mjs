@@ -9,6 +9,8 @@ import {clampMainSplit,clampDocumentSplit,splitRatioFromDividerCenter,readPersis
 test('Alpha 1.1 renders document and interface panes without graph or agent chrome',()=>{
  const html=renderToStaticMarkup(React.createElement(DocumentWorkbench,{initialProjects:[]}));
  for(const text of ['Alpha 1.1','Environment 和 Domain 内容','Aspect 内容','aria-label="接口"'])assert.ok(html.includes(text));
+ assert.match(html,/<section class="workbench-card workbench-left"[^>]*aria-label="Environment 和 Domain 内容"><header class="workbench-toolbar" aria-label="Environment 项目工具栏">/);
+ assert.doesNotMatch(html,/<div class="workbench-root"><header class="workbench-toolbar"/);
  assert.doesNotMatch(html,/STAGES|CONTROL|Annotations|项目检查|StageMap|Agent/);
  assert.equal((html.match(/role="separator"/g)||[]).length,2);
 });
