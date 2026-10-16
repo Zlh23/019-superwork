@@ -150,6 +150,16 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 
 源码 diff：新增 2 行、删除 3 行，净减少 1 行；文档新增 2 行；没有生产文件删除。验证：UI 全量测试 48/48、类型检查、lint、`git diff --check` 均通过。真实浏览器操作未在此阶段验证。
 
+## Aspect 优化 7/7 — U-03 Layout — 1.1.18-alpha
+
+审查布局、代理入口、样式、拖动与比例恢复实现及消费者后，未发现额外可安全简化或删除项。`diagramAnchors.ts` 与 `envLabelStyle.ts` 在当前工作树中均不存在且无引用；联合外框、分隔条和 Next 转发实现保留。
+
+源码 diff：新增 0 行、删除 0 行；Layout spec 盘点记录新增 1 行。验证：UI 全量测试 48/48、类型检查、lint、生产构建、`git diff --check` 均通过。真实浏览器截图在最终整合阶段检查。
+
+## Aspect 优化累计统计 — B-01 至 U-03
+
+七阶段生产源码合计新增 21 行、删除 65 行，净减少 44 行；测试文件合计新增 25 行、删除 21 行，净增加 4 行。删除生产文件 1 个：`Backend ENV/src/Workspace/diagnosticOutcome.ts`（B-03，逻辑已合并进 `loadProject.ts`）。统计按每阶段相对前一阶段提交的 Git diff 合计，版本、锁文件与文档不计入生产源码行数。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。

@@ -8,6 +8,7 @@
 - 删除无消费者的 `diagramAnchors.ts` 与 `envLabelStyle.ts`。
 - 工作台容器类名统一为 `workbench-panel`；移除无对应 keyframes 的旧进入动画。
 - Focus 淡化过渡保留，并改用 `--workbench-ease`。
+- U-03 盘点结论：布局代码、样式、类型与测试已干净，无额外可安全删除或简化项；`diagramAnchors.ts`、`envLabelStyle.ts` 无文件且无消费者（已确认）。
 
 ## 六项结构的阅读布局
 
