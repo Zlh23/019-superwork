@@ -1,11 +1,5 @@
 
 
-.overview-sections {
-  display: flex;
-  min-height: 0;
-  height: 100%;
-}
-
 .overview-section-body {
   flex: 1 1 0;
   min-width: 0;

@@ -1,6 +1,6 @@
 /** `{{Type}}` / `«Type»` 是文档里固定的 Type 标记位 */
 
-export const TYPE_REF_RE =
+const TYPE_REF_RE =
   /\{\{\s*([A-Za-z_][\w]*)\s*\}\}|«\s*([A-Za-z_][\w]*)\s*»/g;
 
 export type EnvTypeEntry = {
@@ -50,15 +50,6 @@ export function markTypeRefsHtml(text: string): string {
       return `<span class="type-ref" data-type="${n}">${n}</span>`;
     })
     .join("");
-}
-
-/** 在已生成的 HTML 字符串里再包一层 Type 标记（不碰标签本身；界面不显示括号） */
-export function markTypeRefsInHtml(html: string): string {
-  return String(html || "").replace(TYPE_REF_RE, (_all, a, b) => {
-    const name = a || b;
-    const n = escapeHtml(name);
-    return `<span class="type-ref" data-type="${n}">${n}</span>`;
-  });
 }
 
 export function mergeTypeCatalogs(

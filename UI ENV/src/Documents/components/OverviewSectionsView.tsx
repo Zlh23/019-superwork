@@ -1,47 +1,8 @@
 "use client";
 
-import { useMemo, useState, useId, type ReactNode } from "react";
+import { useMemo, useState, useId } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
-import {
-  parseOverviewSections,
-  parseEnvironmentIntro,
-  type OverviewSections,
-} from "../../shared/bridge/ProjectDocuments/overviewSections";
-
-type Props = {
-  markdown?: string;
-  sections?: Partial<OverviewSections>;
-  panelExtra?: ReactNode;
-  className?: string;
-  emptyLabel?: string;
-};
-
-/** Project / Environment / Domain 共用的简介正文。 */
-export function OverviewSectionsView({
-  markdown = "",
-  sections,
-  panelExtra,
-  className = "",
-  emptyLabel = "暂无",
-}: Props) {
-  const intro = useMemo(
-    () => sections?.intro ?? parseOverviewSections(markdown).intro,
-    [markdown, sections?.intro],
-  );
-
-  return (
-    <div className={`overview-sections ${className}`.trim()}>
-      <div className="overview-section-body">
-        {intro ? (
-          <MarkdownView markdown={intro} />
-        ) : (
-          <p className="overview-section-empty">{emptyLabel}</p>
-        )}
-        {panelExtra}
-      </div>
-    </div>
-  );
-}
+import { parseEnvironmentIntro } from "../../shared/bridge/ProjectDocuments/overviewSections";
 
 export function EnvironmentIntro({ markdown }: { markdown: string }) {
   const [active, setActive] = useState(0);

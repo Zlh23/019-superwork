@@ -4,6 +4,14 @@
 
 实现文件：`UI ENV/src/Documents/**`、`UI ENV/src/shared/bridge/ProjectDocuments/**`
 
+## Alpha 1.1 清理记录
+
+- 删除未消费函数：`parseDomainMaintainedState()`、`formatOverviewMarkdown()`、`markTypeRefsInHtml()`
+- 删除未消费类型与视图：`OverviewSectionId`、`OverviewSections`、`ParsedOverview`、`OverviewSectionsView()`
+- 删除未消费解析器：`parseOverviewSections()`（含内部别名集与 `normalizeHeading()`）
+- 删除未消费 CSS：`.overview-sections` 包装样式
+- `TYPE_REF_RE` 改为模块内私有常量（无消费者导入）
+
 ## Feature 卡片
 
 每个标题主题对应一个 Feature，保留原有可展开卡片和嵌套结构，不增加 Feature 标签或独立简介。
