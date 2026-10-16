@@ -1,6 +1,6 @@
 import { listProjects } from "@backend/Workspace/projects";
 
-export async function GET() {
+export async function serveProjects() {
   try {
     return Response.json(listProjects());
   } catch (error) {
@@ -10,3 +10,5 @@ export async function GET() {
     );
   }
 }
+
+export {serveProjects as GET};

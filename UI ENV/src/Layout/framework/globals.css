@@ -5,14 +5,12 @@
   --foreground: #f4f4f5;
   --flow-motion: 200ms;
   --flow-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 文档 Markdown 与 Flow 图共用正文字号 */
+  /* 文档正文统一字号 */
   --ui-font-size: 15px;
-  /* 语义色（与 src/Diagram/palette.ts 对齐；从十六色主表拎出） */
+  /* 文档阅读语义色 */
   --semantic-status-pass: #39d98a;
   --semantic-status-fail: #ef4444;
   --semantic-select: #0ea5e9;
-  --semantic-stage-in: #0ea5e9;
-  --semantic-stage-out: #fbbf24;
 }
 
 @theme inline {

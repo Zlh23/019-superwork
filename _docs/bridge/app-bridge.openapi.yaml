@@ -1,1431 +1,347 @@
 openapi: 3.1.0
-jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
-  title: 010 App Bridge
-  version: Alpha 1.0.002
-  description: >-
-    Version-frozen HTTP/JSON/SSE contract between UI ENV and Backend ENV.
-    The Alpha 1.0 prefix is human-controlled; the three-digit suffix is the
-    main agent's patch sequence. This contract is independent of Flow payload
-    modelVersion 4 and of package/MCP versions.
-servers:
-  - url: http://127.0.0.1:9765
-    description: Backend ENV default local origin. UI ENV proxies the same paths.
-x-version-freeze:
-  version: Alpha 1.0.002
-  frozen: [routes, methods, query names, request/response JSON shapes, required fields, nullability, enums, status codes, SSE event name and payload semantics]
-  breaking-change-rule: >-
-    During this version do not add, remove, rename, or reinterpret wire fields;
-    change requiredness/nullability, enums, status codes, event names, or
-    notification/refetch behavior. Such a change requires a new three-digit
-    suffix selected by the main agent. Changes to the Alpha 1.0 prefix require
-    explicit user instruction. Internal fixes are allowed only when all wire
-    behavior remains the same.
-  excluded: [MCP, Next.js internals, UI geometry, coordinates, package version, modelVersion]
-  breaking-change-log:
-    - version: Alpha 1.0.002
-      changes:
-        - Annotation wire revision: GET returns {sourceRevision, annotations} with source-owned annotationKey, document targets (sourceFile/anchorRange), optional ephemeral flow target (elementRef); POST uses {project, sourceRevision, annotationKey, solutionId}. Removed in-memory AnnotationSet/AnnotationSelectionRequest; added explicit status mapping (400/404/409/422/500).
-        - StageMapProjection.topology.inputKinds added: Record<inputPortId, "scope" | "in"> for real declared Stage input roots; synthetic empty Start hole has no entry.
-tags:
-  - name: Projects
-  - name: Flow projection
-  - name: Review
+  title: Alpha 1.1 App Bridge
+  version: 1.1.0-alpha
 paths:
   /api/projects:
     get:
-      tags: [Projects]
       operationId: listProjects
-      summary: List available project directories
       responses:
-        '200':
-          description: Sorted project names and configured projects root.
+        "200":
+          description: ProjectCatalog
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectCatalog' }
-        '500': { $ref: '#/components/responses/ErrorWithProjects' }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
+              schema:
+                $ref: "#/components/schemas/ProjectCatalog"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/project:
     get:
-      tags: [Projects]
-      operationId: getProjectSnapshot
-      summary: Read and compile a project snapshot
+      operationId: loadProject
       parameters:
         - name: name
           in: query
           required: true
-          description: Project directory name; the backend rejects path traversal.
-          schema: { type: string, minLength: 1 }
+          schema: &a1
+            type: string
       responses:
-        '200':
-          description: Current document and compiler snapshot. Compilation diagnostics may be non-empty.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProjectSnapshot' }
-        '400': { $ref: '#/components/responses/ProjectReadError' }
-        '404': { $ref: '#/components/responses/ProjectReadError' }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
-    post:
-      tags: [Flow projection]
-      operationId: projectProjection
-      summary: Project either Control Flow or StageMap
-      description: >-
-        The request is a discriminated union. Control Flow requests provide
-        viewState and omit viewKind/stages/parentStage/controlPortOrder.
-        StageMap requests set viewKind=stageMap and provide stages; they omit
-        viewState. Invalid input is 400; a valid request that cannot be
-        projected is 422. Successful payloads retain modelVersion 4.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - $ref: '#/components/schemas/ControlFlowProjectionRequest'
-                - $ref: '#/components/schemas/StageMapProjectionRequest'
-      responses:
-        '200':
-          description: Control Flow or StageMap projection selected by request branch.
+        "200":
+          description: ProjectSnapshot
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ControlFlowProjection'
-                  - $ref: '#/components/schemas/StageMapProjection'
-        '400': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/ProjectReadError' }
-        '422': { $ref: '#/components/responses/ProjectionError' }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
-  /api/project/updates:
-    get:
-      tags: [Projects]
-      operationId: subscribeProjectUpdates
-      summary: Subscribe to project change notifications
-      description: >-
-        Opens a process-local Server-Sent Events stream. The stream begins with
-        the comment `: connected` and sends no initial snapshot. Each validated
-        project update emits event `project-update` with data shaped as
-        ProjectUpdate. Events are notifications only; UI must refetch the
-        snapshot. Disconnect/abort unsubscribes the listener. No replay or
-        event identifier is provided.
-      responses:
-        '200':
-          description: Event stream; ends when the client disconnects.
-          content:
-            text/event-stream:
-              schema: { type: string }
-              examples:
-                connected:
-                  value: ": connected\n\n"
-                projectUpdate:
-                  value: "event: project-update\ndata: {\"project\":\"010-my-ai-workspace\"}\n\n"
-          headers:
-            Cache-Control:
-              schema: { type: string, const: 'no-cache, no-transform' }
-            Connection:
-              schema: { type: string, const: keep-alive }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
-  /api/annotations:
-    get:
-      tags: [Review]
-      operationId: getAnnotations
-      summary: Read the current source-annotation view for a project
-      description: >-
-        Returns the current annotation view compiled from source. The response
-        carries sourceRevision (content fingerprint of all compiled source
-        files) and an array of source-owned annotations with document targets
-        and optional ephemeral flow element refs. Each record's annotationKey
-        is the authoritative identity owned by the source marker.
-      parameters:
-        - name: project
-          in: query
-          required: true
-          description: Project directory name; invalid or missing yields 400 or 404.
-          schema: { type: string, minLength: 1 }
-      responses:
-        '200':
-          description: Current source-annotation view with source revision.
+                $ref: "#/components/schemas/ProjectSnapshot"
+        "400":
+          description: Error
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AnnotationView' }
-        '400': { $ref: '#/components/responses/ProjectReadError' }
-        '404': { $ref: '#/components/responses/ProjectReadError' }
-        '422':
-          description: Source annotation records failed validation.
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
-    post:
-      tags: [Review]
-      operationId: selectAnnotationSolution
-      summary: Select a solution for a source annotation
-      description: >-
-        Selects or clears the solution for a specific annotation identified by
-        its source-owned annotationKey. Requires the current sourceRevision to
-        detect stale reads. A null solutionId clears the Human selection. The
-        response carries the updated view with the new sourceRevision.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AnnotationChoiceRequest' }
-      responses:
-        '200':
-          description: Updated source-annotation view after selection.
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Error
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AnnotationView' }
-        '400':
-          description: Malformed request body or JSON.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '404':
-          description: Project does not exist.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: sourceRevision is stale; refresh and retry.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '422':
-          description: Invalid annotation key, solution id, or candidate validation failed.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '500':
-          description: File read/write failure or unexpected error.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '503': { $ref: '#/components/responses/BackendUnavailable' }
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
-  responses:
-    Error:
-      description: >-
-        Error envelope. Unregistered paths and methods also return
-        status 404 with {error: Not found}.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
-    ErrorWithProjects:
-      description: Project catalog enumeration failed.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ProjectCatalogError' }
-    ProjectReadError:
-      description: Invalid project name, missing project document, or document read error.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ProjectReadError' }
-    ProjectionError:
-      description: Project could not be compiled or the requested projection is not valid for it.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ProjectionError' }
-    BackendUnavailable:
-      description: UI proxy cannot reach Backend ENV.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
   schemas:
-    ErrorEnvelope:
+    Feature:
       type: object
-      required: [error]
-      properties:
-        error: { type: string }
-      additionalProperties: true
-    ProjectCatalog:
-      type: object
-      required: [projects, root]
-      properties:
-        projects: { type: array, items: { type: string } }
-        root: { type: string }
       additionalProperties: false
-    ProjectCatalogError:
-      type: object
-      required: [error, projects]
       properties:
-        error: { type: string }
-        projects: { type: array, maxItems: 0 }
-      additionalProperties: false
-    ProjectReadError:
-      allOf:
-        - $ref: '#/components/schemas/ErrorEnvelope'
-        - type: object
-          properties:
-            name: { type: string }
-            hasFlow: { type: boolean, const: false }
-            errors: { type: array, items: { type: string } }
-            warnings: { type: array, items: { type: string } }
-            source: { type: string }
-            ir: { type: 'null' }
-            projectDoc: { type: 'null' }
-            environments: { type: array, items: { $ref: '#/components/schemas/EnvironmentDoc' } }
-    ProjectionError:
-      allOf:
-        - $ref: '#/components/schemas/ErrorEnvelope'
-        - type: object
-          properties:
-            errors: { type: array, items: { type: string } }
-    ProjectSnapshot:
-      type: object
-      required: [name, path, source, hasFlow, errors, warnings, ir, testTree, projectDoc, environments]
-      properties:
-        name: { type: string }
-        path: { type: string }
-        source: { type: string }
-        hasFlow: { type: boolean }
-        pendingSourceErrors: { type: array, items: { type: string } }
-        errors: { type: array, items: { type: string } }
-        warnings: { type: array, items: { type: string } }
-        ir: { $ref: '#/components/schemas/FlowIR' }
-        testTree: { $ref: '#/components/schemas/TestDirectory' }
-        projectDoc: { $ref: '#/components/schemas/ProjectDocument' }
-        environments: { type: array, items: { $ref: '#/components/schemas/EnvironmentDoc' } }
-      additionalProperties: false
-    ProjectDocument:
-      type: object
-      required: [path, testPath, markdown, headText, phases]
-      properties:
-        path: { type: string }
-        testPath: { type: string }
-        markdown: { type: string }
-        headText: { type: string }
-        phases: { type: array, items: { $ref: '#/components/schemas/PhaseTests' } }
-      additionalProperties: false
-    EnvironmentDoc:
-      type: object
-      required: [name, file, testPath, markdown, parts]
-      properties:
-        name: { type: string }
-        file: { type: string }
-        testPath: { type: string }
-        markdown: { type: string }
-        error: { type: string }
-        types:
-          type: object
-          additionalProperties: { $ref: '#/components/schemas/EnvironmentType' }
-        parts: { $ref: '#/components/schemas/EnvironmentParts' }
-      additionalProperties: false
-    EnvironmentType:
-      type: object
-      required: [name, markdown]
-      properties:
-        name: { type: string }
-        markdown: { type: string }
-        envName: { type: string }
-      additionalProperties: false
-    EnvironmentParts:
-      type: object
-      required: [intro, composition, preTests, phases, domains]
-      properties:
-        intro: { type: string }
-        composition: { type: string }
-        preTests: { type: string }
-        phases: { type: array, items: { $ref: '#/components/schemas/PhaseTests' } }
-        domains: { type: array, items: { $ref: '#/components/schemas/DomainDocument' } }
-      additionalProperties: false
-    DomainDocument:
-      type: object
-      required: [name, intro, interfaces]
-      properties:
-        name: { type: string }
-        intro: { type: string }
-        desc: { type: string }
-        state: { type: string }
-        fields:
+        title: *a1
+        markdown: *a1
+        children:
           type: array
           items:
-            type: object
-            required: [name, typeName, typeRef, meaning]
-            properties:
-              name: { type: string }
-              typeName: { type: string }
-              typeRef: { type: string }
-              meaning: { type: string }
-            additionalProperties: false
-        interfaces: { type: array, items: { $ref: '#/components/schemas/DomainInterface' } }
-        implMarkdown: { type: string }
-        overviewMarkdown: { type: string }
-        implementationFiles: { type: array, items: { type: string } }
-        resolvedImplementationFiles: { type: array, items: { type: string } }
+            $ref: "#/components/schemas/Feature"
+      required:
+        - title
+        - markdown
+        - children
+    SourceClaim:
+      type: object
+      additionalProperties: false
+      properties:
+        path: *a1
+        status:
+          enum:
+            - existing
+            - pending
+        kind:
+          enum:
+            - file
+            - pattern
+        lineCount:
+          type:
+            - integer
+            - "null"
+      required:
+        - path
+        - status
+        - kind
+        - lineCount
+    SourceChange:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *a1
+        action:
+          enum:
+            - keep
+            - create
+            - modify
+            - deprecate
+            - delete
+            - move
+        status:
+          enum:
+            - pending
+            - in-progress
+            - completed
+            - blocked
+            - cancelled
+        path: *a1
+        reason: *a1
+        target: *a1
+        targetDesign: *a1
+        dependsOn:
+          type: array
+          items: *a1
+        verification:
+          type: array
+          items: *a1
+      required:
+        - id
+        - action
+        - status
+        - path
+        - reason
+    Aspect:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *a1
+        title: *a1
+        path: *a1
+        markdown: *a1
+        reading:
+          type: object
+          additionalProperties: false
+          properties:
+            features:
+              type: array
+              items:
+                $ref: "#/components/schemas/Feature"
+          required:
+            - features
+        implementedInterfaces:
+          type: array
+          items: *a1
+        implementationFiles:
+          type: array
+          items: *a1
+        resolvedImplementationFiles:
+          type: array
+          items: *a1
         resolvedImplementationFileStats:
           type: array
           items:
             type: object
-            required: [path, lineCount]
-            properties:
-              path: { type: string }
-              lineCount: { type: integer, minimum: 0 }
             additionalProperties: false
-        sourceClaims: { type: array, items: { $ref: '#/components/schemas/SourceClaim' } }
-        sourceChanges: { type: array, items: { $ref: '#/components/schemas/SourceChange' } }
-        sourceChangeErrors: { type: array, items: { type: string } }
-        implementationSkills: { type: array, items: { type: string } }
-        implementationContract:
-          type: object
-          required: [markdown, sections]
-          properties:
-            markdown: { type: string }
-            sections: { type: object, additionalProperties: { type: string } }
-          additionalProperties: false
-        documents: { type: array, items: { $ref: '#/components/schemas/DomainDocumentFile' } }
-      additionalProperties: false
-    DomainInterface:
+            properties:
+              path: *a1
+              lineCount:
+                type: integer
+            required:
+              - path
+              - lineCount
+        sourceClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceClaim"
+        sourceChanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceChange"
+        sourceChangeErrors:
+          type: array
+          items: *a1
+      required:
+        - id
+        - title
+        - path
+        - markdown
+        - reading
+        - implementedInterfaces
+        - implementationFiles
+        - resolvedImplementationFiles
+        - resolvedImplementationFileStats
+        - sourceClaims
+        - sourceChanges
+        - sourceChangeErrors
+    Domain:
       type: object
-      required: [sig, desc, pseudo, phases]
-      properties:
-        sig: { type: string }
-        declarationKind: { type: string, enum: [interface, stage-behavior] }
-        desc: { type: string }
-        pseudo: { type: string }
-        steps: { type: array, items: { $ref: '#/components/schemas/InterfaceStep' } }
-        event: { type: string }
-        segmentation: { $ref: '#/components/schemas/NoteSegmentation' }
-        phases: { type: array, items: { $ref: '#/components/schemas/PhaseTests' } }
-        callTree: { oneOf: [{ $ref: '#/components/schemas/CallTreeNode' }, { type: 'null' }] }
       additionalProperties: false
-    CallTreeNode:
-      type: object
-      required: [domain, interface, children]
       properties:
-        domain: { type: string }
-        interface: { type: string }
-        children: { type: array, items: { $ref: '#/components/schemas/CallTreeNode' } }
-      additionalProperties: false
-    DomainDocumentFile:
-      type: object
-      required: [id, title, path, markdown, implementedInterfaces, implementationFiles, implementationSkills]
-      properties:
-        id: { type: string }
-        title: { type: string }
-        path: { type: string }
-        markdown: { type: string }
-        reading: { $ref: '#/components/schemas/DesignReading' }
-        implementedInterfaces: { type: array, items: { type: string } }
-        implementationFiles: { type: array, items: { type: string } }
-        resolvedImplementationFiles: { type: array, items: { type: string } }
-        resolvedImplementationFileStats: { type: array, items: { type: object, required: [path, lineCount], properties: { path: { type: string }, lineCount: { type: integer, minimum: 0 } }, additionalProperties: false } }
-        sourceClaims: { type: array, items: { $ref: '#/components/schemas/SourceClaim' } }
-        sourceChanges: { type: array, items: { $ref: '#/components/schemas/SourceChange' } }
-        sourceChangeErrors: { type: array, items: { type: string } }
-        implementationSkills: { type: array, items: { type: string } }
-      additionalProperties: false
-    SourceClaim:
-      type: object
-      required: [path, status, kind, lineCount]
-      properties:
-        path: { type: string }
-        status: { type: string, enum: [existing, pending] }
-        kind: { type: string, enum: [file, pattern] }
-        lineCount: { type: [integer, 'null'], minimum: 0 }
-      additionalProperties: false
-    SourceChange:
-      type: object
-      required: [id, action, status, path, reason]
-      properties:
-        id: { type: string, minLength: 1 }
-        action: { type: string, enum: [keep, create, modify, deprecate, delete, move] }
-        status: { type: string, enum: [pending, in-progress, completed, blocked, cancelled] }
-        path: { type: string, minLength: 1 }
-        reason: { type: string, minLength: 1 }
-        target: { type: string, minLength: 1 }
-        targetDesign: { type: string, minLength: 1 }
-        dependsOn: { type: array, items: { type: string } }
-        verification: { type: array, items: { type: string } }
-      allOf:
-        - if:
-            properties: { action: { const: move } }
-            required: [action]
-          then: { required: [target, targetDesign] }
-      additionalProperties: false
-    DesignReading:
-      type: object
-      required: [intro, sections]
-      properties:
-        intro: { type: string }
-        sections: { type: array, items: { $ref: '#/components/schemas/DesignSection' } }
-      additionalProperties: false
-    DesignSection:
-      type: object
-      required: [title, markdown, children]
-      properties:
-        title: { type: string }
-        markdown: { type: string }
-        children: { type: array, items: { $ref: '#/components/schemas/DesignSection' } }
-      additionalProperties: false
-    PhaseTests:
-      type: object
-      required: [title]
-      properties:
-        title: { type: string }
-        rows: { type: array, items: { $ref: '#/components/schemas/TestRow' } }
-        aiRows: { type: array, items: { $ref: '#/components/schemas/TestRow' }, deprecated: true }
-        human: { type: array, items: { type: string } }
-        body: { type: string, deprecated: true }
-      additionalProperties: false
-    TestRow:
-      type: object
-      required: [in, out, note]
-      properties:
-        title: { type: string }
-        in: { type: string }
-        out: { type: string }
-        note: { type: string }
-        pass: { type: boolean, deprecated: true }
-        status: { type: string, enum: [pending, pass, fail] }
-      additionalProperties: false
-    TestDirectory:
-      type: object
-      required: [title, source, focus, passed, total, tests, children]
-      properties:
-        title: { type: string }
-        source: { type: string }
-        focus: { oneOf: [{ $ref: '#/components/schemas/FocusInput' }, { type: 'null' }] }
-        passed: { type: integer, minimum: 0 }
-        total: { type: integer, minimum: 0 }
-        tests:
+        name: *a1
+        intro: *a1
+        overviewMarkdown: *a1
+        implMarkdown: *a1
+        implementationFiles:
+          type: array
+          items: *a1
+        interfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/Interface"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Aspect"
+        resolvedImplementationFiles:
+          type: array
+          items: *a1
+        resolvedImplementationFileStats:
           type: array
           items:
             type: object
-            required: [title, input, expected, note, status]
-            properties:
-              title: { type: string }
-              input: { type: string }
-              expected: { type: string }
-              note: { type: string }
-              status: { type: string }
             additionalProperties: false
-        children: { type: array, items: { $ref: '#/components/schemas/TestDirectory' } }
-      additionalProperties: false
-    FocusInput:
+            properties:
+              path: *a1
+              lineCount:
+                type: integer
+            required:
+              - path
+              - lineCount
+        sourceClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceClaim"
+      required:
+        - name
+        - intro
+        - overviewMarkdown
+        - implMarkdown
+        - implementationFiles
+        - interfaces
+        - documents
+        - resolvedImplementationFiles
+        - resolvedImplementationFileStats
+        - sourceClaims
+    Environment:
       type: object
-      required: [envName]
-      properties:
-        testId: { type: string }
-        envName: { type: string }
-        domain: { type: string }
-        internalFile: { type: string }
-        interface: { type: string }
       additionalProperties: false
-    FlowIR:
-      type: object
-      description: >-
-        This schema distinguishes the two compiler outputs. A source without a
-        controlled-flow block returns only the minimal shape; a compiled flow
-        includes the full analysis fields.
-      required: [hasFlow, warnings, stages, tabGroups, humans, callOwners, stageMapTopologies]
       properties:
-        hasFlow: { type: boolean }
-        warnings: { type: array, items: { type: string } }
-        stages: { type: array, items: { type: string } }
-        alts: { type: array, items: { type: string } }
-        stageParents: { type: object, additionalProperties: { type: string } }
-        stageMapTopologies: { type: object, additionalProperties: { $ref: '#/components/schemas/StageMapTopology' } }
-        tabGroups: { type: array, items: { $ref: '#/components/schemas/FlowTabGroup' } }
-        handlerGroups: { type: array, items: { $ref: '#/components/schemas/FlowTabGroup' } }
-        tabs: { type: array, items: { type: string } }
-        tabLabels: { type: object, additionalProperties: { type: string } }
-        envs: { type: array, items: { $ref: '#/components/schemas/FlowEnvironment' } }
-        humans: { type: array, items: { type: string } }
-        links: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-        binds: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-        bridges: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-        blocks: { type: array, items: { $ref: '#/components/schemas/StageBlock' } }
-        exportNames: { type: array, items: { type: string } }
-        declaredEvents: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        declaredBehaviors: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        declaredCallables: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        stageScopes: { type: array, items: { $ref: '#/components/schemas/StageScope' } }
-        declaredEventBind: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
-        declaredInterfaceBodies: { type: object, additionalProperties: { type: object, additionalProperties: { type: array, items: { $ref: '#/components/schemas/FlowNode' } } } }
-        declaredInterfaceIo: { type: object, additionalProperties: { type: object, additionalProperties: { type: array, items: { $ref: '#/components/schemas/InterfaceIo' } } } }
-        moduleEnv: { type: object, additionalProperties: { type: string } }
-        declaredInterfaces: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        declarationErrors: { type: array, items: { type: string } }
-        callOwners:
+        name: *a1
+        file: *a1
+        markdown: *a1
+        error: *a1
+        types:
           type: object
           additionalProperties:
-            oneOf: [{ type: string }, { type: array, items: { type: string } }]
-        resolveErrors: { type: array, items: { type: string } }
-        callStructure: { $ref: '#/components/schemas/CallStructure' }
-      oneOf:
-        - title: No controlled flow
-          required: [alts]
-          properties:
-            hasFlow: { const: false }
-          not:
-            anyOf:
-              - { required: [stageParents] }
-              - { required: [handlerGroups] }
-              - { required: [tabs] }
-              - { required: [tabLabels] }
-              - { required: [envs] }
-              - { required: [links] }
-              - { required: [binds] }
-              - { required: [bridges] }
-              - { required: [blocks] }
-              - { required: [exportNames] }
-              - { required: [declaredEvents] }
-              - { required: [declaredEventBind] }
-              - { required: [declaredInterfaceBodies] }
-              - { required: [declaredInterfaceIo] }
-              - { required: [moduleEnv] }
-              - { required: [declarationErrors] }
-              - { required: [declaredCallables] }
-              - { required: [declaredBehaviors] }
-              - { required: [declaredInterfaces] }
-              - { required: [stageScopes] }
-              - { required: [callStructure] }
-              - { required: [resolveErrors] }
-        - title: Compiled flow
-          required: [stageParents, handlerGroups, tabs, tabLabels, envs, links, binds, bridges, blocks, exportNames, declaredEvents, declaredEventBind, declaredInterfaceBodies, declaredInterfaceIo, moduleEnv, declarationErrors, declaredCallables, declaredBehaviors, declaredInterfaces, stageScopes, callStructure, resolveErrors]
-          properties:
-            hasFlow: { const: true }
-          not:
-            required: [alts]
-      additionalProperties: false
-    FlowEnvironment:
-      type: object
-      required: [name, modules]
-      properties:
-        name: { type: string }
-        modules: { type: array, items: { type: string } }
-        exports: { type: array, items: { type: string } }
-        ports: { type: array, items: { type: string } }
-        portFaces: { type: object, additionalProperties: { type: string } }
-        importedBridges: { type: array, items: { type: string } }
-      additionalProperties: false
-    FlowTabGroup:
-      type: object
-      required: [id, tabs]
-      properties:
-        id: { type: string }
-        stage: { type: string }
-        displayFrame: { type: boolean }
-        domains: { type: array, items: { type: string } }
-        mode: { type: string, enum: [alt, par] }
-        tabs: { type: array, items: { $ref: '#/components/schemas/FlowTab' } }
-      additionalProperties: false
-    FlowTab:
-      type: object
-      required: [id, label]
-      properties:
-        id: { type: string }
-        label: { type: string }
-        domains: { type: array, items: { type: string } }
-        envs: { type: array, items: { type: string } }
-        anchorDomain: { type: string }
-      additionalProperties: false
-    StageBlock:
-      type: object
-      required: [label, children, inputs, outputs]
-      properties:
-        label: { type: string }
-        parent: { type: string }
-        children: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-        inputs: { type: array, items: { $ref: '#/components/schemas/StageInput' } }
-        outputs: { type: array, items: { $ref: '#/components/schemas/StageOutput' } }
-      additionalProperties: true
-    StageInput:
-      type: object
-      required: [domain, interface, kind]
-      properties:
-        domain: { type: string }
-        interface: { type: string }
-        kind: { type: string, enum: [scope, in] }
-      additionalProperties: true
-    StageOutput:
-      type: object
-      required: [domain, interface]
-      properties:
-        domain: { type: string }
-        interface: { type: string }
-        condition: { type: string }
-        switchExpression: { type: string }
-        pathId: { type: string }
-        sourceDomain: { type: string }
-        sourceEvent: { type: string }
-      additionalProperties: true
-    FlowNode:
-      type: object
-      description: Recursive compiler syntax node; known fields are typed and parser-specific fields remain permitted.
-      properties:
-        kind: { type: string }
-        id: { type: string }
-        label: { type: string }
-        module: { type: string }
-        domain: { type: string }
-        interface: { type: string }
-        args: { type: string }
-        returns: { type: string }
-        text: { type: string }
-        event: { type: string }
-        eventKind: { type: string }
-        portName: { type: string }
-        exportName: { type: string }
-        parent: { type: string }
-        children: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-        arms:
-          type: array
-          items:
             type: object
-            required: [label, children]
-            properties:
-              label: { type: string }
-              children: { type: array, items: { $ref: '#/components/schemas/FlowNode' } }
-            additionalProperties: true
-        ast: {}
-      additionalProperties: true
-    StageScope:
-      type: object
-      required: [stage, rootKind, owner, behavior, handlers]
-      properties:
-        stage: { type: string }
-        rootKind: { type: string, enum: [scope, in] }
-        owner: { type: string }
-        behavior: { type: string }
-        handlers: { type: array, items: { $ref: '#/components/schemas/StageHandler' } }
-      additionalProperties: false
-    StageHandler:
-      type: object
-      required: [domain, event, kind, continuations]
-      properties:
-        domain: { type: string }
-        event: { type: string }
-        kind: { type: string }
-        continuations: { type: array, items: { $ref: '#/components/schemas/ResultContinuation' } }
-      additionalProperties: false
-    ResultContinuation:
-      type: object
-      required: [kind, bridge, requestType, replyType, domain, event, correlation]
-      properties:
-        kind: { const: result }
-        bridge: { type: string }
-        requestType: { type: string }
-        replyType: { type: string }
-        domain: { type: string }
-        event: { type: string }
-        correlation: { const: invocation }
-      additionalProperties: false
-    InterfaceIo:
-      type: object
-      required: [port, dir, type]
-      properties:
-        port: { type: string }
-        dir: { type: string }
-        type: { type: string }
-        raw: { type: string }
-        ok: { type: boolean }
-      additionalProperties: false
-    CallStructure:
-      type: object
-      required: [roots, nodes, interfaceRoots, errors]
-      properties:
-        roots: { type: array, items: { type: string } }
-        nodes: { type: object, additionalProperties: { $ref: '#/components/schemas/CallNode' } }
-        interfaceRoots: { type: object, additionalProperties: { type: string } }
-        scopeRoots: { type: object, additionalProperties: { type: string } }
-        errors: { type: array, items: { type: string } }
-      additionalProperties: false
-    CallNode:
-      type: object
-      required: [id, kind, children, parentId]
-      properties:
-        id: { type: string }
-        kind: { type: string, enum: [callSite, stageScope, step, call, cross, await, ask, emit, branch, branchArm, other] }
-        domain: { type: string }
-        interface: { type: string }
-        envName: { type: string }
-        declarationKind: { type: string, enum: [interface, stage-behavior] }
-        text: { type: string }
-        stageJump: { type: boolean }
-        children: { type: array, items: { type: string } }
-        parentId: { oneOf: [{ type: string }, { type: 'null' }] }
-        childCallSiteId: { oneOf: [{ type: string }, { type: 'null' }] }
-        outboundEvent: { type: string }
-        inboundEvent: { type: string }
-        ops: { type: array, items: { type: string } }
-        port: { type: string }
-        type: { type: string }
-        awaitType: { type: string }
-        toEnv: { type: string }
-        ast: {}
-      additionalProperties: false
-    ControlFlowProjectionRequest:
-      type: object
-      required: [name, viewState]
-      properties:
-        name: { type: string, minLength: 1 }
-        viewState: { $ref: '#/components/schemas/ProjectionViewState' }
-      additionalProperties: false
-    ProjectionViewState:
-      type: object
-      required: [openStages, collapsedEnvs]
-      properties:
-        openStages: { type: array, items: { type: string } }
-        activeTabs:
-          oneOf: [{ type: array, items: { type: string } }, { type: 'null' }]
-          description: Null or omitted means the caller provides no active-tab filter.
-        collapsedEnvs: { type: array, items: { type: string } }
-        expandedInterface:
-          oneOf: [{ $ref: '#/components/schemas/InterfaceExpansionTarget' }, { type: 'null' }]
-          description: Null or omitted means no interface is expanded.
-      additionalProperties: false
-    InterfaceExpansionTarget:
-      type: object
-      required: [envName, domain, interface]
-      properties:
-        envName: { type: string }
-        domain: { type: string }
-        interface: { type: string }
-      additionalProperties: false
-    StageMapProjectionRequest:
-      type: object
-      required: [name, viewKind, stages]
-      properties:
-        name: { type: string, minLength: 1 }
-        viewKind: { const: stageMap }
-        stages: { type: array, items: { type: string } }
-        parentStage:
-          oneOf: [{ type: string }, { type: 'null' }]
-          description: Defaults to null; identifies the directory parent of this StageMap page.
-        controlPortOrder:
-          oneOf: [{ $ref: '#/components/schemas/ControlPortOrder' }, { type: 'null' }]
-          description: Defaults to null; legacy canonical label form.
-        controlPortOrderByIdentity:
-          oneOf: [{ $ref: '#/components/schemas/ControlPortOrderByIdentity' }, { type: 'null' }]
-          description: Defaults to null; semantic identity form. At most one of controlPortOrder and controlPortOrderByIdentity may be non-null.
-      additionalProperties: false
-      allOf:
-        - if:
-            properties:
-              controlPortOrder: { not: { type: 'null' } }
-            required: [controlPortOrder]
-          then:
-            properties:
-              controlPortOrderByIdentity: { type: 'null' }
-        - if:
-            properties:
-              controlPortOrderByIdentity: { not: { type: 'null' } }
-            required: [controlPortOrderByIdentity]
-          then:
-            properties:
-              controlPortOrder: { type: 'null' }
-    ControlPortOrder:
-      type: object
-      required: [stage, inputs, outputs]
-      properties:
-        stage: { type: string }
-        inputs: { type: array, items: { type: string } }
-        outputs:
-          type: array
-          items:
-            type: object
-            required: [eventLabel, condition]
-            properties:
-              eventLabel: { type: string }
-              condition: { type: string }
             additionalProperties: false
-      additionalProperties: false
-    ControlPortOrderByIdentity:
+            properties:
+              name: *a1
+              markdown: *a1
+              envName: *a1
+            required:
+              - name
+              - markdown
+        parts:
+          type: object
+          additionalProperties: false
+          properties:
+            intro: *a1
+            composition: *a1
+            domains:
+              type: array
+              items:
+                $ref: "#/components/schemas/Domain"
+          required:
+            - intro
+            - composition
+            - domains
+      required:
+        - name
+        - file
+        - markdown
+        - types
+        - parts
+    Interface:
       type: object
-      required: [stage, inputs, outputs]
+      additionalProperties: false
       properties:
-        stage: { type: string }
-        inputs:
+        sig: *a1
+        desc: *a1
+        pseudo: *a1
+      required:
+        - sig
+        - desc
+        - pseudo
+    ProjectSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          const: Alpha 1.1
+        name: *a1
+        path: *a1
+        projectDoc:
+          type: object
+          additionalProperties: false
+          properties:
+            path: *a1
+            markdown: *a1
+            headText: *a1
+          required:
+            - path
+            - markdown
+            - headText
+        environments:
           type: array
           items:
-            type: object
-            required: [domain, interface]
-            properties:
-              domain: { type: string }
-              interface: { type: string }
-            additionalProperties: false
-        outputs:
+            $ref: "#/components/schemas/Environment"
+        errors:
           type: array
-          items:
-            type: object
-            required: [domain, interface, condition]
-            properties:
-              domain: { type: string }
-              interface: { type: string }
-              condition: { type: string }
-            additionalProperties: false
-      additionalProperties: false
-    ControlFlowProjection:
-      type: object
-      required: [viewModel]
-      properties:
-        viewModel: { $ref: '#/components/schemas/FlowViewModel' }
-      additionalProperties: false
-    StageMapProjection:
-      type: object
-      required: [modelVersion, stages, parentStage, topology, parentTopology, tabGroups, controlPortOrder, controlPortOrderByIdentity]
-      properties:
-        modelVersion: { const: 4 }
-        stages: { type: array, items: { type: string } }
-        parentStage: { oneOf: [{ type: string }, { type: 'null' }] }
-        topology: { $ref: '#/components/schemas/StageMapTopology' }
-        parentTopology: { oneOf: [{ $ref: '#/components/schemas/StageMapTopology' }, { type: 'null' }] }
-        tabGroups: { type: array, items: { $ref: '#/components/schemas/FlowTabGroup' } }
-        controlPortOrder: { oneOf: [{ $ref: '#/components/schemas/ControlPortOrder' }, { type: 'null' }] }
-        controlPortOrderByIdentity: { oneOf: [{ $ref: '#/components/schemas/ControlPortOrderByIdentity' }, { type: 'null' }] }
-      additionalProperties: false
-    StageMapTopology:
-      type: object
-      required: [navigation, ids, stages, stageIns, exitsByStage, stageOuts, links, inputKinds, stageInContracts]
-      properties:
-        navigation: { type: object, additionalProperties: { $ref: '#/components/schemas/StageNavigationTarget' } }
-        ids:
-          type: object
-          required: [nodes, inputs, outputs]
-          properties:
-            nodes: { type: object, additionalProperties: { type: string } }
-            inputs: { type: object, additionalProperties: { type: string } }
-            outputs: { type: object, additionalProperties: { type: string } }
-          additionalProperties: false
-        stages: { type: array, items: { type: string } }
-        stageIns: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        exitsByStage: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        stageOuts:
-          type: object
-          additionalProperties:
-            type: array
-            items:
-              type: object
-              required: [eventLabel, condition, switchExpression]
-              properties:
-                eventLabel: { type: string }
-                condition: { type: string }
-                switchExpression: { type: string }
-                domain: { type: string }
-                interface: { type: string }
-              additionalProperties: false
-        links:
+          items: *a1
+        warnings:
           type: array
-          items:
-            type: object
-            required: [fromStage, toStage, eventLabel, condition, switchExpression, edgeId]
-            properties:
-              fromStage: { oneOf: [{ type: string }, { type: 'null' }] }
-              toStage: { type: string }
-              eventLabel: { type: string }
-              condition: { type: string }
-              switchExpression: { type: string }
-              edgeId: { type: string }
-            additionalProperties: false
-        inputKinds:
-          type: object
-          description: >-
-            Real declared Stage input roots only; each key is the port ID from
-            ids.inputs for a declared root. Synthetic empty Start hole has no
-            entry.
-          additionalProperties:
-            type: string
-            enum: [scope, in]
-        stageInContracts:
-          type: object
-          description: >-
-            Stage name to semantic input contract mapping for declared Stage
-            inputs. Keys are Stage names; each value array aligns 1:1 with
-            stageIns[stage] and carries the canonical eventLabel alongside its
-            domain/interface identity. Used by the client to resolve semantic
-            input identities to canonical labels for ControlPortOrder.
-          additionalProperties:
-            type: array
-            items:
-              type: object
-              required: [eventLabel, domain, interface]
-              properties:
-                eventLabel: { type: string }
-                domain: { type: string }
-                interface: { type: string }
-              additionalProperties: false
-      additionalProperties: false
-    StageNavigationTarget:
+          items: *a1
+      required:
+        - version
+        - name
+        - path
+        - projectDoc
+        - environments
+        - errors
+        - warnings
+    ProjectCatalog:
       type: object
-      required: [domain, interface]
-      properties:
-        domain: { type: string }
-        interface: { type: string }
-        tabId: { type: string }
       additionalProperties: false
-    FlowViewModel:
-      type: object
-      required: [modelVersion, hasFlow, warnings, sequenceModel, stages, openStages, tabGroups, tabLabels, activeTabs, collapsedEnvs, moduleToEnv, exportNames, callOwners, humanLabels, selfEvents, awaitSpans, messageMorphKeys, collapsedStubs, stayEdges, executionTree, messageCallSites]
       properties:
-        modelVersion: { const: 4 }
-        hasFlow: { type: boolean }
-        warnings: { type: array, items: { type: string } }
-        sequenceModel: { oneOf: [{ $ref: '#/components/schemas/SequenceModel' }, { type: 'null' }] }
-        stages: { type: array, items: { type: string } }
-        openStages: { type: array, items: { type: string } }
-        tabGroups: { type: array, items: { $ref: '#/components/schemas/FlowTabGroup' } }
-        tabLabels: { type: object, additionalProperties: { type: string } }
-        activeTabs: { type: array, items: { type: string } }
-        collapsedEnvs: { type: array, items: { type: string } }
-        moduleToEnv: { type: object, additionalProperties: { type: string } }
-        exportNames: { type: array, items: { type: string } }
-        callOwners:
-          type: object
-          additionalProperties: { oneOf: [{ type: string }, { type: array, items: { type: string } }] }
-        humanLabels: { type: array, items: { type: string } }
-        selfEvents: { type: array, items: { type: string } }
-        awaitSpans: { type: array, items: { $ref: '#/components/schemas/AwaitSpan' } }
-        messageMorphKeys: { type: array, items: { type: string } }
-        collapsedStubs: { type: object, additionalProperties: { type: string } }
-        stayEdges: { type: array, items: { $ref: '#/components/schemas/StayEdge' } }
-        executionTree: { oneOf: [{ $ref: '#/components/schemas/ExecutionTreeNode' }, { type: 'null' }] }
-        stageScopes: { type: array, items: { $ref: '#/components/schemas/StageScope' } }
-        interfaceExpansion: { oneOf: [{ $ref: '#/components/schemas/InterfaceExpansion' }, { type: 'null' }] }
-        sequenceOps: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/SequenceOp' } }, { type: 'null' }] }
-        messageCallSites: { type: array, items: { oneOf: [{ type: string }, { type: 'null' }] } }
-        callStructure: { oneOf: [{ $ref: '#/components/schemas/CallStructure' }, { type: 'null' }] }
-        stageIO: { oneOf: [{ $ref: '#/components/schemas/StageIo' }, { type: 'null' }] }
-      additionalProperties: false
-    SequenceModel:
-      type: object
-      required: [actors, rows]
-      properties:
-        pathTerminals: { type: object, additionalProperties: { $ref: '#/components/schemas/FlowElementAnchor' } }
-        environmentOrder: { type: array, items: { type: string } }
-        actors: { type: array, items: { $ref: '#/components/schemas/SequenceActor' } }
-        rows: { type: array, items: { oneOf: [{ $ref: '#/components/schemas/ExecutionStepRow' }, { $ref: '#/components/schemas/StageRow' }, { $ref: '#/components/schemas/NoteRow' }, { $ref: '#/components/schemas/SwitchRow' }, { $ref: '#/components/schemas/MessageRow' }] } }
-      additionalProperties: false
-    SequenceActor:
-      type: object
-      required: [name, isHuman, envName]
-      properties:
-        name: { type: string }
-        isHuman: { type: boolean }
-        envName: { type: string }
-        collapsed: { type: boolean }
-        kind: { type: string, enum: [human, port, export, module, unknown] }
-      additionalProperties: false
-    SequenceInterfaceTarget:
-      type: object
-      required: [envName, domain, interface]
-      properties:
-        envName: { type: string }
-        domain: { type: string }
-        interface: { type: string }
-      additionalProperties: false
-    ExecutionStepRow:
-      type: object
-      required: [kind, step]
-      properties:
-        kind: { const: execution-step }
-        executionScope: { $ref: '#/components/schemas/ExecutionScope' }
-        step:
-          type: object
-          required: [id, text]
-          properties:
-            id: { type: string }
-            text: { type: string }
-            actor: { type: string }
-            branches: { type: array, items: { $ref: '#/components/schemas/ExecutionBranch' } }
-          additionalProperties: false
-      additionalProperties: false
-    ExecutionBranch:
-      type: object
-      required: [id, armId, kind, label]
-      properties:
-        id: { type: string }
-        armId: { type: string }
-        kind: { type: string }
-        label: { type: string }
-      additionalProperties: false
-    StageRow:
-      type: object
-      required: [kind, label]
-      properties:
-        kind: { const: stage }
-        executionScope: { $ref: '#/components/schemas/ExecutionScope' }
-        label: { type: string }
-      additionalProperties: false
-    ExecutionScope:
-      type: object
-      properties:
-        stage: { type: string }
-        eventKey: { type: string }
-      additionalProperties: false
-    NoteRow:
-      type: object
-      required: [kind, note]
-      properties:
-        kind: { const: note }
-        executionScope: { $ref: '#/components/schemas/ExecutionScope' }
-        note: { $ref: '#/components/schemas/SequenceNote' }
-      additionalProperties: false
-    SequenceNote:
-      type: object
-      required: [actors, text]
-      properties:
-        id: { type: string }
-        annotationId: { type: string }
-        eventName: { type: string }
-        asyncFrame: { $ref: '#/components/schemas/AsyncFrame' }
-        mountBoundary: { type: boolean }
-        interfaceLabel: { type: string }
-        interfaceTarget: { $ref: '#/components/schemas/SequenceInterfaceTarget' }
-        role: { type: string, enum: [stage, human, human-open, human-close, mount, async-open, async-close, await-open, await-close, event, event-in, interface, interface-step, tabs-group, plain] }
-        displayText: { type: string }
-        interfaceStepId: { type: string }
-        actors: { type: array, items: { type: string } }
-        text: { type: string }
-        declarationKind: { type: string, const: stage-behavior }
-      additionalProperties: false
-    AsyncFrame:
-      type: object
-      required: [kind, domain, label]
-      properties:
-        kind: { type: string, enum: [coroutine, thread] }
-        domain: { type: string }
-        label: { type: string }
-        closeNoteId: { type: string }
-      additionalProperties: false
-    SwitchRow:
-      type: object
-      required: [kind, decision]
-      properties:
-        kind: { const: switch }
-        executionScope: { $ref: '#/components/schemas/ExecutionScope' }
-        decision:
-          type: object
-          required: [actor, expression, cases]
-          properties:
-            id: { type: string }
-            annotationId: { type: string }
-            continuationAnchor: { $ref: '#/components/schemas/FlowElementAnchor' }
-            actor: { type: string }
-            expression: { type: string }
-            cases: { type: array, items: { $ref: '#/components/schemas/SwitchCase' } }
-          additionalProperties: false
-      additionalProperties: false
-    SwitchCase:
-      type: object
-      required: [label, target]
-      properties:
-        label: { type: string }
-        target: { type: string }
-        immediate: { type: boolean }
-      additionalProperties: false
-    MessageRow:
-      type: object
-      required: [kind, message]
-      properties:
-        kind: { const: message }
-        executionScope: { $ref: '#/components/schemas/ExecutionScope' }
-        message: { $ref: '#/components/schemas/SequenceMessage' }
-      additionalProperties: false
-    SequenceMessage:
-      type: object
-      required: [from, to, label, dashed]
-      properties:
-        pathId: { type: string }
-        selfLoop: { type: boolean }
-        kind: { type: string, enum: [call, return, hop, note-line, other] }
-        id: { type: string }
-        annotationId: { type: string }
-        role: { type: string, enum: [annotate, request, sub, return, payload, call] }
-        callSiteId: { oneOf: [{ type: string }, { type: 'null' }] }
-        targetInterfaceNoteId: { type: string }
-        from: { type: string }
-        to: { type: string }
-        label: { type: string }
-        dashed: { type: boolean }
-      additionalProperties: false
-    FlowElementAnchor:
-      type: object
-      required: [kind, id]
-      properties:
-        kind: { type: string, enum: [message, interface] }
-        id: { type: string }
-      additionalProperties: false
-    AwaitSpan:
-      type: object
-      required: [id, waitDomain, startMessageId, endMessageId, inType]
-      properties:
-        id: { type: string }
-        waitDomain: { type: string }
-        startMessageId: { type: string }
-        endMessageId: { type: string }
-        inType: { type: string }
-      additionalProperties: false
-    StayEdge:
-      type: object
-      required: [id, seq, pathId, actorId, fromAnchor, toAnchor, parentId, children]
-      properties:
-        id: { type: string }
-        seq: { type: integer }
-        pathId: { type: string }
-        actorId: { type: string }
-        fromAnchor: { oneOf: [{ $ref: '#/components/schemas/StayAnchor' }, { type: 'null' }] }
-        toAnchor: { $ref: '#/components/schemas/StayAnchor' }
-        parentId: { oneOf: [{ type: string }, { type: 'null' }] }
-        children: { type: array, items: { type: string } }
-        fromEvent: { oneOf: [{ type: string }, { type: 'null' }] }
-        callSiteId: { oneOf: [{ type: string }, { type: 'null' }] }
-      additionalProperties: false
-    StayAnchor:
-      type: object
-      required: [kind, id]
-      properties:
-        kind: { type: string, enum: [message, interface, switch] }
-        id: { type: string }
-      additionalProperties: false
-    ExecutionTreeNode:
-      oneOf:
-        - type: object
-          required: [kind, id, children]
-          properties:
-            kind: { const: sequence }
-            id: { type: string }
-            pathId: { type: string }
-            stageScope: { type: boolean }
-            scopeId: { type: string }
-            behavior: { type: string }
-            callSiteId: { type: string }
-            domain: { type: string }
-            interface: { type: string }
-            children: { type: array, items: { $ref: '#/components/schemas/ExecutionTreeNode' } }
-          additionalProperties: false
-        - type: object
-          required: [kind, id, children]
-          properties:
-            kind: { type: string, enum: [choice, parallel] }
-            id: { type: string }
-            selectedChildId: { type: string }
-            children: { type: array, items: { $ref: '#/components/schemas/ExecutionTreeNode' } }
-          additionalProperties: false
-        - type: object
-          required: [kind, id]
-          properties:
-            kind: { type: string, enum: [stay, message, element, step] }
-            id: { type: string }
-            text: { type: string }
-          additionalProperties: false
-    SequenceOp:
-      type: object
-      required: [kind]
-      properties:
-        kind: { type: string, enum: [interface, step, callHop, enterSite, leaveSite, callReturn, callReturnNote, drive] }
-        opId: { type: string }
-        callSiteId: { type: string }
-        domain: { type: string }
-        interface: { type: string }
-        from: { type: string }
-        to: { type: string }
-        label: { type: string }
-        text: { type: string }
-        childCallSiteId: { type: string }
-        driveKind: { type: string }
-        crossDomain: { type: boolean }
-        ast: {}
-      additionalProperties: false
-    InterfaceExpansion:
-      type: object
-      required: [interfaceId, target, steps, segmentation, membership]
-      properties:
-        interfaceId: { type: string }
-        expandedCallSiteId: { oneOf: [{ type: string }, { type: 'null' }] }
-        target: { $ref: '#/components/schemas/ExpandedInterfaceTarget' }
-        steps: { type: array, items: { $ref: '#/components/schemas/ExpandedInterfaceStep' } }
-        segmentation: { $ref: '#/components/schemas/NoteSegmentation' }
-        membership: { $ref: '#/components/schemas/ExpansionMembership' }
-        sequenceOps: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/SequenceOp' } }, { type: 'null' }] }
-      additionalProperties: false
-    ExpandedInterfaceTarget:
-      type: object
-      required: [envName, domain, interface]
-      properties:
-        envName: { type: string }
-        domain: { type: string }
-        interface: { type: string }
-        steps: { type: array, items: { $ref: '#/components/schemas/InterfaceStep' } }
-      additionalProperties: false
-    ExpandedInterfaceStep:
-      type: object
-      required: [kind, text, stepId, index]
-      properties:
-        kind: { type: string, enum: [pseudo, call, note] }
-        text: { type: string }
-        depth: { type: integer, minimum: 0 }
-        sourceFile: { type: string }
-        stepId: { type: string }
-        index: { type: integer, minimum: 0 }
-      additionalProperties: false
-    InterfaceStep:
-      type: object
-      required: [kind, text]
-      properties:
-        kind: { type: string, enum: [pseudo, call, note] }
-        text: { type: string }
-        depth: { type: integer, minimum: 0 }
-        sourceFile: { type: string }
-        stepId: { type: string }
-      additionalProperties: false
-    NoteSegmentation:
-      type: object
-      required: [ok, groups, separators, errors]
-      properties:
-        ok: { type: boolean }
-        groups:
+        projects:
           type: array
-          items:
-            type: object
-            required: [start, end, stepIndexes, anchorCallStepId]
-            properties:
-              start: { type: integer }
-              end: { type: integer }
-              stepIndexes: { type: array, items: { type: integer } }
-              anchorCallStepId: { oneOf: [{ type: string }, { type: 'null' }] }
-            additionalProperties: false
-        separators:
-          type: array
-          items:
-            type: object
-            required: [stepIndex, stepId]
-            properties:
-              stepIndex: { type: integer }
-              stepId: { oneOf: [{ type: string }, { type: 'null' }] }
-            additionalProperties: false
-        errors: { type: array, items: { type: string } }
-      additionalProperties: false
-    ExpansionMembership:
+          items: *a1
+        root: *a1
+      required:
+        - projects
+        - root
+    Error:
       type: object
-      required: [messageIds, stepMessageIds]
-      properties:
-        messageIds: { type: array, items: { type: string } }
-        stepMessageIds: { type: object, additionalProperties: { type: array, items: { type: string } } }
       additionalProperties: false
-    StageIo:
-      type: object
-      required: [stage, inputs, outputs]
       properties:
-        stage: { type: string }
-        inputs: { type: array, items: { $ref: '#/components/schemas/StageIoInput' } }
-        outputs: { type: array, items: { $ref: '#/components/schemas/StageIoOutput' } }
-      additionalProperties: false
-    StageIoInput:
-      type: object
-      required: [domain, interface]
-      properties:
-        domain: { type: string }
-        interface: { type: string }
-        anchor: { $ref: '#/components/schemas/FlowElementAnchor' }
-      additionalProperties: false
-    StageIoOutput:
-      type: object
-      required: [domain, interface]
-      properties:
-        domain: { type: string }
-        interface: { type: string }
-        condition: { type: string }
-        pathId: { type: string }
-        sourceDomain: { type: string }
-        sourceEvent: { type: string }
-        decisionAnchor: { $ref: '#/components/schemas/StageDecisionAnchor' }
-        anchor: { $ref: '#/components/schemas/FlowElementAnchor' }
-      additionalProperties: false
-    StageDecisionAnchor:
-      type: object
-      required: [id, immediate, label]
-      properties:
-        id: { type: string }
-        immediate: { type: boolean }
-        label: { type: string }
-      additionalProperties: false
-    ProjectUpdate:
-      type: object
-      required: [project]
-      properties:
-        project: { type: string }
-      additionalProperties: false
-    AnnotationView:
-      type: object
-      required: [sourceRevision, annotations]
-      description: >-
-        Current source-annotation view compiled from project source. Each
-        annotation has a source-owned annotationKey; the document target is
-        always present, and an optional flow target carries only an ephemeral
-        elementRef valid for this snapshot.
-      properties:
-        sourceRevision:
-          type: string
-          minLength: 1
-          description: Non-empty content fingerprint of all compiled source files.
-        annotations:
-          type: array
-          items: { $ref: '#/components/schemas/SourceAnnotation' }
-      additionalProperties: false
-    SourceAnnotation:
-      type: object
-      required: [annotationKey, documentTarget, message, kind]
-      properties:
-        annotationKey:
-          type: string
-          minLength: 1
-          description: Source-owned key from the marker; the authoritative annotation identity.
-        documentTarget:
-          type: object
-          required: [sourceFile, anchorRange]
-          properties:
-            sourceFile: { type: string, minLength: 1 }
-            anchorRange:
-              type: object
-              required: [start, end]
-              properties:
-                start: { type: integer, minimum: 0 }
-                end: { type: integer, minimum: 0 }
-              additionalProperties: false
-          additionalProperties: false
-          description: Always present; byte range in the source file.
-        flowTarget:
-          type: object
-          required: [elementRef]
-          properties:
-            elementRef: { type: string, minLength: 1 }
-          additionalProperties: false
-          description: Optional; ephemeral reference valid only for this compiled snapshot.
-        message: { type: string, minLength: 1 }
-        kind:
-          type: string
-          enum: [debug, description]
-        title: { type: string }
-        severity:
-          type: string
-          enum: [note, suggestion, warning]
-          description: Defaults to suggestion when absent.
-        placement:
-          type: string
-          enum: [auto, top, right, bottom, left]
-          description: Defaults to auto when absent.
-        solutions:
-          type: array
-          items: { $ref: '#/components/schemas/AnnotationSolution' }
-        selectedSolutionId: { type: [string, 'null'] }
-      additionalProperties: false
-    AnnotationSolution:
-      type: object
-      required: [id, title]
-      properties:
-        id: { type: string, minLength: 1 }
-        title: { type: string, minLength: 1 }
-        description: { type: string }
-      additionalProperties: false
-    AnnotationChoiceRequest:
-      type: object
-      required: [project, sourceRevision, annotationKey]
-      properties:
-        project: { type: string, minLength: 1 }
-        sourceRevision: { type: string, minLength: 1 }
-        annotationKey: { type: string, minLength: 1 }
-        solutionId: { type: [string, 'null'] }
-      additionalProperties: false
+        error: *a1
+      required:
+        - error

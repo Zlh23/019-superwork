@@ -1,7 +1,7 @@
 "use strict";
 
 const fs = require("node:fs");
-const { readCompilationFile } = require("../shared/compilationFiles.cjs");
+const { readDocumentFile } = require("../shared/documentFiles.cjs");
 const path = require("node:path");
 
 const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css)$/;
@@ -94,7 +94,7 @@ function sourceScope(file) {
 }
 
 function sourceLineCount(projectDir, file) {
-  const text = readCompilationFile(path.join(projectDir, file), "utf8");
+  const text = readDocumentFile(path.join(projectDir, file), "utf8");
   if (!text.length) return 0;
   const normalized = text.replace(/\r\n?/g, "\n");
   return normalized.split("\n").length - (normalized.endsWith("\n") ? 1 : 0);
@@ -166,7 +166,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) checkAdapters(file);
       else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
-        const source = readCompilationFile(file, "utf8");
+        const source = readDocumentFile(file, "utf8");
         const rest = source.replace(/import\s+[\s\S]*?;|export\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;|export\s+const\s+(?:dynamic|runtime|revalidate|maxDuration)\s*=\s*(?:["'][^"']+["']|\d+)\s*;/g, "").trim();
         if (rest) errors.push(`框架入口必须是薄转发清单：${path.relative(projectDir,file)}`);
       }

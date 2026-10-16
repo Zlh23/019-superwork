@@ -5,7 +5,6 @@ import { MarkdownView } from "@/Documents/components/MarkdownView";
 import {
   parseOverviewSections,
   parseEnvironmentIntro,
-  parseDomainMaintainedState,
   type OverviewSections,
 } from "../../shared/bridge/ProjectDocuments/overviewSections";
 
@@ -58,15 +57,6 @@ export function EnvironmentIntro({ markdown }: { markdown: string }) {
   </div>;
 }
 
-export function DomainOverview({markdown,stateMarkdown,panelExtra}:{markdown:string;stateMarkdown:string;panelExtra?:ReactNode}) {
-  const intro=useMemo(()=>parseOverviewSections(markdown).intro,[markdown]);
-  const state=useMemo(()=>parseDomainMaintainedState(stateMarkdown),[stateMarkdown]);
-  return <div className="domain-summary-content">
-    <section aria-label="Domain 简介">
-      <h4>简介</h4><MarkdownView markdown={intro || "暂无简介"}/>
-    </section>
-    <section aria-label="Domain 状态">
-      <h4>状态</h4><MarkdownView markdown={state || "未声明维护状态"}/>{panelExtra}
-    </section>
-  </div>;
+export function DomainOverview({markdown}:{markdown:string}) {
+  return <section className="domain-summary-content" aria-label="Domain 简介"><h4>简介</h4><MarkdownView markdown={markdown || "暂无简介"}/></section>;
 }

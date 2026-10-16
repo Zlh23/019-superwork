@@ -186,7 +186,7 @@ describe("U-01 Layout/framework-entry Next/HTTP adapter boundary", () => {
   });
 
   test("no cross-env import: app/api route does not import Backend ENV source", () => {
-    const routePath = resolveRepoFile("../../app/api/project/updates/route.ts");
+    const routePath = resolveRepoFile("../../app/api/project/route.ts");
     const routeSrc = readFileSync(routePath, "utf-8");
     assert.ok(!routeSrc.includes("Backend ENV"));
     assert.ok(!routeSrc.includes("../Backend"));

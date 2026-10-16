@@ -4,8 +4,6 @@ import "./globals.css";
 import "@/Layout/layout.css";
 import "@/Context/context.css";
 import "@/Documents/documents.css";
-import "@/Diagram/panels.css";
-import "@/Diagram/diagram.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "My AI Workspace",
-  description: "Controlled Flow 工作台：品字布局 + Environment 描述",
+  title: "Alpha 1.1 · My AI Workspace",
+  description: "Environment、Domain、Aspect、Feature、源码与接口的最小工作台",
 };
 
 export default function RootLayout({

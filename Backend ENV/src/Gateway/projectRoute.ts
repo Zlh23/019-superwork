@@ -1,15 +1,7 @@
-import { loadProject } from "@backend/Workspace/compileProject";
-import { projectRequest } from "@backend/Workspace/projectRequest";
-
-export async function GET(request: Request) {
-  const result = loadProject(new URL(request.url).searchParams.get("name") || "");
-  return Response.json(result.body, { status: result.status });
+import { loadProject } from "@backend/Workspace/loadProject";
+export async function serveProject(request:Request) {
+  const result=loadProject(new URL(request.url).searchParams.get("name") || "");
+  return Response.json(result.body,{status:result.status});
 }
 
-export async function POST(request: Request) {
-  let input: unknown;
-  try { input = await request.json(); }
-  catch { return Response.json({ error: "流程投影请求不是有效 JSON" }, { status: 400 }); }
-  const result = await projectRequest(input);
-  return Response.json(result.body, { status: result.status });
-}
+export {serveProject as GET};

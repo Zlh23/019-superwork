@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DesignDistribution,
-  domainDistributionGroups,
+  aspectDistributionGroups,
   environmentDistributionGroups,
   projectDistributionGroups,
   fileSuffix,
@@ -58,12 +58,12 @@ const documentB = {
 const domain = { name: 'Annotations', intro: '', interfaces: [], documents: [documentA, documentB] };
 
 test('pending source claim remains visible separately from a real zero-line file', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   assert.equal(groups[0].stats.length, 1);
   assert.equal(groups[0].stats[0].lineCount, 100);
   assert.deepEqual(groups[0].pendingPaths, [pendingPath]);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /pending · 1/);
   assert.match(html, /1 已存在 · 1 pending/);
@@ -83,9 +83,9 @@ test('an all-pending design has a dashed progress segment and stays navigable', 
       },
     ],
   };
-  const groups = domainDistributionGroups(allPending);
+  const groups = aspectDistributionGroups(allPending);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /0 已存在 · 1 pending/);
   assert.match(html, /role="tab"/);
@@ -109,49 +109,49 @@ test('path de-duplication removes duplicate resolved stats', () => {
       { path: existingPath1, lineCount: 100 },
     ],
   };
-  const groups = domainDistributionGroups({
+  const groups = aspectDistributionGroups({
     ...domain,
     documents: [duplicateDoc],
   });
   assert.equal(groups[0].stats.length, 1);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /100 行/);
   assert.doesNotMatch(html, /200 行/);
 });
 
 test('active item is highlighted with full opacity, others are dimmed', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /opacity="1"/);
   assert.match(html, /opacity="0\.35"/);
 });
 
 test('suffix filter buttons are rendered for all file types', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /aria-pressed="true"/);
   assert.match(html, />\.(tsx|py|txt)</);
 });
 
 test('tablist structure is correctly formed', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /role="tablist"/);
   assert.match(html, /aria-orientation="horizontal"/);
 });
 
 test('SVG chart renders with correct viewBox and geometricPrecision', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /viewBox="0 0 160 160"/);
   assert.match(html, /shape-rendering="geometricPrecision"/);
@@ -172,22 +172,22 @@ test('plan badge is shown for documents with pending source changes', () => {
       },
     ],
   };
-  const groups = domainDistributionGroups({
+  const groups = aspectDistributionGroups({
     ...domain,
     documents: [docWithChanges],
   });
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: docWithChanges.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: docWithChanges.id, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /distribution-plan-badge/);
-  assert.match(html, /该设计包含待执行的源码变更/);
+  assert.match(html, /包含待执行的源码变更/);
 });
 
 test('zero totals render empty circle, not fabricated proportions', () => {
   const emptyDomain = { name: 'Empty', intro: '', interfaces: [], documents: [] };
-  const groups = domainDistributionGroups(emptyDomain);
+  const groups = aspectDistributionGroups(emptyDomain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: 'none', onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: 'none', onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /暂无分布/);
 });
@@ -215,7 +215,7 @@ test('fileSuffix extracts lowercase extension or "无后缀"', () => {
 });
 
 test('computeItems filters line/file/pending counts by suffix selection', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const allSelected = new Set(['.tsx', '.py', '.txt']);
   const allItems = computeItems(groups, allSelected);
   assert.equal(allItems[0].lineCount, 100);
@@ -241,7 +241,7 @@ test('computeItems filters line/file/pending counts by suffix selection', () => 
 });
 
 test('computeDistributionGeometry: line sector angles sum to 360 by line-count share', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const items = computeItems(groups, new Set(['.tsx', '.py', '.txt']));
   const arcs = computeDistributionGeometry(items);
   const sectorSum = arcs.reduce((sum, arc) => sum + arc.sectorSpan, 0);
@@ -252,7 +252,7 @@ test('computeDistributionGeometry: line sector angles sum to 360 by line-count s
 });
 
 test('computeDistributionGeometry: outer arc spans follow file-count share without shortening', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const items = computeItems(groups, new Set(['.tsx', '.py', '.txt']));
   const arcs = computeDistributionGeometry(items);
   const spanSum = arcs.reduce((sum, arc) => sum + arc.span, 0);
@@ -279,9 +279,9 @@ test('resolveTabNavigation maps directional keys to correct targets', () => {
 });
 
 test('distribution markup contains no test-status marker classes or text', () => {
-  const groups = domainDistributionGroups(domain);
+  const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: '内部设计' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
   );
   assert.doesNotMatch(html, /doc-tab-status/);
   assert.doesNotMatch(html, /is-passed/);

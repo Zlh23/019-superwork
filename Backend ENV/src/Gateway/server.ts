@@ -2,20 +2,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { GET as getProject, POST as postProject } from "@backend/Gateway/projectRoute";
+import { GET as getProject } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
-import { GET as getProjectUpdates } from "@backend/Gateway/projectUpdatesRoute";
-import { GET as getAnnotations, POST as postAnnotations } from "@backend/Gateway/annotationRoute";
-import { GET as getMcp, POST as postMcp } from "@backend/Gateway/mcpRoute";
 
 type Route = (request: Request) => Response | Promise<Response>;
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
-  "/api/project": { GET: getProject, POST: postProject },
+  "/api/project": { GET: getProject },
   "/api/projects": { GET: getProjects },
-  "/api/project/updates": { GET: getProjectUpdates },
-  "/api/annotations": { GET: getAnnotations, POST: postAnnotations },
-  "/api/mcp": { GET: getMcp, POST: postMcp },
 };
 
 function makeRequest(incoming: IncomingMessage, controller: AbortController): Request {
@@ -56,9 +50,10 @@ export function createBackendServer() {
     try {
       const request = makeRequest(incoming, controller);
       const url = new URL(request.url);
-      const handler = routes[url.pathname]?.[request.method];
+      const route = routes[url.pathname];
+      const handler = route?.[request.method];
       if (!handler) {
-        await sendResponse(Response.json({ error: "Not found" }, { status: 404 }), outgoing);
+        await sendResponse(Response.json({ error: route ? "Method not allowed" : "Not found" }, { status: route ? 405 : 404, headers: route ? { Allow: "GET" } : {} }), outgoing);
         return;
       }
       await sendResponse(await handler(request), outgoing);

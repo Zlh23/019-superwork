@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -16,7 +20,9 @@
     "incremental": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     },
     "plugins": [
       {
@@ -33,5 +39,8 @@
     "app/**/*.ts",
     "app/**/*.tsx"
   ],
-  "exclude": ["node_modules", "../Backend ENV", "../Agent ENV"]
+  "exclude": [
+    "node_modules",
+    "../Backend ENV"
+  ]
 }

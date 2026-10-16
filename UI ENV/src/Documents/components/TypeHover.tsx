@@ -224,7 +224,7 @@ export function TypeHoverScope({
       const ref=(event.target as HTMLElement).closest<HTMLElement>(".type-ref");
       const name=ref?.dataset.type;const entry=name ? ctx?.catalog[name] : null;
       if(!name || !entry)return;
-      event.stopPropagation();ctx?.hide();window.dispatchEvent(new CustomEvent("workspace-type-reveal",{detail:{name,envName:entry.envName || ctx?.defaultEnvName}}));
+      event.stopPropagation();ctx?.showAt(name,event.clientX,event.clientY);
     }}>
       {children}
     </div>

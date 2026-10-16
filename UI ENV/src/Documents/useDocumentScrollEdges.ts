@@ -1,6 +1,6 @@
 "use client";
 import {useEffect, type RefObject} from "react";
-const scope = ".docs-workspace, .workspace-diagnostics-body, .type-hover-pop, .method-float-panel";
+const scope = ".docs-workspace, .type-hover-pop";
 export function useDocumentScrollEdges(rootRef:RefObject<HTMLElement | null>) {
   useEffect(()=>{
     const root=rootRef.current;

@@ -1,4 +1,4 @@
-import { FlowWorkbench } from "@/Layout/components/FlowWorkbench";
+import { DocumentWorkbench } from "@/Layout/components/DocumentWorkbench";
 
 export default async function Home() {
   let projects: string[] = [];
@@ -12,5 +12,5 @@ export default async function Home() {
   } catch (error) {
     listError = String((error as Error).message || error);
   }
-  return <FlowWorkbench initialProjects={projects} initialListError={listError} />;
+  return <DocumentWorkbench initialProjects={projects} initialListError={listError} />;
 }
