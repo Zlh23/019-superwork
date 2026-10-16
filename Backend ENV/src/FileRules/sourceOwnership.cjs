@@ -29,7 +29,7 @@ function listSourceFiles(projectDir) {
   const files = [];
   const walk = (relativeDir) => {
     const absoluteDir = path.join(projectDir, relativeDir);
-    if (!fs.existsSync(absoluteDir)) return;
+    if (!fs.existsSync(absoluteDir) || isSymlinkPath(absoluteDir)) return;
     for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) continue;
       const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
@@ -55,6 +55,7 @@ function listSourceSymlinks(projectDir) {
   const links = [];
   const walk = (relativeDir) => {
     const absoluteDir = path.join(projectDir, relativeDir);
+    if (isSymlinkPath(absoluteDir)) { links.push(relativeDir.replace(/\\/g, "/")); return; }
     if (!fs.existsSync(absoluteDir)) return;
     for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
       const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);

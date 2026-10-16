@@ -11,11 +11,26 @@ function validateGlobalDomainNames(environments) {
   return errors;
 }
 function prepareSourceOwnership({projectDir,environments,options}) { return buildSourceOwnershipIndex(projectDir,environments,options); }
+function interfaceKey(sig) {
+  let value=String(sig || "").replace(/^(?:interface|method)\s+/i, "").trim();
+  const open=value.indexOf("(");
+  if(open<0) return value;
+  let depth=0,close=-1;
+  for(let index=open;index<value.length;index++) {
+    if(value[index]==="(")depth++;
+    else if(value[index]===")" && --depth===0){close=index;break;}
+  }
+  if(close<0) return value;
+  const name=value.slice(0,open).trim();
+  const rawParams=value.slice(open+1,close);
+  const params=rawParams.split(",").map(p=>p.trim());
+  if(params.length===1 && params[0].length===0) return name+"()";
+  return name+"("+params.join(", ")+")";
+}
 function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{enforceDomainLayout:true}});
   const errors=[...validateGlobalDomainNames(workspace.environments),...index.errors];
-  const bare=sig=>sig.split("(")[0].trim();
   for(const env of workspace.environments) {
     if(env.error)errors.push(`${env.name}: ${env.error}`);
     for(const domain of env.parts.domains) {
@@ -24,12 +39,12 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
       for(const aspect of domain.documents || []) {
         if(!/^#\s+\S.+$/m.test(aspect.markdown))errors.push(`${env.name}/${domain.name}/${aspect.id}: 缺少 Aspect 标题`);
         for(const sig of aspect.implementedInterfaces) {
-          const name=bare(sig);
+          const name=interfaceKey(sig);
           if(owners.has(name))errors.push(`${env.name}/${domain.name}.${name}: 接口被多个 Aspect 认领`);
           else owners.set(name,aspect.id);
         }
       }
-      for(const iface of domain.interfaces)if(!owners.has(bare(iface.sig)))errors.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
+      for(const iface of domain.interfaces)if(!owners.has(interfaceKey(iface.sig)))errors.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
     }
   }
   return {ok:!errors.length,errors:[...new Set(errors)],warnings:[]};
