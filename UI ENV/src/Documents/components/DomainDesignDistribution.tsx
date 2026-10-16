@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useState, useRef, type CSSProperties } from "react";
-import type { SourceChangeDTO } from "@/shared/bridge/appBridge";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
 
 export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
@@ -28,9 +27,6 @@ type DistributionGroup = {
   id: string;
   title: string;
   stats: FileStat[];
-  pendingPaths?: string[];
-  unresolvedPatterns?: boolean;
-  changes?: SourceChangeDTO[];
   color?: string;
   envName?: string;
   domain?: string;
@@ -41,8 +37,6 @@ type DistributionItem = DistributionGroup & {
   color: string;
   lineCount: number;
   fileCount: number;
-  pendingCount: number;
-  pendingPaths: string[];
 };
 type DistributionArc = DistributionItem & {
   center: number;
@@ -55,23 +49,6 @@ function uniqueStats(stats: FileStat[]): FileStat[] {
   return [...new Map(stats.map((entry) => [entry.path, entry])).values()];
 }
 
-function documentPending(doc: NonNullable<EnvDomain["documents"]>[number]): string[] {
-  const paths = doc.sourceClaims?.filter((claim) => claim.status === "pending").map((claim) => claim.path);
-  return paths || (doc.implementationFiles || []).filter((path) => !path.includes("*") && !(doc.resolvedImplementationFiles || []).includes(path));
-}
-
-function domainPending(domain: EnvDomain): string[] {
-  return [...new Set((domain.documents || []).flatMap(documentPending))];
-}
-
-function domainChanges(domain: EnvDomain): SourceChangeDTO[] {
-  return (domain.documents || []).flatMap((doc) => doc.sourceChanges || []);
-}
-
-function domainUnresolved(domain: EnvDomain): boolean {
-  return (domain.documents || []).some((doc) => doc.sourceClaims?.some((claim) => claim.kind === "pattern" && claim.status === "pending"));
-}
-
 function domainStats(domain: EnvDomain): FileStat[] {
   return uniqueStats([...(domain.documents || []).flatMap((doc) => doc.resolvedImplementationFileStats || [])]);
 }
@@ -81,9 +58,6 @@ export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[]
     id: doc.id,
     title: doc.title,
     stats: uniqueStats(doc.resolvedImplementationFileStats || []),
-    pendingPaths: documentPending(doc),
-    unresolvedPatterns: doc.sourceClaims?.some((claim) => claim.kind === "pattern" && claim.status === "pending"),
-    changes: doc.sourceChanges || [],
   }))];
 }
 
@@ -92,9 +66,6 @@ export function environmentDistributionGroups(domains: EnvDomain[]): Distributio
     id: domain.name,
     title: domain.name,
     stats: domainStats(domain),
-    pendingPaths: domainPending(domain),
-    unresolvedPatterns: domainUnresolved(domain),
-    changes: domainChanges(domain),
   }));
 }
 
@@ -103,15 +74,11 @@ export function projectDistributionGroups(environments: Array<{ name: string; pa
     id: env.name,
     title: env.name,
     stats: uniqueStats(env.parts.domains.flatMap(domainStats)),
-    pendingPaths: [...new Set(env.parts.domains.flatMap(domainPending))],
-    unresolvedPatterns: env.parts.domains.some(domainUnresolved),
-    changes: env.parts.domains.flatMap(domainChanges),
   }));
 }
 
 export function computeItems(groups: DistributionGroup[], selectedSuffixes: Set<string>): DistributionItem[] {
   return groups.map((doc, index) => {
-    const pendingPaths = [...new Set(doc.pendingPaths || [])].filter((path) => selectedSuffixes.has(fileSuffix(path)));
     const stats = uniqueStats(doc.stats).filter((entry) => selectedSuffixes.has(fileSuffix(entry.path)));
     return {
       ...doc,
@@ -119,8 +86,6 @@ export function computeItems(groups: DistributionGroup[], selectedSuffixes: Set<
       color: doc.color || ASPECT_COLORS[index % ASPECT_COLORS.length],
       lineCount: stats.reduce((sum, entry) => sum + entry.lineCount, 0),
       fileCount: stats.length,
-      pendingCount: pendingPaths.length,
-      pendingPaths,
     };
   });
 }
@@ -204,10 +169,9 @@ export function DesignDistribution({
   const suffixes = useMemo(
     () =>
       [...new Set(
-        groups.flatMap((group) => [
-          ...group.stats.map((entry) => fileSuffix(entry.path)),
-          ...(group.pendingPaths || []).map(fileSuffix),
-        ])
+        groups.flatMap((group) =>
+          group.stats.map((entry) => fileSuffix(entry.path))
+        )
       )].sort(),
     [groups]
   );
@@ -229,7 +193,6 @@ export function DesignDistribution({
   const arcs = computeDistributionGeometry(items);
   const totalLines = items.reduce((sum, item) => sum + item.lineCount, 0);
   const totalFiles = items.reduce((sum, item) => sum + item.fileCount, 0);
-  const totalPending = items.reduce((sum, item) => sum + item.pendingCount, 0);
   const arcLaneStep = arcs.length > 1 ? Math.min(10, 20 / (arcs.length - 1)) : 0;
 
   const toggleSuffix = (suffix: string) =>
@@ -246,10 +209,7 @@ export function DesignDistribution({
       <div className="domain-design-distribution__head">
         <h4>
           {label}{" "}
-          <small>
-            {totalFiles} 文件 · {totalLines} 行
-            {totalPending > 0 ? ` · ${totalPending} pending` : ""}
-          </small>
+          <small>{totalFiles} 文件 · {totalLines} 行</small>
           {activeItem ? (
             <span className="distribution-navigation__selected-stats">
               <span className="distribution-navigation__selected-title" style={{ color: activeItem.color }}>
@@ -275,28 +235,6 @@ export function DesignDistribution({
             );
           })}
         </div>
-        {activeItem && activeItem.fileCount + activeItem.pendingCount > 0 ? (
-          <div className="source-implementation-summary">
-            <span>
-              {activeItem.fileCount} 已存在
-              {activeItem.pendingCount
-                ? ` · ${activeItem.pendingCount} pending${activeItem.unresolvedPatterns ? "（包含待展开模式）" : ""}`
-                : ""}
-            </span>
-            <span
-              className="source-implementation-progress"
-              role="img"
-              aria-label={`源码实施进度：${activeItem.fileCount} 已存在，${activeItem.pendingCount} pending`}
-            >
-              {activeItem.fileCount > 0 ? (
-                <span className="source-implementation-progress__existing" style={{ flex: activeItem.fileCount }} />
-              ) : null}
-              {activeItem.pendingCount > 0 ? (
-                <span className="source-implementation-progress__pending" style={{ flex: activeItem.pendingCount }} />
-              ) : null}
-            </span>
-          </div>
-        ) : null}
       </div>
       <div className="domain-design-distribution__body">
         <div className="domain-design-distribution__chart" title="外弧：源码文件数量；内圆：源码行数">
@@ -392,14 +330,6 @@ export function DesignDistribution({
                       <span className="domain-design-distribution__label" title={item.title}>
                         {item.title}
                       </span>
-                      {item.pendingCount > 0 ? (
-                        <span className="distribution-pending-badge">pending · {item.pendingCount}</span>
-                      ) : null}
-                      {(item.changes || []).some((change) => change.status !== "completed" && change.status !== "cancelled") ? (
-                        <span className="distribution-plan-badge" title="包含待执行的源码变更">
-                          计划
-                        </span>
-                      ) : null}
                     </button>
                   </div>
                 )

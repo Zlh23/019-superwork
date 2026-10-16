@@ -8,7 +8,7 @@ test('a late project response cannot overwrite the current project or its docume
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
- const pending=new Map();globalThis.fetch=url=>new Promise(resolve=>pending.set(new URL(url,'http://localhost').searchParams.get('name'),resolve));
+ const inFlightRequests=new Map();globalThis.fetch=url=>new Promise(resolve=>inFlightRequests.set(new URL(url,'http://localhost').searchParams.get('name'),resolve));
  let controller;const projects=[];
  function Probe(){controller=useContextController(projects);return null;}
  const root=createRoot(document.getElementById('root'));
@@ -16,7 +16,7 @@ test('a late project response cannot overwrite the current project or its docume
  await act(()=>root.render(React.createElement(Probe)));
  let first,second;await act(()=>{first=controller.requestProjectSnapshot('first');second=controller.requestProjectSnapshot('second');});
  const payload=name=>({version:'Alpha 1.1',name,path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]});
- await act(async()=>{pending.get('second')(Response.json(payload('second')));await second;});
- await act(async()=>{pending.get('first')(Response.json(payload('first')));await first;});
+ await act(async()=>{inFlightRequests.get('second')(Response.json(payload('second')));await second;});
+ await act(async()=>{inFlightRequests.get('first')(Response.json(payload('first')));await first;});
  assert.equal(controller.selected,'second');assert.equal(controller.project.name,'second');assert.equal(controller.loading,false);
 });

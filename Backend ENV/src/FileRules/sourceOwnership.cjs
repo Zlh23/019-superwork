@@ -46,6 +46,11 @@ function listSourceFiles(projectDir) {
   return files.sort();
 }
 
+/**
+ * F-03：项目自有源码树（根 src 与各 Environment/src）禁止符号链接。枚举遇到的任何
+ * symlink（文件、目录、断链）都是硬布局诊断；不遍历、不计数其目标。返回相对路径供
+ * buildSourceOwnershipIndex 产出可定位诊断。
+ */
 function listSourceSymlinks(projectDir) {
   const links = [];
   const walk = (relativeDir) => {
@@ -114,6 +119,10 @@ function ownerRecords(environments) {
   return owners;
 }
 
+/**
+ * 建立唯一的源码归属索引。只有内部设计可以成为 owner，Domain 主文档不能认领源码；一个
+ * owner 可认领多个源码，但一个真实源码只能出现一次。
+ */
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const sourceFiles = listSourceFiles(projectDir);
   const claimsByCanonicalPath = new Map();

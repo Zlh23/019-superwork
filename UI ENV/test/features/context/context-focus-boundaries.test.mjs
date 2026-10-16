@@ -36,9 +36,9 @@ async function mountController(t, projects) {
   globalThis.localStorage = dom.window.localStorage;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  const pending = new Map();
+  const inFlightRequests = new Map();
   globalThis.fetch = url => new Promise(resolve => {
-    pending.set(new URL(url, 'http://localhost').searchParams.get('name'), resolve);
+    inFlightRequests.set(new URL(url, 'http://localhost').searchParams.get('name'), resolve);
   });
   let controller;
   function Probe() {
@@ -56,15 +56,15 @@ async function mountController(t, projects) {
     globalThis.fetch = saved.fetch;
     globalThis.IS_REACT_ACT_ENVIRONMENT = saved.act;
   });
-  return { get controller() { return controller; }, pending };
+  return { get controller() { return controller; }, inFlightRequests };
 }
 
-test('project switch clears Focus while pending and ignores the prior project response', async t => {
+test('project switch clears Focus while the request is unresolved and ignores the prior response', async t => {
   const harness = await mountController(t, ['first', 'second']);
   let first, second;
   await act(() => { first = harness.controller.requestProjectSnapshot('first'); });
   await act(async () => {
-    harness.pending.get('first')(Response.json(makeProject('first')));
+    harness.inFlightRequests.get('first')(Response.json(makeProject('first')));
     await first;
   });
   await act(() => harness.controller.setDocsFocus({
@@ -77,11 +77,11 @@ test('project switch clears Focus while pending and ignores the prior project re
   assert.equal(harness.controller.focus, null);
   assert.equal(harness.controller.project, null);
   await act(async () => {
-    harness.pending.get('second')(Response.json(makeProject('second')));
+    harness.inFlightRequests.get('second')(Response.json(makeProject('second')));
     await second;
   });
   await act(async () => {
-    harness.pending.get('first')(Response.json(makeProject('first')));
+    harness.inFlightRequests.get('first')(Response.json(makeProject('first')));
     await first;
   });
   assert.equal(harness.controller.selected, 'second');
@@ -98,7 +98,7 @@ test('stale saved children are cleared when restoring a parent selection', async
   let request;
   await act(() => { request = harness.controller.requestProjectSnapshot('restored'); });
   await act(async () => {
-    harness.pending.get('restored')(Response.json(makeProject('restored')));
+    harness.inFlightRequests.get('restored')(Response.json(makeProject('restored')));
     await request;
   });
   assert.equal(harness.controller.focus.envName, 'UI ENV');
@@ -117,7 +117,7 @@ test('retry after a read failure restores this project’s persisted Focus', asy
   let request;
   await act(() => { request = harness.controller.requestProjectSnapshot('retry'); });
   await act(async () => {
-    harness.pending.get('retry')(Response.json({ error: 'offline' }, { status: 503 }));
+    harness.inFlightRequests.get('retry')(Response.json({ error: 'offline' }, { status: 503 }));
     await request;
   });
   assert.equal(harness.controller.error, 'offline');
@@ -125,7 +125,7 @@ test('retry after a read failure restores this project’s persisted Focus', asy
 
   await act(() => { request = harness.controller.requestProjectSnapshot('retry'); });
   await act(async () => {
-    harness.pending.get('retry')(Response.json(makeProject('retry')));
+    harness.inFlightRequests.get('retry')(Response.json(makeProject('retry')));
     await request;
   });
   assert.equal(harness.controller.focus.domain, 'Context');

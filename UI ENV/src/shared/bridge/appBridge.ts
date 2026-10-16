@@ -9,7 +9,6 @@ export type DomainDocumentFile = {
   implementedInterfaces:string[];implementationFiles:string[];
   resolvedImplementationFiles?:string[];
   resolvedImplementationFileStats?:Array<{path:string;lineCount:number}>;
-  sourceClaims?:SourceClaimDTO[];sourceChanges?:SourceChangeDTO[];sourceChangeErrors?:string[];
 };
 export type EnvDomain = {
   name:string;intro:string;overviewMarkdown?:string;implMarkdown?:string;
@@ -23,22 +22,4 @@ export type ProjectDocView = {path:string;markdown:string;headText:string};
 export type ProjectSnapshotDTO = {
   version:"Alpha 1.1";name:string;path:string;errors:string[];warnings:string[];
   projectDoc:ProjectDocView;environments:EnvironmentDoc[];
-};
-/** Declared ownership and dynamic document plans; existence and execution are separate. */
-export type SourceClaimDTO = {
-  path: string;
-  status: "existing" | "pending";
-  kind: "file" | "pattern";
-  lineCount: number | null;
-};
-export type SourceChangeDTO = {
-  id: string;
-  action: "keep" | "create" | "modify" | "deprecate" | "delete" | "move";
-  status: "pending" | "in-progress" | "completed" | "blocked" | "cancelled";
-  path: string;
-  reason: string;
-  target?: string;
-  targetDesign?: string;
-  dependsOn?: string[];
-  verification?: string[];
 };

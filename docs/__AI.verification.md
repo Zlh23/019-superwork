@@ -25,11 +25,11 @@ Judgment: PASS
 ## Test UI.Reading.02 — Read all six entities
 
 Action: Navigate Environment → Domain → Aspect → expand a Feature → inspect its source tree → select an interface.
-Expected: Feature remains an internal card title without a separate Feature label or introduction; source ownership and pending state remain readable; selecting an interface shows its signature, description and literal text pseudocode in the reading pane.
+Expected: Feature remains an internal card title without a separate Feature label or introduction; the source tree lists only real files and actual line counts; selecting an interface shows its signature, description and literal text pseudocode in the reading pane.
 Evidence Mode: frontend
 
-Observed: The `Feature 卡片` remains the card title; expanding it showed the existing description without adding a Feature tag. The source tree, selected `InterfaceExplanation()` and its literal signature and pseudocode were visible together.
-Evidence: ![Feature、源码与接口文字阅读](./_AI-verification/reading-02.jpg)
+Observed: The `Feature 卡片` remains the card title; expanding it showed the existing description without adding a Feature tag. After the source-state removal, the source tree lists real files with actual line counts, while the selected `InterfaceExplanation()` and its literal signature and pseudocode remain visible.
+Evidence: ![Feature、实际源码与接口文字阅读](./_AI-verification/source-removal-01.jpg)
 Judgment: PASS
 
 ## Test UI.Context.03 — Isolate project reading position
@@ -38,8 +38,7 @@ Action: Select a valid project, choose a Domain/Aspect/interface, switch to anot
 Expected: Focus clears while the new project is loading, no previous project's child selection appears in the new project, and each project's valid saved position restores independently.
 Evidence Mode: frontend
 
-Observed: Switching to the disposable fixture replaced the original `InterfaceExplanation()` focus with that project's `prepareSourceOwnership()` entry; returning to `010-my-ai-workspace` restored `InterfaceExplanation()`. The fixture also displayed a real zero-line file separately from a pending file.
-Evidence: ![切换项目后的独立 Focus 与源码状态](./_AI-verification/source-status-03.jpg)
+Observed: Switching to the disposable fixture replaced the original `InterfaceExplanation()` focus with that project's `prepareSourceOwnership()` entry; returning to `010-my-ai-workspace` restored `InterfaceExplanation()`.
 Judgment: PASS
 
 ## Test UI.Frame.04 — Measure the joint Domain/Aspect outline
@@ -78,3 +77,23 @@ Line counts below are source-file diff additions and deletions for each spec sta
 | **Total** |  | **127** | **278** |  |
 
 Across Backend and UI source, this is a net reduction of 151 lines. The 278 deleted source lines include obsolete implementations, unused types and helpers, old styles and layout artifacts, as well as lines replaced while tightening parsing and validation. The final ownership inventory contained 53 source files: 53 claimed, zero unclaimed.
+
+## Test UI.Source.06 — Read only real source files
+
+Action: Open the real project, choose UI → Documents → `结构内容阅读`, expand `Feature 卡片`, inspect the source tree and select `InterfaceExplanation()`.
+Expected: Environment, Domain, Aspect and Feature remain readable in the existing layout; the source tree and summary contain only real source files and their actual line counts; no source plan or absent-file status is shown; the selected interface retains its signature and literal pseudocode.
+Evidence Mode: both
+
+Observed: The live project snapshot returned 200 with two Environments and seven Aspects. Recursive snapshot inspection found no source claim or change-plan fields. The browser showed the Documents reading path, expanded Feature card, real source tree, and selected `InterfaceExplanation()` content. No source plan/status labels appeared. Existing zero-line files continue to report zero in backend and UI tests.
+Evidence: ![当前版本的真实源码与接口阅读界面](./_AI-verification/source-removal-01.jpg)
+Judgment: PASS
+
+## Source-state removal counts
+
+| Stage | Version | Production source added | Production source deleted | Test source added | Test source deleted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Backend contract and validation removal | 1.1.8-alpha | 6 | 119 | 15 | 83 |
+| UI source reading and display removal | 1.1.9-alpha | 27* | 145 | 63 | 135 |
+| **Total** |  | **33** | **264** | **78** | **218** |
+
+按阶段 diff 合计，生产源码与样式新增 33 行、删除 264 行；其中 UI 阶段的 27 行新增包含恢复的 9 行 FileRules 注释。相对 1.1.7 基线，生产源码实际新增 24 行、删除 255 行，净减少 231 行。测试文件按 Git 默认重命名识别统计，新增 78 行、删除 218 行，净减少 140 行；覆盖真实文件统计、零行文件、项目请求竞争、API 字段缺失和 UI 渲染。

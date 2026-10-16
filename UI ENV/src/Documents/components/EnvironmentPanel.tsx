@@ -12,7 +12,7 @@ import {TypeHoverProvider,TypeHoverScope} from "./TypeHover";
 import {DomainColorProvider} from "./TypeRichText";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
-import {buildSourceTree,SourceTree,SourceChangeList} from "./SourceTree";
+import {buildSourceTree,SourceTree} from "./SourceTree";
 export type {EnvironmentDoc,EnvDomain,DomainInterface};
 type Props={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
 function usePanelSplit(onChange:(ratio:number)=>void) {
@@ -62,9 +62,9 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
   const aspect=docs.find(doc=>`__document__:${doc.id}`===view.designTab) || docs[0];
   const colors=useMemo(()=>colorsForDomains(environments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments]);
   const {designSplit,setDesignSplit}=useDocsPanelLayout();const {ref:stackRef,handlers:splitHandlers}=usePanelSplit(setDesignSplit);
-  const files=[...new Set([...(aspect?.resolvedImplementationFiles || []),...(aspect?.sourceClaims || []).map(claim=>claim.path)])];
+  const files=aspect?.resolvedImplementationFiles || [];
   const counts=new Map((aspect?.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount]));
-  const tree=buildSourceTree(files,counts,aspect?.sourceClaims || [],aspect?.sourceChanges || []);
+  const tree=buildSourceTree(files,counts);
   if(!env || !domain)return <div className="aspect-panel"/>;
   const activeId=aspect?`__document__:${aspect.id}`:"";
   const selectedIface=aspect?.implementedInterfaces.includes(view.ifaceSig)?view.ifaceSig:aspect?.implementedInterfaces[0];
@@ -75,7 +75,7 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
         <div className="domain-design-desc" style={{flex:`0 0 ${designSplit*100}%`}}><DesignDescription key={`${env.name}:${domain.name}:${aspect.id}`} reading={aspect.reading}/></div>
         <PanelSplit label="拖动调整 Feature 与源码接口高度" min={DESIGN_SPLIT_MIN} max={DESIGN_SPLIT_MAX} value={designSplit} onChange={setDesignSplit} handlers={splitHandlers}/>
         <div className="domain-design-methods">
-          <aside className="domain-design-source-list" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={tree} maxLines={Math.max(0,...counts.values())}/><SourceChangeList changes={aspect.sourceChanges || []} errors={aspect.sourceChangeErrors}/></aside>
+          <aside className="domain-design-source-list" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={tree} maxLines={Math.max(0,...counts.values())}/></aside>
           <nav className="domain-design-interface-pane domain-design-interface-list" aria-label="接口列表"><span className="domain-design-pane-label">接口</span>
             <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${selectedIface===sig?" is-active":""}`} aria-current={selectedIface===sig?"true":undefined} onClick={()=>onDocsFocus({envName:env.name,domain:domain.name,internalFile:activeId,interface:sig})}>{sig}</button></li>)}</ul>
           </nav>

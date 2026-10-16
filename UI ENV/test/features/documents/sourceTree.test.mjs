@@ -2,26 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {buildSourceTree,SourceTree,SourceChangeList} from '../../../src/Documents/components/SourceTree.tsx';
+import {buildSourceTree,SourceTree} from '../../../src/Documents/components/SourceTree.tsx';
 
-test('source tree distinguishes pending from a real zero-line file and keeps declared identity',()=>{
- const files=['UI ENV/src/Example/future.ts','UI ENV/src/Example/empty.ts'];
- const claims=[{path:files[0],status:'pending',kind:'file',lineCount:null},{path:files[1],status:'existing',kind:'file',lineCount:0}];
- const node=buildSourceTree(files,new Map([[files[1],0]]),claims);
+test('source tree renders real files with actual line counts',()=>{
+ const files=['UI ENV/src/Example/file.ts'];
+ const node=buildSourceTree(files,new Map([['UI ENV/src/Example/file.ts',42]]));
+ const html=renderToStaticMarkup(React.createElement(SourceTree,{node,maxLines:42}));
+ assert.match(html,/42 行/);
+ assert.equal(node.totalLines,42);
+});
+
+test('source tree keeps a real zero-line file as existing',()=>{
+ const files=['UI ENV/src/Example/empty.ts'];
+ const node=buildSourceTree(files,new Map([['UI ENV/src/Example/empty.ts',0]]));
  const html=renderToStaticMarkup(React.createElement(SourceTree,{node,maxLines:0}));
- assert.match(html,/data-source-status="pending"/);
- assert.match(html,/source-file-pending/);
- assert.match(html,/future.ts/);
  assert.match(html,/empty.ts/);
  assert.match(html,/0 行/);
  assert.equal(node.totalLines,0);
-});
-test('all requested actions and execution states render read-only labels, move destinations and parse errors',()=>{
- const changes=['keep','create','modify','deprecate','delete','move'].map((action,index)=>({id:String(index),action,status:'pending',path:'UI ENV/src/Example/old.ts',reason:'规划',...(action==='move'?{target:'UI ENV/src/Other/new.ts',targetDesign:'_docs/_UI-ENV/Other/new.md'}:{})}));
- const html=renderToStaticMarkup(React.createElement(SourceChangeList,{changes,errors:['坏 YAML']}));
- for(const label of ['保留','新增','修改','不再采用 / 拟弃用','待删除','待移动','pending','Other/new.ts','目标设计','坏 YAML'])assert.ok(html.includes(label),label);
- assert.match(html,/role="alert"/);
- assert.doesNotMatch(html,/<button/);
 });
 
 test('directories sort by descendant lines descending, stable name tie-break',()=>{
@@ -39,16 +36,6 @@ test('files sort by own line count descending, stable name tie-break',()=>{
  const dir=node.directories.find(d=>d.name==='dir');
  const fileNames=dir.files.map(f=>f.name);
  assert.deepEqual(fileNames,['a.ts','m.ts','z.ts'],'files should be sorted by line count descending');
-});
-
-test('pending files sort below existing files regardless of name',()=>{
- const files=['dir/a.ts','dir/z.ts','dir/pending.ts'];
- const claims=[{path:'dir/a.ts',status:'existing',kind:'file',lineCount:10},{path:'dir/z.ts',status:'existing',kind:'file',lineCount:5},{path:'dir/pending.ts',status:'pending',kind:'file',lineCount:null}];
- const lineCounts=new Map([['dir/a.ts',10],['dir/z.ts',5]]);
- const node=buildSourceTree(files,lineCounts,claims);
- const dir=node.directories.find(d=>d.name==='dir');
- const fileNames=dir.files.map(f=>f.name);
- assert.deepEqual(fileNames,['a.ts','z.ts','pending.ts'],'pending files should sort last');
 });
 
 test('single-child directory chain compresses when no files at intermediate levels',()=>{
