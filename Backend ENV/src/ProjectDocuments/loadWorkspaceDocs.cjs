@@ -53,11 +53,11 @@ function projectDesignReading(markdown) {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
       if (!skipPseudo) stack.at(-1).node.markdown += line + "\n";
-      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
       continue;
     }
     if (marker) {
-      fence = marker[1];
+      fence = {char: marker[1][0], length: marker[1].length};
       if (!skipPseudo) stack.at(-1).node.markdown += line + "\n";
       continue;
     }
@@ -132,7 +132,16 @@ function metadata(markdown, label) {
 }
 function implementedInterfaces(markdown) { return metadata(markdown, "实现\\s*Interface"); }
 function implementationFiles(markdown) { return metadata(markdown, "实现文件"); }
-function bare(sig) { return sig.replace(/^(?:interface|method)\s+/i, "").split("(")[0].trim(); }
+function signatureKey(sig) {
+  const value=sig.replace(/^(?:interface|method)\s+/i, "").trim();
+  const open=value.indexOf("(");
+  let depth=0,close=-1;
+  if(open>=0)for(let index=open;index<value.length;index++) {
+    if(value[index]==="(")depth++;
+    else if(value[index]===")" && --depth===0){close=index;break;}
+  }
+  return (close>=0 ? value.slice(0,close+1) : value).replace(/\s*,\s*/g, ",").replace(/\s+/g, " ");
+}
 function signature(line) {
   const value = line.trim().replace(/^(?:interface|method)\s+/i, "").replace(/\s+\[[^\]]*\]\s*$/, "");
   return /^[A-Za-z_]\w*\([^\n]*\)(?:\s*(?:→|->)\s*.+)?$/.test(value) ? value : "";
@@ -180,10 +189,31 @@ function listLinkedEnvironments(projectRaw, docsDir) {
 }
 function pseudoInterfaces(markdown) {
   const result = [];
-  const section=markdown.match(/^##\s+伪代码\s*\r?\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/m)?.[1] || "";
-  for (const block of section.matchAll(/```pseudo(?:code)?[^\n]*\n([\s\S]*?)```/gi)) {
+  const lines=String(markdown || "").split(/\r?\n/);
+  let sectionLines=[], inSection=false, fence=null;
+  for (const line of lines) {
+    const marker=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (!fence && !inSection && /^ {0,3}##\s+伪代码\s*#*\s*$/.test(line)) { inSection=true;continue; }
+    if (!fence && inSection && /^ {0,3}##\s+/.test(line)) break;
+    if (inSection) sectionLines.push(line);
+    if (fence) {
+      if (marker && marker[1][0]===fence.char && marker[1].length>=fence.length && !marker[2].trim()) fence=null;
+    } else if (marker) fence={char:marker[1][0],length:marker[1].length};
+  }
+  for (let index=0;index<sectionLines.length;index++) {
+    const opening=sectionLines[index].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if(!opening)continue;
+    const fence={char:opening[1][0],length:opening[1].length};
+    const isPseudo=/^\s*pseudo(?:code)?(?:\s|$)/i.test(opening[2]);
+    const body=[];
+    for(index++;index<sectionLines.length;index++) {
+      const line=sectionLines[index],closing=line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+      if(closing && closing[1][0]===fence.char && closing[1].length>=fence.length)break;
+      body.push(line);
+    }
+    if(!isPseudo)continue;
     let current = null;
-    for (const line of block[1].split(/\r?\n/)) {
+    for (const line of body) {
       const sig = !/^\s/.test(line) && signature(line);
       if (sig) { current = {sig, lines: []};result.push(current); }
       else if (current) current.lines.push(line);
@@ -234,7 +264,8 @@ function loadWorkspaceDocs(docsDir) {
         const documents=loadDomainDocuments(docsDir,file,domainName);
         const interfaces=[];
         const add=(sig,pseudo="")=>{
-          const existing=interfaces.find(iface=>bare(iface.sig)===bare(sig));
+          const key=signatureKey(sig);
+          const existing=interfaces.find(iface=>signatureKey(iface.sig)===key);
           if(existing) {existing.sig=sig;if(pseudo)existing.pseudo=pseudo;return;}
           interfaces.push({sig,desc:"",pseudo});
         };
@@ -242,7 +273,7 @@ function loadWorkspaceDocs(docsDir) {
         for(const block of implMarkdown.matchAll(/```interfaces[^\n]*\n([\s\S]*?)```/g))for(const line of block[1].split(/\r?\n/))if(signature(line))add(signature(line));
         for(const doc of documents) {
           for(const sig of doc.implementedInterfaces)add(sig);
-          for(const iface of pseudoInterfaces(doc.markdown))if(doc.implementedInterfaces.some(sig=>bare(sig)===bare(iface.sig)))add(iface.sig,iface.pseudo);
+          for(const iface of pseudoInterfaces(doc.markdown))if(doc.implementedInterfaces.some(sig=>signatureKey(sig)===signatureKey(iface.sig)))add(iface.sig,iface.pseudo);
         }
         return {name:domainName,intro:intro(implMarkdown),overviewMarkdown:stripStructure(implMarkdown),implMarkdown,implementationFiles:implementationFiles(implMarkdown),interfaces,documents};
       });

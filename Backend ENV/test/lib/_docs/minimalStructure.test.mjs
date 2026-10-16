@@ -35,13 +35,29 @@ test('a linked Environment cannot read files outside the document root',t=>{
  const docs=fixture(t);fs.writeFileSync(path.join(docs,'__Project.md'),'# Demo\n- [Bad](_Bad-ENV/../../../../etc/_Bad-ENV/_Bad-ENV.md)');
  assert.throws(()=>readProject(docs),/路径越界/);
 });
+test('a document symlink cannot escape the document root',t=>{
+ const docs=fixture(t),outside=path.join(path.dirname(docs),'outside-env.md');
+ t.after(()=>fs.rmSync(outside,{force:true}));
+ fs.writeFileSync(outside,'# outside');
+ const target=path.join(docs,'_Backend-ENV/_Backend-ENV.md');fs.rmSync(target);
+ fs.symlinkSync(outside,target);
+ assert.throws(()=>readProject(docs),/路径越界/);
+});
 
 test('interface arguments keep commas and examples outside the pseudocode section stay Features',t=>{
  const docs=fixture(t),file=path.join(docs,'_Backend-ENV/Example/read.md');
  fs.writeFileSync(file,'# 读取\n实现 Interface：`read(left, right) → {{Data}}`、`write(value)`\n## Feature\n```pseudo\nread(left, right) → {{Data}}\n  example only\n```\n## 伪代码\n```pseudo\nread(left, right) → {{Data}}\n  actual body\nwrite(value)\n  actual write\n```');
  const domain=readProject(docs).environments[0].parts.domains[0];
  assert.deepEqual(domain.documents[0].implementedInterfaces,['read(left, right) → {{Data}}','write(value)']);
- assert.equal(domain.interfaces.find(iface=>iface.sig.startsWith('read(')).pseudo,'actual body');
+ assert.equal(domain.interfaces.find(iface=>iface.sig==='read(left, right) → {{Data}}').pseudo,'actual body');
+});
+test('overloaded interfaces keep their own pseudocode and headings inside fences stay literal',t=>{
+ const docs=fixture(t),file=path.join(docs,'_Backend-ENV/Example/read.md');
+ fs.writeFileSync(file,'# 读取\n实现 Interface：`read(left, right)`、`read(value)`\n## 伪代码\n~~~~pseudo\nread(left, right)\n  first body\n## this heading is literal\nread(value)\n  second body\n~~~~');
+ const domain=readProject(docs).environments[0].parts.domains[0];
+ assert.deepEqual(domain.interfaces.map(iface=>iface.sig),['read() → {{Data}}','read(left, right)','read(value)']);
+ assert.equal(domain.interfaces.find(iface=>iface.sig==='read(left, right)').pseudo,'first body\n## this heading is literal');
+ assert.equal(domain.interfaces.find(iface=>iface.sig==='read(value)').pseudo,'second body');
 });
 test('indented local calls are not registered as public interfaces',t=>{
  const docs=fixture(t);fs.appendFileSync(path.join(docs,'_Backend-ENV/_Backend-ENV.md'),'\n```controlled-flow\ndeclare environment Backend ENV\n  domain Example\n    read() → {{Data}}\n      helper()\n```');
