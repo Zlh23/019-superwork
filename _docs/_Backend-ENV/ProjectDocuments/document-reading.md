@@ -2,19 +2,19 @@
 
 实现 Interface：`readProject()`
 
-## Environment 与 Domain 发现
+## 从项目文档定位 Environment 和 Domain
 
 - Project 文档中的链接用于发现 Environment。
 - Domain 通过子目录中的同名主文档发现。
 - 旧声明只用于提取结构名称和接口签名。
 
-## 接口定义
+## 从接口 README 读取签名和完整说明
 
 - Domain 的 `Interfaces/` 子目录为每个接口提供一个 README 文件。
 - README 的一级标题提供接口签名，其余 Markdown 内容构成接口文档。
 - 旧声明只用于提取结构名称和接口签名。
 
-## Aspect 与 Feature 阅读
+## 按能力组呈现 Aspect 中的项目 Feature
 
 - Domain 目录中除主文件和 `Interfaces/` 子目录外的 Markdown 文件按 Aspect 读取。
 - Aspect 的二级标题定义一个 Feature Group。
@@ -23,13 +23,13 @@
 - 每个 Feature Group 至少包含一个项目 Feature。
 - 普通段落和简介不会生成 Feature。
 
-## 源码和接口关联
+## 分别读取各 Aspect 的接口实现声明与源码归属
 
 - Aspect 中的「实现 Interface」声明用于确定其实现的接口。
 - 接口 README 按签名从 `Interfaces/` 子目录读取。
 - 源码归属仅由项目级 `_docs/__SourceMap.json` 决定。
 
-## 边界
+## 限制文档解析范围并隔离请求缓存
 
 - 围栏内的标题不会参与 Markdown 章节切分。
 - 接口签名按名称和参数列表区分，返回类型的书写差异不会改变接口归属。

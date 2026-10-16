@@ -30,3 +30,10 @@ This document records implementation and cleanup work. Its entries are developme
 - Kept work and cleanup history in this document, outside the project Feature model.
 - Verification: Backend tests 61/61 and typecheck passed; UI tests 49/49, typecheck, lint, and production build passed.
 - Live project snapshot contains 7 Aspects, 21 Feature Groups, and 75 Features, with 0 empty groups, errors, or warnings.
+
+## Feature Group 标题校准 — 1.1.20-alpha
+
+- 重写 Backend 与 UI 七份 Aspect spec 的 21 个 Feature Group 标题，让标题明确表达提供的项目能力或阅读结果。
+- 仅替换标题，没有删除或改写项目 Feature 条目，也没有删除实现代码。
+- 由 Cursor Agent 分别处理各 Aspect，主 Agent 独立检查每份 spec 的 diff 和 Feature 列表。
+- 验证：`git diff --check` 通过；Feature 列表逐项未改。未运行代码测试，因为改动仅涉及文档标题。
