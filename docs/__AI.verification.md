@@ -120,6 +120,12 @@ Cursor Agent 审查并建议复用构建完成的 Domain 数组，移除重复 p
 
 源码 diff：新增 2 行、删除 9 行，净减少 7 行；测试新增 1 行。验证：`npm test` 61/61、`npm run typecheck`、`git diff --check` 均通过。Cursor 尝试的测试运行器命令未发现测试，未计为通过；主 Agent使用 Backend 正式脚本独立完成全量验证。
 
+## Aspect 优化 2/7 — B-02 FileRules — 1.1.13-alpha
+
+Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试消费者。`validateDocumentRules` 由 Workspace 调用；`prepareSourceOwnership`、源码 inventory 和校验辅助函数均有测试或内部消费者。未发现可安全删除或合并的实现，本单不改生产代码与测试。
+
+源码 diff：新增 0 行、删除 0 行。验证：Backend 全量测试、类型检查与 diff 检查通过；本阶段只更新版本和验收记录。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。
