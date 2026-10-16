@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.9-alpha
+  version: 1.1.10-alpha
 paths:
   /api/projects:
     get:
@@ -90,9 +90,6 @@ components:
         implementedInterfaces:
           type: array
           items: *a1
-        implementationFiles:
-          type: array
-          items: *a1
         resolvedImplementationFiles:
           type: array
           items: *a1
@@ -115,7 +112,6 @@ components:
         - markdown
         - reading
         - implementedInterfaces
-        - implementationFiles
         - resolvedImplementationFiles
         - resolvedImplementationFileStats
     Domain:
@@ -124,11 +120,6 @@ components:
       properties:
         name: *a1
         intro: *a1
-        overviewMarkdown: *a1
-        implMarkdown: *a1
-        implementationFiles:
-          type: array
-          items: *a1
         interfaces:
           type: array
           items:
@@ -137,31 +128,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Aspect"
-        resolvedImplementationFiles:
-          type: array
-          items: *a1
-        resolvedImplementationFileStats:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            properties:
-              path: *a1
-              lineCount:
-                type: integer
-            required:
-              - path
-              - lineCount
       required:
         - name
         - intro
-        - overviewMarkdown
-        - implMarkdown
-        - implementationFiles
         - interfaces
         - documents
-        - resolvedImplementationFiles
-        - resolvedImplementationFileStats
     Environment:
       type: object
       additionalProperties: false
@@ -170,49 +141,32 @@ components:
         file: *a1
         markdown: *a1
         error: *a1
-        types:
-          type: object
-          additionalProperties:
-            type: object
-            additionalProperties: false
-            properties:
-              name: *a1
-              markdown: *a1
-              envName: *a1
-            required:
-              - name
-              - markdown
         parts:
           type: object
           additionalProperties: false
           properties:
             intro: *a1
-            composition: *a1
             domains:
               type: array
               items:
                 $ref: "#/components/schemas/Domain"
           required:
             - intro
-            - composition
             - domains
       required:
         - name
         - file
         - markdown
-        - types
         - parts
     Interface:
       type: object
       additionalProperties: false
       properties:
         sig: *a1
-        desc: *a1
-        pseudo: *a1
+        markdown: *a1
       required:
         - sig
-        - desc
-        - pseudo
+        - markdown
     ProjectSnapshot:
       type: object
       additionalProperties: false

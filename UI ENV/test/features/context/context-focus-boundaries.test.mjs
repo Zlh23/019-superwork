@@ -17,7 +17,7 @@ const makeProject = name => ({
         name: 'Context', intro: '', interfaces: [],
         documents: [{
           id: 'context-doc', title: 'Context', path: '', markdown: '',
-          implementedInterfaces: ['interface startWorkspace()'], implementationFiles: []
+          implementedInterfaces: ['interface startWorkspace()']
         }]
       }
     ] }

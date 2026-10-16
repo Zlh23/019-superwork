@@ -2,31 +2,15 @@
 
 实现 Interface：`prepareSourceOwnership()`、`validateDocumentRules()`
 
-实现文件：`Backend ENV/src/FileRules/**`
 
 ## 结构唯一性
 
-项目内 Domain 名称保持唯一；接口只能由一个 Aspect 实现，已声明的接口必须能定位到所属 Aspect。接口按完整签名比较，重载接口可由不同 Aspect 分别实现。
+项目内 Domain 名称保持唯一；每个接口必须有独立 README，并且只能由一个 Aspect 实现。接口按完整签名比较，重载接口可由不同 Aspect 分别实现。
 
-## 源码路径与唯一认领
+## 项目级源码映射
 
-只允许 Aspect 认领本 Environment 的本 Domain 或 shared 下源码，拒绝越界、符号链接与重复认领。
+`_docs/__SourceMap.json` 使用精确源码路径映射到一个或多个 Aspect。每个 Environment/src 中的真实源码必须至少映射到一个存在的 Aspect；不存在的源码、Aspect、路径越界和符号链接均为错误。允许多个 Aspect 认领同一源码。源码位置仍须符合所属 Environment 和 Domain 的目录边界。
 
-## 缺失源码与真实行数
+## 真实源码与行数
 
-声明的实现文件必须存在；不存在的路径产生"实现文件不存在"的校验错误，不纳入源码结构输出。真实源码按实际行数统计，零行文件仍计为 0 行。
-
-## 伪代码
-
-```pseudo
-prepareSourceOwnership()
-  $ 枚举 Environment/src 下的真实源码
-  $ 展开 Aspect 的实现文件声明并计算行数
-  $ 检查源码路径、存在性及唯一归属
-
-validateDocumentRules()
-  $ 检查 Domain 名称及接口实现 Aspect 的唯一性
-  $ 合并源码归属诊断
-  $ 返回结构文档检查结果
-
-```
+映射文件只列真实源码，不支持 glob；扫描到未映射源码时报错。真实源码按实际行数统计，零行文件仍计为 0 行。

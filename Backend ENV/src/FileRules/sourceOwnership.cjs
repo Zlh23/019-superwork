@@ -1,270 +1,178 @@
 "use strict";
 
 const fs = require("node:fs");
-const { readDocumentFile } = require("../shared/documentFiles.cjs");
 const path = require("node:path");
+const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
 const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css)$/;
+const SOURCE_MAP = "__SourceMap.json";
 
-function patternRegex(pattern) {
-  const marker = "__DOUBLE_STAR__";
-  const escaped = String(pattern || "")
-    .replace(/\\/g, "/")
-    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*/g, marker)
-    .replace(/\*/g, "[^/]*")
-    .replaceAll(marker, ".*");
-  return new RegExp(`^${escaped}$`);
+function isSymlink(absolute) {
+  try { return fs.lstatSync(absolute).isSymbolicLink(); }
+  catch { return false; }
 }
 
-function isSymlinkPath(absolute) {
-  try {
-    return fs.lstatSync(absolute).isSymbolicLink();
-  } catch {
-    return false;
+function walk(projectDir, relativeDir, files, links) {
+  const absoluteDir = path.join(projectDir, relativeDir);
+  if (isSymlink(absoluteDir)) { links.push(relativeDir); return; }
+  if (!fs.existsSync(absoluteDir)) return;
+  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+    const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
+    if (entry.isSymbolicLink()) links.push(relative);
+    else if (entry.isDirectory()) walk(projectDir, relative, files, links);
+    else if (SOURCE_FILE_RE.test(entry.name)) files.push(relative);
   }
 }
 
-function listSourceFiles(projectDir) {
-  const files = [];
-  const walk = (relativeDir) => {
-    const absoluteDir = path.join(projectDir, relativeDir);
-    if (!fs.existsSync(absoluteDir) || isSymlinkPath(absoluteDir)) return;
-    for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) continue;
-      const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
-      if (entry.isDirectory()) walk(relative);
-      else if (SOURCE_FILE_RE.test(entry.name)) files.push(relative);
-    }
-  };
-  // 根 src 只为诊断历史遗留文件；合法源码根必须属于一个 Environment。
-  walk("src");
+function sourceInventory(projectDir) {
+  const files = [], links = [];
+  walk(projectDir, "src", files, links);
   for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/ ENV$/.test(entry.name)) continue;
-    walk(`${entry.name}/src`);
-  }
-  return files.sort();
-}
-
-/**
- * F-03：项目自有源码树（根 src 与各 Environment/src）禁止符号链接。枚举遇到的任何
- * symlink（文件、目录、断链）都是硬布局诊断；不遍历、不计数其目标。返回相对路径供
- * buildSourceOwnershipIndex 产出可定位诊断。
- */
-function listSourceSymlinks(projectDir) {
-  const links = [];
-  const walk = (relativeDir) => {
-    const absoluteDir = path.join(projectDir, relativeDir);
-    if (isSymlinkPath(absoluteDir)) { links.push(relativeDir.replace(/\\/g, "/")); return; }
-    if (!fs.existsSync(absoluteDir)) return;
-    for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-      const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
-      if (entry.isSymbolicLink()) links.push(relative);
-      else if (entry.isDirectory()) walk(relative);
+    if (entry.isDirectory() && / ENV$/.test(entry.name)) {
+      walk(projectDir, `${entry.name}/src`, files, links);
     }
-  };
-  walk("src");
-  for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/ ENV$/.test(entry.name)) continue;
-    walk(`${entry.name}/src`);
   }
-  return links.sort();
+  return { files: files.sort(), links: links.sort() };
 }
 
-function canonicalPath(projectDir, file) {
-  const absolute = path.resolve(projectDir, file);
-  try {
-    return fs.realpathSync(absolute);
-  } catch {
-    return absolute;
-  }
+function sourceEnvironment(file) {
+  return file.match(/^([^/]+ ENV)\/src\//)?.[1] || "";
 }
 
-function environmentName(file) {
-  const match = String(file || "").match(/^([^/]+ ENV)\/src\//);
-  return match ? match[1] : "";
+function sourceDomain(file) {
+  const match = file.match(/^[^/]+ ENV\/src\/([^/]+)\//);
+  return match?.[1] || "";
 }
 
-function sourceScope(file) {
-  const match = String(file || "").match(/^([^/]+ ENV)\/src\/([^/]+)(?:\/(.*))?$/);
-  if (!match) return { environment: "", kind: "invalid", domain: "" };
-  const [, environment, first, rest] = match;
-  if (!rest) return { environment, kind: "public", domain: "" };
-  if (first === "shared") return { environment, kind: "shared", domain: "" };
-  return { environment, kind: "domain", domain: first };
-}
-
-function sourceLineCount(projectDir, file) {
-  const text = readDocumentFile(path.join(projectDir, file), "utf8");
-  if (!text.length) return 0;
-  const normalized = text.replace(/\r\n?/g, "\n");
-  return normalized.split("\n").length - (normalized.endsWith("\n") ? 1 : 0);
+function lineCount(projectDir, file) {
+  const text = readDocumentFile(path.join(projectDir, file), "utf8").replace(/\r\n?/g, "\n");
+  return text.length ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0;
 }
 
 function ownerRecords(environments) {
-  const owners = [];
-  for (const environment of environments) {
-    for (const domain of environment.parts?.domains || []) {
-      owners.push({
-        environment,
-        domain,
-        document: domain,
-        ownerId: `${domain.name}.md`,
-      });
-      for (const document of domain.documents || []) {
-        owners.push({ environment, domain, document, ownerId: document.id });
-      }
-    }
-  }
-  return owners;
+  return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
+    (domain.documents || []).map((document) => ({
+      environment, domain, document,
+      ownerId: `${environment.name}/${domain.name}/${document.id}`,
+    })),
+  ));
 }
 
-/**
- * 建立唯一的源码归属索引。只有内部设计可以成为 owner，Domain 主文档不能认领源码；一个
- * owner 可认领多个源码，但一个真实源码只能出现一次。
- */
+function readSourceMap(docsDir, errors) {
+  const file = path.join(docsDir, SOURCE_MAP);
+  if (!fs.existsSync(file)) {
+    errors.push(`缺少源码映射文件：${SOURCE_MAP}`);
+    return {};
+  }
+  try {
+    if (isSymlink(file) || !fs.realpathSync(file).startsWith(`${fs.realpathSync(docsDir)}${path.sep}`)) {
+      throw new Error("文件路径越界或为符号链接");
+    }
+    const value = JSON.parse(readDocumentFile(file, "utf8"));
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("顶层必须是对象");
+    return value;
+  } catch (error) {
+    errors.push(`${SOURCE_MAP} 无法读取：${error instanceof Error ? error.message : "JSON 格式错误"}`);
+    return {};
+  }
+}
+
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
-  const sourceFiles = listSourceFiles(projectDir);
-  const claimsByCanonicalPath = new Map();
-  const coveredCanonicalPaths = new Set();
+  const docsDir = options.docsDir || path.join(projectDir, "_docs");
+  const { files: sourceFiles, links } = sourceInventory(projectDir);
   const errors = [];
-  const declaredDomains = new Map(
-    environments.map((environment) => [
-      environment.name,
-      new Set((environment.parts?.domains || []).map((domain) => domain.name)),
-    ]),
-  );
+  const sourceMap = readSourceMap(docsDir, errors);
+  const owners = ownerRecords(environments);
+  const ownerById = new Map(owners.map((record) => [record.ownerId, record]));
+  const claimsByPath = new Map();
+  const sourceSet = new Set(sourceFiles);
+
   for (const file of sourceFiles) {
-    if (file.startsWith("src/")) {
-      errors.push(`源码缺少 Environment 归属：${file}；必须迁入 <Environment>/src/`);
-    }
-    if (/\.(?:test|spec)\.[^/]+$/.test(file)) {
-      errors.push(`测试文件不得位于 src/：${file}`);
-    }
-    const scope = sourceScope(file);
-    if (scope.kind === "public") errors.push(`源码不得位于 src 根部：${file}；必须位于 Domain 或 shared 目录`);
-    if (options.enforceDomainLayout && scope.kind === "domain" && !declaredDomains.get(scope.environment)?.has(scope.domain)) {
-      errors.push(`源码不属于已声明 Domain：${file}（首级目录 ${scope.domain}）`);
+    if (!sourceEnvironment(file)) errors.push(`源码必须位于 <Environment>/src/：${file}`);
+    if (/\.(?:test|spec)\.[^/]+$/.test(file)) errors.push(`测试文件不得位于 src/：${file}`);
+    const domain = sourceDomain(file);
+    if (!domain) errors.push(`源码不得位于 src 根部：${file}；必须位于 Domain 或 shared 目录`);
+    if (options.enforceDomainLayout && domain && domain !== "shared" &&
+        !environments.some((environment) => environment.parts?.domains?.some((item) => item.name === domain))) {
+      errors.push(`src 一级目录必须属于已声明 Domain：${file}`);
     }
   }
-  for (const link of listSourceSymlinks(projectDir)) {
-    errors.push(`源码树禁止符号链接：${link}`);
-  }
-  for (const environment of environments) {
-    const dir = path.join(projectDir, environment.name, "src");
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
-      if (options.enforceDomainLayout && entry.isDirectory() && entry.name !== "shared" && !declaredDomains.get(environment.name)?.has(entry.name)) {
-        errors.push(`src 一级目录必须是 Domain 或 shared：${environment.name}/src/${entry.name}`);
-      }
-    }
-  }
+  for (const link of links) errors.push(`源码树禁止符号链接：${link}`);
+
   const appDir = path.join(projectDir, "UI ENV", "app");
-  const checkAdapters = dir => {
+  const checkAdapters = (dir) => {
     if (!fs.existsSync(dir)) return;
-    for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) checkAdapters(file);
       else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
         const source = readDocumentFile(file, "utf8");
-        const rest = source.replace(/import\s+[\s\S]*?;|export\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;|export\s+const\s+(?:dynamic|runtime|revalidate|maxDuration)\s*=\s*(?:["'][^"']+["']|\d+)\s*;/g, "").trim();
-        if (rest) errors.push(`框架入口必须是薄转发清单：${path.relative(projectDir,file)}`);
+        const body = source.replace(/import\s+[\s\S]*?;|export\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;|export\s+const\s+(?:dynamic|runtime|revalidate|maxDuration)\s*=\s*(?:["'][^"']+["']|\d+)\s*;/g, "").trim();
+        if (body) errors.push(`框架入口必须是薄转发清单：${path.relative(projectDir, file)}`);
       }
     }
   };
   checkAdapters(appDir);
-  const owners = ownerRecords(environments);
 
-  for (const record of owners) {
-    const { environment, domain, document, ownerId } = record;
-    const resolved = [];
-    if (document === domain && (document.implementationFiles || []).length) {
-      errors.push(`Domain 主文件不得认领源码：${environment.name}/${domain.name}/${ownerId}；请移入内部设计`);
-      document.resolvedImplementationFiles = [];
-      document.resolvedImplementationFileStats = [];
+  const filesByOwner = new Map(owners.map(({ document, ownerId }) => {
+    document.resolvedImplementationFiles = [];
+    document.resolvedImplementationFileStats = [];
+    return [ownerId, []];
+  }));
+  for (const [file, aspectIds] of Object.entries(sourceMap)) {
+    if (file.includes("\\") || file.includes("\0") || path.posix.normalize(file) !== file || path.posix.isAbsolute(file)) {
+      errors.push(`非法源码路径：${file}`);
       continue;
     }
-    for (const pattern of document.implementationFiles || []) {
-      if (!/^[^/]+ ENV\/src\//.test(pattern)) {
-        errors.push(`${environment.name}/${domain.name}/${ownerId}: 实现文件必须位于 Environment/src/：${pattern}`);
-        continue;
-      }
-      const scope = sourceScope(pattern);
-      if (pattern.includes("\\") || pattern.includes("\0") || path.posix.normalize(pattern) !== pattern || path.isAbsolute(pattern)) {
-        errors.push(`非法实现路径：${pattern}`); continue;
-      }
-      if (scope.environment !== environment.name) {
-        errors.push(`源码跨 Environment 认领：${pattern} 属于 ${scope.environment || "无 Environment"}，不能由 ${environment.name}/${domain.name}/${ownerId} 认领`); continue;
-      }
-      if (scope.kind === "invalid" || scope.kind === "public") {
-        errors.push(`源码不得位于 src 根部：${pattern}；必须位于 Domain 或 shared 目录`); continue;
-      }
-      if (scope.kind === "domain" && scope.domain !== domain.name) {
-        errors.push(`源码跨 Domain 认领：${pattern} 属于 ${scope.domain}，不能由 ${environment.name}/${domain.name}/${ownerId} 认领`); continue;
-      }
-      if (!pattern.includes("*") && isSymlinkPath(path.join(projectDir, pattern))) {
-        errors.push(`${environment.name}/${domain.name}/${ownerId}: 精确认领目标为符号链接，fail-closed：${pattern}`); continue;
-      }
-      const matcher = patternRegex(pattern);
-      const matches = sourceFiles.filter((file) => matcher.test(file));
-      if (!matches.length && !pattern.includes("*") && fs.existsSync(path.join(projectDir, pattern))) {
-        matches.push(pattern);
-      }
-      if (!matches.length) {
-        errors.push(`${environment.name}/${domain.name}/${ownerId}: 实现文件不存在：${pattern}`);
-        continue;
-      }
-      for (const file of matches) {
-        if (!resolved.includes(file)) resolved.push(file);
-        const sourceEnvironment = environmentName(file);
-        if (!sourceEnvironment || sourceEnvironment !== environment.name) {
-          errors.push(
-            `源码跨 Environment 认领：${file} 属于 ${sourceEnvironment || "无 Environment"}，不能由 ${environment.name}/${domain.name}/${ownerId} 认领`,
-          );
-        }
-        const fileScope = sourceScope(file);
-        if (fileScope.kind === "domain" && fileScope.domain !== domain.name) {
-          errors.push(`源码跨 Domain 认领：${file} 属于 ${fileScope.domain}，不能由 ${environment.name}/${domain.name}/${ownerId} 认领`);
-        }
-        const canonical = canonicalPath(projectDir, file);
-        coveredCanonicalPaths.add(canonical);
-        const claims = claimsByCanonicalPath.get(canonical) || [];
-        claims.push({
-          file,
-          owner: `${environment.name}/${domain.name}/${ownerId}`,
-          pattern,
-        });
-        claimsByCanonicalPath.set(canonical, claims);
-      }
+    if (!sourceSet.has(file)) {
+      errors.push(`源码映射目标不存在或不是受支持的源码文件：${file}`);
+      continue;
     }
-    const fileStats = resolved
-      .map((file) => ({ file, lineCount: sourceLineCount(projectDir, file) }))
-      .sort((a, b) => b.lineCount - a.lineCount || a.file.localeCompare(b.file));
-    document.resolvedImplementationFiles = fileStats.map(({ file }) => file);
-    document.resolvedImplementationFileStats = fileStats.map(({ file, lineCount }) => ({
-      path: file,
-      lineCount,
-    }));
+    if (!Array.isArray(aspectIds) || aspectIds.length === 0) {
+      errors.push(`源码必须至少映射到一个 Aspect：${file}`);
+      continue;
+    }
+    const uniqueAspects = new Set();
+    for (const aspectId of aspectIds) {
+      if (typeof aspectId !== "string" || uniqueAspects.has(aspectId)) {
+        errors.push(`源码映射中的 Aspect 无效或重复：${file} → ${String(aspectId)}`);
+        continue;
+      }
+      uniqueAspects.add(aspectId);
+      const owner = ownerById.get(aspectId);
+      if (!owner) {
+        errors.push(`源码映射的 Aspect 不存在：${file} → ${aspectId}`);
+        continue;
+      }
+      const environment = sourceEnvironment(file);
+      if (environment !== owner.environment.name) {
+        errors.push(`源码跨 Environment 认领：${file} → ${aspectId}`);
+        continue;
+      }
+      const domain = sourceDomain(file);
+      if (domain && domain !== owner.domain.name && domain !== "shared") {
+        errors.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectId} 认领`);
+        continue;
+      }
+      filesByOwner.get(aspectId).push(file);
+      const claims = claimsByPath.get(file) || [];
+      claims.push(aspectId);
+      claimsByPath.set(file, claims);
+    }
   }
 
-  for (const claims of claimsByCanonicalPath.values()) {
-    if (claims.length <= 1) continue;
-    errors.push(
-      `源码重复认领：${claims[0].file} ← ${claims
-        .map((claim) => `${claim.owner}（${claim.pattern}）`)
-        .join("、")}`,
-    );
+  for (const file of sourceFiles) {
+    if (!claimsByPath.has(file)) errors.push(`源码未被任何 Aspect 认领：${file}`);
+  }
+  for (const [ownerId, files] of filesByOwner) {
+    const record = ownerById.get(ownerId);
+    const stats = [...new Set(files)].map((file) => ({ file, lineCount: lineCount(projectDir, file) }))
+      .sort((left, right) => right.lineCount - left.lineCount || left.file.localeCompare(right.file));
+    record.document.resolvedImplementationFiles = stats.map(({ file }) => file);
+    record.document.resolvedImplementationFileStats = stats.map(({ file, lineCount: count }) => ({ path: file, lineCount: count }));
   }
 
-  return { sourceFiles, owners, claimsByCanonicalPath, coveredCanonicalPaths, errors };
+  return { sourceFiles, owners, claimsByPath, errors };
 }
 
-module.exports = {
-  buildSourceOwnershipIndex,
-  canonicalPath,
-  environmentName,
-  sourceScope,
-  listSourceFiles,
-  patternRegex,
-  sourceLineCount,
-};
+module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files };

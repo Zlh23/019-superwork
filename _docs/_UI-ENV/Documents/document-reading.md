@@ -2,7 +2,6 @@
 
 实现 Interface：`EnvironmentPanel()`、`AspectPanel()`、`InterfaceExplanation()`
 
-实现文件：`UI ENV/src/Documents/**`、`UI ENV/src/shared/bridge/ProjectDocuments/**`
 
 ## Alpha 1.1 清理记录
 
@@ -11,6 +10,7 @@
 - 删除未消费解析器：`parseOverviewSections()`（含内部别名集与 `normalizeHeading()`）
 - 删除未消费 CSS：`.overview-sections` 包装样式
 - `TYPE_REF_RE` 改为模块内私有常量（无消费者导入）
+- 移除不属于六项阅读结构的 Type Hover、类型目录解析及 `{{Type}}`/Domain 接口文本增强；README 按 Markdown 原文渲染
 
 ## Feature 卡片
 
@@ -18,26 +18,8 @@
 
 ## 源码树与归属
 
-源码按真实目录组织，仅展示已解析的真实源码文件及实际行数，保留稳定编号；单子目录链可合并展示，文件按实际行数排序。
+源码由项目级 `_docs/__SourceMap.json` 映射到 Aspect；按真实目录组织，仅展示该 Aspect 认领的真实源码文件及实际行数，保留稳定编号；单子目录链可合并展示，文件按实际行数排序。同一源码可出现在多个 Aspect 下。
 
-## 接口签名与伪代码
+## 接口 README
 
-接口列表可点击，选中后在右侧显示签名与文字伪代码；不生成图形或调用投影。
-
-## 伪代码
-
-```pseudo
-EnvironmentPanel()
-  $ 显示 Environment 和 Domain 导航及正文
-  $ 将选择写入唯一 Focus
-
-AspectPanel()
-  $ 选择当前 Domain 下的 Aspect
-  $ 显示可展开 Feature 卡片和源码树
-  $ 点击接口时更新右侧文字内容
-
-InterfaceExplanation()
-  $ 显示接口签名与说明
-  $ 原样显示文字伪代码
-
-```
+接口列表可点击，选中后在右侧用 Markdown 渲染对应接口 README 的完整内容。UI 不提取或拼装伪代码，也不把接口和源码建立关联。

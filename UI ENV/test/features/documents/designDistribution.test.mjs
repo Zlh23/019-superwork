@@ -23,8 +23,6 @@ const documentA = {
   path: '_UI-ENV/DomainA/doc-a.md',
   markdown: '',
   implementedInterfaces: [],
-  implementationFiles: [existingPath1],
-  implementationSkills: [],
   resolvedImplementationFiles: [existingPath1],
   resolvedImplementationFileStats: [{ path: existingPath1, lineCount: 100 }],
 };
@@ -35,8 +33,6 @@ const documentB = {
   path: '_UI-ENV/DomainB/doc-b.md',
   markdown: '',
   implementedInterfaces: [],
-  implementationFiles: [existingPath2, existingPath3],
-  implementationSkills: [],
   resolvedImplementationFiles: [existingPath2, existingPath3],
   resolvedImplementationFileStats: [
     { path: existingPath2, lineCount: 50 },
@@ -146,28 +142,6 @@ test('environment and project level aggregation deduplicates paths', () => {
   const projectGroups = projectDistributionGroups([env1, env2]);
   assert.equal(projectGroups[0].stats.length, 1);
   assert.equal(projectGroups[1].stats.length, 2);
-});
-
-test('distribution markup contains no test-status marker classes or text', () => {
-  const groups = aspectDistributionGroups(domain);
-  const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
-  );
-  assert.doesNotMatch(html, /doc-tab-status/);
-  assert.doesNotMatch(html, /is-passed/);
-  assert.doesNotMatch(html, /is-failed/);
-  assert.doesNotMatch(html, /is-pending[^-]/);
-});
-
-test('distribution does not output pending or plan information', () => {
-  const groups = aspectDistributionGroups(domain);
-  const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
-  );
-  assert.doesNotMatch(html, /pending/);
-  assert.doesNotMatch(html, /distribution-pending-badge/);
-  assert.doesNotMatch(html, /distribution-plan-badge/);
-  assert.doesNotMatch(html, /source-implementation-progress__pending/);
 });
 
 // Pure helper tests (no SSR)

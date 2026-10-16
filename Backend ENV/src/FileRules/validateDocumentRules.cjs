@@ -29,12 +29,12 @@ function interfaceKey(sig) {
 }
 function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
-  const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{enforceDomainLayout:true}});
+  const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true}});
   const errors=[...validateGlobalDomainNames(workspace.environments),...index.errors];
   for(const env of workspace.environments) {
     if(env.error)errors.push(`${env.name}: ${env.error}`);
     for(const domain of env.parts.domains) {
-      if(!domain.implMarkdown?.trim())errors.push(`${env.name}/${domain.name}: 缺少 Domain 主文件`);
+      if(!domain.hasMainDocument)errors.push(`${env.name}/${domain.name}: 缺少 Domain 主文件`);
       const owners=new Map();
       for(const aspect of domain.documents || []) {
         if(!/^#\s+\S.+$/m.test(aspect.markdown))errors.push(`${env.name}/${domain.name}/${aspect.id}: 缺少 Aspect 标题`);
@@ -44,7 +44,10 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
           else owners.set(name,aspect.id);
         }
       }
-      for(const iface of domain.interfaces)if(!owners.has(interfaceKey(iface.sig)))errors.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
+      for(const iface of domain.interfaces) {
+        if(!iface.markdown?.trim())errors.push(`${env.name}/${domain.name}.${iface.sig}: 缺少接口 README`);
+        if(!owners.has(interfaceKey(iface.sig)))errors.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
+      }
     }
   }
   return {ok:!errors.length,errors:[...new Set(errors)],warnings:[]};

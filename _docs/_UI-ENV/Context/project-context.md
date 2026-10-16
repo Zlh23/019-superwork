@@ -2,7 +2,6 @@
 
 实现 Interface：`useContextController()`
 
-实现文件：`UI ENV/src/Context/**`、`UI ENV/src/shared/bridge/appBridge.ts`、`UI ENV/src/shared/domainColors.ts`、`UI ENV/src/shared/environmentDisplay.ts`
 
 ## 项目读取与并发隔离
 
@@ -15,13 +14,3 @@
 ## Aspect 与接口联动
 
 选择 Aspect 后默认读取其首个接口；接口列表点击会写入唯一 Focus，并同步右侧接口内容。
-
-## 伪代码
-
-```pseudo
-useContextController()
-  $ 读取项目快照并校验 Alpha 1.1 版本
-  $ 以请求代数隔离过期响应
-  $ 同步选择和浏览器阅读位置
-
-```

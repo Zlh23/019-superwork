@@ -1,6 +1,6 @@
 "use client";
 
-import type { DesignReading, Feature } from "../../shared/bridge/ProjectDocuments/parseDocParts";
+import type { DesignReading, Feature } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 
 function FeatureCard({feature}: {feature: Feature}) {

@@ -2,7 +2,6 @@
 
 实现 Interface：`DocumentWorkbench()`
 
-实现文件：`UI ENV/src/Layout/**`、`UI ENV/src/shared/bridge/backendProxy.ts`
 
 ## Alpha 1.1 清理记录
 
@@ -21,13 +20,3 @@
 ## 拖动与布局保存
 
 左右宽度、Environment/Domain 高度及 Feature/源码高度均可调整。只保存剩余布局比例，不持久化已移除的图形状态。
-
-## 伪代码
-
-```pseudo
-DocumentWorkbench()
-  $ 组合 Environment、Domain、Aspect、源码及接口阅读区
-  $ 绘制 Domain 与 Aspect 的联合外框
-  $ 连接拖动分隔条、项目选择与刷新
-
-```

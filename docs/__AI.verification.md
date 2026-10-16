@@ -88,6 +88,22 @@ Observed: The live project snapshot returned 200 with two Environments and seven
 Evidence: ![当前版本的真实源码与接口阅读界面](./_AI-verification/source-removal-01.jpg)
 Judgment: PASS
 
+## Test UI.Interface.07 — Render the complete interface README
+
+Action: Refresh the live project snapshot and select `InterfaceExplanation()`.
+Expected: The right pane renders the full interface README, including its H1 signature and Markdown body; interface display does not depend on source ownership.
+Evidence Mode: both
+
+Observed: GET `/api/project?name=010-my-ai-workspace` returned 200 with zero errors and warnings. Its `InterfaceExplanation()` payload contained the full `# InterfaceExplanation()` README. The live page displayed that heading and the README paragraph in the right pane; the source tree remained independently populated with real files.
+Evidence: Live browser capture was opened and visually inspected during the 1.1.10-alpha acceptance run.
+Judgment: PASS
+
+## Optimization and structure redesign — 1.1.10-alpha
+
+Production source diff: 306 lines added, 1,178 deleted, net reduction 872. Test source diff: 288 added, 334 deleted, net reduction 46. Documentation and interface README files: 211 added, 205 deleted. The production total includes Type Hover removal, reader simplification, exact source-map validation, and the README heading style needed to show the complete interface document.
+
+Validation: Backend 61/61 tests; UI 48/48 tests; Backend and UI typechecks passed; UI lint and production build passed. The live project inventory contains 44 source files, 44 claims, zero unclaimed files, and zero validation errors or warnings.
+
 ## Source-state removal counts
 
 | Stage | Version | Production source added | Production source deleted | Test source added | Test source deleted |

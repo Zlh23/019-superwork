@@ -8,8 +8,6 @@ import {displayEnvName} from "@/shared/environmentDisplay";
 import {useDocsPanelLayout} from "@/Documents/useDocsPanelLayout";
 import {ENV_SPLIT_MIN,ENV_SPLIT_MAX,DESIGN_SPLIT_MIN,DESIGN_SPLIT_MAX} from "@/Layout/layoutSettings";
 import {EnvironmentIntro,DomainOverview} from "./OverviewSectionsView";
-import {TypeHoverProvider,TypeHoverScope} from "./TypeHover";
-import {DomainColorProvider} from "./TypeRichText";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
 import {buildSourceTree,SourceTree} from "./SourceTree";
@@ -38,18 +36,19 @@ export function EnvironmentPanel({environments,view,onDocsFocus}:Props) {
   const {envSplit,setEnvSplit}=useDocsPanelLayout();const {ref:stackRef,handlers:splitHandlers}=usePanelSplit(setEnvSplit);
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
     <DesignDistribution label="Environment" groups={projectDistributionGroups(environments).map(group=>({...group,title:displayEnvName(group.title),envName:group.id}))} activeId={view.activeName} onChange={envName=>onDocsFocus({envName})}/>
-    {env ? <DomainColorProvider colors={colors}><TypeHoverProvider catalog={env.types || {}} envName={env.name}>
+    {env ?
       <div className="doc-tabbed-panel panel-content-grid is-document env-body" style={{"--domain-accent":colors[domain?.name || ""]} as CSSProperties}>
-        <TypeHoverScope className="env-body-stack panel-main-scroll"><div className="env-split-stack" ref={stackRef}>
+        <div className="env-body-stack panel-main-scroll"><div className="env-split-stack" ref={stackRef}>
           <div className="env-overview-slot" style={{flexBasis:`${envSplit*100}%`}}><div className="env-overview-scroll"><EnvironmentIntro key={env.name} markdown={env.parts.intro}/></div></div>
           <PanelSplit label="拖动调整 Environment 与 Domain 高度" min={ENV_SPLIT_MIN} max={ENV_SPLIT_MAX} value={envSplit} onChange={setEnvSplit} handlers={splitHandlers}/>
           <div className="env-domains-slot doc-tabbed">
             <DesignDistribution label="Domain" groups={environmentDistributionGroups(env.parts.domains).map(group=>({...group,color:colors[group.id],envName:env.name,domain:group.id}))} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:env.name,domain:name})}/>
             <div className="doc-tabbed-panel env-domain-scroll">{domain ? <DomainSection envName={env.name} domain={domain}/> : null}</div>
           </div>
-        </div></TypeHoverScope>
+        </div>
       </div>
-    </TypeHoverProvider></DomainColorProvider> : null}
+      </div>
+     : null}
   </div>;
 }
 export function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
@@ -68,7 +67,7 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
   if(!env || !domain)return <div className="aspect-panel"/>;
   const activeId=aspect?`__document__:${aspect.id}`:"";
   const selectedIface=aspect?.implementedInterfaces.includes(view.ifaceSig)?view.ifaceSig:aspect?.implementedInterfaces[0];
-  return <div className="aspect-panel" aria-label="Aspect 内容"><DomainColorProvider colors={colors}><TypeHoverProvider catalog={env.types || {}} envName={env.name}><TypeHoverScope className="aspect-panel__scope">
+  return <div className="aspect-panel" aria-label="Aspect 内容"><div className="aspect-panel__scope">
     <div className="domain-content-slot doc-tabbed" style={{"--domain-accent":colors[domain.name]} as CSSProperties}>
       <DesignDistribution label="Aspect" groups={aspectDistributionGroups(domain).map((group,index)=>({...group,id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:env.name,domain:domain.name,internalFile:`__document__:${group.id}`}))} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:env.name,domain:domain.name,internalFile})}/>
       {aspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" ref={stackRef} data-env={env.name} data-domain={domain.name} data-internal-file={activeId} data-entity-type="Aspect">
@@ -82,5 +81,5 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
         </div>
       </div> : null}
     </div>
-  </TypeHoverScope></TypeHoverProvider></DomainColorProvider></div>;
+  </div></div>;
 }

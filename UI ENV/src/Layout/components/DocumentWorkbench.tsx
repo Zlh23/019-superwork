@@ -4,7 +4,6 @@ import {useContextController} from "@/Context/useContextController";
 import {useContextFocus} from "@/Context/useContextFocus";
 import {useDocumentScrollEdges} from "@/Documents/useDocumentScrollEdges";
 import {EnvironmentPanel,AspectPanel} from "@/Documents/components/EnvironmentPanel";
-import {TypeHoverProvider,TypeHoverScope} from "@/Documents/components/TypeHover";
 import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
@@ -153,7 +152,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
         <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${view.activeName}:${view.sectionId}`}/>
       </div>
       <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={MAIN_SPLIT_MIN} max={MAIN_SPLIT_MAX} value={layout.mainSplit} onValueChange={layout.setMainSplit} onPointerDown={event=>layout.beginDrag("main",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
-      <section className="workbench-card workbench-interface" aria-label="接口"><header className="workbench-pane-caption">接口</header><div className="interface-reading docs-workspace">{iface ? <TypeHoverProvider catalog={workspace.types} envName={env?.name}><TypeHoverScope><InterfaceExplanation iface={iface}/></TypeHoverScope></TypeHoverProvider> : <p className="workbench-empty">选择接口查看内容</p>}</div></section>
+      <section className="workbench-card workbench-interface" aria-label="接口"><header className="workbench-pane-caption">接口</header><div className="interface-reading docs-workspace">{iface ? <InterfaceExplanation iface={iface}/> : <p className="workbench-empty">选择接口查看内容</p>}</div></section>
     </div>
   </div>;
 }

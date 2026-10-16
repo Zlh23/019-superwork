@@ -1,0 +1,134 @@
+{
+  "Backend ENV/src/FileRules/public.cjs": [
+    "Backend ENV/FileRules/structure-rules.md"
+  ],
+  "Backend ENV/src/FileRules/sourceOwnership.cjs": [
+    "Backend ENV/FileRules/structure-rules.md"
+  ],
+  "Backend ENV/src/FileRules/validateDocumentRules.cjs": [
+    "Backend ENV/FileRules/structure-rules.md"
+  ],
+  "Backend ENV/src/Gateway/projectRoute.ts": [
+    "Backend ENV/Gateway/http-reading.md"
+  ],
+  "Backend ENV/src/Gateway/projectsRoute.ts": [
+    "Backend ENV/Gateway/http-reading.md"
+  ],
+  "Backend ENV/src/Gateway/server.ts": [
+    "Backend ENV/Gateway/http-reading.md"
+  ],
+  "Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs": [
+    "Backend ENV/ProjectDocuments/document-reading.md"
+  ],
+  "Backend ENV/src/ProjectDocuments/readProject.cjs": [
+    "Backend ENV/ProjectDocuments/document-reading.md"
+  ],
+  "Backend ENV/src/Workspace/catalogRoot.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/Workspace/diagnosticOutcome.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/Workspace/loadProject.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/Workspace/projectDiscovery.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/Workspace/projectPath.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/Workspace/projects.ts": [
+    "Backend ENV/Workspace/project-reading.md"
+  ],
+  "Backend ENV/src/shared/documentFiles.cjs": [
+    "Backend ENV/ProjectDocuments/document-reading.md"
+  ],
+  "UI ENV/src/Context/ProjectDockBar.tsx": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/context.css": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/documentNavigation.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/model.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/persistContext.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/useContextController.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Context/useContextFocus.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/Documents/components/DesignDescription.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/DomainDesignDistribution.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/EnvironmentPanel.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/InterfaceExplanation.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/MarkdownView.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/OverviewSectionsView.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/components/SourceTree.tsx": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/documents.css": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/useDocsPanelLayout.ts": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Documents/useDocumentScrollEdges.ts": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/Layout/components/DocumentWorkbench.tsx": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/framework/globals.css": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/framework/layout.tsx": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/framework/page.tsx": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/layout.css": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/layoutSettings.ts": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/shared/bridge/ProjectDocuments/overviewSections.ts": [
+    "UI ENV/Documents/document-reading.md"
+  ],
+  "UI ENV/src/shared/bridge/appBridge.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/shared/bridge/backendProxy.ts": [
+    "UI ENV/Layout/workbench.md"
+  ],
+  "UI ENV/src/shared/domainColors.ts": [
+    "UI ENV/Context/project-context.md"
+  ],
+  "UI ENV/src/shared/environmentDisplay.ts": [
+    "UI ENV/Context/project-context.md"
+  ]
+}

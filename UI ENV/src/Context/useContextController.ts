@@ -1,7 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type {EnvironmentDoc,ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
-import {mergeTypeCatalogs} from "@/shared/bridge/ProjectDocuments/typeRefs";
 import {resolveDocumentNavigation} from "./documentNavigation";
 import {type FocusInput,type WorkspaceFocus} from "./model";
 import {readPersistedFocus,writePersistedFocus} from "./persistContext";
@@ -96,7 +95,6 @@ export function useContextController(projects:string[]) {
     if(selectedRef.current)writePersistedFocus(selectedRef.current,next);
   },[project]);
   const documentView=useMemo(()=>resolveDocumentNavigation(project?.environments || [],focus),[project,focus]);
-  const types=useMemo(()=>mergeTypeCatalogs(...(project?.environments || []).map(env=>env.types)),[project]);
-  return {selected,loading,project,error,focus,documentView,types,setDocsFocus,requestProjectSnapshot};
+  return {selected,loading,project,error,focus,documentView,setDocsFocus,requestProjectSnapshot};
 }
 export type ContextController=ReturnType<typeof useContextController>;

@@ -22,6 +22,4 @@
 .workbench-documents:has(> .domain-aspect-frame) .aspect-panel {padding:1px;}
 .workbench-pane-caption {padding:8px 12px;flex:0 0 auto;border-bottom:1px solid #343c46;color:#aeb6c2;font-size:12px;}
 .interface-reading {padding:16px;overflow:auto;min-height:0;flex:1 1 0;}
-.interface-signature {font-family:var(--font-geist-mono),monospace;font-size:12px;line-height:1.8;color:#c4b5fd;overflow-wrap:anywhere;}
-.interface-text {margin-top:14px;padding:14px;border:1px solid #343c46;border-radius:6px;background:#11161c;color:#d5dce6;font-family:var(--font-geist-mono),monospace;font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;}
 .workbench-empty {padding:16px;color:#71717a;font-size:12px;}
