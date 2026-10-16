@@ -64,3 +64,9 @@ This document records implementation and cleanup work. Its entries are developme
 - Updated Backend setup and MCP documentation, the Gateway Aspect spec, and source ownership inventory.
 - Removed the source-extension selector from the UI distribution chart and simplified its layout: selected scope statistics align left, overall statistics align right, and both show lines before files. Removed 76 net production lines and 13 net test lines across this UI cleanup.
 - Verification: Backend tests 62/62 and typecheck passed; MCP Streamable HTTP integration tests 6/6 passed; UI tests 48/48, typecheck, lint, and production build passed. Live App Bridge project reads returned HTTP 200, MCP initialization returned HTTP 200, and `git diff --check` passed. No screenshot-based acceptance was used.
+
+## Environment communication tabs — 1.1.25-alpha
+
+- Removed the Environment “分工” tab and its retired parsed section; Environment intros now expose only “依赖” and “通信”.
+- Added concrete communication details for both Environments: Backend HTTP/MCP interfaces and UI-to-Backend HTTP requests/proxy behavior.
+- Verification: `git diff --check` passed; the live project snapshot returned the updated Environment intro text. No screenshot-based acceptance was used.

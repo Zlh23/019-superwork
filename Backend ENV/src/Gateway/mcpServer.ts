@@ -166,7 +166,7 @@ function run<T>(action: () => T) {
 }
 
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.1.24-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.1.25-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
 

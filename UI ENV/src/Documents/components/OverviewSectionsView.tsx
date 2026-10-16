@@ -10,7 +10,7 @@ export function EnvironmentIntro({ markdown }: { markdown: string }) {
   const sections = useMemo(() => parseEnvironmentIntro(markdown), [markdown]);
   return <div className="environment-intro">
     <nav role="tablist" aria-label="Environment 简介" aria-orientation="vertical" className="environment-intro-tabs">
-      {["依赖", "通信", "分工"].map((title, index) => <button key={title} role="tab" id={`${id}-tab-${index}`} aria-selected={active === index} aria-controls={`${id}-panel`} onClick={() => setActive(index)}>{title}</button>)}
+      {["依赖", "通信"].map((title, index) => <button key={title} role="tab" id={`${id}-tab-${index}`} aria-selected={active === index} aria-controls={`${id}-panel`} onClick={() => setActive(index)}>{title}</button>)}
     </nav>
     <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`} className="overview-section-body">
       {sections[active] ? <MarkdownView markdown={sections[active]} /> : <p className="overview-section-empty">暂无说明</p>}

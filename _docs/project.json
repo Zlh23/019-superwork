@@ -5,7 +5,7 @@
   "environments": [
     {
       "name": "Backend ENV",
-      "introMarkdown": "独立 Node HTTP 服务，负责 JSON 项目读取、源码归属校验、App Bridge 快照读取和 Agent 文档管理。",
+      "introMarkdown": "### 基础与依赖\n独立 Node.js 服务，从项目的 `_docs/project.json` 读取结构文档，并检查 `sourceOwnership` 与真实源码。它不依赖 UI 的实现代码。\n\n### 外部沟通\n- UI ENV 通过 `GET /api/projects` 获取项目列表，并通过 `GET /api/project?name=<project>` 读取项目快照；这两个 App Bridge 接口只读。\n- Agent 可通过 `http://127.0.0.1:9765/mcp` 使用 Streamable HTTP MCP，读取和管理 Environment、Domain、Aspect 与源码认领。MCP 写入会先校验整个项目；文档删除不会删除或改写源码文件。",
       "domains": [
         {
           "name": "FileRules",
@@ -233,7 +233,7 @@
     },
     {
       "name": "UI ENV",
-      "introMarkdown": "独立 React / Next.js 页面，通过 App Bridge 读取项目列表和项目快照，提供结构导航与阅读界面。",
+      "introMarkdown": "### 基础与依赖\nReact / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。\n\n### 外部沟通\n- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。",
       "domains": [
         {
           "name": "Context",
