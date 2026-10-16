@@ -4,22 +4,30 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/Documents/components/DesignDescription.tsx";
 
-test("one Feature Group produces one collapsible card with a semantic list of Features", () => {
+test("Feature Groups and their Features are independently expandable cards", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: {
       featureGroups: [
-        { title: "成功目标与实现牵引", features: ["功能 A", "功能 B"] },
-        { title: "实现约束", features: ["约束 C"] },
+        { title: "成功目标与实现牵引", features: [
+          { summary: "功能 A", descriptionMarkdown: "功能 A 的详细行为。" },
+          { summary: "功能 B", descriptionMarkdown: "功能 B 的开发约束。" },
+        ] },
+        { title: "实现约束", features: [
+          { summary: "约束 C", descriptionMarkdown: "约束 C 的详细说明。" },
+        ] },
       ],
     },
   }));
-  assert.equal((html.match(/<details /g) || []).length, 2);
+  assert.equal((html.match(/<details /g) || []).length, 5);
   assert.match(html, /data-entity-type="FeatureGroup"/);
+  assert.match(html, /data-entity-type="Feature"/);
   assert.match(html, /成功目标与实现牵引/);
   assert.match(html, /功能 A/);
   assert.match(html, /功能 B/);
   assert.match(html, /约束 C/);
-  assert.match(html, /<ul class="feature-list">/);
+  assert.match(html, /功能 A 的详细行为。/);
+  assert.match(html, /功能 B 的开发约束。/);
+  assert.doesNotMatch(html, /<ul class="feature-list">/);
   assert.doesNotMatch(html, /design-description__intro|>Feature</);
 });
 

@@ -15,7 +15,7 @@ function fixture(t, aspects, sourceClaims) {
   const docsDir=path.join(dir,'_docs');
   fs.mkdirSync(docsDir,{recursive:true});
   const projectJson={
-    schemaVersion:1,
+    schemaVersion: 3,
     name:"Demo",
     summaryMarkdown:"Demo",
     sourceOwnership:sourceClaims||{},
@@ -35,9 +35,9 @@ function fixture(t, aspects, sourceClaims) {
 }
 
 test('inventory all retained source and report unclaimed files',t=>{
-  const {dir,docsDir}=fixture(t,[{id:'one.md',title:'One',featureGroups:[],implementedInterfaces:[]}],{
-    'Backend ENV/src/Example/one.ts':['Backend ENV/Example/one.md'],
-    'Backend ENV/src/Example/two.ts':['Backend ENV/Example/one.md'],
+  const {dir,docsDir}=fixture(t,[{aspect: 'One',featureGroups:[],implementedInterfaces:[]}],{
+    'Backend ENV/src/Example/one.ts':['Backend ENV//Example//One'],
+    'Backend ENV/src/Example/two.ts':['Backend ENV//Example//One'],
   });
   fs.mkdirSync(path.join(dir,'Backend ENV/src/Example'),{recursive:true});
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/one.ts'),'one');

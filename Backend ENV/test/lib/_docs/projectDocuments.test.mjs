@@ -17,6 +17,7 @@ test('valid project.json loads and normalizes', () => {
 
   assert.equal(model.projectDoc.path, '_docs/project.json');
   assert.equal(model.projectDoc.markdown, 'Alpha 1.1 project documentation.');
+  assert.equal(model.projectVersionLabel, 'Alpha 1.1');
   assert.equal(model.environments.length, 1);
   assert.equal(model.environments[0].name, 'Backend ENV');
   assert.equal(model.environments[0].file, '_docs/project.json');
@@ -30,9 +31,10 @@ test('valid project.json loads and normalizes', () => {
   assert.equal(domain.interfaces.length, 1);
 
   const aspect = domain.documents[0];
-  assert.equal(aspect.id, 'project-reading.md');
-  assert.equal(aspect.title, 'Project reading');
-  assert.equal(aspect.path, '_docs/project.json');
+  assert.equal(aspect.aspect, 'Project reading');
+  assert.equal(aspect.path, 'Backend ENV//Workspace//Project reading');
+  assert.equal(Object.hasOwn(aspect, 'id'), false);
+  assert.equal(Object.hasOwn(aspect, 'title'), false);
   assert.equal(aspect.reading.featureGroups.length, 1);
   assert.equal(aspect.reading.featureGroups[0].title, 'Project discovery');
   assert.equal(aspect.reading.featureGroups[0].features.length, 1);
@@ -67,7 +69,21 @@ test('aspect featureGroups separated from interface markdown', () => {
 
   assert.notEqual(aspect.reading.featureGroups.length, 0);
   assert.ok(iface.markdown.includes('# loadProject(name)'));
-  assert.equal(aspect.reading.featureGroups[0].features[0], 'List available projects');
+  assert.equal(aspect.reading.featureGroups[0].features[0].summary, 'List available projects');
+  assert.ok(aspect.reading.featureGroups[0].features[0].descriptionMarkdown.includes('catalog'));
+  assert.ok(aspect.markdown.includes('### List available projects'));
+  assert.ok(aspect.markdown.includes('catalog'));
+});
+
+test('Feature detail is required in project.json', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'feature-detail-required-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const docsDir = path.join(root, '_docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  const project = JSON.parse(fs.readFileSync(path.join(fixturesRoot, 'valid', 'project.json'), 'utf8'));
+  project.environments[0].domains[0].aspects[0].featureGroups[0].features[0].descriptionMarkdown = '  ';
+  fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(project));
+  assert.throws(() => readProject(docsDir), /Feature 缺少摘要或详细描述/);
 });
 
 test('legacy Markdown cannot replace project.json', (t) => {

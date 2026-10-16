@@ -1,10 +1,11 @@
 /** App Bridge Alpha 1.1: project structure, interface Markdown and source files. */
 export type AppBridgeVersion = "Alpha 1.1";
-export type DesignReading = {featureGroups: Array<{title: string; features: string[]}>};
+export type Feature = {summary: string; descriptionMarkdown: string};
+export type DesignReading = {featureGroups: Array<{title: string; features: Feature[]}>};
 export type ProjectCatalogDTO = {projects:string[];root:string};
 export type DomainInterface = {sig:string;markdown:string};
 export type DomainDocumentFile = {
-  id:string;title:string;path:string;markdown:string;reading?:DesignReading;
+  aspect:string;path:string;markdown:string;reading?:DesignReading;
   implementedInterfaces:string[];
   resolvedImplementationFiles?:string[];
   resolvedImplementationFileStats?:Array<{path:string;lineCount:number}>;
@@ -19,6 +20,6 @@ export type EnvironmentDoc = {
 };
 export type ProjectDocView = {path:string;markdown:string;headText:string};
 export type ProjectSnapshotDTO = {
-  version:"Alpha 1.1";name:string;path:string;errors:string[];warnings:string[];
+  version:"Alpha 1.1";projectVersionLabel:string;name:string;path:string;errors:string[];warnings:string[];
   projectDoc:ProjectDocView;environments:EnvironmentDoc[];
 };

@@ -17,9 +17,8 @@ const existingPath2 = 'UI ENV/src/DomainB/components/B.py';
 const existingPath3 = 'UI ENV/src/DomainA/components/C.txt';
 
 const documentA = {
-  id: 'doc-a.md',
-  title: '设计 A',
-  path: '_UI-ENV/DomainA/doc-a.md',
+  aspect: '设计 A',
+  path: 'UI ENV//Annotations//设计 A',
   markdown: '',
   implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath1],
@@ -27,9 +26,8 @@ const documentA = {
 };
 
 const documentB = {
-  id: 'doc-b.md',
-  title: '设计 B',
-  path: '_UI-ENV/DomainB/doc-b.md',
+  aspect: '设计 B',
+  path: 'UI ENV//Annotations//设计 B',
   markdown: '',
   implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath2, existingPath3],
@@ -50,7 +48,7 @@ test('real zero-line file still counts as an existing file', () => {
   assert.equal(groups[0].stats.length, 1);
   assert.equal(groups[0].stats[0].lineCount, 0);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: zeroLineDoc.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: zeroLineDoc.path, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /1 文件/);
   assert.match(html, /0 行/);
@@ -78,7 +76,7 @@ test('path de-duplication removes duplicate resolved stats', () => {
   });
   assert.equal(groups[0].stats.length, 1);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.path, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /100 行/);
   assert.doesNotMatch(html, /200 行/);
@@ -87,7 +85,7 @@ test('path de-duplication removes duplicate resolved stats', () => {
 test('active item is highlighted with full opacity, others are dimmed', () => {
   const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.path, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /opacity="1"/);
   assert.match(html, /opacity="0\.35"/);
@@ -96,7 +94,7 @@ test('active item is highlighted with full opacity, others are dimmed', () => {
 test('file suffix filtering controls are not rendered', () => {
   const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.path, onChange() {}, label: 'Aspect' })
   );
   assert.doesNotMatch(html, /按源码后缀筛选/);
   assert.doesNotMatch(html, /aria-pressed=/);
@@ -107,7 +105,7 @@ test('file suffix filtering controls are not rendered', () => {
 test('tablist structure is correctly formed', () => {
   const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.path, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /role="tablist"/);
   assert.match(html, /aria-orientation="horizontal"/);
@@ -116,7 +114,7 @@ test('tablist structure is correctly formed', () => {
 test('SVG chart renders with correct viewBox and geometricPrecision', () => {
   const groups = aspectDistributionGroups(domain);
   const html = renderToStaticMarkup(
-    React.createElement(DesignDistribution, { groups, activeId: documentA.id, onChange() {}, label: 'Aspect' })
+    React.createElement(DesignDistribution, { groups, activeId: documentA.path, onChange() {}, label: 'Aspect' })
   );
   assert.match(html, /viewBox="0 0 160 160"/);
   assert.match(html, /shape-rendering="geometricPrecision"/);

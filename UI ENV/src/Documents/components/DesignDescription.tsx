@@ -3,18 +3,21 @@
 import type { DesignReading } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 
-function FeatureGroupCard({ group }: { group: { title: string; features: string[] } }) {
+function FeatureCard({ feature }: { feature: { summary: string; descriptionMarkdown: string } }) {
+  return (
+    <details className="feature-card" data-entity-type="Feature">
+      <summary><MarkdownView markdown={feature.summary} /></summary>
+      <div className="feature-card__body"><MarkdownView markdown={feature.descriptionMarkdown} /></div>
+    </details>
+  );
+}
+
+function FeatureGroupCard({ group }: { group: { title: string; features: Array<{ summary: string; descriptionMarkdown: string }> } }) {
   return (
     <details className="design-topic" data-entity-type="FeatureGroup">
       <summary><MarkdownView markdown={group.title} /></summary>
       <div className="design-topic__body">
-        <ul className="feature-list">
-          {group.features.map((f, i) => (
-            <li key={i} className="feature-list__item">
-              <MarkdownView markdown={f} />
-            </li>
-          ))}
-        </ul>
+        {group.features.map((feature, i) => <FeatureCard key={`${feature.summary}:${i}`} feature={feature} />)}
       </div>
     </details>
   );

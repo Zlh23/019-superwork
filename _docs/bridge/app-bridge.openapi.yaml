@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Alpha 1.1 App Bridge
-  version: 1.1.25-alpha
+  version: 1.1.31-alpha
 paths:
   /api/projects:
     get:
@@ -62,16 +62,25 @@ components:
         title: *a1
         features:
           type: array
-          items: *a1
+          items:
+            $ref: "#/components/schemas/Feature"
       required:
         - title
         - features
+    Feature:
+      type: object
+      additionalProperties: false
+      properties:
+        summary: *a1
+        descriptionMarkdown: *a1
+      required:
+        - summary
+        - descriptionMarkdown
     Aspect:
       type: object
       additionalProperties: false
       properties:
-        id: *a1
-        title: *a1
+        aspect: *a1
         path: *a1
         markdown: *a1
         reading:
@@ -103,8 +112,7 @@ components:
               - path
               - lineCount
       required:
-        - id
-        - title
+        - aspect
         - path
         - markdown
         - reading
@@ -170,6 +178,7 @@ components:
       properties:
         version:
           const: Alpha 1.1
+        projectVersionLabel: *a1
         name: *a1
         path: *a1
         projectDoc:
@@ -195,6 +204,7 @@ components:
           items: *a1
       required:
         - version
+        - projectVersionLabel
         - name
         - path
         - projectDoc

@@ -136,17 +136,17 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const payload=workspace.project,view=workspace.documentView;
   const env=payload?.environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
-  const aspect=domain?.documents?.find(item=>`__document__:${item.id}`===view.designTab) || domain?.documents?.[0];
+  const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===view.designTab) || domain?.documents?.[0];
   const iface=domain?.interfaces.find(item=>item.sig===view.ifaceSig);
   return <div ref={rootRef} className="workbench-root">
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
       <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
         <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
-            <strong>Alpha 1.1</strong>
             <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
             {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
             {payload?.errors.length ? <details className="workbench-errors"><summary>文档问题 {payload.errors.length}</summary><ul>{payload.errors.map((error,index)=><li key={index}>{error}</li>)}</ul></details> : null}
+            {payload?.projectVersionLabel ? <strong className="workbench-project-version">{payload.projectVersionLabel}</strong> : null}
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
           <main className="workbench-panel docs-workspace">{payload ? <EnvironmentPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : <p className="workbench-empty">{workspace.loading?"正在加载…":"选择项目查看文档"}</p>}</main>
@@ -160,7 +160,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
           {aspect && env && domain ? <>
             <div className="workbench-interface-navigation">
               <nav className="workbench-interface-list" aria-label="接口列表"><span className="domain-design-pane-label">接口</span>
-                <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${sig===iface?.sig?" is-active":""}`} aria-current={sig===iface?.sig?"true":undefined} onClick={()=>workspace.setDocsFocus({envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.id}`,interface:sig})}>{sig}</button></li>)}</ul>
+                <ul className="domain-design-interface-list__items">{aspect.implementedInterfaces.map(sig=><li key={sig}><button type="button" className={`design-method-list-item${sig===iface?.sig?" is-active":""}`} aria-current={sig===iface?.sig?"true":undefined} onClick={()=>workspace.setDocsFocus({envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,interface:sig})}>{sig}</button></li>)}</ul>
               </nav>
               <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={buildSourceTree(aspect.resolvedImplementationFiles || [], new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/></aside>
             </div>

@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const EXPECTED_SCHEMA_VERSION = 1;
+const EXPECTED_SCHEMA_VERSION = 3;
 
 function readJson(docsDir, filename) {
   const filePath = path.join(docsDir, filename);
@@ -36,6 +36,7 @@ function loadWorkspaceDocs(docsDir) {
     // Validate required top-level fields
     if (typeof projectJson.name !== "string" || !projectJson.name.trim()) throw new Error("project.json 缺少 name");
     if (typeof projectJson.summaryMarkdown !== "string") throw new Error("project.json 缺少 summaryMarkdown");
+    if (projectJson.versionLabel !== undefined && typeof projectJson.versionLabel !== "string") throw new Error("project.json versionLabel 无效");
     if (!Array.isArray(projectJson.environments)) throw new Error("project.json 缺少 environments 数组");
     if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
       throw new Error("project.json 缺少 sourceOwnership 对象");
@@ -65,25 +66,30 @@ function loadWorkspaceDocs(docsDir) {
         if (!Array.isArray(domain.interfaces)) throw new Error(`domains[].interfaces 不是数组（${domain.name}）`);
 
         const documents = domain.aspects.map((aspect) => {
-          if (!aspect || typeof aspect.id !== "string" || !aspect.id.trim()) throw new Error("aspects[] 缺少 id");
-          if (typeof aspect.title !== "string" || !aspect.title.trim()) throw new Error(`aspects[].title 无效（${aspect.id}）`);
-          if (!Array.isArray(aspect.featureGroups)) throw new Error(`aspects[].featureGroups 不是数组（${aspect.id}）`);
+          if (!aspect || typeof aspect.aspect !== "string" || !aspect.aspect.trim()) throw new Error("aspects[] 缺少 aspect");
+          if (Object.hasOwn(aspect, "id") || Object.hasOwn(aspect, "title")) throw new Error(`aspects[] 不再接受 id/title，请使用 aspect（${aspect.aspect}）`);
+          if (!Array.isArray(aspect.featureGroups)) throw new Error(`aspects[].featureGroups 不是数组（${aspect.aspect}）`);
           if (!Array.isArray(aspect.implementedInterfaces) || aspect.implementedInterfaces.some((sig) => typeof sig !== "string")) {
-            throw new Error(`aspects[].implementedInterfaces 无效（${aspect.id}）`);
+            throw new Error(`aspects[].implementedInterfaces 无效（${aspect.aspect}）`);
           }
           for (const group of aspect.featureGroups) {
-            if (!group || typeof group.title !== "string" || !group.title.trim() || !Array.isArray(group.features) || group.features.some((feature) => typeof feature !== "string")) {
-              throw new Error(`Feature Group 无效（${aspect.id}）`);
+            if (!group || typeof group.title !== "string" || !group.title.trim() || !Array.isArray(group.features)) {
+              throw new Error(`Feature Group 无效（${aspect.aspect}）`);
+            }
+            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || !feature.summary.trim() || typeof feature.descriptionMarkdown !== "string" || !feature.descriptionMarkdown.trim())) {
+              throw new Error(`Feature 缺少摘要或详细描述（${aspect.aspect}/${group.title}）`);
             }
           }
           const markdown = [
-            `# ${aspect.title}`,
-            ...aspect.featureGroups.flatMap((group) => [`\n## ${group.title}`, ...group.features.map((feature) => `- ${feature}`)]),
+            `# ${aspect.aspect}`,
+            ...aspect.featureGroups.flatMap((group) => [
+              `\n## ${group.title}`,
+              ...group.features.flatMap((feature) => [`\n### ${feature.summary}`, feature.descriptionMarkdown]),
+            ]),
           ].join("\n");
           return {
-            id: aspect.id,
-            title: aspect.title,
-            path: "_docs/project.json",
+            aspect: aspect.aspect,
+            path: `${env.name}//${domain.name}//${aspect.aspect}`,
             markdown,
             reading: { featureGroups: aspect.featureGroups },
             implementedInterfaces: aspect.implementedInterfaces,
@@ -112,7 +118,11 @@ function loadWorkspaceDocs(docsDir) {
       };
     });
 
-    const model = { projectDoc, environments };
+    const model = {
+      projectDoc,
+      environments,
+      projectVersionLabel: typeof projectJson.versionLabel === "string" ? projectJson.versionLabel.trim() : "",
+    };
     Object.defineProperty(model, "sourceOwnership", { value: projectJson.sourceOwnership });
     return model;
 }

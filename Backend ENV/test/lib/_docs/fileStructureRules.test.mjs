@@ -20,7 +20,7 @@ function fixture(t,files,domains,claims={}) {
 
   // Write project.json in new format
   const projectJson = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Demo",
     summaryMarkdown: "Demo project",
     sourceOwnership: claims,
@@ -31,8 +31,7 @@ function fixture(t,files,domains,claims={}) {
         name: d.name,
         introMarkdown: "",
         aspects: (d.aspects || []).map(a => ({
-          id: a.id,
-          title: a.title,
+          aspect: a.aspect,
           featureGroups: a.featureGroups || [],
           implementedInterfaces: a.implementedInterfaces || []
         })),
@@ -55,7 +54,7 @@ test('Domain names are globally unique',t=>{
   fs.mkdirSync(docsDir,{recursive:true});
 
   const projectJson = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
@@ -69,13 +68,25 @@ test('Domain names are globally unique',t=>{
   assert.ok(result.errors.some(error=>error.includes('全局唯一')));
 });
 
+test('Aspect display names are unique within their Domain',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{
+    name:"Example",
+    aspects:[
+      {aspect:"Repeated",featureGroups:[],implementedInterfaces:[]},
+      {aspect:"Repeated",featureGroups:[],implementedInterfaces:[]}
+    ],
+    interfaces:[]
+  }]);
+  assert.ok(validateDocumentRules(docsDir,{workspace}).errors.some(error=>error.includes('Aspect 名称在同一 Domain 内必须唯一')));
+});
+
 test('interface implementation remains unique and every interface has an Aspect',t=>{
   const {docsDir,workspace}=fixture(t,[],[
     {
       name: "Example",
       aspects: [
-        { id: "one.md", title: "One", featureGroups: [], implementedInterfaces: ["read()"] },
-        { id: "two.md", title: "Two", featureGroups: [], implementedInterfaces: ["read()"] }
+        { aspect: "One", featureGroups: [], implementedInterfaces: ["read()"] },
+        { aspect: "Two", featureGroups: [], implementedInterfaces: ["read()"] }
       ],
       interfaces: [
         { sig: "write()", markdown: "" }
@@ -93,10 +104,9 @@ test('every Feature Group must contain at least one project Feature',t=>{
       name: "Example",
       aspects: [
         {
-          id: "capabilities.md",
-          title: "Capabilities",
+          aspect: "Capabilities",
           featureGroups: [
-            { title: "Project reading", features: ["The workspace lists available projects."] },
+            { title: "Project reading", features: [{ summary: "The workspace lists available projects.", descriptionMarkdown: "The catalog excludes directories without a valid project JSON entry." }] },
             { title: "Empty group", features: [] }
           ],
           implementedInterfaces: []
@@ -111,9 +121,9 @@ test('every Feature Group must contain at least one project Feature',t=>{
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{
   const pathName='Backend ENV/src/Example/empty.ts';
   const {docsDir,workspace}=fixture(t,[[pathName,'']],[
-    { name: "Example", aspects: [{ id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
+    { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [pathName]:['Backend ENV/Example/one.md'],
+    [pathName]:['Backend ENV//Example//One'],
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
@@ -128,12 +138,12 @@ test('one source can be mapped to multiple Aspects',t=>{
     {
       name: "Example",
       aspects: [
-        { id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] },
-        { id: "two.md", title: "Two", featureGroups: [], implementedInterfaces: [] }
+        { aspect: "One", featureGroups: [], implementedInterfaces: [] },
+        { aspect: "Two", featureGroups: [], implementedInterfaces: [] }
       ],
       interfaces: []
     }
-  ],{[file]:['Backend ENV/Example/one.md','Backend ENV/Example/two.md']});
+  ],{[file]:['Backend ENV//Example//One','Backend ENV//Example//Two']});
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
   assert.deepEqual(workspace.environments[0].parts.domains[0].documents.map(aspect=>aspect.resolvedImplementationFiles),[[file],[file]]);
@@ -142,9 +152,9 @@ test('one source can be mapped to multiple Aspects',t=>{
 test('missing and unclaimed files are diagnosed independently',t=>{
   const file='Backend ENV/src/Example/present.ts';
   const {dir,docsDir,workspace}=fixture(t,[[file,'']],[
-    { name: "Example", aspects: [{ id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
+    { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    'Backend ENV/src/Example/missing.ts':['Backend ENV/Example/one.md'],
+    'Backend ENV/src/Example/missing.ts':['Backend ENV//Example//One'],
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.ok(result.errors.some(error=>error.includes('映射目标不存在')&&error.includes('missing.ts')));
@@ -156,10 +166,10 @@ test('missing and unclaimed files are diagnosed independently',t=>{
 test('source map rejects unsafe paths, duplicate owners and unknown Aspects',t=>{
   const present='Backend ENV/src/Example/one.ts';
   const {docsDir,workspace}=fixture(t,[[present,'']],[
-    { name: "Example", aspects: [{ id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
+    { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [present]:['Backend ENV/Example/one.md','Backend ENV/Example/one.md','Backend ENV/Example/missing.md'],
-    'Backend ENV/src/Example/../escape.ts':['Backend ENV/Example/one.md'],
+    [present]:['Backend ENV//Example//One','Backend ENV//Example//One','Backend ENV//Example//Missing'],
+    'Backend ENV/src/Example/../escape.ts':['Backend ENV//Example//One'],
   });
   const errors=validateDocumentRules(docsDir,{workspace}).errors.join('\n');
   assert.match(errors,/非法源码路径/);
@@ -178,19 +188,19 @@ test('source claims stay within the source Environment and Domain; shared can be
   for(const [name,content] of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);}
   const docsDir=path.join(dir,'_docs');fs.mkdirSync(docsDir,{recursive:true});
   const sourceOwnership={
-    'Backend ENV/src/Other/one.ts':['Backend ENV/Example/one.md'],
-    'Backend ENV/src/shared/common.ts':['Backend ENV/Example/one.md'],
-    'UI ENV/src/Example/foreign.ts':['Backend ENV/Example/one.md'],
+    'Backend ENV/src/Other/one.ts':['Backend ENV//Example//One'],
+    'Backend ENV/src/shared/common.ts':['Backend ENV//Example//One'],
+    'UI ENV/src/Example/foreign.ts':['Backend ENV//Example//One'],
   };
   const projectJson = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Demo",
     summaryMarkdown: "",
     sourceOwnership,
     environments: [{
       name: "Backend ENV",
       introMarkdown: "",
-      domains: [{ name: "Example", introMarkdown: "", aspects: [{ id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }]
+      domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }]
     }]
   };
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
@@ -215,9 +225,9 @@ test('source tree symlinks are rejected and excluded from inventory',t=>{
 test('source validation is read-only',t=>{
   const file='Backend ENV/src/Example/one.ts';
   const {docsDir}=fixture(t,[[file,'source']],[
-    { name: "Example", aspects: [{ id: "one.md", title: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
+    { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [file]:['Backend ENV/Example/one.md'],
+    [file]:['Backend ENV//Example//One'],
   });
   const full=path.join(path.dirname(docsDir),file),before=fs.readFileSync(full,'utf8');
   validateDocumentRules(docsDir,{workspace:readProject(docsDir)});

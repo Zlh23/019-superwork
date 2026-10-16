@@ -7,6 +7,9 @@ import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
 
 type Route = (request: Request) => Response | Promise<Response>;
+type McpHandler = ReturnType<typeof createMcpHandler>;
+type McpSession = { handler: McpHandler; lastActivityAt: number };
+const MCP_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
@@ -69,7 +72,7 @@ function allowsMcpRequest(incoming: IncomingMessage): boolean {
 }
 
 export function createBackendServer() {
-  const mcp = createMcpHandler();
+  const mcpSessions = new Map<string, McpSession>();
 
   const backend = createServer(async (incoming, outgoing) => {
     // MCP Streamable HTTP endpoint
@@ -79,8 +82,46 @@ export function createBackendServer() {
         await sendResponse(Response.json({ error: "MCP 仅允许来自本机的请求" }, { status: 403 }), outgoing);
         return;
       }
-      await mcp.ready;
-      await mcp.transport.handleRequest(incoming, outgoing);
+
+      const now = Date.now();
+      for (const [id, session] of mcpSessions) {
+        if (now - session.lastActivityAt > MCP_SESSION_IDLE_TIMEOUT_MS) {
+          mcpSessions.delete(id);
+          void session.handler.close();
+        }
+      }
+
+      const sessionId = incoming.headers["mcp-session-id"];
+      if (typeof sessionId === "string") {
+        const session = mcpSessions.get(sessionId);
+        if (!session) {
+          await sendResponse(Response.json({ error: "MCP session 不存在或已过期" }, { status: 404 }), outgoing);
+          return;
+        }
+        session.lastActivityAt = now;
+        await session.handler.transport.handleRequest(incoming, outgoing);
+        return;
+      }
+
+      // Each initialize request needs its own transport. Sharing one transport
+      // makes the second Agent receive “Server already initialized”.
+      const handler = createMcpHandler();
+      try {
+        await handler.ready;
+        await handler.transport.handleRequest(incoming, outgoing);
+        const createdSessionId = handler.transport.sessionId;
+        if (!createdSessionId) {
+          void handler.close();
+          return;
+        }
+        mcpSessions.set(createdSessionId, { handler, lastActivityAt: now });
+        handler.transport.onclose = () => { mcpSessions.delete(createdSessionId); };
+      } catch (error) {
+        void handler.close();
+        if (!outgoing.destroyed) {
+          await sendResponse(Response.json({ error: String((error as Error)?.message || error) }, { status: 500 }), outgoing);
+        }
+      }
       return;
     }
 
@@ -108,7 +149,11 @@ export function createBackendServer() {
       );
     }
   });
-  backend.once("close", () => { void mcp.close(); });
+  backend.once("close", () => {
+    const sessions = [...mcpSessions.values()];
+    mcpSessions.clear();
+    for (const session of sessions) void session.handler.close();
+  });
   return backend;
 }
 

@@ -18,7 +18,7 @@ function fixture(t, projectJson) {
 }
 
 const baseJson = {
-  schemaVersion: 1,
+  schemaVersion: 3,
   name: "Demo",
   summaryMarkdown: "Demo",
   sourceOwnership: {},
@@ -29,9 +29,11 @@ const baseJson = {
       name: "Example",
       introMarkdown: "Domain 简介",
       aspects: [{
-        id: "read.md",
-        title: "读取",
-        featureGroups: [{ title: "Feature Group", features: ["Users can read the data.", "The reader reports failures."] }],
+        aspect: "读取",
+        featureGroups: [{ title: "Feature Group", features: [
+          { summary: "Users can read the data.", descriptionMarkdown: "The reader returns the requested project content." },
+          { summary: "The reader reports failures.", descriptionMarkdown: "Invalid input produces a clear error instead of an empty snapshot." },
+        ] }],
         implementedInterfaces: ["read() → {{Data}}"]
       }],
       interfaces: [{ sig: "read() → {{Data}}", markdown: "# read() → {{Data}}\n\n读取数据。" }]
@@ -48,7 +50,10 @@ test('loads all six entities without a flow source or compiler',t=>{
   assert.equal(env.name,'Backend ENV');
   assert.equal(domain.name,'Example');
   assert.equal(domain.intro,'Domain 简介');
-  assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:['Users can read the data.','The reader reports failures.']}]);
+  assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:[
+    {summary:'Users can read the data.',descriptionMarkdown:'The reader returns the requested project content.'},
+    {summary:'The reader reports failures.',descriptionMarkdown:'Invalid input produces a clear error instead of an empty snapshot.'},
+  ]}]);
   assert.equal(aspect.implementedInterfaces.length,1);
   assert.equal(aspect.implementedInterfaces[0],'read() → {{Data}}');
   const iface=domain.interfaces[0];

@@ -22,8 +22,14 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.version, 'Alpha 1.1');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.1');
   assert.deepEqual(body.errors, []);
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV']);
+  const firstAspect = body.environments[0].parts.domains[0].documents[0];
+  assert.equal(firstAspect.aspect, '结构与源码规则');
+  assert.equal(firstAspect.path, 'Backend ENV//FileRules//结构与源码规则');
+  assert.equal(Object.hasOwn(firstAspect, 'id'), false);
+  assert.equal(Object.hasOwn(firstAspect, 'title'), false);
 
   for (const route of ['/api/mcp', '/api/annotations', '/api/project/updates', '/api/invalid']) {
     assert.equal((await fetch(origin + route)).status, 404);
@@ -91,7 +97,7 @@ test('client cancels response body before completion and server continues', asyn
   const docsDir = path.join(tmpDir, '_docs');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: tmpName,
     summaryMarkdown: 'Large Project\n\n' + 'x'.repeat(2 * 1024 * 1024),
     sourceOwnership: {},

@@ -12,6 +12,7 @@
 
 - 选择父级时会清除不属于该范围的子级选择。
 - 恢复保存位置时会逐级验证 Environment、Domain、Aspect 和接口。
+- Aspect 的保存身份使用完整 path：`Environment//Domain//Aspect`，不依赖 Markdown 文件名。
 - 祖先选择失效时，其下级选择也会清除。
 - Focus 按项目隔离。
 

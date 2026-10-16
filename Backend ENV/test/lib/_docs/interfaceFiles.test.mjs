@@ -13,7 +13,7 @@ function fixture(t, domains) {
   const docs = path.join(dir, '_docs');
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},

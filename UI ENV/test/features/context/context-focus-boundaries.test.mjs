@@ -7,7 +7,7 @@ import { useContextController } from '../../../src/Context/useContextController.
 import { writePersistedFocus } from '../../../src/Context/persistContext.ts';
 
 const makeProject = name => ({
-  version: 'Alpha 1.1', name, path: '', errors: [], warnings: [],
+  version: 'Alpha 1.1', projectVersionLabel: 'Alpha 1.1', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
   environments: [{
     name: 'UI ENV', file: '', markdown: '',
@@ -16,7 +16,7 @@ const makeProject = name => ({
       {
         name: 'Context', intro: '', interfaces: [],
         documents: [{
-          id: 'context-doc', title: 'Context', path: '', markdown: '',
+          aspect: 'Context', path: 'UI ENV//Context//Context', markdown: '',
           implementedInterfaces: ['interface startWorkspace()']
         }]
       }
@@ -68,7 +68,7 @@ test('project switch clears Focus while the request is unresolved and ignores th
     await first;
   });
   await act(() => harness.controller.setDocsFocus({
-    envName: 'UI ENV', domain: 'Context', internalFile: '__document__:context-doc',
+    envName: 'UI ENV', domain: 'Context', internalFile: '__document__:UI ENV//Context//Context',
     interface: 'interface startWorkspace()'
   }));
   assert.equal(harness.controller.focus.domain, 'Context');
@@ -93,7 +93,7 @@ test('stale saved children are cleared when restoring a parent selection', async
   const harness = await mountController(t, ['restored']);
   writePersistedFocus('restored', {
     envName: 'UI ENV', domain: 'Removed Domain',
-    internalFile: '__document__:context-doc', interface: 'interface startWorkspace()', rev: 8
+    internalFile: '__document__:UI ENV//Context//Context', interface: 'interface startWorkspace()', rev: 8
   });
   let request;
   await act(() => { request = harness.controller.requestProjectSnapshot('restored'); });
@@ -112,7 +112,7 @@ test('retry after a read failure restores this project’s persisted Focus', asy
   const harness = await mountController(t, ['retry']);
   writePersistedFocus('retry', {
     envName: 'UI ENV', domain: 'Context',
-    internalFile: '__document__:context-doc', interface: 'interface startWorkspace()', rev: 3
+    internalFile: '__document__:UI ENV//Context//Context', interface: 'interface startWorkspace()', rev: 3
   });
   let request;
   await act(() => { request = harness.controller.requestProjectSnapshot('retry'); });
@@ -129,5 +129,5 @@ test('retry after a read failure restores this project’s persisted Focus', asy
     await request;
   });
   assert.equal(harness.controller.focus.domain, 'Context');
-  assert.equal(harness.controller.focus.internalFile, '__document__:context-doc');
+  assert.equal(harness.controller.focus.internalFile, '__document__:UI ENV//Context//Context');
 });

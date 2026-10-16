@@ -70,3 +70,53 @@ This document records implementation and cleanup work. Its entries are developme
 - Removed the Environment “分工” tab and its retired parsed section; Environment intros now expose only “依赖” and “通信”.
 - Added concrete communication details for both Environments: Backend HTTP/MCP interfaces and UI-to-Backend HTTP requests/proxy behavior.
 - Verification: `git diff --check` passed; the live project snapshot returned the updated Environment intro text. No screenshot-based acceptance was used.
+
+
+## Feature 摘要与详细描述 — 1.1.26-alpha
+
+- 将七个 Aspect 中的 80 个 Feature 从字符串升级为 `summary` 与 `descriptionMarkdown` 两部分，原有 80 条摘要逐字保留。
+- Feature 详情分别依据对应 spec、实现和测试补充；前端将组内 Feature 呈现为可展开内容，Feature 仍属于 Feature Group，不支持递归子卡片。
+- 将项目 JSON schemaVersion 更新为 2，并同步读取校验、App Bridge DTO、OpenAPI、MCP 输入约束及前端显示。
+- 不兼容迁移旧 Markdown；当前项目唯一读取格式为 `_docs/project.json`。
+- 主 Agent 按七个 Aspect 与 Cursor Agent 分别协作；HTTP Gateway 案例由主 Agent独立校正描述后验收。
+- 验证：Backend tests 63/63、typecheck 通过；UI tests 48/48、typecheck、lint、production build 通过；`git diff --check` 通过。80 条 Feature 均有非空详情，80 条旧摘要逐字保留；真实 Backend `/api/projects`、`/api/project` 与 UI 代理、页面均返回 200，快照为 22 个 Feature Group、80 个 Feature、0 errors/warnings；源码归属检查覆盖 43 个源码文件。No screenshot-based acceptance was used.
+
+
+## MCP-first Agent project-data access — 1.1.27-alpha
+
+- Added repository-wide Agent rules requiring all reads and mutations of `_docs/project.json` project data to use Backend MCP; direct file, script, or formatter edits are prohibited.
+- Added user-level Cursor MCP configuration (`~/.cursor/mcp.json`), Claude Code project configuration (`.mcp.json`), and an always-applied Cursor rule. Updated Backend setup instructions.
+- Changed Gateway to manage one Streamable HTTP transport per MCP session, allowing concurrent Agent connections and reconnect after session close; idle sessions expire after 30 minutes.
+- Verified Backend tests and typecheck, direct Streamable HTTP MCP client access, and later Cursor Agent access to the user-level MCP configuration.
+
+
+## Action-based Alpha Workspace MCP — 1.1.28-alpha
+
+- Replaced 20 operation-specific MCP tools with four scope tools: `environment`, `domain`, `aspect`, and `source_ownership`. Each accepts an `action` JSON field (`list`, `read`, `create`, `update`, or `delete`) while retaining per-action parameter validation.
+- Updated the Backend MCP guide and version metadata. Cursor's project-data operations continue to require the explicit project directory name in `project`.
+- Verified the Backend MCP tool catalog over live Streamable HTTP: it reports version `1.1.28-alpha` and exactly the four consolidated tools. The Backend test suite passes (64/64), and project documentation was synchronized through Backend MCP.
+- Cursor Agent still reports its cached pre-refactor tool catalog after the Backend restart, so end-to-end Cursor revalidation remains pending a full Cursor application restart and a fresh tool-list check.
+
+
+## Aspect path and interface search — 1.1.29-alpha
+
+- Added `aspect` MCP action `search`, which accepts an exact `implementedInterface` signature and returns matching interface Markdown, the implementing Aspect, its Feature Groups, and claimed source paths.
+- Unified hierarchy addressing into a single `path` parameter using `Environment//Domain//Aspect`; renamed the JSON Aspect identity to its visible `aspect` name and removed the duplicate Markdown-file ID/title pair.
+- Migrated the active project through Backend MCP to schemaVersion 3, including all seven Aspect names and source ownership references. No direct project JSON edits were used.
+- Updated the UI snapshot identity to the full Aspect path, the App Bridge OpenAPI contract, source rules, architecture notes, and MCP usage documentation.
+- Added a cache-busting query to the user-level Cursor URL (`?v=3`) so Cursor can rebuild the MCP client/tool catalog for this schema update.
+- Verification: Backend tests 66/66 and typecheck pass; UI tests 48/48, typecheck, lint, and production build pass; live project snapshot returned HTTP 200 with no diagnostics; interface search returned the matching Aspect and source paths; `git diff --check` passed.
+
+## MCP lists include item descriptions — 1.1.30-alpha
+
+- Environment lists now show each Environment introduction and its child Domain introductions; Domain lists show each Domain introduction and its child Aspect summaries.
+- Aspect summaries are composed from Feature Group titles and Feature summaries. Source ownership lists now include each owning Aspect's path and Feature summary.
+- Preserved detailed read results and added list-result coverage for all four MCP scopes.
+- Updated the user-level Cursor MCP URL cache-buster to `?v=4` for the revised list-result contract.
+
+## Per-project toolbar version label — 1.1.31-alpha
+
+- Separated the Alpha 1.1 App Bridge protocol version from the project-specific toolbar label. The label is stored as `versionLabel` in each project's `project.json` and returned as `projectVersionLabel` in the project snapshot.
+- Added `environment` MCP action `configure` to set that project's label without adding another MCP tool; an empty label hides it.
+- Moved the label to the far right of the Environment toolbar and removed the hardcoded Alpha 1.1 toolbar text.
+- Set the existing project's label to `Alpha 1.1` through Backend MCP and updated the user-level Cursor MCP URL cache-buster to `?v=5`.

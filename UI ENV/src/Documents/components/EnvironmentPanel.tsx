@@ -56,15 +56,15 @@ export function AspectPanel({environments,view,onDocsFocus}:Props) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const docs=domain?.documents || [];
-  const aspect=docs.find(doc=>`__document__:${doc.id}`===view.designTab) || docs[0];
+  const aspect=docs.find(doc=>`__document__:${doc.path}`===view.designTab) || docs[0];
   const colors=useMemo(()=>colorsForDomains(environments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments]);
   if(!env || !domain)return <div className="aspect-panel"/>;
-  const activeId=aspect?`__document__:${aspect.id}`:"";
+  const activeId=aspect?`__document__:${aspect.path}`:"";
   return <div className="aspect-panel" aria-label="Aspect 内容"><div className="aspect-panel__scope">
     <div className="domain-content-slot doc-tabbed" style={{"--domain-accent":colors[domain.name]} as CSSProperties}>
       <DesignDistribution label="Aspect" groups={aspectDistributionGroups(domain).map((group,index)=>({...group,id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:env.name,domain:domain.name,internalFile:`__document__:${group.id}`}))} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:env.name,domain:domain.name,internalFile})}/>
       {aspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" data-env={env.name} data-domain={domain.name} data-internal-file={activeId} data-entity-type="Aspect">
-        <div className="domain-design-desc"><DesignDescription key={`${env.name}:${domain.name}:${aspect.id}`} reading={aspect.reading}/></div>
+        <div className="domain-design-desc"><DesignDescription key={aspect.path} reading={aspect.reading}/></div>
       </div> : null}
     </div>
   </div></div>;

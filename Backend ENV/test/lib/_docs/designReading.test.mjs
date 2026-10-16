@@ -13,7 +13,7 @@ function fixture(t, domains) {
   const docs = path.join(dir, '_docs');
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
@@ -32,11 +32,15 @@ test('Aspect reading maps feature groups and features directly from JSON', async
     name: "Workspace",
     introMarkdown: "",
     aspects: [{
-      id: "selection.md",
-      title: "Workspace selection",
+      aspect: "Workspace selection",
       featureGroups: [
-        { title: "Selection", features: ["Users can select a workspace", "The selection persists"] },
-        { title: "Interface reading", features: ["Users can open an interface README"] }
+        { title: "Selection", features: [
+          { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded." },
+          { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload." }
+        ] },
+        { title: "Interface reading", features: [
+          { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown." }
+        ] }
       ],
       implementedInterfaces: []
     }],
@@ -46,8 +50,13 @@ test('Aspect reading maps feature groups and features directly from JSON', async
   const aspect = model.environments[0].parts.domains[0].documents[0];
   assert.deepEqual(aspect.reading, {
     featureGroups: [
-      { title: "Selection", features: ["Users can select a workspace", "The selection persists"] },
-      { title: "Interface reading", features: ["Users can open an interface README"] }
+      { title: "Selection", features: [
+        { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded." },
+        { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload." }
+      ] },
+      { title: "Interface reading", features: [
+        { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown." }
+      ] }
     ]
   });
 });
@@ -57,8 +66,7 @@ test('empty feature groups are returned as-is', async (t) => {
     name: "Workspace",
     introMarkdown: "",
     aspects: [{
-      id: "empty.md",
-      title: "Empty",
+      aspect: "Empty",
       featureGroups: [],
       implementedInterfaces: []
     }],
@@ -74,9 +82,8 @@ test('interface markdown is stored separately from aspect feature groups', async
     name: "Workspace",
     introMarkdown: "",
     aspects: [{
-      id: "one.md",
-      title: "One",
-      featureGroups: [{ title: "Group", features: ["Feature one"] }],
+      aspect: "One",
+      featureGroups: [{ title: "Group", features: [{ summary: "Feature one", descriptionMarkdown: "Details for feature one." }] }],
       implementedInterfaces: ["read()"]
     }],
     interfaces: [{ sig: "read()", markdown: "# read()\nLoads data." }]

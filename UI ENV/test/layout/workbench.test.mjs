@@ -6,9 +6,10 @@ import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
 import {DocumentWorkbench,WorkbenchDivider} from '../../src/Layout/components/DocumentWorkbench.tsx';
 import {clampMainSplit,clampDocumentSplit,splitRatioFromDividerCenter,readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
-test('Alpha 1.1 renders document and interface panes without graph or agent chrome',()=>{
+test('workbench keeps project selection in the Environment toolbar without a hardcoded project version',()=>{
  const html=renderToStaticMarkup(React.createElement(DocumentWorkbench,{initialProjects:[]}));
- for(const text of ['Alpha 1.1','Environment 和 Domain 内容','Aspect 内容','aria-label="接口"'])assert.ok(html.includes(text));
+ for(const text of ['Environment 和 Domain 内容','Aspect 内容','aria-label="接口"'])assert.ok(html.includes(text));
+ assert.doesNotMatch(html,/Alpha 1\.1/);
  assert.match(html,/<section class="workbench-card workbench-left"[^>]*aria-label="Environment 和 Domain 内容"><header class="workbench-toolbar" aria-label="Environment 项目工具栏">/);
  assert.doesNotMatch(html,/<div class="workbench-root"><header class="workbench-toolbar"/);
  assert.doesNotMatch(html,/STAGES|CONTROL|Annotations|项目检查|StageMap|Agent/);

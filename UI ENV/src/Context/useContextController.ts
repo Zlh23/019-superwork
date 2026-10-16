@@ -23,12 +23,12 @@ function validateFocus(environments:EnvironmentDoc[],focus:WorkspaceFocus|null):
   if(!focus.internalFile)return {...focus,envName:env.name,domain:domain.name,interface:undefined};
 
   const documents=domain.documents || [];
-  const aspect=documents.find(item=>`__document__:${item.id}`===focus.internalFile);
+  const aspect=documents.find(item=>`__document__:${item.path}`===focus.internalFile);
   if(!aspect) {
-    return {...focus,envName:env.name,domain:domain.name,internalFile:documents[0] ? `__document__:${documents[0].id}` : undefined,interface:undefined};
+    return {...focus,envName:env.name,domain:domain.name,internalFile:documents[0] ? `__document__:${documents[0].path}` : undefined,interface:undefined};
   }
   const iface=focus.interface && aspect.implementedInterfaces.includes(focus.interface) ? focus.interface : undefined;
-  return {...focus,envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.id}`,interface:iface};
+  return {...focus,envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,interface:iface};
 }
 
 export function useContextController(projects:string[]) {
@@ -79,7 +79,7 @@ export function useContextController(projects:string[]) {
     if(!env)return;
     const domain=env.parts.domains.find(item=>item.name===target.domain);
     const selectedDomain=target.domain ? domain : undefined;
-    const aspect=domain?.documents?.find(item=>`__document__:${item.id}`===target.internalFile);
+    const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===target.internalFile);
     const selectedAspect=target.internalFile ? aspect : undefined;
     const selectedInterface=selectedAspect?.implementedInterfaces.includes(target.interface || "")
       ? target.interface
@@ -87,7 +87,7 @@ export function useContextController(projects:string[]) {
     const next={
       envName:env.name,
       domain:selectedDomain?.name,
-      internalFile:selectedAspect ? `__document__:${selectedAspect.id}` : undefined,
+      internalFile:selectedAspect ? `__document__:${selectedAspect.path}` : undefined,
       interface:selectedInterface,
       rev:(focusRef.current?.rev || 0)+1
     };

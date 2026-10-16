@@ -7,11 +7,11 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 import { safeProjectDir } from "@backend/Workspace/projectPath";
 
-type FeatureGroup = { title: string; features: string[] };
+type Feature = { summary: string; descriptionMarkdown: string };
+type FeatureGroup = { title: string; features: Feature[] };
 type InterfaceDoc = { sig: string; markdown: string };
 type AspectDoc = {
-  id: string;
-  title: string;
+  aspect: string;
   featureGroups: FeatureGroup[];
   implementedInterfaces: string[];
 };
@@ -38,7 +38,10 @@ const { validateDocumentRules } = require("../FileRules/public.cjs") as {
 
 const featureGroupSchema = z.object({
   title: z.string().trim().min(1),
-  features: z.array(z.string().trim().min(1)).min(1),
+  features: z.array(z.object({
+    summary: z.string().trim().min(1),
+    descriptionMarkdown: z.string().trim().min(1),
+  }).strict()).min(1),
 }).strict();
 const interfaceSchema = z.object({ sig: z.string().trim().min(1), markdown: z.string() }).strict();
 
@@ -83,8 +86,8 @@ function asWorkspace(data: ProjectDoc) {
           name: domain.name,
           interfaces: domain.interfaces,
           documents: domain.aspects.map((aspect) => ({
-            id: aspect.id,
-            title: aspect.title,
+            aspect: aspect.aspect,
+            path: `${environment.name}//${domain.name}//${aspect.aspect}`,
             reading: { featureGroups: aspect.featureGroups },
             implementedInterfaces: aspect.implementedInterfaces,
           })),
@@ -96,7 +99,8 @@ function asWorkspace(data: ProjectDoc) {
 }
 
 function validateCandidate(data: ProjectDoc, docsDir: string) {
-  if (data.schemaVersion !== 1 || typeof data.name !== "string" || typeof data.summaryMarkdown !== "string" ||
+  if (data.schemaVersion !== 3 || typeof data.name !== "string" || typeof data.summaryMarkdown !== "string" ||
+      (data.versionLabel !== undefined && typeof data.versionLabel !== "string") ||
       !Array.isArray(data.environments) || !data.sourceOwnership || typeof data.sourceOwnership !== "object" || Array.isArray(data.sourceOwnership)) {
     throw new Error("project.json 结构无效");
   }
@@ -139,21 +143,46 @@ function findEnvironment(data: ProjectDoc, name: string) {
   return environment;
 }
 
+function splitPath(value: string, segments: number) {
+  const parts = value.split("//");
+  if (parts.length !== segments || parts.some((part) => !part.trim() || part !== part.trim())) {
+    throw new Error(`path 必须由 ${segments} 段名称用 // 分隔：${value}`);
+  }
+  return parts;
+}
+
 function findDomain(data: ProjectDoc, environmentName: string, domainName: string) {
   const domain = findEnvironment(data, environmentName).domains.find((item) => item.name === domainName);
-  if (!domain) throw new Error(`Domain 不存在：${environmentName}/${domainName}`);
+  if (!domain) throw new Error(`Domain 不存在：${environmentName}//${domainName}`);
   return domain;
 }
 
-function findAspect(data: ProjectDoc, environmentName: string, domainName: string, aspectId: string) {
+function findAspect(data: ProjectDoc, aspectPath: string) {
+  const [environmentName, domainName, aspectName] = splitPath(aspectPath, 3);
   const domain = findDomain(data, environmentName, domainName);
-  const aspect = domain.aspects.find((item) => item.id === aspectId);
-  if (!aspect) throw new Error(`Aspect 不存在：${environmentName}/${domainName}/${aspectId}`);
+  const aspect = domain.aspects.find((item) => item.aspect === aspectName);
+  if (!aspect) throw new Error(`Aspect 不存在：${aspectPath}`);
   return { domain, aspect };
 }
 
 function jsonResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+function aspectDescription(aspect: AspectDoc) {
+  return aspect.featureGroups.map((group) => [
+    `## ${group.title}`,
+    ...group.features.map((feature) => `- ${feature.summary}`),
+  ].join("\n")).join("\n\n");
+}
+
+function aspectListItem(environmentName: string, domainName: string, aspect: AspectDoc) {
+  return {
+    aspect: aspect.aspect,
+    path: `${environmentName}//${domainName}//${aspect.aspect}`,
+    descriptionMarkdown: aspectDescription(aspect),
+    implementedInterfaces: aspect.implementedInterfaces,
+  };
 }
 
 function errorResult(error: unknown) {
@@ -165,159 +194,235 @@ function run<T>(action: () => T) {
   catch (error) { return errorResult(error); }
 }
 
+const actionSchema = z.enum(["list", "read", "create", "update", "delete"]);
+const aspectActionSchema = z.enum(["list", "read", "search", "create", "update", "delete"]);
+const environmentActionSchema = z.enum(["list", "read", "create", "update", "delete", "configure"]);
+
+function requiredText(value: string | undefined, field: string) {
+  if (typeof value !== "string" || !value.trim()) throw new Error(`缺少必填参数：${field}`);
+  return value;
+}
+
+function requiredString(value: string | undefined, field: string) {
+  if (typeof value !== "string") throw new Error(`缺少必填参数：${field}`);
+  return value;
+}
+
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.1.25-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.1.31-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
 
-  server.tool("environment_list", "列出项目中的 Environment", project, (args) => run(() => {
-    const { data } = readProject(args.project);
-    return data.environments;
-  }));
-  server.tool("environment_read", "读取 Environment 描述及其 Domain", { ...project, name: text.describe("Environment 名称") }, (args) => run(() => {
-    const { data } = readProject(args.project);
-    return findEnvironment(data, args.name);
-  }));
-  server.tool("environment_create", "创建 Environment", {
-    ...project, name: text.trim().min(1), introMarkdown: text.default(""),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    if (data.environments.some((item) => item.name === args.name)) throw new Error(`Environment 已存在：${args.name}`);
-    data.environments.push({ name: args.name, introMarkdown: args.introMarkdown, domains: [] });
-    return { created: args.name };
-  })));
-  server.tool("environment_update", "更新 Environment 描述", {
-    ...project, name: text, introMarkdown: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    findEnvironment(data, args.name).introMarkdown = args.introMarkdown;
-    return { updated: args.name };
-  })));
-  server.tool("environment_delete", "级联删除 Environment 及其文档子项；源码文件与源码认领不会被自动修改", {
-    ...project, name: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const index = data.environments.findIndex((item) => item.name === args.name);
-    if (index < 0) throw new Error(`Environment 不存在：${args.name}`);
-    data.environments.splice(index, 1);
-    return { deleted: args.name };
-  })));
-
-  server.tool("domain_list", "列出 Environment 下的 Domain", { ...project, environment: text }, (args) => run(() => {
-    return findEnvironment(readProject(args.project).data, args.environment).domains;
-  }));
-  server.tool("domain_read", "读取 Domain 描述及其 Aspect", {
-    ...project, environment: text, name: text,
-  }, (args) => run(() => findDomain(readProject(args.project).data, args.environment, args.name)));
-  server.tool("domain_create", "创建 Domain", {
-    ...project, environment: text, name: text.trim().min(1), introMarkdown: text.default(""),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const environment = findEnvironment(data, args.environment);
-    if (data.environments.some((item) => item.domains.some((domain) => domain.name === args.name))) {
-      throw new Error(`Domain 名称在项目内必须唯一：${args.name}`);
-    }
-    environment.domains.push({ name: args.name, introMarkdown: args.introMarkdown, aspects: [], interfaces: [] });
-    return { created: `${args.environment}/${args.name}` };
-  })));
-  server.tool("domain_update", "更新 Domain 描述", {
-    ...project, environment: text, name: text, introMarkdown: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    findDomain(data, args.environment, args.name).introMarkdown = args.introMarkdown;
-    return { updated: `${args.environment}/${args.name}` };
-  })));
-  server.tool("domain_delete", "级联删除 Domain 及其 Aspect、接口文档；源码文件与源码认领不会被自动修改", {
-    ...project, environment: text, name: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const environment = findEnvironment(data, args.environment);
-    const index = environment.domains.findIndex((item) => item.name === args.name);
-    if (index < 0) throw new Error(`Domain 不存在：${args.environment}/${args.name}`);
-    environment.domains.splice(index, 1);
-    return { deleted: `${args.environment}/${args.name}` };
-  })));
-
-  server.tool("aspect_list", "列出 Domain 下的 Aspect", {
-    ...project, environment: text, domain: text,
-  }, (args) => run(() => findDomain(readProject(args.project).data, args.environment, args.domain).aspects));
-  server.tool("aspect_read", "读取 Aspect、Feature Group 与接口 README", {
-    ...project, environment: text, domain: text, aspectId: text,
+  server.tool("environment", "按 action 管理 Environment 和项目展示配置。list 返回每个 Environment 的简介及其 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；update 另需 introMarkdown；configure 用 versionLabel 设置项目自己的版本标签。delete 会级联删除文档子项。", {
+    ...project,
+    action: environmentActionSchema.describe("list、read、create、update、delete 或 configure"),
+    path: text.optional().describe("Environment 名称；read/create/update/delete 必填"),
+    introMarkdown: text.optional().describe("描述；create 可省略，update 必填"),
+    versionLabel: text.optional().describe("configure 必填：仅显示在当前项目工具栏的版本标签，可传空字符串隐藏"),
   }, (args) => run(() => {
-    const { domain, aspect } = findAspect(readProject(args.project).data, args.environment, args.domain, args.aspectId);
-    return {
-      ...aspect,
-      interfaces: domain.interfaces.filter((item) => aspect.implementedInterfaces.includes(item.sig)),
-    };
-  }));
-  server.tool("aspect_create", "创建 Aspect 与其 Feature Group、接口 README", {
-    ...project, environment: text, domain: text, aspectId: text.trim().min(1), title: text.trim().min(1),
-    featureGroups: z.array(featureGroupSchema).default([]), interfaces: z.array(interfaceSchema).default([]),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const domain = findDomain(data, args.environment, args.domain);
-    if (domain.aspects.some((item) => item.id === args.aspectId)) throw new Error(`Aspect 已存在：${args.aspectId}`);
-    const signatures = args.interfaces.map((item) => item.sig);
-    if (new Set(signatures).size !== signatures.length || signatures.some((sig) => domain.interfaces.some((item) => item.sig === sig))) {
-      throw new Error("接口签名重复");
+    if (args.action === "list") return readProject(args.project).data.environments.map((environment) => ({
+      name: environment.name,
+      path: environment.name,
+      introMarkdown: environment.introMarkdown,
+      domains: environment.domains.map((domain) => ({
+        name: domain.name,
+        path: `${environment.name}//${domain.name}`,
+        introMarkdown: domain.introMarkdown,
+      })),
+    }));
+    if (args.action === "configure") return mutate(args.project, (data) => {
+      data.versionLabel = requiredString(args.versionLabel, "versionLabel").trim();
+      return { updated: { versionLabel: data.versionLabel } };
+    });
+    if (args.action === "read") {
+      const environment = findEnvironment(readProject(args.project).data, requiredText(args.path, "path"));
+      return { ...environment, path: environment.name };
     }
-    domain.aspects.push({ id: args.aspectId, title: args.title, featureGroups: args.featureGroups, implementedInterfaces: signatures });
-    domain.interfaces.push(...args.interfaces);
-    return { created: `${args.environment}/${args.domain}/${args.aspectId}` };
-  })));
-  server.tool("aspect_update", "更新 Aspect 的 Feature Group 或接口 README", {
-    ...project, environment: text, domain: text, aspectId: text,
-    featureGroups: z.array(featureGroupSchema).optional(), interfaces: z.array(interfaceSchema).optional(),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const { domain, aspect } = findAspect(data, args.environment, args.domain, args.aspectId);
-    if (args.featureGroups === undefined && args.interfaces === undefined) throw new Error("至少提供 featureGroups 或 interfaces");
-    if (args.featureGroups !== undefined) aspect.featureGroups = args.featureGroups;
-    if (args.interfaces !== undefined) {
-      const old = new Set(aspect.implementedInterfaces);
-      const signatures = args.interfaces.map((item) => item.sig);
-      if (new Set(signatures).size !== signatures.length || signatures.some((sig) => domain.interfaces.some((item) => !old.has(item.sig) && item.sig === sig))) {
+    if (args.action === "create") return mutate(args.project, (data) => {
+      const name = requiredText(args.path, "path");
+      if (data.environments.some((item) => item.name === name)) throw new Error(`Environment 已存在：${name}`);
+      data.environments.push({ name, introMarkdown: args.introMarkdown ?? "", domains: [] });
+      return { created: name };
+    });
+    if (args.action === "update") return mutate(args.project, (data) => {
+      const name = requiredText(args.path, "path");
+      findEnvironment(data, name).introMarkdown = requiredString(args.introMarkdown, "introMarkdown");
+      return { updated: name };
+    });
+    return mutate(args.project, (data) => {
+      const name = requiredText(args.path, "path");
+      const index = data.environments.findIndex((item) => item.name === name);
+      if (index < 0) throw new Error(`Environment 不存在：${name}`);
+      data.environments.splice(index, 1);
+      return { deleted: name };
+    });
+  }));
+
+  server.tool("domain", "按 action 管理 Domain。list 返回每个 Domain 的简介及其 Aspect 子项摘要；list 用 Environment 名称作为 path；read/create/update/delete 用 Environment//Domain 作为 path。update 必须传 introMarkdown；delete 会级联删除 Aspect 与接口文档。", {
+    ...project,
+    action: actionSchema.describe("list、read、create、update 或 delete"),
+    path: text.optional().describe("list 使用 Environment；其他操作使用 Environment//Domain"),
+    introMarkdown: text.optional().describe("描述；create 可省略，update 必填"),
+  }, (args) => run(() => {
+    if (args.action === "list") {
+      const environment = findEnvironment(readProject(args.project).data, requiredText(args.path, "path"));
+      return environment.domains.map((domain) => ({
+        name: domain.name,
+        path: `${environment.name}//${domain.name}`,
+        introMarkdown: domain.introMarkdown,
+        aspects: domain.aspects.map((aspect) => ({
+          aspect: aspect.aspect,
+          path: `${environment.name}//${domain.name}//${aspect.aspect}`,
+          descriptionMarkdown: aspectDescription(aspect),
+        })),
+      }));
+    }
+    const targetPath = requiredText(args.path, "path");
+    const [environmentName, name] = splitPath(targetPath, 2);
+    if (args.action === "read") return { ...findDomain(readProject(args.project).data, environmentName, name), path: targetPath };
+    if (args.action === "create") return mutate(args.project, (data) => {
+      const environment = findEnvironment(data, environmentName);
+      if (data.environments.some((item) => item.domains.some((domain) => domain.name === name))) {
+        throw new Error(`Domain 名称在项目内必须唯一：${name}`);
+      }
+      environment.domains.push({ name, introMarkdown: args.introMarkdown ?? "", aspects: [], interfaces: [] });
+      return { created: targetPath };
+    });
+    if (args.action === "update") return mutate(args.project, (data) => {
+      findDomain(data, environmentName, name).introMarkdown = requiredString(args.introMarkdown, "introMarkdown");
+      return { updated: targetPath };
+    });
+    return mutate(args.project, (data) => {
+      const environment = findEnvironment(data, environmentName);
+      const index = environment.domains.findIndex((item) => item.name === name);
+      if (index < 0) throw new Error(`Domain 不存在：${environmentName}//${name}`);
+      environment.domains.splice(index, 1);
+      return { deleted: targetPath };
+    });
+  }));
+
+  server.tool("aspect", "按 action 管理 Aspect、Feature Group、Feature 及接口 README。list 返回每个 Aspect 的简介（Feature Group 标题及 Feature 摘要）；list 用 Environment//Domain 作为 path；read/create/update/delete 用 Environment//Domain//Aspect。search 用 implementedInterface 查找对应 Aspect、接口说明和源码。create/update 可传 featureGroups/interfaces。", {
+    ...project,
+    action: aspectActionSchema.describe("list、read、search、create、update 或 delete"),
+    path: text.optional().describe("list 使用 Environment//Domain；read/create/update/delete 使用 Environment//Domain//Aspect"),
+    implementedInterface: text.optional().describe("search 必填：完整接口签名"),
+    featureGroups: z.array(featureGroupSchema).optional().describe("Feature Group 列表；create 可省略，update 可用于替换"),
+    interfaces: z.array(interfaceSchema).optional().describe("接口 README 列表；create 可省略，update 可用于替换"),
+  }, (args) => run(() => {
+    if (args.action === "list") {
+      const [environmentName, domainName] = splitPath(requiredText(args.path, "path"), 2);
+      return findDomain(readProject(args.project).data, environmentName, domainName).aspects.map((aspect) =>
+        aspectListItem(environmentName, domainName, aspect));
+    }
+    if (args.action === "search") {
+      const data = readProject(args.project).data;
+      const requested = requiredText(args.implementedInterface, "implementedInterface");
+      const matches = data.environments.flatMap((environment) => environment.domains.flatMap((domain) => {
+        const iface = domain.interfaces.find((item) => item.sig === requested);
+        if (!iface) return [];
+        return domain.aspects.filter((item) => item.implementedInterfaces.includes(iface.sig)).map((item) => {
+          const path = `${environment.name}//${domain.name}//${item.aspect}`;
+          const sourcePaths = Object.entries(data.sourceOwnership).filter(([, owners]) => owners.includes(path)).map(([sourcePath]) => sourcePath);
+          return { path, aspect: item.aspect, featureGroups: item.featureGroups, interface: iface, sourcePaths };
+        });
+      }));
+      return { implementedInterface: requested, matches };
+    }
+    const targetPath = requiredText(args.path, "path");
+    if (args.action === "read") {
+      const { domain, aspect } = findAspect(readProject(args.project).data, targetPath);
+      return { ...aspect, path: targetPath, interfaces: domain.interfaces.filter((item) => aspect.implementedInterfaces.includes(item.sig)) };
+    }
+    if (args.action === "create") return mutate(args.project, (data) => {
+      const [environment, domainName, aspect] = splitPath(targetPath, 3);
+      const domain = findDomain(data, environment, domainName);
+      if (domain.aspects.some((item) => item.aspect === aspect)) throw new Error(`Aspect 已存在：${targetPath}`);
+      const interfaces = args.interfaces ?? [];
+      const signatures = interfaces.map((item) => item.sig);
+      if (new Set(signatures).size !== signatures.length || signatures.some((sig) => domain.interfaces.some((item) => item.sig === sig))) {
         throw new Error("接口签名重复");
       }
-      domain.interfaces = domain.interfaces.filter((item) => !old.has(item.sig)).concat(args.interfaces);
-      aspect.implementedInterfaces = signatures;
-    }
-    return { updated: `${args.environment}/${args.domain}/${args.aspectId}` };
-  })));
-  server.tool("aspect_delete", "级联删除 Aspect 与其接口 README；源码文件与源码认领不会被自动修改", {
-    ...project, environment: text, domain: text, aspectId: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const { domain, aspect } = findAspect(data, args.environment, args.domain, args.aspectId);
-    const interfaces = new Set(aspect.implementedInterfaces);
-    domain.aspects = domain.aspects.filter((item) => item.id !== args.aspectId);
-    domain.interfaces = domain.interfaces.filter((item) => !interfaces.has(item.sig));
-    return { deleted: `${args.environment}/${args.domain}/${args.aspectId}` };
-  })));
-
-  server.tool("source_ownership_list", "列出源码认领", project, (args) => run(() => readProject(args.project).data.sourceOwnership));
-  server.tool("source_ownership_read", "读取单个源码文件的 Aspect 认领", {
-    ...project, path: text,
-  }, (args) => run(() => {
-    const owners = readProject(args.project).data.sourceOwnership[args.path];
-    if (!owners) throw new Error(`源码没有认领记录：${args.path}`);
-    return { path: args.path, aspects: owners };
+      domain.aspects.push({ aspect, featureGroups: args.featureGroups ?? [], implementedInterfaces: signatures });
+      domain.interfaces.push(...interfaces);
+      return { created: targetPath };
+    });
+    if (args.action === "update") return mutate(args.project, (data) => {
+      const { domain, aspect } = findAspect(data, targetPath);
+      if (args.featureGroups === undefined && args.interfaces === undefined) throw new Error("至少提供 featureGroups 或 interfaces");
+      if (args.featureGroups !== undefined) aspect.featureGroups = args.featureGroups;
+      if (args.interfaces !== undefined) {
+        const old = new Set(aspect.implementedInterfaces);
+        const signatures = args.interfaces.map((item) => item.sig);
+        if (new Set(signatures).size !== signatures.length || signatures.some((sig) => domain.interfaces.some((item) => !old.has(item.sig) && item.sig === sig))) {
+          throw new Error("接口签名重复");
+        }
+        domain.interfaces = domain.interfaces.filter((item) => !old.has(item.sig)).concat(args.interfaces);
+        aspect.implementedInterfaces = signatures;
+      }
+      return { updated: targetPath };
+    });
+    if (args.action === "delete") return mutate(args.project, (data) => {
+      const { domain, aspect } = findAspect(data, targetPath);
+      const interfaces = new Set(aspect.implementedInterfaces);
+      domain.aspects = domain.aspects.filter((item) => item.aspect !== aspect.aspect);
+      domain.interfaces = domain.interfaces.filter((item) => !interfaces.has(item.sig));
+      return { deleted: targetPath };
+    });
+    throw new Error("Aspect 不支持该 action");
   }));
-  server.tool("source_ownership_create", "为源码文件创建 Aspect 认领", {
-    ...project, path: text, aspects: z.array(text.min(1)).min(1),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    if (Object.hasOwn(data.sourceOwnership, args.path)) throw new Error(`源码认领已存在：${args.path}`);
-    data.sourceOwnership[args.path] = args.aspects;
-    return { created: { path: args.path, aspects: args.aspects } };
-  })));
-  server.tool("source_ownership_update", "替换源码文件的 Aspect 认领", {
-    ...project, path: text, aspects: z.array(text.min(1)).min(1),
-  }, (args) => run(() => mutate(args.project, (data) => {
-    if (!Object.hasOwn(data.sourceOwnership, args.path)) throw new Error(`源码认领不存在：${args.path}`);
-    data.sourceOwnership[args.path] = args.aspects;
-    return { updated: { path: args.path, aspects: args.aspects } };
-  })));
-  server.tool("source_ownership_delete", "删除一条源码文件与 Aspect 的认领；不得使源码变成未认领", {
-    ...project, path: text, aspectId: text,
-  }, (args) => run(() => mutate(args.project, (data) => {
-    const owners = data.sourceOwnership[args.path];
-    if (!owners?.includes(args.aspectId)) throw new Error(`源码认领不存在：${args.path} → ${args.aspectId}`);
-    const remaining = owners.filter((owner) => owner !== args.aspectId);
-    if (remaining.length) data.sourceOwnership[args.path] = remaining;
-    else delete data.sourceOwnership[args.path];
-    return { deleted: { path: args.path, aspectId: args.aspectId } };
-  })));
+
+  server.tool("source_ownership", "按 action 管理源码与 Aspect 的认领。list 返回源码路径及每个认领 Aspect 的 Feature 摘要；read/create/update/delete 另需源码 path。create/update 需非空 aspects（Environment//Domain//Aspect 路径）；delete 需 aspect（完整层级路径）。", {
+    ...project,
+    action: actionSchema.describe("list、read、create、update 或 delete"),
+    path: text.optional().describe("项目内 POSIX 源码路径；read/create/update/delete 必填"),
+    aspects: z.array(text.min(1)).min(1).optional().describe("完整替换后的 Aspect path 列表；create/update 必填"),
+    aspect: text.optional().describe("要移除的 Aspect path；delete 必填"),
+  }, (args) => run(() => {
+    if (args.action === "list") {
+      const data = readProject(args.project).data;
+      const aspects = new Map<string, ReturnType<typeof aspectListItem>>(data.environments.flatMap((environment) => environment.domains.flatMap((domain) =>
+        domain.aspects.map((item) => [
+          `${environment.name}//${domain.name}//${item.aspect}`,
+          aspectListItem(environment.name, domain.name, item),
+        ] as const))));
+      return Object.entries(data.sourceOwnership).map(([sourcePath, ownerPaths]) => ({
+        path: sourcePath,
+        aspects: ownerPaths.map((ownerPath) => aspects.get(ownerPath) ?? { path: ownerPath, descriptionMarkdown: "" }),
+      }));
+    }
+    if (args.action === "read") {
+      const sourcePath = requiredText(args.path, "path");
+      const owners = readProject(args.project).data.sourceOwnership[sourcePath];
+      if (!owners) throw new Error(`源码没有认领记录：${sourcePath}`);
+      return { path: sourcePath, aspects: owners };
+    }
+    if (args.action === "create") return mutate(args.project, (data) => {
+      const sourcePath = requiredText(args.path, "path");
+      const aspects = args.aspects;
+      if (!aspects?.length) throw new Error("缺少必填参数：aspects");
+      if (Object.hasOwn(data.sourceOwnership, sourcePath)) throw new Error(`源码认领已存在：${sourcePath}`);
+      data.sourceOwnership[sourcePath] = aspects;
+      return { created: { path: sourcePath, aspects } };
+    });
+    if (args.action === "update") return mutate(args.project, (data) => {
+      const sourcePath = requiredText(args.path, "path");
+      const aspects = args.aspects;
+      if (!aspects?.length) throw new Error("缺少必填参数：aspects");
+      if (!Object.hasOwn(data.sourceOwnership, sourcePath)) throw new Error(`源码认领不存在：${sourcePath}`);
+      data.sourceOwnership[sourcePath] = aspects;
+      return { updated: { path: sourcePath, aspects } };
+    });
+    return mutate(args.project, (data) => {
+      const sourcePath = requiredText(args.path, "path");
+      const aspect = requiredText(args.aspect, "aspect");
+      const owners = data.sourceOwnership[sourcePath];
+      if (!owners?.includes(aspect)) throw new Error(`源码认领不存在：${sourcePath} → ${aspect}`);
+      const remaining = owners.filter((owner) => owner !== aspect);
+      if (remaining.length) data.sourceOwnership[sourcePath] = remaining;
+      else delete data.sourceOwnership[sourcePath];
+      return { deleted: { path: sourcePath, aspect } };
+    });
+  }));
 
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID() });
   const ready = server.connect(transport);

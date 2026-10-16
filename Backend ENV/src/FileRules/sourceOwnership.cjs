@@ -52,7 +52,7 @@ function ownerRecords(environments) {
   return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
     (domain.documents || []).map((document) => ({
       environment, domain, document,
-      ownerId: `${environment.name}/${domain.name}/${document.id}`,
+      ownerPath: `${environment.name}//${domain.name}//${document.aspect}`,
     })),
   ));
 }
@@ -70,7 +70,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const errors = [];
   const sourceMap = readSourceOwnership(options.sourceOwnership, errors);
   const owners = ownerRecords(environments);
-  const ownerById = new Map(owners.map((record) => [record.ownerId, record]));
+  const ownerByPath = new Map(owners.map((record) => [record.ownerPath, record]));
   const claimsByPath = new Map();
   const sourceSet = new Set(sourceFiles);
 
@@ -101,12 +101,12 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   };
   checkAdapters(appDir);
 
-  const filesByOwner = new Map(owners.map(({ document, ownerId }) => {
+  const filesByOwner = new Map(owners.map(({ document, ownerPath }) => {
     document.resolvedImplementationFiles = [];
     document.resolvedImplementationFileStats = [];
-    return [ownerId, []];
+    return [ownerPath, []];
   }));
-  for (const [file, aspectIds] of Object.entries(sourceMap)) {
+  for (const [file, aspectPaths] of Object.entries(sourceMap)) {
     if (file.includes("\\") || file.includes("\0") || path.posix.normalize(file) !== file || path.posix.isAbsolute(file)) {
       errors.push(`非法源码路径：${file}`);
       continue;
@@ -115,35 +115,35 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       errors.push(`源码映射目标不存在或不是受支持的源码文件：${file}`);
       continue;
     }
-    if (!Array.isArray(aspectIds) || aspectIds.length === 0) {
+    if (!Array.isArray(aspectPaths) || aspectPaths.length === 0) {
       errors.push(`源码必须至少映射到一个 Aspect：${file}`);
       continue;
     }
     const uniqueAspects = new Set();
-    for (const aspectId of aspectIds) {
-      if (typeof aspectId !== "string" || uniqueAspects.has(aspectId)) {
-        errors.push(`源码映射中的 Aspect 无效或重复：${file} → ${String(aspectId)}`);
+    for (const aspectPath of aspectPaths) {
+      if (typeof aspectPath !== "string" || uniqueAspects.has(aspectPath)) {
+        errors.push(`源码映射中的 Aspect path 无效或重复：${file} → ${String(aspectPath)}`);
         continue;
       }
-      uniqueAspects.add(aspectId);
-      const owner = ownerById.get(aspectId);
+      uniqueAspects.add(aspectPath);
+      const owner = ownerByPath.get(aspectPath);
       if (!owner) {
-        errors.push(`源码映射的 Aspect 不存在：${file} → ${aspectId}`);
+        errors.push(`源码映射的 Aspect 不存在：${file} → ${aspectPath}`);
         continue;
       }
       const environment = sourceEnvironment(file);
       if (environment !== owner.environment.name) {
-        errors.push(`源码跨 Environment 认领：${file} → ${aspectId}`);
+        errors.push(`源码跨 Environment 认领：${file} → ${aspectPath}`);
         continue;
       }
       const domain = sourceDomain(file);
       if (domain && domain !== owner.domain.name && domain !== "shared") {
-        errors.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectId} 认领`);
+        errors.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectPath} 认领`);
         continue;
       }
-      filesByOwner.get(aspectId).push(file);
+      filesByOwner.get(aspectPath).push(file);
       const claims = claimsByPath.get(file) || [];
-      claims.push(aspectId);
+      claims.push(aspectPath);
       claimsByPath.set(file, claims);
     }
   }
@@ -151,8 +151,8 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   for (const file of sourceFiles) {
     if (!claimsByPath.has(file)) errors.push(`源码未被任何 Aspect 认领：${file}`);
   }
-  for (const [ownerId, files] of filesByOwner) {
-    const record = ownerById.get(ownerId);
+  for (const [ownerPath, files] of filesByOwner) {
+    const record = ownerByPath.get(ownerPath);
     const stats = [...new Set(files)].map((file) => ({ file, lineCount: lineCount(projectDir, file) }))
       .sort((left, right) => right.lineCount - left.lineCount || left.file.localeCompare(right.file));
     record.document.resolvedImplementationFiles = stats.map(({ file }) => file);

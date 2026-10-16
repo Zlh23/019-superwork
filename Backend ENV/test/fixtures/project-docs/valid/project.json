@@ -1,6 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "name": "Alpha 1.1",
+  "versionLabel": "Alpha 1.1",
   "summaryMarkdown": "Alpha 1.1 project documentation.",
   "sourceOwnership": {},
   "environments": [
@@ -13,12 +14,14 @@
           "introMarkdown": "Workspace domain.",
           "aspects": [
             {
-              "id": "project-reading.md",
-              "title": "Project reading",
+              "aspect": "Project reading",
               "featureGroups": [
                 {
                   "title": "Project discovery",
-                  "features": ["List available projects"]
+                  "features": [{
+                    "summary": "List available projects",
+                    "descriptionMarkdown": "The catalog contains only folders with a readable project JSON entry."
+                  }]
                 }
               ],
               "implementedInterfaces": ["loadProject(name)"]

@@ -49,8 +49,8 @@ function domainStats(domain: EnvDomain): FileStat[] {
 
 export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[] {
   return [...(domain.documents || []).map((doc) => ({
-    id: doc.id,
-    title: doc.title,
+    id: doc.path,
+    title: doc.aspect,
     stats: uniqueStats(doc.resolvedImplementationFileStats || []),
   }))];
 }
