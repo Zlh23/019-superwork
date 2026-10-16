@@ -1,20 +1,31 @@
 "use client";
 
-import type { DesignReading, Feature } from "@/shared/bridge/appBridge";
+import type { DesignReading } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 
-function FeatureCard({feature}: {feature: Feature}) {
-  return <details className="design-topic" data-entity-type="Feature">
-    <summary><MarkdownView markdown={feature.title} /></summary>
-    <div className="design-topic__body">
-      {feature.markdown ? <MarkdownView markdown={feature.markdown} /> : null}
-      {feature.children.map((child, index) => <FeatureCard key={`${child.title}:${index}`} feature={child} />)}
-    </div>
-  </details>;
+function FeatureGroupCard({ group }: { group: { title: string; features: string[] } }) {
+  return (
+    <details className="design-topic" data-entity-type="Feature">
+      <summary><MarkdownView markdown={group.title} /></summary>
+      <div className="design-topic__body">
+        <ul className="feature-list">
+          {group.features.map((f, i) => (
+            <li key={i} className="feature-list__item">
+              <MarkdownView markdown={f} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
 }
 
-export function DesignDescription({reading}: {reading?: DesignReading}) {
-  return <div className="design-description">
-    {(reading?.features || []).map((feature, index) => <FeatureCard key={`${feature.title}:${index}`} feature={feature} />)}
-  </div>;
+export function DesignDescription({ reading }: { reading?: DesignReading }) {
+  return (
+    <div className="design-description">
+      {(reading?.featureGroups || []).map((group, index) => (
+        <FeatureGroupCard key={`${group.title}:${index}`} group={group} />
+      ))}
+    </div>
+  );
 }

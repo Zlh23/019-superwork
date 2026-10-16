@@ -863,6 +863,8 @@
 .design-topic > summary .markdown-content { flex: 1; min-width: 0; font-weight: 600; }
 .design-topic > summary .markdown-content > p { margin: 0; }
 .design-topic__body { padding: 2px 12px 10px; }
+.feature-list { margin: 0; padding-left: 1.1em; }
+.feature-list__item { margin: 2px 0; }
 
 .environment-intro { display:flex; flex-direction:row; height:100%; min-height:0; min-width:0; }
 .environment-intro-tabs { display:flex; flex-direction:column; gap:4px; flex:none; border-right:1px solid #343c46; margin-right:10px; }

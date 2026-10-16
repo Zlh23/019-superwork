@@ -43,46 +43,36 @@ function stripAnnotationStorageFences(md) {
 }
 
 function projectDesignReading(markdown) {
-  const root = {markdown: "", children: []};
-  const stack = [{level: 1, node: root}];
-  const definitions = [];
-  let fence = null, skipPseudo = false;
+  const featureGroups = [];
+  let fence = null, skipPseudo = false, currentGroup = null;
   for (const line of String(markdown || "").split(/\r?\n/)) {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
-      if (!skipPseudo) stack.at(-1).node.markdown += line + "\n";
       if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
       continue;
     }
     if (marker) {
       fence = {char: marker[1][0], length: marker[1].length};
-      if (!skipPseudo) stack.at(-1).node.markdown += line + "\n";
       continue;
     }
     const heading = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (heading) {
       const level = heading[1].length, title = heading[2];
-      if (level === 1) continue;
-      if (level === 2) skipPseudo = title === "伪代码";
-      if (skipPseudo) continue;
-      while (stack.length > 1 && stack.at(-1).level >= level) stack.pop();
-      const node = {title, markdown: "", children: []};
-      stack.at(-1).node.children.push(node);
-      stack.push({level, node});
+      if (level <= 2) {
+        skipPseudo = level === 2 && title === "伪代码";
+        currentGroup = null;
+        if (level === 2 && !skipPseudo && !/^(?:简介|intro|introduction)$/i.test(title)) {
+          currentGroup = {title, features: []};
+          featureGroups.push(currentGroup);
+        }
+      } else currentGroup = null;
       continue;
     }
-    if (skipPseudo || /^(?:实现\s*(?:Interface|Stage\s+Behavior))\s*[：:]/i.test(line)) continue;
-    if (/^ {0,3}\[[^\]]+\]:\s*\S/.test(line)) { definitions.push(line); continue; }
-    stack.at(-1).node.markdown += line + "\n";
+    if (skipPseudo || !currentGroup || /^(?:实现\s*(?:Interface|Stage\s+Behavior))\s*[：:]/i.test(line)) continue;
+    const item = line.match(/^ {0,3}(?:[-+*]|\d+[.)])\s+(.+?)\s*$/);
+    if (item) currentGroup.features.push(item[1]);
   }
-  const finish = node => {
-    node.markdown = node.markdown.trim();
-    if (node.markdown && definitions.length) node.markdown += "\n\n" + definitions.join("\n");
-    node.children.forEach(finish);
-  };
-  finish(root);
-  const features = root.children.filter(feature => !/^(?:简介|intro|introduction)$/i.test(feature.title));
-  return {features};
+  return {featureGroups};
 }
 
 function documentPath(docsDir, relative) {
