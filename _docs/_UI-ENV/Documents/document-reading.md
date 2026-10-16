@@ -11,6 +11,8 @@
 - 删除未消费 CSS：`.overview-sections` 包装样式
 - `TYPE_REF_RE` 改为模块内私有常量（无消费者导入）
 - 移除不属于六项阅读结构的 Type Hover、类型目录解析及 `{{Type}}`/Domain 接口文本增强；README 按 Markdown 原文渲染
+- 移除 EnvironmentPanel 中未消费的类型 re-export：`EnvironmentDoc`、`EnvDomain`、`DomainInterface`（消费者均从 shared/bridge 或 Context 直接导入）
+- `DomainSection` 改为模块内私有函数（无外部消费者）
 
 ## Feature 卡片
 

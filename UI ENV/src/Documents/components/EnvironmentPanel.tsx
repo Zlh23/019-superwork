@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useMemo,useRef,type CSSProperties,type PointerEvent as ReactPointerEvent} from "react";
-import type {EnvironmentDoc,EnvDomain,DomainInterface} from "@/shared/bridge/appBridge";
+import type {EnvironmentDoc,EnvDomain} from "@/shared/bridge/appBridge";
 import type {DocumentNavigation} from "@/Context/documentNavigation";
 import type {FocusInput} from "@/Context/model";
 import {colorsForDomains} from "@/shared/domainColors";
@@ -11,7 +11,6 @@ import {EnvironmentIntro,DomainOverview} from "./OverviewSectionsView";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
 import {buildSourceTree,SourceTree} from "./SourceTree";
-export type {EnvironmentDoc,EnvDomain,DomainInterface};
 type Props={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
 function usePanelSplit(onChange:(ratio:number)=>void) {
   const ref=useRef<HTMLDivElement>(null),dragging=useRef(false);
@@ -51,7 +50,7 @@ export function EnvironmentPanel({environments,view,onDocsFocus}:Props) {
      : null}
   </div>;
 }
-export function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
+function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
   return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro}/></div></div>;
 }
 export function AspectPanel({environments,view,onDocsFocus}:Props) {

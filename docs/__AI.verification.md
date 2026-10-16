@@ -144,6 +144,12 @@ Cursor 与主 Agent逐项核对 FileRules 导出、运行时调用链和测试�
 
 源码 diff：新增 5 行、删除 5 行，净变化 0 行；测试与文档内容无代码行变更。验证：UI 全量测试 48/48、类型检查、lint、`git diff --check` 均通过。真实浏览器操作未在此阶段验证。
 
+## Aspect 优化 6/7 — U-02 Documents — 1.1.17-alpha
+
+移除 `EnvironmentPanel.tsx` 中未消费的 `EnvironmentDoc`、`EnvDomain`、`DomainInterface` 类型 re-export 与未使用的 `DomainInterface` 导入；将仅在该模块内使用的 `DomainSection` 改为私有函数。其余解析、源码树、Markdown 与样式均有消费者，保留。
+
+源码 diff：新增 2 行、删除 3 行，净减少 1 行；文档新增 2 行；没有生产文件删除。验证：UI 全量测试 48/48、类型检查、lint、`git diff --check` 均通过。真实浏览器操作未在此阶段验证。
+
 ## Environment 工具栏位置 — 1.1.11-alpha
 
 将 Alpha 1.1 标题、Workspace 选择、刷新、文档问题入口和项目读取错误移入左侧 Environment/Domain 面板顶部。工具栏不再占据全页顶部；面板窄时控件允许换行。增加渲染结构断言，固定工具栏属于 Environment 面板。
