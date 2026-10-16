@@ -3,8 +3,7 @@
 :root {
   --background: #18181b;
   --foreground: #f4f4f5;
-  --flow-motion: 200ms;
-  --flow-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --workbench-ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* 文档正文统一字号 */
   --ui-font-size: 15px;
   /* 文档阅读语义色 */

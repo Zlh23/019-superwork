@@ -937,12 +937,9 @@ text.type-ref {
   font-weight: 600;
 }
 
-.flow-workbench-panel {
-  animation: flow-fade-up var(--flow-motion) var(--flow-ease) both;
-}
 [data-focus-muted="1"] {
   filter: opacity(0.5);
-  transition: filter 160ms var(--flow-ease);
+  transition: filter 160ms var(--workbench-ease);
 }
 
 .domain-design-distribution summary { cursor:pointer; }
