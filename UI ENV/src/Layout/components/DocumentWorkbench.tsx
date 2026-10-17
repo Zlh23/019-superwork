@@ -8,6 +8,7 @@ import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation"
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {WarningFloat} from "@/Layout/components/WarningFloat";
+import {VersionComparison} from "@/Layout/components/VersionComparison";
 import {FloatingPagePreview} from "@/Layout/components/FloatingPagePreview";
 import type {FloatingPreviewTarget,FloatingPreviewWindow} from "@/shared/environmentRuntime";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
@@ -163,6 +164,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const layout=useWorkbenchLayout();
   const {resizeHorizontalDivider}=layout;
   const [floatingPreviews,setFloatingPreviews]=useState<FloatingPreviewWindow[]>([]);
+  const [showVersionComparison,setShowVersionComparison]=useState(false);
   const nextPreviewId=useRef(1);
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useContextFocus(rootRef,workspace.focus);useDocumentScrollEdges(rootRef);
@@ -192,8 +194,8 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.paneWidths[0]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[1]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[2]}fr)`}}>
         <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
-            <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
-            {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
+            <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>{setShowVersionComparison(false);void workspace.requestProjectSnapshot(name);}}/>
+            {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>{setShowVersionComparison(false);void workspace.requestProjectSnapshot(workspace.selected);}}>刷新</button> : null}
             <div className="workbench-view-toggle" role="group" aria-label="切换显示模式">
               <button
                 type="button"
@@ -214,7 +216,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
                 {documentErrors.map((error,index)=><li className="workbench-diagnostic-error" key={`error:${index}`}>错误：{error}</li>)}
               </ul>
             </details> : null}
-            {payload?.projectVersionLabel ? <strong className="workbench-project-version">{payload.projectVersionLabel}</strong> : null}
+            {payload?.projectVersionLabel ? <button type="button" className="workbench-version-badge" onClick={()=>setShowVersionComparison(true)}>{payload.projectVersionLabel}</button> : null}
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
           {scopedEnvironments.length === 0
@@ -242,5 +244,6 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
     </div>
     <FloatingPagePreview windows={floatingPreviews} onClose={closeFloatingPreview} onMinimize={minimizeFloatingPreview} onActivate={activateFloatingPreview}/>
     <WarningFloat warnings={workspace.workbenchView === "main" ? documentWarnings : []} minimizedPreviews={minimizedPreviews} onRestore={activateFloatingPreview}/>
+    {showVersionComparison && payload && workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} currentProject={payload} onClose={()=>setShowVersionComparison(false)}/> : null}
   </div>;
 }

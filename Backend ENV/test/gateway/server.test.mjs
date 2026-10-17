@@ -22,7 +22,8 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.version, 'Alpha 1.1');
-  assert.equal(body.projectVersionLabel, 'Alpha 1.1');
+  assert.equal(body.projectVersionLabel, 'alpha-1.1.061-document-compare');
+  assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV']);
   const firstAspect = body.environments[0].parts.domains[0].documents[0];
@@ -118,23 +119,31 @@ test('client cancels response body before completion and server continues', asyn
   assert.equal(json.version, 'Alpha 1.1');
 });
 
-test('POST PUT DELETE rejected with 405 on both routes', async t => {
+test('POST PUT DELETE rejected with 405 on all routes', async t => {
   const origin = await server(t);
   // GET works
   assert.equal((await fetch(origin + '/api/projects')).status, 200);
   assert.equal((await fetch(origin + '/api/project?name=010-my-ai-workspace')).status, 200);
+  assert.equal((await fetch(origin + '/api/project/tags?name=010-my-ai-workspace')).status, 200);
+  assert.equal((await fetch(origin + '/api/project/compare?name=010-my-ai-workspace&tag=alpha-1.1.060')).status, 200);
 
   // POST rejected
   assert.equal((await fetch(origin + '/api/projects', { method: 'POST' })).status, 405);
   assert.equal((await fetch(origin + '/api/project', { method: 'POST' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/tags', { method: 'POST' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/compare', { method: 'POST' })).status, 405);
 
   // PUT rejected
   assert.equal((await fetch(origin + '/api/projects', { method: 'PUT' })).status, 405);
   assert.equal((await fetch(origin + '/api/project', { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/tags', { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/compare', { method: 'PUT' })).status, 405);
 
   // DELETE rejected
   assert.equal((await fetch(origin + '/api/projects', { method: 'DELETE' })).status, 405);
   assert.equal((await fetch(origin + '/api/project', { method: 'DELETE' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/tags', { method: 'DELETE' })).status, 405);
+  assert.equal((await fetch(origin + '/api/project/compare', { method: 'DELETE' })).status, 405);
 });
 
 test('response shape matches OpenAPI Error schema', async t => {

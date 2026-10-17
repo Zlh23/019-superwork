@@ -53,6 +53,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/project/tags:
+    get:
+      operationId: listProjectTags
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Product-version tags with readable project documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTagCatalog"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/project/compare:
+    get:
+      operationId: loadProjectAtTag
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+        - name: tag
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Historical ProjectSnapshot with the selected tag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSnapshot"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     FeatureGroup:
@@ -119,8 +183,6 @@ components:
         - markdown
         - reading
         - implementedInterfaces
-        - resolvedImplementationFiles
-        - resolvedImplementationFileStats
     Domain:
       type: object
       additionalProperties: false
@@ -214,6 +276,17 @@ components:
           items: *a1
           description: >-
             可读取项目中的文档结构、内容或源码归属诊断。警告随成功快照返回，不阻断读取或 MCP 文档操作。
+        sourceOwnership:
+          type: object
+          additionalProperties:
+            type: array
+            items: *a1
+          description: >-
+            源码路径到 Aspect path 的认领映射；不包含源码文件内容。
+        tag:
+          type: string
+          description: >-
+            仅历史比较快照包含的产品版本 Git tag。
       required:
         - version
         - projectVersionLabel
@@ -223,6 +296,16 @@ components:
         - environments
         - errors
         - warnings
+        - sourceOwnership
+    ProjectTagCatalog:
+      type: object
+      additionalProperties: false
+      properties:
+        tags:
+          type: array
+          items: *a1
+      required:
+        - tags
     ProjectCatalog:
       type: object
       additionalProperties: false

@@ -22,4 +22,7 @@ export type ProjectDocView = {path:string;markdown:string;headText:string};
 export type ProjectSnapshotDTO = {
   version:"Alpha 1.1";projectVersionLabel:string;name:string;path:string;errors:string[];warnings:string[];
   projectDoc:ProjectDocView;environments:EnvironmentDoc[];
+  sourceOwnership:Record<string,string[]>;
 };
+export type HistoricalProjectSnapshotDTO = ProjectSnapshotDTO & {tag:string};
+export type ProjectTagCatalogDTO = {tags:string[]};

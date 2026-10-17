@@ -50,3 +50,48 @@
 .workbench-interface-reading {display:flex;flex:1 1 0;flex-direction:column;min-height:0;overflow:hidden;}
 .workbench-interface-pseudocode {flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:16px;}
 .workbench-empty {padding:16px;color:#71717a;font-size:12px;}
+/* Version comparison */
+.version-comparison-overlay {position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px;}
+.version-comparison-panel {background:#14181e;border:1px solid #343c46;border-radius:8px;width:100%;max-width:96vw;height:94vh;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;}
+.version-comparison-header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #343c46;flex:0 0 auto;}
+.version-comparison-header h2 {margin:0;font-size:16px;color:#f4f4f5;}
+.version-comparison-controls {display:flex;align-items:center;gap:12px;}
+.version-comparison-tag-select {display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;}
+.version-comparison-tag-select select {max-width:38vw;background:#151a21;color:#cbd5e1;border:1px solid #343c46;border-radius:4px;padding:6px 10px;font-size:12px;cursor:pointer;}
+.version-comparison-close {padding:6px 12px;background:#151a21;color:#cbd5e1;border:1px solid #343c46;border-radius:4px;cursor:pointer;font-size:12px;}
+.version-comparison-close:hover {background:#202832;}
+.version-comparison-body {flex:1 1 0;min-height:0;overflow:auto;padding:12px 16px 20px;}
+.version-comparison-error {color:#fca5a5;font-size:12px;margin:8px 0;}
+.version-comparison-loading {color:#cbd5e1;font-size:12px;margin:8px 0;}
+.version-comparison-empty {color:#a1a1aa;font-size:13px;text-align:center;padding:32px 0;}
+.version-comparison-columns {display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);min-width:680px;}
+.version-comparison-column-headings {position:sticky;top:-12px;z-index:2;background:#14181e;border-bottom:1px solid #49515e;}
+.version-comparison-version-heading {display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#1a1e26;border-right:1px solid #343c46;}
+.version-comparison-version-heading:last-child {border-right:0;}
+.version-comparison-version-heading strong {color:#f4f4f5;font-size:13px;}
+.version-comparison-version-heading span {color:#cbd5e1;font-size:12px;overflow-wrap:anywhere;}
+.version-comparison-section {margin-top:16px;border:1px solid #343c46;border-radius:6px;overflow:hidden;}
+.version-comparison-section h3 {margin:0;padding:8px 12px;background:#1a1e26;border-bottom:1px solid #343c46;color:#e4e4e7;font-size:13px;}
+.version-diff-row {display:grid;grid-column:1/-1;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);min-width:680px;border-bottom:1px solid #272d35;}
+.version-diff-row:last-child {border-bottom:0;}
+.version-diff-cell {display:flex;align-items:flex-start;gap:7px;min-width:0;min-height:32px;padding:6px 10px 6px 10px;border-right:1px solid #343c46;color:#d4d4d8;font-size:12px;line-height:1.5;}
+.version-diff-cell:last-child {border-right:0;}
+.version-diff-cell.is-empty {background:#101318;}
+.version-diff-content {min-width:0;overflow-wrap:anywhere;}
+.version-diff-markdown {margin-top:4px;color:#d4d4d8;}
+.version-diff-markdown > :first-child {margin-top:0;}
+.version-diff-markdown > :last-child {margin-bottom:0;}
+.version-diff-markdown pre {max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;}
+.version-diff-markdown code {overflow-wrap:anywhere;}
+.diff-marker {flex:0 0 12px;font-weight:700;text-align:center;}
+.diff-name {font-weight:600;color:inherit;}
+.diff-added .diff-marker {color:#4ade80;}
+.diff-added {background:rgba(34,197,94,.07);}
+.diff-removed .diff-marker {color:#f87171;}
+.diff-removed {background:rgba(239,68,68,.07);}
+.diff-modified .diff-marker {color:#a1a1aa;}
+.diff-modified {background:rgba(161,161,170,.08);}
+.diff-unchanged .diff-marker {color:transparent;}
+/* Version badge in workbench toolbar */
+.workbench-version-badge {margin-left:auto;padding:4px 10px;border:1px solid #343c46;border-radius:4px;background:#151a21;color:#d7efff;cursor:pointer;font-size:12px;font-weight:600;}
+.workbench-version-badge:hover {background:#202832;}

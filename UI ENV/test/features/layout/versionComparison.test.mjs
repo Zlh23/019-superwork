@@ -1,0 +1,130 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { compareText, computeProjectSnapshotDiffs, groupDiffRows } from "../../../src/Layout/versionComparison.ts";
+
+function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", environments = [], ownership = {} } = {}) {
+  return {
+    version: "Alpha 1.1",
+    projectVersionLabel: version,
+    name,
+    path: "010-my-ai-workspace",
+    errors: [],
+    warnings: [],
+    projectDoc: { path: ".Alpha_Workspace/project.json", markdown: description, headText: description },
+    environments,
+    sourceOwnership: ownership,
+  };
+}
+
+function environment({ name = "UI ENV", intro = "UI", domains = [] } = {}) {
+  return { name, scope: "main", file: ".Alpha_Workspace/project.json", markdown: intro, parts: { intro, domains } };
+}
+
+function domain({ name = "Layout", intro = "Layout", documents = [], interfaces = [] } = {}) {
+  return { name, intro, documents, interfaces };
+}
+
+function aspect({ aspect: name = "Workbench", path = "UI ENV.Layout.Workbench", groups = [], interfaces = [] } = {}) {
+  return { aspect: name, path, markdown: "", reading: { featureGroups: groups }, implementedInterfaces: interfaces };
+}
+
+function group(title, features = []) { return { title, features }; }
+function feature(summary, descriptionMarkdown) { return { summary, descriptionMarkdown }; }
+function rows(current, previous) { return computeProjectSnapshotDiffs(current, previous); }
+
+test("project identity and descriptions compare their current and historical values", () => {
+  const result = rows(
+    snapshot({ name: "New Name", version: "alpha-1.1.061-demo", description: "New project" }),
+    snapshot({ name: "Old Name", version: "alpha-1.1.060", description: "Old project" }),
+  );
+  assert.deepEqual(result.filter(item => item.section === "项目").slice(1).map(item => item.kind), ["modified", "modified", "modified"]);
+  const description = result.find(item => item.key === "project/description");
+  assert.equal(description.current, "New project");
+  assert.equal(description.previous, "Old project");
+});
+
+test("Feature detail and interface README changes are visible with both versions", () => {
+  const currentAspect = aspect({
+    groups: [group("数据呈现", [feature("读取项目快照", "读取当前 JSON 文档。")])],
+  });
+  const previousAspect = aspect({
+    groups: [group("数据呈现", [feature("读取项目快照", "读取旧 Markdown 文档。")])],
+  });
+  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [currentAspect], interfaces: [{ sig: "readProject()", markdown: "新接口说明" }] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousAspect], interfaces: [{ sig: "readProject()", markdown: "旧接口说明" }] })] })] });
+  const result = rows(current, previous);
+  const detail = result.find(item => item.label === "详细描述");
+  assert.equal(detail.kind, "modified");
+  assert.equal(detail.current, "读取当前 JSON 文档。");
+  assert.equal(detail.previous, "读取旧 Markdown 文档。");
+  const readme = result.find(item => item.label === "README");
+  assert.equal(readme.kind, "modified");
+  assert.equal(readme.current, "新接口说明");
+  assert.equal(readme.previous, "旧接口说明");
+});
+
+test("a Feature summary rename appears as a removed old Feature and added new Feature", () => {
+  const currentAspect = aspect({ groups: [group("功能", [feature("加载新版文档", "详细说明")])] });
+  const previousAspect = aspect({ groups: [group("功能", [feature("加载旧版文档", "详细说明")])] });
+  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [currentAspect] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousAspect] })] })] });
+  const result = rows(current, previous).filter(item => item.label.startsWith("Feature ·"));
+  assert.deepEqual(result.map(item => [item.label, item.kind]).sort(), [
+    ["Feature · 加载新版文档", "added"],
+    ["Feature · 加载旧版文档", "removed"],
+  ]);
+});
+
+test("child-only edits do not mark Environment, Domain, Aspect, or Feature Group modified", () => {
+  const currentAspect = aspect({ groups: [group("功能", [feature("读取", "新说明")])] });
+  const previousAspect = aspect({ groups: [group("功能", [feature("读取", "旧说明")])] });
+  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [currentAspect] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousAspect] })] })] });
+  const result = rows(current, previous);
+  for (const label of ["Environment · UI ENV", "Domain · Layout", "Aspect · Workbench", "Feature Group · 功能"]) {
+    assert.equal(result.find(item => item.label === label).kind, "unchanged", label);
+  }
+  assert.equal(result.find(item => item.label === "详细描述").kind, "modified");
+});
+
+test("deleted ancestors retain readable removed descendants on the historical side", () => {
+  const oldAspect = aspect({ groups: [group("功能", [feature("保留说明", "历史详情")])] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [oldAspect], interfaces: [{ sig: "run()", markdown: "历史 README" }] })] })] });
+  const result = rows(snapshot(), previous);
+  for (const label of ["Environment · UI ENV", "Domain · Layout", "Aspect · Workbench", "Feature Group · 功能", "Feature · 保留说明", "接口 · run()", "README"]) {
+    const item = result.find(row => row.label === label);
+    assert.equal(item?.kind, "removed", label);
+    assert.ok(item?.previous, `${label} remains available in the historical column`);
+  }
+  assert.ok(result.find(row => row.label === "详细描述")?.previous?.includes("历史详情"));
+});
+
+test("source ownership compares paths and Aspect claims without source contents", () => {
+  const result = rows(
+    snapshot({ ownership: { "UI ENV/src/new.ts": ["UI ENV.Layout.New"], "UI ENV/src/shared.ts": ["UI ENV.Layout.New"] } }),
+    snapshot({ ownership: { "UI ENV/src/old.ts": ["UI ENV.Layout.Old"], "UI ENV/src/shared.ts": ["UI ENV.Layout.Old"] } }),
+  ).filter(item => item.section === "源码认领");
+  assert.equal(result.find(item => item.label === "UI ENV/src/new.ts").kind, "added");
+  assert.equal(result.find(item => item.label === "UI ENV/src/old.ts").kind, "removed");
+  const changedClaim = result.find(item => item.label === "认领 Aspect" && item.key.includes("shared.ts"));
+  assert.equal(changedClaim.kind, "modified");
+  assert.equal(changedClaim.current, "UI ENV.Layout.New");
+  assert.equal(changedClaim.previous, "UI ENV.Layout.Old");
+});
+
+test("rows remain paired by section for the two-column view", () => {
+  const result = rows(
+    snapshot({ environments: [environment()] }),
+    snapshot({ environments: [environment({ intro: "Old UI" })] }),
+  );
+  const groups = groupDiffRows(result);
+  assert.ok(groups.every(group => group.rows.every(row => row.current !== undefined || row.previous !== undefined)));
+  assert.equal(groups.find(group => group.title === "Environment · UI ENV").rows.find(row => row.label === "简介").kind, "modified");
+});
+
+test("text equality ignores surrounding whitespace", () => {
+  assert.equal(compareText("  same\n", "same"), "unchanged");
+  assert.equal(compareText("new", undefined), "added");
+  assert.equal(compareText(undefined, "old"), "removed");
+  assert.equal(compareText("new", "old"), "modified");
+});

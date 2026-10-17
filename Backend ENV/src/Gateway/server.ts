@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { GET as getProject } from "@backend/Gateway/projectRoute";
+import { GET as getProject, serveProjectTags, serveProjectCompare } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
 
@@ -13,6 +13,8 @@ const MCP_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
+  "/api/project/tags": { GET: serveProjectTags },
+  "/api/project/compare": { GET: serveProjectCompare },
   "/api/projects": { GET: getProjects },
 };
 
