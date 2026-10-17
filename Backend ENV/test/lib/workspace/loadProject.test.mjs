@@ -1,4 +1,3 @@
-// W-03：Workspace project-reading 测试（见 _docs/_Backend-ENV/Workspace/project-reading.md）。
 // 测试 listProjects / loadProject / validateProject，包括合法项目、非法名称、
 // 缺失入口、读取失败、诊断快照及项目切换/缓存隔离。使用临时项目目录验证边界。
 
@@ -19,7 +18,7 @@ import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 function makeTempProject(name, summaryMarkdown) {
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
-  const docsDir = path.join(dir, "_docs");
+  const docsDir = path.join(dir, ".Alpha_Workspace");
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({
     schemaVersion: 3,
@@ -66,8 +65,8 @@ test("W-03：loadProject 非法名称返回 400", () => {
 test("W-03：项目目录符号链接不能读取 projects 根目录之外的内容", (t) => {
   const name = "test-project-symlink-" + Date.now();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-outside-"));
-  fs.mkdirSync(path.join(outside, "_docs"), { recursive: true });
-  fs.writeFileSync(path.join(outside, "_docs", "project.json"), JSON.stringify({schemaVersion: 3,name:"Outside",summaryMarkdown:"Outside",sourceOwnership:{},environments:[]}));
+  fs.mkdirSync(path.join(outside, ".Alpha_Workspace"), { recursive: true });
+  fs.writeFileSync(path.join(outside, ".Alpha_Workspace", "project.json"), JSON.stringify({schemaVersion: 3,name:"Outside",summaryMarkdown:"Outside",sourceOwnership:{},environments:[]}));
   fs.symlinkSync(outside, path.join(PROJECTS_ROOT, name), "dir");
   t.after(() => {
     fs.rmSync(path.join(PROJECTS_ROOT, name), { recursive: true, force: true });
@@ -82,25 +81,25 @@ test("W-03：loadProject 缺失入口返回 404", () => {
   assert.equal(result.status, 404, "不存在的名称应返回 404");
 });
 
-test("W-03：临时项目缺失 _docs/project.json 返回 404", async (t) => {
+test("W-03：临时项目缺失 .Alpha_Workspace/project.json 返回 404", async (t) => {
   const name = "test-missing-entry-" + Date.now();
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
-  // 创建项目目录但不创建 _docs/project.json
+  // 创建项目目录但不创建 .Alpha_Workspace/project.json
 
   t.after(() => {
     cleanupTempProject(name);
   });
 
   const result = loadProject(name);
-  assert.equal(result.status, 404, "缺少 _docs/project.json 应返回 404");
+  assert.equal(result.status, 404, "缺少 .Alpha_Workspace/project.json 应返回 404");
 });
 
 test("W-03：临时项目 project.json 不可读（为目录）返回 422", async (t) => {
   const name = "test-unreadable-entry-" + Date.now();
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
-  const docsDir = path.join(dir, "_docs");
+  const docsDir = path.join(dir, ".Alpha_Workspace");
   fs.mkdirSync(docsDir, { recursive: true });
   // 用目录而非文件作为 project.json
   fs.mkdirSync(path.join(docsDir, "project.json"), { recursive: true });
@@ -151,7 +150,7 @@ test("W-03：loadProject 不缓存，重新读取变化内容", async (t) => {
   assert.equal(firstLoad.status, 200);
 
   // 修改项目内容
-  const docsDir = path.join(PROJECTS_ROOT, name, "_docs");
+  const docsDir = path.join(PROJECTS_ROOT, name, ".Alpha_Workspace");
   fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({schemaVersion: 3,name,summaryMarkdown:"Updated Content",sourceOwnership:{},environments:[]}));
 
   const secondLoad = loadProject(name);
@@ -164,7 +163,7 @@ test("W-03：文档结构问题作为警告随快照交付，且不令校验失�
   const name = "test-diagnostics-" + Date.now();
   // 创建可读取但不符合 Feature Group 约定的文档。
   const dir = makeTempProject(name, "Broken fixture");
-  const projectFile = path.join(dir, "_docs", "project.json");
+  const projectFile = path.join(dir, ".Alpha_Workspace", "project.json");
   const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
   project.environments = [{name:"Backend ENV",introMarkdown:"",domains:[{name:"Workspace",introMarkdown:"",aspects:[{aspect: "Broken",featureGroups:[{title:"Empty group",features:[]}],implementedInterfaces:[]}],interfaces:[]}]}];
   fs.writeFileSync(projectFile, JSON.stringify(project));

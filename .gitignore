@@ -3,6 +3,7 @@
 # dependencies
 /Backend ENV/node_modules
 /UI ENV/node_modules
+/Demo/Diagram Demo Environment/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -13,6 +14,9 @@
 
 # testing
 /coverage
+/Demo/Diagram Demo Environment/playwright-report
+/Demo/Diagram Demo Environment/test-results
+/Demo/Diagram Demo Environment/dist
 
 # next.js
 .next/

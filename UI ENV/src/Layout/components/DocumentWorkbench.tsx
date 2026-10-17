@@ -10,8 +10,9 @@ import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {WarningFloat} from "@/Layout/components/WarningFloat";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
 import {MAIN_SPLIT_MIN,MAIN_SPLIT_MAX,DOCUMENT_SPLIT_MIN,DOCUMENT_SPLIT_MAX,DIVIDER_SIZE_PX,splitRatioFromDividerCenter} from "@/Layout/layoutSettings";
+import type {EnvironmentDoc} from "@/shared/bridge/appBridge";
 type Props={initialProjects:string[];initialListError?:string};
-/** One outline follows the union of Domain and Aspect, leaving Environment outside. */
+
 function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string }) {
   const [frame, setFrame] = useState<{ points: string; color: string } | null>(null);
 
@@ -40,7 +41,6 @@ function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject
       const elbowX = a.left - bounds.left + 0.5;
       const elbowY = d.top - bounds.top + 0.5;
       const cut = Math.max(0, Math.min(10, (right - elbowX) / 4, (elbowY - top) / 4, (bottom - elbowY) / 4));
-      // The stepped rectangle has ten vertices: four outer chamfers and the Domain/Aspect elbow.
       const points = [
         [elbowX + cut, top], [right - cut, top], [right, top + cut],
         [right, bottom - cut], [right - cut, bottom], [left + cut, bottom],
@@ -84,7 +84,6 @@ type WorkbenchDividerProps = {
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
-/** The production separator keeps ARIA values and keyboard movement tied to the same limits as its split. */
 export function WorkbenchDivider({
   className,
   orientation,
@@ -134,19 +133,36 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
     const ratio=splitRatioFromDividerCenter(event.clientX-box.left,box.width);
     if(edge==="main")layout.setMainSplit(ratio);else layout.setDocumentSplit(ratio);
   },[layout]);
-  const payload=workspace.project,view=workspace.documentView;
-  const env=payload?.environments.find(item=>item.name===view.activeName);
+  const payload=workspace.project;
+  const scopedEnvironments=payload?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
+  const view=workspace.documentView;
+  const env=scopedEnvironments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===view.designTab) || domain?.documents?.[0];
   const iface=domain?.interfaces.find(item=>item.sig===view.ifaceSig);
   const documentErrors=payload?.errors || [],documentWarnings=payload?.warnings || [];
-  return <div ref={rootRef} className="workbench-root">
+  if(!workspace.viewReady){return <div ref={rootRef} className="workbench-root"><p className="workbench-empty">初始化中…</p></div>;}
+  return <div ref={rootRef} className={`workbench-root${workspace.workbenchView==="demo" ? " workbench-demo-theme" : ""}`}>
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
       <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
         <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
             <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
             {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>void workspace.requestProjectSnapshot(workspace.selected)}>刷新</button> : null}
+            <div className="workbench-view-toggle" role="group" aria-label="切换显示模式">
+              <button
+                type="button"
+                className={`workbench-view-btn${workspace.workbenchView==="main" ? " is-active" : ""}`}
+                aria-pressed={workspace.workbenchView==="main"}
+                onClick={()=>workspace.setWorkbenchView("main")}
+              >Main</button>
+              <button
+                type="button"
+                className={`workbench-view-btn${workspace.workbenchView==="demo" ? " is-active" : ""}`}
+                aria-pressed={workspace.workbenchView==="demo"}
+                onClick={()=>{ if(workspace.workbenchView==="demo"){workspace.setWorkbenchView("main");}else{workspace.setWorkbenchView("demo");} }}
+              >Demo</button>
+            </div>
             {documentErrors.length ? <details className="workbench-diagnostics">
               <summary><span>{documentErrors.length} 个错误</span></summary>
               <ul>
@@ -156,11 +172,14 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
             {payload?.projectVersionLabel ? <strong className="workbench-project-version">{payload.projectVersionLabel}</strong> : null}
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
-          <main className="workbench-panel docs-workspace">{payload ? <EnvironmentPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : <p className="workbench-empty">{workspace.loading?"正在加载…":"选择项目查看文档"}</p>}</main>
+          {scopedEnvironments.length === 0
+            ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前没有 scope={workspace.workbenchView} 的 Environment 文档{workspace.workbenchView==="demo" ? "（Demo 模式）" : ""}</p></main>
+            : <main className="workbench-panel docs-workspace"><EnvironmentPanel environments={scopedEnvironments} view={view} onDocsFocus={workspace.setDocsFocus}/></main>
+          }
         </section>
         <WorkbenchDivider className="workbench-v-splitter workbench-document-splitter" orientation="vertical" label="拖动调整 Environment/Domain 与 Aspect 宽度" min={DOCUMENT_SPLIT_MIN} max={DOCUMENT_SPLIT_MAX} value={layout.documentSplit} onValueChange={layout.setDocumentSplit} onPointerDown={event=>layout.beginDrag("documents",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
-        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace">{payload ? <AspectPanel environments={payload.environments} view={view} onDocsFocus={workspace.setDocsFocus}/> : null}</main></section>
-        <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${view.activeName}:${view.sectionId}`}/>
+        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} view={view} onDocsFocus={workspace.setDocsFocus}/></main></section>
+        <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${workspace.workbenchView}:${view.activeName}:${view.sectionId}`}/>
       </div>
       <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={MAIN_SPLIT_MIN} max={MAIN_SPLIT_MAX} value={layout.mainSplit} onValueChange={layout.setMainSplit} onPointerDown={event=>layout.beginDrag("main",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
         <section className="workbench-card workbench-interface" aria-label="接口">
@@ -171,10 +190,12 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
               </nav>
               <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span><SourceTree node={buildSourceTree(aspect.resolvedImplementationFiles || [], new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/></aside>
             </div>
-            {iface ? <div className="workbench-interface-reading docs-workspace"><InterfaceExplanation iface={iface}/></div> : <p className="workbench-empty">选择接口查看内容</p>}
+            {iface ? <section className="workbench-interface-reading">
+              <div className="workbench-interface-pseudocode docs-workspace" role="tabpanel" aria-label="接口伪代码"><InterfaceExplanation iface={iface}/></div>
+            </section> : <p className="workbench-empty">选择接口查看内容</p>}
           </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
         </section>
     </div>
-    <WarningFloat warnings={documentWarnings}/>
+    {workspace.workbenchView === "main" ? <WarningFloat warnings={documentWarnings}/> : null}
   </div>;
 }

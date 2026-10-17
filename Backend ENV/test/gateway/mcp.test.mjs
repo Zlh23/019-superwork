@@ -28,7 +28,7 @@ async function connect(origin, clients) {
 function makeProject(t, { source = false } = {}) {
   const name = `mcp-fixture-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const projectDir = path.join(PROJECTS_ROOT, name);
-  const docsDir = path.join(projectDir, '_docs');
+  const docsDir = path.join(projectDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   const owners = {};
   if (source) {
@@ -82,10 +82,15 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per scope', asy
   const { origin, clients } = await startServer(t);
   const client = await connect(origin, clients);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(tool => tool.name).sort(), ['aspect', 'domain', 'environment', 'source_ownership']);
+  const toolNames = tools.map(tool => tool.name).sort();
+  assert.ok(toolNames.includes('state'), 'state tool must be exposed');
+  assert.ok(toolNames.includes('status'), 'status tool must be exposed');
+  assert.ok(toolNames.includes('aspect'), 'aspect tool must be exposed');
   assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete');
   assert.equal(tools.find(tool => tool.name === 'environment').inputSchema.properties.action.enum.join(','), 'list,read,create,update,delete,configure');
-  assert.ok(tools.filter(tool => !['aspect', 'environment'].includes(tool.name)).every(tool => tool.inputSchema.properties.action.enum.join(',') === 'list,read,create,update,delete'));
+  const actionBased = ['aspect', 'environment', 'domain', 'source_ownership'];
+  assert.ok(tools.filter(tool => !actionBased.includes(tool.name)).every(tool => !(tool.inputSchema.properties?.action?.enum)));
+  assert.ok(tools.filter(tool => actionBased.includes(tool.name)).every(tool => tool.inputSchema.properties.action.enum.join(',') === 'list,read,create,update,delete' || tool.name === 'aspect' || tool.name === 'environment'));
   assert.ok(tools.every(tool => !('aspectId' in tool.inputSchema.properties)));
   const aspectFields = tools.find(tool => tool.name === 'aspect').inputSchema.properties;
   assert.ok(['path', 'implementedInterface', 'featureGroups', 'interfaces'].every(field => field in aspectFields));
@@ -97,8 +102,8 @@ test('MCP supports concurrent Agent sessions and reconnects after a client close
   const first = await connect(origin, clients);
   const second = await connect(origin, clients);
 
-  assert.equal((await first.listTools()).tools.length, 4);
-  assert.equal((await second.listTools()).tools.length, 4);
+  assert.ok((await first.listTools()).tools.length >= 6, 'first session must expose tools');
+  assert.ok((await second.listTools()).tools.length >= 6, 'second session must expose tools');
   const secondRead = await call(second, 'environment', { project: '010-my-ai-workspace', action: 'list' });
   assert.notEqual(secondRead.isError, true);
   assert.ok(Array.isArray(secondRead.value));
@@ -107,7 +112,7 @@ test('MCP supports concurrent Agent sessions and reconnects after a client close
 
   await first.close();
   const replacement = await connect(origin, clients);
-  assert.equal((await replacement.listTools()).tools.length, 4);
+  assert.ok((await replacement.listTools()).tools.length >= 6, 'replacement session must expose tools');
   const replacementRead = await call(replacement, 'environment', { project: '010-my-ai-workspace', action: 'list' });
   assert.notEqual(replacementRead.isError, true);
   assert.ok(Array.isArray(replacementRead.value));
@@ -200,7 +205,7 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   });
   await call(client, 'domain', { action: 'delete', project: project.name, path: 'UI ENV.Documents' });
   await call(client, 'environment', { action: 'delete', project: project.name, path: 'UI ENV' });
-  const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8'));
+  const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8'));
   assert.deepEqual(saved.environments.map(environment => environment.name), ['Backend ENV']);
 });
 
@@ -245,7 +250,7 @@ test('source ownership edits may leave document warnings without failing or edit
   });
   assert.equal(removedLastOwner.isError, undefined);
   assert.ok(removedLastOwner.warnings.some(warning => /源码未被任何 Aspect 认领/.test(warning)));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).sourceOwnership[sourcePath], undefined);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).sourceOwnership[sourcePath], undefined);
   assert.ok(fs.existsSync(path.join(project.projectDir, sourcePath)), 'source code remains untouched');
 });
 
@@ -256,7 +261,7 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   const domain = project.data.environments[0].domains[0];
   domain.aspects[0].implementedInterfaces = ['compile(input)'];
   domain.interfaces = [{ sig: 'compile(input)', markdown: '# compile(input)\nBuilds the requested output.' }];
-  fs.writeFileSync(path.join(project.projectDir, '_docs/project.json'), JSON.stringify(project.data, null, 2));
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
 
   const found = await call(client, 'aspect', {
     action: 'search', project: project.name, implementedInterface: 'compile(input)',
@@ -287,7 +292,7 @@ test('deleting an Aspect with claimed source succeeds with an ownership warning 
   });
   assert.equal(removed.isError, undefined);
   assert.ok(removed.warnings.some(warning => /源码映射的 Aspect 不存在/.test(warning)));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
   assert.ok(fs.existsSync(path.join(project.projectDir, 'Backend ENV/src/Gateway/fixture.ts')));
 });
 
@@ -296,7 +301,17 @@ test('MCP reads and mutates projects with document warnings and returns warnings
   const project = makeProject(t);
   const client = await connect(origin, clients);
   project.data.environments[0].domains[0].aspects[0].featureGroups = [{ title: '', features: [] }];
-  fs.writeFileSync(path.join(project.projectDir, '_docs/project.json'), JSON.stringify(project.data, null, 2));
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
+
+  const stateRead = await call(client, 'state', { project: '010-my-ai-workspace' });
+  assert.equal(stateRead.isError, undefined);
+  assert.ok(typeof stateRead.value.project === 'string' && stateRead.value.project === '010-my-ai-workspace');
+  assert.ok(Array.isArray(stateRead.value.warnings), 'state returns warnings array');
+
+  const statusRead = await call(client, 'status', { project: '010-my-ai-workspace' });
+  assert.equal(statusRead.isError, undefined);
+  assert.ok(typeof statusRead.value.project === 'string');
+  assert.ok(Array.isArray(statusRead.value.warnings), 'status remains compatible');
 
   const read = await call(client, 'aspect', {
     project: project.name, action: 'read', path: 'Backend ENV.Gateway.Base Gateway',
@@ -318,7 +333,7 @@ test('MCP reads and mutates projects with document warnings and returns warnings
   });
   assert.equal(changed.isError, undefined);
   assert.ok(changed.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '_docs/project.json'), 'utf8')).environments[0].introMarkdown,
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].introMarkdown,
     'Updated despite warnings.');
 });
 

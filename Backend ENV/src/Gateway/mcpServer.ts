@@ -21,7 +21,7 @@ type DomainDoc = {
   aspects: AspectDoc[];
   interfaces: InterfaceDoc[];
 };
-type EnvironmentDoc = { name: string; introMarkdown: string; domains: DomainDoc[] };
+type EnvironmentDoc = { name: string; scope?: "main" | "demo"; introMarkdown: string; domains: DomainDoc[] };
 type ProjectDoc = {
   schemaVersion: number;
   name: string;
@@ -53,7 +53,7 @@ function projectPaths(projectName: string) {
   if (!projectDir || !fs.existsSync(projectDir) || fs.lstatSync(projectDir).isSymbolicLink()) {
     throw new Error(`项目不存在或项目名无效：${projectName}`);
   }
-  const docsDir = path.join(projectDir, "_docs");
+  const docsDir = path.join(projectDir, ".Alpha_Workspace");
   const filePath = path.join(docsDir, "project.json");
   if (fs.lstatSync(docsDir).isSymbolicLink() || !fs.statSync(docsDir).isDirectory()) {
     throw new Error("项目文档目录无效");
@@ -85,6 +85,7 @@ function asWorkspace(data: ProjectDoc) {
   return {
     environments: data.environments.map((environment) => ({
       name: environment.name,
+      scope: environment.scope || "main",
       parts: {
         domains: environment.domains.map((domain) => ({
           name: domain.name,
@@ -217,7 +218,7 @@ function requiredString(value: string | undefined, field: string) {
 }
 
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.1.37-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.1.39-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
 
@@ -230,15 +231,27 @@ export function createMcpHandler() {
     catch (error) { return errorResult(error); }
   });
 
-  server.tool("environment", "按 action 管理 Environment 和项目展示配置。list 返回每个 Environment 的简介及其 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；update 另需 introMarkdown；configure 用 versionLabel 设置项目自己的版本标签。delete 会级联删除文档子项。", {
+  server.tool("state", "读取项目状态。目前返回文档结构警告；后续可扩展其他状态信息。", project, (args) => {
+    try {
+      const { data, docsDir } = readProject(args.project);
+      const warnings = validateDocumentRules(docsDir, { workspace: asWorkspace(data) }).warnings;
+      return jsonResult({ project: args.project, warnings });
+    }
+    catch (error) { return errorResult(error); }
+  });
+
+  server.tool("environment", "按 action 管理 Environment 和项目展示配置。scope 取 main 或 demo；list 返回每个 Environment 的 scope、简介及其 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；configure 可设置项目显示名和版本标签。delete 会级联删除文档子项。", {
     ...project,
     action: environmentActionSchema.describe("list、read、create、update、delete 或 configure"),
     path: text.optional().describe("Environment 名称；read/create/update/delete 必填"),
-    introMarkdown: text.optional().describe("描述；create 可省略，update 必填"),
-    versionLabel: text.optional().describe("configure 必填：仅显示在当前项目工具栏的版本标签，可传空字符串隐藏"),
+    introMarkdown: text.optional().describe("Environment 描述；create 可省略，update 可选"),
+    scope: z.enum(["main", "demo"]).optional().describe("Environment 所属范围；create 默认为 main，update 可修改"),
+    projectName: text.optional().describe("configure 可选：更新项目显示名，不改变 project 目录标识"),
+    versionLabel: text.optional().describe("configure 可选：更新项目自己的工具栏版本标签，可传空字符串隐藏"),
   }, (args) => run(args.project, () => {
     if (args.action === "list") return readProject(args.project).data.environments.map((environment) => ({
       name: environment.name,
+      scope: environment.scope || "main",
       path: environment.name,
       introMarkdown: environment.introMarkdown,
       domains: environment.domains.map((domain) => ({
@@ -248,8 +261,18 @@ export function createMcpHandler() {
       })),
     }));
     if (args.action === "configure") return mutate(args.project, (data) => {
-      data.versionLabel = requiredString(args.versionLabel, "versionLabel").trim();
-      return { updated: { versionLabel: data.versionLabel } };
+      const updated: { name?: string; versionLabel?: string } = {};
+      if (args.projectName !== undefined) {
+        data.name = requiredText(args.projectName, "projectName").trim();
+        updated.name = data.name;
+      }
+      if (args.versionLabel !== undefined) {
+        const versionLabel = requiredString(args.versionLabel, "versionLabel").trim();
+        data.versionLabel = versionLabel;
+        updated.versionLabel = versionLabel;
+      }
+      if (Object.keys(updated).length === 0) throw new Error("configure 至少需要 projectName 或 versionLabel");
+      return { updated };
     });
     if (args.action === "read") {
       const environment = findEnvironment(readProject(args.project).data, requiredText(args.path, "path"));
@@ -257,13 +280,16 @@ export function createMcpHandler() {
     }
     if (args.action === "create") return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");
-      data.environments.push({ name, introMarkdown: args.introMarkdown ?? "", domains: [] });
-      return { created: name };
+      data.environments.push({ name, scope: args.scope ?? "main", introMarkdown: args.introMarkdown ?? "", domains: [] });
+      return { created: name, scope: args.scope ?? "main" };
     });
     if (args.action === "update") return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");
-      findEnvironment(data, name).introMarkdown = requiredString(args.introMarkdown, "introMarkdown");
-      return { updated: name };
+      const environment = findEnvironment(data, name);
+      if (args.introMarkdown === undefined && args.scope === undefined) throw new Error("update 至少需要 introMarkdown 或 scope");
+      if (args.introMarkdown !== undefined) environment.introMarkdown = args.introMarkdown;
+      if (args.scope !== undefined) environment.scope = args.scope;
+      return { updated: name, scope: environment.scope || "main" };
     });
     return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");

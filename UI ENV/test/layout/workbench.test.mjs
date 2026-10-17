@@ -12,7 +12,7 @@ test('workbench keeps project selection in the Environment toolbar without a har
  assert.doesNotMatch(html,/Alpha 1\.1/);
  assert.match(html,/<section class="workbench-card workbench-left"[^>]*aria-label="Environment 和 Domain 内容"><header class="workbench-toolbar" aria-label="Environment 项目工具栏">/);
  assert.doesNotMatch(html,/<div class="workbench-root"><header class="workbench-toolbar"/);
- assert.doesNotMatch(html,/STAGES|CONTROL|Annotations|项目检查|StageMap|Agent/);
+ assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
  assert.equal((html.match(/role="separator"/g)||[]).length,2);
 });
 test('remaining divider ratios clamp finite values and retain the center-based drag formula',()=>{

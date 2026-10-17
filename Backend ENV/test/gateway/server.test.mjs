@@ -38,7 +38,7 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   const projection = await fetch(origin + '/api/project', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ viewKind: 'stageMap' })
+    body: JSON.stringify({})
   });
   assert.equal(projection.status, 405);
 
@@ -62,7 +62,7 @@ test('project with broken docs structure returns 422', async t => {
   const tmpDir = path.join(PROJECTS_ROOT, tmpName);
 
   fs.mkdirSync(tmpDir, { recursive: true });
-  const docsDir = path.join(tmpDir, '_docs');
+  const docsDir = path.join(tmpDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   // Make project.json a directory instead of a file - triggers load error
   fs.mkdirSync(path.join(docsDir, 'project.json'), { recursive: true });
@@ -94,7 +94,7 @@ test('client cancels response body before completion and server continues', asyn
   const origin = await server(t);
   const tmpName = `large-project-${process.pid}-${Date.now()}`;
   const tmpDir = path.join(PROJECTS_ROOT, tmpName);
-  const docsDir = path.join(tmpDir, '_docs');
+  const docsDir = path.join(tmpDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
     schemaVersion: 3,

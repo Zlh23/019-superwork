@@ -15,7 +15,7 @@ export type EnvDomain = {
   interfaces:DomainInterface[];documents?:DomainDocumentFile[];
 };
 export type EnvironmentDoc = {
-  name:string;file:string;markdown:string;error?:string;
+  name:string;scope:"main"|"demo";file:string;markdown:string;error?:string;
   parts:{intro:string;domains:EnvDomain[]};
 };
 export type ProjectDocView = {path:string;markdown:string;headText:string};

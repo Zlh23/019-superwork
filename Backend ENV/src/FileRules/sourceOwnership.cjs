@@ -23,24 +23,60 @@ function walk(projectDir, relativeDir, files, links) {
   }
 }
 
-function sourceInventory(projectDir) {
-  const files = [], links = [];
-  walk(projectDir, "src", files, links);
-  for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
-    if (entry.isDirectory() && / ENV$/.test(entry.name)) {
-      walk(projectDir, `${entry.name}/src`, files, links);
+function hasSymlinkAncestor(projectDir, relativeDir, links) {
+  const segments = relativeDir.split("/");
+  let current = "";
+  for (const segment of segments) {
+    current = current ? `${current}/${segment}` : segment;
+    const absolute = path.join(projectDir, current);
+    if (isSymlink(absolute)) {
+      links.push(current);
+      return true;
     }
+  }
+  return false;
+}
+
+function readWorkspaceEnvironments(projectDir) {
+  const projectFile = path.join(projectDir, ".Alpha_Workspace", "project.json");
+  try {
+    const project = JSON.parse(readDocumentFile(projectFile, "utf8"));
+    return Array.isArray(project.environments) ? project.environments : [];
+  } catch {
+    return [];
+  }
+}
+
+function environmentDirectory(environment) {
+  const name = environment?.name;
+  if (typeof name !== "string" || !name.trim() || name.includes("\\") || name.includes("\0") ||
+      name !== path.posix.basename(name) || name === "." || name === "..") return "";
+  if (environment.scope === "demo") return `Demo/${name}`;
+  return name;
+}
+
+function sourceInventory(projectDir, environments = readWorkspaceEnvironments(projectDir)) {
+  const files = [], links = [];
+  if (!hasSymlinkAncestor(projectDir, "src", links)) walk(projectDir, "src", files, links);
+  for (const environment of environments) {
+    const base = environmentDirectory(environment);
+    const sourceRoot = base ? `${base}/src` : "";
+    if (sourceRoot && !hasSymlinkAncestor(projectDir, sourceRoot, links)) walk(projectDir, sourceRoot, files, links);
   }
   return { files: files.sort(), links: links.sort() };
 }
 
-function sourceEnvironment(file) {
-  return file.match(/^([^/]+ ENV)\/src\//)?.[1] || "";
+function sourceEnvironment(file, environments) {
+  return environments.filter((environment) => {
+    const base = environmentDirectory(environment);
+    return base && file.startsWith(`${base}/src/`);
+  }).sort((left, right) => environmentDirectory(right).length - environmentDirectory(left).length)[0]?.name || "";
 }
 
-function sourceDomain(file) {
-  const match = file.match(/^[^/]+ ENV\/src\/([^/]+)\//);
-  return match?.[1] || "";
+function sourceDomain(file, environments) {
+  const environment = environments.find((item) => item.name === sourceEnvironment(file, environments));
+  const base = environmentDirectory(environment);
+  return base ? file.slice(`${base}/src/`.length).split("/")[0] || "" : "";
 }
 
 function lineCount(projectDir, file) {
@@ -66,7 +102,7 @@ function readSourceOwnership(value, warnings) {
 }
 
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
-  const { files: sourceFiles, links } = sourceInventory(projectDir);
+  const { files: sourceFiles, links } = sourceInventory(projectDir, environments);
   const warnings = [];
   const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
@@ -78,9 +114,9 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const sourceSet = new Set(sourceFiles);
 
   for (const file of sourceFiles) {
-    if (!sourceEnvironment(file)) warnings.push(`源码必须位于 <Environment>/src/：${file}`);
+    if (!sourceEnvironment(file, environments)) warnings.push(`源码必须位于已登记 Environment 的 src/：${file}`);
     if (/\.(?:test|spec)\.[^/]+$/.test(file)) warnings.push(`测试文件不得位于 src/：${file}`);
-    const domain = sourceDomain(file);
+    const domain = sourceDomain(file, environments);
     if (!domain) warnings.push(`源码不得位于 src 根部：${file}；必须位于 Domain 或 shared 目录`);
     if (options.enforceDomainLayout && domain && domain !== "shared" &&
         !environments.some((environment) => environment.parts?.domains?.some((item) => item.name === domain))) {
@@ -134,12 +170,12 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
         warnings.push(`源码映射的 Aspect 不存在：${file} → ${aspectPath}`);
         continue;
       }
-      const environment = sourceEnvironment(file);
+      const environment = sourceEnvironment(file, environments);
       if (environment !== owner.environment.name) {
         warnings.push(`源码跨 Environment 认领：${file} → ${aspectPath}`);
         continue;
       }
-      const domain = sourceDomain(file);
+      const domain = sourceDomain(file, environments);
       if (domain && domain !== owner.domain.name && domain !== "shared") {
         warnings.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectPath} 认领`);
         continue;

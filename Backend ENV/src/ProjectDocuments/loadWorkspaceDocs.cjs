@@ -49,13 +49,14 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
 
     // Build normalized response
     const projectDoc = {
-      path: "_docs/project.json",
+      path: ".Alpha_Workspace/project.json",
       markdown: projectJson.summaryMarkdown || "",
       headText: projectJson.summaryMarkdown || "",
     };
 
     const environments = projectJson.environments.map((env) => {
       if (!env || typeof env.name !== "string" || !env.name.trim()) throw new Error("environments[] 缺少 name");
+      if (env.scope !== undefined && !["main", "demo"].includes(env.scope)) throw new Error(`environments[].scope 无效（${env.name}）`);
       if (typeof env.introMarkdown !== "string") throw new Error(`environments[].introMarkdown 无效（${env.name}）`);
       if (!Array.isArray(env.domains)) throw new Error(`environments[].domains 不是数组（${env.name}）`);
 
@@ -112,13 +113,15 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
 
       return {
         name: env.name,
-        file: "_docs/project.json",
+        scope: env.scope || "main",
+        file: ".Alpha_Workspace/project.json",
         markdown: env.introMarkdown,
         parts: { intro: env.introMarkdown || "", domains },
       };
     });
 
     const model = {
+      name: projectJson.name.trim(),
       projectDoc,
       environments,
       projectVersionLabel: typeof projectJson.versionLabel === "string" ? projectJson.versionLabel.trim() : "",

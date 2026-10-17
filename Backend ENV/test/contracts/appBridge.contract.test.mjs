@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {loadProject} from '../../src/Workspace/loadProject.ts';
 const require=createRequire(import.meta.url);const {parse}=require('yaml');const Ajv=require('ajv/dist/2020');
 test('real Alpha 1.1 snapshot satisfies the document-only wire contract',()=>{
- const spec=parse(fs.readFileSync(new URL('../../../_docs/bridge/app-bridge.openapi.yaml',import.meta.url),'utf8'));
+ const spec=parse(fs.readFileSync(new URL('../../../.Alpha_Workspace/bridge/app-bridge.openapi.yaml',import.meta.url),'utf8'));
  assert.deepEqual(Object.keys(spec.paths),['/api/projects','/api/project']);
  const validate=new Ajv({strict:false}).compile({$ref:'#/components/schemas/ProjectSnapshot',components:spec.components});
  const result=loadProject('010-my-ai-workspace');assert.equal(result.status,200);
