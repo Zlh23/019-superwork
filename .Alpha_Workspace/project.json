@@ -40,7 +40,7 @@
                     },
                     {
                       "summary": "每个已登记 Environment 的 src 中的真实源码至少映射到一个存在的 Aspect。",
-                      "descriptionMarkdown": "校验按 Alpha Workspace 的 Environment.scope 定位源码目录：main 使用 `<Environment>/src/`，demo 使用 `Demo/<Environment>/src/`。真实源码必须位于对应 Environment 的 `src/<Domain>/` 或 `src/shared/`，并且至少由一个存在的 Aspect 认领。未认领源码和不匹配的映射会作为文档警告列出。"
+                      "descriptionMarkdown": "校验按 Alpha Workspace 的 Environment.scope 定位源码目录：main 使用 `<Environment>/src/`，demo 使用 `.Demo/<Environment>/src/`。真实源码必须位于对应 Environment 的 `src/<Domain>/` 或 `src/shared/`，并且至少由一个存在的 Aspect 认领。未认领源码和不匹配的映射会作为文档警告列出。"
                     },
                     {
                       "summary": "不存在的源码或 Aspect、越界路径和越界符号链接会产生校验诊断。",
@@ -48,7 +48,7 @@
                     },
                     {
                       "summary": "多个 Aspect 可以认领同一源码，源码路径仍须位于所属 Environment 和 Domain 的目录范围内。",
-                      "descriptionMarkdown": "一个源码文件可以被多个 Aspect 同时认领，但所有认领项必须属于同一 Environment。Environment 目录由 scope 决定：main 位于项目根目录，demo 位于 `Demo/`。源码文件必须在其 Environment 的 `src/` 内，且通常必须位于同名 Domain 子目录（`shared` 例外）。"
+                      "descriptionMarkdown": "一个源码文件可以被多个 Aspect 同时认领，但所有认领项必须属于同一 Environment。Environment 目录由 scope 决定：main 位于项目根目录，demo 位于 `.Demo/`。源码文件必须在其 Environment 的 `src/` 内，且通常必须位于同名 Domain 子目录（`shared` 例外）。"
                     }
                   ]
                 },
@@ -79,7 +79,7 @@
           "interfaces": [
             {
               "sig": "prepareSourceOwnership()",
-              "markdown": "# prepareSourceOwnership()\n\n按 Environment.scope 扫描源码：main 使用 `<Environment>/src/`，demo 使用 `Demo/<Environment>/src/`。校验 `sourceOwnership` 并统计每个 Aspect 认领源码的实际行数。"
+              "markdown": "# prepareSourceOwnership()\n\n按 Environment.scope 扫描源码：main 使用 `<Environment>/src/`，demo 使用 `.Demo/<Environment>/src/`。校验 `sourceOwnership` 并统计每个 Aspect 认领源码的实际行数。"
             },
             {
               "sig": "validateDocumentRules()",
@@ -156,7 +156,7 @@
             },
             {
               "sig": "serveMcp()",
-              "markdown": "# serveMcp()\n\n在 POST /mcp 挂载 Streamable HTTP MCP 服务，提供 Environment、Domain、Aspect 和源码认领四种粒度的读取、创建、更新、删除工具。写入前执行完整项目结构与源码认领校验，并以原子替换保存 project.json；校验失败时保留原文件，且文档操作不修改源码文件。\n\n`environment.configure` 可分别更新 `projectName` 和 `versionLabel`，项目目录标识不变。\n\n`environment.scope` 支持 `main` 和 `demo`。demo Environment 的源码位于 `Demo/<Environment>/src/`。"
+              "markdown": "# serveMcp()\n\n在 POST /mcp 挂载 Streamable HTTP MCP 服务，提供 Environment、Domain、Aspect 和源码认领四种粒度的读取、创建、更新、删除工具。写入前执行完整项目结构与源码认领校验，并以原子替换保存 project.json；校验失败时保留原文件，且文档操作不修改源码文件。\n\n`environment.configure` 可分别更新 `projectName` 和 `versionLabel`，项目目录标识不变。\n\n`environment.scope` 支持 `main` 和 `demo`。demo Environment 的源码位于 `.Demo/<Environment>/src/`。"
             }
           ]
         },
@@ -184,7 +184,7 @@
                     },
                     {
                       "summary": "Environment.scope 将主项目与独立 Demo Environment 分开。",
-                      "descriptionMarkdown": "`main` Environment 的源码目录位于项目根目录；`demo` Environment 位于 `Demo/<Environment>/`，由独立客户端运行。主 UI 只展示 main Environment，Demo 不进入主 UI 的 Environment 导航。"
+                      "descriptionMarkdown": "`main` Environment 的源码目录位于项目根目录；`demo` Environment 位于 `.Demo/<Environment>/`，由独立客户端运行。主 UI 只展示 main Environment，Demo 不进入主 UI 的 Environment 导航。"
                     }
                   ]
                 },
@@ -255,8 +255,8 @@
                   "title": "读取边界与隔离",
                   "features": [
                     {
-                      "summary": "项目根目录由主项目 Environment、`.Alpha_Workspace`、`Demo` 和归档 `Test` 组成。",
-                      "descriptionMarkdown": "主项目 Environment 位于项目根目录。Demo Environment 位于 `Demo/<Environment>/`，由独立客户端运行；`Test/legacy-verification` 只保存旧验收材料，不属于项目 Environment。`.Alpha_Workspace/project.json` 是唯一结构入口，根 README 说明各 Environment 的运行方式。调试脚本、依赖和运行结果放在所属 Environment 内。"
+                      "summary": "项目根目录由主项目 Environment、隐藏的 `.Demo`、`.Alpha_Workspace` 和 README 组成。",
+                      "descriptionMarkdown": "主项目 Environment 位于项目根目录。隐藏目录 `.Demo/<Environment>/` 保存 scope=demo 的 Environment，由独立客户端运行；`.Alpha_Workspace/project.json` 是唯一结构入口，根 README 说明各 Environment 的运行方式。调试脚本、依赖和运行结果放在所属 Environment 内。"
                     },
                     {
                       "summary": "结构数据只从固定入口 .Alpha_Workspace/project.json 读取，不扫描 Markdown 文件。",
@@ -308,8 +308,8 @@
                   "title": "快照与诊断",
                   "features": [
                     {
-                      "summary": "项目根目录只允许 Environment 目录与 `.Alpha_Workspace`。",
-                      "descriptionMarkdown": "Workspace 的项目扫描只发现包含 `.Alpha_Workspace/project.json` 的工作目录。项目仓库根目录中，所有非隐藏子目录都必须是已登记的 Environment；文档目录统一命名为 `.Alpha_Workspace`。调试文件、依赖、测试结果和试验截图必须留在对应 Environment 内。"
+                      "summary": "主项目 Environment 与隐藏的 Demo Environment 分目录存放。",
+                      "descriptionMarkdown": "Workspace 只发现包含 `.Alpha_Workspace/project.json` 的项目。主项目 Environment 位于项目根目录；独立的 Demo Environment 位于隐藏目录 `.Demo/<Environment>/`，并通过 `scope: demo` 管理。`.Alpha_Workspace` 是唯一结构文档入口，README 说明各 Environment 的运行方式。调试文件、依赖和运行结果放在所属 Environment 内。"
                     },
                     {
                       "summary": "项目读取发现包含 .Alpha_Workspace/project.json 的目录并读取结构和源码归属。",
@@ -792,88 +792,88 @@
     "UI ENV/src/Layout/components/WarningFloat.tsx": [
       "UI ENV.Layout.最小工作台"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowPanel.tsx": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowPanel.tsx": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowView.tsx": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowView.tsx": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/app.css": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/app.css": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/animationWait.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/animationWait.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/executionTree.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/executionTree.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/fitSvg.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/fitSvg.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/flowFixture.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/flowFixture.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/drawingElements.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/drawingElements.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/envLabelStyle.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/envLabelStyle.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/environmentDisplay.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/environmentDisplay.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/flowTypes.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/flowTypes.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/metrics.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/metrics.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/palette.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/palette.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/types.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/types.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/messageColors.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/messageColors.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphGeometry.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphGeometry.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphSvg.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphSvg.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/pathSpark.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/pathSpark.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/element.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/element.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/handlers.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/handlers.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/calls.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/calls.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/participants.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/participants.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/ranges.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/ranges.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/primitives.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/primitives.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/renderScene.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/renderScene.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/sceneIndex.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/sceneIndex.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/viewport.ts": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/viewport.ts": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ],
-    "Demo/Diagram Demo Environment/src/DiagramDemo/main.tsx": [
+    ".Demo/Diagram Demo Environment/src/DiagramDemo/main.tsx": [
       "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
     ]
   },

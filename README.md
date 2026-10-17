@@ -12,7 +12,7 @@ MCP 地址：`http://127.0.0.1:9765/mcp`。每次请求传项目目录标识 `01
 
 主 UI 只展示 `scope: main` 的 Environment：`Backend ENV` 和 `UI ENV`。Control Flow 图示作为独立 Demo 应用运行，不属于 main UI 的页面或依赖。
 
-`scope: demo` 的 `Diagram Demo Environment` 位于 `Demo/Diagram Demo Environment`，由它自己的客户端、依赖和开发端口运行。它不导入 main UI 或 Backend 实现。根目录只保留主项目 Environment、`.Alpha_Workspace`、`Demo` 和本 README；调试脚本、依赖和运行结果放在所属 Environment 内。
+`scope: demo` 的 `Diagram Demo Environment` 位于 `.Demo/Diagram Demo Environment`，由它自己的客户端、依赖和开发端口运行。它不导入 main UI 或 Backend 实现。根目录只保留主项目 Environment、`.Alpha_Workspace`、隐藏的 `.Demo` 和本 README；调试脚本、依赖和运行结果放在所属 Environment 内。
 
 ## Environment 端口
 
@@ -20,7 +20,7 @@ MCP 地址：`http://127.0.0.1:9765/mcp`。每次请求传项目目录标识 `01
 | --- | --- | ---: |
 | `Backend ENV` | HTTP 快照与 Alpha Workspace MCP | 9765 |
 | `UI ENV` | 主项目阅读界面 | 9664 |
-| `Demo/Diagram Demo Environment` | 独立 Control Flow 客户端 | 9674 |
+| `.Demo/Diagram Demo Environment` | 独立 Control Flow 客户端 | 9674 |
 
 ## 启动
 
@@ -35,7 +35,7 @@ npm run dev
 Control Flow Demo：
 
 ```bash
-cd "Demo/Diagram Demo Environment"
+cd ".Demo/Diagram Demo Environment"
 npm ci
 npm run dev
 ```

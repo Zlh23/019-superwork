@@ -51,7 +51,7 @@ function environmentDirectory(environment) {
   const name = environment?.name;
   if (typeof name !== "string" || !name.trim() || name.includes("\\") || name.includes("\0") ||
       name !== path.posix.basename(name) || name === "." || name === "..") return "";
-  if (environment.scope === "demo") return `Demo/${name}`;
+  if (environment.scope === "demo") return `.Demo/${name}`;
   return name;
 }
 
