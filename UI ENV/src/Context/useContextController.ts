@@ -93,19 +93,12 @@ export function useContextController(projects:string[]) {
 
   useEffect(()=>()=>{generation.current+=1;focusRef.current=null;selectedRef.current="";viewRef.current="main";},[]);
 
-  const requestProjectSnapshot=useCallback(async(name:string,switchView?:WorkbenchView)=>{
+  const requestProjectSnapshot=useCallback(async(name:string)=>{
     const request=++generation.current;
     const url=new URL(window.location.href);
     const urlProject=url.searchParams.get("project");
-    // Determine the switch intent: only when switchView is explicitly provided and differs from current viewRef
-    const isSwitching=switchView !== undefined && switchView !== viewRef.current;
-    // Save current focus to old scope if switching
-    if(isSwitching && selectedRef.current && focusRef.current){
-      writePersistedFocus(selectedRef.current,viewRef.current,focusRef.current);
-    }
-    const targetView=switchView || viewRef.current;
-    // Read focus from target scope's persistence (not from focusRef which holds old scope)
-    const saved=isSwitching ? readPersistedFocus(name,targetView) : (readFocusFromUrl(url,name) || ((selectedRef.current === name && focusRef.current !== null) ? focusRef.current : readPersistedFocus(name,targetView)));
+    const requestView=viewRef.current;
+    const saved=readFocusFromUrl(url,name) || ((selectedRef.current === name && focusRef.current !== null) ? focusRef.current : readPersistedFocus(name,requestView));
     selectedRef.current=name;
     setSelected(name);
     setFocus(null);
@@ -115,7 +108,7 @@ export function useContextController(projects:string[]) {
     setProject(null);
     if(name)url.searchParams.set("project",name);else url.searchParams.delete("project");
     if(urlProject!==name)writeFocusToUrl(url,null);
-    writeViewToUrl(url,targetView);
+    writeViewToUrl(url,requestView);
     window.history.replaceState(null,"",url.pathname+url.search);
     if(!name){setLoading(false);return;}
     try {
@@ -124,17 +117,19 @@ export function useContextController(projects:string[]) {
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
       if(data.version !== "Alpha 1.1" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
+      const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
-      const validated=validateFocus(scopedEnvironments,saved);
+      const targetFocus=targetView===requestView ? saved : readPersistedFocus(name,targetView);
+      const validated=validateFocus(scopedEnvironments,targetFocus);
       setProject(data);setFocus(validated);focusRef.current=validated;
-      writeFocusToUrl(url,validated);
-      window.history.replaceState(null,"",url.pathname+url.search);
+      const currentUrl=new URL(window.location.href);
+      writeViewToUrl(currentUrl,targetView);
+      writeFocusToUrl(currentUrl,validated);
+      window.history.replaceState(null,"",currentUrl.pathname+currentUrl.search);
       writePersistedFocus(name,targetView,validated);
     } catch(err) {
       if(request === generation.current){setError(err instanceof Error ? err.message : "读取失败");setFocus(null);focusRef.current=null;}
     } finally {if(request === generation.current)setLoading(false);}
-    // Update viewRef AFTER request completes so subsequent requests see the new view
-    if(switchView){viewRef.current=switchView;}
   },[]);
 
   useEffect(()=>{
@@ -175,12 +170,24 @@ export function useContextController(projects:string[]) {
   const documentView=useMemo(()=>resolveDocumentNavigation(project?.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(workbenchView)) || [],focus),[project,focus,workbenchView]);
 
   const setWorkbenchViewWithUrl=useCallback((view:WorkbenchView)=>{
+    if(view===viewRef.current)return;
+    const previousView=viewRef.current;
+    if(selectedRef.current && focusRef.current){
+      writePersistedFocus(selectedRef.current,previousView,focusRef.current);
+    }
+    viewRef.current=view;
     setWorkbenchView(view);
+    const scopedEnvironments=project?.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(view)) || [];
+    const saved=selectedRef.current ? readPersistedFocus(selectedRef.current,view) : null;
+    const validated=project ? validateFocus(scopedEnvironments,saved) : saved;
+    focusRef.current=validated;
+    setFocus(validated);
+    if(selectedRef.current && project)writePersistedFocus(selectedRef.current,view,validated);
     const url=new URL(window.location.href);
     writeViewToUrl(url,view);
+    writeFocusToUrl(url,validated);
     window.history.replaceState(null,"",url.pathname+url.search);
-    if(selectedRef.current){requestProjectSnapshot(selectedRef.current,view);}
-  },[requestProjectSnapshot]);
+  },[project]);
 
   return {selected,loading,project,error,focus,documentView,workbenchView,viewReady,setWorkbenchView:setWorkbenchViewWithUrl,setDocsFocus,requestProjectSnapshot};
 }
