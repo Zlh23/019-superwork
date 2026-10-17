@@ -313,31 +313,6 @@
   padding: 8px 10px 6px;
 }
 
-.domain-design-methods {
-  flex: 1 1 0;
-  min-height: 120px;
-  display: flex;
-  flex-direction: row;
-  overflow: hidden;
-  border-top: 1px solid #2a3038;
-}
-
-.domain-design-source-list {
-  flex: 0 0 40%;
-  width: 40%;
-  max-width: 40%;
-  min-width: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: #10141a;
-  border-right: 1px solid #2a3038;
-  box-sizing: border-box;
-}
-
 .domain-design-pane-label {
   color: #7f8996;
   font-size: 10px;
@@ -475,29 +450,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.domain-design-interface-pane {
-  flex: 1 1 0;
-  width: 60%;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: #14181e;
-  overflow: hidden;
-}
-
-.domain-design-interface-list {
-  flex: 1 1 0;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  overflow: auto;
-  padding: 8px;
 }
 
 .domain-design-interface-list__items {
@@ -872,7 +824,6 @@
 .interface-explanation,
 .domain-overview-scroll,
 .domain-design-desc,
-.domain-design-source-list,
 .markdown-content .md-table-wrap,
 .markdown-content pre {
   scrollbar-gutter: stable both-edges;
