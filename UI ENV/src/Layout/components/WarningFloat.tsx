@@ -11,14 +11,14 @@ function clampPosition(point: Position, width: number, height: number): Position
   };
 }
 
-/** A compact, draggable warning-only panel for document structure diagnostics. */
-export function WarningFloat({ warnings }: { warnings: string[] }) {
+/** Shared draggable toolbar for document warnings and minimized previews. */
+export function WarningFloat({ warnings, minimizedPreviews, onRestore }: { warnings: string[]; minimizedPreviews: Array<{ id: number; environmentName: string; label: string }>; onRestore: (id: number) => void }) {
   const [expanded, setExpanded] = useState(true);
   const [position, setPosition] = useState<Position | null>(null);
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
 
-  if (!warnings.length) return null;
+  if (!warnings.length && !minimizedPreviews.length) return null;
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -48,14 +48,13 @@ export function WarningFloat({ warnings }: { warnings: string[] }) {
     className={`warning-float${expanded ? " is-expanded" : ""}`}
     style={position ? { left: position.x, top: position.y, right: "auto", bottom: "auto" } : undefined}
     role="region"
-    aria-label="文档警告"
+    aria-label="警告和最小化预览工具栏"
   >
     <div className="warning-float-head" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
-      <span className="warning-float-title">警告 <span className="warning-float-count">{warnings.length}</span></span>
-      <button type="button" aria-expanded={expanded} aria-label={expanded ? "收起警告" : "展开警告"} onClick={() => setExpanded((value) => !value)}>
-        {expanded ? "−" : "+"}
-      </button>
+      {warnings.length ? <span className="warning-float-title">警告 <span className="warning-float-count">{warnings.length}</span></span> : <span className="warning-float-title">浮动窗口</span>}
+      {minimizedPreviews.length ? <div className="warning-float-preview-list" aria-label="最小化的预览窗口">{minimizedPreviews.map(preview => <button className="warning-float-preview" key={preview.id} type="button" title={`恢复 ${preview.environmentName}`} onClick={() => onRestore(preview.id)}>{preview.label}</button>)}</div> : null}
+      {warnings.length ? <button type="button" aria-expanded={expanded} aria-label={expanded ? "收起警告" : "展开警告"} onClick={() => setExpanded((value) => !value)}>{expanded ? "−" : "+"}</button> : null}
     </div>
-    {expanded ? <ul className="warning-float-list">{warnings.map((warning, index) => <li key={`${index}:${warning}`}>{warning}</li>)}</ul> : null}
+    {warnings.length && expanded ? <ul className="warning-float-list">{warnings.map((warning, index) => <li key={`${index}:${warning}`}>{warning}</li>)}</ul> : null}
   </section>;
 }

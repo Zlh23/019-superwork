@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { buildNormalReadFixture, buildWarningFixture } from '../src/DiagramDemo/engine/flowFixture.ts';
-import { renderSceneSvg } from '../src/DiagramDemo/engine/scene/render/renderScene.ts';
-import { morphFlowSvg } from '../src/DiagramDemo/engine/morphSvg.ts';
-import { bindPathSparkHover } from '../src/DiagramDemo/engine/pathSpark.ts';
-import { sceneIndex } from '../src/DiagramDemo/engine/scene/render/sceneIndex.ts';
-import { fitSvgToHost } from '../src/DiagramDemo/engine/fitSvg.ts';
-import { finalizeSvgViewport } from '../src/DiagramDemo/engine/scene/render/viewport.ts';
+import { buildNormalReadFixture, buildWarningFixture } from '../src/Demo Layout/engine/flowFixture.ts';
+import { renderSceneSvg } from '../src/Demo Layout/engine/scene/render/renderScene.ts';
+import { morphFlowSvg } from '../src/Demo Layout/engine/morphSvg.ts';
+import { bindPathSparkHover } from '../src/Demo Layout/engine/pathSpark.ts';
+import { sceneIndex } from '../src/Demo Layout/engine/scene/render/sceneIndex.ts';
+import { fitSvgToHost } from '../src/Demo Layout/engine/fitSvg.ts';
+import { finalizeSvgViewport } from '../src/Demo Layout/engine/scene/render/viewport.ts';
 
 test('morphFlowSvg then bindPathSparkHover works on final SVG', async () => {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {

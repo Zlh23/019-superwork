@@ -10,7 +10,9 @@ import {ENV_SPLIT_MIN,ENV_SPLIT_MAX} from "@/Layout/layoutSettings";
 import {EnvironmentIntro,DomainOverview} from "./OverviewSectionsView";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
-type Props={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
+import type {FloatingPreviewTarget} from "@/shared/environmentRuntime";
+type EnvironmentPanelProps={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;floatingPreviewCounts:Record<string,number>;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void};
+type AspectPanelProps={environments:EnvironmentDoc[];view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
 function usePanelSplit(onChange:(ratio:number)=>void) {
   const ref=useRef<HTMLDivElement>(null),dragging=useRef(false);
   const onPointerDown=useCallback((event:ReactPointerEvent)=>{event.preventDefault();dragging.current=true;event.currentTarget.setPointerCapture(event.pointerId);},[]);
@@ -27,7 +29,7 @@ function PanelSplit({label,value,min,max,onChange,handlers}:{label:string;value:
     if(next===null)return;event.preventDefault();onChange(next);
   }}/>;
 }
-export function EnvironmentPanel({environments,view,onDocsFocus}:Props) {
+export function EnvironmentPanel({environments,view,onDocsFocus,floatingPreviewCounts,onOpenFloatingPreview}:EnvironmentPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const colors=useMemo(()=>colorsForDomains(environments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments]);
@@ -37,7 +39,7 @@ export function EnvironmentPanel({environments,view,onDocsFocus}:Props) {
     {env ?
       <div className="doc-tabbed-panel panel-content-grid is-document env-body" style={{"--domain-accent":colors[domain?.name || ""]} as CSSProperties}>
         <div className="env-body-stack panel-main-scroll"><div className="env-split-stack" ref={stackRef}>
-          <div className="env-overview-slot" style={{flexBasis:`${envSplit*100}%`}}><div className="env-overview-scroll"><EnvironmentIntro key={env.name} markdown={env.parts.intro}/></div></div>
+          <div className="env-overview-slot" style={{flexBasis:`${envSplit*100}%`}}><div className="env-overview-scroll"><EnvironmentIntro key={env.name} environmentName={env.name} markdown={env.parts.intro} floatingPreviewCount={floatingPreviewCounts[env.name] || 0} onOpenFloatingPreview={onOpenFloatingPreview}/></div></div>
           <PanelSplit label="拖动调整 Environment 与 Domain 高度" min={ENV_SPLIT_MIN} max={ENV_SPLIT_MAX} value={envSplit} onChange={setEnvSplit} handlers={splitHandlers}/>
           <div className="env-domains-slot doc-tabbed">
             <DesignDistribution label="Domain" groups={environmentDistributionGroups(env.parts.domains).map(group=>({...group,color:colors[group.id],envName:env.name,domain:group.id}))} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:env.name,domain:name})}/>
@@ -52,7 +54,7 @@ export function EnvironmentPanel({environments,view,onDocsFocus}:Props) {
 function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
   return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro}/></div></div>;
 }
-export function AspectPanel({environments,view,onDocsFocus}:Props) {
+export function AspectPanel({environments,view,onDocsFocus}:AspectPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const docs=domain?.documents || [];

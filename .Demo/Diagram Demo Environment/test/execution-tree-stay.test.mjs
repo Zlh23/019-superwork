@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildNormalReadFixture, buildWarningFixture, buildErrorFixture } from '../src/DiagramDemo/engine/flowFixture.ts';
-import { buildExecutionTree } from '../src/DiagramDemo/engine/executionTree.ts';
+import { buildNormalReadFixture, buildWarningFixture, buildErrorFixture } from '../src/Demo Layout/engine/flowFixture.ts';
+import { buildExecutionTree } from '../src/Demo Layout/engine/executionTree.ts';
 
 test('buildExecutionTree produces correct tree for normal path', () => {
   const scene = buildNormalReadFixture();

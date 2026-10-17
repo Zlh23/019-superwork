@@ -17,20 +17,21 @@
 .workbench-diagnostics summary {display:flex;gap:8px;cursor:pointer;}
 .workbench-diagnostics ul {position:absolute;left:8px;right:8px;top:calc(100% - 2px);max-height:55vh;overflow:auto;background:#181e26;border:1px solid #434c59;padding:14px 24px;box-shadow:0 10px 30px #0008;}
 .workbench-diagnostic-error {color:#fca5a5;}
-.warning-float {position:fixed;right:16px;bottom:16px;z-index:80;width:min(360px,calc(100vw - 24px));max-height:min(45vh,360px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #806322;border-radius:9px;background:rgba(25,27,30,.98);box-shadow:0 10px 28px #0008;color:#f4d27b;font-size:12px;}
+.warning-float {position:fixed;right:16px;bottom:16px;z-index:80;width:min(680px,calc(100vw - 24px));max-height:min(45vh,360px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #806322;border-radius:9px;background:rgba(25,27,30,.98);box-shadow:0 10px 28px #0008;color:#f4d27b;font-size:12px;}
 .warning-float-head {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:0 8px 0 12px;cursor:grab;touch-action:none;user-select:none;}
 .warning-float-head:active {cursor:grabbing;}
 .warning-float-title {display:flex;align-items:center;gap:8px;font-weight:600;}
 .warning-float-count {display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:1px solid currentColor;border-radius:999px;font-size:11px;line-height:1;}
 .warning-float-head button {width:26px;height:26px;border:0;border-radius:4px;background:#ffffff10;color:inherit;font-size:18px;line-height:1;cursor:pointer;}
 .warning-float-head button:hover {background:#ffffff20;}
+.warning-float-preview-list {display:flex;flex:1;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin;}
+.warning-float-head button.warning-float-preview {flex:none;width:auto;max-width:180px;height:26px;overflow:hidden;padding:0 8px;border:1px solid #ffffff20;font-size:11px;text-overflow:ellipsis;white-space:nowrap;}
 .warning-float-list {min-height:0;max-height:calc(min(45vh,360px) - 40px);overflow:auto;margin:0;padding:0 12px 6px 28px;scrollbar-gutter:stable;line-height:1.5;word-break:break-word;}
 .warning-float-list li {padding:7px 0;border-top:1px solid #ffffff12;}
-.warning-float:not(.is-expanded) {width:auto;max-height:none;}
+.warning-float:not(.is-expanded) {width:min(680px,calc(100vw - 24px));max-height:none;}
 .workbench-error {margin:8px 12px 0;color:#fca5a5;font-size:12px;}
-.workbench-split,.workbench-documents {display:grid;min-height:0;min-width:0;overflow:hidden;}
-.workbench-split {flex:1 1 0;}
-.workbench-documents {position:relative;}
+.workbench-split {display:grid;min-height:0;min-width:0;overflow:hidden;}
+.workbench-split {position:relative;flex:1 1 0;}
 .workbench-card {background:#14181e;overflow:hidden;min-width:0;min-height:0;display:flex;flex-direction:column;}
 .workbench-panel {display:flex;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;height:100%;}
 .workbench-v-splitter {position:relative;cursor:col-resize;touch-action:none;background:#0e1217;align-self:stretch;}
@@ -38,9 +39,9 @@
 .workbench-v-splitter:hover::before,.workbench-v-splitter:focus-visible::before {background:#e4e4e7;}
 .workbench-v-splitter:focus-visible {outline:1px solid #5a9ec5;outline-offset:-1px;}
 .domain-aspect-frame {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:3;}
-.workbench-documents:has(> .domain-aspect-frame) .env-domains-slot.doc-tabbed {border-color:transparent;}
-.workbench-documents:has(> .domain-aspect-frame) .workbench-document-splitter {background:#14181e;}
-.workbench-documents:has(> .domain-aspect-frame) .aspect-panel {padding:1px;}
+.workbench-split:has(> .domain-aspect-frame) .env-domains-slot.doc-tabbed {border-color:transparent;}
+.workbench-split:has(> .domain-aspect-frame) .workbench-document-splitter {background:#14181e;}
+.workbench-split:has(> .domain-aspect-frame) .aspect-panel {padding:1px;}
 .workbench-interface {display:flex;flex-direction:column;overflow:hidden;}
 .workbench-interface-navigation {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:0 0 auto;min-height:120px;max-height:40vh;overflow:hidden;border-bottom:1px solid #2a3038;}
 .workbench-interface-source,.workbench-interface-list {min-width:0;min-height:0;overflow:auto;padding:8px;}

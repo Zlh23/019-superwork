@@ -136,6 +136,15 @@
                       "descriptionMarkdown": "调用 `environment` 的 `configure` action 可通过 `projectName` 更新 JSON 中的项目显示名，也可通过 `versionLabel` 更新项目工具栏版本。`project` 参数仍使用项目目录标识（如 `010-my-ai-workspace`），修改显示名不会重命名项目目录或影响 MCP 调用。"
                     }
                   ]
+                },
+                {
+                  "title": "MCP 响应状态",
+                  "features": [
+                    {
+                      "summary": "所有 MCP 工具响应都附带最新项目 state。",
+                      "descriptionMarkdown": "`status`、`state`、`environment`、`domain`、`aspect` 和 `source_ownership` 的成功响应都通过 MCP 标准结构化字段 `structuredContent.state` 返回项目状态，包含 `project` 和最新 `warnings`。读取操作返回读取时的状态；创建、更新、删除及项目配置操作返回写入后的状态。工具执行失败时也会附带当前可读取的 state；若项目或文档本身无法读取，则 `state` 为 `null`。原有业务结果和文档警告文本仍保留在 `content` 中。"
+                    }
+                  ]
                 }
               ],
               "implementedInterfaces": [
@@ -370,7 +379,7 @@
     },
     {
       "name": "UI ENV",
-      "introMarkdown": "### 基础与依赖\nReact / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。\n\n### 外部沟通\n- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。",
+      "introMarkdown": "### 基础与依赖\nReact / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。\n\n### 外部沟通\n- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。\n\n### 启动\n- 启动页签在状态灯旁提供服务启停控件；服务状态每两秒刷新一次。\n- UI 可以启动 Backend 和 Diagram Demo。只有由 UI 启动的服务才能从 UI 关闭；外部启动的服务只显示运行状态。UI 自身只显示状态，不能由自身页面启停。\n- UI ENV 与 Diagram Demo Environment 是可嵌入预览的网页 Environment；服务运行时，“启动”栏的带状态灯“打开预览”按钮可在工作台开启可拖动的浮动页面，只有点击窗口叉号才会关闭。Backend ENV 是 API 服务，不提供网页预览。",
       "domains": [
         {
           "name": "Context",
@@ -556,7 +565,7 @@
                     },
                     {
                       "summary": "中间区域展示 Aspect 和 Feature Group 卡片。",
-                      "descriptionMarkdown": "中间区域（`.workbench-middle`）渲染 AspectPanel，展示当前 Domain 的 Aspect 列表和选中的 Aspect 的 Feature Group 卡片。每个 Feature Group 以可折叠卡片形式呈现，卡片内包含该组的项目 Feature。该区域位于 Domain 和 Aspect 联合外框（`DomainAspectFrame`）内，与右侧接口区域由主分隔条隔开。"
+                      "descriptionMarkdown": "中间区域（`.workbench-middle`）渲染 AspectPanel，展示当前 Domain 的 Aspect 列表和选中的 Aspect 的 Feature Group 卡片。每个 Feature Group 以可折叠卡片形式呈现，卡片内包含该组的项目 Feature。Domain 与 Aspect 共用的连续外框只向右延伸到接口选择列表；源码树和接口说明在外框之外。"
                     },
                     {
                       "summary": "右侧上方从左到右并列展示接口列表和源码树，下方展示所选接口的 Markdown 说明。",
@@ -568,16 +577,16 @@
                   "title": "联合外框",
                   "features": [
                     {
-                      "summary": "Domain 和 Aspect 共用一个连续外框。",
-                      "descriptionMarkdown": "工作台使用 `DomainAspectFrame` 组件在 Domain 面板（`.env-domains-slot`）和 Aspect 面板（`.workbench-middle`）周围绘制一个连续的 SVG 多边形外框。外框通过步进矩形（stepped rectangle）连接两个面板，形成统一的视觉边界，外框颜色取自 Domain 的 `--domain-accent` CSS 变量，无 Domain 配色时使用默认灰色。"
+                      "summary": "Domain、Aspect 与接口选择列表共用一个连续外框。",
+                      "descriptionMarkdown": "`DomainAspectFrame` 用一个原始正交多边形包围 Domain 面板（`.env-domains-slot`）、Aspect 面板（`.workbench-middle`）以及右侧接口选择列表（`.workbench-interface-list`）。它不包围源码树或下方接口 Markdown 阅读区。对轮廓的每个凸角和凹角统一使用 8px 小导角；相邻边较短时按边长自动缩小，避免切角相交。"
                     },
                     {
                       "summary": "Environment 显示在联合外框之外。",
-                      "descriptionMarkdown": "Environment 项目工具栏（`.workbench-toolbar`）位于左侧区域顶部，在联合外框范围之外。外框只包裹 Domain 导航和 Aspect 内容区域，不包裹 Environment 工具栏，使 Environment 选择界面与具体的 Domain/Aspect 文档内容在视觉上分离。"
+                      "descriptionMarkdown": "Environment 项目工具栏（`.workbench-toolbar`）位于左侧区域顶部，在联合外框之外。外框包裹 Domain 导航、Aspect 内容和接口选择列表，但不包裹 Environment 工具栏、源码树或接口说明阅读区。"
                     },
                     {
                       "summary": "栏宽或高度改变后，外框会重新测量边界。",
-                      "descriptionMarkdown": "外框边界通过 `ResizeObserver` 持续监听容器、Domain 面板和 Aspect 面板的尺寸变化。每次变化触发 `requestAnimationFrame` 测量周期，计算两个面板的边界框并重新生成外框 SVG 路径。测量使用 `getBoundingClientRect()` 获取像素坐标，外框顶点经过倒角（chamfer）处理，确保外框始终紧贴当前布局。"
+                      "descriptionMarkdown": "`ResizeObserver` 监听工作台容器、Domain 面板、Aspect 面板和接口选择列表。任何相关区域尺寸变化都会排入 `requestAnimationFrame` 测量，并基于 `getBoundingClientRect()` 重新生成连续外框点集；因此拖动任意分隔条、窗口尺寸变化或内容布局变化后，统一倒角仍贴合当前边界。"
                     }
                   ]
                 },
@@ -585,12 +594,12 @@
                   "title": "布局调整",
                   "features": [
                     {
-                      "summary": "左右栏宽度可以调整。",
-                      "descriptionMarkdown": "工作台提供两个垂直分隔条（`WorkbenchDivider`），使用 Pointer 事件实现拖动调整。主分隔条（`.workbench-v-splitter`）调整左侧文档区域与右侧接口区域的宽度比例（`mainSplit`，范围 0.45-0.85，默认 0.72）；文档分隔条（`.workbench-document-splitter`）调整左侧 Environment/Domain 与中间 Aspect 区域的宽度比例（`documentSplit`，范围 0.25-0.7，默认 0.45）。分隔条宽度为 8px，拖动时通过 `splitRatioFromDividerCenter` 计算比例。"
+                      "summary": "分隔条平时独立调整区域；受压区域达到最小尺寸后，剩余拖动量才级联到下一个可压缩区域。",
+                      "descriptionMarkdown": "主分隔条调整结构区与接口区，文档分隔条调整 Environment/Domain 区与 Aspect 区。两根分隔条平时分别控制自己的比例，不联动。拖动压缩一侧时，该容器到达最小尺寸后，未消耗的拖动距离沿同一方向传给下一个可压缩容器；若该容器也到最小，则继续传递。所有候选容器都到达最小尺寸后，分隔条停止。两根分隔条的比例状态仍分别持久化。"
                     },
                     {
                       "summary": "Environment 与 Domain 的高度可以分别调整。",
-                      "descriptionMarkdown": "左侧区域的 Environment 工具栏使用固定最小高度（`min-height:34px`，`flex:0 0 auto`），Domain 面板使用 flex 布局占据剩余高度（`flex:1 1 0`）。高度比例通过 `envSplit` 设置（范围 0.16-0.65，默认 0.3）在 `layoutSettings.ts` 中管理并持久化，用于 Environment 与 Domain 面板之间的高度分配。"
+                      "descriptionMarkdown": "Environment 与 Domain 之间使用独立的水平分隔条控制高度比例（`envSplit`，范围 0.16–0.65，默认 0.3），并单独持久化。该分隔条平时只调整相邻区域；受压区域达到最小尺寸后才允许把剩余拖动量传给同一轴上后续可压缩的区域。当前该轴上没有其他可压缩区域时，分隔条停在最小边界。"
                     },
                     {
                       "summary": "右侧接口栏将接口列表放在源码树左侧，两者横向并列在 Markdown 内容上方，各区域在可用空间内滚动。",
@@ -599,6 +608,23 @@
                     {
                       "summary": "布局会保存各区域的比例，不会保存图形状态。",
                       "descriptionMarkdown": "分隔条位置以比例值形式保存到 `localStorage`（键 `my-ai-workspace:alpha-1.1:layout`），使用 `layoutSettings.ts` 的 `readPersistedLayout` 和 `writePersistedLayout` 函数。保存的数据只包含比例数值（`mainSplit`、`documentSplit`、`envSplit`），不包含滚动位置、展开状态或图形渲染信息。恢复时通过 `clamp` 函数将保存值限制在当前配置的范围内，确保布局始终有效。"
+                    }
+                  ]
+                },
+                {
+                  "title": "Environment 启动与预览",
+                  "features": [
+                    {
+                      "summary": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。",
+                      "descriptionMarkdown": "`EnvironmentIntro` 首次加载后立即查询同源 `/api/environment-runtime`，之后每 2 秒刷新一次；打开“启动”页签和启停操作后也会立即刷新。Backend、UI 与 Diagram Demo 分别通过本机端口 9765、9664、9674 检测。"
+                    },
+                    {
+                      "summary": "工作台可以启动 Backend 和 Diagram Demo，并且只关闭由工作台启动的进程。",
+                      "descriptionMarkdown": "Backend 与 Diagram Demo 未运行时，启动页签可执行各自 Environment 目录中的 `npm run dev`。进程由工作台启动时可从界面关闭；如果进程是从其他终端启动的，界面只显示运行状态，不会终止它。工作台自身的 UI 服务显示状态，但不允许从 UI 页面启动或关闭自身。"
+                    },
+                    {
+                      "summary": "符合条件且正在运行的网页 Environment 可重复打开多个浮动预览，分别拖动、调整大小、最小化、恢复或关闭。",
+                      "descriptionMarkdown": "UI ENV 与 Diagram Demo Environment 配置可嵌入的网页地址。服务运行时，用户可以重复打开多个窗口，包括同一 Environment 的多个窗口。每个窗口可独立拖动位置，并从右下角拖动手柄调整宽高；常规最小尺寸为 240×160px，窄视口下会缩小最小值以保持窗口完整可见，最大尺寸不超出当前视口。每个窗口也可独立最小化或关闭；最小化后保留页面，并把恢复入口放入与警告共用的浮动工具栏。切换 Environment 或刷新服务状态不会关闭窗口。Backend ENV 提供 API 而非网页，因此不配置预览入口。"
                     }
                   ]
                 }
@@ -621,11 +647,11 @@
     {
       "name": "Diagram Demo Environment",
       "scope": "demo",
-      "introMarkdown": "独立开发与验收 Control Flow 图示的前端环境，拥有自己的客户端、依赖、测试资源和开发端口 9674。它与 UI ENV 主应用分离运行。",
+      "introMarkdown": "独立开发与验收 Control Flow 图示的前端环境，拥有自己的客户端、依赖、测试资源和开发端口 9674。Demo 内容作为“Demo Layout” Domain 展示，与主应用分离运行。",
       "domains": [
         {
-          "name": "DiagramDemo",
-          "introMarkdown": "Control Flow 图示渲染与场景交互。",
+          "name": "Demo Layout",
+          "introMarkdown": "Control Flow 图示渲染与场景交互，作为独立的 Demo Layout Domain。",
           "aspects": [
             {
               "aspect": "图示渲染引擎",
@@ -792,89 +818,98 @@
     "UI ENV/src/Layout/components/WarningFloat.tsx": [
       "UI ENV.Layout.最小工作台"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowPanel.tsx": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    "UI ENV/src/Layout/environmentRuntimeController.ts": [
+      "UI ENV.Layout.最小工作台"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/ControlFlowView.tsx": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    "UI ENV/src/shared/environmentRuntime.ts": [
+      "UI ENV.Layout.最小工作台"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/app.css": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowPanel.tsx": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/animationWait.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowView.tsx": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/executionTree.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/app.css": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/fitSvg.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/animationWait.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/flowFixture.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/executionTree.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/drawingElements.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/fitSvg.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/envLabelStyle.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/flowFixture.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/environmentDisplay.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/drawingElements.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/flowTypes.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/envLabelStyle.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/metrics.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/environmentDisplay.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/palette.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/flowTypes.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/geometry/types.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/metrics.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/messageColors.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/palette.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphGeometry.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/types.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/morphSvg.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/messageColors.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/pathSpark.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphGeometry.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/element.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphSvg.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/handlers.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/pathSpark.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/calls.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/element.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/participants.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/handlers.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/layers/ranges.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/calls.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/primitives.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/participants.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/renderScene.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/ranges.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/sceneIndex.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/primitives.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/engine/scene/render/viewport.ts": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/renderScene.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
     ],
-    ".Demo/Diagram Demo Environment/src/DiagramDemo/main.tsx": [
-      "Diagram Demo Environment.DiagramDemo.图示渲染引擎"
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/sceneIndex.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+    ],
+    ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/viewport.ts": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+    ],
+    ".Demo/Diagram Demo Environment/src/Demo Layout/main.tsx": [
+      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+    ],
+    "UI ENV/src/Layout/components/FloatingPagePreview.tsx": [
+      "UI ENV.Layout.最小工作台"
     ]
   },
   "versionLabel": "Alpha 1.1"

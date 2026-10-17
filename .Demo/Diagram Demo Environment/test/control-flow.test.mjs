@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ControlFlowView } from '../src/DiagramDemo/ControlFlowView.tsx';
+import { ControlFlowView } from '../src/Demo Layout/ControlFlowView.tsx';
 import { JSDOM } from 'jsdom';
-import { buildNormalReadFixture, buildWarningFixture } from '../src/DiagramDemo/engine/flowFixture.ts';
-import { renderSceneSvg } from '../src/DiagramDemo/engine/scene/render/renderScene.ts';
-import { bindPathSparkHover, buildTourSteps } from '../src/DiagramDemo/engine/pathSpark.ts';
-import { sceneIndex } from '../src/DiagramDemo/engine/scene/render/sceneIndex.ts';
-import { drawingElements } from '../src/DiagramDemo/engine/geometry/drawingElements.ts';
+import { buildNormalReadFixture, buildWarningFixture } from '../src/Demo Layout/engine/flowFixture.ts';
+import { renderSceneSvg } from '../src/Demo Layout/engine/scene/render/renderScene.ts';
+import { bindPathSparkHover, buildTourSteps } from '../src/Demo Layout/engine/pathSpark.ts';
+import { sceneIndex } from '../src/Demo Layout/engine/scene/render/sceneIndex.ts';
+import { drawingElements } from '../src/Demo Layout/engine/geometry/drawingElements.ts';
 
 test('ControlFlowView shows scenario selector', () => {
   const html = renderToStaticMarkup(React.createElement(ControlFlowView));

@@ -8,8 +8,10 @@ import {InterfaceExplanation} from "@/Documents/components/InterfaceExplanation"
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {WarningFloat} from "@/Layout/components/WarningFloat";
+import {FloatingPagePreview} from "@/Layout/components/FloatingPagePreview";
+import type {FloatingPreviewTarget,FloatingPreviewWindow} from "@/shared/environmentRuntime";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
-import {MAIN_SPLIT_MIN,MAIN_SPLIT_MAX,DOCUMENT_SPLIT_MIN,DOCUMENT_SPLIT_MAX,DIVIDER_SIZE_PX,splitRatioFromDividerCenter} from "@/Layout/layoutSettings";
+import {DIVIDER_SIZE_PX} from "@/Layout/layoutSettings";
 import type {EnvironmentDoc} from "@/shared/bridge/appBridge";
 type Props={initialProjects:string[];initialListError?:string};
 
@@ -21,31 +23,39 @@ function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject
     if (!container) return;
     const domain = container.querySelector<HTMLElement>(".env-domains-slot");
     const aspect = container.querySelector<HTMLElement>(".workbench-middle");
+    const interfaceSelection = container.querySelector<HTMLElement>(".workbench-interface-list");
     let animation = 0;
     const measure = () => {
-      if (!domain || !aspect) {
+      if (!domain || !aspect || !interfaceSelection) {
         setFrame(null);
         return;
       }
       const bounds = container.getBoundingClientRect();
       const d = domain.getBoundingClientRect();
       const a = aspect.getBoundingClientRect();
-      if (!d.width || !d.height || !a.width || !a.height) {
+      const s = interfaceSelection.getBoundingClientRect();
+      if (!d.width || !d.height || !a.width || !a.height || !s.width || !s.height) {
         setFrame(null);
         return;
       }
       const left = d.left - bounds.left + 0.5;
-      const top = a.top - bounds.top + 0.5;
-      const right = a.right - bounds.left - 0.5;
+      const top = Math.min(a.top, s.top) - bounds.top + 0.5;
+      const selectionRight = s.right - bounds.left - 0.5;
+      const selectionBottom = s.bottom - bounds.top - 0.5;
+      const aspectLeft = a.left - bounds.left + 0.5;
+      const aspectRight = a.right - bounds.left - 0.5;
+      const domainTop = d.top - bounds.top + 0.5;
       const bottom = Math.min(bounds.height, Math.max(d.bottom, a.bottom) - bounds.top) - 0.5;
-      const elbowX = a.left - bounds.left + 0.5;
-      const elbowY = d.top - bounds.top + 0.5;
-      const cut = Math.max(0, Math.min(10, (right - elbowX) / 4, (elbowY - top) / 4, (bottom - elbowY) / 4));
-      const points = [
-        [elbowX + cut, top], [right - cut, top], [right, top + cut],
-        [right, bottom - cut], [right - cut, bottom], [left + cut, bottom],
-        [left, bottom - cut], [left, elbowY], [elbowX, elbowY], [elbowX, top + cut],
-      ].map(point => point.join(",")).join(" ");
+      const points = chamferPolygon([
+        { x: aspectLeft, y: top },
+        { x: selectionRight, y: top },
+        { x: selectionRight, y: selectionBottom },
+        { x: aspectRight, y: selectionBottom },
+        { x: aspectRight, y: bottom },
+        { x: left, y: bottom },
+        { x: left, y: domainTop },
+        { x: aspectLeft, y: domainTop },
+      ], 8);
       const color = getComputedStyle(domain).getPropertyValue("--domain-accent").trim() || "#59677a";
       setFrame(current => current?.points === points && current.color === color ? current : { points, color });
     };
@@ -57,6 +67,7 @@ function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject
     observer.observe(container);
     if (domain) observer.observe(domain);
     if (aspect) observer.observe(aspect);
+    if (interfaceSelection) observer.observe(interfaceSelection);
     scheduleMeasure();
     return () => {
       observer.disconnect();
@@ -70,6 +81,32 @@ function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject
 }
 
 type DividerOrientation = "vertical" | "horizontal";
+type Point = { x: number; y: number };
+
+function chamferPolygon(vertices: Point[], radius: number): string {
+  const unique = vertices.filter((point, index) => {
+    const next = vertices[(index + 1) % vertices.length];
+    return Math.hypot(next.x - point.x, next.y - point.y) > 0.01;
+  });
+  const corners = unique.filter((point, index) => {
+    const previous = unique[(index + unique.length - 1) % unique.length];
+    const next = unique[(index + 1) % unique.length];
+    const cross = (point.x - previous.x) * (next.y - point.y) - (point.y - previous.y) * (next.x - point.x);
+    return Math.abs(cross) > 0.01;
+  });
+  return corners.flatMap((point, index) => {
+    const previous = corners[(index + corners.length - 1) % corners.length];
+    const next = corners[(index + 1) % corners.length];
+    const previousLength = Math.hypot(previous.x - point.x, previous.y - point.y);
+    const nextLength = Math.hypot(next.x - point.x, next.y - point.y);
+    const inset = Math.min(radius, previousLength / 2, nextLength / 2);
+    return [
+      { x: point.x + (previous.x - point.x) / previousLength * inset, y: point.y + (previous.y - point.y) / previousLength * inset },
+      { x: point.x + (next.x - point.x) / nextLength * inset, y: point.y + (next.y - point.y) / nextLength * inset },
+    ];
+  }).map(point => `${point.x},${point.y}`).join(" ");
+}
+
 type WorkbenchDividerProps = {
   className: string;
   orientation: DividerOrientation;
@@ -124,15 +161,18 @@ export function WorkbenchDivider({
 export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const workspace=useContextController(initialProjects);
   const layout=useWorkbenchLayout();
-  const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null),documentSplitRef=useRef<HTMLDivElement>(null);
+  const {resizeHorizontalDivider}=layout;
+  const [floatingPreviews,setFloatingPreviews]=useState<FloatingPreviewWindow[]>([]);
+  const nextPreviewId=useRef(1);
+  const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useContextFocus(rootRef,workspace.focus);useDocumentScrollEdges(rootRef);
-  const move=useCallback((event:ReactPointerEvent)=>{
-    const edge=layout.draggingRef.current;if(!edge)return;
-    const box=(edge==="main"?mainSplitRef:documentSplitRef).current?.getBoundingClientRect();
-    if(!box || box.width<=DIVIDER_SIZE_PX)return;
-    const ratio=splitRatioFromDividerCenter(event.clientX-box.left,box.width);
-    if(edge==="main")layout.setMainSplit(ratio);else layout.setDocumentSplit(ratio);
-  },[layout]);
+  const moveDivider=useCallback((index:0|1)=>(event:ReactPointerEvent)=>{
+    const box=mainSplitRef.current?.getBoundingClientRect();
+    if(!box || box.width<=DIVIDER_SIZE_PX*2)return;
+    const availableWidth=box.width-DIVIDER_SIZE_PX*2;
+    const targetRatio=(event.clientX-box.left-(index+.5)*DIVIDER_SIZE_PX)/availableWidth;
+    resizeHorizontalDivider(index,targetRatio,box.width);
+  },[resizeHorizontalDivider]);
   const payload=workspace.project;
   const scopedEnvironments=payload?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
   const view=workspace.documentView;
@@ -141,10 +181,15 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===view.designTab) || domain?.documents?.[0];
   const iface=domain?.interfaces.find(item=>item.sig===view.ifaceSig);
   const documentErrors=payload?.errors || [],documentWarnings=payload?.warnings || [];
+  const floatingPreviewCounts=floatingPreviews.reduce<Record<string,number>>((counts,preview)=>{counts[preview.environmentName]=(counts[preview.environmentName]||0)+1;return counts;},{});
+  const openFloatingPreview=(target:FloatingPreviewTarget)=>setFloatingPreviews(current=>[...current,{...target,id:nextPreviewId.current++,minimized:false}]);
+  const closeFloatingPreview=(id:number)=>setFloatingPreviews(current=>current.filter(preview=>preview.id!==id));
+  const minimizeFloatingPreview=(id:number)=>setFloatingPreviews(current=>current.map(preview=>preview.id===id?{...preview,minimized:true}:preview));
+  const activateFloatingPreview=(id:number)=>setFloatingPreviews(current=>{const selected=current.find(preview=>preview.id===id);return selected?[...current.filter(preview=>preview.id!==id),{...selected,minimized:false}]:current;});
+  const minimizedPreviews=floatingPreviews.filter(preview=>preview.minimized).map((preview,index,items)=>({id:preview.id,environmentName:preview.environmentName,label:`${preview.environmentName}${items.filter(item=>item.environmentName===preview.environmentName).length>1?` · ${items.filter(item=>item.environmentName===preview.environmentName).findIndex(item=>item.id===preview.id)+1}`:""}`}));
   if(!workspace.viewReady){return <div ref={rootRef} className="workbench-root"><p className="workbench-empty">初始化中…</p></div>;}
   return <div ref={rootRef} className={`workbench-root${workspace.workbenchView==="demo" ? " workbench-demo-theme" : ""}`}>
-    <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.mainSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.mainSplit}fr)`}}>
-      <div className="workbench-documents" ref={documentSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.documentSplit}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-layout.documentSplit}fr)`}}>
+    <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.paneWidths[0]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[1]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[2]}fr)`}}>
         <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
             <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>void workspace.requestProjectSnapshot(name)}/>
@@ -174,14 +219,12 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
           {scopedEnvironments.length === 0
             ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前没有 scope={workspace.workbenchView} 的 Environment 文档{workspace.workbenchView==="demo" ? "（Demo 模式）" : ""}</p></main>
-            : <main className="workbench-panel docs-workspace"><EnvironmentPanel environments={scopedEnvironments} view={view} onDocsFocus={workspace.setDocsFocus}/></main>
+            : <main className="workbench-panel docs-workspace"><EnvironmentPanel environments={scopedEnvironments} view={view} onDocsFocus={workspace.setDocsFocus} floatingPreviewCounts={floatingPreviewCounts} onOpenFloatingPreview={openFloatingPreview}/></main>
           }
         </section>
-        <WorkbenchDivider className="workbench-v-splitter workbench-document-splitter" orientation="vertical" label="拖动调整 Environment/Domain 与 Aspect 宽度" min={DOCUMENT_SPLIT_MIN} max={DOCUMENT_SPLIT_MAX} value={layout.documentSplit} onValueChange={layout.setDocumentSplit} onPointerDown={event=>layout.beginDrag("documents",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
+        <WorkbenchDivider className="workbench-v-splitter workbench-document-splitter" orientation="vertical" label="拖动调整 Environment/Domain 与 Aspect 宽度" min={0} max={1} value={layout.paneWidths[0]} onValueChange={value=>resizeHorizontalDivider(0,value,mainSplitRef.current?.getBoundingClientRect().width||0)} onPointerDown={layout.beginDrag} onPointerMove={moveDivider(0)} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
         <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} view={view} onDocsFocus={workspace.setDocsFocus}/></main></section>
-        <DomainAspectFrame containerRef={documentSplitRef} scopeKey={`${payload?.name}:${workspace.workbenchView}:${view.activeName}:${view.sectionId}`}/>
-      </div>
-      <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={MAIN_SPLIT_MIN} max={MAIN_SPLIT_MAX} value={layout.mainSplit} onValueChange={layout.setMainSplit} onPointerDown={event=>layout.beginDrag("main",event)} onPointerMove={move} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
+      <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={0} max={1} value={layout.paneWidths[0]+layout.paneWidths[1]} onValueChange={value=>resizeHorizontalDivider(1,value,mainSplitRef.current?.getBoundingClientRect().width||0)} onPointerDown={layout.beginDrag} onPointerMove={moveDivider(1)} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
         <section className="workbench-card workbench-interface" aria-label="接口">
           {aspect && env && domain ? <>
             <div className="workbench-interface-navigation">
@@ -195,7 +238,9 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
             </section> : <p className="workbench-empty">选择接口查看内容</p>}
           </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
         </section>
+      <DomainAspectFrame containerRef={mainSplitRef} scopeKey={`${payload?.name}:${workspace.workbenchView}:${view.activeName}:${view.sectionId}`}/>
     </div>
-    {workspace.workbenchView === "main" ? <WarningFloat warnings={documentWarnings}/> : null}
+    <FloatingPagePreview windows={floatingPreviews} onClose={closeFloatingPreview} onMinimize={minimizeFloatingPreview} onActivate={activateFloatingPreview}/>
+    <WarningFloat warnings={workspace.workbenchView === "main" ? documentWarnings : []} minimizedPreviews={minimizedPreviews} onRestore={activateFloatingPreview}/>
   </div>;
 }
