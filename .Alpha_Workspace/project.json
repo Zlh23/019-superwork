@@ -412,8 +412,8 @@
                       "descriptionMarkdown": "测试 `documentNavigation.test.mjs` 验证：当 Domain 从 `Context` 变为 `Gone`（失效），导航回退到第一个 Domain `Layout`，且 `ifaceSig` 和 `designTab` 都变为空字符串，不会把旧的接口或 Aspect 附到新 Domain。"
                     },
                     {
-                      "summary": "Focus 按项目隔离。",
-                      "descriptionMarkdown": "`persistContext.ts` 使用包含项目名的 localStorage 键（`my-ai-workspace:alpha-1.1:<project>`），确保不同项目保存和恢复各自的 Focus。切换项目时 `readPersistedFocus(name)` 读取目标项目的 Focus，而非当前显示的 Focus。"
+                      "summary": "Focus 按项目及 Main/Demo 视图隔离。",
+                      "descriptionMarkdown": "每个项目分别保存 Main 和 Demo 的阅读位置。Main 继续使用旧 localStorage 键，Demo 使用独立键；切换视图时先保存当前视图位置，再恢复目标视图的位置。分享链接使用 `view=demo` 选择 Demo 文档，并通过 `focusEnv`、`focusDomain`、`focusAspect`、`focusInterface` 保存当前视图位置。刷新时按 URL 指定的视图校验并恢复 Focus；Environment、Domain、Aspect 或接口失效时，清除其下级选择或回退到该视图中的首个有效项。"
                     }
                   ]
                 },
