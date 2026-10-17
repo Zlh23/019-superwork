@@ -4,6 +4,8 @@
 /Backend ENV/node_modules
 /UI ENV/node_modules
 /Demo/Diagram Demo Environment/node_modules
+/UI ENV/test-results
+/Demo/Diagram Demo Environment/.vite
 /.pnp
 .pnp.*
 .yarn/*

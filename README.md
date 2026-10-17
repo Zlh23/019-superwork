@@ -12,7 +12,7 @@ MCP 地址：`http://127.0.0.1:9765/mcp`。每次请求传项目目录标识 `01
 
 主 UI 只展示 `scope: main` 的 Environment：`Backend ENV` 和 `UI ENV`。Control Flow 图示作为独立 Demo 应用运行，不属于 main UI 的页面或依赖。
 
-`scope: demo` 的 `Diagram Demo Environment` 位于 `Demo/Diagram Demo Environment`，由它自己的客户端、依赖和开发端口运行。它不导入 main UI 或 Backend 实现。`Test/legacy-verification` 仅保留旧版验收材料归档，不属于项目 Environment。根目录保留主项目 Environment、`.Alpha_Workspace`、`Demo`、`Test` 归档和本 README；调试脚本、依赖和运行结果放在所属 Environment 内。
+`scope: demo` 的 `Diagram Demo Environment` 位于 `Demo/Diagram Demo Environment`，由它自己的客户端、依赖和开发端口运行。它不导入 main UI 或 Backend 实现。根目录只保留主项目 Environment、`.Alpha_Workspace`、`Demo` 和本 README；调试脚本、依赖和运行结果放在所属 Environment 内。
 
 ## Environment 端口
 
