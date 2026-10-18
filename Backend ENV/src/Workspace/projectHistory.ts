@@ -157,19 +157,50 @@ export interface HistoryBody {
 }
 export type HistoryResult = { status: number; body: HistoryBody | TagsErrorBody };
 
-export type SourceDiffFile = { path: string; status: "added" | "removed" | "modified" | "renamed"; patch: string; renamedFrom?: string };
-export type SourceDiffBody = { tag: string; aspect: string; files: SourceDiffFile[]; aspectStatus: "added" | "removed" | "modified" | "unchanged" };
+export type SourceDiffBody = {
+  tag: string;
+  aspect: string;
+  aspectStatus: "added" | "removed" | "modified" | "unchanged";
+  files: FileDiff[];
+  addedLines: number;
+  removedLines: number;
+};
 export type SourceDiffResult = { status: number; body: SourceDiffBody | TagsErrorBody };
 
 type SourceAspectSnapshot = {
-  environments?: Array<{ name: string; parts?: { domains?: Array<{ name: string; documents?: Array<{ aspect: string; resolvedImplementationFiles?: string[] }> }> } }>;
+  environments?: Array<{
+    name: string;
+    parts?: { domains?: Array<{ name: string; aspects?: Array<{ aspect: string }>; documents?: Array<{ aspect: string }> }> };
+    domains?: Array<{
+      name: string;
+      aspects?: Array<{ aspect: string }>;
+      documents?: Array<{ aspect: string }>;
+    }>;
+  }>;
+  sourceOwnership?: Record<string, string[]>;
 };
 
+function aspectExists(snapshot: SourceAspectSnapshot, aspectPath: string): boolean {
+  const environments = snapshot.environments || [];
+  for (const env of environments) {
+    const domains = env.parts?.domains || env.domains || [];
+    for (const domain of domains) {
+      const aspects = domain.aspects || domain.documents || [];
+      for (const aspect of aspects) {
+        if (`${env.name}.${domain.name}.${aspect.aspect}` === aspectPath) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Look up source files owned by aspect via sourceOwnership mapping
 function sourceFilesForAspect(snapshot: SourceAspectSnapshot, aspectPath: string): string[] {
-  return (snapshot.environments || []).flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
-    (domain.documents || []).filter((document) => `${environment.name}.${domain.name}.${document.aspect}` === aspectPath)
-      .flatMap((document) => document.resolvedImplementationFiles || []),
-  ));
+  const ownership = snapshot.sourceOwnership || {};
+  return Object.entries(ownership)
+    .filter(([, owners]) => owners.includes(aspectPath))
+    .map(([path]) => path)
+    .sort();
 }
 
 function readCurrentSource(projectDir: string, sourcePath: string, maxBytes: number): string | null {
@@ -195,90 +226,44 @@ function readTaggedSource(repoDir: string, tag: string, sourcePath: string, maxB
   return result.status === 0 && typeof result.stdout === "string" ? result.stdout : null;
 }
 
-// Aggregate Aspect-level source content into a canonical form for comparison.
-// Files are sorted by path, each prefixed with its path to preserve identity.
-// This makes renames, splits, and merges detectable as content changes rather than
-// separate file adds/removes.
-function buildAspectContent(
-  files: string[],
-  dir: string,
+// Per-file diff generation
+type FileDiff = { path: string; status: "added" | "removed" | "modified"; patch: string; addedLines: number; removedLines: number; lineCount: number };
+
+function generateFilePatch(
+  currentContent: string | null,
+  previousContent: string | null,
+  sourcePath: string,
   repoDir: string,
-  tag: string | null,
-  maxFileBytes: number,
-): string {
-  const lines: string[] = [];
-  for (const sourcePath of files.sort()) {
-    let content: string | null = null;
-    if (tag === null) {
-      content = readCurrentSource(dir, sourcePath, maxFileBytes);
-    } else {
-      content = readTaggedSource(repoDir, tag, sourcePath, maxFileBytes);
-    }
-    if (content === null) {
-      lines.push(`--- ${sourcePath} (missing) ---`);
-    } else {
-      lines.push(`--- ${sourcePath} ---`);
-      lines.push(content.replace(/\r\n?/g, "\n"));
-    }
+  tempDir: string,
+): { patch: string; addedLines: number; removedLines: number } {
+  const oldFile = path.join(tempDir, "file.old"), newFile = path.join(tempDir, "file.new");
+
+  // For added files, write empty as old; for removed, write empty as new
+  fs.writeFileSync(oldFile, previousContent ?? "", "utf8");
+  fs.writeFileSync(newFile, currentContent ?? "", "utf8");
+
+  const diff = spawnSync("diff", ["-U3", "--label=a/" + sourcePath, "--label=b/" + sourcePath, oldFile, newFile], {
+    cwd: repoDir, encoding: "utf8", timeout: 10000, maxBuffer: 8 * 1024 * 1024,
+  });
+  if (diff.status !== 1 && diff.status !== 0) {
+    throw new Error("无法生成文件源码差异");
   }
-  return lines.join("\n");
+
+  const patch = diff.stdout;
+  let addedLines = 0, removedLines = 0;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) addedLines++;
+    else if (line.startsWith("-") && !line.startsWith("---")) removedLines++;
+  }
+
+  return { patch, addedLines, removedLines };
 }
 
-function diffAspectContent(
-  currentFiles: string[],
-  previousFiles: string[],
-  dir: string,
-  repoDir: string,
-  tag: string,
-  tempDir: string,
-): SourceDiffFile[] {
-  const currentSet = new Set(currentFiles);
-  const previousSet = new Set(previousFiles);
-  const allPaths = [...new Set([...currentFiles, ...previousFiles])].sort((a, b) => a.localeCompare(b));
-  const maxFileBytes = 2 * 1024 * 1024;
-  const files: SourceDiffFile[] = [];
-
-  for (const [index, sourcePath] of allPaths.entries()) {
-    const current = readCurrentSource(dir, sourcePath, maxFileBytes);
-    const previous = readTaggedSource(repoDir, tag, sourcePath, maxFileBytes);
-
-    if (currentSet.has(sourcePath) && current === null) {
-      throw new Error(`源码文件无法安全读取或超过 2 MiB：${sourcePath}`);
-    }
-    if (previousSet.has(sourcePath) && previous === null) {
-      throw new Error(`源码文件无法安全读取或超过 2 MiB：${sourcePath}`);
-    }
-
-    if (current === previous) continue;
-
-    const oldFile = path.join(tempDir, `${index}.old`), newFile = path.join(tempDir, `${index}.new`);
-    fs.writeFileSync(oldFile, previous ?? "", "utf8");
-    fs.writeFileSync(newFile, current ?? "", "utf8");
-    const diff = spawnSync("diff", ["-U3", `--label=a/${sourcePath}`, `--label=b/${sourcePath}`, oldFile, newFile], {
-      cwd: repoDir, encoding: "utf8", timeout: 10000, maxBuffer: 8 * 1024 * 1024,
-    });
-    if (diff.status !== 1 && diff.status !== 0) {
-      throw new Error(`无法生成源码差异：${sourcePath}`);
-    }
-
-    let status: "added" | "removed" | "modified" | "renamed";
-    if (previous === null) {
-      status = "added";
-    } else if (current === null) {
-      status = "removed";
-    } else {
-      status = "modified";
-    }
-
-    const patch = diff.stdout.trimEnd();
-    files.push({
-      path: sourcePath,
-      status,
-      patch: patch ? `diff --git a/${sourcePath} b/${sourcePath}\n${patch}` : `diff --git a/${sourcePath} b/${sourcePath}`,
-    });
-  }
-
-  return files;
+function countLines(content: string): number {
+  if (!content) return 0;
+  const normalized = content.replace(/\r\n?/g, "\n");
+  const count = normalized.split("\n").length - (normalized.endsWith("\n") ? 1 : 0);
+  return count > 0 ? count : 0;
 }
 
 export function loadSourceDiff(name: string, tag: string, aspectPath: string): SourceDiffResult {
@@ -296,39 +281,106 @@ export function loadSourceDiff(name: string, tag: string, aspectPath: string): S
 
   const currentSnapshot = currentResult.body as SourceAspectSnapshot;
   const historicalSnapshot = historyResult.body as SourceAspectSnapshot;
-  const currentFiles = sourceFilesForAspect(currentSnapshot, aspectPath);
-  const historicalFiles = sourceFilesForAspect(historicalSnapshot, aspectPath);
+  const currentAspectExists = aspectExists(currentSnapshot, aspectPath);
+  const historicalAspectExists = aspectExists(historicalSnapshot, aspectPath);
+
+  const currentFiles = currentAspectExists ? sourceFilesForAspect(currentSnapshot, aspectPath) : [];
+  const historicalFiles = historicalAspectExists ? sourceFilesForAspect(historicalSnapshot, aspectPath) : [];
+
+  // Determine aspect-level status
+  let aspectStatus: "added" | "removed" | "modified" | "unchanged";
+  if (!historicalAspectExists && currentAspectExists) {
+    aspectStatus = "added";
+  } else if (historicalAspectExists && !currentAspectExists) {
+    aspectStatus = "removed";
+  } else {
+    aspectStatus = "unchanged"; // Will be updated if any file differs
+  }
+
+  // Build union of paths for per-file comparison
+  const allPaths = new Set([...currentFiles, ...historicalFiles]);
   const maxFileBytes = 2 * 1024 * 1024;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "alpha-source-diff-"));
 
   try {
-    // Build aggregated aspect content for both versions
-    const currentContent = buildAspectContent(currentFiles, dirResult.dir, repoResult.repoDir, null, maxFileBytes);
-    const historicalContent = buildAspectContent(historicalFiles, dirResult.dir, repoResult.repoDir, tag, maxFileBytes);
+    const fileDiffs: FileDiff[] = [];
+    let totalAdded = 0, totalRemoved = 0;
 
-    // Determine aspect-level status from aggregated content
-    let aspectStatus: "added" | "removed" | "modified" | "unchanged";
-    if (historicalFiles.length === 0 && currentFiles.length > 0) {
-      aspectStatus = "added";
-    } else if (currentFiles.length === 0 && historicalFiles.length > 0) {
-      aspectStatus = "removed";
-    } else if (currentContent === historicalContent) {
-      aspectStatus = "unchanged";
-    } else {
-      aspectStatus = "modified";
+    for (const sourcePath of allPaths) {
+      // Determine if file exists on each side
+      const inCurrent = currentFiles.includes(sourcePath);
+      const inHistorical = historicalFiles.includes(sourcePath);
+
+      // Read content if it exists
+      let currentContent: string | null = null;
+      let historicalContent: string | null = null;
+
+      if (inCurrent) {
+        currentContent = readCurrentSource(dirResult.dir, sourcePath, maxFileBytes);
+        if (currentContent === null) throw new Error(`源码文件无法安全读取或超过 2 MiB：${sourcePath}`);
+      }
+      if (inHistorical) {
+        historicalContent = readTaggedSource(repoResult.repoDir, tag, sourcePath, maxFileBytes);
+        if (historicalContent === null) throw new Error(`Tag 源码文件无法安全读取或超过 2 MiB：${sourcePath}`);
+      }
+
+      let status: "added" | "removed" | "modified";
+      let patch = "";
+      let addedLines = 0, removedLines = 0;
+
+      if (inCurrent && !inHistorical) {
+        // Added in current
+        status = "added";
+        const result = generateFilePatch(currentContent, null, sourcePath, repoResult.repoDir, tempDir);
+        patch = result.patch;
+        addedLines = result.addedLines;
+      } else if (!inCurrent && inHistorical) {
+        // Removed from current
+        status = "removed";
+        const result = generateFilePatch(null, historicalContent, sourcePath, repoResult.repoDir, tempDir);
+        patch = result.patch;
+        removedLines = result.removedLines;
+      } else {
+        // Both exist, compare content
+        if (currentContent === historicalContent) {
+          continue; // No change
+        }
+        status = "modified";
+        const result = generateFilePatch(currentContent, historicalContent, sourcePath, repoResult.repoDir, tempDir);
+        patch = result.patch;
+        addedLines = result.addedLines;
+        removedLines = result.removedLines;
+      }
+
+      // Only update aspectStatus to modified if aspect existed on both sides
+      if (historicalAspectExists && currentAspectExists && aspectStatus === "unchanged") {
+        aspectStatus = "modified";
+      }
+
+      totalAdded += addedLines;
+      totalRemoved += removedLines;
+
+      fileDiffs.push({
+        path: sourcePath,
+        status,
+        patch,
+        addedLines,
+        removedLines,
+        lineCount: currentContent ? countLines(currentContent) : 0,
+      });
     }
 
-    // Generate per-file diffs for display
-    const files = diffAspectContent(
-      currentFiles,
-      historicalFiles,
-      dirResult.dir,
-      repoResult.repoDir,
-      tag,
-      tempDir,
-    );
-
-    return { status: 200, body: { tag, aspect: aspectPath, files, aspectStatus } };
+    return {
+      status: 200,
+      body: {
+        tag,
+        aspect: aspectPath,
+        aspectStatus,
+        files: fileDiffs,
+        addedLines: totalAdded,
+        removedLines: totalRemoved,
+      },
+    };
   } catch (error) {
     const status = error instanceof Error && error.message.startsWith("源码文件无法") ? 422 : 500;
     return { status, body: { error: error instanceof Error ? error.message : "源码差异生成失败" } };

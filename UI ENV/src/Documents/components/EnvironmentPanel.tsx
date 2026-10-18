@@ -48,7 +48,8 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
     <DesignDistribution label="Environment" groups={projectDistributionGroups(comparisonEnvironments).map(group=>{
       const current=environments.find(item=>item.name===group.id),previous=previousEnvironments.find(item=>item.name===group.id);
       const featureChanges=comparisonActive?countFeatureChanges(current?.parts.domains.flatMap(item=>item.documents||[])||[],previous?.parts.domains.flatMap(item=>item.documents||[])||[]):undefined;
-      return {...group,title:displayEnvName(group.title),envName:group.id,featureChanges};
+      const currentStats=current?projectDistributionGroups([current])[0]?.stats||[]:[];
+      return {...group,stats:currentStats,title:displayEnvName(group.title),envName:group.id,featureChanges};
     })} activeId={view.activeName} onChange={envName=>onDocsFocus({envName})}/>
     {activeEnv ?
       <div className="doc-tabbed-panel panel-content-grid is-document env-body" style={{"--domain-accent":colors[activeDomain?.name || ""]} as CSSProperties}>
@@ -60,7 +61,8 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
               const currentDomain=env?.parts.domains.find(item=>item.name===group.id);
               const prior=previousEnv?.parts.domains.find(item=>item.name===group.id);
               const featureChanges=comparisonActive?countFeatureChanges(currentDomain?.documents||[],prior?.documents||[]):undefined;
-              return {...group,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges};
+              const currentStats=currentDomain?environmentDistributionGroups([currentDomain])[0]?.stats||[]:[];
+              return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges};
             })} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:activeEnv.name,domain:name})}/>
             <div className="doc-tabbed-panel env-domain-scroll">{activeDomain ? (comparisonActive
               ? <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={!!domain!==!!previousDomain || (!!domain && !!previousDomain && domain.intro.trim()!==previousDomain.intro.trim())} current={domain ? <DomainSection envName={env!.name} domain={domain}/> : null} previous={previousDomain ? <DomainSection envName={previousEnv!.name} domain={previousDomain}/> : null}/>
@@ -96,7 +98,7 @@ export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENT
       <DesignDistribution label="Aspect" groups={distributionDomain?aspectDistributionGroups(distributionDomain).map((group,index)=>{
         const currentDoc=docs.find(doc=>doc.path===group.id),prior=previousDocs.find(doc=>doc.path===group.id);
         const featureChanges=comparisonActive?countFeatureChanges(currentDoc?[currentDoc]:[],prior?[prior]:[]):undefined;
-        return {...group,id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${group.id}`,featureChanges};
+        return {...group,stats:currentDoc?.resolvedImplementationFileStats||[],id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${group.id}`,featureChanges};
       }):[]} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile})}/>
       {activeAspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" data-env={activeEnv.name} data-domain={activeDomain.name} data-internal-file={activeId} data-entity-type="Aspect">
         <div className="domain-design-desc"><DesignDescription key={activeAspect.path} reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange}/></div>

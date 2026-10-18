@@ -67,14 +67,23 @@ test("project compare: historical tag has stable project content", () => {
   assert.ok(result.body.projectDoc.markdown);
 });
 
-test("project source diff: loadSourceDiff returns aspect status", () => {
-  // Use a real aspect from the project to test the API
+test("project source diff: loadSourceDiff returns per-file diff list", () => {
   const result = loadSourceDiff(MAIN_PROJECT, ALPHA_TAG, "Backend ENV.Workspace.Project Discovery");
   assert.equal(result.status, 200);
   assert.equal(result.body.tag, ALPHA_TAG);
   assert.equal(result.body.aspect, "Backend ENV.Workspace.Project Discovery");
   assert.ok(["added", "removed", "modified", "unchanged"].includes(result.body.aspectStatus));
   assert.ok(Array.isArray(result.body.files));
+  assert.ok(typeof result.body.addedLines === "number");
+  assert.ok(typeof result.body.removedLines === "number");
+  for (const file of result.body.files) {
+    assert.ok(typeof file.path === "string");
+    assert.ok(["added", "removed", "modified"].includes(file.status));
+    assert.ok(typeof file.patch === "string");
+    assert.ok(typeof file.addedLines === "number");
+    assert.ok(typeof file.removedLines === "number");
+    assert.ok(typeof file.lineCount === "number");
+  }
 });
 
 test("project source diff: loadSourceDiff rejects invalid inputs", () => {
@@ -84,40 +93,66 @@ test("project source diff: loadSourceDiff rejects invalid inputs", () => {
   assert.equal(loadSourceDiff(MAIN_PROJECT, "refs/tags/alpha-1.1.060", "aspect").status, 400);
 });
 
-// Focused tests for aspect-level source diff semantics using a temp project
-test("project source diff: content changed but same paths -> modified", (t) => {
-  const name = "test-diff-modified-" + Date.now();
+// Helper to create test project fixture
+function createTestProject(name, ownership, includeAspect = true) {
   const dir = path.join(PROJECTS_ROOT, name);
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
 
-  // Create project.json with aspect and source file
+  const aspects = includeAspect ? [{
+    aspect: "TestFeature",
+    featureGroups: [{
+      title: "Test",
+      features: [{ summary: "test feature", descriptionMarkdown: "" }]
+    }],
+    implementedInterfaces: []
+  }] : [];
+
   const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] },
+    schemaVersion: 3,
+    name: name,
+    versionLabel: "test",
+    summaryMarkdown: "Test project",
+    sourceOwnership: ownership || {},
     environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: ["src/feature.ts"]
-        }]
-      }] }
+      name: "Backend ENV",
+      introMarkdown: "",
+      domains: [{
+        name: "Workspace",
+        introMarkdown: "",
+        aspects: aspects,
+        interfaces: []
+      }]
     }]
   };
+
   fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  return { dir, project };
+}
 
-  // Create source file
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src", "feature.ts"), "function hello() { return 'original'; }\n");
+function setupGit(dir, files) {
+  // Write source files
+  for (const [filePath, content] of Object.entries(files)) {
+    const fullPath = path.join(dir, filePath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, content);
+  }
 
-  // Initialize git, commit, tag
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
+  execSync("git init", { cwd: dir });
+  execSync("git config user.email \"test@test.com\"", { cwd: dir });
+  execSync("git config user.name \"Test\"", { cwd: dir });
+  execSync("git add .", { cwd: dir });
+  execSync("git commit -m \"initial\"", { cwd: dir });
+  execSync("git tag alpha-1.0.000", { cwd: dir });
+}
 
-  // Modify content (same path)
+test("project source diff: content changed but same paths -> modified", (t) => {
+  const name = "test-diff-modified-" + Date.now();
+  const { dir } = createTestProject(name, { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] });
+
+  setupGit(dir, { "src/feature.ts": "function hello() { return 'original'; }\n" });
+
+  // Modify content (same path) - NOT committed (workspace vs tag)
   fs.writeFileSync(path.join(dir, "src", "feature.ts"), "function hello() { return 'modified'; }\n");
 
   t.after(() => {
@@ -127,49 +162,53 @@ test("project source diff: content changed but same paths -> modified", (t) => {
   const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
   assert.equal(result.status, 200);
   assert.equal(result.body.aspectStatus, "modified");
-  assert.ok(result.body.files.length >= 1);
-  assert.equal(result.body.files[0].path, "src/feature.ts");
-  assert.ok(result.body.files[0].patch.includes("'modified'"));
-  assert.ok(result.body.files[0].patch.includes("'original'"));
+  assert.equal(result.body.files.length, 1);
+  const fileDiff = result.body.files[0];
+  assert.equal(fileDiff.path, "src/feature.ts");
+  assert.equal(fileDiff.status, "modified");
+  assert.ok(fileDiff.patch.length > 0);
+  assert.ok(fileDiff.patch.includes("'modified'"));
+  assert.ok(fileDiff.patch.includes("'original'"));
+  assert.ok(result.body.addedLines > 0 || result.body.removedLines > 0);
 });
 
-test("project source diff: file renamed but same content -> modified (not added+removed)", (t) => {
+test("project source diff: statement order change remains visible in Aspect diff", (t) => {
+  const name = "test-diff-order-" + Date.now();
+  const { dir } = createTestProject(name, { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] });
+
+  setupGit(dir, { "src/feature.ts": "first();\nsecond();\n" });
+  fs.writeFileSync(path.join(dir, "src", "feature.ts"), "second();\nfirst();\n");
+
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
+  assert.equal(result.status, 200);
+  assert.equal(result.body.aspectStatus, "modified");
+  assert.equal(result.body.files.length, 1);
+  const fileDiff = result.body.files[0];
+  assert.equal(fileDiff.path, "src/feature.ts");
+  assert.equal(fileDiff.status, "modified");
+  assert.ok(fileDiff.addedLines > 0);
+  assert.ok(fileDiff.removedLines > 0);
+  assert.ok(result.body.addedLines > 0);
+  assert.ok(result.body.removedLines > 0);
+});
+
+test("project source diff: file renamed but same content -> old removed + new added", (t) => {
   const name = "test-diff-rename-" + Date.now();
-  const dir = path.join(PROJECTS_ROOT, name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
+  const { dir } = createTestProject(name, { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] });
 
-  const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] },
-    environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: ["src/feature.ts"]
-        }]
-      }] }
-    }]
-  };
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
-
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src", "feature.ts"), "function hello() { return 'same'; }\n");
-
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
+  setupGit(dir, { "src/feature.ts": "function hello() { return 'same'; }\n" });
 
   // Rename file (same content)
   fs.unlinkSync(path.join(dir, "src", "feature.ts"));
   fs.writeFileSync(path.join(dir, "src", "renamed.ts"), "function hello() { return 'same'; }\n");
 
   // Update project.json to point to new file
+  const projectJson = path.join(dir, ".Alpha_Workspace", "project.json");
+  const project = JSON.parse(fs.readFileSync(projectJson, "utf8"));
   project.sourceOwnership = { "src/renamed.ts": ["Backend ENV.Workspace.TestFeature"] };
-  project.environments[0].parts.domains[0].documents[0].resolvedImplementationFiles = ["src/renamed.ts"];
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  fs.writeFileSync(projectJson, JSON.stringify(project));
 
   t.after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -177,55 +216,38 @@ test("project source diff: file renamed but same content -> modified (not added+
 
   const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
   assert.equal(result.status, 200);
-  // Aspect-level: content is the same, just path changed -> modified (not added+removed)
   assert.equal(result.body.aspectStatus, "modified");
-  // But individual files show added/removed for display
-  const added = result.body.files.find(f => f.status === "added");
-  const removed = result.body.files.find(f => f.status === "removed");
-  assert.ok(added, "renamed file should appear as added");
-  assert.ok(removed, "old file should appear as removed");
+  assert.equal(result.body.files.length, 2);
+  const removedFile = result.body.files.find(f => f.path === "src/feature.ts");
+  const addedFile = result.body.files.find(f => f.path === "src/renamed.ts");
+  assert.ok(removedFile, "old path should appear as removed");
+  assert.ok(addedFile, "new path should appear as added");
+  assert.equal(removedFile.status, "removed");
+  assert.equal(addedFile.status, "added");
+  // Content is the same but paths differ: old removed, new added
+  assert.equal(result.body.addedLines, 1);
+  assert.equal(result.body.removedLines, 1);
 });
 
-test("project source diff: file split into two -> modified (not removed+2 added)", (t) => {
+test("project source diff: file split into two -> old removed + 2 added", (t) => {
   const name = "test-diff-split-" + Date.now();
-  const dir = path.join(PROJECTS_ROOT, name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
+  const { dir } = createTestProject(name, { "src/combined.ts": ["Backend ENV.Workspace.TestFeature"] });
 
-  const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: { "src/combined.ts": ["Backend ENV.Workspace.TestFeature"] },
-    environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: ["src/combined.ts"]
-        }]
-      }] }
-    }]
-  };
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
-
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src", "combined.ts"), "function partA() { return 'A'; }\nfunction partB() { return 'B'; }\n");
-
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
+  setupGit(dir, { "src/combined.ts": "function partA() { return 'A'; }\nfunction partB() { return 'B'; }\n" });
 
   // Split into two files
   fs.unlinkSync(path.join(dir, "src", "combined.ts"));
   fs.writeFileSync(path.join(dir, "src", "partA.ts"), "function partA() { return 'A'; }\n");
   fs.writeFileSync(path.join(dir, "src", "partB.ts"), "function partB() { return 'B'; }\n");
 
+  // Update project.json
+  const projectJson = path.join(dir, ".Alpha_Workspace", "project.json");
+  const project = JSON.parse(fs.readFileSync(projectJson, "utf8"));
   project.sourceOwnership = {
     "src/partA.ts": ["Backend ENV.Workspace.TestFeature"],
     "src/partB.ts": ["Backend ENV.Workspace.TestFeature"]
   };
-  project.environments[0].parts.domains[0].documents[0].resolvedImplementationFiles = ["src/partA.ts", "src/partB.ts"];
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  fs.writeFileSync(projectJson, JSON.stringify(project));
 
   t.after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -233,48 +255,46 @@ test("project source diff: file split into two -> modified (not removed+2 added)
 
   const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
   assert.equal(result.status, 200);
-  // Aspect-level: content is same, just split -> modified
   assert.equal(result.body.aspectStatus, "modified");
-  // Individual files show split
-  assert.ok(result.body.files.some(f => f.path === "src/partA.ts" && f.status === "added"));
-  assert.ok(result.body.files.some(f => f.path === "src/partB.ts" && f.status === "added"));
-  assert.ok(result.body.files.some(f => f.path === "src/combined.ts" && f.status === "removed"));
+  assert.equal(result.body.files.length, 3);
+  const removedFile = result.body.files.find(f => f.path === "src/combined.ts");
+  const addedA = result.body.files.find(f => f.path === "src/partA.ts");
+  const addedB = result.body.files.find(f => f.path === "src/partB.ts");
+  assert.ok(removedFile, "original should appear as removed");
+  assert.ok(addedA, "partA should appear as added");
+  assert.ok(addedB, "partB should appear as added");
+  assert.equal(removedFile.status, "removed");
+  assert.equal(addedA.status, "added");
+  assert.equal(addedB.status, "added");
+  // Content split: original removed (2 lines), 2 new files added (1+1 lines)
+  assert.equal(result.body.addedLines, 2);
+  assert.equal(result.body.removedLines, 2);
 });
 
 test("project source diff: aspect exists only in current -> added", (t) => {
   const name = "test-diff-added-" + Date.now();
-  const dir = path.join(PROJECTS_ROOT, name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
+  const { dir } = createTestProject(name, {}, false); // Don't include aspect in tag version
 
-  // Tag version has no files for this aspect
-  const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: {},
-    environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: []
-        }]
-      }] }
-    }]
-  };
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  // Commit without aspect
+  setupGit(dir, {});
 
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
-
-  // Current version adds files for the aspect
+  // Current version: add aspect to project.json and source files
   fs.mkdirSync(path.join(dir, "src"), { recursive: true });
   fs.writeFileSync(path.join(dir, "src", "new.ts"), "function new() { return 'new'; }\n");
 
+  const projectJson = path.join(dir, ".Alpha_Workspace", "project.json");
+  const project = JSON.parse(fs.readFileSync(projectJson, "utf8"));
   project.sourceOwnership = { "src/new.ts": ["Backend ENV.Workspace.TestFeature"] };
-  project.environments[0].parts.domains[0].documents[0].resolvedImplementationFiles = ["src/new.ts"];
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  // Add the aspect definition to current version
+  project.environments[0].domains[0].aspects = [{
+    aspect: "TestFeature",
+    featureGroups: [{
+      title: "Test",
+      features: [{ summary: "test feature", descriptionMarkdown: "" }]
+    }],
+    implementedInterfaces: []
+  }];
+  fs.writeFileSync(projectJson, JSON.stringify(project));
 
   t.after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -283,44 +303,29 @@ test("project source diff: aspect exists only in current -> added", (t) => {
   const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
   assert.equal(result.status, 200);
   assert.equal(result.body.aspectStatus, "added");
+  assert.equal(result.body.files.length, 1);
+  const fileDiff = result.body.files[0];
+  assert.equal(fileDiff.path, "src/new.ts");
+  assert.equal(fileDiff.status, "added");
+  assert.ok(fileDiff.patch.includes("function new"));
+  assert.equal(result.body.addedLines, 1);
 });
 
 test("project source diff: aspect exists only in tag -> removed", (t) => {
   const name = "test-diff-removed-" + Date.now();
-  const dir = path.join(PROJECTS_ROOT, name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
+  const { dir } = createTestProject(name, { "src/old.ts": ["Backend ENV.Workspace.TestFeature"] });
 
-  // Tag version has files
-  const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: { "src/old.ts": ["Backend ENV.Workspace.TestFeature"] },
-    environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: ["src/old.ts"]
-        }]
-      }] }
-    }]
-  };
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  setupGit(dir, { "src/old.ts": "function old() { return 'old'; }\n" });
 
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src", "old.ts"), "function old() { return 'old'; }\n");
-
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
-
-  // Current version removes files
+  // Current version: remove aspect from project.json and source files
   fs.unlinkSync(path.join(dir, "src", "old.ts"));
 
+  const projectJson = path.join(dir, ".Alpha_Workspace", "project.json");
+  const project = JSON.parse(fs.readFileSync(projectJson, "utf8"));
   project.sourceOwnership = {};
-  project.environments[0].parts.domains[0].documents[0].resolvedImplementationFiles = [];
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
+  // Remove the aspect definition
+  project.environments[0].domains[0].aspects = [];
+  fs.writeFileSync(projectJson, JSON.stringify(project));
 
   t.after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -329,36 +334,19 @@ test("project source diff: aspect exists only in tag -> removed", (t) => {
   const result = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
   assert.equal(result.status, 200);
   assert.equal(result.body.aspectStatus, "removed");
+  assert.equal(result.body.files.length, 1);
+  const fileDiff = result.body.files[0];
+  assert.equal(fileDiff.path, "src/old.ts");
+  assert.equal(fileDiff.status, "removed");
+  assert.ok(fileDiff.patch.includes("function old"));
+  assert.equal(result.body.removedLines, 1);
 });
 
 test("project source diff: no changes -> unchanged", (t) => {
   const name = "test-diff-unchanged-" + Date.now();
-  const dir = path.join(PROJECTS_ROOT, name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(path.join(dir, ".Alpha_Workspace"), { recursive: true });
+  const { dir } = createTestProject(name, { "src/same.ts": ["Backend ENV.Workspace.TestFeature"] });
 
-  const project = {
-    schemaVersion: 3, name, versionLabel: "test", summaryMarkdown: "Test",
-    sourceOwnership: { "src/same.ts": ["Backend ENV.Workspace.TestFeature"] },
-    environments: [{
-      name: "Backend ENV", parts: { domains: [{
-        name: "Workspace", documents: [{
-          aspect: "TestFeature", resolvedImplementationFiles: ["src/same.ts"]
-        }]
-      }] }
-    }]
-  };
-  fs.writeFileSync(path.join(dir, ".Alpha_Workspace", "project.json"), JSON.stringify(project));
-
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src", "same.ts"), "function same() { return 'same'; }\n");
-
-  execSync(`git init`, { cwd: dir });
-  execSync(`git config user.email "test@test.com"`);
-  execSync(`git config user.name "Test"`);
-  execSync(`git add .`);
-  execSync(`git commit -m "initial"`);
-  execSync(`git tag alpha-1.0.000`);
+  setupGit(dir, { "src/same.ts": "function same() { return 'same'; }\n" });
 
   // No changes to source
   t.after(() => {
@@ -369,4 +357,6 @@ test("project source diff: no changes -> unchanged", (t) => {
   assert.equal(result.status, 200);
   assert.equal(result.body.aspectStatus, "unchanged");
   assert.equal(result.body.files.length, 0);
+  assert.equal(result.body.addedLines, 0);
+  assert.equal(result.body.removedLines, 0);
 });

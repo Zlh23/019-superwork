@@ -4,6 +4,7 @@ import type {EnvironmentDoc,ProjectSnapshotDTO} from "@/shared/bridge/appBridge"
 import {resolveDocumentNavigation} from "./documentNavigation";
 import {type FocusInput,type WorkspaceFocus} from "./model";
 import {readPersistedFocus,writePersistedFocus} from "./persistContext";
+import {focusToken} from "./focusToken";
 
 const focusParam="focus";
 const obsoleteFocusParams=["focusEnv","focusDomain","focusAspect","focusInterface"] as const;
@@ -27,13 +28,7 @@ function readFocusIdFromUrl(url:URL,project:string):string|null {
 
 function focusCode(focus:WorkspaceFocus):string {
   const value=JSON.stringify([focus.envName,focus.domain||"",focus.internalFile||"",focus.interface||""]);
-  let first=0x811c9dc5,second=0x9e3779b9;
-  for(let index=0;index<value.length;index++){
-    const codeUnit=value.charCodeAt(index);
-    first=Math.imul(first^codeUnit,0x01000193);
-    second=Math.imul(second^codeUnit,0x85ebca6b);
-  }
-  return `f${(first>>>0).toString(16).padStart(8,"0")}${(second>>>0).toString(16).padStart(8,"0")}`;
+  return focusToken("f",value);
 }
 
 function resolveFocusCode(environments:EnvironmentDoc[],id:string):WorkspaceFocus|null {

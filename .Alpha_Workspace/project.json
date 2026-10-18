@@ -152,39 +152,48 @@
                     {
                       "summary": "HTTP 只读入口提供可比较的 Git tag 列表和历史项目快照。",
                       "descriptionMarkdown": "`GET /api/project/tags?name=<project>` 返回符合产品版本格式且有可解析项目 JSON 的 tag，按数值版本降序排列；`GET /api/project/compare?name=<project>&tag=<tag>` 返回指定 tag 的历史项目快照，包含 `projectVersionLabel`、项目说明、Environment 文档、`sourceOwnership` 与诊断，并附加所选 `tag`，供 UI 与当前 `/api/project` 快照比较。两者只读，不 checkout、不改写工作区。非法项目或 tag 参数返回 400，项目或 tag 不存在返回 404，历史项目 JSON 无法解析返回 422。tag 名须匹配 `alpha|beta-主版本.次版本.三位序号`，并可带 `-描述`。"
+                    },
+                    {
+                      "summary": "HTTP 只读入口提供 Aspect 级别的历史源码比较。",
+                      "descriptionMarkdown": "`GET /api/project/source-diff?name=<project>&tag=<tag>&aspect=<aspect>` 返回指定 Aspect 在当前工作区与历史 tag 之间的逐文件源码差异。响应顶层包含 `tag`、`aspect`、`aspectStatus`（added/removed/modified/unchanged）、文件列表 `files` 及汇总 `addedLines`/`removedLines`。每个变更文件包含 `path`、`status`（added/removed/modified）、Git-Diff 风格 `patch`、`addedLines`、`removedLines` 和当前行数 `lineCount`。重命名显示为删除旧路径加新增新路径；未变更文件不出现在数组中。Aspect 路径格式为 `Environment//Domain//Aspect`。非法项目或 tag 返回 400，项目或 tag 不存在返回 404，Aspect 路径无效返回 400，源码读取失败返回 422。"
                     }
                   ]
                 }
               ],
               "implementedInterfaces": [
-                "serveProject()",
                 "serveProjects()",
+                "serveProject()",
                 "serveMcp()",
                 "serveProjectTags()",
-                "serveProjectComparison()"
+                "serveProjectComparison()",
+                "serveProjectSourceDiff()"
               ]
             }
           ],
           "interfaces": [
             {
-              "sig": "serveProject()",
-              "markdown": "# serveProject()\n\nGET /api/project 返回 Alpha 1.1 项目快照与诊断。每个 Environment 携带 `scope`（`main` 或 `demo`）；main UI 只展示 main，独立 Demo 客户端运行 demo Environment。非法名称、缺少 project.json、读取失败和不支持的方法使用明确 HTTP 状态。"
+              "sig": "serveProjects()",
+              "markdown": "# serveProjects()\n\nGET `/api/projects` 返回可读取的项目目录名列表。只读接口，用于客户端发现可用的项目。"
             },
             {
-              "sig": "serveProjects()",
-              "markdown": "# serveProjects()\n\nGET /api/projects 返回可读取的项目目录。"
+              "sig": "serveProject()",
+              "markdown": "# serveProject()\n\nGET `/api/project?name=<project>` 返回指定项目的文档快照与诊断。只读接口，客户端通过项目名读取项目结构、Environment 文档和源码归属信息。"
             },
             {
               "sig": "serveMcp()",
-              "markdown": "# serveMcp()\n\n在 POST /mcp 挂载 Streamable HTTP MCP 服务，提供 Environment、Domain、Aspect 和源码认领四种粒度的读取、创建、更新、删除工具。写入前执行完整项目结构与源码认领校验，并以原子替换保存 project.json；校验失败时保留原文件，且文档操作不修改源码文件。\n\n`environment.configure` 可分别更新 `projectName` 和 `versionLabel`，项目目录标识不变。\n\n`environment.scope` 支持 `main` 和 `demo`。demo Environment 的源码位于 `.Demo/<Environment>/src/`。"
+              "markdown": "# serveMcp()\n\nPOST `/mcp` 暴露 Streamable HTTP MCP 端点，供 Agent 使用 `environment`、`domain`、`aspect`、`source_ownership`、`status` 等工具读取和管理项目文档。"
             },
             {
               "sig": "serveProjectTags()",
-              "markdown": "# serveProjectTags()\n\nGET `/api/project/tags?name=<project>` 列出可用于比较的 Alpha/Beta 产品版本 tag。"
+              "markdown": "# serveProjectTags()\n\nGET `/api/project/tags?name=<project>` 返回符合产品版本格式且有可解析项目 JSON 的 Git tag 列表，按数值版本降序排列。只读接口，不 checkout、不改写工作区。"
             },
             {
               "sig": "serveProjectComparison()",
-              "markdown": "# serveProjectComparison()\n\nGET `/api/project/compare?name=<project>&tag=<tag>` 返回指定 tag 中的历史 `.Alpha_Workspace/project.json` 快照；不切换分支或工作区。"
+              "markdown": "# serveProjectComparison()\n\nGET `/api/project/compare?name=<project>&tag=<tag>` 返回指定 tag 的历史项目快照，包含项目显示版本、项目说明、Environment 文档、源码认领映射及诊断，并附加所选 tag。只读接口，用于与当前快照比较。"
+            },
+            {
+              "sig": "serveProjectSourceDiff()",
+              "markdown": "# serveProjectSourceDiff()\n\nGET `/api/project/source-diff?name=<project>&tag=<tag>&aspect=<aspect>` 返回指定 Aspect 在当前工作区与历史 tag 之间的逐文件源码差异。响应包含 tag、aspect、aspectStatus、变更文件列表及增删行数汇总。"
             }
           ]
         },
@@ -465,6 +474,10 @@
                     {
                       "summary": "Feature 卡片的展开状态随 URL 分享并在刷新后恢复。",
                       "descriptionMarkdown": "每个展开中的 Feature 以 `featureId` 查询参数保存；值为根据 Feature 摘要生成的稳定短 ID，不包含 Feature Group 标题。允许多个 `featureId` 参数以恢复多张展开卡片；对应的 Feature Group 会根据当前文档结构自动展开。关闭 Feature 会移除对应参数，关闭含展开 Feature 的 Feature Group 会清除该组的展开状态。切换项目、Main/Demo 视图或 Aspect 时会清除旧 Feature 展开位置。"
+                    },
+                    {
+                      "summary": "接口选择和比较源码文件的 Focus 可通过 URL 分享并在刷新后恢复。",
+                      "descriptionMarkdown": "当前接口继续写入紧凑的 `focus` ID。版本比较中若选中的接口仅存在于历史或当前版本，会将其签名作用域编码为短 ID；源码比较把已选文件路径编码为短 ID。刷新后，工作台在当前与历史快照候选项就绪后还原对应接口或源码文件；路径和签名本身不直接出现在 URL 中。切换项目、视图或 Aspect 时会清除不再适用的选择。"
                     }
                   ]
                 },
@@ -571,6 +584,10 @@
                     {
                       "summary": "同一源码可以被多个 Aspect 认领。",
                       "descriptionMarkdown": "一个源码文件可以在 `sourceOwnership` 中映射到多个 Aspect ID。每个 Aspect 的源码树都会显示该文件，文件在不同 Aspect 中各自独立呈现。"
+                    },
+                    {
+                      "summary": "版本比较中的分布饼图始终按当前本地源码统计。",
+                      "descriptionMarkdown": "Environment、Domain 和 Aspect 的分布饼图在版本比较中，仍只使用当前本地快照的源码路径与行数计算比例。历史 tag 仅用于保留可对比的条目和变化徽章，不参与饼图统计；历史独有条目在图中的当前源码统计为零。"
                     }
                   ]
                 },
@@ -579,7 +596,7 @@
                   "features": [
                     {
                       "summary": "接口列表显示在右侧接口栏上方左侧，与源码树横向并列，位于完整 Markdown 内容上方。",
-                      "descriptionMarkdown": "接口列表和源码树横向排列在右侧接口栏的上方区域，完整接口 Markdown 说明在下方。三个区域各自独立滚动，互不影响。"
+                      "descriptionMarkdown": "接口列表和源码树横向排列在右侧接口栏的上方区域，完整接口 Markdown 说明在下方。三个区域各自独立滚动，互不影响。\n\n接口卡片标题显示接口名并位于上方，字号突出且不带签名参数括号；标题下方不显示输入/输出字样，以箭头区分输入和输出。宽卡片左右并排并显示向右箭头，窄卡片上下排列并显示向下箭头。\n\n接口卡片仅显示参数名与类型；不把路由文档中的尖括号占位值自动转换成参数描述。"
                     },
                     {
                       "summary": "接口列表中的条目可以选择。",
@@ -637,8 +654,8 @@
                       "descriptionMarkdown": "中间区域展示 Aspect 和 Feature Group 卡片。"
                     },
                     {
-                      "summary": "右侧上方从左到右并列展示接口列表和源码树，两者独立滚动，中间有独立垂直拖动分隔条；接口/源码组与下方伪代码说明之间有独立水平拖动分隔条。",
-                      "descriptionMarkdown": "右侧上方从左到右并列展示接口列表和源码树，两者独立滚动；中间有独立的垂直拖动分隔条。接口/源码组与下方伪代码说明之间还有独立的水平拖动分隔条。默认上区高度为 22%，栏宽默认 42%/58%，内部分隔条边界分别为 22%–78%、18%–62%；上方高度默认收紧以减少空白。源码对比时继续先显示树和增删行数，点文件后显示单文件 unified diff。"
+                      "summary": "接口卡片按标题和输入/输出字段展示，标签与内容保持连续连接。",
+                      "descriptionMarkdown": "接口选择卡片按标题、输入、输出分层展示；每个字段显示名称和类型，签名或 README 未提供类型时明确显示未注明。接口列表与源码树从左到右并列并独立滚动，中间有独立垂直拖动分隔条；接口/源码组与下方伪代码说明之间还有独立水平拖动分隔条。默认上区高度为 22%，栏宽默认 42%/58%，内部分隔条边界分别为 22%–78%、18%–62%；上方高度默认收紧以减少空白。 标签按钮统一预留增减徽章高度，因此有徽章和无徽章时，标签与下方内容面板保持等高、连续连接。"
                     }
                   ]
                 },
@@ -702,11 +719,16 @@
                   "features": [
                     {
                       "summary": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。",
-                      "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。"
-                    },
+                      "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。接口列表按完整签名匹配：新接口显示 +，历史接口显示 −；同签名接口的 README 内容变化时显示 ~，选择后并排查看当前与历史说明。新增或删除接口只展示对应版本的接口说明，不制造空白对照栏；未变化接口不展示比较栏。"
+                    }
+                  ]
+                },
+                {
+                  "title": "源码比较",
+                  "features": [
                     {
-                      "summary": "Aspect 源码按 GitHub 风格的 unified diff 展示版本改动。",
-                      "descriptionMarkdown": "Aspect 源码按 GitHub 风格的 unified diff 展示版本改动。"
+                      "summary": "源码比较以文件卡片展示当前工作区相对所选 Git tag 的逐文件变化。",
+                      "descriptionMarkdown": "源码比较针对当前本地工作区与所选 Git tag，按 Aspect 已认领的源码路径逐文件比较。源码树合并当前与历史路径；每张文件卡片显示当前行数及行数进度，发生变化时在文件名旁显示 +、− 或 ~ 状态，以及该文件自身的新增/删除行数徽章。点击文件卡片查看该文件的 Git-Diff 风格 unified diff 和双列行号；点击未变化文件会显示“该文件无源码变化”。仅历史版本存在的已删除文件仍保留在树中，当前行数显示为 0。文件路径变化按旧路径删除、新路径新增呈现。"
                     }
                   ]
                 }
@@ -1246,7 +1268,10 @@
     ],
     "UI ENV/src/Documents/components/ChangeBadge.tsx": [
       "UI ENV.Documents.结构内容阅读"
+    ],
+    "UI ENV/src/Context/focusToken.ts": [
+      "UI ENV.Context.项目与阅读位置"
     ]
   },
-  "versionLabel": "alpha-1.1.061-document-compare"
+  "versionLabel": "alpha-1.2.000"
 }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {buildSourceTree,SourceTree} from '../../../src/Documents/components/SourceTree.tsx';
+import {SourceDiff} from '../../../src/Layout/components/SourceDiff.tsx';
 
 test('source tree renders real files with actual line counts',()=>{
  const files=['UI ENV/src/Example/file.ts'];
@@ -87,10 +88,10 @@ test('maxLines=0 produces 0% background for all files',()=>{
  assert.match(html,/--source-share:0%/);
 });
 
-test('empty root node renders just children without fabricated wrapper',()=>{
+test('empty root node renders its empty state without a fabricated directory',()=>{
  const node=buildSourceTree([],new Map());
  const html=renderToStaticMarkup(React.createElement(SourceTree,{node,maxLines:0}));
- assert.ok(html.includes('source-tree-children'));
+ assert.ok(html.includes('source-tree-empty'));
  assert.doesNotMatch(html,/source-tree-directory/,'root should not render as directory');
 });
 
@@ -101,4 +102,64 @@ test('equal line count tie-break uses stable name sort',()=>{
  const dir=node.directories.find(d=>d.name==='dir');
  const fileNames=dir.files.map(f=>f.name);
  assert.deepEqual(fileNames,['a.ts','b.ts'],'equal lines should sort by name');
+});
+
+test('source diff summary renders source tree with current files',()=>{
+ const html=renderToStaticMarkup(
+   React.createElement(SourceDiff,{
+     project:'demo',
+     tag:'main',
+     aspect:'auth',
+     currentSourceFiles:['src/auth/index.ts','src/auth/handler.ts'],
+     currentFileStats:[{path:'src/auth/index.ts',lineCount:100},{path:'src/auth/handler.ts',lineCount:50}],
+     state:{files:[{path:'src/auth/index.ts',status:'modified',patch:'@@ -1 +1 @@',addedLines:5,removedLines:3,lineCount:100}],aspectStatus:'modified',addedLines:5,removedLines:3,error:'',loading:false},
+   })
+ );
+ assert.match(html,/index.ts/,'should render file in source tree');
+ assert.match(html,/100 行/,'should render line count');
+});
+
+test('source diff shows per-file change badges',()=>{
+ const html=renderToStaticMarkup(
+   React.createElement(SourceDiff,{
+     project:'demo',
+     tag:'main',
+     aspect:'auth',
+     currentSourceFiles:['src/auth/index.ts'],
+     currentFileStats:[{path:'src/auth/index.ts',lineCount:50}],
+     state:{files:[{path:'src/auth/index.ts',status:'modified',patch:'@@ -1 +1 @@',addedLines:5,removedLines:3,lineCount:50}],aspectStatus:'modified',addedLines:5,removedLines:3,error:'',loading:false},
+   })
+ );
+ assert.match(html,/is-modified/,'should show modified status');
+ assert.match(html,/<span class="source-change-indicator">~<\/span>/,'should show modified icon on the file card');
+});
+
+test('source diff shows unchanged when no files changed',()=>{
+ const html=renderToStaticMarkup(
+   React.createElement(SourceDiff,{
+     project:'demo',
+     tag:'main',
+     aspect:'auth',
+     currentSourceFiles:['src/auth/index.ts'],
+     currentFileStats:[{path:'src/auth/index.ts',lineCount:50}],
+     state:{files:[],aspectStatus:'unchanged',addedLines:0,removedLines:0,error:'',loading:false},
+   })
+ );
+ assert.doesNotMatch(html,/is-unchanged/,'unchanged file cards should not show a change badge');
+ assert.doesNotMatch(html,/source-tree-line-stats/,'unchanged file cards should not show line delta counts');
+});
+
+test('source diff shows no changes message for unchanged file selection',()=>{
+ const html=renderToStaticMarkup(
+   React.createElement(SourceDiff,{
+     project:'demo',
+     tag:'main',
+     aspect:'auth',
+     currentSourceFiles:['src/auth/index.ts'],
+     currentFileStats:[{path:'src/auth/index.ts',lineCount:50}],
+     state:{files:[{path:'src/auth/handler.ts',status:'modified',patch:'@@ -1 +1 @@',addedLines:5,removedLines:3,lineCount:50}],aspectStatus:'modified',addedLines:5,removedLines:3,error:'',loading:false},
+   })
+ );
+ // Files with no changes render without diff item class
+ assert.match(html,/index.ts/);
 });

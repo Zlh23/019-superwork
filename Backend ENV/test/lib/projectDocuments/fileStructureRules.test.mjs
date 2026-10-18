@@ -203,6 +203,10 @@ test('source claims stay within the source Environment and Domain; shared can be
       name: "Backend ENV",
       introMarkdown: "",
       domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }]
+    }, {
+      name: "UI ENV",
+      introMarkdown: "",
+      domains: []
     }]
   };
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
@@ -217,7 +221,8 @@ test('source tree symlinks are rejected and excluded from inventory',t=>{
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const base=path.join(dir,'Backend ENV/src/Example');fs.mkdirSync(base,{recursive:true});
   fs.writeFileSync(path.join(base,'real.ts'),'');fs.symlinkSync(path.join(base,'real.ts'),path.join(base,'link.ts'));
-  fs.mkdirSync(path.join(dir,'.Alpha_Workspace'),{recursive:true});
+  const docsDir=path.join(dir,'.Alpha_Workspace');fs.mkdirSync(docsDir,{recursive:true});
+  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({environments:[{name:'Backend ENV'}]}));
   assert.deepEqual(listSourceFiles(dir),['Backend ENV/src/Example/real.ts']);
   const env=[{name:'Backend ENV',parts:{domains:[]}}];
   const warnings=buildSourceOwnershipIndex(dir,env,{docsDir:path.join(dir,'.Alpha_Workspace'),sourceOwnership:{}}).warnings.join('\n');
@@ -242,6 +247,6 @@ test('test files are rejected inside src',t=>{
   fs.mkdirSync(path.join(dir,'Backend ENV/src/Example'),{recursive:true});
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/one.test.ts'),'');
   fs.mkdirSync(path.join(dir,'.Alpha_Workspace'),{recursive:true});
-  const index=buildSourceOwnershipIndex(dir,[],{docsDir:path.join(dir,'.Alpha_Workspace'),sourceOwnership:{}});
+  const index=buildSourceOwnershipIndex(dir,[{name:'Backend ENV',parts:{domains:[]}}],{docsDir:path.join(dir,'.Alpha_Workspace'),sourceOwnership:{}});
   assert.ok(index.warnings.some(warning=>warning.includes('测试文件不得位于 src/')));
 });

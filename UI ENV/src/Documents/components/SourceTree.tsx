@@ -68,40 +68,30 @@ export function SourceTree({
     const changeIcon = hasChange ? (diffFile.status === "added" ? "+" : diffFile.status === "removed" ? "−" : "~") : "";
 
     if (onFileSelect) {
-      if (hasChange) {
-        const stats = computeLineStats(diffFile.patch);
-        const fileLineCount = diffLineCounts?.get(file.path) ?? file.lineCount;
-        return <button
-          type="button"
-          key={file.path}
-          className={`domain-design-source-item source-tree-diff-item${changeClass}`}
-          title={file.path}
-          onClick={() => onFileSelect(file.path)}
-          style={maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? ((fileLineCount) / maxLines) * 100 : 0}%` } as CSSProperties : undefined}
-        >
-          <span className="domain-design-source-heading">
-            <span className="source-change-indicator">{changeIcon}</span>
-            <span className="domain-design-source-name">{file.name}</span>
-            <span className="source-tree-line-stats">
-              {stats.added > 0 && <span className="source-tree-line-stats-added">+{stats.added}</span>}
-              {stats.deleted > 0 && <span className="source-tree-line-stats-removed">−{stats.deleted}</span>}
-            </span>
-            <span className="source-line-count">{fileLineCount} 行</span>
-          </span>
-        </button>;
-      }
       const fileLineCount = diffLineCounts?.get(file.path) ?? file.lineCount;
-      return <code
+      let badgeContent = null;
+      if (hasChange && diffFile) {
+        const stats = computeLineStats(diffFile.patch);
+        badgeContent = <span className="source-tree-line-stats">
+          {stats.added > 0 && <span className="source-tree-line-stats-added">+{stats.added}</span>}
+          {stats.deleted > 0 && <span className="source-tree-line-stats-removed">−{stats.deleted}</span>}
+        </span>;
+      }
+      return <button
+        type="button"
         key={file.path}
-        className="domain-design-source-item source-tree-diff-item"
+        className={`domain-design-source-item source-tree-diff-item${changeClass}`}
         title={file.path}
+        onClick={() => onFileSelect(file.path)}
         style={maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? ((fileLineCount) / maxLines) * 100 : 0}%` } as CSSProperties : undefined}
       >
         <span className="domain-design-source-heading">
-          <span className="source-tree-diff-name">{file.name}</span>
+          <span className="source-change-indicator">{changeIcon}</span>
+          <span className="domain-design-source-name">{file.name}</span>
+          {badgeContent}
           <span className="source-line-count">{fileLineCount} 行</span>
         </span>
-      </code>;
+      </button>;
     }
 
     return <code

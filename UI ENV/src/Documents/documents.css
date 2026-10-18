@@ -450,6 +450,29 @@
   color: color-mix(in srgb, var(--domain-accent, #d4d4d8) 72%, #f8fafc);
 }
 
+.design-method-list-item:has(.interface-contract__heading) { display:flex; flex-direction:column; align-items:stretch; gap:7px; padding:8px 10px; }
+.interface-contract__heading { display:flex; align-items:center; gap:7px; min-width:0; }
+.interface-contract__title { flex:1 1 auto; min-width:0; color:#e8edf4; font:650 16px/1.3 var(--font-mono),ui-monospace,monospace; overflow-wrap:anywhere; }
+.design-method-list-item.is-active .interface-contract__title { color:inherit; }
+.interface-contract__status { display:inline-flex; flex:none; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border:1px solid currentColor; border-radius:999px; font:700 11px/1 system-ui,sans-serif; }
+.interface-contract__status.is-added { color:#4ade80; }
+.interface-contract__status.is-removed { color:#f87171; }
+.interface-contract__status.is-modified { color:#a1a1aa; }
+.interface-contract__io { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:start; gap:8px; min-width:0; }
+.interface-contract__section { display:flex; min-width:0; flex-direction:column; gap:3px; color:#aeb8c4; font:10px/1.4 system-ui,sans-serif; white-space:normal; }
+.interface-contract__arrow { align-self:center; color:#78899d; font:600 15px/1 system-ui,sans-serif; }
+.interface-contract__arrow::before { content:"→"; }
+.interface-contract__field { display:grid; grid-template-columns:minmax(0,max-content) minmax(0,1fr); gap:2px 5px; align-items:baseline; padding-left:6px; overflow-wrap:anywhere; }
+.interface-contract__field code { color:#dbeafe; font:10px/1.4 var(--font-mono),ui-monospace,monospace; }
+.interface-contract__field > span { color:#b8c2cf; }
+.interface-contract__field small { grid-column:1/-1; color:#8994a3; font-size:9px; }
+.interface-contract__empty { padding-left:12px; color:#8792a1; }
+@container (max-width:360px) {
+  .interface-contract__io { grid-template-columns:minmax(0,1fr); gap:5px; }
+  .interface-contract__arrow { justify-self:center; }
+  .interface-contract__arrow::before { content:"↓"; }
+}
+
 @keyframes design-iface-stretch {
   from {
     max-height: 0;
@@ -713,6 +736,7 @@
 .distribution-navigation button[role="tab"] {
   position:relative; display:grid; width:100%;
   grid-template-columns:10px minmax(0,1fr) auto;
+  min-height:27px; box-sizing:border-box; align-content:center;
   border:1px solid #3a414c; border-top:2px solid #46505e;
   border-radius:6px 6px 0 0; padding:4px 9px; gap:2px 6px;
   line-height:1.2; text-align:left; background:#101419; cursor:pointer;
