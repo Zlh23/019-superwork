@@ -59,11 +59,13 @@ Use exact field names when reasoning about or calling MCP. Do not confuse `summa
 
 ## Workflow
 
-1. Use the model definitions above; do not require the target agent to read another repository's README, project summary, or implementation to learn these concepts.
+1. Treat the user's account of symptoms, wishes, and desired outcome as product intent, not yet as an implementation specification. Identify the intended observable behavior and any boundaries that are still unclear.
 2. Take the target project identifier from the user or task configuration. Never substitute the current repository's project identifier as a default. If none is provided, ask which managed project is in scope before reading or writing project data.
 3. Use the connected Alpha Workspace MCP `status`/`state` and the relevant `environment`, `domain`, `aspect`, or `source_ownership` reads. Follow the live tool schema and pass the selected target identifier as `project`.
-4. Follow the documented hierarchy and exact interface signatures. Search source only after the owning concepts are known; use search to inspect consumers, not to invent project structure.
-5. Return a concise context map: task → Environment → Domain → Aspect → Features/interfaces → source paths. Include warnings that affect the task.
-6. If an expected concept is missing or conflicts with the user's latest direction, report that specific gap before dependent edits.
+4. Locate the existing Feature that describes the behavior. If the intent adds, removes, or changes product behavior, route through `alpha-workspace-design` or `alpha-workspace-refactor` so the Feature delta is written and read back through MCP before code implementation. Do not let code search or an inferred fix replace this Feature step.
+5. For a purely internal refactor with no behavior change, identify the Feature that remains accurate and state that its contract is unchanged before implementation.
+6. Follow the documented hierarchy and exact interface signatures. Search source only after the owning concepts are known; use search to inspect consumers, not to invent project structure.
+7. Return a concise context map: user goal → Feature delta or unchanged Feature → Environment → Domain → Aspect → interfaces → source paths. Include warnings that affect the task.
+8. If the intended outcome is ambiguous, an expected Feature is missing, or current documentation conflicts with the user's latest direction, report the specific gap before dependent edits.
 
 This Skill is read-only. Use `alpha-workspace-design` to structure a target project, `alpha-workspace-refactor` for implementation, and `alpha-workspace-review` for independent verification.

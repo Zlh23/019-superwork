@@ -1092,8 +1092,8 @@
                       "descriptionMarkdown": "依据 Alpha Workspace 的 Project、Environment、Domain、Aspect、Feature、Interface 和源码归属关系理解任务范围，并以所选项目当前的 MCP 文档为准。"
                     },
                     {
-                      "summary": "提供后续工作的边界和当前警告。",
-                      "descriptionMarkdown": "返回相关接口的输入输出、Feature 行为边界、源码路径、当前 state.warnings，以及尚未解决的范围冲突。本 Skill 只读，不修改代码或项目文档。"
+                      "summary": "把用户目标映射到相关 Feature 并指出尚未明确的边界。",
+                      "descriptionMarkdown": "将用户描述的现象、愿望和目标作为产品意图，识别对应的现有 Feature 与可能的增加、修改或删除；本 Skill 只读取和整理上下文，不写入文档，具体 Feature 变更交由 Design 或 Refactor Skill 先通过 MCP 落实。"
                     }
                   ]
                 }
@@ -1106,15 +1106,19 @@
               "aspect": "Design",
               "featureGroups": [
                 {
-                  "title": "依据确认需求设计项目结构",
+                  "title": "先明确 Feature，再设计支撑结构",
                   "features": [
                     {
-                      "summary": "将产品需求映射到 Alpha Workspace 项目层级。",
-                      "descriptionMarkdown": "把项目意图、运行边界、职责领域、可独立实现的单元、产品能力、可调用接口，以及现存源码归属分别放到合适的层级。"
+                      "summary": "先把用户目标整理为明确的 Feature 增删改。",
+                      "descriptionMarkdown": "用户表达的现象、愿望和目标是产品意图，不是实现规格。先确定预期行为和边界，识别现有 Feature，并决定新增、修改或移除哪些 Feature；存在重要歧义时先澄清。"
+                    },
+                    {
+                      "summary": "根据确认后的 Feature 设计项目层级和接口。",
+                      "descriptionMarkdown": "以 MCP 中已写入并回读确认的 Feature 为产品行为契约，再建立必要的 Environment、Domain、Aspect、Feature Group 和接口。父级结构仅提供恰当归属，不替代 Feature 的定义。"
                     },
                     {
                       "summary": "通过 MCP 建立完整且可导航的项目文档。",
-                      "descriptionMarkdown": "通过所选项目的 MCP 创建或更新 Environment、Domain、Aspect、Feature Group、Feature、接口和现存源码的归属；回读结果，并报告未决事项和警告。"
+                      "descriptionMarkdown": "通过所选项目 MCP 更新 Feature 及其支撑结构，定义接口契约和现存源码归属；回读结果并报告未决事项与 state.warnings。"
                     }
                   ]
                 }
@@ -1127,15 +1131,19 @@
               "aspect": "Refactor",
               "featureGroups": [
                 {
-                  "title": "按已确认契约实施改动",
+                  "title": "先更新 Feature，再实施代码改动",
                   "features": [
                     {
-                      "summary": "在选定项目范围内实现用户要求的改动。",
-                      "descriptionMarkdown": "依据已确认的 Feature 和接口契约实施。修改或删除前核实消费者；除非用户明确要求改变，否则保持已确认的行为；跨 Aspect 的决策交回项目负责人。"
+                      "summary": "先将用户目标转化为 Feature 增加、修改或删除。",
+                      "descriptionMarkdown": "用户说出的现象、愿望和目标是产品意图。先定位现有 Feature 并明确预期行为；新增能力时添加 Feature，行为改变时更新 Feature，明确移除能力时删除 Feature。通过 Alpha Workspace MCP 写入并回读确认后，才开始依赖该 Feature 的代码改动。"
                     },
                     {
-                      "summary": "通过 MCP 同步项目文档。",
-                      "descriptionMarkdown": "每个连贯改动完成后，通过所选项目的 MCP 更新受影响的 Feature 详情、接口契约和源码归属；回读修改并检查 state.warnings。不得直接编辑底层 JSON。"
+                      "summary": "按已确认的 Feature 契约实现用户要求。",
+                      "descriptionMarkdown": "实现应以刚才回读确认的 Feature 为直接依据，并同时遵循相关接口契约。修改或删除前核实消费者；跨 Aspect 决策交回项目负责人。"
+                    },
+                    {
+                      "summary": "同步接口契约、源码归属并验证实现。",
+                      "descriptionMarkdown": "代码完成后，通过 MCP 更新受影响的接口契约和源码归属，回读并检查 state.warnings；运行要求的检查并报告实际结果。纯内部重构如不改变用户可见行为，应指明其对应 Feature 且确认无需修改。"
                     }
                   ]
                 }
@@ -1148,10 +1156,14 @@
               "aspect": "Review",
               "featureGroups": [
                 {
-                  "title": "独立验收并提供证据",
+                  "title": "独立核对 Feature 契约与实现证据",
                   "features": [
                     {
-                      "summary": "对照 Feature、接口契约和源码归属检查变更。",
+                      "summary": "检查产品行为请求是否先落为 Feature 变更。",
+                      "descriptionMarkdown": "对于新增、变更或移除用户可见行为的请求，核对 Alpha Workspace MCP 中是否已有对应的 Feature 增加、修改或删除，并确认实现以回读后的 Feature 为依据。纯内部重构应说明相关 Feature 保持不变。"
+                    },
+                    {
+                      "summary": "对照 Feature、接口契约和源码归属检查实现。",
                       "descriptionMarkdown": "依据当前文档核查行为是否符合契约，确认所属 Aspect 和受影响调用方，检查目录要求、源码归属及 MCP 状态警告。"
                     },
                     {
@@ -1169,19 +1181,19 @@
           "interfaces": [
             {
               "sig": "alpha-workspace-context",
-              "markdown": "## 用途\n说明 Alpha Workspace 项目模型，并从所选项目读取任务所需的权威上下文。\n\n## 输入\n用户或任务配置选定的项目标识、用户任务或问题，以及可选的 Environment、Domain、Aspect、接口签名或源码路径。\n\n## 输出\n相关 MCP 文档和源码归属、适用的模型解释、当前 state.warnings，以及尚未明确的范围问题。\n\n## 限制\n只读。通过 Alpha Workspace MCP 获取项目资料；不得默认使用 Skill 所在仓库的项目标识，也不得通过读取宿主仓库简介来推断目标项目。"
+              "markdown": "## 用途\n说明 Alpha Workspace 项目模型，并从所选项目读取任务所需的权威上下文。\n\n## 输入\n用户或任务配置选定的项目标识、用户任务或问题，以及可选的 Environment、Domain、Aspect、接口签名或源码路径。\n\n## 输出\n相关 MCP 文档和源码归属、适用的模型解释、当前 state.warnings，以及用户目标对应的 Feature 和尚未明确的范围问题。\n\n## 限制\n只读。通过 Alpha Workspace MCP 获取项目资料；不得默认使用 Skill 所在仓库的项目标识，也不得通过读取宿主仓库简介来推断目标项目。"
             },
             {
               "sig": "alpha-workspace-design",
-              "markdown": "## 用途\n依据已确认的需求设计或扩展项目的 Alpha Workspace 文档。\n\n## 输入\n用户或任务配置选定的项目标识、已确认的产品需求与约束，以及由 alpha-workspace-context 读取的现有项目上下文。\n\n## 输出\n通过 MCP 写入的项目结构和内容，包括 Environment 说明、Domain 职责、Aspect、Feature Group 与 Feature、接口契约，以及现存源码的归属；同时报告未决事项和 MCP 警告。\n\n## 限制\n遵循所选项目当前的 MCP 数据结构；不得根据 Skill 所在仓库推断目标项目。不为不存在的文件建立源码归属，也不直接修改底层 JSON。"
+              "markdown": "## 用途\n依据已确认的用户目标设计或扩展项目的 Alpha Workspace 文档。\n\n## 输入\n用户或任务配置选定的项目标识、用户描述的现象/愿望/目标，以及由 alpha-workspace-context 读取的现有项目上下文。\n\n## 输出\n首先通过 MCP 写入并回读确认的 Feature 增删改，然后依据这些 Feature 建立或更新的 Environment、Domain、Aspect、接口契约和现存源码归属；同时报告未决事项和警告。\n\n## 限制\n先形成 Feature 契约，再补充支撑结构；遵循所选项目当前 MCP 数据结构。不为不存在的文件建立源码归属，也不直接修改底层 JSON。"
             },
             {
               "sig": "alpha-workspace-refactor",
-              "markdown": "## 用途\n依据已确认的 Alpha Workspace 契约实施代码重构或功能改动，并同步权威项目文档。\n\n## 输入\n用户或任务配置选定的项目标识、已确认的需求、限定的源码范围，以及 alpha-workspace-context 返回的上下文。\n\n## 输出\n代码变更、通过 MCP 更新的 Feature/接口/源码归属、实际验证命令及结果，以及尚未解决的跨 Aspect 问题。\n\n## 限制\n修改或删除前先核实消费者和现有行为。不得直接编辑底层 JSON；未获用户明确授权，不提交或推送。"
+              "markdown": "## 用途\n先把用户提出的产品目标落为 Alpha Workspace Feature 变更，再依照确认后的 Feature 实施代码。\n\n## 输入\n用户或任务配置选定的项目标识、用户描述的现象/愿望/目标、限定的源码范围，以及 alpha-workspace-context 返回的上下文。\n\n## 输出\n先通过 MCP 写入和回读确认的 Feature 增删改，再按其实施的代码变更、接口契约与源码归属更新、实际验证命令及结果，以及未解决的跨 Aspect 问题。\n\n## 限制\n产品行为请求在 Feature 写入并回读确认前不得开始代码改动；意图不明、MCP 不可用或写入失败时先停止并报告。纯内部重构须确认对应 Feature 保持准确。不得直接编辑底层 JSON；未获明确授权不提交或推送。"
             },
             {
               "sig": "alpha-workspace-review",
-              "markdown": "## 用途\n独立审查代码变更是否符合所选项目的 Alpha Workspace 文档与源码归属。\n\n## 输入\n用户或任务配置选定的项目标识、改动文件或 diff，以及待审查的 Environment、Domain、Aspect 范围。\n\n## 输出\n带严重程度和准确位置的证据型发现、契约或归属缺口、MCP state.warnings、已执行的检查及未验证事项。\n\n## 限制\n只读审查。通过所选项目的 Alpha Workspace MCP 获取契约和警告；不得默认使用 Skill 所在仓库的项目标识或 README。"
+              "markdown": "## 用途\n独立审查实现是否符合先前确认的 Feature 变更、接口契约和源码归属。\n\n## 输入\n用户目标、所选项目标识、改动文件或 diff，以及待审查的 Environment、Domain、Aspect 范围。\n\n## 输出\nFeature 是否先行更新的核查结果、带严重程度和准确位置的证据型发现、契约或归属缺口、MCP state.warnings、已执行检查及未验证事项。\n\n## 限制\n只读审查。通过所选项目 Alpha Workspace MCP 获取契约和警告；不得默认使用 Skill 所在仓库的项目标识或 README。"
             }
           ]
         }
@@ -1189,7 +1201,7 @@
       "overview": {
         "dependencies": "Agent Environment 保存可复用的 Alpha Workspace Skills。当前包含 `alpha-workspace-context`、`alpha-workspace-design`、`alpha-workspace-refactor`、`alpha-workspace-review`；Skill 文件位于 `Agent/src/Skills/<skill-name>/SKILL.md`。项目模型和操作规则写在 Skill 正文中，不依赖单独模型文件。",
         "communication": "Skills 通过 Alpha Workspace Streamable HTTP MCP 访问由用户或任务配置选定的目标项目。每个 Skill 在目标 Agent Skills Domain 中登记为同名 Interface，契约描述输入与输出；对应 Aspect 实现该接口。不要把本仓库的项目标识默认用于其他项目。",
-        "startup": "先使用 `alpha-workspace-context` 学习数据模型并读取目标项目。根据任务选择 `alpha-workspace-design` 设计文档结构、`alpha-workspace-refactor` 实施代码并同步文档，或 `alpha-workspace-review` 独立检查。Agent Environment 不运行独立进程。"
+        "startup": "先用 `alpha-workspace-context` 读取模型、现有 Feature 和相关上下文。用户提出产品目标后，先由 `alpha-workspace-design` 或 `alpha-workspace-refactor` 将目标转成 Feature 增加、修改或删除，通过 MCP 写入并回读确认；然后 Refactor 才按该 Feature 实施代码。纯内部重构先确认对应 Feature 仍准确；完成后可用 `alpha-workspace-review` 独立检查。Agent Environment 不运行独立进程。"
       }
     }
   ],
@@ -1453,5 +1465,5 @@
       "Agent.Skills.Design"
     ]
   },
-  "versionLabel": "alpha-1.2.000"
+  "versionLabel": "alpha-1.3.000"
 }

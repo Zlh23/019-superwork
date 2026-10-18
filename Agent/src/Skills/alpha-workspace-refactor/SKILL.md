@@ -20,10 +20,13 @@ Before changing code, use `alpha-workspace-context` to apply the complete Projec
 ## Workflow
 
 1. Use `alpha-workspace-context` to learn the model and read the selected target project's current MCP contracts and ownership. Do not depend on the host repository's documentation or project-specific identifiers. If no target project is selected, resolve that before modifying project documents.
-2. Confirm actual consumers and behavior before editing or removing code. Work within the named Environment/Domain/Aspect; route cross-scope conflicts to the project owner instead of silently changing unrelated ownership.
-3. Implement one coherent unit. Preserve the confirmed interface and user-visible behavior unless the request explicitly changes it.
-4. After each behavior is established, use MCP to update its Feature details, interface contract, and source ownership. Never edit `.Alpha_Workspace/project.json` directly.
-5. Re-read each changed document and inspect the returned `state.warnings`. A document warning does not by itself mean the MCP write failed; report it accurately.
-6. Run the requested checks. Report changed/deleted files, rationale, actual commands/results, and unverified items. Do not commit or push without explicit authorization.
+2. Interpret the user's symptom description, wishes, and goal as product intent. Identify the intended observable result and scope; clarify material ambiguity before editing.
+3. Read the relevant current Features. Before touching code for a product behavior request, determine the Feature delta: add a Feature for a new capability, update the existing Feature for changed behavior, or remove the Feature for an intentionally removed capability. Do not turn the symptom itself or a guessed technical fix into the Feature.
+4. Write the Feature delta through the target project's Alpha Workspace MCP, then read it back and inspect `state.warnings`. This is the contract for the implementation that follows. If the write/read-back fails or the intended Feature cannot be determined, stop before code edits and report the blocker.
+5. For a purely internal refactor that does not change observable behavior, identify the existing Feature that remains accurate and record that its contract is unchanged; then proceed without inventing a Feature change.
+6. Confirm actual consumers and behavior before editing or removing code. Work within the named Environment/Domain/Aspect; route cross-scope conflicts to the project owner instead of silently changing unrelated ownership.
+7. Implement one coherent unit from the saved Feature contract. Preserve confirmed interfaces and behavior except for the Feature changes explicitly recorded in MCP.
+8. Keep the MCP documents synchronized with implementation: update interface contracts and source ownership as needed, then re-read each changed document and inspect returned `state.warnings`. Never edit `.Alpha_Workspace/project.json` directly.
+9. Run the requested checks. Report Feature additions/updates/removals, changed/deleted files, rationale, actual commands/results, and unverified items. Do not commit or push without explicit authorization.
 
 When the work requires judging whether the result satisfies the contracts, use `alpha-workspace-review` as a separate review pass.

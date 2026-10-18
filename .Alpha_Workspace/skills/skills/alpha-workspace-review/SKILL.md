@@ -20,6 +20,7 @@ Use `alpha-workspace-context` for the full Project → Environment → Domain �
 ## Workflow
 
 1. Use `alpha-workspace-context` to learn the model and retrieve the selected target project's relevant MCP documents and source ownership. Do not depend on the host repository's documentation or project-specific identifiers. If no target project is selected, resolve that before reviewing its contracts.
-2. Compare behavior and changed paths with the confirmed Features and interface inputs/outputs. Verify the owning Aspect and any affected callers.
-3. Inspect source ownership, required Environment/`src`/Domain directories, and MCP state warnings. Treat each warning as evidence to report or route, not as an MCP operation failure by default.
-4. Report actionable findings first. Separate confirmed defects from risks and unverified questions; cite the smallest relevant file/line or MCP path. Do not silently repair findings during review.
+2. For a user request that changes product behavior, verify that the desired outcome was first expressed as an MCP Feature addition, update, or removal and that implementation is evaluated against that saved Feature. Report a missing or contradictory Feature contract as a finding.
+3. Compare behavior and changed paths with the confirmed Features and interface inputs/outputs. Verify the owning Aspect and any affected callers.
+4. Inspect source ownership, required Environment/`src`/Domain directories, and MCP state warnings. Treat each warning as evidence to report or route, not as an MCP operation failure by default.
+5. Report actionable findings first. Separate confirmed defects from risks and unverified questions; cite the smallest relevant file/line or MCP path. Do not silently repair findings during review.
