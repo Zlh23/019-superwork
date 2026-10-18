@@ -1079,21 +1079,21 @@
       "domains": [
         {
           "name": "Skills",
-          "introMarkdown": "Reusable Agent Skills for working with any user-selected Alpha Workspace project. Each Skill is also documented as a same-name Domain Interface, with its full operating procedure in the corresponding Skill file.",
+          "introMarkdown": "为 Agent 提供可复用的 Alpha Workspace Skills，供 Agent 按任务读取项目上下文、设计文档结构、实施代码改动或独立审查。每个 Skill 都有一个同名接口；具体操作流程写在对应的 Skill 文件中。",
           "aspects": [
             {
               "aspect": "Context",
               "featureGroups": [
                 {
-                  "title": "Read project model and task context",
+                  "title": "读取项目模型与任务上下文",
                   "features": [
                     {
-                      "summary": "Locate task-relevant documents and source from the selected project hierarchy.",
-                      "descriptionMarkdown": "Apply the Alpha Workspace model to connect a task to its Project, Environment, Domain, Aspect, Feature, Interface, and source ownership. Use the selected project’s live MCP documents as authority."
+                      "summary": "按项目层级定位任务相关文档与源码。",
+                      "descriptionMarkdown": "依据 Alpha Workspace 的 Project、Environment、Domain、Aspect、Feature、Interface 和源码归属关系理解任务范围，并以所选项目当前的 MCP 文档为准。"
                     },
                     {
-                      "summary": "Return actionable boundaries and current warnings.",
-                      "descriptionMarkdown": "Provide relevant interface inputs and outputs, Feature behavior boundaries, source paths, current state.warnings, and unresolved scope conflicts. This Skill is read-only."
+                      "summary": "提供后续工作的边界和当前警告。",
+                      "descriptionMarkdown": "返回相关接口的输入输出、Feature 行为边界、源码路径、当前 state.warnings，以及尚未解决的范围冲突。本 Skill 只读，不修改代码或项目文档。"
                     }
                   ]
                 }
@@ -1106,15 +1106,15 @@
               "aspect": "Design",
               "featureGroups": [
                 {
-                  "title": "Design project structure from confirmed requirements",
+                  "title": "依据确认需求设计项目结构",
                   "features": [
                     {
-                      "summary": "Map product requirements to the Alpha Workspace hierarchy.",
-                      "descriptionMarkdown": "Place product intent, runtime boundaries, responsibilities, independently implementable units, capabilities, callable contracts, and existing source ownership at the correct model levels."
+                      "summary": "将产品需求映射到 Alpha Workspace 项目层级。",
+                      "descriptionMarkdown": "把项目意图、运行边界、职责领域、可独立实现的单元、产品能力、可调用接口，以及现存源码归属分别放到合适的层级。"
                     },
                     {
-                      "summary": "Create a complete and navigable document model through MCP.",
-                      "descriptionMarkdown": "Write Environment, Domain, Aspect, Feature Group, Feature, Interface, and source ownership records through the selected project MCP; read them back and report decisions or warnings that remain."
+                      "summary": "通过 MCP 建立完整且可导航的项目文档。",
+                      "descriptionMarkdown": "通过所选项目的 MCP 创建或更新 Environment、Domain、Aspect、Feature Group、Feature、接口和现存源码的归属；回读结果，并报告未决事项和警告。"
                     }
                   ]
                 }
@@ -1127,15 +1127,15 @@
               "aspect": "Refactor",
               "featureGroups": [
                 {
-                  "title": "Implement changes against confirmed contracts",
+                  "title": "按已确认契约实施改动",
                   "features": [
                     {
-                      "summary": "Implement requested changes within the selected project scope.",
-                      "descriptionMarkdown": "Use confirmed Feature and interface contracts. Inspect consumers before editing/removing code, preserve confirmed behavior unless explicitly changed, and route cross-Aspect decisions to the project owner."
+                      "summary": "在选定项目范围内实现用户要求的改动。",
+                      "descriptionMarkdown": "依据已确认的 Feature 和接口契约实施。修改或删除前核实消费者；除非用户明确要求改变，否则保持已确认的行为；跨 Aspect 的决策交回项目负责人。"
                     },
                     {
-                      "summary": "Keep project documents synchronized through MCP.",
-                      "descriptionMarkdown": "After each coherent change, update affected Feature details, interface contracts, and source ownership through the selected project’s MCP; read back changes and inspect state.warnings. Never edit the backing JSON directly."
+                      "summary": "通过 MCP 同步项目文档。",
+                      "descriptionMarkdown": "每个连贯改动完成后，通过所选项目的 MCP 更新受影响的 Feature 详情、接口契约和源码归属；回读修改并检查 state.warnings。不得直接编辑底层 JSON。"
                     }
                   ]
                 }
@@ -1148,15 +1148,15 @@
               "aspect": "Review",
               "featureGroups": [
                 {
-                  "title": "Independent verification and evidence-based findings",
+                  "title": "独立验收并提供证据",
                   "features": [
                     {
-                      "summary": "Compare changes with Features, interfaces, and source ownership.",
-                      "descriptionMarkdown": "Check behavior against current contracts, identify the owning Aspect and affected callers, inspect expected directories and source ownership, and read current MCP state warnings."
+                      "summary": "对照 Feature、接口契约和源码归属检查变更。",
+                      "descriptionMarkdown": "依据当前文档核查行为是否符合契约，确认所属 Aspect 和受影响调用方，检查目录要求、源码归属及 MCP 状态警告。"
                     },
                     {
-                      "summary": "Report confirmed defects separately from risks and unknowns.",
-                      "descriptionMarkdown": "Provide severity, exact paths or MCP document paths, and evidence. This Skill is read-only and does not silently repair findings."
+                      "summary": "区分已确认缺陷、风险和未验证事项。",
+                      "descriptionMarkdown": "按严重程度提供证据、准确路径或 MCP 文档位置。本 Skill 只读检查，不擅自修复发现的问题。"
                     }
                   ]
                 }
@@ -1169,19 +1169,19 @@
           "interfaces": [
             {
               "sig": "alpha-workspace-context",
-              "markdown": "## Purpose\nTeach the Alpha Workspace document model and retrieve authoritative context for a task from the selected project.\n\n## Input\nThe target project identifier selected by the user or task configuration; the user task/question; optional known Environment, Domain, Aspect, interface signature, or source path.\n\n## Output\nRelevant MCP documents and source ownership, model interpretation, current state.warnings, and any unresolved scope ambiguity.\n\n## Constraints\nRead-only. Obtain project information through Alpha Workspace MCP. Never default to the Skill host repository’s project identifier or read its repository description to infer another project’s model."
+              "markdown": "## 用途\n说明 Alpha Workspace 项目模型，并从所选项目读取任务所需的权威上下文。\n\n## 输入\n用户或任务配置选定的项目标识、用户任务或问题，以及可选的 Environment、Domain、Aspect、接口签名或源码路径。\n\n## 输出\n相关 MCP 文档和源码归属、适用的模型解释、当前 state.warnings，以及尚未明确的范围问题。\n\n## 限制\n只读。通过 Alpha Workspace MCP 获取项目资料；不得默认使用 Skill 所在仓库的项目标识，也不得通过读取宿主仓库简介来推断目标项目。"
             },
             {
               "sig": "alpha-workspace-design",
-              "markdown": "## Purpose\nDesign or extend a project’s Alpha Workspace documentation from confirmed requirements.\n\n## Input\nThe target project identifier selected by the user or task configuration, confirmed product requirements and constraints, and existing project context returned by alpha-workspace-context.\n\n## Output\nA project structure and content written through MCP: Environment fields, Domain responsibilities, Aspects, Feature Groups and Features, interface contracts, and source ownership for existing paths; unresolved decisions and MCP warnings.\n\n## Constraints\nUse the selected target project’s live MCP schema. Do not infer product scope from the Skill host repository. Do not create source ownership for nonexistent files or modify backing JSON directly."
+              "markdown": "## 用途\n依据已确认的需求设计或扩展项目的 Alpha Workspace 文档。\n\n## 输入\n用户或任务配置选定的项目标识、已确认的产品需求与约束，以及由 alpha-workspace-context 读取的现有项目上下文。\n\n## 输出\n通过 MCP 写入的项目结构和内容，包括 Environment 说明、Domain 职责、Aspect、Feature Group 与 Feature、接口契约，以及现存源码的归属；同时报告未决事项和 MCP 警告。\n\n## 限制\n遵循所选项目当前的 MCP 数据结构；不得根据 Skill 所在仓库推断目标项目。不为不存在的文件建立源码归属，也不直接修改底层 JSON。"
             },
             {
               "sig": "alpha-workspace-refactor",
-              "markdown": "## Purpose\nImplement or refactor code against confirmed Alpha Workspace contracts and synchronize authoritative project documents.\n\n## Input\nThe target project identifier selected by the user or task configuration, a confirmed requirement, bounded source scope, and context returned by alpha-workspace-context.\n\n## Output\nCode changes, MCP updates to affected Features/interfaces/source ownership, actual verification commands and results, and unresolved cross-Aspect issues.\n\n## Constraints\nInspect consumers and behavior before editing or deletion. Do not edit backing JSON directly. Do not commit or push without explicit authorization."
+              "markdown": "## 用途\n依据已确认的 Alpha Workspace 契约实施代码重构或功能改动，并同步权威项目文档。\n\n## 输入\n用户或任务配置选定的项目标识、已确认的需求、限定的源码范围，以及 alpha-workspace-context 返回的上下文。\n\n## 输出\n代码变更、通过 MCP 更新的 Feature/接口/源码归属、实际验证命令及结果，以及尚未解决的跨 Aspect 问题。\n\n## 限制\n修改或删除前先核实消费者和现有行为。不得直接编辑底层 JSON；未获用户明确授权，不提交或推送。"
             },
             {
               "sig": "alpha-workspace-review",
-              "markdown": "## Purpose\nIndependently review changes against the selected project’s Alpha Workspace documents and source ownership.\n\n## Input\nThe target project identifier selected by the user or task configuration, changed paths or diff, and the Environment/Domain/Aspect scope.\n\n## Output\nEvidence-based findings with severity and exact locations; contract/ownership gaps; MCP state.warnings; checks run and items not verified.\n\n## Constraints\nRead-only review. Obtain project contracts and warnings through the selected project’s Alpha Workspace MCP, not the Skill host repository’s project identifier or README."
+              "markdown": "## 用途\n独立审查代码变更是否符合所选项目的 Alpha Workspace 文档与源码归属。\n\n## 输入\n用户或任务配置选定的项目标识、改动文件或 diff，以及待审查的 Environment、Domain、Aspect 范围。\n\n## 输出\n带严重程度和准确位置的证据型发现、契约或归属缺口、MCP state.warnings、已执行的检查及未验证事项。\n\n## 限制\n只读审查。通过所选项目的 Alpha Workspace MCP 获取契约和警告；不得默认使用 Skill 所在仓库的项目标识或 README。"
             }
           ]
         }
