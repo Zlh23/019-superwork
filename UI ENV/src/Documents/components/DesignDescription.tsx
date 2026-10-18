@@ -22,8 +22,8 @@ function FeatureCard({ feature, previous, comparisonActive, currentVersionLabel,
         ? <MarkdownView markdown={previous.descriptionMarkdown}/>
         : null;
   return (
-    <details open={open} onToggle={event=>onOpenChange?.(event.currentTarget.open)} className={`feature-card${marker?" has-version-change":""}`} data-entity-type="Feature">
-      <summary><span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span><MarkdownView markdown={summary} /></summary>
+    <details open={open} onToggle={event=>onOpenChange?.(event.currentTarget.open)} className={`feature-card${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature">
+      <summary>{marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span>:null}<MarkdownView markdown={summary} /></summary>
       <div className="feature-card__body">{details}</div>
     </details>
   );

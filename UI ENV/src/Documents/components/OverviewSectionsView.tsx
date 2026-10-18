@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useId } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
 import { environmentStartupInfo, type FloatingPreviewTarget } from "@/shared/environmentRuntime";
 import type { EnvironmentOverview } from "@/shared/bridge/appBridge";
-import { VersionedDetail } from "@/Layout/components/VersionedDetail";
+import { VersionedTextDetail } from "@/Layout/components/VersionedTextDetail";
 
 type RuntimeStatus = "checking" | "running" | "stopped" | "unknown";
 type RuntimeSnapshot = { status: RuntimeStatus; managed: boolean; canStart: boolean; canStop: boolean };
@@ -152,14 +152,14 @@ export function EnvironmentIntroComparison({currentOverview,previousOverview,env
   const field=(overview:EnvironmentOverview|null)=>overview?.[(["dependencies","communication","startup"] as const)[activeTab]] ?? null;
   const currentSection=field(currentOverview),previousSection=field(previousOverview);
   const changed=(currentSection===null)!==(previousSection===null) || (currentSection!==null && previousSection!==null && currentSection!==previousSection);
+  const currentSupplement=activeTab===2&&currentExists&&currentOverview?<EnvironmentStartup environmentName={environmentName} startupMarkdown="" runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>:null;
   return <div className="environment-intro environment-intro--comparison">
     <EnvironmentIntroTabs id={id} activeTab={activeTab} onActiveTabChange={onActiveTabChange} runtime={runtime} readOnly={!currentExists} onStartupSelected={()=>void refreshRuntime()}/>
-    <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={changed}
-      current={currentOverview!==null?<EnvironmentIntroContent id={id} side="current" overview={currentOverview} environmentName={environmentName} activeTab={activeTab} runtime={runtime} readOnly={!currentExists} actionError={actionError} busy={busy} controlRuntime={controlRuntime} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>:null}
-      previous={previousOverview!==null?<EnvironmentIntroContent id={id} side="history" overview={previousOverview} environmentName={environmentName} activeTab={activeTab} runtime={checkingSnapshot} readOnly controlRuntime={controlRuntime} actionError="" busy={false} floatingPreviewCount={0} onOpenFloatingPreview={onOpenFloatingPreview}/>:null}/>
+    {changed ? <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentSection} previousText={previousSection} currentPresent={currentOverview!==null} previousPresent={previousOverview!==null} entityName="Environment" currentSupplement={currentSupplement}/>
+      : currentOverview ? activeTab===2 ? <EnvironmentStartup environmentName={environmentName} startupMarkdown={currentSection??""} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/> : currentSection ? <MarkdownView markdown={currentSection}/> : <p className="overview-section-empty">暂无说明</p>
+      : <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousSection} currentPresent={false} previousPresent={previousOverview!==null} entityName="Environment"/>}
   </div>;
 }
-
 export function DomainOverview({markdown}:{markdown:string}) {
   return <section className="domain-summary-content" aria-label="Domain 简介"><h4>简介</h4><MarkdownView markdown={markdown || "暂无简介"}/></section>;
 }

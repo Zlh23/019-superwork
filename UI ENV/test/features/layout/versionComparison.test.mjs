@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareText, computeProjectSnapshotDiffs, groupDiffRows } from "../../../src/Layout/versionComparison.ts";
+import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRows } from "../../../src/Layout/versionComparison.ts";
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", environments = [], ownership = {} } = {}) {
   return {
@@ -17,7 +17,7 @@ function snapshot({ name = "Workspace", version = "alpha-1.1.060", description =
 }
 
 function environment({ name = "UI ENV", intro = "UI", domains = [] } = {}) {
-  return { name, scope: "main", file: ".Alpha_Workspace/project.json", markdown: intro, parts: { intro, domains } };
+  return { name, scope: "main", file: ".Alpha_Workspace/project.json", markdown: intro, overview: { dependencies: "", communication: "", startup: "" }, parts: { intro, domains } };
 }
 
 function domain({ name = "Layout", intro = "Layout", documents = [], interfaces = [] } = {}) {
@@ -113,13 +113,17 @@ test("source ownership compares paths and Aspect claims without source contents"
 });
 
 test("rows remain paired by section for the two-column view", () => {
+  const currentEnvironment = environment();
+  currentEnvironment.overview.dependencies = "New dependencies";
+  const previousEnvironment = environment();
+  previousEnvironment.overview.dependencies = "Old dependencies";
   const result = rows(
-    snapshot({ environments: [environment()] }),
-    snapshot({ environments: [environment({ intro: "Old UI" })] }),
+    snapshot({ environments: [currentEnvironment] }),
+    snapshot({ environments: [previousEnvironment] }),
   );
   const groups = groupDiffRows(result);
   assert.ok(groups.every(group => group.rows.every(row => row.current !== undefined || row.previous !== undefined)));
-  assert.equal(groups.find(group => group.title === "Environment · UI ENV").rows.find(row => row.label === "简介").kind, "modified");
+  assert.equal(groups.find(group => group.title === "Environment · UI ENV").rows.find(row => row.label === "依赖").kind, "modified");
 });
 
 test("text equality ignores surrounding whitespace", () => {
@@ -127,4 +131,13 @@ test("text equality ignores surrounding whitespace", () => {
   assert.equal(compareText("new", undefined), "added");
   assert.equal(compareText(undefined, "old"), "removed");
   assert.equal(compareText("new", "old"), "modified");
+});
+
+test("text line comparison aligns shared lines and reports replacement, addition, and removal counts", () => {
+  const result = compareTextLines("标题\n修改后的描述\n共同段落\n新增行为\n保留内容\n结尾", "标题\n修改前的描述\n共同段落\n保留内容\n删除行为\n结尾");
+  assert.deepEqual(result.counts, { added: 1, removed: 1, modified: 1 });
+  assert.deepEqual(result.lines.map(line => line.kind), ["context", "modified", "context", "added", "context", "removed", "context"]);
+  assert.equal(result.lines[1].currentText, "修改后的描述");
+  assert.equal(result.lines[1].previousText, "修改前的描述");
+  assert.equal(compareTextLines("same\n", "same").counts.added, 0);
 });

@@ -38,6 +38,24 @@ test("empty groups do not render because a group must contain a Feature", () => 
   assert.equal(html, '<div class="design-description"></div>');
 });
 
+test("normal Feature cards use the bullet as their only marker column", () => {
+  const html = renderToStaticMarkup(React.createElement(DesignDescription, {
+    reading: { featureGroups: [{ title: "目标", features: [{ summary: "功能", descriptionMarkdown: "详情" }] }] },
+  }));
+  assert.doesNotMatch(html, /<span class="version-change-marker[^\"]*" aria-hidden="true"><\/span>/);
+  assert.match(html, /<summary><div class="markdown-content[^\"]*"><p>功能<\/p><\/div><\/summary>/);
+});
+
+test("added and removed Features expose distinct classes for their accent strips", () => {
+  const html = renderToStaticMarkup(React.createElement(DesignDescription, {
+    comparisonActive: true,
+    reading: { featureGroups: [{ title: "目标", features: [{ summary: "新增功能", descriptionMarkdown: "详情" }] }] },
+    previousReading: { featureGroups: [{ title: "目标", features: [{ summary: "已删除功能", descriptionMarkdown: "旧详情" }] }] },
+  }));
+  assert.match(html, /class="feature-card has-version-change is-version-added"/);
+  assert.match(html, /class="feature-card has-version-change is-version-removed"/);
+});
+
 test("an empty Aspect does not add introductory text or a placeholder card", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: { featureGroups: [] },

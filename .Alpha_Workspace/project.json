@@ -11,7 +11,7 @@
           "introMarkdown": "结构与源码归属检查。",
           "aspects": [
             {
-              "aspect": "结构与源码规则",
+              "aspect": "Rules",
               "featureGroups": [
                 {
                   "title": "名称与接口归属",
@@ -109,7 +109,7 @@
           "introMarkdown": "提供 App Bridge 快照读取和 MCP 文档管理接入。",
           "aspects": [
             {
-              "aspect": "HTTP 文档读取",
+              "aspect": "HTTP",
               "featureGroups": [
                 {
                   "title": "项目快照读取",
@@ -219,7 +219,7 @@
           "introMarkdown": "六项基础结构的文档读取。",
           "aspects": [
             {
-              "aspect": "基础文档读取",
+              "aspect": "Reading",
               "featureGroups": [
                 {
                   "title": "项目结构读取",
@@ -365,7 +365,7 @@
           "introMarkdown": "项目读取与目录。",
           "aspects": [
             {
-              "aspect": "项目读取",
+              "aspect": "Projects",
               "featureGroups": [
                 {
                   "title": "快照与诊断",
@@ -463,7 +463,7 @@
           "introMarkdown": "项目选择和阅读位置。",
           "aspects": [
             {
-              "aspect": "项目与阅读位置",
+              "aspect": "Focus",
               "featureGroups": [
                 {
                   "title": "项目切换",
@@ -562,17 +562,17 @@
         },
         {
           "name": "Documents",
-          "introMarkdown": "Feature、源码和接口文字阅读。",
+          "introMarkdown": "Feature、源码和接口文字阅读。\n\n版本对比时，Domain 详情按 Markdown 行展示新增与删除内容。",
           "aspects": [
             {
-              "aspect": "结构内容阅读",
+              "aspect": "Reading",
               "featureGroups": [
                 {
                   "title": "Feature 阅读",
                   "features": [
                     {
-                      "summary": "每个 Feature Group 显示为一张可折叠卡片，卡片标题使用组标题。",
-                      "descriptionMarkdown": "使用 HTML `<details>` 元素实现可折叠卡片，组标题渲染为 `<summary>`。卡片带有 `data-entity-type=\"FeatureGroup\"` 属性用于识别。展开后显示组内所有 Feature 卡片，折叠时仅显示组标题。\n\n版本比较时，标题右侧还显示该组新增与移除 Feature 的计数徽章。"
+                      "summary": "Feature Group 标题可折叠，且不显示外层卡片框。",
+                      "descriptionMarkdown": "使用 `<details>` 与 `<summary>` 实现展开和折叠。Feature Group 标题前显示可旋转的三角形符号；标题区域不绘制卡片边框或卡片背景。展开后显示组内的 Feature 卡片，Feature 卡片样式保持不变。\n\n版本比较时，标题右侧还显示该组新增与移除 Feature 的计数徽章。"
                     },
                     {
                       "summary": "卡片主体使用项目符号列表展示组内的项目 Feature。",
@@ -683,7 +683,7 @@
           "introMarkdown": "页面组合、联合外框与分隔条。分隔条仅在指针按键仍按下时响应拖动；松开、取消或失去指针捕获后不再调整布局比例。",
           "aspects": [
             {
-              "aspect": "最小工作台",
+              "aspect": "Workbench",
               "featureGroups": [
                 {
                   "title": "阅读区域",
@@ -693,8 +693,8 @@
                       "descriptionMarkdown": "左侧区域展示 Environment 和 Domain。"
                     },
                     {
-                      "summary": "中间区域展示 Aspect 和 Feature Group 卡片。",
-                      "descriptionMarkdown": "中间区域展示 Aspect 和 Feature Group 卡片。"
+                      "summary": "Aspect 内容区靠左排列，左侧留白保持紧凑。",
+                      "descriptionMarkdown": "Aspect 正文区域减少左侧预留空间；组标题和 Feature 卡片整体靠左移动，同时保留 Feature Group 内部的层级缩进。"
                     },
                     {
                       "summary": "接口卡片按标题和输入/输出字段展示，标签与内容保持连续连接。",
@@ -763,6 +763,10 @@
                     {
                       "summary": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。",
                       "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。接口列表按完整签名匹配：新接口显示 +，历史接口显示 −；同签名接口的 README 内容变化时显示 ~，选择后并排查看当前与历史说明。新增或删除接口只展示对应版本的接口说明，不制造空白对照栏；未变化接口不展示比较栏。 工具栏进入对比后，当前项目版本号以单独一行的纯文本显示；下一行提供 Git tag 对比选择框，并在旁边用 × 按钮退出对比。"
+                    },
+                    {
+                      "summary": "Environment 与 Domain 详情按文档行为比较并汇总增删改数量。",
+                      "descriptionMarkdown": "将当前本地项目快照与所选 Git tag 的历史快照进行比较，并在现有 Environment、Domain 详情区域中呈现结果。\n\n比较以文档里的稳定条目和行为为单位，不以 JSON 存储格式或字段在文件中的行位置作为比较单位：Environment 按名称配对，Domain 按所属 Environment 与名称配对；条目内部按对应的概览字段、描述、Feature 和接口身份配对。Environment 或 Domain 只存在于一侧时，其整项及子项标记为新增或删除；同一条目两侧都存在但内容不同，标记为修改。\n\n新增、删除、修改分别使用 `+`、`−`、`~` 状态。新增内容使用绿色，删除内容使用红色并淡化，修改内容使用 `~` 标识。详情按条目分组汇总新增、删除和修改数量，并将子项数量向 Environment 与 Domain 层级汇总；为零的数量不显示。\n\nEnvironment 与 Domain 详情使用单栏 Git 风格统一差异：共同上下文行只显示一次，新增行绿色，删除行红色；替换行按旧行删除、新行新增的顺序展示。历史侧不再占用独立并排面板。整项新增或删除时，展示可用侧的行差异；内容为空时显示对应的空内容状态。Environment 当前选中的 overview 子页签继续联动历史版本。"
                     }
                   ]
                 },
@@ -810,7 +814,7 @@
           "introMarkdown": "Control Flow 序列图图示渲染与场景交互，作为独立的 Demo Layout Domain。将 FlowScene 数据结构（environments、actors、messages、activations）渲染为带稳定元素身份的 SVG，支持 Environment 折叠、场景切换 FLIP 动画、Hover 光点揭示和尺寸自适应。提供 Normal、Warning、Error 三种本地示例场景。",
           "aspects": [
             {
-              "aspect": "Demo 应用与交互",
+              "aspect": "Application",
               "featureGroups": [
                 {
                   "title": "React 组件与独立入口",
@@ -853,7 +857,7 @@
               ]
             },
             {
-              "aspect": "场景数据与执行模型",
+              "aspect": "Scenarios",
               "featureGroups": [
                 {
                   "title": "本地 Fixture 场景数据",
@@ -894,7 +898,7 @@
               ]
             },
             {
-              "aspect": "序列图渲染",
+              "aspect": "Rendering",
               "featureGroups": [
                 {
                   "title": "分层 SVG 渲染与身份管理",
@@ -919,7 +923,7 @@
               ]
             },
             {
-              "aspect": "动画与视口适配",
+              "aspect": "Animation",
               "featureGroups": [
                 {
                   "title": "FLIP 场景过渡与揭示动画",
@@ -969,20 +973,12 @@
           ],
           "interfaces": [
             {
-              "sig": "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement",
-              "markdown": "### renderSceneSvg\n\n将场景数据结构渲染为 SVG 序列图。\n\n**参数：**\n- `scene` — FlowScene 数据结构，包含 environments、actors、messages、activations 等\n- `executionTree` — 可选的 ExecutionTreeNode，用于编译因果路径\n- `handlers` — 可选的 RenderHandlers 回调对象\n\n**返回值：** SVGSVGElement，带 data-kind=\"flow-scene\" 属性\n\n**渲染层级：** Environment 卡片 → 生命线 → Tab 分组 → Frame → 参与者 → 激活条 → 消息 → 注释 → 决策点 → Environment 标签\n\n**注意：** 渲染后调用 stampAllElements 分配稳定动画身份；调用 sceneIndex 建立元素索引；调用 finalizeSvgViewport 设置初始 viewBox。"
+              "sig": "ControlFlowView(): JSX.Element",
+              "markdown": "### ControlFlowView\n\n提供完整交互界面的 Control Flow 序列图主组件。\n\n**Props：** 无\n\n**功能：**\n- 场景选择（Normal/Warning/Error）\n- SVG 渲染和 FLIP 动画\n- Environment 折叠/展开\n- 右键切换图示/伪代码视图\n- Hover 光点动画\n- 尺寸自适应\n- 动画生命周期管理\n\n**状态管理：** 内部维护 collapsedEnvs、showSource、activeKind 状态，通过 AbortController 管理动画取消。"
             },
             {
-              "sig": "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
-              "markdown": "### morphFlowSvg\n\n在两个场景 SVG 之间执行 FLIP 形态过渡动画。\n\n**参数：**\n- `host` — 包含 SVG 的宿主元素\n- `nextSvg` — 目标场景的 SVG 元素\n- `refit` — 可选回调，动画前后调整 SVG 尺寸\n- `opts` — 可选配置：onMorphPlay 回调、AbortSignal\n\n**行为：**\n- 对仍存在元素执行 FLIP 动画（位移+形状变化）\n- 新元素从 Environment 中线 scale(0,1) 展开\n- 消失元素淡出\n- 新场景切换会 abort 旧动画\n- 尊重 prefers-reduced-motion\n\n**返回值：** Promise<void>，动画完成后 resolve"
-            },
-            {
-              "sig": "bindPathSparkHover(svg: SVGSVGElement): () => void",
-              "markdown": "### bindPathSparkHover\n\n为 SVG 中的消息元素绑定 hover 光点动画监听器。\n\n**参数：**\n- `svg` — 已渲染的场景 SVG 元素\n\n**返回值：** 清理函数，调用后解除所有事件监听并停止动画\n\n**行为：**\n- 为每个带 data-path-id 的消息元素绑定 pointerenter/pointerleave\n- 悬停时光点沿因果路径从入口事件动画到该消息\n- 光点移动驱动 await-bar 高度增长和 timeline-lit clip-path 揭示\n- 同时只能播放一条路径的动画，新悬停会 stop 旧动画"
-            },
-            {
-              "sig": "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>",
-              "markdown": "### playFlowRevealTour\n\n播放完整流程揭示动画，遍历指定路径的所有消息和激活段。\n\n**参数：**\n- `svg` — 场景 SVG 元素\n- `signal` — AbortSignal 用于中断\n- `onReveal` — 元素揭示时的回调\n- `onSparkYExtra` — 光点 Y 坐标变化时的额外回调\n- `hooks` — 可选的播放前/后钩子\n- `pathIds` — 要播放的路径 ID 数组；为空则播放所有路径\n\n**行为：**\n- 按因果顺序揭示消息、激活条和注释\n- 使用 clip-path 自上而下揭示 timeline-lit 元素\n- 使用 clip-path 从发送端打开揭示消息箭头\n- await-bar 由光点 Y 连续拉长，不在揭示时整段弹出"
+              "sig": "ControlFlowPanel(): JSX.Element",
+              "markdown": "### ControlFlowPanel\n\n独立 Demo React 应用的工作台面板外壳组件。\n\n**Props：** 无\n\n**用法：** 仅供 Diagram Demo Environment 的 main.tsx 挂载使用；不是 UI ENV 工作台的嵌入 API，Main UI 不依赖此组件。"
             },
             {
               "sig": "buildNormalReadFixture(): FlowScene",
@@ -1013,34 +1009,6 @@
               "markdown": "### RenderHandlers\n\n渲染器回调接口对象。\n\n**回调：**\n- `onEnvToggle?(envName: string, ev?: Event): void` — Environment 折叠/展开；**Demo 目前唯一接线的回调**\n- `onDomainSelect?(target: DomainNavTarget, ev?: Event): void` — Domain 选择；**renderer host extension，Demo 未接线**\n- `onInterfaceSelect?(target: InterfaceNavTarget, ev?: Event): void` — 接口选择；**renderer host extension，Demo 未接线**\n\n**导出位置：** `scene/render/handlers.ts`"
             },
             {
-              "sig": "buildNormalReadFixture(): FlowScene",
-              "markdown": "### buildNormalReadFixture\n\n构造 Normal 场景的 FlowScene 数据结构。\n\n**场景内容：** Client → Gateway → Workspace → ProjectDocuments → FileRules 的完整 readProject() 调用链，含验证规则和返回数据。包含 8 条消息和 7 个激活/await 元素。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "buildWarningFixture(): FlowScene",
-              "markdown": "### buildWarningFixture\n\n构造 Warning 场景的 FlowScene 数据结构。\n\n**场景内容：** 与 Normal 场景相同的调用链，但 FileRules 验证发现警告，警告信息沿返回路径传播到 Client。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "buildErrorFixture(): FlowScene",
-              "markdown": "### buildErrorFixture\n\n构造 Error 场景的 FlowScene 数据结构。\n\n**场景内容：** 调用链在 ProjectDocuments 层失败（文件未找到），跳过 FileRules 验证。包含 6 条消息和 5 个激活/await 元素，FileRules 参与者不存在。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "type FlowScene",
-              "markdown": "### type FlowScene\n\n场景数据结构类型。\n\n**字段：**\n- `width: number` — 场景宽度\n- `height: number` — 场景高度\n- `environments: EnvNode[]` — Environment 卡片\n- `actors: ActorNode[]` — 参与者\n- `messages: MessageNode[]` — 消息箭头\n- `notes: NoteNode[]` — 注释\n- `decisions: DecisionNode[]` — 决策点\n- `frames: FrameNode[]` — 组合片段（alt/loop/opt）\n- `tabGroups: TabGroupNode[]` — Tab 分组\n- `activations: ActivationNode[]` — 激活条\n- `drawingElements?: DrawingElement[]` — 可选，动画身份索引\n\n**导出位置：** `geometry/types.ts`"
-            },
-            {
-              "sig": "type ExecutionTreeNode",
-              "markdown": "### type ExecutionTreeNode\n\n执行树节点类型，表示因果调用关系。\n\n**节点类型（kind）：**\n- `sequence` — 顺序执行容器，children 数组\n- `choice` — 分支选择，children + selectedChildId\n- `parallel` — 并行分支，children 数组\n- `stay` — 参与者停留段，pathId\n- `message` — 消息节点，pathId\n- `element` — 元素节点\n- `step` — 步骤节点\n\n**通用字段：** id, children（容器类型）\n\n**导出位置：** `geometry/flowTypes.ts`"
-            },
-            {
-              "sig": "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
-              "markdown": "### buildExecutionTree\n\n从 FlowScene 编译执行树。\n\n**参数：**\n- `scene` — FlowScene 数据结构\n\n**返回值：** ExecutionTreeNode，表示场景中消息和激活条的因果调用关系\n\n**导出位置：** `executionTree.ts`"
-            },
-            {
-              "sig": "type RenderHandlers",
-              "markdown": "### type RenderHandlers\n\n渲染器回调接口对象。\n\n**回调：**\n- `onEnvToggle?(envName: string, ev?: Event): void` — Environment 折叠/展开；**Demo 目前唯一接线的回调**\n- `onDomainSelect?(target: DomainNavTarget, ev?: Event): void` — Domain 选择；**renderer host extension，Demo 未接线**\n- `onInterfaceSelect?(target: InterfaceNavTarget, ev?: Event): void` — 接口选择；**renderer host extension，Demo 未接线**\n\n**导出位置：** `scene/render/handlers.ts`"
-            },
-            {
               "sig": "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement",
               "markdown": "### renderSceneSvg\n\n将场景数据结构渲染为 SVG 序列图。\n\n**参数：**\n- `scene` — FlowScene 数据结构，包含 environments、actors、messages、activations 等\n- `executionTree` — 可选的 ExecutionTreeNode，用于编译因果路径\n- `handlers` — 可选的 RenderHandlers 回调对象\n\n**返回值：** SVGSVGElement，带 data-kind=\"flow-scene\" 属性\n\n**渲染层级：** Environment 卡片 → 生命线 → Tab 分组 → Frame → 参与者 → 激活条 → 消息 → 注释 → 决策点 → Environment 标签\n\n**注意：** 渲染后调用 stampAllElements 分配稳定动画身份；调用 sceneIndex 建立元素索引；调用 finalizeSvgViewport 设置初始 viewBox。"
             },
@@ -1055,14 +1023,6 @@
             {
               "sig": "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>",
               "markdown": "### playFlowRevealTour\n\n播放完整流程揭示动画，遍历指定路径的所有消息和激活段。\n\n**参数：**\n- `svg` — 场景 SVG 元素\n- `signal` — AbortSignal 用于中断\n- `onReveal` — 元素揭示时的回调\n- `onSparkYExtra` — 光点 Y 坐标变化时的额外回调\n- `hooks` — 可选的播放前/后钩子\n- `pathIds` — 要播放的路径 ID 数组；为空则播放所有路径\n\n**行为：**\n- 按因果顺序揭示消息、激活条和注释\n- 使用 clip-path 自上而下揭示 timeline-lit 元素\n- 使用 clip-path 从发送端打开揭示消息箭头\n- await-bar 由光点 Y 连续拉长，不在揭示时整段弹出"
-            },
-            {
-              "sig": "ControlFlowView(): JSX.Element",
-              "markdown": "### ControlFlowView\n\n提供完整交互界面的 Control Flow 序列图主组件。\n\n**Props：** 无\n\n**功能：**\n- 场景选择（Normal/Warning/Error）\n- SVG 渲染和 FLIP 动画\n- Environment 折叠/展开\n- 右键切换图示/伪代码视图\n- Hover 光点动画\n- 尺寸自适应\n- 动画生命周期管理\n\n**状态管理：** 内部维护 collapsedEnvs、showSource、activeKind 状态，通过 AbortController 管理动画取消。"
-            },
-            {
-              "sig": "ControlFlowPanel(): JSX.Element",
-              "markdown": "### ControlFlowPanel\n\n独立 Demo React 应用的工作台面板外壳组件。\n\n**Props：** 无\n\n**用法：** 仅供 Diagram Demo Environment 的 main.tsx 挂载使用；不是 UI ENV 工作台的嵌入 API，Main UI 不依赖此组件。"
             }
           ]
         }
@@ -1207,250 +1167,250 @@
   ],
   "sourceOwnership": {
     "Backend ENV/src/FileRules/public.cjs": [
-      "Backend ENV.FileRules.结构与源码规则"
+      "Backend ENV.FileRules.Rules"
     ],
     "Backend ENV/src/FileRules/sourceOwnership.cjs": [
-      "Backend ENV.FileRules.结构与源码规则"
+      "Backend ENV.FileRules.Rules"
     ],
     "Backend ENV/src/FileRules/validateDocumentRules.cjs": [
-      "Backend ENV.FileRules.结构与源码规则"
+      "Backend ENV.FileRules.Rules"
     ],
     "Backend ENV/src/Gateway/projectRoute.ts": [
-      "Backend ENV.Gateway.HTTP 文档读取"
+      "Backend ENV.Gateway.HTTP"
     ],
     "Backend ENV/src/Gateway/projectsRoute.ts": [
-      "Backend ENV.Gateway.HTTP 文档读取"
+      "Backend ENV.Gateway.HTTP"
     ],
     "Backend ENV/src/Gateway/server.ts": [
-      "Backend ENV.Gateway.HTTP 文档读取"
+      "Backend ENV.Gateway.HTTP"
     ],
     "Backend ENV/src/Gateway/mcpServer.ts": [
-      "Backend ENV.Gateway.HTTP 文档读取"
+      "Backend ENV.Gateway.HTTP"
     ],
     "Backend ENV/src/ProjectDocuments/loadWorkspaceDocs.cjs": [
-      "Backend ENV.ProjectDocuments.基础文档读取"
+      "Backend ENV.ProjectDocuments.Reading"
     ],
     "Backend ENV/src/ProjectDocuments/readProject.cjs": [
-      "Backend ENV.ProjectDocuments.基础文档读取"
+      "Backend ENV.ProjectDocuments.Reading"
     ],
     "Backend ENV/src/Workspace/catalogRoot.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "Backend ENV/src/Workspace/projects.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "Backend ENV/src/Workspace/loadProject.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "Backend ENV/src/Workspace/projectDiscovery.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "Backend ENV/src/Workspace/projectPath.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "Backend ENV/src/shared/documentFiles.cjs": [
-      "Backend ENV.ProjectDocuments.基础文档读取"
+      "Backend ENV.ProjectDocuments.Reading"
     ],
     "UI ENV/src/Context/ProjectDockBar.tsx": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/context.css": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/documentNavigation.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/model.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/persistContext.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/useContextController.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Context/useContextFocus.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Documents/components/DesignDescription.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/DomainDesignDistribution.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/EnvironmentPanel.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/InterfaceExplanation.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/MarkdownView.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/OverviewSectionsView.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/components/SourceTree.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/documents.css": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/useDocsPanelLayout.ts": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Documents/useDocumentScrollEdges.ts": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Layout/components/DocumentWorkbench.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/framework/globals.css": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/framework/layout.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/framework/page.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/layout.css": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/layoutSettings.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/shared/bridge/appBridge.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/shared/bridge/backendProxy.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/shared/domainColors.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/shared/environmentDisplay.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Layout/components/WarningFloat.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/environmentRuntimeController.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/shared/environmentRuntime.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowView.tsx": [
-      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
+      "Diagram Demo Environment.Demo Layout.Application"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/app.css": [
-      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
+      "Diagram Demo Environment.Demo Layout.Application"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/animationWait.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/executionTree.ts": [
-      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
+      "Diagram Demo Environment.Demo Layout.Scenarios"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/fitSvg.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/flowFixture.ts": [
-      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
+      "Diagram Demo Environment.Demo Layout.Scenarios"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/drawingElements.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/envLabelStyle.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/environmentDisplay.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/flowTypes.ts": [
-      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
+      "Diagram Demo Environment.Demo Layout.Scenarios"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/metrics.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/palette.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/types.ts": [
-      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
+      "Diagram Demo Environment.Demo Layout.Scenarios"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/messageColors.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphGeometry.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphSvg.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/pathSpark.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/element.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/handlers.ts": [
-      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
+      "Diagram Demo Environment.Demo Layout.Scenarios"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/calls.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/participants.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/ranges.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/primitives.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/renderScene.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/sceneIndex.ts": [
-      "Diagram Demo Environment.Demo Layout.序列图渲染"
+      "Diagram Demo Environment.Demo Layout.Rendering"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/viewport.ts": [
-      "Diagram Demo Environment.Demo Layout.动画与视口适配"
+      "Diagram Demo Environment.Demo Layout.Animation"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/main.tsx": [
-      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
+      "Diagram Demo Environment.Demo Layout.Application"
     ],
     "UI ENV/src/Layout/components/FloatingPagePreview.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "Backend ENV/src/Workspace/projectHistory.ts": [
-      "Backend ENV.Workspace.项目读取"
+      "Backend ENV.Workspace.Projects"
     ],
     "UI ENV/src/Layout/components/VersionComparison.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/versionComparison.ts": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Layout/components/VersionedDetail.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Context/featureFocus.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "UI ENV/src/Layout/components/SourceDiff.tsx": [
-      "UI ENV.Layout.最小工作台"
+      "UI ENV.Layout.Workbench"
     ],
     "UI ENV/src/Documents/components/ChangeBadge.tsx": [
-      "UI ENV.Documents.结构内容阅读"
+      "UI ENV.Documents.Reading"
     ],
     "UI ENV/src/Context/focusToken.ts": [
-      "UI ENV.Context.项目与阅读位置"
+      "UI ENV.Context.Focus"
     ],
     "Agent/src/Skills/alpha-workspace-context/SKILL.md": [
       "Agent.Skills.Context"
@@ -1463,6 +1423,9 @@
     ],
     "Agent/src/Skills/alpha-workspace-design/SKILL.md": [
       "Agent.Skills.Design"
+    ],
+    "UI ENV/src/Layout/components/VersionedTextDetail.tsx": [
+      "UI ENV.Layout.Workbench"
     ]
   },
   "versionLabel": "alpha-1.3.000"

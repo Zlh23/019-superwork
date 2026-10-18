@@ -9,6 +9,90 @@ export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
 export type FeatureChangeCounts = { added: number; removed: number };
 
+export type TextDiffLine = {
+  kind: "context" | "added" | "removed" | "modified";
+  currentLine?: number;
+  currentText?: string;
+  previousLine?: number;
+  previousText?: string;
+};
+
+export type TextDiffCounts = { added: number; removed: number; modified: number };
+
+/** Align two Markdown text bodies as a split Git-style line diff. */
+export function compareTextLines(current: string | null, previous: string | null): { lines: TextDiffLine[]; counts: TextDiffCounts } {
+  const split = (value: string | null) => {
+    if (value === null || value === "") return [];
+    const lines = value.replace(/\r\n?/g, "\n").split("\n");
+    if (lines.at(-1) === "") lines.pop();
+    return lines;
+  };
+  const currentLines = split(current);
+  const previousLines = split(previous);
+  const n = previousLines.length;
+  const m = currentLines.length;
+  const ops: Array<{ kind: "context" | "added" | "removed"; currentIndex?: number; previousIndex?: number }> = [];
+
+  // Keep the comparison bounded for unusually large descriptions.
+  if ((n + 1) * (m + 1) > 400_000) {
+    let prefix = 0;
+    while (prefix < n && prefix < m && previousLines[prefix] === currentLines[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < n - prefix && suffix < m - prefix && previousLines[n - 1 - suffix] === currentLines[m - 1 - suffix]) suffix++;
+    for (let index = 0; index < prefix; index++) ops.push({ kind: "context", currentIndex: index, previousIndex: index });
+    for (let index = prefix; index < n - suffix; index++) ops.push({ kind: "removed", previousIndex: index });
+    for (let index = prefix; index < m - suffix; index++) ops.push({ kind: "added", currentIndex: index });
+    for (let index = suffix; index > 0; index--) ops.push({ kind: "context", currentIndex: m - index, previousIndex: n - index });
+  } else {
+    const width = m + 1;
+    const table = new Uint32Array((n + 1) * width);
+    for (let oldIndex = n - 1; oldIndex >= 0; oldIndex--) {
+      for (let newIndex = m - 1; newIndex >= 0; newIndex--) {
+        const offset = oldIndex * width + newIndex;
+        table[offset] = previousLines[oldIndex] === currentLines[newIndex]
+          ? table[(oldIndex + 1) * width + newIndex + 1] + 1
+          : Math.max(table[(oldIndex + 1) * width + newIndex], table[oldIndex * width + newIndex + 1]);
+      }
+    }
+    let oldIndex = 0, newIndex = 0;
+    while (oldIndex < n || newIndex < m) {
+      if (oldIndex < n && newIndex < m && previousLines[oldIndex] === currentLines[newIndex]) {
+        ops.push({ kind: "context", currentIndex: newIndex++, previousIndex: oldIndex++ });
+      } else if (oldIndex < n && (newIndex >= m || table[(oldIndex + 1) * width + newIndex] >= table[oldIndex * width + newIndex + 1])) {
+        ops.push({ kind: "removed", previousIndex: oldIndex++ });
+      } else {
+        ops.push({ kind: "added", currentIndex: newIndex++ });
+      }
+    }
+  }
+
+  const lines: TextDiffLine[] = [];
+  let oldLine = 1, newLine = 1, index = 0;
+  while (index < ops.length) {
+    const op = ops[index];
+    if (op.kind === "context") {
+      lines.push({ kind: "context", currentLine: newLine++, currentText: currentLines[op.currentIndex!], previousLine: oldLine++, previousText: previousLines[op.previousIndex!] });
+      index++;
+      continue;
+    }
+    const removed: number[] = [], added: number[] = [];
+    while (index < ops.length && ops[index].kind !== "context") {
+      const edit = ops[index++];
+      if (edit.kind === "removed") removed.push(edit.previousIndex!);
+      else added.push(edit.currentIndex!);
+    }
+    const paired = Math.min(removed.length, added.length);
+    for (let offset = 0; offset < paired; offset++) lines.push({ kind: "modified", previousLine: oldLine++, previousText: previousLines[removed[offset]], currentLine: newLine++, currentText: currentLines[added[offset]] });
+    for (let offset = paired; offset < removed.length; offset++) lines.push({ kind: "removed", previousLine: oldLine++, previousText: previousLines[removed[offset]] });
+    for (let offset = paired; offset < added.length; offset++) lines.push({ kind: "added", currentLine: newLine++, currentText: currentLines[added[offset]] });
+  }
+  const counts = lines.reduce<TextDiffCounts>((total, line) => {
+    if (line.kind !== "context") total[line.kind]++;
+    return total;
+  }, { added: 0, removed: 0, modified: 0 });
+  return { lines, counts };
+}
+
 export function countFeatureChanges(current: DomainDocumentFile[], previous: DomainDocumentFile[]): FeatureChangeCounts {
   const featureKeys = (documents: DomainDocumentFile[]) => new Set(documents.flatMap(document =>
     (document.reading?.featureGroups ?? []).flatMap(group =>

@@ -11,7 +11,7 @@ import {EnvironmentIntro,EnvironmentIntroComparison,DomainOverview} from "./Over
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "./DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
 import type {FloatingPreviewTarget} from "@/shared/environmentRuntime";
-import {VersionedDetail} from "@/Layout/components/VersionedDetail";
+import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {countFeatureChanges} from "@/Layout/versionComparison";
 import type {FeatureFocus} from "@/Context/featureFocus";
 type EnvironmentPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;floatingPreviewCounts:Record<string,number>;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void};
@@ -65,8 +65,10 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
               return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges};
             })} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:activeEnv.name,domain:name})}/>
             <div className="doc-tabbed-panel env-domain-scroll">{activeDomain ? (comparisonActive
-              ? <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={!!domain!==!!previousDomain || (!!domain && !!previousDomain && domain.intro.trim()!==previousDomain.intro.trim())} current={domain ? <DomainSection envName={env!.name} domain={domain}/> : null} previous={previousDomain ? <DomainSection envName={previousEnv!.name} domain={previousDomain}/> : null}/>
-              : domain ? <DomainSection envName={env!.name} domain={domain}/> : null) : null}</div>
+              ? domain && previousDomain && domain.intro.trim()===previousDomain.intro.trim()
+                ? <DomainSection envName={env!.name} domain={domain}/>
+                : <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={domain?.intro ?? null} previousText={previousDomain?.intro ?? null} currentPresent={!!domain} previousPresent={!!previousDomain} entityName="Domain" contentLabel="简介"/>
+              : domain ? <DomainSection envName={activeEnv.name} domain={domain}/> : null) : null}</div>
           </div>
         </div>
       </div>

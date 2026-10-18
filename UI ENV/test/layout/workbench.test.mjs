@@ -7,6 +7,7 @@ import {JSDOM} from 'jsdom';
 import {DocumentWorkbench,WorkbenchDivider} from '../../src/Layout/components/DocumentWorkbench.tsx';
 import {VersionComparison} from '../../src/Layout/components/VersionComparison.tsx';
 import {DesignDescription} from '../../src/Documents/components/DesignDescription.tsx';
+import {VersionedTextDetail} from '../../src/Layout/components/VersionedTextDetail.tsx';
 import {MAIN_SPLIT_DEFAULT,DOCUMENT_SPLIT_DEFAULT,readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
 test('workbench keeps project selection in the Environment toolbar without a hardcoded project version',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
@@ -30,8 +31,9 @@ test('layout split defaults remain defined for the three-pane workbench',()=>{
 
 test('version comparison tag selector is an inline workbench control, not a separate view',()=>{
  const html=renderToStaticMarkup(React.createElement(VersionComparison,{projectId:'sample',onClose:()=>{},onHistoryProjectChange:()=>{}}));
- assert.match(html,/<div class="version-comparison-controls" aria-label="历史版本对比">/);
- assert.match(html,/对比 Tag/);
+ assert.match(html,/<div class="version-comparison-stack" aria-label="历史版本对比">/);
+ assert.match(html,/<div class="version-comparison-controls">/);
+ assert.match(html,/>对比<\/span>/);
  assert.doesNotMatch(html,/role="dialog"|aria-modal|version-comparison-overlay|version-comparison-body/);
 });
 
@@ -58,6 +60,28 @@ test('Feature uses one change state and shows paired detail only for modificatio
  assert.ok(card('保留能力').textContent.includes('Alpha 1.1.060'));
 });
 
+test('Environment and Domain text details render one unified Git-style diff with line counts',()=>{
+ const html=renderToStaticMarkup(React.createElement(VersionedTextDetail,{
+  currentLabel:'Alpha 1.3.000',previousLabel:'Alpha 1.2.000',entityName:'Domain',contentLabel:'简介',
+  currentText:'标题\n当前行为\n保留内容',previousText:'标题\n历史行为\n旧内容\n保留内容',currentPresent:true,previousPresent:true,
+ }));
+ const document=new JSDOM(`<main>${html}</main>`).window.document;
+ assert.equal(document.querySelectorAll('.versioned-detail__side').length,1);
+ assert.equal(document.querySelectorAll('.version-text-diff__line.is-context').length,2);
+ assert.equal(document.querySelectorAll('.version-text-diff__line.is-added').length,1);
+ assert.equal(document.querySelectorAll('.version-text-diff__line.is-removed:not(.is-blank)').length,2);
+ assert.ok(document.querySelector('.version-text-diff__counts').textContent.includes('~1'));
+ assert.ok(document.querySelector('.versioned-detail__side').textContent.includes('旧内容'));
+ assert.equal(document.querySelectorAll('.version-text-diff__field-label').length,1);
+});
+
+test('an absent entity with empty historical content keeps its deletion status',()=>{
+ const html=renderToStaticMarkup(React.createElement(VersionedTextDetail,{
+  currentLabel:'当前',previousLabel:'历史',entityName:'Domain',currentText:null,previousText:'',currentPresent:false,previousPresent:true,
+ }));
+ assert.ok(html.includes('该Domain已删除，历史内容为空'));
+});
+
 test('an existing Feature with an empty description changed to nonempty uses a paired modified detail',()=>{
  const html=renderToStaticMarkup(React.createElement(DesignDescription,{
   comparisonActive:true,
@@ -77,7 +101,7 @@ test('tag comparison stays in the original panes and lets history-only details b
   version:'Alpha 1.1',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
   ...(historical?{tag}:{}),
-  environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',parts:{intro:historical?'Old environment':'New environment',domains:[
+  environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',overview:{dependencies:historical?'Old dependencies':'New dependencies',communication:'Stable communication',startup:'Start command'},parts:{intro:historical?'Old environment':'New environment',domains:[
    {name:'Api',intro:historical?'Old domain':'New domain',interfaces:historical?[{sig:'interface run()',markdown:'Old README'},{sig:'interface retired()',markdown:'Retired README'}]:[{sig:'interface run()',markdown:'New README'}],documents:[
     {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',implementedInterfaces:historical?['interface run()','interface retired()']:['interface run()'],resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]}]}}
    ]},...(historical?[{name:'Removed Domain',intro:'Only historical domain detail',interfaces:[],documents:[{aspect:'Archive',path:'Comparison Env.Removed Domain.Archive',markdown:'',implementedInterfaces:[],resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Archive features',features:[{summary:'Historical-only Feature',descriptionMarkdown:'Historical-only detail'}]}]}}]}]:[])
@@ -110,6 +134,12 @@ test('tag comparison stays in the original panes and lets history-only details b
  assert.equal(body.querySelector('[role="dialog"]'),null);
  assert.ok(body.textContent.includes('New domain'));
  assert.ok(body.textContent.includes('Old domain'));
+ const envDiff=body.querySelector('.env-overview-scroll .versioned-detail--text-diff');
+ assert.ok(envDiff?.querySelector('.version-text-diff__line.is-added'));
+ assert.ok(envDiff?.querySelector('.version-text-diff__line.is-removed'));
+ const domainDiff=body.querySelector('.env-domain-scroll .versioned-detail--text-diff');
+ assert.ok(domainDiff?.querySelector('.version-text-diff__line.is-added'));
+ assert.ok(domainDiff?.querySelector('.version-text-diff__line.is-removed'));
  assert.ok(body.textContent.includes('New state detail'));
  assert.ok(body.textContent.includes('Old state detail'));
  assert.ok(body.textContent.includes('Added capability'));
