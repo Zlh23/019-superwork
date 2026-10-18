@@ -1,0 +1,25 @@
+---
+name: alpha-workspace-review
+description: Independently inspect a selected project's changes against its Alpha Workspace Features, interface contracts, and source ownership; identify concrete defects and warnings without changing files. Use after implementation or when the user asks for an audit or review of an Alpha Workspace-managed project.
+---
+
+# Alpha Workspace Review
+
+## Alpha Workspace model
+
+Use `alpha-workspace-context` for the full Project → Environment → Domain → Aspect → Feature Group → Feature model, Domain interface contracts, and loose source ownership rules. The target project's live MCP documents and schemas are authoritative; the host repository's README and implementation are not required to understand the model.
+
+## Interface
+
+**Name:** `alpha-workspace-review`
+
+**Input:** Target project identifier selected by the user or task configuration, changed paths or diff, and the Environment/Domain/Aspect scope under review.
+
+**Output:** Findings with severity, exact paths and evidence; contract/ownership gaps; MCP `state.warnings`; checks run and items not verified. This Skill does not modify code or project documents.
+
+## Workflow
+
+1. Use `alpha-workspace-context` to learn the model and retrieve the selected target project's relevant MCP documents and source ownership. Do not depend on the host repository's documentation or project-specific identifiers. If no target project is selected, resolve that before reviewing its contracts.
+2. Compare behavior and changed paths with the confirmed Features and interface inputs/outputs. Verify the owning Aspect and any affected callers.
+3. Inspect source ownership, required Environment/`src`/Domain directories, and MCP state warnings. Treat each warning as evidence to report or route, not as an MCP operation failure by default.
+4. Report actionable findings first. Separate confirmed defects from risks and unverified questions; cite the smallest relevant file/line or MCP path. Do not silently repair findings during review.

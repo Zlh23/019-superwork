@@ -5,6 +5,7 @@ import type { HistoricalProjectSnapshotDTO } from "@/shared/bridge/appBridge";
 
 type Props = {
   projectId: string;
+  currentVersionLabel: string;
   initialTag?: string;
   onSelectedTagChange?: (tag: string) => void;
   onClose: () => void;
@@ -12,7 +13,7 @@ type Props = {
 };
 
 /** Tag selection lives in the existing Environment toolbar; data is rendered by the normal workbench panes. */
-export function VersionComparison({ projectId, initialTag = "", onSelectedTagChange, onClose, onHistoryProjectChange }: Props) {
+export function VersionComparison({ projectId, currentVersionLabel, initialTag = "", onSelectedTagChange, onClose, onHistoryProjectChange }: Props) {
   const [selectedTag, setSelectedTag] = useState(initialTag);
   const [tags, setTags] = useState<string[]>([]);
   const [loadingTags, setLoadingTags] = useState(true);
@@ -75,16 +76,19 @@ export function VersionComparison({ projectId, initialTag = "", onSelectedTagCha
     onHistoryProjectChange(null);
   };
 
-  return <div className="version-comparison-controls" aria-label="历史版本对比">
-    <label className="version-comparison-tag-select">
-      <span>对比 Tag</span>
-      <select value={selectedTag} onChange={onTagChange} disabled={loadingTags || tags.length === 0}>
-        <option value="">{loadingTags ? "加载中…" : tags.length ? "选择历史版本…" : "没有可比较的 Tag"}</option>
-        {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
-      </select>
-    </label>
-    {loadingHistory ? <span role="status" className="version-comparison-loading">读取中…</span> : null}
-    {tagsError || historyError ? <span role="alert" className="version-comparison-error">{tagsError || historyError}</span> : null}
-    <button type="button" className="version-comparison-close" onClick={onClose}>退出对比</button>
+  return <div className="version-comparison-stack" aria-label="历史版本对比">
+    <span className="version-comparison-current">{currentVersionLabel}</span>
+    <div className="version-comparison-controls">
+      <label className="version-comparison-tag-select">
+        <span>对比</span>
+        <select value={selectedTag} onChange={onTagChange} disabled={loadingTags || tags.length === 0}>
+          <option value="">{loadingTags ? "加载中…" : tags.length ? "选择历史版本…" : "没有可比较的 Tag"}</option>
+          {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+        </select>
+      </label>
+      {loadingHistory ? <span role="status" className="version-comparison-loading">读取中…</span> : null}
+      {tagsError || historyError ? <span role="alert" className="version-comparison-error">{tagsError || historyError}</span> : null}
+      <button type="button" className="version-comparison-close" onClick={onClose} aria-label="退出对比" title="退出对比">×</button>
+    </div>
   </div>;
 }

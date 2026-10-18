@@ -21,7 +21,8 @@ type DomainDoc = {
   aspects: AspectDoc[];
   interfaces: InterfaceDoc[];
 };
-type EnvironmentDoc = { name: string; scope?: "main" | "demo"; introMarkdown: string; domains: DomainDoc[] };
+type EnvironmentOverview = { dependencies: string; communication: string; startup: string };
+type EnvironmentDoc = { name: string; scope?: "main" | "demo"; overview: EnvironmentOverview; domains: DomainDoc[] };
 type ProjectDoc = {
   schemaVersion: number;
   name: string;
@@ -47,6 +48,13 @@ const featureGroupSchema = z.object({
   }).strict()),
 }).strict();
 const interfaceSchema = z.object({ sig: z.string().trim().min(1), markdown: z.string() }).strict();
+const environmentOverviewSchema = z.object({
+  dependencies: z.string().optional(),
+  communication: z.string().optional(),
+  startup: z.string().optional(),
+}).strict();
+
+function environmentOverview(environment: EnvironmentDoc): EnvironmentOverview { return environment.overview; }
 
 function projectPaths(projectName: string) {
   const projectDir = safeProjectDir(projectName);
@@ -87,6 +95,7 @@ function asWorkspace(data: ProjectDoc) {
       name: environment.name,
       scope: environment.scope || "main",
       parts: {
+        overview: environmentOverview(environment),
         domains: environment.domains.map((domain) => ({
           name: domain.name,
           interfaces: domain.interfaces,
@@ -248,11 +257,11 @@ export function createMcpHandler() {
 
   server.registerTool("state", { description: "读取项目状态；成功响应总是通过结构化字段一并返回最新 state。", inputSchema: project, outputSchema: stateSchema }, statusHandler);
 
-  server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。scope 取 main 或 demo；list 返回每个 Environment 的 scope、简介及其 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；configure 可设置项目显示名和版本标签。delete 会级联删除文档子项。成功响应均通过结构化字段一并返回最新 state。", inputSchema: {
+  server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。overview 使用 dependencies、communication、startup 三个独立字段；list 返回每个 Environment 的 scope、overview 及 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；configure 可设置项目显示名和版本标签。delete 会级联删除文档子项。成功响应均通过结构化字段一并返回最新 state。", inputSchema: {
     ...project,
     action: environmentActionSchema.describe("list、read、create、update、delete 或 configure"),
     path: text.optional().describe("Environment 名称；read/create/update/delete 必填"),
-    introMarkdown: text.optional().describe("Environment 描述；create 可省略，update 可选"),
+    overview: environmentOverviewSchema.optional().describe("依赖、通信和启动说明分别写入对应字段；内容可使用 Markdown 排版"),
     scope: z.enum(["main", "demo"]).optional().describe("Environment 所属范围；create 默认为 main，update 可修改"),
     projectName: text.optional().describe("configure 可选：更新项目显示名，不改变 project 目录标识"),
     versionLabel: text.optional().describe("configure 可选：更新项目自己的工具栏版本标签，可传空字符串隐藏"),
@@ -261,7 +270,7 @@ export function createMcpHandler() {
       name: environment.name,
       scope: environment.scope || "main",
       path: environment.name,
-      introMarkdown: environment.introMarkdown,
+      overview: environmentOverview(environment),
       domains: environment.domains.map((domain) => ({
         name: domain.name,
         path: `${environment.name}.${domain.name}`,
@@ -284,18 +293,18 @@ export function createMcpHandler() {
     });
     if (args.action === "read") {
       const environment = findEnvironment(readProject(args.project).data, requiredText(args.path, "path"));
-      return { ...environment, path: environment.name };
+      return { ...environment, overview: environmentOverview(environment), path: environment.name };
     }
     if (args.action === "create") return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");
-      data.environments.push({ name, scope: args.scope ?? "main", introMarkdown: args.introMarkdown ?? "", domains: [] });
+      data.environments.push({ name, scope: args.scope ?? "main", overview: { dependencies: args.overview?.dependencies ?? "", communication: args.overview?.communication ?? "", startup: args.overview?.startup ?? "" }, domains: [] });
       return { created: name, scope: args.scope ?? "main" };
     });
     if (args.action === "update") return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");
       const environment = findEnvironment(data, name);
-      if (args.introMarkdown === undefined && args.scope === undefined) throw new Error("update 至少需要 introMarkdown 或 scope");
-      if (args.introMarkdown !== undefined) environment.introMarkdown = args.introMarkdown;
+      if (args.overview === undefined && args.scope === undefined) throw new Error("update 至少需要 overview 或 scope");
+      if (args.overview !== undefined) environment.overview = { ...environmentOverview(environment), ...args.overview };
       if (args.scope !== undefined) environment.scope = args.scope;
       return { updated: name, scope: environment.scope || "main" };
     });

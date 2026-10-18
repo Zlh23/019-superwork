@@ -5,7 +5,6 @@
   "environments": [
     {
       "name": "Backend ENV",
-      "introMarkdown": "### 基础与依赖\n独立 Node.js 服务，从项目的 `.Alpha_Workspace/project.json` 读取结构文档，并检查 `sourceOwnership` 与真实源码。它不依赖 UI 的实现代码。\n\n### 外部沟通\n- UI ENV 通过 `GET /api/projects` 获取项目列表，并通过 `GET /api/project?name=<project>` 读取项目快照；这两个 App Bridge 接口只读。\n- Agent 可通过 `http://127.0.0.1:9765/mcp` 使用 Streamable HTTP MCP，读取和管理 Environment、Domain、Aspect 与源码认领。MCP 写入会先校验整个项目；文档删除不会删除或改写源码文件。",
       "domains": [
         {
           "name": "FileRules",
@@ -68,6 +67,24 @@
                       "descriptionMarkdown": "文件行数基于实际内容计算，而不是简单地按换行符计数。空文件（零字节）的行数为 0。以换行符结尾的文件不会多计一行。统计结果按文件路径去重后用于各 Aspect 的源码行数汇总，并按行数降序排序展示。"
                     }
                   ]
+                },
+                {
+                  "title": "Environment 文档完整性",
+                  "features": [
+                    {
+                      "summary": "Environment 必须分别提供非空的依赖、通信和启动说明。",
+                      "descriptionMarkdown": "Environment JSON 必须包含 `overview.dependencies`、`overview.communication` 和 `overview.startup` 三个字符串字段，分别供 UI 的依赖、通信、启动页签使用。字段缺失或正文为空时，项目读取诊断和 MCP state 会列出文档警告；该结构问题不阻止读取或 MCP 文档操作。"
+                    }
+                  ]
+                },
+                {
+                  "title": "Environment 与 Domain 目录",
+                  "features": [
+                    {
+                      "summary": "每个已登记 Environment 与 Domain 都必须有对应的源码目录。",
+                      "descriptionMarkdown": "main Environment 的目录结构为 `<Environment>/src/<Domain>/`；demo Environment 的目录结构为 `.Demo/<Environment>/src/<Domain>/`。Environment 根目录、Environment 的 `src/` 目录以及每个 Domain 的源码目录都必须存在。任一目录缺失或不是实际目录时，项目读取诊断和 MCP state 会列出文档警告，不阻止读取或 MCP 文档操作。"
+                    }
+                  ]
                 }
               ],
               "implementedInterfaces": [
@@ -83,7 +100,7 @@
             },
             {
               "sig": "validateDocumentRules()",
-              "markdown": "# validateDocumentRules()\n\n验证 Domain 唯一性、接口与 Aspect 的唯一归属，并汇总源码映射诊断。检查过程只读。"
+              "markdown": "# validateDocumentRules()\n\n验证 Domain 唯一性、接口与 Aspect 的唯一归属，并汇总源码映射诊断。检查过程只读。\n\n每个 Environment 还必须在 `### 基础与依赖`、`### 外部沟通` 和 `### 启动` 下提供非空正文。任一部分缺失时产生文档警告，不阻止读取或 MCP 文档操作。"
             }
           ]
         },
@@ -142,7 +159,7 @@
                   "features": [
                     {
                       "summary": "所有 MCP 工具响应都附带最新项目 state。",
-                      "descriptionMarkdown": "`status`、`state`、`environment`、`domain`、`aspect` 和 `source_ownership` 的成功响应都通过 MCP 标准结构化字段 `structuredContent.state` 返回项目状态，包含 `project` 和最新 `warnings`。读取操作返回读取时的状态；创建、更新、删除及项目配置操作返回写入后的状态。工具执行失败时也会附带当前可读取的 state；若项目或文档本身无法读取，则 `state` 为 `null`。原有业务结果和文档警告文本仍保留在 `content` 中。"
+                      "descriptionMarkdown": "`status`、`state`、`environment`、`domain`、`aspect` 和 `source_ownership` 的成功响应都通过 MCP 标准结构化字段 `structuredContent.state` 返回项目状态，包含 `project` 和最新 `warnings`。读取操作返回读取时的状态；创建、更新、删除及项目配置操作返回写入后的状态。工具执行失败时也会附带当前可读取的 state；若项目或文档本身无法读取，则 `state` 为 `null`。原有业务结果和文档警告文本仍保留在 `content` 中。 `state.warnings` 包含 Environment overview 字段缺失或为空，以及已登记 Environment 根目录、`src/` 或 Domain 源码目录缺失的文档警告。 `state.warnings` 也会列出已登记 Environment 根目录、`src/` 或 Domain 源码目录缺失的警告。"
                     }
                   ]
                 },
@@ -177,11 +194,11 @@
             },
             {
               "sig": "serveProject()",
-              "markdown": "# serveProject()\n\nGET `/api/project?name=<project>` 返回指定项目的文档快照与诊断。只读接口，客户端通过项目名读取项目结构、Environment 文档和源码归属信息。"
+              "markdown": "# serveProject()\n\nGET `/api/project?name=<project>` 返回指定项目的文档快照与诊断。只读接口，客户端通过项目名读取项目结构、Environment 文档和源码归属信息。\n\n项目读取诊断和 MCP `state.warnings` 会列出 Environment 的 `### 基础与依赖`、`### 外部沟通` 或 `### 启动` 章节缺失/正文为空的文档警告。"
             },
             {
               "sig": "serveMcp()",
-              "markdown": "# serveMcp()\n\nPOST `/mcp` 暴露 Streamable HTTP MCP 端点，供 Agent 使用 `environment`、`domain`、`aspect`、`source_ownership`、`status` 等工具读取和管理项目文档。"
+              "markdown": "# serveMcp()\n\nPOST `/mcp` 暴露 Streamable HTTP MCP 端点，供 Agent 使用 `environment`、`domain`、`aspect`、`source_ownership`、`status` 等工具读取和管理项目文档。\n\n项目读取诊断和 MCP `state.warnings` 会列出 Environment 的 `### 基础与依赖`、`### 外部沟通` 或 `### 启动` 章节缺失/正文为空的文档警告。"
             },
             {
               "sig": "serveProjectTags()",
@@ -320,6 +337,15 @@
                       "descriptionMarkdown": "接口说明（来自 Domain 的 `interfaces[].markdown`）和 Aspect Feature 数据（来自 Aspect 的 `featureGroups[].features[].summary`）从 JSON 的不同路径读取，使用不同的处理逻辑。接口说明保留原始 Markdown 格式，Feature 数据被规范化为统一对象结构。两种数据在读取过程中不会混合或相互影响。"
                     }
                   ]
+                },
+                {
+                  "title": "Environment 概览字段",
+                  "features": [
+                    {
+                      "summary": "Environment 以 JSON 字段分别定义依赖、通信和启动说明。",
+                      "descriptionMarkdown": "每个 Environment 对象包含 `overview.dependencies`、`overview.communication` 和 `overview.startup` 三个独立字符串字段。UI 依据字段选择页签，不解析 Markdown 标题；每个字段内容可使用 Markdown 渲染。缺失或空字段由结构校验作为文档警告报告。"
+                    }
+                  ]
                 }
               ],
               "implementedInterfaces": [
@@ -422,11 +448,15 @@
           ]
         }
       ],
-      "scope": "main"
+      "scope": "main",
+      "overview": {
+        "dependencies": "独立 Node.js 服务，从项目的 `.Alpha_Workspace/project.json` 读取结构文档，并检查 `sourceOwnership` 与真实源码。它不依赖 UI 的实现代码。",
+        "communication": "- UI ENV 通过 `GET /api/projects` 获取项目列表，并通过 `GET /api/project?name=<project>` 读取项目快照；这两个 App Bridge 接口只读。\n- Agent 可通过 `http://127.0.0.1:9765/mcp` 使用 Streamable HTTP MCP，读取和管理 Environment、Domain、Aspect 与源码认领。MCP 写入会先校验整个项目；文档删除不会删除或改写源码文件。",
+        "startup": "在仓库的 `Backend ENV/` 目录执行 `npm run dev` 启动 Backend（开发模式，端口 9765）；也可执行 `npm start` 运行非 watch 模式。工作台可启动并关闭由其启动的 Backend 进程。"
+      }
     },
     {
       "name": "UI ENV",
-      "introMarkdown": "### 基础与依赖\nReact / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。\n\n### 外部沟通\n- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。\n\n### 启动\n- 启动页签在状态灯旁提供服务启停控件；服务状态每两秒刷新一次。\n- UI 可以启动 Backend 和 Diagram Demo。只有由 UI 启动的服务才能从 UI 关闭；外部启动的服务只显示运行状态。UI 自身只显示状态，不能由自身页面启停。\n- UI ENV 与 Diagram Demo Environment 是可嵌入预览的网页 Environment；服务运行时，“启动”栏的带状态灯“打开预览”按钮可在工作台开启可拖动的浮动页面，只有点击窗口叉号才会关闭。Backend ENV 是 API 服务，不提供网页预览。",
       "domains": [
         {
           "name": "Context",
@@ -500,6 +530,10 @@
                     {
                       "summary": "项目快照包含项目显示版本与源码认领映射。",
                       "descriptionMarkdown": "当前快照与历史 tag 快照使用一致的项目结构 DTO，包含 `projectVersionLabel`、项目描述、Environment 层级内容、诊断和顶层 `sourceOwnership`。历史快照额外携带所选 `tag`。源码认领用于比较每个源码路径当前与历史的 Aspect 归属；它只描述引用关系，不包含源码文件内容。"
+                    },
+                    {
+                      "summary": "项目快照分别提供 Environment 的依赖、通信和启动内容。",
+                      "descriptionMarkdown": "Environment DTO 暴露 `overview.dependencies`、`overview.communication` 和 `overview.startup` 独立字段。UI 直接使用字段对应页签；不通过解析 Environment Markdown 标题来推断内容。"
                     }
                   ]
                 }
@@ -579,7 +613,7 @@
                     },
                     {
                       "summary": "文件保留稳定编号，单子目录链可以合并展示，文件按行数排序。",
-                      "descriptionMarkdown": "文件索引反映输入顺序，排序不改变编号。只有中间层没有文件的单子目录链才会合并为一个 summary 标签。目录按后代文件总行数降序排序，同行数按名称升序；文件按自身行数降序排序，同行数按名称升序。"
+                      "descriptionMarkdown": "文件索引反映输入顺序，排序不改变编号。只有中间层没有文件的单子目录链才会合并为一个 summary 标签。目录按后代文件总行数降序排序，同行数按名称升序；文件按自身行数降序排序，同行数按名称升序。 版本比较时，每个目录行还汇总该目录及其全部后代文件的新增行数和删除行数；该目录内所有文件的变化均计入汇总。"
                     },
                     {
                       "summary": "同一源码可以被多个 Aspect 认领。",
@@ -611,11 +645,20 @@
                       "descriptionMarkdown": "接口说明保持文本形式，不包含执行、图表投影或与源码文件的关联。接口说明仅渲染 Markdown 内容，不提取函数签名、类型信息或生成任何派生内容。"
                     }
                   ]
+                },
+                {
+                  "title": "Environment 概览",
+                  "features": [
+                    {
+                      "summary": "依赖、通信和启动页签分别读取 Environment 的 JSON 字段。",
+                      "descriptionMarkdown": "Environment 概览由 `overview.dependencies`、`overview.communication` 和 `overview.startup` 三个独立字段提供。UI 根据当前页签直接渲染对应字段，不扫描或解析 Markdown 标题；字段正文仍可按 Markdown 渲染。版本比较时只比较当前联动页签的对应字段。"
+                    }
+                  ]
                 }
               ],
               "implementedInterfaces": [
-                "EnvironmentPanel()",
                 "AspectPanel()",
+                "EnvironmentPanel()",
                 "InterfaceExplanation()"
               ]
             }
@@ -702,7 +745,7 @@
                   "features": [
                     {
                       "summary": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。",
-                      "descriptionMarkdown": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。"
+                      "descriptionMarkdown": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。 Environment 的启动页签正文直接读取 `overview.startup` JSON 字段。"
                     },
                     {
                       "summary": "工作台可以启动 Backend 和 Diagram Demo，并且只关闭由工作台启动的进程。",
@@ -719,7 +762,7 @@
                   "features": [
                     {
                       "summary": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。",
-                      "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。接口列表按完整签名匹配：新接口显示 +，历史接口显示 −；同签名接口的 README 内容变化时显示 ~，选择后并排查看当前与历史说明。新增或删除接口只展示对应版本的接口说明，不制造空白对照栏；未变化接口不展示比较栏。"
+                      "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。接口列表按完整签名匹配：新接口显示 +，历史接口显示 −；同签名接口的 README 内容变化时显示 ~，选择后并排查看当前与历史说明。新增或删除接口只展示对应版本的接口说明，不制造空白对照栏；未变化接口不展示比较栏。 工具栏进入对比后，当前项目版本号以单独一行的纯文本显示；下一行提供 Git tag 对比选择框，并在旁边用 × 按钮退出对比。"
                     }
                   ]
                 },
@@ -728,7 +771,7 @@
                   "features": [
                     {
                       "summary": "源码比较以文件卡片展示当前工作区相对所选 Git tag 的逐文件变化。",
-                      "descriptionMarkdown": "源码比较针对当前本地工作区与所选 Git tag，按 Aspect 已认领的源码路径逐文件比较。源码树合并当前与历史路径；每张文件卡片显示当前行数及行数进度，发生变化时在文件名旁显示 +、− 或 ~ 状态，以及该文件自身的新增/删除行数徽章。点击文件卡片查看该文件的 Git-Diff 风格 unified diff 和双列行号；点击未变化文件会显示“该文件无源码变化”。仅历史版本存在的已删除文件仍保留在树中，当前行数显示为 0。文件路径变化按旧路径删除、新路径新增呈现。"
+                      "descriptionMarkdown": "源码比较针对当前本地工作区与所选 Git tag，按 Aspect 已认领的源码路径逐文件比较。源码树合并当前与历史路径；每张文件卡片显示当前行数及行数进度，发生变化时在文件名旁显示 +、− 或 ~ 状态，以及该文件自身的新增/删除行数徽章。点击文件卡片查看该文件的 Git-Diff 风格 unified diff 和双列行号；点击未变化文件会显示“该文件无源码变化”。仅历史版本存在的已删除文件仍保留在树中，当前行数显示为 0。文件路径变化按旧路径删除、新路径新增呈现。 目录行同步汇总其后代文件的新增与删除行数；文件徽章显示单文件变化，目录徽章显示目录范围内的总变化。"
                     }
                   ]
                 }
@@ -751,12 +794,16 @@
           ]
         }
       ],
-      "scope": "main"
+      "scope": "main",
+      "overview": {
+        "dependencies": "React / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。",
+        "communication": "- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。",
+        "startup": "- 启动页签在状态灯旁提供服务启停控件；服务状态每两秒刷新一次。\n- UI 可以启动 Backend 和 Diagram Demo。只有由 UI 启动的服务才能从 UI 关闭；外部启动的服务只显示运行状态。UI 自身只显示状态，不能由自身页面启停。\n- UI ENV 与 Diagram Demo Environment 是可嵌入预览的网页 Environment；服务运行时，“启动”栏的带状态灯“打开预览”按钮可在工作台开启可拖动的浮动页面，只有点击窗口叉号才会关闭。Backend ENV 是 API 服务，不提供网页预览。"
+      }
     },
     {
       "name": "Diagram Demo Environment",
       "scope": "demo",
-      "introMarkdown": "### 基础与依赖\n独立 Vite + React 前端应用，拥有自己的客户端、依赖、测试资源和开发端口 9674（strictPort）。打包为静态资源，不依赖 Backend ENV 或 UI ENV 的实现代码。使用纯 SVG 和浏览器 Web Animations API，不依赖外部图表库。\n\n### 启动与命令（在 `.Demo/Diagram Demo Environment/` 目录执行）\n- 安装依赖：`npm ci`（使用 package-lock.json 精确版本）\n- 开发服务器：`npm run dev`（固定端口 9674，strictPort；访问 http://localhost:9674）\n- 类型检查：`npm run typecheck`\n- 运行测试：`npm test`\n- 构建生产包：`npm run build`（输出到 dist/）\n- 预览构建结果：`npm run preview`（build 后使用）\n\n### 外部沟通\n- `GET /` — 浏览器应用入口，返回完整的 HTML 页面（非 JSON API）。\n- 开发：`npm run dev` 启动 Vite dev server，固定端口 9674。\n- 构建：`npm run build` 打包静态资源到 `dist/`；`npm run preview` 预览构建结果。\n- 无独立后端 JSON API；所有数据为本地 fixture。\n\n### 源码接口边界\n- React 组件：`ControlFlowView()`、`ControlFlowPanel()` — 内部使用，非版本稳定的公共 API。\n- 渲染器：`renderSceneSvg(scene, executionTree, handlers)` — 返回 SVGSVGElement。\n- 动画：`morphFlowSvg(host, nextSvg, refit, opts)`、`bindPathSparkHover(svg)`。\n- 数据结构：`FlowScene`、`RenderHandlers` — 内部模块可 JS import，非第三方 package。",
       "domains": [
         {
           "name": "Demo Layout",
@@ -1019,7 +1066,131 @@
             }
           ]
         }
-      ]
+      ],
+      "overview": {
+        "dependencies": "独立 Vite + React 前端应用，拥有自己的客户端、依赖、测试资源和开发端口 9674（strictPort）。打包为静态资源，不依赖 Backend ENV 或 UI ENV 的实现代码。使用纯 SVG 和浏览器 Web Animations API，不依赖外部图表库。",
+        "communication": "- `GET /` — 浏览器应用入口，返回完整的 HTML 页面（非 JSON API）。\n- 开发：`npm run dev` 启动 Vite dev server，固定端口 9674。\n- 构建：`npm run build` 打包静态资源到 `dist/`；`npm run preview` 预览构建结果。\n- 无独立后端 JSON API；所有数据为本地 fixture。",
+        "startup": "- 安装依赖：`npm ci`（使用 package-lock.json 精确版本）\n- 开发服务器：`npm run dev`（固定端口 9674，strictPort；访问 http://localhost:9674）\n- 类型检查：`npm run typecheck`\n- 运行测试：`npm test`\n- 构建生产包：`npm run build`（输出到 dist/）\n- 预览构建结果：`npm run preview`（build 后使用）"
+      }
+    },
+    {
+      "name": "Agent",
+      "scope": "main",
+      "domains": [
+        {
+          "name": "Skills",
+          "introMarkdown": "Reusable Agent Skills for working with any user-selected Alpha Workspace project. Each Skill is also documented as a same-name Domain Interface, with its full operating procedure in the corresponding Skill file.",
+          "aspects": [
+            {
+              "aspect": "Context",
+              "featureGroups": [
+                {
+                  "title": "Read project model and task context",
+                  "features": [
+                    {
+                      "summary": "Locate task-relevant documents and source from the selected project hierarchy.",
+                      "descriptionMarkdown": "Apply the Alpha Workspace model to connect a task to its Project, Environment, Domain, Aspect, Feature, Interface, and source ownership. Use the selected project’s live MCP documents as authority."
+                    },
+                    {
+                      "summary": "Return actionable boundaries and current warnings.",
+                      "descriptionMarkdown": "Provide relevant interface inputs and outputs, Feature behavior boundaries, source paths, current state.warnings, and unresolved scope conflicts. This Skill is read-only."
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-context"
+              ]
+            },
+            {
+              "aspect": "Design",
+              "featureGroups": [
+                {
+                  "title": "Design project structure from confirmed requirements",
+                  "features": [
+                    {
+                      "summary": "Map product requirements to the Alpha Workspace hierarchy.",
+                      "descriptionMarkdown": "Place product intent, runtime boundaries, responsibilities, independently implementable units, capabilities, callable contracts, and existing source ownership at the correct model levels."
+                    },
+                    {
+                      "summary": "Create a complete and navigable document model through MCP.",
+                      "descriptionMarkdown": "Write Environment, Domain, Aspect, Feature Group, Feature, Interface, and source ownership records through the selected project MCP; read them back and report decisions or warnings that remain."
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-design"
+              ]
+            },
+            {
+              "aspect": "Refactor",
+              "featureGroups": [
+                {
+                  "title": "Implement changes against confirmed contracts",
+                  "features": [
+                    {
+                      "summary": "Implement requested changes within the selected project scope.",
+                      "descriptionMarkdown": "Use confirmed Feature and interface contracts. Inspect consumers before editing/removing code, preserve confirmed behavior unless explicitly changed, and route cross-Aspect decisions to the project owner."
+                    },
+                    {
+                      "summary": "Keep project documents synchronized through MCP.",
+                      "descriptionMarkdown": "After each coherent change, update affected Feature details, interface contracts, and source ownership through the selected project’s MCP; read back changes and inspect state.warnings. Never edit the backing JSON directly."
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-refactor"
+              ]
+            },
+            {
+              "aspect": "Review",
+              "featureGroups": [
+                {
+                  "title": "Independent verification and evidence-based findings",
+                  "features": [
+                    {
+                      "summary": "Compare changes with Features, interfaces, and source ownership.",
+                      "descriptionMarkdown": "Check behavior against current contracts, identify the owning Aspect and affected callers, inspect expected directories and source ownership, and read current MCP state warnings."
+                    },
+                    {
+                      "summary": "Report confirmed defects separately from risks and unknowns.",
+                      "descriptionMarkdown": "Provide severity, exact paths or MCP document paths, and evidence. This Skill is read-only and does not silently repair findings."
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-review"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "alpha-workspace-context",
+              "markdown": "## Purpose\nTeach the Alpha Workspace document model and retrieve authoritative context for a task from the selected project.\n\n## Input\nThe target project identifier selected by the user or task configuration; the user task/question; optional known Environment, Domain, Aspect, interface signature, or source path.\n\n## Output\nRelevant MCP documents and source ownership, model interpretation, current state.warnings, and any unresolved scope ambiguity.\n\n## Constraints\nRead-only. Obtain project information through Alpha Workspace MCP. Never default to the Skill host repository’s project identifier or read its repository description to infer another project’s model."
+            },
+            {
+              "sig": "alpha-workspace-design",
+              "markdown": "## Purpose\nDesign or extend a project’s Alpha Workspace documentation from confirmed requirements.\n\n## Input\nThe target project identifier selected by the user or task configuration, confirmed product requirements and constraints, and existing project context returned by alpha-workspace-context.\n\n## Output\nA project structure and content written through MCP: Environment fields, Domain responsibilities, Aspects, Feature Groups and Features, interface contracts, and source ownership for existing paths; unresolved decisions and MCP warnings.\n\n## Constraints\nUse the selected target project’s live MCP schema. Do not infer product scope from the Skill host repository. Do not create source ownership for nonexistent files or modify backing JSON directly."
+            },
+            {
+              "sig": "alpha-workspace-refactor",
+              "markdown": "## Purpose\nImplement or refactor code against confirmed Alpha Workspace contracts and synchronize authoritative project documents.\n\n## Input\nThe target project identifier selected by the user or task configuration, a confirmed requirement, bounded source scope, and context returned by alpha-workspace-context.\n\n## Output\nCode changes, MCP updates to affected Features/interfaces/source ownership, actual verification commands and results, and unresolved cross-Aspect issues.\n\n## Constraints\nInspect consumers and behavior before editing or deletion. Do not edit backing JSON directly. Do not commit or push without explicit authorization."
+            },
+            {
+              "sig": "alpha-workspace-review",
+              "markdown": "## Purpose\nIndependently review changes against the selected project’s Alpha Workspace documents and source ownership.\n\n## Input\nThe target project identifier selected by the user or task configuration, changed paths or diff, and the Environment/Domain/Aspect scope.\n\n## Output\nEvidence-based findings with severity and exact locations; contract/ownership gaps; MCP state.warnings; checks run and items not verified.\n\n## Constraints\nRead-only review. Obtain project contracts and warnings through the selected project’s Alpha Workspace MCP, not the Skill host repository’s project identifier or README."
+            }
+          ]
+        }
+      ],
+      "overview": {
+        "dependencies": "Agent Environment 保存可复用的 Alpha Workspace Skills。当前包含 `alpha-workspace-context`、`alpha-workspace-design`、`alpha-workspace-refactor`、`alpha-workspace-review`；Skill 文件位于 `Agent/src/Skills/<skill-name>/SKILL.md`。项目模型和操作规则写在 Skill 正文中，不依赖单独模型文件。",
+        "communication": "Skills 通过 Alpha Workspace Streamable HTTP MCP 访问由用户或任务配置选定的目标项目。每个 Skill 在目标 Agent Skills Domain 中登记为同名 Interface，契约描述输入与输出；对应 Aspect 实现该接口。不要把本仓库的项目标识默认用于其他项目。",
+        "startup": "先使用 `alpha-workspace-context` 学习数据模型并读取目标项目。根据任务选择 `alpha-workspace-design` 设计文档结构、`alpha-workspace-refactor` 实施代码并同步文档，或 `alpha-workspace-review` 独立检查。Agent Environment 不运行独立进程。"
+      }
     }
   ],
   "sourceOwnership": {
@@ -1139,9 +1310,6 @@
     ],
     "UI ENV/src/Layout/workspace/useWorkbenchLayout.ts": [
       "UI ENV.Layout.最小工作台"
-    ],
-    "UI ENV/src/shared/bridge/ProjectDocuments/overviewSections.ts": [
-      "UI ENV.Documents.结构内容阅读"
     ],
     "UI ENV/src/shared/bridge/appBridge.ts": [
       "UI ENV.Context.项目与阅读位置"
@@ -1271,6 +1439,18 @@
     ],
     "UI ENV/src/Context/focusToken.ts": [
       "UI ENV.Context.项目与阅读位置"
+    ],
+    "Agent/src/Skills/alpha-workspace-context/SKILL.md": [
+      "Agent.Skills.Context"
+    ],
+    "Agent/src/Skills/alpha-workspace-refactor/SKILL.md": [
+      "Agent.Skills.Refactor"
+    ],
+    "Agent/src/Skills/alpha-workspace-review/SKILL.md": [
+      "Agent.Skills.Review"
+    ],
+    "Agent/src/Skills/alpha-workspace-design/SKILL.md": [
+      "Agent.Skills.Design"
     ]
   },
   "versionLabel": "alpha-1.2.000"

@@ -41,6 +41,23 @@ export function computeLineStats(patch: string): { added: number; deleted: numbe
   return { added, deleted };
 }
 
+function sumDirectoryDiff(node: SourceTreeNode, diffByPath: Map<string, SourceDiffFile>) {
+  const total = { added: 0, deleted: 0 };
+  for (const file of node.files) {
+    const diff = diffByPath.get(file.path);
+    if (!diff) continue;
+    const stats = computeLineStats(diff.patch);
+    total.added += stats.added;
+    total.deleted += stats.deleted;
+  }
+  for (const directory of node.directories) {
+    const stats = sumDirectoryDiff(directory, diffByPath);
+    total.added += stats.added;
+    total.deleted += stats.deleted;
+  }
+  return total;
+}
+
 export function SourceTree({
   node,
   maxLines,
@@ -120,9 +137,14 @@ export function SourceTree({
   }
   if (!node.name) return children;
   const showLines = maxLines !== undefined;
+  const directoryDiff = diffByPath ? sumDirectoryDiff(displayNode, diffByPath) : null;
   return <details className="source-tree-directory" open>
     <summary>
       <span className="source-tree-directory__name">{displayNames.join("/")}</span>
+      {directoryDiff && (directoryDiff.added > 0 || directoryDiff.deleted > 0) && <span className="source-tree-directory__changes" aria-label={`目录新增 ${directoryDiff.added} 行，删除 ${directoryDiff.deleted} 行`}>
+        {directoryDiff.added > 0 && <span className="source-tree-line-stats-added">+{directoryDiff.added}</span>}
+        {directoryDiff.deleted > 0 && <span className="source-tree-line-stats-removed">−{directoryDiff.deleted}</span>}
+      </span>}
       {showLines && <span className="source-tree-directory__lines">{displayNode.totalLines} 行</span>}
     </summary>
     {children}

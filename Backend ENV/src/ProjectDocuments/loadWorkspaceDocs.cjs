@@ -57,7 +57,11 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     const environments = projectJson.environments.map((env) => {
       if (!env || typeof env.name !== "string" || !env.name.trim()) throw new Error("environments[] 缺少 name");
       if (env.scope !== undefined && !["main", "demo"].includes(env.scope)) throw new Error(`environments[].scope 无效（${env.name}）`);
-      if (typeof env.introMarkdown !== "string") throw new Error(`environments[].introMarkdown 无效（${env.name}）`);
+      const overview=env.overview;
+      if (!overview || typeof overview!=="object" || Array.isArray(overview) ||
+          ["dependencies","communication","startup"].some((key)=>typeof overview[key]!=="string")) {
+        throw new Error(`environments[].overview 无效（${env.name}）`);
+      }
       if (!Array.isArray(env.domains)) throw new Error(`environments[].domains 不是数组（${env.name}）`);
 
       const domains = env.domains.map((domain) => {
@@ -115,8 +119,8 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         name: env.name,
         scope: env.scope || "main",
         file: ".Alpha_Workspace/project.json",
-        markdown: env.introMarkdown,
-        parts: { intro: env.introMarkdown || "", domains },
+        overview: { dependencies: overview.dependencies, communication: overview.communication, startup: overview.startup },
+        parts: { overview: { dependencies: overview.dependencies, communication: overview.communication, startup: overview.startup }, domains },
       };
     });
 

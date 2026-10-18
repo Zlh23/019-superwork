@@ -14,9 +14,10 @@ export type EnvDomain = {
   name:string;intro:string;
   interfaces:DomainInterface[];documents?:DomainDocumentFile[];
 };
+export type EnvironmentOverview = {dependencies:string;communication:string;startup:string};
 export type EnvironmentDoc = {
-  name:string;scope:"main"|"demo";file:string;markdown:string;error?:string;
-  parts:{intro:string;domains:EnvDomain[]};
+  name:string;scope:"main"|"demo";file:string;overview:EnvironmentOverview;error?:string;
+  parts:{overview:EnvironmentOverview;domains:EnvDomain[]};
 };
 export type ProjectDocView = {path:string;markdown:string;headText:string};
 export type ProjectSnapshotDTO = {

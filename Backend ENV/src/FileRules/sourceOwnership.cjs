@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
-const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css)$/;
+const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md)$/;
 
 function isSymlink(absolute) {
   try { return fs.lstatSync(absolute).isSymbolicLink(); }
@@ -84,6 +84,29 @@ function lineCount(projectDir, file) {
   return text.length ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0;
 }
 
+function hasDirectory(projectDir, relativePath) {
+  try { return fs.lstatSync(path.join(projectDir, relativePath)).isDirectory(); }
+  catch { return false; }
+}
+
+function validateSourceDirectories(projectDir, environments) {
+  const warnings=[];
+  for(const environment of environments) {
+    const base=environmentDirectory(environment);
+    if(!base)continue;
+    if(!hasDirectory(projectDir,base))warnings.push(`${environment.name}: Environment 目录不存在：${base}`);
+    const sourceRoot=`${base}/src`;
+    if(!hasDirectory(projectDir,sourceRoot))warnings.push(`${environment.name}: Environment 源码目录不存在：${sourceRoot}`);
+    for(const domain of environment.parts?.domains || []) {
+      const name=domain.name;
+      if(typeof name!=="string" || !name.trim() || name!==path.posix.basename(name) || name==="." || name===".." || name.includes("\\") || name.includes("\0"))continue;
+      const domainDirectory=`${sourceRoot}/${name}`;
+      if(!hasDirectory(projectDir,domainDirectory))warnings.push(`${environment.name}.${name}: Domain 源码目录不存在：${domainDirectory}`);
+    }
+  }
+  return warnings;
+}
+
 function ownerRecords(environments) {
   return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
     (domain.documents || []).map((document) => ({
@@ -103,7 +126,7 @@ function readSourceOwnership(value, warnings) {
 
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const { files: sourceFiles, links } = sourceInventory(projectDir, environments);
-  const warnings = [];
+  const warnings = validateSourceDirectories(projectDir,environments);
   const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
   const ownerByPath = new Map();

@@ -291,13 +291,13 @@ export function computeProjectSnapshotDiffs(
       current: currentEnv?.scope,
       previous: previousEnv?.scope,
     });
-    appendField(rows, {
-      key: `environment:${name}/description`,
+    for (const field of ["dependencies", "communication", "startup"] as const) appendField(rows, {
+      key: `environment:${name}/overview/${field}`,
       section,
-      label: "简介",
+      label: ({dependencies:"依赖",communication:"通信",startup:"启动"} as const)[field],
       depth: 1,
-      current: currentEnv?.parts.intro,
-      previous: previousEnv?.parts.intro,
+      current: currentEnv?.overview[field],
+      previous: previousEnv?.overview[field],
     });
     appendDomains(rows, name, currentEnv, previousEnv);
   }

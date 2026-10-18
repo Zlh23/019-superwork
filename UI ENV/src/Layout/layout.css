@@ -123,11 +123,13 @@
 .workbench-interface-reading {display:flex;flex:1 1 0;flex-direction:column;min-height:0;overflow:hidden;}
 .workbench-interface-pseudocode {flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:16px;}
 .workbench-empty {padding:16px;color:#71717a;font-size:12px;}
-.version-comparison-controls {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0;}
+.version-comparison-stack {display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto;min-width:0;}
+.version-comparison-current {max-width:100%;overflow:hidden;color:#aeb8c4;font-size:11px;line-height:1.2;text-overflow:ellipsis;white-space:nowrap;}
+.version-comparison-controls {display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;}
 .version-comparison-tag-select {display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:12px;}
 .version-comparison-tag-select select,.version-comparison-close {max-width:240px;padding:4px 8px;border:1px solid #343c46;border-radius:4px;background:#151a21;color:#cbd5e1;font-size:12px;}
 .version-comparison-tag-select select {cursor:pointer;}
-.version-comparison-close {cursor:pointer;white-space:nowrap;}
+.version-comparison-close {display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;padding:0;cursor:pointer;font-size:18px;line-height:1;}
 .version-comparison-close:hover {background:#202832;}
 .version-comparison-error {max-width:260px;overflow:hidden;color:#fca5a5;font-size:11px;text-overflow:ellipsis;white-space:nowrap;}
 .version-comparison-loading {color:#cbd5e1;font-size:11px;white-space:nowrap;}

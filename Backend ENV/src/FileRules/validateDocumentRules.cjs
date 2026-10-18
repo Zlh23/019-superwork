@@ -37,6 +37,10 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
   for(const env of workspace.environments) {
     if(env.error)warnings.push(`${env.name}: ${env.error}`);
+    const overview=env.parts?.overview;
+    for(const key of ["dependencies","communication","startup"]) {
+      if(typeof overview?.[key]!=="string" || !overview[key].trim())warnings.push(`${env.name}: Environment overview.${key} 为空`);
+    }
     for(const domain of env.parts.domains) {
       const owners=new Map();
       const aspectNames=new Set();
