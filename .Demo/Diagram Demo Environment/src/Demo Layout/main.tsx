@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ControlFlowPanel } from './ControlFlowPanel.tsx';
+import { ControlFlowView } from './ControlFlowView.tsx';
 import './app.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ControlFlowPanel />
+    <div className="workbench-pane">
+      <ControlFlowView />
+    </div>
   </StrictMode>
 );

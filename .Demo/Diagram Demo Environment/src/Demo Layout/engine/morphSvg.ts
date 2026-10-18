@@ -1,5 +1,5 @@
 import { sceneIndex } from "./scene/render/sceneIndex";
-import { waitForAnimation as wait, waitForFrames } from "./animationWait";
+import { waitForAnimation as wait, waitForFrames, prefersReducedMotion } from "./animationWait";
 /**
  * 统一 Element 动画：只认 [data-element="1"]。
  * - 仍存在 → FLIP：按最终坐标/形状，从旧盒 invert 到新盒（位移+变形一次完成）
@@ -17,11 +17,6 @@ const MORPH_MS = 360;
 const STAY_EPS = 1.5;
 const SCALE_EPS = 0.02;
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 type Box = { cx: number; cy: number; w: number; h: number };
 

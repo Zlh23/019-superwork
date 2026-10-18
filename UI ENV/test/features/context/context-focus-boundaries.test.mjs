@@ -10,7 +10,7 @@ const makeProject = name => ({
   version: 'Alpha 1.1', projectVersionLabel: 'Alpha 1.1', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
   environments: [{
-    name: 'UI ENV', file: '', markdown: '',
+    name: 'UI ENV', scope: 'main', file: '', markdown: '',
     parts: { intro: '', composition: '', domains: [
       { name: 'Layout', intro: '', interfaces: [], documents: [] },
       {
@@ -91,7 +91,7 @@ test('project switch clears Focus while the request is unresolved and ignores th
 
 test('stale saved children are cleared when restoring a parent selection', async t => {
   const harness = await mountController(t, ['restored']);
-  writePersistedFocus('restored', {
+  writePersistedFocus('restored', 'main', {
     envName: 'UI ENV', domain: 'Removed Domain',
     internalFile: '__document__:UI ENV.Context.Context', interface: 'interface startWorkspace()', rev: 8
   });
@@ -110,7 +110,7 @@ test('stale saved children are cleared when restoring a parent selection', async
 
 test('retry after a read failure restores this project’s persisted Focus', async t => {
   const harness = await mountController(t, ['retry']);
-  writePersistedFocus('retry', {
+  writePersistedFocus('retry', 'main', {
     envName: 'UI ENV', domain: 'Context',
     internalFile: '__document__:UI ENV.Context.Context', interface: 'interface startWorkspace()', rev: 3
   });

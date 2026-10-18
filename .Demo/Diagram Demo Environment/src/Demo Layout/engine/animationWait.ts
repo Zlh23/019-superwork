@@ -76,3 +76,8 @@ export function settleAnimation(animation: Animation, signal: AbortSignal): Prom
   if (signal.aborted || animation.playState === "finished" || animation.playState === "idle") finish();
  });
 }
+
+export function prefersReducedMotion(): boolean {
+ if (typeof window === "undefined") return false;
+ return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

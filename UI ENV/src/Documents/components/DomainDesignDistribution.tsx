@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
+import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
 
 export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
 
@@ -25,6 +26,7 @@ type DistributionGroup = {
   envName?: string;
   domain?: string;
   internalFile?: string;
+  featureChanges?: { added: number; removed: number };
 };
 type DistributionItem = DistributionGroup & {
   stats: FileStat[];
@@ -263,7 +265,7 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
-                      aria-label={item.title}
+                      aria-label={item.featureChanges&&describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)?`${item.title}，${describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)}`:item.title}
                       data-entity-type={label === "Aspect" ? "Aspect" : undefined}
                       className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
                       style={{ "--distribution-color": item.color } as CSSProperties}
@@ -286,6 +288,7 @@ export function DesignDistribution({
                       <span className="domain-design-distribution__label" title={item.title}>
                         {item.title}
                       </span>
+                      {item.featureChanges?<ChangeBadge added={item.featureChanges.added} removed={item.featureChanges.removed}/> : null}
                     </button>
                   </div>
                 )

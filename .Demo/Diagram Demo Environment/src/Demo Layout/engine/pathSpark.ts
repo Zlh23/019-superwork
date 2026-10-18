@@ -1,6 +1,6 @@
 import { sceneIndex } from "./scene/render/sceneIndex";
 import { drawSpark } from "./scene/render/primitives";
-import { waitForAnimation as wait, animateFrames } from "./animationWait";
+import { waitForAnimation as wait, animateFrames, prefersReducedMotion } from "./animationWait";
 import type { ExecutionTreeNode } from "./geometry/flowTypes";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -49,11 +49,6 @@ export type LitEdge = {
   fromAnchor?: string;
   toAnchor?: string;
 };
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function actorCenterX(svg: SVGSVGElement, actorId: string): number | null {
   const core = svg.querySelector(

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useId } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
 import { environmentStartupInfo, type FloatingPreviewTarget } from "@/shared/environmentRuntime";
 import { parseEnvironmentIntro } from "../../shared/bridge/ProjectDocuments/overviewSections";
+import { VersionedDetail } from "@/Layout/components/VersionedDetail";
 
 type RuntimeStatus = "checking" | "running" | "stopped" | "unknown";
 type RuntimeSnapshot = { status: RuntimeStatus; managed: boolean; canStart: boolean; canStop: boolean };
@@ -56,15 +57,12 @@ function EnvironmentStartup({ environmentName, startupMarkdown, runtime, onActio
   </section>;
 }
 
-export function EnvironmentIntro({ markdown, environmentName, floatingPreviewCount, onOpenFloatingPreview }: { markdown: string; environmentName: string; floatingPreviewCount: number; onOpenFloatingPreview: (target: FloatingPreviewTarget) => void }) {
-  const [active, setActive] = useState(0);
-  const id = useId();
+function useEnvironmentRuntime(environmentName:string,readOnly:boolean) {
   const [runtime, setRuntime] = useState<RuntimeSnapshot>(checkingSnapshot);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
-  const sections = useMemo(() => parseEnvironmentIntro(markdown), [markdown]);
-  const tabNames = ["依赖", "通信", "启动"];
   const refreshRuntime = useCallback(async () => {
+    if (readOnly) return;
     const info = environmentStartupInfo[environmentName];
     if (!info) {
       setRuntime({ status: "unknown", managed: false, canStart: false, canStop: false });
@@ -83,13 +81,14 @@ export function EnvironmentIntro({ markdown, environmentName, floatingPreviewCou
     } catch {
       setRuntime({ status: "unknown", managed: false, canStart: false, canStop: false });
     }
-  }, [environmentName]);
+  }, [environmentName, readOnly]);
 
   useEffect(() => {
+    if (readOnly) return;
     const initial = window.setTimeout(() => void refreshRuntime(), 0);
     const timer = window.setInterval(() => void refreshRuntime(), 2000);
     return () => { window.clearTimeout(initial); window.clearInterval(timer); };
-  }, [refreshRuntime]);
+  }, [readOnly, refreshRuntime]);
 
   const controlRuntime = useCallback(async (action: "start" | "stop") => {
     setBusy(true);
@@ -116,17 +115,48 @@ export function EnvironmentIntro({ markdown, environmentName, floatingPreviewCou
     }
   }, [environmentName, refreshRuntime]);
 
+  return {runtime,actionError,busy,refreshRuntime,controlRuntime};
+}
+
+function EnvironmentIntroTabs({id,activeTab,onActiveTabChange,runtime,readOnly,onStartupSelected,orientation="vertical"}:{id:string;activeTab:number;onActiveTabChange:(index:number)=>void;runtime:RuntimeSnapshot;readOnly:boolean;onStartupSelected:()=>void;orientation?:"horizontal"|"vertical"}) {
+  const tabNames = ["依赖", "通信", "启动"];
+  return <nav role="tablist" aria-label="Environment 简介" aria-orientation={orientation} className="environment-intro-tabs">
+    {tabNames.map((title,index)=><button key={title} type="button" role="tab" id={`${id}-tab-${index}`} aria-label={index===2&&!readOnly?`${title}，${runtime.status==="running"?"运行中":runtime.status==="stopped"?"未启动":"状态未知"}`:title} aria-selected={activeTab===index} aria-controls={`${id}-current-panel ${id}-history-panel`} onClick={()=>{onActiveTabChange(index);if(index===2&&!readOnly)onStartupSelected();}}>
+      {index===2&&!readOnly?<span className={`environment-startup__light is-${runtime.status}`} aria-hidden="true"/>:null}{title}
+    </button>)}
+  </nav>;
+}
+
+function EnvironmentIntroContent({id,side,markdown,environmentName,activeTab,runtime,readOnly,actionError,busy,controlRuntime,floatingPreviewCount,onOpenFloatingPreview}:{id:string;side:"current"|"history";markdown:string;environmentName:string;activeTab:number;runtime:RuntimeSnapshot;readOnly:boolean;actionError:string;busy:boolean;controlRuntime:(action:"start"|"stop")=>Promise<void>;floatingPreviewCount:number;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void}) {
+  const sections=useMemo(()=>parseEnvironmentIntro(markdown),[markdown]);
+  const panelId=`${id}-${side}-panel`;
+  return <div role="tabpanel" id={panelId} aria-labelledby={`${id}-tab-${activeTab}`} className="overview-section-body">
+    <div className="environment-intro__tab-panel" hidden={activeTab!==0}>{sections[0]?<MarkdownView markdown={sections[0]}/>:<p className="overview-section-empty">暂无说明</p>}</div>
+    <div className="environment-intro__tab-panel" hidden={activeTab!==1}>{sections[1]?<MarkdownView markdown={sections[1]}/>:<p className="overview-section-empty">暂无说明</p>}</div>
+    <div className="environment-intro__tab-panel" hidden={activeTab!==2}>{readOnly?<MarkdownView markdown={sections[2]}/>:<EnvironmentStartup environmentName={environmentName} startupMarkdown={sections[2]} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>}</div>
+  </div>;
+}
+
+export function EnvironmentIntro({ markdown, environmentName, activeTab, onActiveTabChange, floatingPreviewCount, onOpenFloatingPreview, readOnly = false }: { markdown: string; environmentName: string; activeTab: number; onActiveTabChange: (index:number)=>void; floatingPreviewCount: number; onOpenFloatingPreview: (target: FloatingPreviewTarget) => void; readOnly?: boolean }) {
+  const id=useId();
+  const {runtime,actionError,busy,refreshRuntime,controlRuntime}=useEnvironmentRuntime(environmentName,readOnly);
   return <div className="environment-intro">
-    <nav role="tablist" aria-label="Environment 简介" aria-orientation="vertical" className="environment-intro-tabs">
-      {tabNames.map((title, index) => <button key={title} role="tab" id={`${id}-tab-${index}`} aria-label={index === 2 ? `${title}，${runtime.status === "running" ? "运行中" : runtime.status === "stopped" ? "未启动" : "状态未知"}` : title} aria-selected={active === index} aria-controls={`${id}-panel`} onClick={() => { setActive(index); if (index === 2) void refreshRuntime(); }}>
-        {index === 2 ? <span className={`environment-startup__light is-${runtime.status}`} aria-hidden="true" /> : null}{title}
-      </button>)}
-    </nav>
-    <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`} className="overview-section-body">
-      <div className="environment-intro__tab-panel" hidden={active !== 0}>{sections[0] ? <MarkdownView markdown={sections[0]} /> : <p className="overview-section-empty">暂无说明</p>}</div>
-      <div className="environment-intro__tab-panel" hidden={active !== 1}>{sections[1] ? <MarkdownView markdown={sections[1]} /> : <p className="overview-section-empty">暂无说明</p>}</div>
-      <div className="environment-intro__tab-panel" hidden={active !== 2}><EnvironmentStartup environmentName={environmentName} startupMarkdown={sections[2]} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy ? "正在执行操作…" : actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview} /></div>
-    </div>
+    <EnvironmentIntroTabs id={id} activeTab={activeTab} onActiveTabChange={onActiveTabChange} runtime={runtime} readOnly={readOnly} onStartupSelected={()=>void refreshRuntime()}/>
+    <EnvironmentIntroContent id={id} side="current" markdown={markdown} environmentName={environmentName} activeTab={activeTab} runtime={runtime} readOnly={readOnly} actionError={actionError} busy={busy} controlRuntime={controlRuntime} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>
+  </div>;
+}
+
+export function EnvironmentIntroComparison({currentMarkdown,previousMarkdown,environmentName,currentExists,activeTab,onActiveTabChange,currentVersionLabel,previousVersionLabel,floatingPreviewCount,onOpenFloatingPreview}:{currentMarkdown:string|null;previousMarkdown:string|null;environmentName:string;currentExists:boolean;activeTab:number;onActiveTabChange:(index:number)=>void;currentVersionLabel:string;previousVersionLabel:string;floatingPreviewCount:number;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void}) {
+  const id=useId();
+  const {runtime,actionError,busy,refreshRuntime,controlRuntime}=useEnvironmentRuntime(environmentName,!currentExists);
+  const currentSection=currentMarkdown===null?null:parseEnvironmentIntro(currentMarkdown)[activeTab] ?? "";
+  const previousSection=previousMarkdown===null?null:parseEnvironmentIntro(previousMarkdown)[activeTab] ?? "";
+  const changed=(currentMarkdown===null)!==(previousMarkdown===null) || (currentSection!==null && previousSection!==null && currentSection!==previousSection);
+  return <div className="environment-intro environment-intro--comparison">
+    <EnvironmentIntroTabs id={id} activeTab={activeTab} onActiveTabChange={onActiveTabChange} runtime={runtime} readOnly={!currentExists} onStartupSelected={()=>void refreshRuntime()}/>
+    <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={changed}
+      current={currentMarkdown!==null?<EnvironmentIntroContent id={id} side="current" markdown={currentMarkdown} environmentName={environmentName} activeTab={activeTab} runtime={runtime} readOnly={!currentExists} actionError={actionError} busy={busy} controlRuntime={controlRuntime} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>:null}
+      previous={previousMarkdown!==null?<EnvironmentIntroContent id={id} side="history" markdown={previousMarkdown} environmentName={environmentName} activeTab={activeTab} runtime={checkingSnapshot} readOnly controlRuntime={controlRuntime} actionError="" busy={false} floatingPreviewCount={0} onOpenFloatingPreview={onOpenFloatingPreview}/>:null}/>
   </div>;
 }
 

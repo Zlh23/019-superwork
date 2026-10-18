@@ -3,17 +3,13 @@ import { buildNormalReadFixture, buildWarningFixture, buildErrorFixture } from "
 import { renderSceneSvg, finalizeSvgViewport } from "./engine/scene/render/renderScene";
 import { fitSvgToHost } from "./engine/fitSvg";
 import { morphFlowSvg } from "./engine/morphSvg";
+import { prefersReducedMotion } from "./engine/animationWait";
 import { drawingElements } from "./engine/geometry/drawingElements";
 import { ENV_TAG_H, ENV_LABEL_GAP } from "./engine/geometry/metrics";
 import { bindPathSparkHover } from "./engine/pathSpark";
 import type { FlowScene } from "./engine/geometry/types";
 import type { RenderHandlers } from "./engine/scene/render/handlers";
 import { buildExecutionTree } from "./engine/executionTree";
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function pulseHit(target: EventTarget | null): Promise<void> {
   const el = target as Element | null;

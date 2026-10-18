@@ -1,13 +1,10 @@
 import type { FlowScene } from "../../../geometry/types";
 import type { RenderHandlers } from "../handlers";
-import { UI_FONT_SIZE, drawActorBox, drawHumanFigure, el, mutedTimeline, setBox } from "../primitives";
+import { UI_FONT_SIZE, drawActorBox, drawHumanFigure, el, isStub, mutedTimeline, setBox } from "../primitives";
 import { markElement } from "../element";
 import { ENV_LABEL_GAP, ENV_TAG_H } from "../../../geometry/metrics";
 import { sampleEnvTextColors } from "../../../geometry/envLabelStyle";
 
-function isStub(actor: { kind: string } | null | undefined) {
-  return !!actor && actor.kind === "env-stub";
-}
 
 export function drawActors(
   svg: SVGSVGElement,

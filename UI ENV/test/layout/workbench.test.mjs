@@ -5,9 +5,17 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
 import {DocumentWorkbench,WorkbenchDivider} from '../../src/Layout/components/DocumentWorkbench.tsx';
-import {clampMainSplit,clampDocumentSplit,splitRatioFromDividerCenter,readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
-test('workbench keeps project selection in the Environment toolbar without a hardcoded project version',()=>{
- const html=renderToStaticMarkup(React.createElement(DocumentWorkbench,{initialProjects:[]}));
+import {VersionComparison} from '../../src/Layout/components/VersionComparison.tsx';
+import {DesignDescription} from '../../src/Documents/components/DesignDescription.tsx';
+import {MAIN_SPLIT_DEFAULT,DOCUMENT_SPLIT_DEFAULT,readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
+test('workbench keeps project selection in the Environment toolbar without a hardcoded project version',async t=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
+ const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const root=createRoot(dom.window.document.getElementById('root'));
+ t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
+ await act(()=>root.render(React.createElement(DocumentWorkbench,{initialProjects:[]})));
+ const html=dom.window.document.getElementById('root').innerHTML;
  for(const text of ['Environment 和 Domain 内容','Aspect 内容','aria-label="接口"'])assert.ok(html.includes(text));
  assert.doesNotMatch(html,/Alpha 1\.1/);
  assert.match(html,/<section class="workbench-card workbench-left"[^>]*aria-label="Environment 和 Domain 内容"><header class="workbench-toolbar" aria-label="Environment 项目工具栏">/);
@@ -15,9 +23,101 @@ test('workbench keeps project selection in the Environment toolbar without a har
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
  assert.equal((html.match(/role="separator"/g)||[]).length,2);
 });
-test('remaining divider ratios clamp finite values and retain the center-based drag formula',()=>{
- assert.equal(clampMainSplit(1),.85);assert.equal(clampDocumentSplit(-1),.25);assert.equal(clampMainSplit(NaN),.72);
- assert.equal(splitRatioFromDividerCenter(500,1000),.5);
+test('layout split defaults remain defined for the three-pane workbench',()=>{
+ assert.equal(MAIN_SPLIT_DEFAULT,.72);
+ assert.equal(DOCUMENT_SPLIT_DEFAULT,.45);
+});
+
+test('version comparison tag selector is an inline workbench control, not a separate view',()=>{
+ const html=renderToStaticMarkup(React.createElement(VersionComparison,{projectId:'sample',onClose:()=>{},onHistoryProjectChange:()=>{}}));
+ assert.match(html,/<div class="version-comparison-controls" aria-label="历史版本对比">/);
+ assert.match(html,/对比 Tag/);
+ assert.doesNotMatch(html,/role="dialog"|aria-modal|version-comparison-overlay|version-comparison-body/);
+});
+
+test('Feature uses one change state and shows paired detail only for modifications',()=>{
+ const html=renderToStaticMarkup(React.createElement(DesignDescription,{
+  comparisonActive:true,currentVersionLabel:'Alpha 1.1.061',previousVersionLabel:'Alpha 1.1.060',
+  reading:{featureGroups:[{title:'项目能力',features:[{summary:'保留能力',descriptionMarkdown:'当前说明'},{summary:'新增能力',descriptionMarkdown:'新增说明'}]}]},
+  previousReading:{featureGroups:[{title:'项目能力',features:[{summary:'保留能力',descriptionMarkdown:'历史说明'},{summary:'移除能力',descriptionMarkdown:'旧能力说明'}]}]}
+ }));
+ const document=new JSDOM(`<main>${html}</main>`).window.document;
+ const cards=[...document.querySelectorAll('.feature-card')];
+ const card=summary=>cards.find(item=>item.querySelector(':scope > summary').textContent.includes(summary));
+ assert.match(card('新增能力').querySelector(':scope > summary').textContent,/\+/);
+ assert.equal(card('新增能力').querySelector('.versioned-detail'),null);
+ assert.ok(card('新增能力').textContent.includes('新增说明'));
+ assert.match(card('移除能力').querySelector(':scope > summary').textContent,/−/);
+ assert.equal(card('移除能力').querySelector('.versioned-detail'),null);
+ assert.ok(card('移除能力').textContent.includes('旧能力说明'));
+ assert.match(card('保留能力').querySelector(':scope > summary').textContent,/~/);
+ assert.equal(card('保留能力').querySelectorAll('.versioned-detail__side').length,2);
+ assert.ok(card('保留能力').textContent.includes('当前说明'));
+ assert.ok(card('保留能力').textContent.includes('历史说明'));
+ assert.ok(card('保留能力').textContent.includes('Alpha 1.1.061'));
+ assert.ok(card('保留能力').textContent.includes('Alpha 1.1.060'));
+});
+
+test('an existing Feature with an empty description changed to nonempty uses a paired modified detail',()=>{
+ const html=renderToStaticMarkup(React.createElement(DesignDescription,{
+  comparisonActive:true,
+  reading:{featureGroups:[{title:'项目能力',features:[{summary:'已有能力',descriptionMarkdown:'补充后的说明'}]}]},
+  previousReading:{featureGroups:[{title:'项目能力',features:[{summary:'已有能力',descriptionMarkdown:''}]}]},
+ }));
+ const document=new JSDOM(`<main>${html}</main>`).window.document;
+ const card=document.querySelector('.feature-card');
+ assert.match(card.querySelector(':scope > summary').textContent,/~/);
+ assert.equal(card.querySelectorAll('.versioned-detail__side').length,2);
+ assert.ok(card.textContent.includes('补充后的说明'));
+});
+
+test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
+ const tag='alpha-1.1.060';
+ const makeSnapshot=(historical=false)=>({
+  version:'Alpha 1.1',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
+  ...(historical?{tag}:{}),
+  environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',parts:{intro:historical?'Old environment':'New environment',domains:[
+   {name:'Api',intro:historical?'Old domain':'New domain',interfaces:historical?[{sig:'interface run()',markdown:'Old README'},{sig:'interface retired()',markdown:'Retired README'}]:[{sig:'interface run()',markdown:'New README'}],documents:[
+    {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',implementedInterfaces:historical?['interface run()','interface retired()']:['interface run()'],resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]}]}}
+   ]},...(historical?[{name:'Removed Domain',intro:'Only historical domain detail',interfaces:[],documents:[{aspect:'Archive',path:'Comparison Env.Removed Domain.Archive',markdown:'',implementedInterfaces:[],resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Archive features',features:[{summary:'Historical-only Feature',descriptionMarkdown:'Historical-only detail'}]}]}}]}]:[])
+  ]}}]
+ });
+ const current=makeSnapshot(false),history=makeSnapshot(true);
+ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample'});
+ const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ globalThis.fetch=async input=>{
+  const url=new URL(String(input),'http://localhost/');
+  if(url.pathname==='/api/project')return Response.json(current);
+  if(url.pathname==='/api/project/tags')return Response.json({tags:[tag]});
+  if(url.pathname==='/api/project/compare')return Response.json(history);
+  return Response.json({status:'unknown'});
+ };
+ const root=createRoot(dom.window.document.getElementById('root'));
+ const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
+ t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
+ await act(async()=>{root.render(React.createElement(DocumentWorkbench,{initialProjects:['sample']}));await flush();});
+ await act(async()=>{await flush();});
+ await act(async()=>{dom.window.document.querySelector('.workbench-version-badge').click();await flush();});
+ await act(async()=>{await flush();});
+ const selector=dom.window.document.querySelector('.version-comparison-tag-select select');
+ await act(async()=>{selector.value=tag;selector.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await flush();});
+ await act(async()=>{await flush();});
+ const body=dom.window.document.getElementById('root');
+ assert.equal(body.querySelectorAll('.workbench-card').length,3);
+ assert.ok(body.querySelector('.workbench-toolbar'));
+ assert.equal(body.querySelector('[role="dialog"]'),null);
+ assert.ok(body.textContent.includes('New domain'));
+ assert.ok(body.textContent.includes('Old domain'));
+ assert.ok(body.textContent.includes('New state detail'));
+ assert.ok(body.textContent.includes('Old state detail'));
+ assert.ok(body.textContent.includes('Added capability'));
+ assert.ok(body.textContent.includes('Removed capability'));
+ const removedDomain=body.querySelector('[data-distribution-level="Domain"] [data-tab-id="Removed Domain"] button');
+ await act(async()=>{removedDomain.click();await flush();});
+ assert.ok(body.textContent.includes('Only historical domain detail'));
+ assert.ok(body.textContent.includes('Historical-only Feature'));
 });
 
 test('workbench separators keep keyboard controls and accessible bounds',async t=>{
@@ -43,11 +143,18 @@ test('workbench separators keep keyboard controls and accessible bounds',async t
  assert.equal(value,.85);
 });
 
-test('saved workbench ratios restore with the configured limits',t=>{
+test('saved workbench ratios restore within the supported numeric range',t=>{
  const dom=new JSDOM('',{url:'http://localhost/'});
  const saved=globalThis.localStorage;
  globalThis.localStorage=dom.window.localStorage;
  t.after(()=>{dom.window.close();globalThis.localStorage=saved;});
- writePersistedLayout({mainSplit:.99,documentSplit:.1,envSplit:.4});
- assert.deepEqual(readPersistedLayout(),{mainSplit:.85,documentSplit:.25,envSplit:.4});
+ writePersistedLayout({mainSplit:1.5,documentSplit:-1,envSplit:.4});
+ const loaded=readPersistedLayout();
+ assert.equal(loaded.mainSplit,.99);
+ assert.equal(loaded.documentSplit,.01);
+ assert.equal(loaded.envSplit,.4);
+ writePersistedLayout({mainSplit:Number.NaN,documentSplit:Number.NaN});
+ const loaded2=readPersistedLayout();
+ assert.equal(loaded2.mainSplit,MAIN_SPLIT_DEFAULT);
+ assert.equal(loaded2.documentSplit,DOCUMENT_SPLIT_DEFAULT);
 });

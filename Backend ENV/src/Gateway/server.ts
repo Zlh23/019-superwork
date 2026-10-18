@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { GET as getProject, serveProjectTags, serveProjectCompare } from "@backend/Gateway/projectRoute";
+import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSourceDiff } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
 
@@ -15,6 +15,7 @@ const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
   "/api/project/tags": { GET: serveProjectTags },
   "/api/project/compare": { GET: serveProjectCompare },
+  "/api/project/source-diff": { GET: serveProjectSourceDiff },
   "/api/projects": { GET: getProjects },
 };
 

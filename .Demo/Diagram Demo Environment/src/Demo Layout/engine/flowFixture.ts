@@ -1,4 +1,4 @@
-import type { FlowScene, MessageNode } from "./geometry/types";
+import type { FlowScene, MessageNode, ActivationNode } from "./geometry/types";
 import { drawingElements } from "./geometry/drawingElements";
 
 function buildBaseScene(): FlowScene {
@@ -109,54 +109,68 @@ function buildMsg(
   return node;
 }
 
-export function buildNormalReadFixture(): FlowScene {
+function buildActivation(
+  id: string, actorId: string, kind: "lit" | "await",
+  box: { x: number; y: number; width: number; height: number },
+  pathId?: string, stayId?: string, label?: string,
+): ActivationNode {
+  const node: ActivationNode = { id, actorId, kind, box };
+  if (pathId !== undefined) node.pathId = pathId;
+  if (stayId !== undefined) node.stayId = stayId;
+  if (label !== undefined) node.label = label;
+  return node;
+}
+
+function buildReadFixture(
+  prefix: string,
+  pathId: string,
+  labels: {
+    rulesToDocs: string;
+    docsToWorkspace: string;
+    workspaceToGateway: string;
+    gatewayToClient: string;
+  },
+): FlowScene {
   const scene = buildBaseScene();
   scene.messages = [
-    buildMsg("m1", "client", "gateway", "GET /api/project", 100, 80, 220, "hop", false, "normal"),
-    buildMsg("m2", "gateway", "workspace", "readProject()", 140, 220, 360, "call", false, "normal"),
-    buildMsg("m3", "workspace", "projectDocs", "loadStructure()", 180, 360, 520, "call", false, "normal"),
-    buildMsg("m4", "projectDocs", "fileRules", "validate()", 220, 520, 660, "call", false, "normal"),
-    buildMsg("m5", "fileRules", "projectDocs", "rules OK", 260, 660, 520, "return", true, "normal"),
-    buildMsg("m6", "projectDocs", "workspace", "project data", 300, 520, 360, "return", true, "normal"),
-    buildMsg("m7", "workspace", "gateway", "project snapshot", 340, 360, 220, "return", true, "normal"),
-    buildMsg("m8", "gateway", "client", "project", 380, 220, 80, "hop", true, "normal"),
+    buildMsg(`${prefix}1`, "client", "gateway", "GET /api/project", 100, 80, 220, "hop", false, pathId),
+    buildMsg(`${prefix}2`, "gateway", "workspace", "readProject()", 140, 220, 360, "call", false, pathId),
+    buildMsg(`${prefix}3`, "workspace", "projectDocs", "loadStructure()", 180, 360, 520, "call", false, pathId),
+    buildMsg(`${prefix}4`, "projectDocs", "fileRules", "validate()", 220, 520, 660, "call", false, pathId),
+    buildMsg(`${prefix}5`, "fileRules", "projectDocs", labels.rulesToDocs, 260, 660, 520, "return", true, pathId),
+    buildMsg(`${prefix}6`, "projectDocs", "workspace", labels.docsToWorkspace, 300, 520, 360, "return", true, pathId),
+    buildMsg(`${prefix}7`, "workspace", "gateway", labels.workspaceToGateway, 340, 360, 220, "return", true, pathId),
+    buildMsg(`${prefix}8`, "gateway", "client", labels.gatewayToClient, 380, 220, 80, "hop", true, pathId),
   ];
   scene.activations = [
-    { id: "act-gw", actorId: "gateway", kind: "lit", box: { x: 219, y: 100, width: 2, height: 280 }, pathId: "normal", stayId: "stay-gw" },
-    { id: "act-ws", actorId: "workspace", kind: "lit", box: { x: 359, y: 140, width: 2, height: 200 }, pathId: "normal", stayId: "stay-ws" },
-    { id: "act-docs", actorId: "projectDocs", kind: "lit", box: { x: 519, y: 180, width: 2, height: 120 }, pathId: "normal", stayId: "stay-docs" },
-    { id: "act-rules", actorId: "fileRules", kind: "lit", box: { x: 659, y: 220, width: 2, height: 40 }, pathId: "normal", stayId: "stay-rules" },
-    { id: "await-ws", actorId: "workspace", kind: "await", box: { x: 354, y: 180, width: 12, height: 120 }, label: "await ProjectDocs" },
-    { id: "await-docs", actorId: "projectDocs", kind: "await", box: { x: 514, y: 220, width: 12, height: 40 }, label: "await FileRules" },
-    { id: "await-gw", actorId: "gateway", kind: "await", box: { x: 214, y: 140, width: 12, height: 200 }, label: "await Workspace" },
+    buildActivation("act-gw", "gateway", "lit", { x: 219, y: 100, width: 2, height: 280 }, pathId, "stay-gw"),
+    buildActivation("act-ws", "workspace", "lit", { x: 359, y: 140, width: 2, height: 200 }, pathId, "stay-ws"),
+    buildActivation("act-docs", "projectDocs", "lit", { x: 519, y: 180, width: 2, height: 120 }, pathId, "stay-docs"),
+    buildActivation("act-rules", "fileRules", "lit", { x: 659, y: 220, width: 2, height: 40 }, pathId, "stay-rules"),
+    buildActivation("await-ws", "workspace", "await", { x: 354, y: 180, width: 12, height: 120 }, undefined, undefined, "await ProjectDocs"),
+    buildActivation("await-docs", "projectDocs", "await", { x: 514, y: 220, width: 12, height: 40 }, undefined, undefined, "await FileRules"),
+    buildActivation("await-gw", "gateway", "await", { x: 214, y: 140, width: 12, height: 200 }, undefined, undefined, "await Workspace"),
   ];
   scene.drawingElements = drawingElements(scene);
   return scene;
 }
 
+export function buildNormalReadFixture(): FlowScene {
+  return buildReadFixture("m", "normal", {
+    rulesToDocs: "rules OK",
+    docsToWorkspace: "project data",
+    workspaceToGateway: "project snapshot",
+    gatewayToClient: "project",
+  });
+}
+
 export function buildWarningFixture(): FlowScene {
-  const scene = buildBaseScene();
-  scene.messages = [
-    buildMsg("w1", "client", "gateway", "GET /api/project", 100, 80, 220, "hop", false, "warning"),
-    buildMsg("w2", "gateway", "workspace", "readProject()", 140, 220, 360, "call", false, "warning"),
-    buildMsg("w3", "workspace", "projectDocs", "loadStructure()", 180, 360, 520, "call", false, "warning"),
-    buildMsg("w4", "projectDocs", "fileRules", "validate()", 220, 520, 660, "call", false, "warning"),
-    buildMsg("w5", "fileRules", "projectDocs", "warnings found", 260, 660, 520, "return", true, "warning"),
-    buildMsg("w6", "projectDocs", "workspace", "data + warnings", 300, 520, 360, "return", true, "warning"),
-    buildMsg("w7", "workspace", "gateway", "snapshot + warnings", 340, 360, 220, "return", true, "warning"),
-    buildMsg("w8", "gateway", "client", "project (warnings)", 380, 220, 80, "hop", true, "warning"),
-  ];
-  scene.activations = [
-    { id: "act-gw", actorId: "gateway", kind: "lit", box: { x: 219, y: 100, width: 2, height: 280 }, pathId: "warning", stayId: "stay-gw" },
-    { id: "act-ws", actorId: "workspace", kind: "lit", box: { x: 359, y: 140, width: 2, height: 200 }, pathId: "warning", stayId: "stay-ws" },
-    { id: "act-docs", actorId: "projectDocs", kind: "lit", box: { x: 519, y: 180, width: 2, height: 120 }, pathId: "warning", stayId: "stay-docs" },
-    { id: "act-rules", actorId: "fileRules", kind: "lit", box: { x: 659, y: 220, width: 2, height: 40 }, pathId: "warning", stayId: "stay-rules" },
-    { id: "await-ws", actorId: "workspace", kind: "await", box: { x: 354, y: 180, width: 12, height: 120 }, label: "await ProjectDocs" },
-    { id: "await-docs", actorId: "projectDocs", kind: "await", box: { x: 514, y: 220, width: 12, height: 40 }, label: "await FileRules" },
-    { id: "await-gw", actorId: "gateway", kind: "await", box: { x: 214, y: 140, width: 12, height: 200 }, label: "await Workspace" },
-  ];
-  scene.drawingElements = drawingElements(scene);
-  return scene;
+  return buildReadFixture("w", "warning", {
+    rulesToDocs: "warnings found",
+    docsToWorkspace: "data + warnings",
+    workspaceToGateway: "snapshot + warnings",
+    gatewayToClient: "project (warnings)",
+  });
 }
 
 export function buildErrorFixture(): FlowScene {
@@ -173,11 +187,11 @@ export function buildErrorFixture(): FlowScene {
     buildMsg("e6", "gateway", "client", "error", 300, 220, 80, "hop", true, "error"),
   ];
   scene.activations = [
-    { id: "act-gw", actorId: "gateway", kind: "lit", box: { x: 219, y: 100, width: 2, height: 200 }, pathId: "error", stayId: "stay-gw" },
-    { id: "act-ws", actorId: "workspace", kind: "lit", box: { x: 359, y: 140, width: 2, height: 120 }, pathId: "error", stayId: "stay-ws" },
-    { id: "act-docs", actorId: "projectDocs", kind: "lit", box: { x: 519, y: 180, width: 2, height: 40 }, pathId: "error", stayId: "stay-docs" },
-    { id: "await-ws", actorId: "workspace", kind: "await", box: { x: 354, y: 180, width: 12, height: 40 }, label: "await ProjectDocs" },
-    { id: "await-gw", actorId: "gateway", kind: "await", box: { x: 214, y: 140, width: 12, height: 120 }, label: "await Workspace" },
+    buildActivation("act-gw", "gateway", "lit", { x: 219, y: 100, width: 2, height: 200 }, "error", "stay-gw"),
+    buildActivation("act-ws", "workspace", "lit", { x: 359, y: 140, width: 2, height: 120 }, "error", "stay-ws"),
+    buildActivation("act-docs", "projectDocs", "lit", { x: 519, y: 180, width: 2, height: 40 }, "error", "stay-docs"),
+    buildActivation("await-ws", "workspace", "await", { x: 354, y: 180, width: 12, height: 40 }, undefined, undefined, "await ProjectDocs"),
+    buildActivation("await-gw", "gateway", "await", { x: 214, y: 140, width: 12, height: 120 }, undefined, undefined, "await Workspace"),
   ];
   scene.drawingElements = drawingElements(scene);
   return scene;

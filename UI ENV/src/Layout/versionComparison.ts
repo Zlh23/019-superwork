@@ -7,6 +7,23 @@ import type {
 
 export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
+export type FeatureChangeCounts = { added: number; removed: number };
+
+export function countFeatureChanges(current: DomainDocumentFile[], previous: DomainDocumentFile[]): FeatureChangeCounts {
+  const featureKeys = (documents: DomainDocumentFile[]) => new Set(documents.flatMap(document =>
+    (document.reading?.featureGroups ?? []).flatMap(group =>
+      group.features.map(feature => `${group.title}\u0000${feature.summary}`),
+    ),
+  ));
+  const currentKeys = featureKeys(current);
+  const previousKeys = featureKeys(previous);
+  let added = 0;
+  let removed = 0;
+  for (const key of currentKeys) if (!previousKeys.has(key)) added++;
+  for (const key of previousKeys) if (!currentKeys.has(key)) removed++;
+  return { added, removed };
+}
+
 export type DiffRow = {
   key: string;
   section: string;

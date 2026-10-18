@@ -208,6 +208,14 @@ function tryReadProjectState(projectName: string): ProjectState | null {
   catch { return null; }
 }
 
+function statusHandler(args: { project: string }) {
+  try {
+    const state = readProjectState(args.project);
+    return jsonResult(state, state.warnings, state);
+  }
+  catch (error) { return errorResult(error, tryReadProjectState(args.project)); }
+}
+
 function run<T>(projectName: string, action: () => T) {
   try {
     const value = action();
@@ -236,21 +244,9 @@ export function createMcpHandler() {
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
 
-  server.registerTool("status", { description: "读取项目状态；成功响应总是通过结构化字段一并返回最新 state。", inputSchema: project, outputSchema: stateSchema }, (args) => {
-    try {
-      const state = readProjectState(args.project);
-      return jsonResult(state, state.warnings, state);
-    }
-    catch (error) { return errorResult(error, tryReadProjectState(args.project)); }
-  });
+  server.registerTool("status", { description: "读取项目状态；成功响应总是通过结构化字段一并返回最新 state。", inputSchema: project, outputSchema: stateSchema }, statusHandler);
 
-  server.registerTool("state", { description: "读取项目状态；成功响应总是通过结构化字段一并返回最新 state。", inputSchema: project, outputSchema: stateSchema }, (args) => {
-    try {
-      const state = readProjectState(args.project);
-      return jsonResult(state, state.warnings, state);
-    }
-    catch (error) { return errorResult(error, tryReadProjectState(args.project)); }
-  });
+  server.registerTool("state", { description: "读取项目状态；成功响应总是通过结构化字段一并返回最新 state。", inputSchema: project, outputSchema: stateSchema }, statusHandler);
 
   server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。scope 取 main 或 demo；list 返回每个 Environment 的 scope、简介及其 Domain 子项简介；read/create/update/delete 用 path 指定 Environment 名称；configure 可设置项目显示名和版本标签。delete 会级联删除文档子项。成功响应均通过结构化字段一并返回最新 state。", inputSchema: {
     ...project,

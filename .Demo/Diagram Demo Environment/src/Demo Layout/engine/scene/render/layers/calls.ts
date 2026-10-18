@@ -1,6 +1,6 @@
 import { colorForMessage } from "../../../messageColors";
 import type { ActorCenter, ActorNode, FlowScene } from "../../../geometry/types";
-import { HOP_PAYLOAD, HOP_STROKE, LABEL_BG, UI_FONT_SIZE, el, eventInTag, eventSelfRing, isBlankArrowLabel, setBox, solidTint, splitHopLabel, stub } from "../primitives";
+import { HOP_PAYLOAD, HOP_STROKE, LABEL_BG, UI_FONT_SIZE, el, eventInTag, eventSelfRing, isBlankArrowLabel, isStub, setBox, solidTint, splitHopLabel, stub } from "../primitives";
 import type { RenderHandlers } from "../handlers";
 import { markElement } from "../element";
 
@@ -287,9 +287,6 @@ export function drawMessages(
     }
 }
 
-function isStub(actor: { kind: string } | null | undefined) {
-  return !!actor && actor.kind === "env-stub";
-}
 
 export function drawNotes(
   svg: SVGSVGElement,

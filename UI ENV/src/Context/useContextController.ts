@@ -5,7 +5,8 @@ import {resolveDocumentNavigation} from "./documentNavigation";
 import {type FocusInput,type WorkspaceFocus} from "./model";
 import {readPersistedFocus,writePersistedFocus} from "./persistContext";
 
-const focusParams=["focusEnv","focusDomain","focusAspect","focusInterface"] as const;
+const focusParam="focus";
+const obsoleteFocusParams=["focusEnv","focusDomain","focusAspect","focusInterface"] as const;
 const viewParam="view";
 
 export type WorkbenchView="main"|"demo";
@@ -18,27 +19,48 @@ function writeViewToUrl(url:URL,view:WorkbenchView){
   if(view==="demo"){url.searchParams.set(viewParam,"demo");}else{url.searchParams.delete(viewParam);}
 }
 
-function readFocusFromUrl(url:URL,project:string):WorkspaceFocus|null {
-  if(url.searchParams.get("project")!==project || !focusParams.some(key=>url.searchParams.has(key)))return null;
-  const envName=url.searchParams.get("focusEnv");
-  if(!envName)return null;
-  const aspect=url.searchParams.get("focusAspect");
-  return {
-    envName,
-    domain:url.searchParams.get("focusDomain") || undefined,
-    internalFile:aspect ? `__document__:${aspect}` : undefined,
-    interface:url.searchParams.get("focusInterface") || undefined,
-    rev:0
-  };
+function readFocusIdFromUrl(url:URL,project:string):string|null {
+  if(url.searchParams.get("project")!==project)return null;
+  const id=url.searchParams.get(focusParam);
+  return id && /^f[a-f0-9]{16}$/.test(id) ? id : null;
+}
+
+function focusCode(focus:WorkspaceFocus):string {
+  const value=JSON.stringify([focus.envName,focus.domain||"",focus.internalFile||"",focus.interface||""]);
+  let first=0x811c9dc5,second=0x9e3779b9;
+  for(let index=0;index<value.length;index++){
+    const codeUnit=value.charCodeAt(index);
+    first=Math.imul(first^codeUnit,0x01000193);
+    second=Math.imul(second^codeUnit,0x85ebca6b);
+  }
+  return `f${(first>>>0).toString(16).padStart(8,"0")}${(second>>>0).toString(16).padStart(8,"0")}`;
+}
+
+function resolveFocusCode(environments:EnvironmentDoc[],id:string):WorkspaceFocus|null {
+  for(const env of environments){
+    const envFocus:WorkspaceFocus={envName:env.name,rev:0};
+    if(focusCode(envFocus)===id)return envFocus;
+    for(const domain of env.parts.domains){
+      const domainFocus:WorkspaceFocus={envName:env.name,domain:domain.name,rev:0};
+      if(focusCode(domainFocus)===id)return domainFocus;
+      for(const aspect of domain.documents||[]){
+        const aspectFocus:WorkspaceFocus={envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,rev:0};
+        if(focusCode(aspectFocus)===id)return aspectFocus;
+        for(const iface of aspect.implementedInterfaces){
+          const interfaceFocus={...aspectFocus,interface:iface};
+          if(focusCode(interfaceFocus)===id)return interfaceFocus;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 function writeFocusToUrl(url:URL,focus:WorkspaceFocus|null) {
-  for(const key of focusParams)url.searchParams.delete(key);
+  url.searchParams.delete(focusParam);
+  for(const key of obsoleteFocusParams)url.searchParams.delete(key);
   if(!focus)return;
-  url.searchParams.set("focusEnv",focus.envName);
-  if(focus.domain)url.searchParams.set("focusDomain",focus.domain);
-  if(focus.internalFile?.startsWith("__document__:"))url.searchParams.set("focusAspect",focus.internalFile.slice("__document__:".length));
-  if(focus.interface)url.searchParams.set("focusInterface",focus.interface);
+  url.searchParams.set(focusParam,focusCode(focus));
 }
 
 /** Drop saved descendants as soon as their parent no longer exists in this project. */
@@ -98,7 +120,8 @@ export function useContextController(projects:string[]) {
     const url=new URL(window.location.href);
     const urlProject=url.searchParams.get("project");
     const requestView=viewRef.current;
-    const saved=readFocusFromUrl(url,name) || ((selectedRef.current === name && focusRef.current !== null) ? focusRef.current : readPersistedFocus(name,requestView));
+    const requestedFocusId=readFocusIdFromUrl(url,name);
+    const saved=requestedFocusId ? null : ((selectedRef.current === name && focusRef.current !== null) ? focusRef.current : readPersistedFocus(name,requestView));
     selectedRef.current=name;
     setSelected(name);
     setFocus(null);
@@ -119,7 +142,7 @@ export function useContextController(projects:string[]) {
       if(data.version !== "Alpha 1.1" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
       const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
-      const targetFocus=targetView===requestView ? saved : readPersistedFocus(name,targetView);
+      const targetFocus=targetView===requestView ? (requestedFocusId ? resolveFocusCode(scopedEnvironments,requestedFocusId) : saved) : readPersistedFocus(name,targetView);
       const validated=validateFocus(scopedEnvironments,targetFocus);
       setProject(data);setFocus(validated);focusRef.current=validated;
       const currentUrl=new URL(window.location.href);

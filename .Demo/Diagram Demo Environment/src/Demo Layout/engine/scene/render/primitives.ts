@@ -23,6 +23,10 @@ export function mutedTimeline(color: string): string {
   return `color-mix(in srgb, ${color} 35%, #e2e8f0)`;
 }
 
+export function isStub(actor: { kind: string } | null | undefined) {
+  return !!actor && actor.kind === "env-stub";
+}
+
 export function isBlankArrowLabel(label: string): boolean {
   const t = String(label || "").trim();
   return !t || t === "·" || t === "-" || t === "." || t === "•";

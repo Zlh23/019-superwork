@@ -460,7 +460,11 @@
                     },
                     {
                       "summary": "Focus 按项目及 Main/Demo 视图隔离。",
-                      "descriptionMarkdown": "每个项目分别保存 Main 和 Demo 的阅读位置。Main 继续使用旧 localStorage 键，Demo 使用独立键；切换视图时先保存当前视图位置，再恢复目标视图的位置。分享链接使用 `view=demo` 选择 Demo 文档，并通过 `focusEnv`、`focusDomain`、`focusAspect`、`focusInterface` 保存当前视图位置。刷新时按 URL 指定的视图校验并恢复 Focus；Environment、Domain、Aspect 或接口失效时，清除其下级选择或回退到该视图中的首个有效项。"
+                      "descriptionMarkdown": "每个项目分别保存 Main 和 Demo 的阅读位置。Main 继续使用旧 localStorage 键，Demo 使用独立键；切换视图时先保存当前视图位置，再恢复目标视图的位置。分享链接用 `view=demo` 选择 Demo 文档，并以单个短 `focus` 编码保存 Environment、Domain、Aspect 与接口组成的完整阅读位置，不在 URL 中暴露这些名称或接口签名。编码由完整路径稳定生成；项目加载后与当前结构匹配还原。`focus` 是 URL 阅读位置的唯一格式；旧的分段名称参数不再解析，并会在 URL 更新时清除。刷新时按 URL 指定的视图校验并恢复 Focus；失效位置按项目当前结构处理。"
+                    },
+                    {
+                      "summary": "Feature 卡片的展开状态随 URL 分享并在刷新后恢复。",
+                      "descriptionMarkdown": "每个展开中的 Feature 以 `featureId` 查询参数保存；值为根据 Feature 摘要生成的稳定短 ID，不包含 Feature Group 标题。允许多个 `featureId` 参数以恢复多张展开卡片；对应的 Feature Group 会根据当前文档结构自动展开。关闭 Feature 会移除对应参数，关闭含展开 Feature 的 Feature Group 会清除该组的展开状态。切换项目、Main/Demo 视图或 Aspect 时会清除旧 Feature 展开位置。"
                     }
                   ]
                 },
@@ -521,11 +525,11 @@
                   "features": [
                     {
                       "summary": "每个 Feature Group 显示为一张可折叠卡片，卡片标题使用组标题。",
-                      "descriptionMarkdown": "使用 HTML `<details>` 元素实现可折叠卡片，组标题渲染为 `<summary>`。卡片带有 `data-entity-type=\"FeatureGroup\"` 属性用于识别。展开后显示组内所有 Feature 卡片，折叠时仅显示组标题。"
+                      "descriptionMarkdown": "使用 HTML `<details>` 元素实现可折叠卡片，组标题渲染为 `<summary>`。卡片带有 `data-entity-type=\"FeatureGroup\"` 属性用于识别。展开后显示组内所有 Feature 卡片，折叠时仅显示组标题。\n\n版本比较时，标题右侧还显示该组新增与移除 Feature 的计数徽章。"
                     },
                     {
                       "summary": "卡片主体使用项目符号列表展示组内的项目 Feature。",
-                      "descriptionMarkdown": "组内每个 Feature 渲染为独立的 Feature 卡片，而非无序列表项。Feature 卡片嵌套在 Feature Group 卡片内，形成层级化的可折叠结构。"
+                      "descriptionMarkdown": "组内每个 Feature 渲染为独立的 Feature 卡片，而非无序列表项。Feature 卡片嵌套在 Feature Group 卡片内，形成层级化的可折叠结构。\n\n比较时，Feature 的 + / − / ~ 变化符号替代普通项目圆点，不与圆点并列。"
                     },
                     {
                       "summary": "每个 Feature 是一句项目功能描述，并且必须归属于一个 Feature Group。",
@@ -538,6 +542,14 @@
                     {
                       "summary": "卡片不显示额外的“Feature”标签，也不允许递归子卡片。",
                       "descriptionMarkdown": "Feature 卡片不添加前缀标签，摘要文本直接作为卡片标题。详细描述仅属于其 Feature，不创建子 Feature 或递归层级结构。"
+                    },
+                    {
+                      "summary": "每条 Feature 按整体差异显示 +、− 或 ~，只有 ~ 展示两版详情。",
+                      "descriptionMarkdown": "比较时以 Feature 词条为一个整体判定：旧版没有该 Feature、当前版存在时标记 `+` 并显示当前详情；当前版没有该 Feature、旧版存在时标记 `−` 并显示历史详情；同一 Feature 在两版都存在且详细描述发生变化时标记 `~`，展开后并排显示当前版与历史版详情。两版详情相同则保留普通圆点，只显示一份详情。Feature 已存在但详情为空，后来补充了详情，仍属于 `~`。新增与移除 Feature 不创建缺失侧的对比栏。Feature 摘要是该词条的识别文本；摘要改名会表现为旧词条移除和新词条增加。"
+                    },
+                    {
+                      "summary": "Feature 卡片标题栏使用详情区底色，详情区与 Feature Group 外层背景一致。",
+                      "descriptionMarkdown": "Feature 卡片底层与 Feature Group 外层保持一致的透明背景。Feature 标题栏使用原详情区的低饱和 Domain 色调，标题左侧保留 Domain 色条；悬停和展开时继续使用该底色。"
                     }
                   ]
                 },
@@ -608,7 +620,7 @@
         },
         {
           "name": "Layout",
-          "introMarkdown": "页面组合、联合外框与分隔条。",
+          "introMarkdown": "页面组合、联合外框与分隔条。分隔条仅在指针按键仍按下时响应拖动；松开、取消或失去指针捕获后不再调整布局比例。",
           "aspects": [
             {
               "aspect": "最小工作台",
@@ -618,15 +630,15 @@
                   "features": [
                     {
                       "summary": "左侧区域展示 Environment 和 Domain。",
-                      "descriptionMarkdown": "工作台左侧区域（`.workbench-left`）包含顶部的 Environment 项目工具栏和下方的 EnvironmentPanel 主内容区。工具栏提供项目选择下拉和刷新按钮；主内容区渲染 Environment 列表与 Domain 导航，用户在此选择要查看的 Environment 和 Domain。该区域与中间区域由垂直分隔条 `.workbench-document-splitter` 隔开。"
+                      "descriptionMarkdown": "左侧区域展示 Environment 和 Domain。"
                     },
                     {
                       "summary": "中间区域展示 Aspect 和 Feature Group 卡片。",
-                      "descriptionMarkdown": "中间区域（`.workbench-middle`）渲染 AspectPanel，展示当前 Domain 的 Aspect 列表和选中的 Aspect 的 Feature Group 卡片。每个 Feature Group 以可折叠卡片形式呈现，卡片内包含该组的项目 Feature。Domain 与 Aspect 共用的连续外框只向右延伸到接口选择列表；源码树和接口说明在外框之外。"
+                      "descriptionMarkdown": "中间区域展示 Aspect 和 Feature Group 卡片。"
                     },
                     {
-                      "summary": "右侧上方从左到右并列展示接口列表和源码树，下方展示所选接口的 Markdown 说明。",
-                      "descriptionMarkdown": "右侧接口区域（`.workbench-interface`）顶部是导航栏（`.workbench-interface-navigation`），采用两列网格布局：左侧显示接口列表，右侧显示源码树（`SourceTree`），两者各自独立滚动。下方是接口阅读区域（`.workbench-interface-reading`），使用 `InterfaceExplanation` 和 `react-markdown` 渲染所选接口的完整 Markdown 说明，与上方导航栏分离滚动。"
+                      "summary": "右侧上方从左到右并列展示接口列表和源码树，两者独立滚动，中间有独立垂直拖动分隔条；接口/源码组与下方伪代码说明之间有独立水平拖动分隔条。",
+                      "descriptionMarkdown": "右侧上方从左到右并列展示接口列表和源码树，两者独立滚动；中间有独立的垂直拖动分隔条。接口/源码组与下方伪代码说明之间还有独立的水平拖动分隔条。默认上区高度为 22%，栏宽默认 42%/58%，内部分隔条边界分别为 22%–78%、18%–62%；上方高度默认收紧以减少空白。源码对比时继续先显示树和增删行数，点文件后显示单文件 unified diff。"
                     }
                   ]
                 },
@@ -635,15 +647,15 @@
                   "features": [
                     {
                       "summary": "Domain、Aspect 与接口选择列表共用一个连续外框。",
-                      "descriptionMarkdown": "`DomainAspectFrame` 用一个原始正交多边形包围 Domain 面板（`.env-domains-slot`）、Aspect 面板（`.workbench-middle`）以及右侧接口选择列表（`.workbench-interface-list`）。它不包围源码树或下方接口 Markdown 阅读区。对轮廓的每个凸角和凹角统一使用 8px 小导角；相邻边较短时按边长自动缩小，避免切角相交。"
+                      "descriptionMarkdown": "Domain、Aspect 与接口选择列表共用一个连续外框。"
                     },
                     {
                       "summary": "Environment 显示在联合外框之外。",
-                      "descriptionMarkdown": "Environment 项目工具栏（`.workbench-toolbar`）位于左侧区域顶部，在联合外框之外。外框包裹 Domain 导航、Aspect 内容和接口选择列表，但不包裹 Environment 工具栏、源码树或接口说明阅读区。"
+                      "descriptionMarkdown": "Environment 显示在联合外框之外。"
                     },
                     {
                       "summary": "栏宽或高度改变后，外框会重新测量边界。",
-                      "descriptionMarkdown": "`ResizeObserver` 监听工作台容器、Domain 面板、Aspect 面板和接口选择列表。任何相关区域尺寸变化都会排入 `requestAnimationFrame` 测量，并基于 `getBoundingClientRect()` 重新生成连续外框点集；因此拖动任意分隔条、窗口尺寸变化或内容布局变化后，统一倒角仍贴合当前边界。"
+                      "descriptionMarkdown": "栏宽或高度改变后，外框会重新测量边界。"
                     }
                   ]
                 },
@@ -652,19 +664,19 @@
                   "features": [
                     {
                       "summary": "分隔条平时独立调整区域；受压区域达到最小尺寸后，剩余拖动量才级联到下一个可压缩区域。",
-                      "descriptionMarkdown": "主分隔条调整结构区与接口区，文档分隔条调整 Environment/Domain 区与 Aspect 区。两根分隔条平时分别控制自己的比例，不联动。拖动压缩一侧时，该容器到达最小尺寸后，未消耗的拖动距离沿同一方向传给下一个可压缩容器；若该容器也到最小，则继续传递。所有候选容器都到达最小尺寸后，分隔条停止。两根分隔条的比例状态仍分别持久化。"
+                      "descriptionMarkdown": "分隔条平时独立调整区域；受压区域达到最小尺寸后，剩余拖动量才级联到下一个可压缩区域。"
                     },
                     {
                       "summary": "Environment 与 Domain 的高度可以分别调整。",
-                      "descriptionMarkdown": "Environment 与 Domain 之间使用独立的水平分隔条控制高度比例（`envSplit`，范围 0.16–0.65，默认 0.3），并单独持久化。该分隔条平时只调整相邻区域；受压区域达到最小尺寸后才允许把剩余拖动量传给同一轴上后续可压缩的区域。当前该轴上没有其他可压缩区域时，分隔条停在最小边界。"
+                      "descriptionMarkdown": "Environment 与 Domain 的高度可以分别调整。"
                     },
                     {
                       "summary": "右侧接口栏将接口列表放在源码树左侧，两者横向并列在 Markdown 内容上方，各区域在可用空间内滚动。",
-                      "descriptionMarkdown": "右侧接口导航栏使用 CSS Grid 两列布局（`grid-template-columns: minmax(0,1fr) minmax(0,1fr)`），接口列表（`.workbench-interface-list`）在左，源码树（`.workbench-interface-source`）在右。两个区域都有 `overflow:auto`，各自独立滚动；接口列表显示 Aspect 实现的接口签名按钮，源码树显示已认领源码文件的树形结构。导航栏下方是接口阅读区域，占据剩余高度并独立滚动。"
+                      "descriptionMarkdown": "右侧接口栏将接口列表放在源码树左侧，两者横向并列在 Markdown 内容上方，各区域在可用空间内滚动。"
                     },
                     {
                       "summary": "布局会保存各区域的比例，不会保存图形状态。",
-                      "descriptionMarkdown": "分隔条位置以比例值形式保存到 `localStorage`（键 `my-ai-workspace:alpha-1.1:layout`），使用 `layoutSettings.ts` 的 `readPersistedLayout` 和 `writePersistedLayout` 函数。保存的数据只包含比例数值（`mainSplit`、`documentSplit`、`envSplit`），不包含滚动位置、展开状态或图形渲染信息。恢复时通过 `clamp` 函数将保存值限制在当前配置的范围内，确保布局始终有效。"
+                      "descriptionMarkdown": "布局会保存各区域的比例（包括 interfaceSplit、interfaceHeight 两个独立比例），不会保存图形状态；这些比例持久化到现有布局 localStorage 状态并加载恢复，不联动主三列比例。键盘箭头和边界限制仍有效。"
                     }
                   ]
                 },
@@ -673,15 +685,15 @@
                   "features": [
                     {
                       "summary": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。",
-                      "descriptionMarkdown": "`EnvironmentIntro` 首次加载后立即查询同源 `/api/environment-runtime`，之后每 2 秒刷新一次；打开“启动”页签和启停操作后也会立即刷新。Backend、UI 与 Diagram Demo 分别通过本机端口 9765、9664、9674 检测。"
+                      "descriptionMarkdown": "工作台每两秒检测服务状态，并将状态灯显示在“启动”页签旁。"
                     },
                     {
                       "summary": "工作台可以启动 Backend 和 Diagram Demo，并且只关闭由工作台启动的进程。",
-                      "descriptionMarkdown": "Backend 与 Diagram Demo 未运行时，启动页签可执行各自 Environment 目录中的 `npm run dev`。进程由工作台启动时可从界面关闭；如果进程是从其他终端启动的，界面只显示运行状态，不会终止它。工作台自身的 UI 服务显示状态，但不允许从 UI 页面启动或关闭自身。"
+                      "descriptionMarkdown": "工作台可以启动 Backend 和 Diagram Demo，并且只关闭由工作台启动的进程。"
                     },
                     {
                       "summary": "符合条件且正在运行的网页 Environment 可重复打开多个浮动预览，分别拖动、调整大小、最小化、恢复或关闭。",
-                      "descriptionMarkdown": "UI ENV 与 Diagram Demo Environment 配置可嵌入的网页地址。服务运行时，用户可以重复打开多个窗口，包括同一 Environment 的多个窗口。每个窗口可独立拖动位置，并从右下角拖动手柄调整宽高；常规最小尺寸为 240×160px，窄视口下会缩小最小值以保持窗口完整可见，最大尺寸不超出当前视口。每个窗口也可独立最小化或关闭；最小化后保留页面，并把恢复入口放入与警告共用的浮动工具栏。切换 Environment 或刷新服务状态不会关闭窗口。Backend ENV 提供 API 而非网页，因此不配置预览入口。"
+                      "descriptionMarkdown": "符合条件且正在运行的网页 Environment 可重复打开多个浮动预览，分别拖动、调整大小、最小化、恢复或关闭。"
                     }
                   ]
                 },
@@ -690,7 +702,11 @@
                   "features": [
                     {
                       "summary": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。",
-                      "descriptionMarkdown": "点击工具栏右侧的项目版本标签可选择一个有效 Git tag，并进入或退出比较模式。比较面板将当前工作区项目与选中 tag 的历史项目文档并排展示；用户留在当前版本，不切换分支。比较 Environment、Domain、Aspect、Feature Group、Feature、接口说明、项目描述和源码认领关系，不比较源码文件内容。新增实体用绿色 `+`，删除实体用红色 `−`，修改实体用灰色 `~`；修改项能分别查看当前与历史详情，已删除子项仍可在历史侧阅读，新增内容在当前侧阅读。以层级路径和显示名匹配；重命名按旧实体删除、新实体新增呈现。没有有效 tag、tag 不存在或历史快照读取失败时显示明确错误，并保持退出比较后仍可正常阅读当前快照。"
+                      "descriptionMarkdown": "版本标签可打开历史对比，按实体状态并排阅读当前与历史项目文档。"
+                    },
+                    {
+                      "summary": "Aspect 源码按 GitHub 风格的 unified diff 展示版本改动。",
+                      "descriptionMarkdown": "Aspect 源码按 GitHub 风格的 unified diff 展示版本改动。"
                     }
                   ]
                 }
@@ -718,37 +734,268 @@
     {
       "name": "Diagram Demo Environment",
       "scope": "demo",
-      "introMarkdown": "独立开发与验收 Control Flow 图示的前端环境，拥有自己的客户端、依赖、测试资源和开发端口 9674。Demo 内容作为“Demo Layout” Domain 展示，与主应用分离运行。",
+      "introMarkdown": "### 基础与依赖\n独立 Vite + React 前端应用，拥有自己的客户端、依赖、测试资源和开发端口 9674（strictPort）。打包为静态资源，不依赖 Backend ENV 或 UI ENV 的实现代码。使用纯 SVG 和浏览器 Web Animations API，不依赖外部图表库。\n\n### 启动与命令（在 `.Demo/Diagram Demo Environment/` 目录执行）\n- 安装依赖：`npm ci`（使用 package-lock.json 精确版本）\n- 开发服务器：`npm run dev`（固定端口 9674，strictPort；访问 http://localhost:9674）\n- 类型检查：`npm run typecheck`\n- 运行测试：`npm test`\n- 构建生产包：`npm run build`（输出到 dist/）\n- 预览构建结果：`npm run preview`（build 后使用）\n\n### 外部沟通\n- `GET /` — 浏览器应用入口，返回完整的 HTML 页面（非 JSON API）。\n- 开发：`npm run dev` 启动 Vite dev server，固定端口 9674。\n- 构建：`npm run build` 打包静态资源到 `dist/`；`npm run preview` 预览构建结果。\n- 无独立后端 JSON API；所有数据为本地 fixture。\n\n### 源码接口边界\n- React 组件：`ControlFlowView()`、`ControlFlowPanel()` — 内部使用，非版本稳定的公共 API。\n- 渲染器：`renderSceneSvg(scene, executionTree, handlers)` — 返回 SVGSVGElement。\n- 动画：`morphFlowSvg(host, nextSvg, refit, opts)`、`bindPathSparkHover(svg)`。\n- 数据结构：`FlowScene`、`RenderHandlers` — 内部模块可 JS import，非第三方 package。",
       "domains": [
         {
           "name": "Demo Layout",
-          "introMarkdown": "Control Flow 图示渲染与场景交互，作为独立的 Demo Layout Domain。",
+          "introMarkdown": "Control Flow 序列图图示渲染与场景交互，作为独立的 Demo Layout Domain。将 FlowScene 数据结构（environments、actors、messages、activations）渲染为带稳定元素身份的 SVG，支持 Environment 折叠、场景切换 FLIP 动画、Hover 光点揭示和尺寸自适应。提供 Normal、Warning、Error 三种本地示例场景。",
           "aspects": [
             {
-              "aspect": "图示渲染引擎",
+              "aspect": "Demo 应用与交互",
               "featureGroups": [
                 {
-                  "title": "Control Flow 渲染",
+                  "title": "React 组件与独立入口",
                   "features": [
                     {
-                      "summary": "Control Flow 按 Environment 与参与者泳道呈现接口执行顺序。",
-                      "descriptionMarkdown": "画面展示 Environment 边界、参与者泳道与垂直生命线；调用和返回消息按时间顺序排列，并呈现分支与注释。"
+                      "summary": "ControlFlowView() 提供完整交互界面的主组件。",
+                      "descriptionMarkdown": "ControlFlowView() 是功能完整的 React 组件，包含场景选择下拉框（Normal/Warning/Error）、SVG 渲染宿主、Environment 折叠状态管理和动画生命周期控制。组件不接收 props，内部维护 collapsedEnvs、showSource、activeKind 状态。"
                     },
                     {
-                      "summary": "渲染器将场景绘制为包含稳定元素身份的 SVG。",
-                      "descriptionMarkdown": "场景绘制包含 Environment 卡片、生命线、参与者、激活条、调用消息、注释、分支和 Environment 标签。稳定的元素身份用于在场景切换时匹配对应图形。"
+                      "summary": "ControlFlowPanel() 提供独立 Demo 应用的工作台面板外壳。",
+                      "descriptionMarkdown": "ControlFlowPanel() 是简单容器组件，将 ControlFlowView 包裹在带 workbench-pane CSS 类的 div 中，仅供 Diagram Demo Environment 的 main.tsx 挂载使用，不是 UI ENV 工作台的嵌入 API。"
                     },
                     {
-                      "summary": "切换场景时通过元素匹配播放形态过渡。",
-                      "descriptionMarkdown": "场景变化时保留可匹配元素的身份并更新几何属性，使用过渡动画呈现布局形态变化。"
+                      "summary": "main.tsx 创建独立的 Vite React 应用入口。",
+                      "descriptionMarkdown": "main.tsx 使用 createRoot 将 ControlFlowPanel 挂载到 #root 元素，包裹在 StrictMode 中。这是独立的 Diagram Demo Environment 的入口点，不依赖 UI ENV 或 Backend ENV。"
+                    }
+                  ]
+                },
+                {
+                  "title": "交互式元素控制",
+                  "features": [
+                    {
+                      "summary": "Environment 卡片可折叠，隐藏内部参与者并保留 stub。",
+                      "descriptionMarkdown": "点击 Environment 标签触发 onEnvToggle 回调，切换该 Environment 的折叠状态。折叠时内部参与者被替换为 env-stub，跨边界消息重新路由到 stub 中心。展开时恢复原始布局。折叠/展开伴随 FLIP 动画，所有内部元素同时从中线展开或压缩。"
+                    },
+                    {
+                      "summary": "右键点击切换序列图与序列伪代码视图。",
+                      "descriptionMarkdown": "ControlFlowView 组件监听 onContextMenu 事件，切换 showSource 状态。伪代码视图使用 pre 元素展示对应场景的序列图 DSL 文本，与图示视图共享相同的场景数据源。"
+                    },
+                    {
+                      "summary": "场景选择通过下拉框切换 Normal/Warning/Error 三种示例。",
+                      "descriptionMarkdown": "ControlFlowView 维护 activeKind 状态，用户通过下拉框切换场景。切换时调用 buildXxxFixture 构造新 FlowScene，通过 renderSceneSvg 和 morphFlowSvg 执行 FLIP 动画过渡到新场景。"
                     }
                   ]
                 }
               ],
-              "implementedInterfaces": []
+              "implementedInterfaces": [
+                "ControlFlowView(): JSX.Element",
+                "ControlFlowPanel(): JSX.Element"
+              ]
+            },
+            {
+              "aspect": "场景数据与执行模型",
+              "featureGroups": [
+                {
+                  "title": "本地 Fixture 场景数据",
+                  "features": [
+                    {
+                      "summary": "提供 Normal、Warning、Error 三种示例场景的 FlowScene 数据结构。",
+                      "descriptionMarkdown": "flowFixture.ts 定义 buildNormalReadFixture()、buildWarningFixture() 和 buildErrorFixture() 三个工厂函数。每个函数构造完整的 FlowScene，包含 environments、actors、messages、activations 和 drawingElements 索引。所有场景使用相同的参与者布局（Client、Gateway、Workspace、ProjectDocuments、FileRules），仅消息和激活条不同，以便演示场景切换时的 FLIP 动画。示例数据是本地 fixture，不访问 Backend ENV 或任何运行时 API。"
+                    }
+                  ]
+                },
+                {
+                  "title": "执行树编译",
+                  "features": [
+                    {
+                      "summary": "从 FlowScene 编译执行树，表示调用顺序和因果关系。",
+                      "descriptionMarkdown": "executionTree.ts 的 buildExecutionTree(scene) 从场景消息和激活条构造 ExecutionTreeNode，表示调用顺序和因果关系。ExecutionTreeNode 的 kind 字段表示节点类型：sequence（顺序执行容器）、choice（分支选择）、parallel（并行分支）、stay（参与者停留段）、message（消息节点）、element（元素节点）、step（步骤节点）。通用字段包括 id 和 children（容器类型）。"
+                    }
+                  ]
+                },
+                {
+                  "title": "渲染回调契约",
+                  "features": [
+                    {
+                      "summary": "定义渲染器回调接口，Demo 仅接线 onEnvToggle，其余为宿主扩展点。",
+                      "descriptionMarkdown": "RenderHandlers 对象包含三个可选回调：onEnvToggle(envName, ev) — Environment 折叠/展开（Demo 目前唯一接线的回调）；onDomainSelect(target, ev) — Domain 选择（renderer host extension，Demo 未接线）；onInterfaceSelect(target, ev) — 接口选择（renderer host extension，Demo 未接线）。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "buildNormalReadFixture(): FlowScene",
+                "buildWarningFixture(): FlowScene",
+                "buildErrorFixture(): FlowScene",
+                "type FlowScene",
+                "type ExecutionTreeNode",
+                "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
+                "type RenderHandlers"
+              ]
+            },
+            {
+              "aspect": "序列图渲染",
+              "featureGroups": [
+                {
+                  "title": "分层 SVG 渲染与身份管理",
+                  "features": [
+                    {
+                      "summary": "将 FlowScene 数据结构渲染为带稳定元素身份的 SVG 序列图。",
+                      "descriptionMarkdown": "renderSceneSvg(scene, executionTree, handlers) 接受场景数据、可选执行树和渲染回调，返回 SVGSVGElement。渲染器将场景分层绘制：Environment 卡片在最底层，然后是生命线、Tab 分组、Frame、参与者、激活条、消息、注释、决策点和 Environment 标签。每个可动画单元通过 stampAllElements 分配统一身份，支持场景切换时的 FLIP 动画。渲染不依赖外部库，使用纯 SVG 元素和浏览器 Web Animations API。"
+                    },
+                    {
+                      "summary": "按层级分别绘制场景元素：参与者、消息、激活条、注释、Frame、决策点等。",
+                      "descriptionMarkdown": "layers/participants.ts 绘制生命线、参与者头尾、Environment 卡片和标签。layers/calls.ts 绘制消息箭头、激活条和注释框。layers/ranges.ts 绘制 Frame、Tab 分组和决策点。每个层函数接收 svg 元素和场景数据，使用 primitives.ts 的 el()、arrowMarker() 等工具创建 SVG 元素。渲染顺序由 renderSceneSvg 控制，确保正确的 z-order。"
+                    },
+                    {
+                      "summary": "提供 SVG 元素创建、身份分配、场景索引和视口管理的基础工具。",
+                      "descriptionMarkdown": "primitives.ts 提供 el() 创建 SVG 元素、arrowMarker() 创建箭头标记。element.ts 的 stampAllElements(svg, drawingElements) 为每个可动画单元分配 data-drawing-id 等稳定身份属性。sceneIndex.ts 的 sceneIndex(svg) 建立按 data-kind 分类的元素索引和 executionPaths 映射，供 morph 动画和 hover 光点使用。viewport.ts 的 finalizeSvgViewport(svg, padding) 计算并设置初始 viewBox。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement"
+              ]
+            },
+            {
+              "aspect": "动画与视口适配",
+              "featureGroups": [
+                {
+                  "title": "FLIP 场景过渡与揭示动画",
+                  "features": [
+                    {
+                      "summary": "场景切换时通过元素匹配播放 FLIP 形态过渡动画。",
+                      "descriptionMarkdown": "morphFlowSvg(host, nextSvg, refit, opts) 比较前后场景的元素身份，对仍存在元素执行 FLIP（First-Last-Invert-Play）动画：从旧位置/形状过渡到新位置/形状。新建元素从 Environment 中线 scale(0,1) 展开，消失元素淡出。Environment 开合时，该 Environment 内部所有组件（生命线、消息、注释、激活条）一起从 stub 中线撑开或压回。动画使用 Web Animations API，支持 abort 中断和串行排队。morphGeometry.ts 提供 screenDeltaToLocal()、executionRevealRanks()、groupRevealRanks() 等几何计算函数支持 FLIP 动画。"
+                    },
+                    {
+                      "summary": "Hover 消息箭头时播放该消息路径的光点动画。",
+                      "descriptionMarkdown": "bindPathSparkHover(svg) 为每个带 data-path-id 的消息元素绑定 pointerenter/pointerleave 监听器。悬停时，光点沿该消息的因果路径从入口事件动画到该消息，使用 drawSpark 绘制发光粒子和轨迹。光点移动驱动 await-bar 的高度增长和 timeline-lit 的 clip-path 揭示。"
+                    },
+                    {
+                      "summary": "播放完整流程揭示动画，遍历指定路径的所有消息和激活段。",
+                      "descriptionMarkdown": "playFlowRevealTour(svg, signal, ...) 按因果顺序揭示消息、激活条和注释。使用 clip-path 自上而下揭示 timeline-lit 元素，使用 clip-path 从发送端打开揭示消息箭头。await-bar 由光点 Y 连续拉长，不在揭示时整段弹出。支持 abort 中断和播放前/后钩子。"
+                    }
+                  ]
+                },
+                {
+                  "title": "动画工具与视口适配",
+                  "features": [
+                    {
+                      "summary": "提供动画等待、帧计数和帧率同步的工具函数。",
+                      "descriptionMarkdown": "animationWait.ts 提供 wait(ms, signal) 等待指定时长（支持 AbortSignal）、waitForFrames(n, signal) 等待指定帧数、animateFrames(ms, signal, callback) 在指定时长内以每帧回调方式执行动画。这些函数用于动画时序控制和帧率同步。"
+                    },
+                    {
+                      "summary": "SVG 容器尺寸自适应调整，支持 ResizeObserver 和窗口 resize 事件。",
+                      "descriptionMarkdown": "fitSvg.ts 的 fitSvgToHost(svg, host, {contain}) 计算 SVG 在宿主容器中的最佳缩放比例和偏移，保持内容完整可见。ControlFlowView 组件挂载时创建 ResizeObserver 监听宿主容器大小变化，同时监听 window resize 事件。尺寸变化时调用 fitSvgToHost 重新计算 viewBox 和缩放比例。"
+                    },
+                    {
+                      "summary": "尊重 prefers-reduced-motion 媒体查询，禁用不必要的动画。",
+                      "descriptionMarkdown": "prefersReducedMotion() 检查 window.matchMedia('(prefers-reduced-motion: reduce)')。在 morphSvg.ts、pathSpark.ts 和 ControlFlowView.tsx 中使用：禁用场景切换 FLIP 动画、禁用 hover 光点动画、禁用环境标签点击脉冲。"
+                    },
+                    {
+                      "summary": "组件卸载和新渲染时取消动画并清理所有监听器。",
+                      "descriptionMarkdown": "useLayoutEffect 清理函数调用 abortRef.current?.abort() 取消进行中的 morph 动画，调用 sparkRef.current?.() 解绑 hover 光点监听器，断开 ResizeObserver 和窗口 resize 事件。morphFlowSvg 使用 AbortController 支持中断，新场景切换会 abort 旧动画。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
+                "bindPathSparkHover(svg: SVGSVGElement): () => void",
+                "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>"
+              ]
             }
           ],
-          "interfaces": []
+          "interfaces": [
+            {
+              "sig": "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement",
+              "markdown": "### renderSceneSvg\n\n将场景数据结构渲染为 SVG 序列图。\n\n**参数：**\n- `scene` — FlowScene 数据结构，包含 environments、actors、messages、activations 等\n- `executionTree` — 可选的 ExecutionTreeNode，用于编译因果路径\n- `handlers` — 可选的 RenderHandlers 回调对象\n\n**返回值：** SVGSVGElement，带 data-kind=\"flow-scene\" 属性\n\n**渲染层级：** Environment 卡片 → 生命线 → Tab 分组 → Frame → 参与者 → 激活条 → 消息 → 注释 → 决策点 → Environment 标签\n\n**注意：** 渲染后调用 stampAllElements 分配稳定动画身份；调用 sceneIndex 建立元素索引；调用 finalizeSvgViewport 设置初始 viewBox。"
+            },
+            {
+              "sig": "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
+              "markdown": "### morphFlowSvg\n\n在两个场景 SVG 之间执行 FLIP 形态过渡动画。\n\n**参数：**\n- `host` — 包含 SVG 的宿主元素\n- `nextSvg` — 目标场景的 SVG 元素\n- `refit` — 可选回调，动画前后调整 SVG 尺寸\n- `opts` — 可选配置：onMorphPlay 回调、AbortSignal\n\n**行为：**\n- 对仍存在元素执行 FLIP 动画（位移+形状变化）\n- 新元素从 Environment 中线 scale(0,1) 展开\n- 消失元素淡出\n- 新场景切换会 abort 旧动画\n- 尊重 prefers-reduced-motion\n\n**返回值：** Promise<void>，动画完成后 resolve"
+            },
+            {
+              "sig": "bindPathSparkHover(svg: SVGSVGElement): () => void",
+              "markdown": "### bindPathSparkHover\n\n为 SVG 中的消息元素绑定 hover 光点动画监听器。\n\n**参数：**\n- `svg` — 已渲染的场景 SVG 元素\n\n**返回值：** 清理函数，调用后解除所有事件监听并停止动画\n\n**行为：**\n- 为每个带 data-path-id 的消息元素绑定 pointerenter/pointerleave\n- 悬停时光点沿因果路径从入口事件动画到该消息\n- 光点移动驱动 await-bar 高度增长和 timeline-lit clip-path 揭示\n- 同时只能播放一条路径的动画，新悬停会 stop 旧动画"
+            },
+            {
+              "sig": "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>",
+              "markdown": "### playFlowRevealTour\n\n播放完整流程揭示动画，遍历指定路径的所有消息和激活段。\n\n**参数：**\n- `svg` — 场景 SVG 元素\n- `signal` — AbortSignal 用于中断\n- `onReveal` — 元素揭示时的回调\n- `onSparkYExtra` — 光点 Y 坐标变化时的额外回调\n- `hooks` — 可选的播放前/后钩子\n- `pathIds` — 要播放的路径 ID 数组；为空则播放所有路径\n\n**行为：**\n- 按因果顺序揭示消息、激活条和注释\n- 使用 clip-path 自上而下揭示 timeline-lit 元素\n- 使用 clip-path 从发送端打开揭示消息箭头\n- await-bar 由光点 Y 连续拉长，不在揭示时整段弹出"
+            },
+            {
+              "sig": "buildNormalReadFixture(): FlowScene",
+              "markdown": "### buildNormalReadFixture\n\n构造 Normal 场景的 FlowScene 数据结构。\n\n**场景内容：** Client → Gateway → Workspace → ProjectDocuments → FileRules 的完整 readProject() 调用链，含验证规则和返回数据。包含 8 条消息和 7 个激活/await 元素。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "buildWarningFixture(): FlowScene",
+              "markdown": "### buildWarningFixture\n\n构造 Warning 场景的 FlowScene 数据结构。\n\n**场景内容：** 与 Normal 场景相同的调用链，但 FileRules 验证发现警告，警告信息沿返回路径传播到 Client。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "buildErrorFixture(): FlowScene",
+              "markdown": "### buildErrorFixture\n\n构造 Error 场景的 FlowScene 数据结构。\n\n**场景内容：** 调用链在 ProjectDocuments 层失败（文件未找到），跳过 FileRules 验证。包含 6 条消息和 5 个激活/await 元素，FileRules 参与者不存在。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "type FlowScene",
+              "markdown": "### FlowScene\n\n场景数据结构类型。\n\n**字段：**\n- `width: number` — 场景宽度\n- `height: number` — 场景高度\n- `environments: EnvNode[]` — Environment 卡片\n- `actors: ActorNode[]` — 参与者\n- `messages: MessageNode[]` — 消息箭头\n- `notes: NoteNode[]` — 注释\n- `decisions: DecisionNode[]` — 决策点\n- `frames: FrameNode[]` — 组合片段（alt/loop/opt）\n- `tabGroups: TabGroupNode[]` — Tab 分组\n- `activations: ActivationNode[]` — 激活条\n- `drawingElements?: DrawingElement[]` — 可选，动画身份索引\n\n**导出位置：** `geometry/types.ts`"
+            },
+            {
+              "sig": "type ExecutionTreeNode",
+              "markdown": "### ExecutionTreeNode\n\n执行树节点类型，表示因果调用关系。\n\n**节点类型（kind）：**\n- `sequence` — 顺序执行容器，children 数组\n- `choice` — 分支选择，children + selectedChildId\n- `parallel` — 并行分支，children 数组\n- `stay` — 参与者停留段，pathId\n- `message` — 消息节点，pathId\n- `element` — 元素节点\n- `step` — 步骤节点\n\n**通用字段：** id, children（容器类型）\n\n**导出位置：** `geometry/flowTypes.ts`"
+            },
+            {
+              "sig": "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
+              "markdown": "### buildExecutionTree\n\n从 FlowScene 编译执行树。\n\n**参数：**\n- `scene` — FlowScene 数据结构\n\n**返回值：** ExecutionTreeNode，表示场景中消息和激活条的因果调用关系\n\n**导出位置：** `executionTree.ts`"
+            },
+            {
+              "sig": "type RenderHandlers",
+              "markdown": "### RenderHandlers\n\n渲染器回调接口对象。\n\n**回调：**\n- `onEnvToggle?(envName: string, ev?: Event): void` — Environment 折叠/展开；**Demo 目前唯一接线的回调**\n- `onDomainSelect?(target: DomainNavTarget, ev?: Event): void` — Domain 选择；**renderer host extension，Demo 未接线**\n- `onInterfaceSelect?(target: InterfaceNavTarget, ev?: Event): void` — 接口选择；**renderer host extension，Demo 未接线**\n\n**导出位置：** `scene/render/handlers.ts`"
+            },
+            {
+              "sig": "buildNormalReadFixture(): FlowScene",
+              "markdown": "### buildNormalReadFixture\n\n构造 Normal 场景的 FlowScene 数据结构。\n\n**场景内容：** Client → Gateway → Workspace → ProjectDocuments → FileRules 的完整 readProject() 调用链，含验证规则和返回数据。包含 8 条消息和 7 个激活/await 元素。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "buildWarningFixture(): FlowScene",
+              "markdown": "### buildWarningFixture\n\n构造 Warning 场景的 FlowScene 数据结构。\n\n**场景内容：** 与 Normal 场景相同的调用链，但 FileRules 验证发现警告，警告信息沿返回路径传播到 Client。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "buildErrorFixture(): FlowScene",
+              "markdown": "### buildErrorFixture\n\n构造 Error 场景的 FlowScene 数据结构。\n\n**场景内容：** 调用链在 ProjectDocuments 层失败（文件未找到），跳过 FileRules 验证。包含 6 条消息和 5 个激活/await 元素，FileRules 参与者不存在。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
+            },
+            {
+              "sig": "type FlowScene",
+              "markdown": "### type FlowScene\n\n场景数据结构类型。\n\n**字段：**\n- `width: number` — 场景宽度\n- `height: number` — 场景高度\n- `environments: EnvNode[]` — Environment 卡片\n- `actors: ActorNode[]` — 参与者\n- `messages: MessageNode[]` — 消息箭头\n- `notes: NoteNode[]` — 注释\n- `decisions: DecisionNode[]` — 决策点\n- `frames: FrameNode[]` — 组合片段（alt/loop/opt）\n- `tabGroups: TabGroupNode[]` — Tab 分组\n- `activations: ActivationNode[]` — 激活条\n- `drawingElements?: DrawingElement[]` — 可选，动画身份索引\n\n**导出位置：** `geometry/types.ts`"
+            },
+            {
+              "sig": "type ExecutionTreeNode",
+              "markdown": "### type ExecutionTreeNode\n\n执行树节点类型，表示因果调用关系。\n\n**节点类型（kind）：**\n- `sequence` — 顺序执行容器，children 数组\n- `choice` — 分支选择，children + selectedChildId\n- `parallel` — 并行分支，children 数组\n- `stay` — 参与者停留段，pathId\n- `message` — 消息节点，pathId\n- `element` — 元素节点\n- `step` — 步骤节点\n\n**通用字段：** id, children（容器类型）\n\n**导出位置：** `geometry/flowTypes.ts`"
+            },
+            {
+              "sig": "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
+              "markdown": "### buildExecutionTree\n\n从 FlowScene 编译执行树。\n\n**参数：**\n- `scene` — FlowScene 数据结构\n\n**返回值：** ExecutionTreeNode，表示场景中消息和激活条的因果调用关系\n\n**导出位置：** `executionTree.ts`"
+            },
+            {
+              "sig": "type RenderHandlers",
+              "markdown": "### type RenderHandlers\n\n渲染器回调接口对象。\n\n**回调：**\n- `onEnvToggle?(envName: string, ev?: Event): void` — Environment 折叠/展开；**Demo 目前唯一接线的回调**\n- `onDomainSelect?(target: DomainNavTarget, ev?: Event): void` — Domain 选择；**renderer host extension，Demo 未接线**\n- `onInterfaceSelect?(target: InterfaceNavTarget, ev?: Event): void` — 接口选择；**renderer host extension，Demo 未接线**\n\n**导出位置：** `scene/render/handlers.ts`"
+            },
+            {
+              "sig": "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement",
+              "markdown": "### renderSceneSvg\n\n将场景数据结构渲染为 SVG 序列图。\n\n**参数：**\n- `scene` — FlowScene 数据结构，包含 environments、actors、messages、activations 等\n- `executionTree` — 可选的 ExecutionTreeNode，用于编译因果路径\n- `handlers` — 可选的 RenderHandlers 回调对象\n\n**返回值：** SVGSVGElement，带 data-kind=\"flow-scene\" 属性\n\n**渲染层级：** Environment 卡片 → 生命线 → Tab 分组 → Frame → 参与者 → 激活条 → 消息 → 注释 → 决策点 → Environment 标签\n\n**注意：** 渲染后调用 stampAllElements 分配稳定动画身份；调用 sceneIndex 建立元素索引；调用 finalizeSvgViewport 设置初始 viewBox。"
+            },
+            {
+              "sig": "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
+              "markdown": "### morphFlowSvg\n\n在两个场景 SVG 之间执行 FLIP 形态过渡动画。\n\n**参数：**\n- `host` — 包含 SVG 的宿主元素\n- `nextSvg` — 目标场景的 SVG 元素\n- `refit` — 可选回调，动画前后调整 SVG 尺寸\n- `opts` — 可选配置：onMorphPlay 回调、AbortSignal\n\n**行为：**\n- 对仍存在元素执行 FLIP 动画（位移+形状变化）\n- 新元素从 Environment 中线 scale(0,1) 展开\n- 消失元素淡出\n- 新场景切换会 abort 旧动画\n- 尊重 prefers-reduced-motion\n\n**返回值：** Promise<void>，动画完成后 resolve"
+            },
+            {
+              "sig": "bindPathSparkHover(svg: SVGSVGElement): () => void",
+              "markdown": "### bindPathSparkHover\n\n为 SVG 中的消息元素绑定 hover 光点动画监听器。\n\n**参数：**\n- `svg` — 已渲染的场景 SVG 元素\n\n**返回值：** 清理函数，调用后解除所有事件监听并停止动画\n\n**行为：**\n- 为每个带 data-path-id 的消息元素绑定 pointerenter/pointerleave\n- 悬停时光点沿因果路径从入口事件动画到该消息\n- 光点移动驱动 await-bar 高度增长和 timeline-lit clip-path 揭示\n- 同时只能播放一条路径的动画，新悬停会 stop 旧动画"
+            },
+            {
+              "sig": "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>",
+              "markdown": "### playFlowRevealTour\n\n播放完整流程揭示动画，遍历指定路径的所有消息和激活段。\n\n**参数：**\n- `svg` — 场景 SVG 元素\n- `signal` — AbortSignal 用于中断\n- `onReveal` — 元素揭示时的回调\n- `onSparkYExtra` — 光点 Y 坐标变化时的额外回调\n- `hooks` — 可选的播放前/后钩子\n- `pathIds` — 要播放的路径 ID 数组；为空则播放所有路径\n\n**行为：**\n- 按因果顺序揭示消息、激活条和注释\n- 使用 clip-path 自上而下揭示 timeline-lit 元素\n- 使用 clip-path 从发送端打开揭示消息箭头\n- await-bar 由光点 Y 连续拉长，不在揭示时整段弹出"
+            },
+            {
+              "sig": "ControlFlowView(): JSX.Element",
+              "markdown": "### ControlFlowView\n\n提供完整交互界面的 Control Flow 序列图主组件。\n\n**Props：** 无\n\n**功能：**\n- 场景选择（Normal/Warning/Error）\n- SVG 渲染和 FLIP 动画\n- Environment 折叠/展开\n- 右键切换图示/伪代码视图\n- Hover 光点动画\n- 尺寸自适应\n- 动画生命周期管理\n\n**状态管理：** 内部维护 collapsedEnvs、showSource、activeKind 状态，通过 AbortController 管理动画取消。"
+            },
+            {
+              "sig": "ControlFlowPanel(): JSX.Element",
+              "markdown": "### ControlFlowPanel\n\n独立 Demo React 应用的工作台面板外壳组件。\n\n**Props：** 无\n\n**用法：** 仅供 Diagram Demo Environment 的 main.tsx 挂载使用；不是 UI ENV 工作台的嵌入 API，Main UI 不依赖此组件。"
+            }
+          ]
         }
       ]
     }
@@ -895,89 +1142,86 @@
     "UI ENV/src/shared/environmentRuntime.ts": [
       "UI ENV.Layout.最小工作台"
     ],
-    ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowPanel.tsx": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
-    ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowView.tsx": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/app.css": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/animationWait.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/executionTree.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/fitSvg.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/flowFixture.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/drawingElements.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/envLabelStyle.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/environmentDisplay.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/flowTypes.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/metrics.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/palette.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/geometry/types.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/messageColors.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphGeometry.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/morphSvg.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/pathSpark.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/element.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/handlers.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.场景数据与执行模型"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/calls.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/participants.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/layers/ranges.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/primitives.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/renderScene.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/sceneIndex.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.序列图渲染"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/viewport.ts": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.动画与视口适配"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/main.tsx": [
-      "Diagram Demo Environment.Demo Layout.图示渲染引擎"
+      "Diagram Demo Environment.Demo Layout.Demo 应用与交互"
     ],
     "UI ENV/src/Layout/components/FloatingPagePreview.tsx": [
       "UI ENV.Layout.最小工作台"
@@ -990,6 +1234,18 @@
     ],
     "UI ENV/src/Layout/versionComparison.ts": [
       "UI ENV.Layout.最小工作台"
+    ],
+    "UI ENV/src/Layout/components/VersionedDetail.tsx": [
+      "UI ENV.Layout.最小工作台"
+    ],
+    "UI ENV/src/Context/featureFocus.ts": [
+      "UI ENV.Context.项目与阅读位置"
+    ],
+    "UI ENV/src/Layout/components/SourceDiff.tsx": [
+      "UI ENV.Layout.最小工作台"
+    ],
+    "UI ENV/src/Documents/components/ChangeBadge.tsx": [
+      "UI ENV.Documents.结构内容阅读"
     ]
   },
   "versionLabel": "alpha-1.1.061-document-compare"
