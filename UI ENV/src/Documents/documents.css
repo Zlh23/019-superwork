@@ -80,8 +80,7 @@
   gap: 0;
 }
 .env-split-stack {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
@@ -90,36 +89,12 @@
 }
 
 .env-overview-slot {
-  flex: 0 0 auto;
   min-height: 96px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
-.env-layer-splitter {
-  flex: 0 0 8px;
-  position: relative;
-  cursor: row-resize;
-  touch-action: none;
-  background: #0e1217;
-}
-
-.env-layer-splitter::before {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  top: 3px;
-  height: 2px;
-  background: rgba(161, 161, 170, 0.55);
-}
-
-.env-layer-splitter:hover::before,
-.env-layer-splitter:active::before {
-  background: rgba(244, 244, 245, 0.95);
-}
 .env-domains-slot {
-  flex: 1 1 0;
   min-height: 140px;
   display: flex;
   flex-direction: column;

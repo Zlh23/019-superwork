@@ -12,7 +12,7 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-test('Alpha 1.1 exposes only project catalog and document snapshots', async t => {
+test('Alpha 1.5 exposes only project catalog and document snapshots', async t => {
   const origin = await server(t);
   const catalog = await fetch(origin + '/api/projects');
   assert.equal(catalog.status, 200);
@@ -21,14 +21,14 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   const response = await fetch(origin + '/api/project?name=010-my-ai-workspace');
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.version, 'Alpha 1.1');
-  assert.equal(body.projectVersionLabel, 'Alpha 1.4');
+  assert.equal(body.version, 'Alpha 1.5');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.5');
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment', 'Agent']);
   assert.equal(body.environments.find(env => env.name === 'Diagram Demo Environment')?.scope, 'demo');
   const firstAspect = body.environments[0].parts.domains[0].documents[0];
-  assert.equal(firstAspect.aspect, 'Rules');
+  assert.equal(firstAspect.aspect, 'Structure');
   assert.equal(firstAspect.path, `Backend ENV.FileRules.${firstAspect.aspect}`);
   assert.equal(Object.hasOwn(firstAspect, 'id'), false);
   assert.equal(Object.hasOwn(firstAspect, 'title'), false);
@@ -117,7 +117,7 @@ test('client cancels response body before completion and server continues', asyn
   const req2 = await fetch(origin + '/api/project?name=010-my-ai-workspace');
   assert.equal(req2.status, 200);
   const json = await req2.json();
-  assert.equal(json.version, 'Alpha 1.1');
+  assert.equal(json.version, 'Alpha 1.5');
 });
 
 test('POST PUT DELETE rejected with 405 on all routes', async t => {

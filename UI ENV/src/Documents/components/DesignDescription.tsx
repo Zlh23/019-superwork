@@ -2,7 +2,7 @@
 
 import type { DesignReading } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
-import {VersionedDetail} from "@/Layout/components/VersionedDetail";
+import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
 import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
 
@@ -14,7 +14,7 @@ function FeatureCard({ feature, previous, comparisonActive, currentVersionLabel,
     : feature ? "+" : previous ? "−" : "";
   const summary=feature?.summary || previous?.summary || "";
   const details=marker==="~"
-    ? <VersionedDetail currentLabel={currentVersionLabel || "当前版本"} previousLabel={previousVersionLabel || "历史版本"} current={<MarkdownView markdown={feature!.descriptionMarkdown}/>} previous={<MarkdownView markdown={previous!.descriptionMarkdown}/>}/>
+    ? <VersionedTextDetail currentLabel={currentVersionLabel || "当前版本"} previousLabel={previousVersionLabel || "历史版本"} currentText={feature!.descriptionMarkdown} previousText={previous!.descriptionMarkdown} currentPresent={true} previousPresent={true} entityName="Feature" contentLabel="详细描述"/>
     : feature
       ? <MarkdownView markdown={feature.descriptionMarkdown}/>
       : previous

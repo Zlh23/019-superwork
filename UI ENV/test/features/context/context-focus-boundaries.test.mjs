@@ -7,8 +7,9 @@ import { useContextController } from '../../../src/Context/useContextController.
 import { writePersistedFocus } from '../../../src/Context/persistContext.ts';
 
 const makeProject = name => ({
-  version: 'Alpha 1.1', projectVersionLabel: 'Alpha 1.1', name, path: '', errors: [], warnings: [],
+  version: 'Alpha 1.5', projectVersionLabel: 'Alpha 1.5', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
+  demoDoc: { path: '', markdown: '', headText: '' },
   environments: [{
     name: 'UI ENV', scope: 'main', file: '', markdown: '',
     parts: { intro: '', composition: '', domains: [
@@ -59,7 +60,7 @@ async function mountController(t, projects) {
   return { get controller() { return controller; }, inFlightRequests };
 }
 
-test('project switch clears Focus while the request is unresolved and ignores the prior response', async t => {
+test('project switch clears Focus while loading, ignores the prior response, then selects the first valid location', async t => {
   const harness = await mountController(t, ['first', 'second']);
   let first, second;
   await act(() => { first = harness.controller.requestProjectSnapshot('first'); });
@@ -86,7 +87,10 @@ test('project switch clears Focus while the request is unresolved and ignores th
   });
   assert.equal(harness.controller.selected, 'second');
   assert.equal(harness.controller.project.name, 'second');
-  assert.equal(harness.controller.focus, null);
+  assert.equal(harness.controller.focus.envName, 'UI ENV');
+  assert.equal(harness.controller.focus.domain, 'Layout');
+  assert.equal(harness.controller.focus.internalFile, undefined);
+  assert.equal(harness.controller.focus.interface, undefined);
 });
 
 test('stale saved children are cleared when restoring a parent selection', async t => {

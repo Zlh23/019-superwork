@@ -145,11 +145,12 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.1";
+  version: "Alpha 1.5";
   projectVersionLabel: string;
   name: string;
   path: string;
   projectDoc: { path: string; markdown: string; headText: string };
+  demoDoc: { path: string; markdown: string; headText: string };
   environments: unknown[];
   sourceOwnership: Record<string, string[]>;
   errors: string[];
@@ -422,11 +423,12 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.1",
+        version: "Alpha 1.5",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,
         projectDoc: model.projectDoc,
+        demoDoc: model.demoDoc,
         environments: model.environments,
         sourceOwnership: parsed.sourceOwnership,
         errors: diagnostics.errors,

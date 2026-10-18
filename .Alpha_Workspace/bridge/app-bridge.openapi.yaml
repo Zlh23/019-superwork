@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.1 App Bridge
-  version: 1.1.32-alpha
+  title: Alpha 1.5 App Bridge
+  version: 1.5.0-alpha
 paths:
   /api/projects:
     get:
@@ -336,10 +336,11 @@ components:
           type: object
           additionalProperties: false
           properties:
+            description: *a1
             dependencies: *a1
             communication: *a1
             startup: *a1
-          required: [dependencies, communication, startup]
+          required: [description, dependencies, communication, startup]
         parts:
           type: object
           additionalProperties: false
@@ -348,10 +349,11 @@ components:
               type: object
               additionalProperties: false
               properties:
+                description: *a1
                 dependencies: *a1
                 communication: *a1
                 startup: *a1
-              required: [dependencies, communication, startup]
+              required: [description, dependencies, communication, startup]
             domains:
               type: array
               items:
@@ -379,11 +381,22 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.1
+          const: Alpha 1.5
         projectVersionLabel: *a1
         name: *a1
         path: *a1
         projectDoc:
+          type: object
+          additionalProperties: false
+          properties:
+            path: *a1
+            markdown: *a1
+            headText: *a1
+          required:
+            - path
+            - markdown
+            - headText
+        demoDoc:
           type: object
           additionalProperties: false
           properties:
@@ -425,6 +438,7 @@ components:
         - name
         - path
         - projectDoc
+        - demoDoc
         - environments
         - errors
         - warnings

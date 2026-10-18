@@ -38,7 +38,7 @@ test("GET /api/project/compare returns snapshot for alpha tag", async (t) => {
   const body = await resp.json();
   assert.equal(body.tag, ALPHA_TAG);
   assert.ok(typeof body.name === "string");
-  assert.equal(body.version, "Alpha 1.1");
+  assert.equal(body.version, "Alpha 1.5");
   assert.equal(body.projectVersionLabel, ALPHA_TAG);
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === "object");
 });

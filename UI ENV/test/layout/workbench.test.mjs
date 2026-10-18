@@ -4,11 +4,13 @@ import React, {act, useState} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
-import {DocumentWorkbench,WorkbenchDivider} from '../../src/Layout/components/DocumentWorkbench.tsx';
+import {DocumentWorkbench} from '../../src/Layout/components/DocumentWorkbench.tsx';
+import {ResizeDivider} from '../../src/Layout/components/ResizeDivider.tsx';
 import {VersionComparison} from '../../src/Layout/components/VersionComparison.tsx';
 import {DesignDescription} from '../../src/Documents/components/DesignDescription.tsx';
 import {VersionedTextDetail} from '../../src/Layout/components/VersionedTextDetail.tsx';
-import {MAIN_SPLIT_DEFAULT,DOCUMENT_SPLIT_DEFAULT,readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
+import {readPersistedLayout,writePersistedLayout} from '../../src/Layout/layoutSettings.ts';
+import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../src/Layout/workspace/workbenchLayoutTree.ts';
 test('workbench keeps project selection in the Environment toolbar without a hardcoded project version',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
@@ -24,9 +26,10 @@ test('workbench keeps project selection in the Environment toolbar without a har
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
  assert.equal((html.match(/role="separator"/g)||[]).length,2);
 });
-test('layout split defaults remain defined for the three-pane workbench',()=>{
- assert.equal(MAIN_SPLIT_DEFAULT,.72);
- assert.equal(DOCUMENT_SPLIT_DEFAULT,.45);
+test('layout split defaults are defined by the shared workbench tree',()=>{
+ assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.324,.396,.28]);
+ assert.deepEqual(findSplitDefinition('environmentContent').sizes,[.3,.7]);
+ assert.deepEqual(findSplitDefinition('interfaceSource').sizes,[.42,.58]);
 });
 
 test('version comparison tag selector is an inline workbench control, not a separate view',()=>{
@@ -53,7 +56,9 @@ test('Feature uses one change state and shows paired detail only for modificatio
  assert.equal(card('移除能力').querySelector('.versioned-detail'),null);
  assert.ok(card('移除能力').textContent.includes('旧能力说明'));
  assert.match(card('保留能力').querySelector(':scope > summary').textContent,/~/);
- assert.equal(card('保留能力').querySelectorAll('.versioned-detail__side').length,2);
+ assert.equal(card('保留能力').querySelectorAll('.versioned-detail__side').length,1);
+ assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-added'));
+ assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-removed'));
  assert.ok(card('保留能力').textContent.includes('当前说明'));
  assert.ok(card('保留能力').textContent.includes('历史说明'));
  assert.ok(card('保留能力').textContent.includes('Alpha 1.1.061'));
@@ -91,17 +96,19 @@ test('an existing Feature with an empty description changed to nonempty uses a p
  const document=new JSDOM(`<main>${html}</main>`).window.document;
  const card=document.querySelector('.feature-card');
  assert.match(card.querySelector(':scope > summary').textContent,/~/);
- assert.equal(card.querySelectorAll('.versioned-detail__side').length,2);
+ assert.equal(card.querySelectorAll('.versioned-detail__side').length,1);
+ assert.ok(card.querySelector('.version-text-diff__line.is-added'));
  assert.ok(card.textContent.includes('补充后的说明'));
 });
 
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.1',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.5',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
+  demoDoc:{path:'',markdown:'Demo detail',headText:'Demo detail'},
   ...(historical?{tag}:{}),
-  environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',overview:{dependencies:historical?'Old dependencies':'New dependencies',communication:'Stable communication',startup:'Start command'},parts:{intro:historical?'Old environment':'New environment',domains:[
+  environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',overview:{description:'A comparison environment',dependencies:historical?'Old dependencies':'New dependencies',communication:'Stable communication',startup:'Start command'},parts:{intro:historical?'Old environment':'New environment',domains:[
    {name:'Api',intro:historical?'Old domain':'New domain',interfaces:historical?[{sig:'interface run()',markdown:'Old README'},{sig:'interface retired()',markdown:'Retired README'}]:[{sig:'interface run()',markdown:'New README'}],documents:[
     {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',implementedInterfaces:historical?['interface run()','interface retired()']:['interface run()'],resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]}]}}
    ]},...(historical?[{name:'Removed Domain',intro:'Only historical domain detail',interfaces:[],documents:[{aspect:'Archive',path:'Comparison Env.Removed Domain.Archive',markdown:'',implementedInterfaces:[],resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Archive features',features:[{summary:'Historical-only Feature',descriptionMarkdown:'Historical-only detail'}]}]}}]}]:[])
@@ -134,6 +141,9 @@ test('tag comparison stays in the original panes and lets history-only details b
  assert.equal(body.querySelector('[role="dialog"]'),null);
  assert.ok(body.textContent.includes('New domain'));
  assert.ok(body.textContent.includes('Old domain'));
+ const dependencyTab=[...body.querySelectorAll('[role="tab"]')].find(tab=>tab.textContent.trim()==='依赖');
+ assert.ok(dependencyTab);
+ await act(async()=>{dependencyTab.click();await flush();});
  const envDiff=body.querySelector('.env-overview-scroll .versioned-detail--text-diff');
  assert.ok(envDiff?.querySelector('.version-text-diff__line.is-added'));
  assert.ok(envDiff?.querySelector('.version-text-diff__line.is-removed'));
@@ -160,7 +170,7 @@ test('workbench separators keep keyboard controls and accessible bounds',async t
  function Probe(){
   const [current,setCurrent]=useState(value);
   value=current;
-  return React.createElement(WorkbenchDivider,{className:'split',orientation:'vertical',label:'结构与接口',min:.45,max:.85,value:current,onValueChange:setCurrent,onPointerDown:()=>{},onPointerMove:()=>{},onPointerUp:()=>{},onPointerCancel:()=>{}});
+  return React.createElement(ResizeDivider,{className:'split',orientation:'vertical',label:'结构与接口',min:.45,max:.85,value:current,onValueChange:setCurrent,onPointerDown:()=>{},onPointerMove:()=>{},onPointerUp:()=>{},onPointerCancel:()=>{}});
  }
  await act(()=>root.render(React.createElement(Probe)));
  const divider=dom.window.document.querySelector('[role="separator"]');
@@ -175,16 +185,17 @@ test('workbench separators keep keyboard controls and accessible bounds',async t
 
 test('saved workbench ratios restore within the supported numeric range',t=>{
  const dom=new JSDOM('',{url:'http://localhost/'});
- const saved=globalThis.localStorage;
+ const saved={window:globalThis.window,localStorage:globalThis.localStorage};
+ globalThis.window=dom.window;
  globalThis.localStorage=dom.window.localStorage;
- t.after(()=>{dom.window.close();globalThis.localStorage=saved;});
- writePersistedLayout({mainSplit:1.5,documentSplit:-1,envSplit:.4});
+ t.after(()=>{dom.window.close();globalThis.window=saved.window;globalThis.localStorage=saved.localStorage;});
+ writePersistedLayout({splits:{workspace:[.6,.25,.15],interfaceSource:[.7,.3]}});
  const loaded=readPersistedLayout();
- assert.equal(loaded.mainSplit,.99);
- assert.equal(loaded.documentSplit,.01);
- assert.equal(loaded.envSplit,.4);
- writePersistedLayout({mainSplit:Number.NaN,documentSplit:Number.NaN});
+ assert.deepEqual(loaded.splits.workspace,[.6,.25,.15]);
+ assert.deepEqual(loaded.splits.interfaceSource,[.7,.3]);
+ writePersistedLayout({splits:{workspace:[1.5,-1,.5],interfaceSource:[Number.NaN,Number.NaN]}});
  const loaded2=readPersistedLayout();
- assert.equal(loaded2.mainSplit,MAIN_SPLIT_DEFAULT);
- assert.equal(loaded2.documentSplit,DOCUMENT_SPLIT_DEFAULT);
+ assert.ok(loaded2.splits.workspace.every(value=>value>0&&value<1));
+ assert.ok(Math.abs(loaded2.splits.workspace.reduce((sum,value)=>sum+value,0)-1)<1e-9);
+ assert.deepEqual(loaded2.splits.interfaceSource,[.42,.58]);
 });

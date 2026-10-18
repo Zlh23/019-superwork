@@ -1,8 +1,8 @@
 import type {WorkspaceFocus} from "./model";
 
 // Main uses legacy key for backward compatibility; Demo uses new scoped key
-const mainKey=(project:string)=>`my-ai-workspace:alpha-1.1:${project}`;
-const demoKey=(project:string)=>`my-ai-workspace:alpha-1.1:demo:${project}`;
+const mainKey=(project:string)=>`my-ai-workspace:alpha-1.4:${project}`;
+const demoKey=(project:string)=>`my-ai-workspace:alpha-1.4:demo:${project}`;
 
 export function readPersistedFocus(project:string,scope:string):WorkspaceFocus|null {
   try {

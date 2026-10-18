@@ -180,11 +180,11 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
 
   const createdEnv = await call(client, 'environment', {
     action: 'create',
-    project: project.name, path: 'UI ENV', overview: { dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' },
+    project: project.name, path: 'UI ENV', overview: { description: 'UI environment', dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' },
   });
   assert.equal(createdEnv.isError, undefined);
   assert.deepEqual((await call(client, 'environment', { project: project.name, action: 'read', path: 'UI ENV' })).value.overview,
-    { dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' });
+    { description: 'UI environment', dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' });
   await call(client, 'environment', { project: project.name, action: 'update', path: 'UI ENV', overview: { dependencies: 'Updated UI dependencies' } });
 
   await call(client, 'domain', {

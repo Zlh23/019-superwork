@@ -96,7 +96,7 @@ export function compareTextLines(current: string | null, previous: string | null
 export function countFeatureChanges(current: DomainDocumentFile[], previous: DomainDocumentFile[]): FeatureChangeCounts {
   const featureKeys = (documents: DomainDocumentFile[]) => new Set(documents.flatMap(document =>
     (document.reading?.featureGroups ?? []).flatMap(group =>
-      group.features.map(feature => `${group.title}\u0000${feature.summary}`),
+      group.features.map(feature => `${document.path}\u0000${group.title}\u0000${feature.summary}`),
     ),
   ));
   const currentKeys = featureKeys(current);
@@ -351,6 +351,14 @@ export function computeProjectSnapshotDiffs(
     current: current.projectDoc.markdown,
     previous: previous.projectDoc.markdown,
   });
+  appendField(rows, {
+    key: "project/demo-description",
+    section: projectSection,
+    label: "Demo 详情",
+    depth: 1,
+    current: current.demoDoc.markdown,
+    previous: previous.demoDoc.markdown,
+  });
 
   const currentEnvironments = keyed(current.environments, env => env.name);
   const previousEnvironments = keyed(previous.environments, env => env.name);
@@ -375,10 +383,10 @@ export function computeProjectSnapshotDiffs(
       current: currentEnv?.scope,
       previous: previousEnv?.scope,
     });
-    for (const field of ["dependencies", "communication", "startup"] as const) appendField(rows, {
+    for (const field of ["description", "dependencies", "communication", "startup"] as const) appendField(rows, {
       key: `environment:${name}/overview/${field}`,
       section,
-      label: ({dependencies:"依赖",communication:"通信",startup:"启动"} as const)[field],
+      label: ({description:"简介",dependencies:"依赖",communication:"通信",startup:"启动"} as const)[field],
       depth: 1,
       current: currentEnv?.overview[field],
       previous: previousEnv?.overview[field],

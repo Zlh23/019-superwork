@@ -6,6 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import { safeProjectDir } from "@backend/Workspace/projectPath";
+import { searchProject } from "./searchProject";
 
 type Feature = { summary: string; descriptionMarkdown: string };
 type FeatureGroup = { title: string; features: Feature[] };
@@ -21,13 +22,14 @@ type DomainDoc = {
   aspects: AspectDoc[];
   interfaces: InterfaceDoc[];
 };
-type EnvironmentOverview = { dependencies: string; communication: string; startup: string };
+type EnvironmentOverview = { description: string; dependencies: string; communication: string; startup: string };
 type EnvironmentDoc = { name: string; scope?: "main" | "demo"; overview: EnvironmentOverview; domains: DomainDoc[] };
 type McpTarget = "main" | "demo";
 type ProjectDoc = {
   schemaVersion: number;
   name: string;
   summaryMarkdown: string;
+  demoSummaryMarkdown?: string;
   environments: EnvironmentDoc[];
   sourceOwnership: Record<string, string[]>;
   [key: string]: unknown;
@@ -50,12 +52,16 @@ const featureGroupSchema = z.object({
 }).strict();
 const interfaceSchema = z.object({ sig: z.string().trim().min(1), markdown: z.string() }).strict();
 const environmentOverviewSchema = z.object({
+  description: z.string().optional(),
   dependencies: z.string().optional(),
   communication: z.string().optional(),
   startup: z.string().optional(),
 }).strict();
+const searchTypeSchema = z.enum(["project", "environment", "domain", "aspect", "featureGroup", "feature", "interface", "source"]);
 
-function environmentOverview(environment: EnvironmentDoc): EnvironmentOverview { return environment.overview; }
+function environmentOverview(environment: EnvironmentDoc): EnvironmentOverview {
+  return { description: environment.overview.description ?? "", dependencies: environment.overview.dependencies, communication: environment.overview.communication, startup: environment.overview.startup };
+}
 
 function projectPaths(projectName: string) {
   const projectDir = safeProjectDir(projectName);
@@ -92,6 +98,7 @@ function readProject(projectName: string): { data: ProjectDoc; filePath: string;
 
 function asWorkspace(data: ProjectDoc) {
   return {
+    demoSummaryMarkdown: data.demoSummaryMarkdown || "",
     environments: data.environments.map((environment) => ({
       name: environment.name,
       scope: environment.scope || "main",
@@ -236,9 +243,9 @@ function statusHandler(args: { project: string; target?: McpTarget }) {
   catch (error) { return errorResult(error, tryReadProjectState(args.project, target)); }
 }
 
-function run<T>(projectName: string, target: McpTarget, action: () => T) {
+async function run<T>(projectName: string, target: McpTarget, action: () => T | Promise<T>) {
   try {
-    const value = action();
+    const value = await action();
     const state = readProjectState(projectName, target);
     return jsonResult(value, state.warnings, state);
   }
@@ -276,7 +283,7 @@ function assertOwnershipTarget(data: ProjectDoc, sourcePath: string, aspectPaths
 }
 
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.4.0-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.5.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
   const targetedProject = { ...project, target: targetSchema };
@@ -285,13 +292,24 @@ export function createMcpHandler() {
 
   server.registerTool("state", { description: "读取项目状态；target 可选 main/demo，成功响应总是通过结构化字段一并返回当前目标的 state。", inputSchema: targetedProject, outputSchema: stateSchema }, statusHandler);
 
-  server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。target 可选 main/demo，默认 main；list 和所有 CRUD 均限制在匹配 scope 的 Environment。overview 使用 dependencies、communication、startup 三个独立字段；list 返回 scope、overview 及 Domain 子项简介；configure 仅允许 target=main。delete 会级联删除文档子项。成功响应均返回当前目标的 state。", inputSchema: {
+  server.registerTool("search", { description: "在当前 Main/Demo target 的项目文档中混合搜索 Environment、Domain、Aspect、Feature Group、Feature、接口和源码路径。关键词检索支持精确名称、签名和路径；本地 Embedding API 可用时同时执行语义向量检索并融合排序。返回有限结果与命中片段；命中的 Feature 附带摘要和详情，不返回整份项目文档。Embedding API 不可用时回退到关键词结果并在结果中说明检索模式和诊断。", inputSchema: {
+    ...targetedProject,
+    query: z.string().trim().min(1).max(500).describe("关键词、完整短语或自然语言片段"),
+    types: z.array(searchTypeSchema).min(1).optional().describe("可选实体类型过滤；省略时搜索全部类型"),
+    limit: z.number().int().min(1).max(20).default(8).describe("最多返回多少条，默认 8，最大 20"),
+  }, outputSchema: stateSchema }, (args) => run(args.project, args.target, async () => {
+    const { data } = readProject(args.project);
+    return searchProject(args.project, data, args.target, args.query, args.types, args.limit);
+  }));
+
+  server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。target 可选 main/demo，默认 main；list 和所有 CRUD 均限制在匹配 scope 的 Environment。overview 使用 description、dependencies、communication、startup 四个独立字段；description 用于概述 Environment 的用途，list 返回 scope、overview 及 Domain 子项简介；configure 的 summaryMarkdown 按 target 更新 Main 项目简介或 Demo 详情，projectName 与 versionLabel 仅允许 target=main。delete 会级联删除文档子项。成功响应均返回当前目标的 state。", inputSchema: {
     ...targetedProject,
     action: environmentActionSchema.describe("list、read、create、update、delete 或 configure"),
     path: text.optional().describe("Environment 名称；read/create/update/delete 必填"),
-    overview: environmentOverviewSchema.optional().describe("依赖、通信和启动说明分别写入对应字段；内容可使用 Markdown 排版"),
+    overview: environmentOverviewSchema.optional().describe("Environment 简介及依赖、通信、启动说明分别写入对应字段；内容可使用 Markdown 排版"),
     scope: z.enum(["main", "demo"]).optional().describe("Environment 所属范围；create 默认为 main，update 可修改"),
     projectName: text.optional().describe("configure 可选：更新项目显示名，不改变 project 目录标识"),
+    summaryMarkdown: text.optional().describe("configure 可选：更新当前 target 的项目级简介；main 写 summaryMarkdown，demo 写 demoSummaryMarkdown"),
     versionLabel: text.optional().describe("configure 可选：更新项目自己的工具栏版本标签，可传空字符串隐藏"),
   }, outputSchema: stateSchema }, (args) => run(args.project, args.target, () => {
     if (args.action === "list") return readProject(args.project).data.environments.filter((environment) => targetEnvironment(environment, args.target)).map((environment) => ({
@@ -306,18 +324,25 @@ export function createMcpHandler() {
       })),
     }));
     if (args.action === "configure") return mutate(args.project, (data) => {
-      if (args.target !== "main") throw new Error("项目级 configure 仅允许 target=main");
-      const updated: { name?: string; versionLabel?: string } = {};
+      const updated: { name?: string; summaryMarkdown?: string; versionLabel?: string } = {};
       if (args.projectName !== undefined) {
+        if (args.target !== "main") throw new Error("projectName 仅允许 target=main");
         data.name = requiredText(args.projectName, "projectName").trim();
         updated.name = data.name;
       }
+      if (args.summaryMarkdown !== undefined) {
+        const summary = requiredString(args.summaryMarkdown, "summaryMarkdown");
+        if (args.target === "main") data.summaryMarkdown = summary;
+        else data.demoSummaryMarkdown = summary;
+        updated.summaryMarkdown = summary;
+      }
       if (args.versionLabel !== undefined) {
+        if (args.target !== "main") throw new Error("versionLabel 仅允许 target=main");
         const versionLabel = requiredString(args.versionLabel, "versionLabel").trim();
         data.versionLabel = versionLabel;
         updated.versionLabel = versionLabel;
       }
-      if (Object.keys(updated).length === 0) throw new Error("configure 至少需要 projectName 或 versionLabel");
+      if (Object.keys(updated).length === 0) throw new Error("configure 至少需要 projectName、summaryMarkdown 或 versionLabel");
       return { updated };
     });
     if (args.action === "read") {
@@ -328,7 +353,7 @@ export function createMcpHandler() {
       const name = requiredText(args.path, "path");
       const scope = args.scope ?? args.target;
       if (scope !== args.target) throw new Error(`target=${args.target} 不能创建 scope=${scope} 的 Environment`);
-      data.environments.push({ name, scope, overview: { dependencies: args.overview?.dependencies ?? "", communication: args.overview?.communication ?? "", startup: args.overview?.startup ?? "" }, domains: [] });
+      data.environments.push({ name, scope, overview: { description: args.overview?.description ?? "", dependencies: args.overview?.dependencies ?? "", communication: args.overview?.communication ?? "", startup: args.overview?.startup ?? "" }, domains: [] });
       return { created: name, scope };
     });
     if (args.action === "update") return mutate(args.project, (data) => {

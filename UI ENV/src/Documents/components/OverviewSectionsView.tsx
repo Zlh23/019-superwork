@@ -119,21 +119,22 @@ function useEnvironmentRuntime(environmentName:string,readOnly:boolean) {
 }
 
 function EnvironmentIntroTabs({id,activeTab,onActiveTabChange,runtime,readOnly,onStartupSelected,orientation="vertical"}:{id:string;activeTab:number;onActiveTabChange:(index:number)=>void;runtime:RuntimeSnapshot;readOnly:boolean;onStartupSelected:()=>void;orientation?:"horizontal"|"vertical"}) {
-  const tabNames = ["依赖", "通信", "启动"];
+  const tabNames = ["简介", "依赖", "通信", "启动"];
   return <nav role="tablist" aria-label="Environment 简介" aria-orientation={orientation} className="environment-intro-tabs">
-    {tabNames.map((title,index)=><button key={title} type="button" role="tab" id={`${id}-tab-${index}`} aria-label={index===2&&!readOnly?`${title}，${runtime.status==="running"?"运行中":runtime.status==="stopped"?"未启动":"状态未知"}`:title} aria-selected={activeTab===index} aria-controls={`${id}-current-panel ${id}-history-panel`} onClick={()=>{onActiveTabChange(index);if(index===2&&!readOnly)onStartupSelected();}}>
-      {index===2&&!readOnly?<span className={`environment-startup__light is-${runtime.status}`} aria-hidden="true"/>:null}{title}
+    {tabNames.map((title,index)=><button key={title} type="button" role="tab" id={`${id}-tab-${index}`} aria-label={index===3&&!readOnly?`${title}，${runtime.status==="running"?"运行中":runtime.status==="stopped"?"未启动":"状态未知"}`:title} aria-selected={activeTab===index} aria-controls={`${id}-current-panel ${id}-history-panel`} onClick={()=>{onActiveTabChange(index);if(index===3&&!readOnly)onStartupSelected();}}>
+      {index===3&&!readOnly?<span className={`environment-startup__light is-${runtime.status}`} aria-hidden="true"/>:null}{title}
     </button>)}
   </nav>;
 }
 
 function EnvironmentIntroContent({id,side,overview,environmentName,activeTab,runtime,readOnly,actionError,busy,controlRuntime,floatingPreviewCount,onOpenFloatingPreview}:{id:string;side:"current"|"history";overview:EnvironmentOverview;environmentName:string;activeTab:number;runtime:RuntimeSnapshot;readOnly:boolean;actionError:string;busy:boolean;controlRuntime:(action:"start"|"stop")=>Promise<void>;floatingPreviewCount:number;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void}) {
-  const sections=[overview.dependencies,overview.communication,overview.startup];
+  const sections=[overview.description,overview.dependencies,overview.communication,overview.startup];
   const panelId=`${id}-${side}-panel`;
   return <div role="tabpanel" id={panelId} aria-labelledby={`${id}-tab-${activeTab}`} className="overview-section-body">
-    <div className="environment-intro__tab-panel" hidden={activeTab!==0}>{sections[0]?<MarkdownView markdown={sections[0]}/>:<p className="overview-section-empty">暂无说明</p>}</div>
+    <div className="environment-intro__tab-panel" hidden={activeTab!==0}>{sections[0]?<MarkdownView markdown={sections[0]}/>:<p className="overview-section-empty">暂无简介</p>}</div>
     <div className="environment-intro__tab-panel" hidden={activeTab!==1}>{sections[1]?<MarkdownView markdown={sections[1]}/>:<p className="overview-section-empty">暂无说明</p>}</div>
-    <div className="environment-intro__tab-panel" hidden={activeTab!==2}>{readOnly?<MarkdownView markdown={sections[2]}/>:<EnvironmentStartup environmentName={environmentName} startupMarkdown={sections[2]} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>}</div>
+    <div className="environment-intro__tab-panel" hidden={activeTab!==2}>{sections[2]?<MarkdownView markdown={sections[2]}/>:<p className="overview-section-empty">暂无说明</p>}</div>
+    <div className="environment-intro__tab-panel" hidden={activeTab!==3}>{readOnly?<MarkdownView markdown={sections[3]}/>:<EnvironmentStartup environmentName={environmentName} startupMarkdown={sections[3]} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>}</div>
   </div>;
 }
 
@@ -149,14 +150,14 @@ export function EnvironmentIntro({ overview, environmentName, activeTab, onActiv
 export function EnvironmentIntroComparison({currentOverview,previousOverview,environmentName,currentExists,activeTab,onActiveTabChange,currentVersionLabel,previousVersionLabel,floatingPreviewCount,onOpenFloatingPreview}:{currentOverview:EnvironmentOverview|null;previousOverview:EnvironmentOverview|null;environmentName:string;currentExists:boolean;activeTab:number;onActiveTabChange:(index:number)=>void;currentVersionLabel:string;previousVersionLabel:string;floatingPreviewCount:number;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void}) {
   const id=useId();
   const {runtime,actionError,busy,refreshRuntime,controlRuntime}=useEnvironmentRuntime(environmentName,!currentExists);
-  const field=(overview:EnvironmentOverview|null)=>overview?.[(["dependencies","communication","startup"] as const)[activeTab]] ?? null;
+  const field=(overview:EnvironmentOverview|null)=>overview?.[(["description","dependencies","communication","startup"] as const)[activeTab]] ?? null;
   const currentSection=field(currentOverview),previousSection=field(previousOverview);
   const changed=(currentSection===null)!==(previousSection===null) || (currentSection!==null && previousSection!==null && currentSection!==previousSection);
-  const currentSupplement=activeTab===2&&currentExists&&currentOverview?<EnvironmentStartup environmentName={environmentName} startupMarkdown="" runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>:null;
+  const currentSupplement=activeTab===3&&currentExists&&currentOverview?<EnvironmentStartup environmentName={environmentName} startupMarkdown="" runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/>:null;
   return <div className="environment-intro environment-intro--comparison">
     <EnvironmentIntroTabs id={id} activeTab={activeTab} onActiveTabChange={onActiveTabChange} runtime={runtime} readOnly={!currentExists} onStartupSelected={()=>void refreshRuntime()}/>
     {changed ? <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentSection} previousText={previousSection} currentPresent={currentOverview!==null} previousPresent={previousOverview!==null} entityName="Environment" currentSupplement={currentSupplement}/>
-      : currentOverview ? activeTab===2 ? <EnvironmentStartup environmentName={environmentName} startupMarkdown={currentSection??""} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/> : currentSection ? <MarkdownView markdown={currentSection}/> : <p className="overview-section-empty">暂无说明</p>
+      : currentOverview ? activeTab===3 ? <EnvironmentStartup environmentName={environmentName} startupMarkdown={currentSection??""} runtime={runtime} onAction={controlRuntime} busy={busy} error={busy?"正在执行操作…":actionError} floatingPreviewCount={floatingPreviewCount} onOpenFloatingPreview={onOpenFloatingPreview}/> : currentSection ? <MarkdownView markdown={currentSection}/> : <p className="overview-section-empty">暂无说明</p>
       : <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousSection} currentPresent={false} previousPresent={previousOverview!==null} entityName="Environment"/>}
   </div>;
 }

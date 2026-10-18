@@ -10,7 +10,7 @@ import {
   computeItems,
   computeDistributionGeometry,
   resolveTabNavigation,
-} from '../../../src/Documents/components/DomainDesignDistribution.tsx';
+} from '../../../src/Layout/components/DomainDesignDistribution.tsx';
 
 const existingPath1 = 'UI ENV/src/DomainA/components/A.tsx';
 const existingPath2 = 'UI ENV/src/DomainB/components/B.py';

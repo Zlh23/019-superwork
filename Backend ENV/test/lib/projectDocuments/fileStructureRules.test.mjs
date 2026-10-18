@@ -69,6 +69,29 @@ test('Domain names are globally unique',t=>{
   assert.deepEqual(result.errors, []);
 });
 
+test('Demo project detail validates against the normalized project snapshot',t=>{
+  const {docsDir}=fixture(t,[],[]);
+  const projectFile=path.join(docsDir,'project.json');
+  const project=JSON.parse(fs.readFileSync(projectFile,'utf8'));
+  project.demoSummaryMarkdown='独立 Demo 详情';
+  project.environments[0].scope='demo';
+  fs.writeFileSync(projectFile,JSON.stringify(project));
+  const workspace=readProject(docsDir);
+  const result=validateDocumentRules(docsDir,{workspace});
+  assert.equal(workspace.demoDoc.markdown,'独立 Demo 详情');
+  assert.ok(!result.warnings.some(warning=>warning.includes('Demo 项目详情 demoSummaryMarkdown 为空')));
+});
+
+test('Demo project detail remains a warning when its normalized content is empty',t=>{
+  const {docsDir}=fixture(t,[],[]);
+  const projectFile=path.join(docsDir,'project.json');
+  const project=JSON.parse(fs.readFileSync(projectFile,'utf8'));
+  project.environments[0].scope='demo';
+  fs.writeFileSync(projectFile,JSON.stringify(project));
+  const result=validateDocumentRules(docsDir,{workspace:readProject(docsDir)});
+  assert.ok(result.warnings.some(warning=>warning.includes('Demo 项目详情 demoSummaryMarkdown 为空')));
+});
+
 test('Aspect display names are unique within their Domain',t=>{
   const {docsDir,workspace}=fixture(t,[],[{
     name:"Example",

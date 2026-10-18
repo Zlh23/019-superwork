@@ -25,8 +25,9 @@ Use `alpha-workspace-context` as the reusable model reference. It defines the Pr
 4. If required parent records do not exist, define only the minimum Project/Environment/Domain/Aspect structure needed to place the Feature. During this design phase, keep supporting structure subordinate to the Feature contract.
 5. Create or update the Feature records through the selected project's MCP, then read them back and inspect `state.warnings`. Do not start code implementation until the intended Feature delta is present and confirmed in the target project's MCP. If MCP is unavailable or the write/read-back fails, stop and report the blocker.
 6. Define external or agent-callable behavior as Domain Interfaces. For each interface, document purpose, inputs, outputs, and errors/warnings; link its implementing Aspect with the exact `implementedInterfaces` signature.
-7. Create or update remaining records only through the selected project's Alpha Workspace MCP. Do not edit its backing JSON directly. Do not invent source ownership for files that do not exist.
-8. Read all affected records back and inspect the returned project state. Report missing decisions and warnings without presenting them as successful implementation.
+7. Audit planned code dependencies that cross Domain boundaries. Every callable or shared data contract consumed by another Domain must be recorded as an interface in its provider Domain and linked to the Aspect that implements it. Keep same-Domain helpers private; do not expose functions merely because they are exported from a file.
+8. Create or update remaining records only through the selected project's Alpha Workspace MCP. Do not edit its backing JSON directly. Do not invent source ownership for files that do not exist.
+9. Read all affected records back and inspect the returned project state. Report missing decisions and warnings without presenting them as successful implementation.
 
 The Skill documents a target project; it does not create a repository or runtime directory that the selected MCP does not manage.
 

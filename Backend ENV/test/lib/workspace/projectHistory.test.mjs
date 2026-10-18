@@ -35,7 +35,7 @@ test("project compare: loadProjectAtTag returns snapshot for alpha tag", () => {
   assert.equal(result.status, 200, `loadProjectAtTag('${ALPHA_TAG}') should return 200`);
   assert.equal(result.body.tag, ALPHA_TAG);
   assert.ok(typeof result.body.name === "string");
-  assert.equal(result.body.version, "Alpha 1.1");
+  assert.equal(result.body.version, "Alpha 1.5");
   assert.equal(result.body.projectVersionLabel, ALPHA_TAG);
   assert.ok(Array.isArray(result.body.environments));
   assert.ok(result.body.sourceOwnership && typeof result.body.sourceOwnership === "object");

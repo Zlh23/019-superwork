@@ -61,27 +61,22 @@ function writeFocusToUrl(url:URL,focus:WorkspaceFocus|null) {
 /** Drop saved descendants as soon as their parent no longer exists in this project. */
 function validateFocus(environments:EnvironmentDoc[],focus:WorkspaceFocus|null):WorkspaceFocus|null {
   if(!focus)return null;
-  const env=environments.find(item=>item.name===focus.envName);
-  if(!env) {
-    const first=environments[0];
-    return first ? {...focus,envName:first.name,domain:undefined,internalFile:undefined,interface:undefined} : null;
-  }
-  if(!focus.domain)return {...focus,envName:env.name,internalFile:undefined,interface:undefined};
-
-  const domain=env.parts.domains.find(item=>item.name===focus.domain);
-  if(!domain) {
-    const first=env.parts.domains[0];
-    return {...focus,envName:env.name,domain:first?.name,internalFile:undefined,interface:undefined};
-  }
-  if(!focus.internalFile)return {...focus,envName:env.name,domain:domain.name,interface:undefined};
-
+  const env=environments.find(item=>item.name===focus.envName) || environments[0];
+  if(!env)return null;
+  const domain=env.parts.domains.find(item=>item.name===focus.domain) || env.parts.domains[0];
+  if(!domain)return {...focus,envName:env.name,domain:undefined,internalFile:undefined,interface:undefined};
   const documents=domain.documents || [];
-  const aspect=documents.find(item=>`__document__:${item.path}`===focus.internalFile);
-  if(!aspect) {
-    return {...focus,envName:env.name,domain:domain.name,internalFile:documents[0] ? `__document__:${documents[0].path}` : undefined,interface:undefined};
-  }
-  const iface=focus.interface && aspect.implementedInterfaces.includes(focus.interface) ? focus.interface : undefined;
+  const aspect=documents.find(item=>`__document__:${item.path}`===focus.internalFile) || documents[0];
+  if(!aspect)return {...focus,envName:env.name,domain:domain.name,internalFile:undefined,interface:undefined};
+  const iface=focus.interface && aspect.implementedInterfaces.includes(focus.interface)
+    ? focus.interface
+    : aspect.implementedInterfaces[0];
   return {...focus,envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,interface:iface};
+}
+
+function firstFocus(environments:EnvironmentDoc[]):WorkspaceFocus|null {
+  const first=environments[0];
+  return first ? {envName:first.name,rev:0} : null;
 }
 
 export function useContextController(projects:string[]) {
@@ -134,11 +129,11 @@ export function useContextController(projects:string[]) {
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.1" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
+      if(data.version !== "Alpha 1.5" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
       const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
       const targetFocus=targetView===requestView ? (requestedFocusId ? resolveFocusCode(scopedEnvironments,requestedFocusId) : saved) : readPersistedFocus(name,targetView);
-      const validated=validateFocus(scopedEnvironments,targetFocus);
+      const validated=validateFocus(scopedEnvironments,targetFocus || firstFocus(scopedEnvironments));
       setProject(data);setFocus(validated);focusRef.current=validated;
       const currentUrl=new URL(window.location.href);
       writeViewToUrl(currentUrl,targetView);
@@ -160,20 +155,13 @@ export function useContextController(projects:string[]) {
   const setDocsFocus=useCallback((target:FocusInput)=>{
     const env=project?.environments.find(item=>item.name===target.envName);
     if(!env)return;
-    const domain=env.parts.domains.find(item=>item.name===target.domain);
-    const selectedDomain=target.domain ? domain : undefined;
-    const aspect=domain?.documents?.find(item=>`__document__:${item.path}`===target.internalFile);
-    const selectedAspect=target.internalFile ? aspect : undefined;
-    const selectedInterface=selectedAspect?.implementedInterfaces.includes(target.interface || "")
-      ? target.interface
-      : selectedAspect?.implementedInterfaces[0];
-    const next={
+    const next=validateFocus([env],{
       envName:env.name,
-      domain:selectedDomain?.name,
-      internalFile:selectedAspect ? `__document__:${selectedAspect.path}` : undefined,
-      interface:selectedInterface,
-      rev:(focusRef.current?.rev || 0)+1
-    };
+      domain:target.domain,
+      internalFile:target.internalFile,
+      interface:target.interface,
+      rev:(focusRef.current?.rev || 0)+1,
+    })!;
     focusRef.current=next;setFocus(next);
     if(selectedRef.current) {
       writePersistedFocus(selectedRef.current,viewRef.current,next);
@@ -197,7 +185,7 @@ export function useContextController(projects:string[]) {
     setWorkbenchView(view);
     const scopedEnvironments=project?.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(view)) || [];
     const saved=selectedRef.current ? readPersistedFocus(selectedRef.current,view) : null;
-    const validated=project ? validateFocus(scopedEnvironments,saved) : saved;
+    const validated=project ? validateFocus(scopedEnvironments,saved || firstFocus(scopedEnvironments)) : saved;
     focusRef.current=validated;
     setFocus(validated);
     if(selectedRef.current && project)writePersistedFocus(selectedRef.current,view,validated);

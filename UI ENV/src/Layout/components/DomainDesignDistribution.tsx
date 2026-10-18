@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
-import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
+import {ChangeBadge,describeFeatureChanges} from "@/Documents/components/ChangeBadge";
 
 export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
 

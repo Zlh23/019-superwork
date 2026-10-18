@@ -35,9 +35,14 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
+  const demoSummary=workspace.demoSummaryMarkdown ?? workspace.demoDoc?.markdown;
+  if(workspace.environments.some(env=>env.scope==="demo") && (typeof demoSummary!=="string" || !demoSummary.trim())) {
+    warnings.push("Demo 项目详情 demoSummaryMarkdown 为空");
+  }
   for(const env of workspace.environments) {
     if(env.error)warnings.push(`${env.name}: ${env.error}`);
     const overview=env.parts?.overview;
+    if(typeof overview?.description!=="string" || !overview.description.trim())warnings.push(`${env.name}: Environment overview.description 为空`);
     for(const key of ["dependencies","communication","startup"]) {
       if(typeof overview?.[key]!=="string" || !overview[key].trim())warnings.push(`${env.name}: Environment overview.${key} 为空`);
     }
