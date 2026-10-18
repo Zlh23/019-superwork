@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { buildSourceTree, SourceTree } from "@/Documents/components/SourceTree";
 import { focusToken } from "@/Context/focusToken";
 
-type FileDiff = { path: string; status: "added" | "removed" | "modified"; patch: string; addedLines: number; removedLines: number; lineCount: number };
-type SourceDiffState = { files: FileDiff[]; aspectStatus: "added" | "removed" | "modified" | "unchanged"; addedLines: number; removedLines: number; error: string; loading: boolean };
+export type SourceDiffFile = { path: string; status: "added" | "removed" | "modified"; patch: string; addedLines: number; removedLines: number; lineCount?: number; binary?: boolean };
+export type SourceDiffState = { files: SourceDiffFile[]; aspectStatus: "added" | "removed" | "modified" | "unchanged"; addedLines: number; removedLines: number; error: string; loading: boolean };
 
-function parseDiffLines(patch: string) {
+export function parseDiffLines(patch: string) {
   let inHunk = false;
   let oldLine = 0, newLine = 0;
   return patch.split("\n").filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => {
@@ -21,11 +21,12 @@ function parseDiffLines(patch: string) {
   });
 }
 
-export function SourceDiff({ project, tag, aspect, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], state: externalState, selectedFileId = "", onFileSelect }: { project: string; tag: string; aspect: string; currentSourceFiles?: string[]; currentFileStats?: { path: string; lineCount: number }[]; previousSourceFiles?: string[]; state?: SourceDiffState; selectedFileId?: string; onFileSelect?: (path: string | null) => void }) {
+export function SourceDiff({ project, tag, aspect, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], state: externalState, emptyMessage = "暂无已认领源码", selectedFileId = "", onFileSelect }: { project: string; tag: string; aspect: string; currentSourceFiles?: string[]; currentFileStats?: { path: string; lineCount: number }[]; previousSourceFiles?: string[]; state?: SourceDiffState; emptyMessage?: string; selectedFileId?: string; onFileSelect?: (path: string | null) => void }) {
   const [internalState, setInternalState] = useState<SourceDiffState>({ files: [], aspectStatus: "unchanged", addedLines: 0, removedLines: 0, error: "", loading: true });
   const state = externalState ?? internalState;
 
   useEffect(() => {
+    if (externalState) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ name: project, tag, aspect });
     void fetch(`/api/project/source-diff?${params}`, { signal: controller.signal })
@@ -47,7 +48,7 @@ export function SourceDiff({ project, tag, aspect, currentSourceFiles = [], curr
         if (!controller.signal.aborted) setInternalState({ files: [], aspectStatus: "unchanged", addedLines: 0, removedLines: 0, error: error instanceof Error ? error.message : "源码差异读取失败", loading: false });
       });
     return () => controller.abort();
-  }, [project, tag, aspect]);
+  }, [project, tag, aspect, externalState]);
 
   if (state.loading) return <p className="source-diff-message">正在读取源码差异…</p>;
   if (state.error) return <p className="source-diff-message is-error" role="alert">{state.error}</p>;
@@ -74,14 +75,14 @@ export function SourceDiff({ project, tag, aspect, currentSourceFiles = [], curr
           </span>
           <button type="button" className="source-diff__toggle" onClick={() => onFileSelect?.(null)}>返回树</button>
         </header>
-        <pre className="source-diff-patch"><code>{parseDiffLines(fileDiff.patch).filter(line => line.kind !== "metadata").map((line, index) => (
+        {fileDiff.binary ? <p className="source-diff-message">二进制文件发生变化，无法显示文本差异。</p> : <pre className="source-diff-patch"><code>{parseDiffLines(fileDiff.patch).filter(line => line.kind !== "metadata").map((line, index) => (
           <span className={`source-diff-line is-${line.kind}`} key={index}>
             <span className="source-diff-line__old">{line.oldLine ?? ""}</span>
             <span className="source-diff-line__new">{line.newLine ?? ""}</span>
             <span className="source-diff-line__marker">{line.kind === "added" ? "+" : line.kind === "removed" ? "−" : line.kind === "context" ? " " : ""}</span>
             <span>{line.source}</span>
           </span>
-        ))}</code></pre>
+        ))}</code></pre>}
       </div>;
     } else {
       // File has no changes
@@ -110,7 +111,7 @@ export function SourceDiff({ project, tag, aspect, currentSourceFiles = [], curr
         />
       </div>
     ) : (
-      <p className="source-diff-message">暂无已认领源码</p>
+      <p className="source-diff-message">{emptyMessage}</p>
     )}
   </div>;
 }

@@ -22,14 +22,14 @@ test('Alpha 1.1 exposes only project catalog and document snapshots', async t =>
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.version, 'Alpha 1.1');
-  assert.equal(body.projectVersionLabel, 'alpha-1.1.061-document-compare');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.4');
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
-  assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment']);
+  assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment', 'Agent']);
   assert.equal(body.environments.find(env => env.name === 'Diagram Demo Environment')?.scope, 'demo');
   const firstAspect = body.environments[0].parts.domains[0].documents[0];
-  assert.equal(firstAspect.aspect, '结构与源码规则');
-  assert.equal(firstAspect.path, 'Backend ENV.FileRules.结构与源码规则');
+  assert.equal(firstAspect.aspect, 'Rules');
+  assert.equal(firstAspect.path, `Backend ENV.FileRules.${firstAspect.aspect}`);
   assert.equal(Object.hasOwn(firstAspect, 'id'), false);
   assert.equal(Object.hasOwn(firstAspect, 'title'), false);
 
@@ -126,7 +126,7 @@ test('POST PUT DELETE rejected with 405 on all routes', async t => {
   assert.equal((await fetch(origin + '/api/projects')).status, 200);
   assert.equal((await fetch(origin + '/api/project?name=010-my-ai-workspace')).status, 200);
   assert.equal((await fetch(origin + '/api/project/tags?name=010-my-ai-workspace')).status, 200);
-  assert.equal((await fetch(origin + '/api/project/compare?name=010-my-ai-workspace&tag=alpha-1.1.060')).status, 200);
+  assert.equal((await fetch(origin + '/api/project/compare?name=010-my-ai-workspace&tag=alpha-1.3.000')).status, 200);
 
   // POST rejected
   assert.equal((await fetch(origin + '/api/projects', { method: 'POST' })).status, 405);

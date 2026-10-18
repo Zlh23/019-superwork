@@ -7,7 +7,7 @@
   "environments": [
     {
       "name": "Backend ENV",
-      "introMarkdown": "Backend environment.",
+      "overview": { "dependencies": "Backend dependencies.", "communication": "Backend communication.", "startup": "Backend startup." },
       "domains": [
         {
           "name": "Workspace",

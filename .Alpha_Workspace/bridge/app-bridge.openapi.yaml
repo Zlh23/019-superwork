@@ -117,6 +117,125 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/project/source-diff:
+    get:
+      operationId: loadProjectSourceDiff
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+        - name: tag
+          in: query
+          required: true
+          schema: *a1
+        - name: aspect
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Per-file source diff for a project Aspect and historical tag
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/demo/tags:
+    get:
+      operationId: listDemoTags
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Diagram Demo tags in YY-MM-DD-HH-mm format (24-hour Shanghai time), sorted newest first; legacy tags are excluded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoVersionTagCatalog"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/demo/compare:
+    get:
+      operationId: compareDemoVersion
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+        - name: tag
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Read-only file differences between the current Diagram Demo submodule and a selected timestamp-format tag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoVersionDiff"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     FeatureGroup:
@@ -209,29 +328,42 @@ components:
         name: *a1
         scope:
           type: string
-          enum: [main, demo, test]
+          enum: [main, demo]
           description: >-
-            Environment 所属的前端关注范围。main 为默认主项目；demo 和 test 分别归入 Demo 与 Test 切换范围。
+            Environment 所属的前端关注范围。main 为主项目；demo 为 Demo 项目展示范围。
         file: *a1
-        markdown: *a1
-        error: *a1
+        overview:
+          type: object
+          additionalProperties: false
+          properties:
+            dependencies: *a1
+            communication: *a1
+            startup: *a1
+          required: [dependencies, communication, startup]
         parts:
           type: object
           additionalProperties: false
           properties:
-            intro: *a1
+            overview:
+              type: object
+              additionalProperties: false
+              properties:
+                dependencies: *a1
+                communication: *a1
+                startup: *a1
+              required: [dependencies, communication, startup]
             domains:
               type: array
               items:
                 $ref: "#/components/schemas/Domain"
           required:
-            - intro
+            - overview
             - domains
       required:
         - name
         - scope
         - file
-        - markdown
+        - overview
         - parts
     Interface:
       type: object
@@ -306,6 +438,55 @@ components:
           items: *a1
       required:
         - tags
+    DemoVersionTagCatalog:
+      type: object
+      additionalProperties: false
+      properties:
+        tags:
+          type: array
+          items: *a1
+      required:
+        - tags
+    DemoVersionDiff:
+      type: object
+      additionalProperties: false
+      properties:
+        tag: *a1
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/DemoVersionFileDiff"
+        addedLines:
+          type: integer
+        removedLines:
+          type: integer
+      required:
+        - tag
+        - files
+        - addedLines
+        - removedLines
+    DemoVersionFileDiff:
+      type: object
+      additionalProperties: false
+      properties:
+        path: *a1
+        status:
+          type: string
+          enum: [added, removed, modified]
+        patch: *a1
+        addedLines:
+          type: integer
+        removedLines:
+          type: integer
+        binary:
+          type: boolean
+      required:
+        - path
+        - status
+        - patch
+        - addedLines
+        - removedLines
+        - binary
     ProjectCatalog:
       type: object
       additionalProperties: false

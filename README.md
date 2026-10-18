@@ -30,8 +30,10 @@ npm run dev
 
 Demo 使用端口 `9674`，打开 `http://localhost:9674`。停止相应终端中的进程即可关闭服务。
 
+Diagram Demo 位于独立 Git 仓库 `https://github.com/Zlh23/010-Demo.git`，并作为本仓库的 submodule。首次克隆本仓库时使用 `git clone --recurse-submodules https://github.com/Zlh23/010-my-ai-workspace.git`；已有克隆可运行 `git submodule update --init --recursive`。Demo 保持轻量，日常开发集中在 `main` 分支，不建立并行功能分支；它用于快速试验和展示 Main 计划扩展的能力。Demo 发布版本时，实际 Git tag 使用上海时间（24 小时制）的 `YY-MM-DD-HH-mm` 格式，例如 `26-10-18-21-24`；版本比较列表按时间从新到旧显示，并忽略旧格式标签。前端把 Demo tag 显示为 `YY-MM-DD_HH:mm`，例如 `26-10-18_21:24`，但选择和比较仍使用实际 Git tag 名。主 UI 切换到 Demo 后，使用与 Main 相同的版本比较入口，选择一个 Demo 历史标签，与当前 Demo 工作区比较；对比工具栏不显示当前 Demo 版本号。Demo 的标签和源码差异来自 Demo 仓库，比较结果显示在工作台原有的源码面板中。
+
 ## 项目文档入口
 
-Environment、Domain、Aspect、Feature、接口说明和源码归属等项目资料，必须通过后端 Alpha Workspace MCP 查询；Agent 按任务选择通用 Skill：[alpha-workspace-context](Agent/src/Skills/alpha-workspace-context/SKILL.md) 读取模型和目标项目上下文，[alpha-workspace-design](Agent/src/Skills/alpha-workspace-design/SKILL.md) 设计项目结构，[alpha-workspace-refactor](Agent/src/Skills/alpha-workspace-refactor/SKILL.md) 实施代码改动并同步文档，[alpha-workspace-review](Agent/src/Skills/alpha-workspace-review/SKILL.md) 独立检查。模型定义和操作流程写在 Skill 正文及其 MCP 接口契约中；这些 Skill 面向任意由用户选定的 Alpha Workspace 项目，不要求 Agent 阅读本仓库简介来理解模型。不要把代码搜索结果或历史文档当作项目结构和行为的权威说明，也不要直接读取或修改 `.Alpha_Workspace/project.json`。
+Environment、Domain、Aspect、Feature、接口说明和源码归属等项目资料，必须通过后端 Alpha Workspace MCP 查询；Agent 按任务选择通用 Skill（源码位于 `Agent/src/Main Agent/` 与 `Agent/src/Sub Agent/` 两个角色目录）：[alpha-workspace-context](Agent/src/Main%20Agent/alpha-workspace-context/SKILL.md) 读取模型和目标项目上下文，[alpha-workspace-design](Agent/src/Main%20Agent/alpha-workspace-design/SKILL.md) 设计项目结构，[alpha-workspace-refactor](Agent/src/Sub%20Agent/alpha-workspace-refactor/SKILL.md) 实施代码改动并同步文档，[alpha-workspace-review](Agent/src/Sub%20Agent/alpha-workspace-review/SKILL.md) 独立检查。模型定义和操作流程写在 Skill 正文及其 MCP 接口契约中；这些 Skill 面向任意由用户选定的 Alpha Workspace 项目，不要求 Agent 阅读本仓库简介来理解模型。不要把代码搜索结果或历史文档当作项目结构和行为的权威说明，也不要直接读取或修改 `.Alpha_Workspace/project.json`。
 
 MCP 地址：`http://127.0.0.1:9765/mcp`。请求中的项目标识为 `010-my-ai-workspace`；`.mcp.json` 提供 MCP 连接配置。更新项目资料后，通过 MCP 回读并检查 `state.warnings`。

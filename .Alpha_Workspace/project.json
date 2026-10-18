@@ -14,6 +14,15 @@
               "aspect": "Rules",
               "featureGroups": [
                 {
+                  "title": "Aspect Feature Group 要求",
+                  "features": [
+                    {
+                      "summary": "每个 Aspect 至少一个 Feature Group，每个 Feature Group 至少一个 Feature",
+                      "descriptionMarkdown": "每个 Aspect 必须至少包含一个 Feature Group，每个 Feature Group 必须至少包含一个 Feature。Aspect 仅用于接口实现声明而无 Feature Group 时，项目状态会列出文档警告。Feature Group 和 Feature 的标题与摘要字段必须非空。"
+                    }
+                  ]
+                },
+                {
                   "title": "名称与接口归属",
                   "features": [
                     {
@@ -133,24 +142,24 @@
                   "title": "MCP 文档操作",
                   "features": [
                     {
-                      "summary": "Agent 用四个粒度化工具读取和维护项目文档。",
-                      "descriptionMarkdown": "Backend MCP 在 `POST /mcp` 暴露 `environment`、`domain`、`aspect` 和 `source_ownership` 四个工具。各工具以 JSON 参数 `action` 执行 `list`、`read`、`create`、`update` 或 `delete`；`aspect` 还支持 `search`。每次业务调用都必须显式传 `project` 项目目录名。Environment 的 `scope` 可通过 `environment` 的 `create` 或 `update` 设置为 `main` 或 `demo`。"
+                      "summary": "Agent 可通过四个工具显式选择 Main 或 Demo 作为文档操作目标。",
+                      "descriptionMarkdown": "Backend MCP 在 `POST /mcp` 暴露 `environment`、`domain`、`aspect` 和 `source_ownership` 四个 CRUD 工具。每次调用仍传项目目录名 `project`，并可传 `target: main|demo`；省略时默认为 `main`。选择 `demo` 后，list/read/create/update/delete/search 仅作用于 `scope=demo` 的 Environment、Domain、Aspect、Feature、接口和源码归属，`main` 目标同样排除 Demo 内容。Demo 仍属于所选 Alpha Workspace 项目，其文档保存在该项目的 `.Alpha_Workspace/project.json`，源码位于 `.Demo/<Environment>/` 子模块，不作为独立 Alpha Workspace 项目登记。"
                     },
                     {
-                      "summary": "Environment、Domain 与 Aspect 使用单个 path 参数表达层级。",
-                      "descriptionMarkdown": "`environment` 的 path 是 Environment 名称；`domain` 的 path 是 `Environment//Domain`；`aspect` 的 path 是 `Environment//Domain//Aspect`。JSON 中 Aspect 只保存 `aspect` 显示名，不再有文件名 ID 或重复的 title。`source_ownership` 的 path 则是项目内源码文件路径，`aspects` 保存完整 Aspect path，删除单个认领时用参数 `aspect`。"
+                      "summary": "Environment、Domain 与 Aspect 使用层级 path，并受当前 target 限定。",
+                      "descriptionMarkdown": "`environment` 的 `path` 是 Environment 名称；`domain` 的 `path` 为 `Environment.Domain`；`aspect` 的 `path` 为 `Environment.Domain.Aspect`。JSON 中 Aspect 只保存 `aspect` 显示名，不再有文件名 ID 或重复的 title。`source_ownership` 的 `path` 是项目内 POSIX 源码文件路径，`aspects` 保存完整 Aspect path，删除单个认领时用参数 `aspect`。传入的 path 或 Aspect 若不属于本次 `target`，MCP 返回 target 范围错误且不写入。"
                     },
                     {
                       "summary": "文档删除不会直接改动源码文件或源码认领。",
-                      "descriptionMarkdown": "`delete` 只级联移除项目 JSON 中的文档子项与相关接口 README，不删除源码文件，也不自动改写 `sourceOwnership`。如果删除会让现存源码认领引用不存在的 Aspect，整体项目校验会拒绝此次写入并保留原数据；Agent 需先通过 `source_ownership` 工具调整认领，再重试文档删除。"
+                      "descriptionMarkdown": "`delete` 按父子层级删除项目 JSON 中指定文档及其子文档，不删除源码文件，也不自动改写 `sourceOwnership`。如果删除后某条源码认领指向已不存在的 Aspect，项目校验会在响应的 warnings/state 中报告该引用问题，需由 Agent 后续通过 `source_ownership` 修正。"
                     },
                     {
                       "summary": "Agent 可以按接口签名定位实现它的 Aspect 和源码。",
-                      "descriptionMarkdown": "调用 `aspect` 的 `search` action 并传入精确的 `implementedInterface` 签名，例如 `serveMcp()`。结果返回接口 Markdown、实现它的 Aspect path 与 Feature Group，以及该 Aspect 认领的源码路径；没有匹配项时 `matches` 为空数组。"
+                      "descriptionMarkdown": "调用 `aspect` 的 `search` action 并传入精确的 `implementedInterface` 签名，例如 `serveMcp()`。搜索范围仅为当前 `target`；结果返回接口 Markdown、实现它的 Aspect path 与 Feature Group，以及该 Aspect 认领的源码路径；没有匹配项时 `matches` 为空数组。"
                     },
                     {
                       "summary": "项目显示名和版本标签可分别配置，目录标识保持稳定。",
-                      "descriptionMarkdown": "调用 `environment` 的 `configure` action 可通过 `projectName` 更新 JSON 中的项目显示名，也可通过 `versionLabel` 更新项目工具栏版本。`project` 参数仍使用项目目录标识（如 `010-my-ai-workspace`），修改显示名不会重命名项目目录或影响 MCP 调用。"
+                      "descriptionMarkdown": "调用 `environment` 的 `configure` action 可通过 `projectName` 更新 JSON 中的项目显示名，也可通过 `versionLabel` 更新项目工具栏版本。该项目级配置只允许 `target=main`；`project` 参数始终使用项目目录标识，修改显示名不会重命名项目目录或影响 MCP 调用。"
                     }
                   ]
                 },
@@ -159,7 +168,7 @@
                   "features": [
                     {
                       "summary": "所有 MCP 工具响应都附带最新项目 state。",
-                      "descriptionMarkdown": "`status`、`state`、`environment`、`domain`、`aspect` 和 `source_ownership` 的成功响应都通过 MCP 标准结构化字段 `structuredContent.state` 返回项目状态，包含 `project` 和最新 `warnings`。读取操作返回读取时的状态；创建、更新、删除及项目配置操作返回写入后的状态。工具执行失败时也会附带当前可读取的 state；若项目或文档本身无法读取，则 `state` 为 `null`。原有业务结果和文档警告文本仍保留在 `content` 中。 `state.warnings` 包含 Environment overview 字段缺失或为空，以及已登记 Environment 根目录、`src/` 或 Domain 源码目录缺失的文档警告。 `state.warnings` 也会列出已登记 Environment 根目录、`src/` 或 Domain 源码目录缺失的警告。"
+                      "descriptionMarkdown": "`status`、`state`、`environment`、`domain`、`aspect` 和 `source_ownership` 的成功响应都通过 MCP 标准结构化字段 `structuredContent.state` 返回项目状态，包含 `project`、`target` 和最新 `warnings`。状态与文档警告按当前 target 计算。读取操作返回读取时状态；创建、更新、删除及项目配置操作返回写入后状态。"
                     }
                   ]
                 },
@@ -172,7 +181,16 @@
                     },
                     {
                       "summary": "HTTP 只读入口提供 Aspect 级别的历史源码比较。",
-                      "descriptionMarkdown": "`GET /api/project/source-diff?name=<project>&tag=<tag>&aspect=<aspect>` 返回指定 Aspect 在当前工作区与历史 tag 之间的逐文件源码差异。响应顶层包含 `tag`、`aspect`、`aspectStatus`（added/removed/modified/unchanged）、文件列表 `files` 及汇总 `addedLines`/`removedLines`。每个变更文件包含 `path`、`status`（added/removed/modified）、Git-Diff 风格 `patch`、`addedLines`、`removedLines` 和当前行数 `lineCount`。重命名显示为删除旧路径加新增新路径；未变更文件不出现在数组中。Aspect 路径格式为 `Environment//Domain//Aspect`。非法项目或 tag 返回 400，项目或 tag 不存在返回 404，Aspect 路径无效返回 400，源码读取失败返回 422。"
+                      "descriptionMarkdown": "`GET /api/project/source-diff?name=<project>&tag=<tag>&aspect=<aspect>` 返回指定 Aspect 在当前工作区与历史 tag 之间的逐文件源码差异。响应顶层包含 `tag`、`aspect`、`aspectStatus`、文件列表 `files` 及汇总增删行数。重命名显示为删除旧路径加新增新路径；未变更文件不出现在数组中。非法项目或 tag 返回 400，Aspect 路径无效返回 400，源码读取失败返回 422。"
+                    }
+                  ]
+                },
+                {
+                  "title": "Demo 子模块版本读取",
+                  "features": [
+                    {
+                      "summary": "Backend 提供 Diagram Demo 自有版本标签及当前版本与所选标签的只读比较。",
+                      "descriptionMarkdown": "Backend 从 Diagram Demo Git 子模块读取符合时间格式的版本标签，并将用户选择的单个历史标签与当前 Demo 工作区（包括本地修改和未跟踪文件）进行只读文件比较。新版本 tag 固定采用上海时间 `YY-MM-DD-HH-mm`（24 小时制）；按时间倒序展示，非该格式旧标签不进入 Demo 比较列表。比较沿用主项目版本比较的单标签语义，不 checkout 或修改 Demo、主项目工作区。标签无效或不可用时返回明确错误。"
                     }
                   ]
                 }
@@ -183,7 +201,9 @@
                 "serveMcp()",
                 "serveProjectTags()",
                 "serveProjectComparison()",
-                "serveProjectSourceDiff()"
+                "serveProjectSourceDiff()",
+                "serveDemoTags()",
+                "serveDemoComparison()"
               ]
             }
           ],
@@ -194,11 +214,11 @@
             },
             {
               "sig": "serveProject()",
-              "markdown": "# serveProject()\n\nGET `/api/project?name=<project>` 返回指定项目的文档快照与诊断。只读接口，客户端通过项目名读取项目结构、Environment 文档和源码归属信息。\n\n项目读取诊断和 MCP `state.warnings` 会列出 Environment 的 `### 基础与依赖`、`### 外部沟通` 或 `### 启动` 章节缺失/正文为空的文档警告。"
+              "markdown": "# serveProject()\n\nGET `/api/project?name=<project>` 返回指定项目的文档快照与诊断。只读接口，客户端通过项目名读取项目结构、Environment 文档和源码归属信息。\n\n项目读取诊断和 MCP `state.warnings` 会报告 `overview.dependencies`、`overview.communication` 或 `overview.startup` 字段缺失或为空的文档警告。"
             },
             {
               "sig": "serveMcp()",
-              "markdown": "# serveMcp()\n\nPOST `/mcp` 暴露 Streamable HTTP MCP 端点，供 Agent 使用 `environment`、`domain`、`aspect`、`source_ownership`、`status` 等工具读取和管理项目文档。\n\n项目读取诊断和 MCP `state.warnings` 会列出 Environment 的 `### 基础与依赖`、`### 外部沟通` 或 `### 启动` 章节缺失/正文为空的文档警告。"
+              "markdown": "# serveMcp()\n\nPOST `/mcp` 暴露 Streamable HTTP MCP 端点，供 Agent 使用 `environment`、`domain`、`aspect`、`source_ownership`、`status` 等工具读取和管理项目文档。\n\n项目读取诊断和 MCP `state.warnings` 会报告 `overview.dependencies`、`overview.communication` 或 `overview.startup` 字段缺失或为空的文档警告。"
             },
             {
               "sig": "serveProjectTags()",
@@ -211,6 +231,14 @@
             {
               "sig": "serveProjectSourceDiff()",
               "markdown": "# serveProjectSourceDiff()\n\nGET `/api/project/source-diff?name=<project>&tag=<tag>&aspect=<aspect>` 返回指定 Aspect 在当前工作区与历史 tag 之间的逐文件源码差异。响应包含 tag、aspect、aspectStatus、变更文件列表及增删行数汇总。"
+            },
+            {
+              "sig": "serveDemoTags()",
+              "markdown": "# serveDemoTags()\n\nGET `/api/demo/tags?name=<project>` 返回指定项目 Diagram Demo 子模块中符合 `YY-MM-DD-HH-mm` 上海时间格式的 tag，按时间倒序排列。只读接口，不 checkout 或修改仓库。旧格式 tag 不进入 Demo 比较列表。项目或 Demo 子模块不可用时返回明确 HTTP 错误。"
+            },
+            {
+              "sig": "serveDemoComparison()",
+              "markdown": "# serveDemoComparison()\n\nGET `/api/demo/compare?name=<project>&tag=<tag>` 比较 Diagram Demo 子模块当前工作区，包括本地修改与所选历史 tag，返回文件级增删改和 unified diff。只读接口，不 checkout 或修改 Demo 子模块或主项目工作区。标签无效、仓库不可用或文件不可比较时返回明确错误。"
             }
           ]
         },
@@ -226,7 +254,7 @@
                   "features": [
                     {
                       "summary": "Project JSON 的 environments 数组定义项目包含的 Environment。",
-                      "descriptionMarkdown": "项目结构的数据源是 `.Alpha_Workspace/project.json` 顶层的 `environments` 数组。读取过程遍历该数组中的每个环境对象，提取 `name` 和 `introMarkdown` 字段，并递归读取其 `domains` 数组。Environment 的识别完全基于 JSON 数据结构，而非文件系统目录名或环境配置文件。"
+                      "descriptionMarkdown": "项目结构的数据源是 `.Alpha_Workspace/project.json` 顶层的 `environments` 数组。读取过程遍历每个 Environment 对象，提取 `name`、`scope` 和 `overview`（`dependencies`、`communication`、`startup`），并递归读取其 `domains` 数组。Environment 的识别完全基于 JSON 数据结构，而非文件系统目录名或环境配置文件。"
                     },
                     {
                       "summary": "Environment 的 domains 数组定义其 Domain，读取过程不依赖目录发现。",
@@ -272,7 +300,7 @@
                     },
                     {
                       "summary": "每个 Feature Group 至少包含一个项目 Feature。",
-                      "descriptionMarkdown": "读取器验证每个 Feature Group 的 `features` 数组非空。空数组的 Feature Group 会触发结构验证错误，防止界面上出现无内容卡片。这确保每个 Feature Group 卡片都有实际可展示的功能特性。"
+                      "descriptionMarkdown": "读取器保留每个 Feature Group 的 `features` 数组；当该数组为空时，结构检查会产生文档警告，不会使 MCP 读取或写入失败。"
                     },
                     {
                       "summary": "Feature Group 中的 Feature 按 JSON 数组顺序展示。",
@@ -280,11 +308,11 @@
                     },
                     {
                       "summary": "空 Feature Group 会产生结构诊断，避免界面显示无内容卡片。",
-                      "descriptionMarkdown": "当 Feature Group 的 `features` 数组为空时，验证过程会报告诊断信息。这帮助文档作者及时发现和修复遗漏，避免用户在界面上看到标题有内容但无 Feature 列表的空卡片。诊断信息包含 Aspect ID 和 Group 标题以定位问题。"
+                      "descriptionMarkdown": "当 Feature Group 的 `features` 数组为空时，结构检查会报告文档警告，定位信息使用完整 Aspect path 和 Group 标题。UI 会隐藏当前版和历史版都没有 Feature 的空组。"
                     },
                     {
-                      "summary": "UI 将每个 Feature Group 渲染为一张卡片，并以项目符号列表展示其 Feature。",
-                      "descriptionMarkdown": "Feature Group 被渲染为可折叠卡片，组内每个 Feature 也是可折叠卡片；摘要显示在 Feature 卡片的 summary，展开显示 descriptionMarkdown；不再是无序列表。"
+                      "summary": "UI 将 Feature Group 渲染为静态标题，并将组内 Feature 渲染为可展开卡片。",
+                      "descriptionMarkdown": "Feature Group 标题作为常态显示的分组标题，不可折叠且没有外层卡片框；每个 Feature 是独立的可展开卡片，摘要显示在标题栏，展开后显示 `descriptionMarkdown`。"
                     }
                   ]
                 },
@@ -297,11 +325,11 @@
                     },
                     {
                       "summary": "接口签名和 Markdown 说明作为独立数据保存在对应 Domain 中。",
-                      "descriptionMarkdown": "接口数据（签名和说明）保存在 Domain 级别的 `interfaces` 数组中，而不是 Aspect 级别。每个规范化接口签名只能由一个 Aspect 实现，相同接口签名被多个 Aspect 声明实现会被验证过程报错。Aspect 的 `implementedInterfaces` 只记录签名引用，不复制接口数据。"
+                      "descriptionMarkdown": "每个 Aspect 的 `implementedInterfaces` 是字符串数组，列出该 Aspect 实现的接口签名。校验会按函数名称和参数列表规范化后，将这些声明与所属 Domain `interfaces` 中的 `sig` 对应；缺少定义或重复归属会产生文档警告，不会作为 MCP 硬错误拒绝读取或写入。"
                     },
                     {
                       "summary": "源码归属由项目 JSON 顶层的 sourceOwnership 记录。",
-                      "descriptionMarkdown": "`sourceOwnership` 是项目 JSON 顶层的对象，键为源码文件路径，值为认领该文件的 Aspect ID 数组。读取器加载此映射但不将其包含在返回的模型对象中（使用非枚举属性存储），避免泄露到 App Bridge 快照。源码归属验证在 FileRules Domain 的 `validateDocumentRules()` 中执行。"
+                      "descriptionMarkdown": "`sourceOwnership` 是项目 JSON 顶层对象，键为源码文件路径，值为完整 `Environment.Domain.Aspect` 路径数组。读取器将该映射返回在项目快照顶层；源码归属验证在 FileRules Domain 的 `validateDocumentRules()` 中执行。"
                     }
                   ]
                 },
@@ -309,8 +337,8 @@
                   "title": "读取边界与隔离",
                   "features": [
                     {
-                      "summary": "项目根目录由主项目 Environment、隐藏的 `.Demo`、`.Alpha_Workspace` 和 README 组成。",
-                      "descriptionMarkdown": "主项目 Environment 位于项目根目录。隐藏目录 `.Demo/<Environment>/` 保存 scope=demo 的 Environment，由独立客户端运行；`.Alpha_Workspace/project.json` 是唯一结构入口，根 README 说明各 Environment 的运行方式。调试脚本、依赖和运行结果放在所属 Environment 内。"
+                      "summary": "项目根目录由主项目 Environment、Demo 子模块、Alpha Workspace 文档和 README 组成。",
+                      "descriptionMarkdown": "主项目 Environment 位于项目根目录。隐藏目录 `.Demo/<Environment>/` 保存 `scope=demo` 的 Environment；Diagram Demo 在独立 Git 仓库 `010-Demo` 中维护，并作为主项目的 Git submodule 固定到一个提交。Demo 仓库的版本标签独立于主项目，用户可在工作台单独选择两个 Demo 标签查看文件差异。`.Alpha_Workspace/project.json` 是唯一结构入口，根 README 说明各 Environment 的运行方式。调试脚本、依赖和运行结果放在所属 Environment 内。"
                     },
                     {
                       "summary": "结构数据只从固定入口 .Alpha_Workspace/project.json 读取，不扫描 Markdown 文件。",
@@ -356,7 +384,7 @@
           "interfaces": [
             {
               "sig": "readProject()",
-              "markdown": "# readProject()\n\n读取唯一项目 JSON 并标准化 Project、Environment、Domain、Aspect、Feature Group、接口 Markdown 和源码归属数据。不读取其他结构文件。"
+              "markdown": "# readProject()\n\n读取唯一项目 JSON 并标准化 Project、Environment、Domain、Aspect、Feature Group、接口 Markdown 和源码归属数据。不读取其他结构文件。Feature Group 为空、接口缺少 Aspect 或接口重复归属等结构问题作为文档警告返回。"
             }
           ]
         },
@@ -571,12 +599,12 @@
                   "title": "Feature 阅读",
                   "features": [
                     {
-                      "summary": "Feature Group 标题可折叠，且不显示外层卡片框。",
-                      "descriptionMarkdown": "使用 `<details>` 与 `<summary>` 实现展开和折叠。Feature Group 标题前显示可旋转的三角形符号；标题区域不绘制卡片边框或卡片背景。展开后显示组内的 Feature 卡片，Feature 卡片样式保持不变。\n\n版本比较时，标题右侧还显示该组新增与移除 Feature 的计数徽章。"
+                      "summary": "Feature Group 标题常态显示，不可折叠且不绘制外层卡片框。",
+                      "descriptionMarkdown": "Feature Group 标题始终显示为静态分组标题，不使用 `<details>`、折叠按钮或三角形，也不绘制外层卡片边框或背景。标题右侧可显示该组新增与移除 Feature 的计数徽章。"
                     },
                     {
-                      "summary": "卡片主体使用项目符号列表展示组内的项目 Feature。",
-                      "descriptionMarkdown": "组内每个 Feature 渲染为独立的 Feature 卡片，而非无序列表项。Feature 卡片嵌套在 Feature Group 卡片内，形成层级化的可折叠结构。\n\n比较时，Feature 的 + / − / ~ 变化符号替代普通项目圆点，不与圆点并列。"
+                      "summary": "组内每个 Feature 以可展开的卡片显示标题和详细描述。",
+                      "descriptionMarkdown": "每个 Feature 是独立的 `<details>` 卡片：标题作为摘要，展开后显示详细描述；Feature Group 本身不形成卡片容器，也不折叠。比较时，Feature 的 + / − / ~ 变化符号替代标题前的普通项目圆点，不与圆点并列。"
                     },
                     {
                       "summary": "每个 Feature 是一句项目功能描述，并且必须归属于一个 Feature Group。",
@@ -605,7 +633,7 @@
                   "features": [
                     {
                       "summary": "project.json 的 sourceOwnership 将真实源码映射到对应 Aspect。",
-                      "descriptionMarkdown": "`sourceOwnership` 对象使用精确的源码文件路径作为键，映射到一个或多个 Aspect ID 数组。路径必须是 POSIX 格式，位于对应 Environment 的 `src/` 目录下。"
+                      "descriptionMarkdown": "`sourceOwnership` 对象使用精确的源码文件路径作为键，映射到一个或多个完整 `Environment.Domain.Aspect` 路径。路径必须是 POSIX 格式，位于对应 Environment 的 `src/` 目录下。"
                     },
                     {
                       "summary": "源码树只展示当前 Aspect 认领的真实源码文件及其实际行数，显示在右侧接口栏上方，与左侧接口列表横向并列。",
@@ -617,7 +645,7 @@
                     },
                     {
                       "summary": "同一源码可以被多个 Aspect 认领。",
-                      "descriptionMarkdown": "一个源码文件可以在 `sourceOwnership` 中映射到多个 Aspect ID。每个 Aspect 的源码树都会显示该文件，文件在不同 Aspect 中各自独立呈现。"
+                      "descriptionMarkdown": "一个源码文件可以在 `sourceOwnership` 中映射到多个完整 Aspect path。每个 Aspect 的源码树都会显示该文件，文件在不同 Aspect 中各自独立呈现。"
                     },
                     {
                       "summary": "版本比较中的分布饼图始终按当前本地源码统计。",
@@ -767,6 +795,10 @@
                     {
                       "summary": "Environment 与 Domain 详情按文档行为比较并汇总增删改数量。",
                       "descriptionMarkdown": "将当前本地项目快照与所选 Git tag 的历史快照进行比较，并在现有 Environment、Domain 详情区域中呈现结果。\n\n比较以文档里的稳定条目和行为为单位，不以 JSON 存储格式或字段在文件中的行位置作为比较单位：Environment 按名称配对，Domain 按所属 Environment 与名称配对；条目内部按对应的概览字段、描述、Feature 和接口身份配对。Environment 或 Domain 只存在于一侧时，其整项及子项标记为新增或删除；同一条目两侧都存在但内容不同，标记为修改。\n\n新增、删除、修改分别使用 `+`、`−`、`~` 状态。新增内容使用绿色，删除内容使用红色并淡化，修改内容使用 `~` 标识。详情按条目分组汇总新增、删除和修改数量，并将子项数量向 Environment 与 Domain 层级汇总；为零的数量不显示。\n\nEnvironment 与 Domain 详情使用单栏 Git 风格统一差异：共同上下文行只显示一次，新增行绿色，删除行红色；替换行按旧行删除、新行新增的顺序展示。历史侧不再占用独立并排面板。整项新增或删除时，展示可用侧的行差异；内容为空时显示对应的空内容状态。Environment 当前选中的 overview 子页签继续联动历史版本。"
+                    },
+                    {
+                      "summary": "工作台复用主项目版本比较流程比较 Diagram Demo 自有版本。",
+                      "descriptionMarkdown": "Demo 视图复用主项目版本比较的工具栏入口、单个历史标签选择、比较状态和工作台源码差异展示。Demo 没有单独显示的“当前版本号”：工具栏只显示 Demo 仓库中的历史时间 tag 选择器，选择后将该 tag 与当前 Demo 工作区比较。新 tag 的 Git 标签名采用上海时间 `YY-MM-DD-HH-mm`（24 小时制），例如 `26-10-18-21-24`，列表按时间倒序；旧格式 tag 不显示在 Demo 比较列表。前端将 tag 显示为 `YY-MM-DD_HH:mm`，例如 `26-10-18_21:24`，选择时仍使用原始 Git 标签名请求比较。Demo 仓库的日常开发集中在 `main` 分支，不建立并行功能分支；Demo 保持为 Main 能力的轻量扩展和快速试验环境。版本来源切换为 Demo 仓库，交互与 Main 保持一致，且不更改主项目版本选择或仓库状态。"
                     }
                   ]
                 },
@@ -793,7 +825,7 @@
             },
             {
               "sig": "VersionComparison()",
-              "markdown": "# VersionComparison()\n\n使用工具栏版本标签选择 Git tag，在当前工作区与历史项目快照之间展示只读的实体增删改比较。"
+              "markdown": "# VersionComparison()\n\n使用统一的工具栏入口和单个 Git 标签选择流程，在当前工作区与历史版本之间展示只读差异。版本来源可配置为主项目仓库或 Diagram Demo 子模块；标签读取与差异读取随所选来源切换，交互和工作台展示保持一致。"
             }
           ]
         }
@@ -801,7 +833,7 @@
       "scope": "main",
       "overview": {
         "dependencies": "React / Next.js 阅读界面，不导入 Backend 实现代码。页面通过 HTTP 获取项目列表和项目快照。",
-        "communication": "- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。",
+        "communication": "- Next.js 服务端使用 `BACKEND_ORIGIN` 请求 Backend 的 `GET /api/projects`；未配置时使用 `http://127.0.0.1:9765`。\n- 浏览器通过 UI 同源的 `/api/project?name=<project>` 读取快照，Next.js 代理将请求转发到 Backend；Backend 不可用时 UI API 返回 503。\n\n- Demo 管理与版本比较约定：Demo 是 Main 能力的轻量扩展和快速试验环境。Demo 仓库日常开发集中在 `main` 分支，不建立并行功能分支；Demo 没有单独显示的当前版本号，只用历史时间 tag 与当前 Demo 工作区比较。\n- Main UI 复用主项目版本比较入口，通过 Backend ENV 的 `GET /api/demo/tags` 读取 Demo 历史标签，并通过 `GET /api/demo/compare` 比较选中历史 tag 与当前 Demo 工作区。Git tag 使用上海时间 `YY-MM-DD-HH-mm`（如 `26-10-18-21-24`），前端显示为 `YY-MM-DD_HH:mm`（如 `26-10-18_21:24`）；选择时仍提交原始 Git tag 名。旧格式标签保留在 Git 历史中但不进入比较列表。",
         "startup": "- 启动页签在状态灯旁提供服务启停控件；服务状态每两秒刷新一次。\n- UI 可以启动 Backend 和 Diagram Demo。只有由 UI 启动的服务才能从 UI 关闭；外部启动的服务只显示运行状态。UI 自身只显示状态，不能由自身页面启停。\n- UI ENV 与 Diagram Demo Environment 是可嵌入预览的网页 Environment；服务运行时，“启动”栏的带状态灯“打开预览”按钮可在工作台开启可拖动的浮动页面，只有点击窗口叉号才会关闭。Backend ENV 是 API 服务，不提供网页预览。"
       }
     },
@@ -811,50 +843,26 @@
       "domains": [
         {
           "name": "Demo Layout",
-          "introMarkdown": "Control Flow 序列图图示渲染与场景交互，作为独立的 Demo Layout Domain。将 FlowScene 数据结构（environments、actors、messages、activations）渲染为带稳定元素身份的 SVG，支持 Environment 折叠、场景切换 FLIP 动画、Hover 光点揭示和尺寸自适应。提供 Normal、Warning、Error 三种本地示例场景。",
+          "introMarkdown": "独立 Demo 前端，用于展示 Control Flow 序列图及其交互。页面默认加载本地 Normal 示例场景，不显示外层工作台工具栏，也不提供场景读取/切换入口。保留 FlowScene 数据、SVG 渲染、Environment 折叠、源码视图、路径动画及尺寸自适应。",
           "aspects": [
             {
               "aspect": "Application",
               "featureGroups": [
                 {
-                  "title": "React 组件与独立入口",
+                  "title": "默认控制流图示与页面入口",
                   "features": [
                     {
-                      "summary": "ControlFlowView() 提供完整交互界面的主组件。",
-                      "descriptionMarkdown": "ControlFlowView() 是功能完整的 React 组件，包含场景选择下拉框（Normal/Warning/Error）、SVG 渲染宿主、Environment 折叠状态管理和动画生命周期控制。组件不接收 props，内部维护 collapsedEnvs、showSource、activeKind 状态。"
+                      "summary": "页面默认展示 Normal 控制流场景，不显示外层工具栏或读取场景的入口。",
+                      "descriptionMarkdown": "独立 React 入口直接挂载 ControlFlowView。页面默认构造并展示本地 Normal 场景；不提供场景读取或切换控件。页面移除 CONTROL/Interface Call Sequence 工具栏和工作台卡片外框，控制流图占据页面区域。"
                     },
                     {
-                      "summary": "ControlFlowPanel() 提供独立 Demo 应用的工作台面板外壳。",
-                      "descriptionMarkdown": "ControlFlowPanel() 是简单容器组件，将 ControlFlowView 包裹在带 workbench-pane CSS 类的 div 中，仅供 Diagram Demo Environment 的 main.tsx 挂载使用，不是 UI ENV 工作台的嵌入 API。"
-                    },
-                    {
-                      "summary": "main.tsx 创建独立的 Vite React 应用入口。",
-                      "descriptionMarkdown": "main.tsx 使用 createRoot 将 ControlFlowPanel 挂载到 #root 元素，包裹在 StrictMode 中。这是独立的 Diagram Demo Environment 的入口点，不依赖 UI ENV 或 Backend ENV。"
-                    }
-                  ]
-                },
-                {
-                  "title": "交互式元素控制",
-                  "features": [
-                    {
-                      "summary": "Environment 卡片可折叠，隐藏内部参与者并保留 stub。",
-                      "descriptionMarkdown": "点击 Environment 标签触发 onEnvToggle 回调，切换该 Environment 的折叠状态。折叠时内部参与者被替换为 env-stub，跨边界消息重新路由到 stub 中心。展开时恢复原始布局。折叠/展开伴随 FLIP 动画，所有内部元素同时从中线展开或压缩。"
-                    },
-                    {
-                      "summary": "右键点击切换序列图与序列伪代码视图。",
-                      "descriptionMarkdown": "ControlFlowView 组件监听 onContextMenu 事件，切换 showSource 状态。伪代码视图使用 pre 元素展示对应场景的序列图 DSL 文本，与图示视图共享相同的场景数据源。"
-                    },
-                    {
-                      "summary": "场景选择通过下拉框切换 Normal/Warning/Error 三种示例。",
-                      "descriptionMarkdown": "ControlFlowView 维护 activeKind 状态，用户通过下拉框切换场景。切换时调用 buildXxxFixture 构造新 FlowScene，通过 renderSceneSvg 和 morphFlowSvg 执行 FLIP 动画过渡到新场景。"
+                      "summary": "保留图示的原有交互。",
+                      "descriptionMarkdown": "Environment 标签可折叠/展开内部参与者并使用 FLIP 动画过渡；右键图示在 SVG 与对应的序列伪代码之间切换；消息路径保留 hover 光点效果，视口随容器尺寸自适应。"
                     }
                   ]
                 }
               ],
-              "implementedInterfaces": [
-                "ControlFlowView(): JSX.Element",
-                "ControlFlowPanel(): JSX.Element"
-              ]
+              "implementedInterfaces": []
             },
             {
               "aspect": "Scenarios",
@@ -864,7 +872,7 @@
                   "features": [
                     {
                       "summary": "提供 Normal、Warning、Error 三种示例场景的 FlowScene 数据结构。",
-                      "descriptionMarkdown": "flowFixture.ts 定义 buildNormalReadFixture()、buildWarningFixture() 和 buildErrorFixture() 三个工厂函数。每个函数构造完整的 FlowScene，包含 environments、actors、messages、activations 和 drawingElements 索引。所有场景使用相同的参与者布局（Client、Gateway、Workspace、ProjectDocuments、FileRules），仅消息和激活条不同，以便演示场景切换时的 FLIP 动画。示例数据是本地 fixture，不访问 Backend ENV 或任何运行时 API。"
+                      "descriptionMarkdown": "flowFixture.ts 定义 buildNormalReadFixture()、buildWarningFixture() 和 buildErrorFixture() 三个工厂函数。每个函数构造完整的 FlowScene，包含 environments、actors、messages、activations 和 drawingElements 索引。所有场景使用相同的参与者布局（Client、Gateway、Workspace、ProjectDocuments、FileRules），仅消息和激活条不同，作为内部示例数据；页面固定加载 Normal 场景，不提供切换入口。示例数据是本地 fixture，不访问 Backend ENV 或任何运行时 API。"
                     }
                   ]
                 },
@@ -887,15 +895,7 @@
                   ]
                 }
               ],
-              "implementedInterfaces": [
-                "buildNormalReadFixture(): FlowScene",
-                "buildWarningFixture(): FlowScene",
-                "buildErrorFixture(): FlowScene",
-                "type FlowScene",
-                "type ExecutionTreeNode",
-                "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
-                "type RenderHandlers"
-              ]
+              "implementedInterfaces": []
             },
             {
               "aspect": "Rendering",
@@ -918,9 +918,7 @@
                   ]
                 }
               ],
-              "implementedInterfaces": [
-                "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement"
-              ]
+              "implementedInterfaces": []
             },
             {
               "aspect": "Animation",
@@ -964,73 +962,16 @@
                   ]
                 }
               ],
-              "implementedInterfaces": [
-                "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
-                "bindPathSparkHover(svg: SVGSVGElement): () => void",
-                "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>"
-              ]
+              "implementedInterfaces": []
             }
           ],
-          "interfaces": [
-            {
-              "sig": "ControlFlowView(): JSX.Element",
-              "markdown": "### ControlFlowView\n\n提供完整交互界面的 Control Flow 序列图主组件。\n\n**Props：** 无\n\n**功能：**\n- 场景选择（Normal/Warning/Error）\n- SVG 渲染和 FLIP 动画\n- Environment 折叠/展开\n- 右键切换图示/伪代码视图\n- Hover 光点动画\n- 尺寸自适应\n- 动画生命周期管理\n\n**状态管理：** 内部维护 collapsedEnvs、showSource、activeKind 状态，通过 AbortController 管理动画取消。"
-            },
-            {
-              "sig": "ControlFlowPanel(): JSX.Element",
-              "markdown": "### ControlFlowPanel\n\n独立 Demo React 应用的工作台面板外壳组件。\n\n**Props：** 无\n\n**用法：** 仅供 Diagram Demo Environment 的 main.tsx 挂载使用；不是 UI ENV 工作台的嵌入 API，Main UI 不依赖此组件。"
-            },
-            {
-              "sig": "buildNormalReadFixture(): FlowScene",
-              "markdown": "### buildNormalReadFixture\n\n构造 Normal 场景的 FlowScene 数据结构。\n\n**场景内容：** Client → Gateway → Workspace → ProjectDocuments → FileRules 的完整 readProject() 调用链，含验证规则和返回数据。包含 8 条消息和 7 个激活/await 元素。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "buildWarningFixture(): FlowScene",
-              "markdown": "### buildWarningFixture\n\n构造 Warning 场景的 FlowScene 数据结构。\n\n**场景内容：** 与 Normal 场景相同的调用链，但 FileRules 验证发现警告，警告信息沿返回路径传播到 Client。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "buildErrorFixture(): FlowScene",
-              "markdown": "### buildErrorFixture\n\n构造 Error 场景的 FlowScene 数据结构。\n\n**场景内容：** 调用链在 ProjectDocuments 层失败（文件未找到），跳过 FileRules 验证。包含 6 条消息和 5 个激活/await 元素，FileRules 参与者不存在。\n\n**返回值：** FlowScene，带 drawingElements 索引。"
-            },
-            {
-              "sig": "type FlowScene",
-              "markdown": "### FlowScene\n\n场景数据结构类型。\n\n**字段：**\n- `width: number` — 场景宽度\n- `height: number` — 场景高度\n- `environments: EnvNode[]` — Environment 卡片\n- `actors: ActorNode[]` — 参与者\n- `messages: MessageNode[]` — 消息箭头\n- `notes: NoteNode[]` — 注释\n- `decisions: DecisionNode[]` — 决策点\n- `frames: FrameNode[]` — 组合片段（alt/loop/opt）\n- `tabGroups: TabGroupNode[]` — Tab 分组\n- `activations: ActivationNode[]` — 激活条\n- `drawingElements?: DrawingElement[]` — 可选，动画身份索引\n\n**导出位置：** `geometry/types.ts`"
-            },
-            {
-              "sig": "type ExecutionTreeNode",
-              "markdown": "### ExecutionTreeNode\n\n执行树节点类型，表示因果调用关系。\n\n**节点类型（kind）：**\n- `sequence` — 顺序执行容器，children 数组\n- `choice` — 分支选择，children + selectedChildId\n- `parallel` — 并行分支，children 数组\n- `stay` — 参与者停留段，pathId\n- `message` — 消息节点，pathId\n- `element` — 元素节点\n- `step` — 步骤节点\n\n**通用字段：** id, children（容器类型）\n\n**导出位置：** `geometry/flowTypes.ts`"
-            },
-            {
-              "sig": "buildExecutionTree(scene: FlowScene): ExecutionTreeNode",
-              "markdown": "### buildExecutionTree\n\n从 FlowScene 编译执行树。\n\n**参数：**\n- `scene` — FlowScene 数据结构\n\n**返回值：** ExecutionTreeNode，表示场景中消息和激活条的因果调用关系\n\n**导出位置：** `executionTree.ts`"
-            },
-            {
-              "sig": "type RenderHandlers",
-              "markdown": "### RenderHandlers\n\n渲染器回调接口对象。\n\n**回调：**\n- `onEnvToggle?(envName: string, ev?: Event): void` — Environment 折叠/展开；**Demo 目前唯一接线的回调**\n- `onDomainSelect?(target: DomainNavTarget, ev?: Event): void` — Domain 选择；**renderer host extension，Demo 未接线**\n- `onInterfaceSelect?(target: InterfaceNavTarget, ev?: Event): void` — 接口选择；**renderer host extension，Demo 未接线**\n\n**导出位置：** `scene/render/handlers.ts`"
-            },
-            {
-              "sig": "renderSceneSvg(scene: FlowScene, executionTree: ExecutionTreeNode | null, handlers?: RenderHandlers): SVGSVGElement",
-              "markdown": "### renderSceneSvg\n\n将场景数据结构渲染为 SVG 序列图。\n\n**参数：**\n- `scene` — FlowScene 数据结构，包含 environments、actors、messages、activations 等\n- `executionTree` — 可选的 ExecutionTreeNode，用于编译因果路径\n- `handlers` — 可选的 RenderHandlers 回调对象\n\n**返回值：** SVGSVGElement，带 data-kind=\"flow-scene\" 属性\n\n**渲染层级：** Environment 卡片 → 生命线 → Tab 分组 → Frame → 参与者 → 激活条 → 消息 → 注释 → 决策点 → Environment 标签\n\n**注意：** 渲染后调用 stampAllElements 分配稳定动画身份；调用 sceneIndex 建立元素索引；调用 finalizeSvgViewport 设置初始 viewBox。"
-            },
-            {
-              "sig": "morphFlowSvg(host: HTMLElement, nextSvg: SVGSVGElement, refit?: (svg: SVGSVGElement) => void, opts?: MorphFlowOptions): Promise<void>",
-              "markdown": "### morphFlowSvg\n\n在两个场景 SVG 之间执行 FLIP 形态过渡动画。\n\n**参数：**\n- `host` — 包含 SVG 的宿主元素\n- `nextSvg` — 目标场景的 SVG 元素\n- `refit` — 可选回调，动画前后调整 SVG 尺寸\n- `opts` — 可选配置：onMorphPlay 回调、AbortSignal\n\n**行为：**\n- 对仍存在元素执行 FLIP 动画（位移+形状变化）\n- 新元素从 Environment 中线 scale(0,1) 展开\n- 消失元素淡出\n- 新场景切换会 abort 旧动画\n- 尊重 prefers-reduced-motion\n\n**返回值：** Promise<void>，动画完成后 resolve"
-            },
-            {
-              "sig": "bindPathSparkHover(svg: SVGSVGElement): () => void",
-              "markdown": "### bindPathSparkHover\n\n为 SVG 中的消息元素绑定 hover 光点动画监听器。\n\n**参数：**\n- `svg` — 已渲染的场景 SVG 元素\n\n**返回值：** 清理函数，调用后解除所有事件监听并停止动画\n\n**行为：**\n- 为每个带 data-path-id 的消息元素绑定 pointerenter/pointerleave\n- 悬停时光点沿因果路径从入口事件动画到该消息\n- 光点移动驱动 await-bar 高度增长和 timeline-lit clip-path 揭示\n- 同时只能播放一条路径的动画，新悬停会 stop 旧动画"
-            },
-            {
-              "sig": "playFlowRevealTour(svg: SVGSVGElement, signal: AbortSignal, onReveal?: (el: Element) => void, onSparkYExtra?: (y: number) => void, hooks?: FlowTourHooks | null, pathIds?: string[]): Promise<void>",
-              "markdown": "### playFlowRevealTour\n\n播放完整流程揭示动画，遍历指定路径的所有消息和激活段。\n\n**参数：**\n- `svg` — 场景 SVG 元素\n- `signal` — AbortSignal 用于中断\n- `onReveal` — 元素揭示时的回调\n- `onSparkYExtra` — 光点 Y 坐标变化时的额外回调\n- `hooks` — 可选的播放前/后钩子\n- `pathIds` — 要播放的路径 ID 数组；为空则播放所有路径\n\n**行为：**\n- 按因果顺序揭示消息、激活条和注释\n- 使用 clip-path 自上而下揭示 timeline-lit 元素\n- 使用 clip-path 从发送端打开揭示消息箭头\n- await-bar 由光点 Y 连续拉长，不在揭示时整段弹出"
-            }
-          ]
+          "interfaces": []
         }
       ],
       "overview": {
-        "dependencies": "独立 Vite + React 前端应用，拥有自己的客户端、依赖、测试资源和开发端口 9674（strictPort）。打包为静态资源，不依赖 Backend ENV 或 UI ENV 的实现代码。使用纯 SVG 和浏览器 Web Animations API，不依赖外部图表库。",
-        "communication": "- `GET /` — 浏览器应用入口，返回完整的 HTML 页面（非 JSON API）。\n- 开发：`npm run dev` 启动 Vite dev server，固定端口 9674。\n- 构建：`npm run build` 打包静态资源到 `dist/`；`npm run preview` 预览构建结果。\n- 无独立后端 JSON API；所有数据为本地 fixture。",
-        "startup": "- 安装依赖：`npm ci`（使用 package-lock.json 精确版本）\n- 开发服务器：`npm run dev`（固定端口 9674，strictPort；访问 http://localhost:9674）\n- 类型检查：`npm run typecheck`\n- 运行测试：`npm test`\n- 构建生产包：`npm run build`（输出到 dist/）\n- 预览构建结果：`npm run preview`（build 后使用）"
+        "dependencies": "独立 Vite + React 前端应用，使用纯 SVG 与浏览器动画 API。场景数据是本地 fixture；页面直接载入固定的 Normal 示例。",
+        "communication": "GET / 返回完整 HTML 应用。开发服务器固定端口 9674；无后端 API，页面不读取远端场景。",
+        "startup": "npm ci 安装依赖；npm run dev 启动端口 9674；npm run typecheck 类型检查；npm run build 构建静态资源；npm run preview 预览构建结果。"
       }
     },
     {
@@ -1038,72 +979,116 @@
       "scope": "main",
       "domains": [
         {
-          "name": "Skills",
-          "introMarkdown": "为 Agent 提供可复用的 Alpha Workspace Skills，供 Agent 按任务读取项目上下文、设计文档结构、实施代码改动或独立审查。每个 Skill 都有一个同名接口；具体操作流程写在对应的 Skill 文件中。",
+          "name": "Main Agent",
+          "introMarkdown": "Main Agent Domain: 负责主产品目标（`target=main`）的意图理解、范围决策、阶段门控、集成与验收。Demo 请求交由 Demo Agent，在同一 Alpha Workspace 项目中使用 `target=demo`；Main Agent 不越过目标边界读取或修改 Demo 文档与源码。",
           "aspects": [
             {
-              "aspect": "Context",
+              "aspect": "Planning",
               "featureGroups": [
                 {
-                  "title": "读取项目模型与任务上下文",
+                  "title": "项目规划",
                   "features": [
                     {
-                      "summary": "按项目层级定位任务相关文档与源码。",
-                      "descriptionMarkdown": "依据 Alpha Workspace 的 Project、Environment、Domain、Aspect、Feature、Interface 和源码归属关系理解任务范围，并以所选项目当前的 MCP 文档为准。"
+                      "summary": "将模糊需求澄清为可验证目标",
+                      "descriptionMarkdown": "通过结构化提问和多轮对话澄清真实意图，将模糊需求转化为可验证目标；产出验证场景与边界条件，消除假设和歧义。"
                     },
                     {
-                      "summary": "把用户目标映射到相关 Feature 并指出尚未明确的边界。",
-                      "descriptionMarkdown": "将用户描述的现象、愿望和目标作为产品意图，识别对应的现有 Feature 与可能的增加、修改或删除；本 Skill 只读取和整理上下文，不写入文档，具体 Feature 变更交由 Design 或 Refactor Skill 先通过 MCP 落实。"
+                      "summary": "以证据评估参考项目可复用性",
+                      "descriptionMarkdown": "检索现成开源项目与可复现设计，以最小充分证据评估可复用性；形成采用、部分采用或放弃结论，不用于普通知识检索。"
+                    },
+                    {
+                      "summary": "设计结构并闭合契约",
+                      "descriptionMarkdown": "根据确认需求设计 Environment/Domain/Module 结构，闭合接口、方法与数据契约；输出候选结构供用户决策。"
+                    },
+                    {
+                      "summary": "验证文档契约一致性",
+                      "descriptionMarkdown": "验证 Project、Environment、Domain、Module 和 Type 文档契约一致性；发现结构问题并阻塞后续流程。"
                     }
                   ]
                 }
               ],
               "implementedInterfaces": [
-                "alpha-workspace-context"
+                "alpha-workspace-intake",
+                "alpha-workspace-reference",
+                "alpha-workspace-design",
+                "alpha-workspace-validation"
               ]
             },
             {
-              "aspect": "Design",
+              "aspect": "Coordination",
               "featureGroups": [
                 {
-                  "title": "先明确 Feature，再设计支撑结构",
+                  "title": "任务协调",
                   "features": [
                     {
-                      "summary": "先把用户目标整理为明确的 Feature 增删改。",
-                      "descriptionMarkdown": "用户表达的现象、愿望和目标是产品意图，不是实现规格。先确定预期行为和边界，识别现有 Feature，并决定新增、修改或移除哪些 Feature；存在重要歧义时先澄清。"
-                    },
-                    {
-                      "summary": "根据确认后的 Feature 设计项目层级和接口。",
-                      "descriptionMarkdown": "以 MCP 中已写入并回读确认的 Feature 为产品行为契约，再建立必要的 Environment、Domain、Aspect、Feature Group 和接口。父级结构仅提供恰当归属，不替代 Feature 的定义。"
-                    },
-                    {
-                      "summary": "通过 MCP 建立完整且可导航的项目文档。",
-                      "descriptionMarkdown": "通过所选项目 MCP 更新 Feature 及其支撑结构，定义接口契约和现存源码归属；回读结果并报告未决事项与 state.warnings。"
+                      "summary": "路由和协调有界工作",
+                      "descriptionMarkdown": "将工作按阶段和边界路由到 Main/Sub Agent；跟踪依赖，处理集成冲突，承担验收责任，确保有界任务闭环。Demo 请求路由到 Demo Agent，Main Agent 绝不读取或修改 Demo 文档、代码或 Environment。"
                     }
                   ]
                 }
               ],
               "implementedInterfaces": [
-                "alpha-workspace-design"
+                "alpha-workspace-flow"
               ]
             },
             {
-              "aspect": "Refactor",
+              "aspect": "Delivery",
               "featureGroups": [
                 {
-                  "title": "先更新 Feature，再实施代码改动",
+                  "title": "交付核对",
                   "features": [
                     {
-                      "summary": "先将用户目标转化为 Feature 增加、修改或删除。",
-                      "descriptionMarkdown": "用户说出的现象、愿望和目标是产品意图。先定位现有 Feature 并明确预期行为；新增能力时添加 Feature，行为改变时更新 Feature，明确移除能力时删除 Feature。通过 Alpha Workspace MCP 写入并回读确认后，才开始依赖该 Feature 的代码改动。"
-                    },
+                      "summary": "生成基于证据的交付摘要",
+                      "descriptionMarkdown": "汇总交付变更：列出修改文件、Feature delta、检查与测试结果、未解决问题和 commit/push 状态；以证据而非声明支撑结论。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-delivery"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "alpha-workspace-flow",
+              "markdown": "---\nname: alpha-workspace-flow\ndescription: Route an Alpha Workspace project request to the right phase-specific Skills and coordinate only the stages needed for the user's requested outcome.\n---\n\n# Alpha Workspace Flow\n\n## Interface\n\n**Name:** `alpha-workspace-flow`\n\n**Role: Main Agent.** Owns stage routing and task coordination. May delegate Refactor, Testing, and Review to Sub Agent but retains final acceptance responsibility.\n\n**Input:** User's request, selected project, current project stage, and any stated limits on planning, implementation, testing, or delivery.\n\n**Output:** A stage-appropriate sequence of Alpha Workspace Skills, current gate/status, and the requested result without running unrequested later stages.\n\n## Routing\n\n| User need | Skill path |\n|---|---|\n| Understand a project or locate its contracts | `alpha-workspace-context` |\n| Plan only: turn a symptom, idea, or wish into testable outcomes | `alpha-workspace-intake`, then stop |\n| **Build or iterate a Demo** | **Route to Demo Agent (`alpha-demo-intake` → `alpha-demo-prototype` → `alpha-demo-iteration`), which selects `project=010-my-ai-workspace,target=demo` and stays within `scope=demo` docs and `.Demo/` source** |\n| Adopt a user-approved Demo outcome into Main | Main Agent treats this as a separate Main project change, using the approved behavior and evidence handoff; Demo Agent does not migrate or modify Main |\n| Execute a product behavior change | `alpha-workspace-intake` → `alpha-workspace-design` → `alpha-workspace-validation` → `alpha-workspace-refactor` |\n| Evaluate a technical or product reference | `alpha-workspace-reference` → `alpha-workspace-design` |\n| Create or change project structure/contracts | `alpha-workspace-design` → `alpha-workspace-validation` |\n| Implement or refactor behavior | `alpha-workspace-context` → Feature delta via MCP and read-back → `alpha-workspace-refactor` → `alpha-workspace-validation` |\n| Verify behavior in tests or the real product | `alpha-workspace-testing` |\n| Independently assess a change | `alpha-workspace-review` |\n| Prepare a complete handoff | `alpha-workspace-delivery` |\n\n## Gates\n\n1. Preserve the user's requested scope. A planning-only request ends after its plan; a read-only question does not trigger document or code writes.\n2. For any user-visible behavior change, capture the intent with `alpha-workspace-intake` when needed, then have Design or Refactor write the Feature addition/update/removal through the selected project's MCP and read it back before dependent code changes.\n3. Validate design records before implementation when the change adds or changes contracts. Internal refactors may proceed when the existing Feature is still accurate and that fact is recorded.\n4. After implementation, run the requested checks. Use Testing for acceptance, Review for an independent contract/code pass, and Delivery for a traceable handoff. Skip stages that are irrelevant to the requested outcome; do not report them as completed.\n5. At every MCP step, use the user-selected target project, follow live schemas, and report `state.warnings` separately from operation errors. Never edit the backing project JSON directly.\n6. **Demo boundary:** Route Demo creation and iteration to Demo Agent. Demo Agent uses the explicit MCP `target=demo` within the host project and never switches to `target=main`; Main Agent does not perform Demo CRUD or edit `.Demo/` source during ordinary Demo work. Demo Agent evaluates only the Demo's confirmed target and acceptance criteria; it does not decide adoption or migrate results into Main. If the user approves adoption, Demo Agent hands off the behavior and evidence; Main Agent owns any separate Main implementation.\n7. If a stage is blocked, preserve completed evidence and report the exact gate and next responsible Skill. Do not proceed as though a failed prerequisite passed.\n\n## Limits\n\n- This Skill routes work; the phase Skill owns the operation and its boundaries.\n- No commit, push, tag, publish, or deployment occurs without explicit authorization for that action.\n"
+            },
+            {
+              "sig": "alpha-workspace-intake",
+              "markdown": "---\nname: alpha-workspace-intake\ndescription: Turn a user's request, problem report, or project idea into confirmed outcomes, scenarios, constraints, and candidate Feature changes before design or implementation begins.\n---\n\n# Alpha Workspace Intake\n\n## Interface\n\n**Name:** `alpha-workspace-intake`\n\n**Input:** User's request and constraints, selected project identifier, and any known acceptance evidence.\n\n**Output:** A concise, confirmed intent brief with observable outcomes, important scenarios, boundaries, affected project concepts, and candidate Feature additions, changes, or removals. Mark unresolved decisions explicitly.\n\n## Workflow\n\n1. Identify the target project from the user's instruction or task configuration. Do not infer it from the Skill host. If no project is selected, ask which project is in scope before project-specific MCP reads.\n2. Use `alpha-workspace-context` and the target project's MCP to retrieve only the relevant Environment, Domain, Aspect, Feature, interface, and warnings. Continue independent read-only discovery while a material question is pending.\n3. Translate symptoms and wishes into an observable result. State the triggering situation, expected behavior, important boundary cases, and any explicit non-goals. Do not turn a guessed technical fix into a Feature.\n4. Compare the intent with existing Features and identify the candidate delta: add, update, remove, or no behavior change. Keep product capabilities separate from work history and implementation notes.\n5. Ask only for information that materially changes scope or acceptance. Bundle related questions; otherwise proceed with a clearly stated, reversible assumption.\n6. If the user requested planning only, deliver the intent brief and stop before document or code changes. If the user requested execution, pass the confirmed brief to `alpha-workspace-design` or `alpha-workspace-refactor`; the next Skill must write and read back the Feature delta through MCP before dependent code edits.\n\n## Boundaries\n\n- This Skill does not edit code or write project documents.\n- Do not require the user to repeat information already established in the conversation or MCP records.\n- Preserve the user's latest correction when earlier statements conflict.\n- Main Agent operates on `target=main`. Route Demo requests to Demo Agent, who uses `target=demo` and does not access Main documents or source.\n- A user-approved request to adopt a Demo outcome into Main is a separate Main project change. Work from the approved behavior and evidence handoff; Demo Agent does not perform the migration.\n"
+            },
+            {
+              "sig": "alpha-workspace-reference",
+              "markdown": "---\nname: alpha-workspace-reference\ndescription: Research and validate an external implementation, library, or design reference when a project decision depends on adopting or adapting it.\n---\n\n# Alpha Workspace Reference\n\n## Interface\n\n**Name:** `alpha-workspace-reference`\n\n**Input:** Selected project, confirmed requirement or Feature candidate, the technical question to resolve, and any user-selected reference or source restrictions.\n\n**Output:** A compact reference brief with source links, verified capabilities and constraints, relevance to the requirement, reproduction or inspection evidence where practical, and an adopt/adapt/reject recommendation with remaining uncertainty.\n\n## Workflow\n\n1. Use `alpha-workspace-context` to retrieve only the affected project's Features, interfaces, Environment constraints, and current warnings through MCP. Do not read the host repository's README or assume its project identifier.\n2. State the exact decision the research must resolve and the criteria derived from the confirmed intent. Search only when a reference question can change that decision; use primary sources for technical claims and current sources when details may have changed.\n3. Inspect the smallest sufficient set of authoritative sources. Separate what the source explicitly documents from inference. Reproduce a relevant behavior with a minimal experiment when that would materially reduce uncertainty.\n4. Compare the reference with the target project's Feature and constraints. Identify what can be adopted, what requires adaptation, dependencies or costs, and incompatibilities.\n5. Return the evidence and recommendation to the user or project owner. Do not silently choose a reference when the choice is material.\n6. After an adoption decision, pass the accepted behavior to `alpha-workspace-design` so the selected project's Feature and supporting interface contracts are recorded through MCP before implementation.\n\n## Boundaries\n\n- Research does not itself change the target project's Features, code, dependencies, or configuration.\n- Do not present a search result or marketing claim as verified behavior.\n- If evidence is insufficient, say exactly what remains unverified instead of extending the search without a decision-focused reason.\n- Main Agent owns only `target=main`. Route Demo requests to Demo Agent, who uses `target=demo` before reading or changing Demo documents or `.Demo/` source.\n"
+            },
+            {
+              "sig": "alpha-workspace-design",
+              "markdown": "---\nname: alpha-workspace-design\ndescription: Structure or extend an Alpha Workspace-managed project from confirmed requirements by defining Environments, Domains, Aspects, Features, interfaces, and source ownership through MCP. Use when planning a new project or changing its documented architecture.\n---\n\n# Alpha Workspace Design\n\n## Interface\n\n**Name:** `alpha-workspace-design`\n\n**Input:** Target project identifier, confirmed product requirements and constraints, and any existing project context returned by `alpha-workspace-context`.\n\n**Output:** An Alpha Workspace structure and content written through MCP: Environment overview fields, Domain responsibilities, Aspect units, Feature Groups/Features, interface contracts, and source ownership where real paths already exist. Report unresolved decisions and MCP warnings.\n\n## Alpha Workspace model\n\nUse `alpha-workspace-context` as the reusable model reference. It defines the Project → Environment → Domain → Aspect → Feature Group → Feature hierarchy, the separate Domain Interface and Aspect implementation relationship, the JSON field meanings, and loose source ownership. This Skill must be usable against any selected target project without reading the host repository's README, project overview, or implementation.\n\n## Workflow\n\n1. Use `alpha-workspace-context` to learn the model and inspect the selected target project. Use only the project identifier selected by the user or task configuration; do not infer the target from this Skill's host repository. If no target is selected, clarify before reading or writing.\n2. Interpret the user's symptoms, wishes, and goals as product intent. Resolve the intended observable outcome and boundaries; ask about material ambiguity instead of guessing implementation details.\n3. Read the current Feature Groups and Features in the affected Aspects. Write an explicit Feature delta first: add a Feature for a new capability, update the existing Feature for changed behavior, or remove an obsolete Feature when the capability is intentionally removed. Summaries state the capability clearly; descriptions record behavior, boundaries, and relevant cases.\n4. If required parent records do not exist, define only the minimum Project/Environment/Domain/Aspect structure needed to place the Feature. During this design phase, keep supporting structure subordinate to the Feature contract.\n5. Create or update the Feature records through the selected project's MCP, then read them back and inspect `state.warnings`. Do not start code implementation until the intended Feature delta is present and confirmed in the target project's MCP. If MCP is unavailable or the write/read-back fails, stop and report the blocker.\n6. Define external or agent-callable behavior as Domain Interfaces. For each interface, document purpose, inputs, outputs, and errors/warnings; link its implementing Aspect with the exact `implementedInterfaces` signature.\n7. Create or update remaining records only through the selected project's Alpha Workspace MCP. Do not edit its backing JSON directly. Do not invent source ownership for files that do not exist.\n8. Read all affected records back and inspect the returned project state. Report missing decisions and warnings without presenting them as successful implementation.\n\nThe Skill documents a target project; it does not create a repository or runtime directory that the selected MCP does not manage.\n\n## Demo Boundary\n\nMain Agent designs only `target=main`. Route Demo requests to Demo Agent, who uses `target=demo` before reading or changing Demo documents or `.Demo/` source.\n"
+            },
+            {
+              "sig": "alpha-workspace-validation",
+              "markdown": "---\nname: alpha-workspace-validation\ndescription: Validate Alpha Workspace project documentation, Feature contracts, interface ownership, Environment fields, and source ownership before implementation or delivery.\n---\n\n# Alpha Workspace Validation\n\n## Interface\n\n**Name:** `alpha-workspace-validation`\n\n**Input:** Selected project identifier, the affected Environment/Domain/Aspect paths, and the stage being gated (design, implementation, or delivery).\n\n**Output:** A readiness decision with concrete contract gaps, MCP warnings, records inspected, and the next action needed to proceed.\n\n## Workflow\n\n1. Read the target project's current state and the minimum affected records through Alpha Workspace MCP. Use the selected project identifier explicitly and follow the live tool schemas.\n2. Check that each requested user-visible behavior has an accurate Feature delta and meaningful acceptance detail. Every Feature belongs to a non-empty Feature Group; no work history is stored as a Feature.\n3. Check that Environment responsibilities and the three overview fields are understandable; Domain and Aspect ownership matches the task; Domain interfaces define purpose, inputs, outputs, and errors or warnings; implementing Aspects use exact interface signatures.\n4. Check that source paths are real, project-relative paths and that every tracked source file is claimed by at least one existing Aspect. Check relevant Environment/Domain source-directory rules using MCP warnings and available source ownership results.\n5. Compare the MCP documents with supplied changed paths or diff. Do not read the entire project by default; expand only where dependencies require it.\n6. Report each `state.warnings` item as a document warning with its path and impact. A warning does not by itself mean the MCP operation failed. Separately report failed MCP operations or invalid data as errors.\n7. For the requested stage, state whether the records are sufficient to proceed. Do not edit documents in this Skill; route gaps to `alpha-workspace-design` or code/ownership synchronization to `alpha-workspace-refactor`.\n\n## Boundaries\n\n- Validation is read-only and does not certify code behavior; use `alpha-workspace-testing` for acceptance and `alpha-workspace-review` for independent implementation review.\n- Do not invent Features, paths, ownership, or interface behavior to make a report appear complete.\n- Main Agent validates only `target=main`. Route Demo requests to Demo Agent, who validates `target=demo` before reading or inspecting Demo documents or `.Demo/` source.\n"
+            },
+            {
+              "sig": "alpha-workspace-delivery",
+              "markdown": "---\nname: alpha-workspace-delivery\ndescription: Prepare a traceable project handoff after implementation, testing, and review by checking synchronized Alpha Workspace records and reporting exact changes and verification evidence.\n---\n\n# Alpha Workspace Delivery\n\n## Interface\n\n**Name:** `alpha-workspace-delivery`\n\n**Role: Main Agent.** Retains final acceptance responsibility even when Testing/Review is delegated to Sub Agent. Consolidates delivery evidence from Sub Agent results.\n\n**Input:** User goal, selected project, changed paths or diff, Feature delta, test and review results, and any explicit commit or publication authorization.\n\n**Output:** A delivery record covering changed and deleted files, Feature changes, MCP synchronization and warnings, checks and actual results, unresolved items, line-count changes when useful, and commit/push status.\n\n## Workflow\n\n1. Use `alpha-workspace-validation` and `alpha-workspace-review` as appropriate to verify project records and implementation evidence. Read only the relevant scope through MCP and inspect the actual diff.\n2. Confirm the implementation follows the read-back Feature contract; affected interface documentation and source ownership are synchronized through MCP; and the required tests and checks have actual recorded results.\n3. Summarize additions, modifications, and deletions with reasons. If reporting line counts, include tracked changes and untracked added files (for example, combine diff statistics with line counts for new files); distinguish code from data/docs. Do not claim efficiency or token savings without measured comparable evidence.\n4. List unresolved cross-Aspect issues, warnings, and unverified behavior. Do not hide a failed check behind a successful build or test.\n5. Record the current branch, HEAD SHA, relevant remote ref/SHA, and whether the working tree contains uncommitted changes. Distinguish an already-published baseline from later local changes; earlier authorization to upload a baseline does not authorize publishing subsequent changes.\n6. Commit, push, tag, publish, or deploy only when the user explicitly authorized that specific action for the current changes. Otherwise leave the result ready for handoff and say that no external delivery action occurred.\n\n## Boundaries\n\n- Delivery does not replace testing or independent review.\n- Do not infer authorization to publish from authorization to implement or report.\n- Main Agent delivers only `target=main`. Route Demo delivery to Demo Agent, who verifies `target=demo` without Main Agent reading or inspecting Demo documents or `.Demo/` source.\n"
+            }
+          ]
+        },
+        {
+          "name": "Sub Agent",
+          "introMarkdown": "Sub Agent Domain: 接受 Main Agent 分配的有界任务并返回证据与结果。包含代码重构实现、行为验收测试与独立审查。所有 Sub Agent 接口仅处理主产品项目的有界范围，不检查或修改 Demo 项目；Demo 任务路由到 Demo Agent。",
+          "aspects": [
+            {
+              "aspect": "Implementation",
+              "featureGroups": [
+                {
+                  "title": "有界实现",
+                  "features": [
                     {
-                      "summary": "按已确认的 Feature 契约实现用户要求。",
-                      "descriptionMarkdown": "实现应以刚才回读确认的 Feature 为直接依据，并同时遵循相关接口契约。修改或删除前核实消费者；跨 Aspect 决策交回项目负责人。"
-                    },
-                    {
-                      "summary": "同步接口契约、源码归属并验证实现。",
-                      "descriptionMarkdown": "代码完成后，通过 MCP 更新受影响的接口契约和源码归属，回读并检查 state.warnings；运行要求的检查并报告实际结果。纯内部重构如不改变用户可见行为，应指明其对应 Feature 且确认无需修改。"
+                      "summary": "实现有界 Feature 并返回越界工作",
+                      "descriptionMarkdown": "仅实现确认的 Feature 范围；对越界或冲突工作返回 Main Agent 并附部分状态证据；不擅自扩展或修改未确认契约。Sub Agent 仅处理主产品项目的有界范围，绝不检查或修改 Demo 项目；Demo 任务路由到 Demo Agent。"
                     }
                   ]
                 }
@@ -1113,55 +1098,161 @@
               ]
             },
             {
-              "aspect": "Review",
+              "aspect": "Quality",
               "featureGroups": [
                 {
-                  "title": "独立核对 Feature 契约与实现证据",
+                  "title": "测试与独立审查",
                   "features": [
                     {
-                      "summary": "检查产品行为请求是否先落为 Feature 变更。",
-                      "descriptionMarkdown": "对于新增、变更或移除用户可见行为的请求，核对 Alpha Workspace MCP 中是否已有对应的 Feature 增加、修改或删除，并确认实现以回读后的 Feature 为依据。纯内部重构应说明相关 Feature 保持不变。"
+                      "summary": "提供场景化测试与验收证据",
+                      "descriptionMarkdown": "设计场景化测试和验收用例，收集运行截图与输出作为证据；判断完整场景通过与否，失败时交回修复流程。仅测试主产品项目，不检查 Demo 项目。"
                     },
                     {
-                      "summary": "对照 Feature、接口契约和源码归属检查实现。",
-                      "descriptionMarkdown": "依据当前文档核查行为是否符合契约，确认所属 Aspect 和受影响调用方，检查目录要求、源码归属及 MCP 状态警告。"
+                      "summary": "独立审查契约与实现",
+                      "descriptionMarkdown": "独立于实现者审查代码契约和 diff；验证实现符合确认文档，不依赖实现者自述。仅审查主产品项目，不检查 Demo 项目；Demo 审查路由到 Demo Agent。"
                     },
                     {
-                      "summary": "区分已确认缺陷、风险和未验证事项。",
-                      "descriptionMarkdown": "按严重程度提供证据、准确路径或 MCP 文档位置。本 Skill 只读检查，不擅自修复发现的问题。"
+                      "summary": "路由失败到负责阶段",
+                      "descriptionMarkdown": "基于可复现证据定位失败责任边界，将问题路由到需求、参考、设计、实现或测试阶段。Demo 相关失败路由到 Demo Agent 而非主项目阶段。"
                     }
                   ]
                 }
               ],
               "implementedInterfaces": [
+                "alpha-workspace-testing",
                 "alpha-workspace-review"
               ]
             }
           ],
           "interfaces": [
             {
-              "sig": "alpha-workspace-context",
-              "markdown": "## 用途\n说明 Alpha Workspace 项目模型，并从所选项目读取任务所需的权威上下文。\n\n## 输入\n用户或任务配置选定的项目标识、用户任务或问题，以及可选的 Environment、Domain、Aspect、接口签名或源码路径。\n\n## 输出\n相关 MCP 文档和源码归属、适用的模型解释、当前 state.warnings，以及用户目标对应的 Feature 和尚未明确的范围问题。\n\n## 限制\n只读。通过 Alpha Workspace MCP 获取项目资料；不得默认使用 Skill 所在仓库的项目标识，也不得通过读取宿主仓库简介来推断目标项目。"
-            },
-            {
-              "sig": "alpha-workspace-design",
-              "markdown": "## 用途\n依据已确认的用户目标设计或扩展项目的 Alpha Workspace 文档。\n\n## 输入\n用户或任务配置选定的项目标识、用户描述的现象/愿望/目标，以及由 alpha-workspace-context 读取的现有项目上下文。\n\n## 输出\n首先通过 MCP 写入并回读确认的 Feature 增删改，然后依据这些 Feature 建立或更新的 Environment、Domain、Aspect、接口契约和现存源码归属；同时报告未决事项和警告。\n\n## 限制\n先形成 Feature 契约，再补充支撑结构；遵循所选项目当前 MCP 数据结构。不为不存在的文件建立源码归属，也不直接修改底层 JSON。"
-            },
-            {
               "sig": "alpha-workspace-refactor",
-              "markdown": "## 用途\n先把用户提出的产品目标落为 Alpha Workspace Feature 变更，再依照确认后的 Feature 实施代码。\n\n## 输入\n用户或任务配置选定的项目标识、用户描述的现象/愿望/目标、限定的源码范围，以及 alpha-workspace-context 返回的上下文。\n\n## 输出\n先通过 MCP 写入和回读确认的 Feature 增删改，再按其实施的代码变更、接口契约与源码归属更新、实际验证命令及结果，以及未解决的跨 Aspect 问题。\n\n## 限制\n产品行为请求在 Feature 写入并回读确认前不得开始代码改动；意图不明、MCP 不可用或写入失败时先停止并报告。纯内部重构须确认对应 Feature 保持准确。不得直接编辑底层 JSON；未获明确授权不提交或推送。"
+              "markdown": "## 用途\n先把用户提出的产品目标落为 Alpha Workspace Feature 变更，再依照确认后的 Feature 实施代码。\n\n## 输入\n用户或任务配置选定的项目标识、用户描述的现象/愿望/目标、限定的源码范围，以及 alpha-workspace-context 返回的上下文。\n\n## 输出\n先通过 MCP 写入和回读确认的 Feature 增删改，再按其实施的代码变更、接口契约与源码归属更新、实际验证命令及结果，以及未解决的跨 Aspect 问题。\n\n## 限制\n产品行为请求在 Feature 写入并回读确认前不得开始代码改动；意图不明、MCP 不可用或写入失败时先停止并报告。纯内部重构须确认对应 Feature 保持准确。不得直接编辑底层 JSON；未获明确授权不提交或推送。\n\n## 操作边界\n仅使用任务选定项目的 Alpha Workspace MCP；遵循该 Skill 正文中的输入、输出和修改权限。Sub Agent 仅处理主产品项目的有界范围，不检查或修改 Demo 项目；Demo 任务路由到 Demo Agent。\n\n## 角色\nSub Agent: 接受 Main Agent 分配的有界实现任务，返回证据与结果。"
+            },
+            {
+              "sig": "alpha-workspace-testing",
+              "markdown": "## 用途\n按所选项目的 Feature 与用户指定证据方式执行自动或真实产品验收。输入为项目、验收场景、范围和可用运行说明；输出为逐场景预期/实际结果、执行证据、限制及失败路由。\n\n## 操作边界\n仅使用任务选定项目的 Alpha Workspace MCP；遵循该 Skill 正文中的输入、输出和修改权限。Sub Agent 仅测试主产品项目，不检查或修改 Demo 项目；Demo 任务路由到 Demo Agent。\n\n## 角色\nSub Agent: 接受 Main Agent 分配的验收任务，返回测试结果。Main Agent 保留最终验收责任。"
             },
             {
               "sig": "alpha-workspace-review",
-              "markdown": "## 用途\n独立审查实现是否符合先前确认的 Feature 变更、接口契约和源码归属。\n\n## 输入\n用户目标、所选项目标识、改动文件或 diff，以及待审查的 Environment、Domain、Aspect 范围。\n\n## 输出\nFeature 是否先行更新的核查结果、带严重程度和准确位置的证据型发现、契约或归属缺口、MCP state.warnings、已执行检查及未验证事项。\n\n## 限制\n只读审查。通过所选项目 Alpha Workspace MCP 获取契约和警告；不得默认使用 Skill 所在仓库的项目标识或 README。"
+              "markdown": "## 用途\n独立审查实现是否符合先前确认的 Feature 变更、接口契约和源码归属。\n\n## 输入\n用户目标、所选项目标识、改动文件或 diff，以及待审查的 Environment、Domain、Aspect 范围。\n\n## 输出\nFeature 是否先行更新的核查结果、带严重程度和准确位置的证据型发现、契约或归属缺口、MCP state.warnings、已执行检查及未验证事项。\n\n## 限制\n只读审查。通过所选项目 Alpha Workspace MCP 获取契约和警告；不得默认使用 Skill 所在仓库的项目标识或 README。\n\n## 操作边界\n仅使用任务选定项目的 Alpha Workspace MCP；遵循该 Skill 正文中的输入、输出和修改权限。Sub Agent 仅审查主产品项目，不检查或修改 Demo 项目；Demo 任务路由到 Demo Agent。\n\n## 角色\nSub Agent: 接受 Main Agent 分配的审查任务，返回审查结果。Main Agent 保留最终验收责任。"
+            }
+          ]
+        },
+        {
+          "name": "Demo Agent",
+          "introMarkdown": "Demo Agent Domain: 负责把用户意图转成快速可验证的 Demo，并通过 Alpha Workspace MCP 的 `target=demo` 操作同一项目中的 `scope=demo` 文档与 `.Demo/` 子模块源码。Demo 可试验未来 Main 能力，也可验证无关组件；不负责迁移或修改 Main。",
+          "aspects": [
+            {
+              "aspect": "Intake",
+              "featureGroups": [
+                {
+                  "title": "Demo 意图接收",
+                  "features": [
+                    {
+                      "summary": "把 Demo 意图整理成可验证的独立目标。",
+                      "descriptionMarkdown": "捕捉 Demo 要展示或验证的行为，形成可观察验收条件。后续 Demo 工作使用同一项目的 MCP `target=demo`，不把 Main 集成、采纳或迁移当作 Demo 完成条件，除非用户明确要求。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-demo-intake"
+              ]
+            },
+            {
+              "aspect": "Prototype",
+              "featureGroups": [
+                {
+                  "title": "快速构建 Demo 原型",
+                  "features": [
+                    {
+                      "summary": "在 `target=demo` 范围内快速构建可运行原型。",
+                      "descriptionMarkdown": "Demo Agent 以 `project=010-my-ai-workspace,target=demo` 读取并维护 `scope=demo` 文档，原型代码限定在 `.Demo/` 子模块；不访问 `target=main`。Demo 可以是未来能力实验，也可以是无关组件的独立验证。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-demo-prototype"
+              ]
+            },
+            {
+              "aspect": "Iteration",
+              "featureGroups": [
+                {
+                  "title": "Demo 反馈迭代",
+                  "features": [
+                    {
+                      "summary": "在 Demo target 中快速应用反馈并验证可见结果。",
+                      "descriptionMarkdown": "每次迭代通过 MCP 显式选 `target=demo`，更新 Demo Feature/源码归属并只改 `.Demo/` 子模块代码。验证 Demo 自身目标；Main 的采纳或迁移由 Main Agent 另行负责。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-demo-iteration"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "alpha-demo-intake",
+              "markdown": "---\nname: alpha-demo-intake\ndescription: Turn informal demo intent into a verifiable, quickly-checkable target with minimal necessary clarification.\n---\n\n# Alpha Demo Intake\n\n## Interface\n\n**Name:** `alpha-demo-intake`\n\n**Role: Demo Agent.** Owns demo intent capture and target clarification. Focuses on user intent over implementation details.\n\n**Input:** User's informal description, idea, sketch, or wish; optional reference project or existing demo context.\n\n**Output:** Clear demo target, verifiable acceptance criteria, necessary clarification questions (if any), prioritized core behaviors.\n\n## Operation\n\n1. Listen for the user's informal intent; capture the core \"what should this demo show or do?\"\n2. Ask minimal clarification questions only when intent is ambiguous — focus on observable outcomes, not implementation details.\n3. Define verifiable acceptance criteria: what does \"done\" look like for this demo? What can be quickly observed or interacted with?\n4. Prioritize core behaviors: what must work for the demo to communicate the intent? What can be simplified or mocked?\n5. Output the demo target and acceptance criteria for prototype phase.\n\nJudge the Demo only against this target and its acceptance criteria. Do not add Main integration, production readiness, adoption, or migration as Demo requirements unless the user explicitly includes them in the Demo target.\n\n## Project Selection\n\n- This Skill prepares the Demo target; it does not yet require MCP selection.\n- Demo is a selectable `target=demo` inside `010-my-ai-workspace`, not a second Alpha Workspace project. It may explore a future Main capability or an unrelated small component.\n- Later Demo work must pass `project=010-my-ai-workspace,target=demo` and use only `scope=demo` documents and `.Demo/` source; it does not access Main content.\n- If the user later approves adopting the Demo outcome, hand off the confirmed target and evidence; Main Agent owns any separate Main implementation or migration. Demo Agent does not decide whether to adopt it or modify Main.\n\n## Limits\n\n- No code or document changes. Intent clarification only.\n- Optimize for speed: capture enough to build a prototype, not a complete specification.\n- Demo work prioritizes fast, accurate capture of user intent over exhaustive planning.\n- Keep the Demo repository's routine work on `main`; do not create parallel feature branches unless the user explicitly asks.\n"
+            },
+            {
+              "sig": "alpha-demo-prototype",
+              "markdown": "---\nname: alpha-demo-prototype\ndescription: Build an isolated, interactive demo through the Alpha Workspace Demo target, prioritizing fast accurate capture and iteration.\n---\n\n# Alpha Demo Prototype\n\n## Interface\n\n**Name:** `alpha-demo-prototype`\n\n**Role: Demo Agent.** Owns rapid demo prototype construction through the isolated Alpha Workspace Demo target.\n\n**Input:** Confirmed Demo target (from alpha-demo-intake), selected host project identifier, available run instructions.\n\n**Output:** Runnable demo prototype, source changes, verification evidence (screenshots/run output), open issues, gap report vs. target.\n\n## Operation\n\n1. Confirm the Demo target via Alpha Workspace MCP using `project=010-my-ai-workspace,target=demo`.\n2. Read only `scope=demo` Environment, Domain, Aspect, Feature, interface, and source ownership records via MCP.\n3. Implement the demo prototype, prioritizing:\n   - Fast, accurate capture of user intent\n   - Interactive, observable outcomes\n   - Clean isolation in the Demo target and `.Demo/` source tree\n4. Verify the prototype: run it, capture evidence (screenshots, run output), compare against acceptance criteria.\n5. Report: what works against the Demo target, gaps against its acceptance criteria, open issues, and verification evidence.\n\nDo not treat production integration, adoption into Main, or migration to Main as prototype completion criteria unless the user explicitly includes them in the Demo target. A Demo may explore a future Main capability or an unrelated component; its relationship to Main does not change the Demo Agent's scope.\n\n## Target Selection\n\n- **Critical:** The Demo is the explicit `target=demo` entry within Alpha Workspace project `010-my-ai-workspace`, not a separately registered Alpha project.\n- Every MCP CRUD/search call must include `project=010-my-ai-workspace,target=demo`. The MCP enforces that only `scope=demo` records are visible or writable; never switch to `target=main` during Demo work.\n- Work on Demo source only inside the `.Demo/` Git submodule. Do not read or modify Main Environment source or docs.\n- A Demo may explore a future Main capability or an unrelated component; its relationship to Main does not change this boundary.\n\n## Limits\n\n- Optimize for rapid iteration: build something observable quickly, refine based on feedback.\n- Demo code may use simplifications, mocks, or shortcuts not suitable for production — the goal is to communicate intent, not build maintainable software.\n- No commit, push, or tag without explicit authorization.\n- Keep demo source cleanly isolated; do not mix with main product code.\n- Keep routine work on the Demo repository's `main` branch; do not create parallel feature branches unless the user explicitly asks.\n- If the user approves the Demo result for adoption, hand off its confirmed target and evidence. Main Agent owns the separate Main implementation or migration; Demo Agent stops at the Demo deliverable.\n"
+            },
+            {
+              "sig": "alpha-demo-iteration",
+              "markdown": "---\nname: alpha-demo-iteration\ndescription: Apply concrete user feedback to the Demo target quickly, verify the requested visible/interactive outcome, and report evidence and gaps.\n---\n\n# Alpha Demo Iteration\n\n## Interface\n\n**Name:** `alpha-demo-iteration`\n\n**Role: Demo Agent.** Owns rapid demo iteration and feedback application.\n\n**Input:** User's concrete feedback (text, screenshots, video), selected host project identifier, current Demo target state.\n\n**Output:** Source changes, verification evidence (screenshots/run output), feedback resolution status, open issues, gap report.\n\n## Operation\n\n1. Confirm `target=demo` is selected in Alpha Workspace MCP for `010-my-ai-workspace`.\n2. Read the user's feedback; identify the specific requested change or improvement.\n3. Apply the change to the Demo target, prioritizing speed and the requested observable outcome.\n4. Verify: run the demo, capture evidence (screenshots, run output) showing the requested change is in place.\n5. Compare against the feedback and the Demo's own acceptance criteria; report what was resolved, what remains open, and any gaps against that Demo target.\n6. Be ready for the next iteration cycle.\n\nDo not classify lack of Main integration, production readiness, adoption, or migration as a Demo gap unless the user explicitly made it part of the Demo target. Demo Agent focuses on making this Demo effective and does not decide whether it should move into Main.\n\n## Target Selection\n\n- **Critical:** Demo is a selectable `target=demo` within Alpha Workspace project `010-my-ai-workspace`, not a separate Alpha project.\n- Include `project=010-my-ai-workspace,target=demo` in every MCP operation. The target scopes CRUD/search to `scope=demo` records; do not use `target=main` during this iteration.\n- Modify only source inside the `.Demo/` Git submodule. Do not read or modify Main Environment source or docs.\n- A Demo may explore a future Main capability or an unrelated component; that relationship does not expand Demo Agent's scope.\n\n## Limits\n\n- Optimize for rapid feedback cycles: apply change, verify, report — quickly.\n- Each iteration should deliver a visible, interactive improvement based on user feedback.\n- Demo code may use simplifications — the goal is to respond to feedback and demonstrate the change, not build maintainable software.\n- No commit, push, or tag without explicit authorization.\n- Keep routine work on the Demo repository's `main` branch; do not create parallel feature branches unless the user explicitly asks.\n- When the user approves adopting the Demo outcome, hand off its target and evidence. Main Agent owns any separate Main implementation or migration; Demo Agent does not perform it.\n"
+            }
+          ]
+        },
+        {
+          "name": "Shared",
+          "introMarkdown": "Shared Domain: 提供 Main、Sub、Demo Agent 共用的 Alpha Workspace 模型和上下文读取能力。调用 MCP 时显式传入宿主 `project` 与隔离 `target`；共享能力本身不扩大调用者的 Main/Demo 范围。",
+          "aspects": [
+            {
+              "aspect": "Context",
+              "featureGroups": [
+                {
+                  "title": "结构模型",
+                  "features": [
+                    {
+                      "summary": "说明 Alpha Workspace 项目层级及各记录职责。",
+                      "descriptionMarkdown": "Project → Environment → Domain → Aspect → Feature Group → Feature。MCP 调用同时接收宿主 `project` 和目标 `target`；`target=main|demo` 按 Environment.scope 限定 CRUD/search。Demo 仍属于同一 Alpha Workspace 项目，源码位于 `.Demo/<Environment>/`。"
+                    }
+                  ]
+                },
+                {
+                  "title": "项目上下文",
+                  "features": [
+                    {
+                      "summary": "通过 MCP 读取调用者选定项目和 target 的结构上下文。",
+                      "descriptionMarkdown": "调用者显式传入宿主 `project` 与 `target`。Demo Agent 只传 `target=demo`，Main/Sub Agent 默认使用 `target=main`；MCP 不返回或修改越界 target 的 Environment、Domain、Aspect、Feature、接口或源码归属。"
+                    }
+                  ]
+                }
+              ],
+              "implementedInterfaces": [
+                "alpha-workspace-context"
+              ]
+            }
+          ],
+          "interfaces": [
+            {
+              "sig": "alpha-workspace-context",
+              "markdown": "---\nname: alpha-workspace-context\ndescription: Teach agents the Alpha Workspace model and retrieve task-specific context from any selected Alpha Workspace project through MCP. Use when an agent needs to understand a project's Environment, Domain, Aspect, Feature, interface, warnings, or source ownership without relying on repository-specific documentation.\n---\n\n# Alpha Workspace Context\n\n## Alpha Workspace model\n\n- **Project** identifies one managed product/repository. It owns project metadata, Environments, and source ownership.\n- `target=demo` selects the Demo contained by the same Alpha Workspace Project; it is not a separately registered Project. `target=main` and `target=demo` scope MCP reads and writes to `Environment.scope=main` and `scope=demo` respectively. Demo source lives under `.Demo/<Environment>/`.\n- **Environment** is a runtime, dependency, or delivery boundary. It records `scope` and an `overview` with `dependencies`, `communication`, and `startup`; those are independent data fields, even when their content uses Markdown.\n- **Domain** groups a coherent responsibility inside an Environment. It has a description, interfaces, and Aspects.\n- **Aspect** is an implementation and acceptance unit inside a Domain. It owns Feature Groups and declares the interfaces it implements.\n- **Feature Group** is only a category for related Features; it is not a parent Feature or recursive structure.\n- **Feature** states a capability the target project has or is intended to have. `summary` is the clear title; `descriptionMarkdown` defines behavior, detail, and boundaries. Do not store work history or agent activity as a Feature.\n- **Interface** is a callable contract belonging to a Domain. `sig` is its stable name; `markdown` documents purpose, inputs, outputs, and error/warning behavior. An implementing Aspect lists the exact same signature in `implementedInterfaces`.\n- **Source ownership** maps a project-relative POSIX source path to one or more full `Environment.Domain.Aspect` paths. It is a loose documentation link: editing documents does not create, delete, or modify source files.\n\nThe common shape is `Project → Environment → Domain → Aspect → Feature Group → Feature`. Interfaces belong to Domains and are implemented by Aspects; source ownership links real files to Aspects.\n\n### Document shape\n\nUse the target project's live MCP schema as the final authority. The current document shape is:\n\n```text\nProject\n  schemaVersion, name, summaryMarkdown, versionLabel\n  environments[]\n    name, scope, overview { dependencies, communication, startup }\n    domains[]\n      name, introMarkdown, aspects[], interfaces[]\n        aspects[]: aspect, featureGroups[], implementedInterfaces[]\n          featureGroups[]: title, features[]\n            features[]: summary, descriptionMarkdown\n        interfaces[]: sig, markdown\n  sourceOwnership: { [projectRelativePath]: AspectPath[] }\n```\n\nUse exact field names when reasoning about or calling MCP. Do not confuse `summaryMarkdown` (Project summary), `introMarkdown` (Domain description), Feature `summary` (short capability statement), and Feature `descriptionMarkdown` (full behavior and boundaries). Environment overview fields are separate: dependencies explain required systems/libraries, communication explains connections and protocols, and startup explains how that Environment is run. Empty required operational details should remain visible as document warnings rather than being invented.\n\n### Modeling rules\n\n- Put product-wide identity and intent at Project level; do not repeat the full product description in every lower layer.\n- Create an Environment only for a meaningful runtime, dependency, or delivery boundary. Keep `scope` consistent with the target project schema.\n- Put each cohesive responsibility in one Domain. Domain names are unique across the Project. Public or agent-callable operations belong to the Domain's `interfaces` list.\n- Split a Domain into Aspects that can be implemented and accepted independently. An Aspect is the home for its Feature Groups and exact interface signatures it implements.\n- Every Feature belongs to a Feature Group. A Feature Group is a descriptive category, has at least one Feature, and is not recursively nested. Each Feature has a clear sentence-like `summary` and meaningful `descriptionMarkdown`; the detail describes intended product behavior, not work history.\n- Interface `sig` is the stable callable name. Its Markdown must make purpose, input, output, and error/warning behavior understandable. The implementing Aspect's `implementedInterfaces` must match the signature exactly.\n- Source ownership is a loose relationship between existing repository files and one or more full Aspect paths. It is independent from document deletion: deleting a document does not delete source. A source file with no Aspect owner is a document error/warning to resolve through MCP; do not invent ownership or remove the file to silence it.\n- Use the connected MCP's `state.warnings` as document validation feedback. A warning does not automatically mean the MCP operation failed.\n\n### Demo and Main responsibility boundary\n\n- Demo Agent passes the host project (currently `010-my-ai-workspace`) with `target=demo` on every MCP operation. It sees and changes only `scope=demo` records and `.Demo/` source; the host project identity does not grant permission to use `target=main`.\n- Evaluate a Demo only against its own confirmed target and acceptance criteria. Lack of Main integration, production readiness, adoption, or migration is not a Demo gap unless the user explicitly included it in that target.\n- Demo Agent does not decide whether a Demo result should be adopted and does not implement or migrate it into Main. When the user approves adoption, Demo Agent hands off the confirmed behavior and evidence; Main Agent owns any separate Main project change.\n- Demo repository routine work stays on `main`; do not create parallel feature branches unless the user explicitly asks.\n\n## Interface\n\n**Name:** `alpha-workspace-context`\n\n**Input:** The target project identifier selected by the user or task configuration, the user's task/question, and any known Environment, Domain, Aspect, interface signature, or source path.\n\n**Output:** Relevant target-project MCP documents and source ownership, applicable model interpretation, current MCP warnings, and any unresolved scope ambiguity.\n\n## Workflow\n\n1. Treat the user's account of symptoms, wishes, and desired outcome as product intent, not yet as an implementation specification. Identify the intended observable behavior and any boundaries that are still unclear.\n2. Take the target project identifier from the user or task configuration. Never substitute the current repository's project identifier as a default. If none is provided, ask which managed project is in scope before reading or writing project data.\n3. Use the connected Alpha Workspace MCP `status`/`state` and the relevant `environment`, `domain`, `aspect`, or `source_ownership` reads. Pass the host project as `project` and the selected `main`/`demo` entry as `target` on every call.\n4. Before the first write in a task, inspect the current input schema for the exact tool and action, including path format and payload types. For example, `source_ownership.aspects` is an array of complete Aspect path strings. If MCP rejects a payload, use its returned error to correct the specific argument once; stop and report repeated schema failures instead of guessing.\n5. Locate the existing Feature that describes the behavior. If the intent adds, removes, or changes product behavior, route through `alpha-workspace-design` or `alpha-workspace-refactor` so the Feature delta is written and read back through MCP before code implementation. Do not let code search or an inferred fix replace this Feature step.\n6. For a purely internal refactor with no behavior change, identify the Feature that remains accurate and state that its contract is unchanged before implementation.\n7. Follow the documented hierarchy and exact interface signatures. Search source only after the owning concepts are known; use search to inspect consumers, not to invent project structure.\n8. Return a concise context map: user goal → Feature delta or unchanged Feature → Environment → Domain → Aspect → interfaces → source paths. Include warnings that affect the task.\n9. If the intended outcome is ambiguous, an expected Feature is missing, or current documentation conflicts with the user's latest direction, report the specific gap before dependent edits.\n\nThis Skill is read-only. Use `alpha-workspace-design` to structure a target project, `alpha-workspace-refactor` for implementation, and `alpha-workspace-review` for independent verification.\n\n**Caller boundary:** The caller must pass the explicit host `project` and `target`; this Skill neither chooses either value nor grants cross-target access. Demo Agent uses `target=demo` and may not use `target=main`. Main and Sub Agents use `target=main` unless the user explicitly routes work to the Demo Agent.\n"
             }
           ]
         }
       ],
       "overview": {
-        "dependencies": "Agent Environment 保存可复用的 Alpha Workspace Skills。当前包含 `alpha-workspace-context`、`alpha-workspace-design`、`alpha-workspace-refactor`、`alpha-workspace-review`；Skill 文件位于 `Agent/src/Skills/<skill-name>/SKILL.md`。项目模型和操作规则写在 Skill 正文中，不依赖单独模型文件。",
-        "communication": "Skills 通过 Alpha Workspace Streamable HTTP MCP 访问由用户或任务配置选定的目标项目。每个 Skill 在目标 Agent Skills Domain 中登记为同名 Interface，契约描述输入与输出；对应 Aspect 实现该接口。不要把本仓库的项目标识默认用于其他项目。",
-        "startup": "先用 `alpha-workspace-context` 读取模型、现有 Feature 和相关上下文。用户提出产品目标后，先由 `alpha-workspace-design` 或 `alpha-workspace-refactor` 将目标转成 Feature 增加、修改或删除，通过 MCP 写入并回读确认；然后 Refactor 才按该 Feature 实施代码。纯内部重构先确认对应 Feature 仍准确；完成后可用 `alpha-workspace-review` 独立检查。Agent Environment 不运行独立进程。"
+        "dependencies": "Alpha Workspace Agent 文档与技能位于 `Agent/src/`，并通过同一项目的 Main/Demo MCP target 隔离工作范围。Demo Agent 的流程、边界和复用技能与 Main Agent 一同维护在此 Environment。",
+        "communication": "每次 MCP 操作都显式传 `project=010-my-ai-workspace` 和 `target=main|demo`。Main/Sub Agent 使用 `target=main`；Demo Agent 使用 `target=demo`，只访问 `scope=demo` 文档和 `.Demo/` 子模块源码。",
+        "startup": "按 `alpha-workspace-flow` 路由对应角色 Skill。Demo 需求先经 intake，再用 MCP `target=demo` 更新 Feature，回读确认后实现并同步 Feature；Main 目标同样使用 `target=main`。Agent Environment 不运行独立进程。"
       }
     }
   ],
@@ -1304,10 +1395,85 @@
     "UI ENV/src/shared/environmentRuntime.ts": [
       "UI ENV.Layout.Workbench"
     ],
-    ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowView.tsx": [
+    ".Demo/Diagram Demo Environment/src/Demo Layout/app.css": [
       "Diagram Demo Environment.Demo Layout.Application"
     ],
-    ".Demo/Diagram Demo Environment/src/Demo Layout/app.css": [
+    ".Demo/Diagram Demo Environment/src/Demo Layout/main.tsx": [
+      "Diagram Demo Environment.Demo Layout.Application"
+    ],
+    "UI ENV/src/Layout/components/FloatingPagePreview.tsx": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "Backend ENV/src/Workspace/projectHistory.ts": [
+      "Backend ENV.Workspace.Projects"
+    ],
+    "UI ENV/src/Layout/components/VersionComparison.tsx": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "UI ENV/src/Layout/versionComparison.ts": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "UI ENV/src/Layout/components/VersionedDetail.tsx": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "UI ENV/src/Context/featureFocus.ts": [
+      "UI ENV.Context.Focus"
+    ],
+    "UI ENV/src/Layout/components/SourceDiff.tsx": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "UI ENV/src/Documents/components/ChangeBadge.tsx": [
+      "UI ENV.Documents.Reading"
+    ],
+    "UI ENV/src/Context/focusToken.ts": [
+      "UI ENV.Context.Focus"
+    ],
+    "UI ENV/src/Layout/components/VersionedTextDetail.tsx": [
+      "UI ENV.Layout.Workbench"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-flow/SKILL.md": [
+      "Agent.Main Agent.Coordination"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-intake/SKILL.md": [
+      "Agent.Main Agent.Planning"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-reference/SKILL.md": [
+      "Agent.Main Agent.Planning"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-design/SKILL.md": [
+      "Agent.Main Agent.Planning"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-validation/SKILL.md": [
+      "Agent.Main Agent.Planning"
+    ],
+    "Agent/src/Main Agent/alpha-workspace-delivery/SKILL.md": [
+      "Agent.Main Agent.Delivery"
+    ],
+    "Agent/src/Sub Agent/alpha-workspace-refactor/SKILL.md": [
+      "Agent.Sub Agent.Implementation"
+    ],
+    "Agent/src/Sub Agent/alpha-workspace-testing/SKILL.md": [
+      "Agent.Sub Agent.Quality"
+    ],
+    "Agent/src/Sub Agent/alpha-workspace-review/SKILL.md": [
+      "Agent.Sub Agent.Quality"
+    ],
+    "Backend ENV/src/Workspace/demoHistory.ts": [
+      "Backend ENV.Workspace.Projects"
+    ],
+    "Agent/src/Demo Agent/alpha-demo-intake/SKILL.md": [
+      "Agent.Demo Agent.Intake"
+    ],
+    "Agent/src/Demo Agent/alpha-demo-prototype/SKILL.md": [
+      "Agent.Demo Agent.Prototype"
+    ],
+    "Agent/src/Demo Agent/alpha-demo-iteration/SKILL.md": [
+      "Agent.Demo Agent.Iteration"
+    ],
+    "Agent/src/Shared/alpha-workspace-context/SKILL.md": [
+      "Agent.Shared.Context"
+    ],
+    ".Demo/Diagram Demo Environment/src/Demo Layout/ControlFlowView.tsx": [
       "Diagram Demo Environment.Demo Layout.Application"
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/animationWait.ts": [
@@ -1381,52 +1547,7 @@
     ],
     ".Demo/Diagram Demo Environment/src/Demo Layout/engine/scene/render/viewport.ts": [
       "Diagram Demo Environment.Demo Layout.Animation"
-    ],
-    ".Demo/Diagram Demo Environment/src/Demo Layout/main.tsx": [
-      "Diagram Demo Environment.Demo Layout.Application"
-    ],
-    "UI ENV/src/Layout/components/FloatingPagePreview.tsx": [
-      "UI ENV.Layout.Workbench"
-    ],
-    "Backend ENV/src/Workspace/projectHistory.ts": [
-      "Backend ENV.Workspace.Projects"
-    ],
-    "UI ENV/src/Layout/components/VersionComparison.tsx": [
-      "UI ENV.Layout.Workbench"
-    ],
-    "UI ENV/src/Layout/versionComparison.ts": [
-      "UI ENV.Layout.Workbench"
-    ],
-    "UI ENV/src/Layout/components/VersionedDetail.tsx": [
-      "UI ENV.Layout.Workbench"
-    ],
-    "UI ENV/src/Context/featureFocus.ts": [
-      "UI ENV.Context.Focus"
-    ],
-    "UI ENV/src/Layout/components/SourceDiff.tsx": [
-      "UI ENV.Layout.Workbench"
-    ],
-    "UI ENV/src/Documents/components/ChangeBadge.tsx": [
-      "UI ENV.Documents.Reading"
-    ],
-    "UI ENV/src/Context/focusToken.ts": [
-      "UI ENV.Context.Focus"
-    ],
-    "Agent/src/Skills/alpha-workspace-context/SKILL.md": [
-      "Agent.Skills.Context"
-    ],
-    "Agent/src/Skills/alpha-workspace-refactor/SKILL.md": [
-      "Agent.Skills.Refactor"
-    ],
-    "Agent/src/Skills/alpha-workspace-review/SKILL.md": [
-      "Agent.Skills.Review"
-    ],
-    "Agent/src/Skills/alpha-workspace-design/SKILL.md": [
-      "Agent.Skills.Design"
-    ],
-    "UI ENV/src/Layout/components/VersionedTextDetail.tsx": [
-      "UI ENV.Layout.Workbench"
     ]
   },
-  "versionLabel": "alpha-1.3.000"
+  "versionLabel": "Alpha 1.4"
 }

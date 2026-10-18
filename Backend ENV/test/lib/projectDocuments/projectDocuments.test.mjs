@@ -22,7 +22,7 @@ test('valid project.json loads and normalizes', () => {
   assert.equal(model.environments.length, 1);
   assert.equal(model.environments[0].name, 'Backend ENV');
   assert.equal(model.environments[0].file, '.Alpha_Workspace/project.json');
-  assert.equal(model.environments[0].parts.intro, 'Backend environment.');
+  assert.equal(model.environments[0].overview.dependencies, 'Backend dependencies.');
   assert.equal(model.environments[0].parts.domains.length, 1);
 
   const domain = model.environments[0].parts.domains[0];

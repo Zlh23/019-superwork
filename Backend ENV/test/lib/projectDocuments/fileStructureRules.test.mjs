@@ -26,7 +26,7 @@ function fixture(t,files,domains,claims={}) {
     sourceOwnership: claims,
     environments: [{
       name: "Backend ENV",
-      introMarkdown: "Backend environment",
+      overview: { dependencies: "test", communication: "test", startup: "test" },
       domains: domains.map(d => ({
         name: d.name,
         introMarkdown: "",
@@ -59,8 +59,8 @@ test('Domain names are globally unique',t=>{
     summaryMarkdown: "Demo",
     sourceOwnership: {},
     environments: [
-      { name: "Backend ENV", introMarkdown: "", domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] },
-      { name: "UI ENV", introMarkdown: "", domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] }
+      { name: "Backend ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] },
+      { name: "UI ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] }
     ]
   };
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
@@ -79,6 +79,17 @@ test('Aspect display names are unique within their Domain',t=>{
     interfaces:[]
   }]);
   assert.ok(validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('Aspect 名称在同一 Domain 内必须唯一')));
+});
+
+test('every Aspect must have at least one Feature Group',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{
+    name:"Example",
+    aspects:[{aspect:"Capabilities",featureGroups:[],implementedInterfaces:[]}],
+    interfaces:[]
+  }]);
+  const result=validateDocumentRules(docsDir,{workspace});
+  assert.ok(result.warnings.some(warning=>warning.includes('Backend ENV.Example.Capabilities: Aspect 必须至少包含一个 Feature Group')));
+  assert.deepEqual(result.errors,[]);
 });
 
 test('interface implementation remains unique and every interface has an Aspect',t=>{
@@ -201,11 +212,11 @@ test('source claims stay within the source Environment and Domain; shared can be
     sourceOwnership,
     environments: [{
       name: "Backend ENV",
-      introMarkdown: "",
+      overview: { dependencies: "test", communication: "test", startup: "test" },
       domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }]
     }, {
       name: "UI ENV",
-      introMarkdown: "",
+      overview: { dependencies: "test", communication: "test", startup: "test" },
       domains: []
     }]
   };

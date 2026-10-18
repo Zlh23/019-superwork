@@ -165,7 +165,7 @@ test("W-03：文档结构问题作为警告随快照交付，且不令校验失�
   const dir = makeTempProject(name, "Broken fixture");
   const projectFile = path.join(dir, ".Alpha_Workspace", "project.json");
   const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
-  project.environments = [{name:"Backend ENV",introMarkdown:"",domains:[{name:"Workspace",introMarkdown:"",aspects:[{aspect: "Broken",featureGroups:[{title:"Empty group",features:[]}],implementedInterfaces:[]}],interfaces:[]}]}];
+  project.environments = [{name:"Backend ENV",overview:{dependencies:"",communication:"",startup:""},domains:[{name:"Workspace",introMarkdown:"",aspects:[{aspect: "Broken",featureGroups:[{title:"Empty group",features:[]}],implementedInterfaces:[]}],interfaces:[]}]}];
   fs.writeFileSync(projectFile, JSON.stringify(project));
 
   t.after(() => {

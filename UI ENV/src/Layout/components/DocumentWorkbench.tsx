@@ -10,24 +10,17 @@ import {InterfaceContractCard,InterfaceExplanation} from "@/Documents/components
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {WarningFloat} from "@/Layout/components/WarningFloat";
-import {VersionComparison} from "@/Layout/components/VersionComparison";
+import {VersionComparison, type DemoComparisonDTO} from "@/Layout/components/VersionComparison";
 import {VersionedDetail} from "@/Layout/components/VersionedDetail";
-import {SourceDiff} from "@/Layout/components/SourceDiff";
+import {SourceDiff, type SourceDiffState} from "@/Layout/components/SourceDiff";
 import {focusToken} from "@/Context/focusToken";
-import type {DomainDocumentFile,HistoricalProjectSnapshotDTO} from "@/shared/bridge/appBridge";
+import type {HistoricalProjectSnapshotDTO} from "@/shared/bridge/appBridge";
 import {FloatingPagePreview} from "@/Layout/components/FloatingPagePreview";
 import type {FloatingPreviewTarget,FloatingPreviewWindow} from "@/shared/environmentRuntime";
 import {useWorkbenchLayout} from "@/Layout/workspace/useWorkbenchLayout";
 import {DIVIDER_SIZE_PX,readPersistedLayout,writePersistedLayout} from "@/Layout/layoutSettings";
 import type {EnvironmentDoc} from "@/shared/bridge/appBridge";
 type Props={initialProjects:string[];initialListError?:string};
-
-function sourceTreeSignature(aspect:DomainDocumentFile|undefined):string {
-  if(!aspect)return "";
-  const files=[...(aspect.resolvedImplementationFiles||[])].sort();
-  const stats=[...(aspect.resolvedImplementationFileStats||[])].map(item=>[item.path,item.lineCount] as const).sort(([left],[right])=>left.localeCompare(right));
-  return JSON.stringify({files,stats});
-}
 
 function DomainAspectFrame({ containerRef, scopeKey }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string }) {
   const [frame, setFrame] = useState<{ points: string; color: string } | null>(null);
@@ -180,7 +173,9 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const [openFeatures,setOpenFeatures]=useState<FeatureFocus[]>([]);
   const [showVersionComparison,setShowVersionComparison]=useState(false);
   const [comparisonTag,setComparisonTag]=useState("");
+  const [demoComparisonTag,setDemoComparisonTag]=useState("");
   const [historyProject,setHistoryProject]=useState<HistoricalProjectSnapshotDTO|null>(null);
+  const [demoComparison,setDemoComparison]=useState<DemoComparisonDTO|null>(null);
   const [comparisonFocus,setComparisonFocus]=useState<FocusInput|null>(null);
   const [interfaceSplitRatio,setInterfaceSplitRatio]=useState(0.42);
   const [interfaceHeightRatio,setInterfaceHeightRatio]=useState(0.22);
@@ -192,11 +187,21 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   useEffect(()=>{
     const tag=new URL(window.location.href).searchParams.get("compareTag") || "";
     const url=new URL(window.location.href);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Rehydrate the initial Focus from the browser URL after hydration.
     setCompareInterfaceId(url.searchParams.get("iface") || "");
     setSelectedSourceId(url.searchParams.get("source") || "");
+    let changedUrl=false;
+    if(url.searchParams.has("demoFrom")){url.searchParams.delete("demoFrom");changedUrl=true;}
+    if(url.searchParams.has("demoTo")){url.searchParams.delete("demoTo");changedUrl=true;}
+    if(changedUrl)window.history.replaceState(null,"",url.pathname+url.search);
     if(tag){
       setComparisonTag(tag);
       setShowVersionComparison(true);
+    }
+    const demoTag=url.searchParams.get("demoCompareTag") || "";
+    if(demoTag){
+      setDemoComparisonTag(demoTag);
+      if(url.searchParams.get("view")==="demo")setShowVersionComparison(true);
     }
   },[]);
   useEffect(()=>{
@@ -207,7 +212,10 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
       setInterfaceHeightRatio(saved.interfaceHeight);
     }
   },[]);
-  useEffect(()=>{setOpenFeatures(readFeatureFocus(window.location.search));},[]);
+  useEffect(()=>{
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Feature expansion is external URL state on initial load.
+    setOpenFeatures(readFeatureFocus(window.location.search));
+  },[]);
   const setFeatureFocusInUrl=useCallback((features:FeatureFocus[])=>{
     setOpenFeatures(features);
     const url=new URL(window.location.href);
@@ -220,20 +228,29 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
     window.history.replaceState(null,"",url.pathname+url.search);
     setComparisonTag(tag);
   },[]);
+  const setDemoComparisonTagInUrl=useCallback((tag:string)=>{
+    const url=new URL(window.location.href);
+    if(tag)url.searchParams.set("demoCompareTag",tag);else url.searchParams.delete("demoCompareTag");
+    window.history.replaceState(null,"",url.pathname+url.search);
+    setDemoComparisonTag(tag);
+  },[]);
   const resetComparisonState=useCallback(()=>{
     setShowVersionComparison(false);
     setComparisonTagInUrl("");
+    setDemoComparisonTagInUrl("");
     setHistoryProject(null);
+    setDemoComparison(null);
     setComparisonFocus(null);
     setCompareInterfaceSelection(null);
     setCompareInterfaceId("");
     setSelectedSourceId("");
     const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);
-  },[setComparisonTagInUrl]);
+  },[setComparisonTagInUrl,setDemoComparisonTagInUrl]);
   const handleHistoryProjectChange=useCallback((project:HistoricalProjectSnapshotDTO|null)=>{
     setHistoryProject(project);
     if(!project)setCompareInterfaceSelection(null);
   },[]);
+  const handleDemoComparisonChange=useCallback((comparison:DemoComparisonDTO|null)=>setDemoComparison(comparison),[]);
   const handleInterfaceSplitResize=useCallback((value:number)=>{
     const next=Math.min(Math.max(value,0.22),0.78);
     setInterfaceSplitRatio(next);
@@ -272,7 +289,8 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   },[resizeHorizontalDivider]);
   const payload=workspace.project;
   const scopedEnvironments=payload?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
-  const historicalEnvironments=historyProject?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
+  const activeHistoryProject=workspace.workbenchView==="main"?historyProject:null;
+  const historicalEnvironments=activeHistoryProject?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
   const view=comparisonFocus ? {activeName:comparisonFocus.envName,sectionId:comparisonFocus.domain || "",ifaceSig:comparisonFocus.interface || "",designTab:comparisonFocus.internalFile || ""} : workspace.documentView;
   const onDocsFocus=(target:FocusInput)=>{
     const sameAspect=target.envName===view.activeName&&(target.domain||"")===view.sectionId&&(target.internalFile||"")===view.designTab;
@@ -286,7 +304,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
     const targetAspect=targetDomain?.documents?.find(item=>`__document__:${item.path}`===target.internalFile);
     const targetInterface=targetDomain?.interfaces.some(item=>item.sig===target.interface);
     const currentHasTarget=!!targetEnv&&(!target.domain||!!targetDomain)&&(!target.internalFile||!!targetAspect)&&(!target.interface||targetInterface);
-    if(historyProject&&!currentHasTarget){setComparisonFocus(target);return;}
+    if(activeHistoryProject&&!currentHasTarget){setComparisonFocus(target);return;}
     setComparisonFocus(null);
     workspace.setDocsFocus(target);
   };
@@ -301,24 +319,33 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
   const activeEnv=env||previousEnv,activeDomain=domain||previousDomain,activeAspect=aspect||previousAspect;
   const comparisonInterfaces=[...new Set([...(aspect?.implementedInterfaces || []),...(previousAspect?.implementedInterfaces || [])])];
   const currentVersionLabel=payload?.projectVersionLabel || "当前版本";
-  const previousVersionLabel=historyProject?.tag || "历史版本";
+  const previousVersionLabel=activeHistoryProject?.tag || "历史版本";
   const compareFocusKey=`${view.activeName}:${view.sectionId}:${view.designTab}`;
   const urlInterfaceSig=comparisonInterfaces.find(sig=>focusToken("i",JSON.stringify([workspace.selected,view.activeName,view.sectionId,view.designTab,sig]))===compareInterfaceId) || "";
-  const compareInterfaceSig=historyProject&&(compareInterfaceSelection?.focusKey===compareFocusKey?compareInterfaceSelection.signature:urlInterfaceSig);
-  const selectedInterfaceSig=compareInterfaceSig || iface?.sig || (historyProject?comparisonInterfaces[0] || "":"");
+  const compareInterfaceSig=activeHistoryProject&&(compareInterfaceSelection?.focusKey===compareFocusKey?compareInterfaceSelection.signature:urlInterfaceSig);
+  const selectedInterfaceSig=compareInterfaceSig || iface?.sig || (activeHistoryProject?comparisonInterfaces[0] || "":"");
   const selectedInterface=aspect?.implementedInterfaces.includes(selectedInterfaceSig)?domain?.interfaces.find(item=>item.sig===selectedInterfaceSig):undefined;
   const previousInterface=previousAspect?.implementedInterfaces.includes(selectedInterfaceSig)?previousDomain?.interfaces.find(item=>item.sig===selectedInterfaceSig):undefined;
   const currentSourceFiles=aspect?.resolvedImplementationFiles || [];
   const previousSourceFiles=previousAspect?.resolvedImplementationFiles || [];
-  const sourceTreeChanged=!!aspect!==!!previousAspect || (!!aspect && !!previousAspect && sourceTreeSignature(aspect)!==sourceTreeSignature(previousAspect));
   const interfaceContentChanged=!!selectedInterface && !!previousInterface && selectedInterface.markdown.trim()!==previousInterface.markdown.trim();
+  const demoSourceDiffState:SourceDiffState|undefined=demoComparison?{files:demoComparison.files.map(file=>({...file})),aspectStatus:demoComparison.files.length?"modified":"unchanged",addedLines:demoComparison.addedLines,removedLines:demoComparison.removedLines,error:"",loading:false}:undefined;
   const documentErrors=payload?.errors || [],documentWarnings=payload?.warnings || [];
   const floatingPreviewCounts=floatingPreviews.reduce<Record<string,number>>((counts,preview)=>{counts[preview.environmentName]=(counts[preview.environmentName]||0)+1;return counts;},{});
   const openFloatingPreview=(target:FloatingPreviewTarget)=>setFloatingPreviews(current=>[...current,{...target,id:nextPreviewId.current++,minimized:false}]);
   const closeFloatingPreview=(id:number)=>setFloatingPreviews(current=>current.filter(preview=>preview.id!==id));
   const minimizeFloatingPreview=(id:number)=>setFloatingPreviews(current=>current.map(preview=>preview.id===id?{...preview,minimized:true}:preview));
   const activateFloatingPreview=(id:number)=>setFloatingPreviews(current=>{const selected=current.find(preview=>preview.id===id);return selected?[...current.filter(preview=>preview.id!==id),{...selected,minimized:false}]:current;});
-  const minimizedPreviews=floatingPreviews.filter(preview=>preview.minimized).map((preview,index,items)=>({id:preview.id,environmentName:preview.environmentName,label:`${preview.environmentName}${items.filter(item=>item.environmentName===preview.environmentName).length>1?` · ${items.filter(item=>item.environmentName===preview.environmentName).findIndex(item=>item.id===preview.id)+1}`:""}`}));
+  const minimizedPreviewItems=floatingPreviews.filter(preview=>preview.minimized);
+  const minimizedPreviewCounts=new Map<string,number>();
+  for(const preview of minimizedPreviewItems)minimizedPreviewCounts.set(preview.environmentName,(minimizedPreviewCounts.get(preview.environmentName)||0)+1);
+  const minimizedPreviewIndexes=new Map<string,number>();
+  const minimizedPreviews=minimizedPreviewItems.map(preview=>{
+    const index=(minimizedPreviewIndexes.get(preview.environmentName)||0)+1;
+    minimizedPreviewIndexes.set(preview.environmentName,index);
+    const count=minimizedPreviewCounts.get(preview.environmentName)||0;
+    return {id:preview.id,environmentName:preview.environmentName,label:`${preview.environmentName}${count>1?` · ${index}`:""}`};
+  });
   if(!workspace.viewReady){return <div ref={rootRef} className="workbench-root"><p className="workbench-empty">初始化中…</p></div>;}
   return <div ref={rootRef} className={`workbench-root${workspace.workbenchView==="demo" ? " workbench-demo-theme" : ""}`}>
     <div className="workbench-split" ref={mainSplitRef} style={{gridTemplateColumns:`minmax(0,${layout.paneWidths[0]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[1]}fr) ${DIVIDER_SIZE_PX}px minmax(0,${layout.paneWidths[2]}fr)`}}>
@@ -327,20 +354,20 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
             <ProjectDockBar projects={initialProjects} selected={workspace.selected} loading={workspace.loading} listError={initialListError} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
             {workspace.selected ? <button type="button" className="workbench-refresh" onClick={()=>{resetComparisonState();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(workspace.selected);}}>刷新</button> : null}
             <div className="workbench-view-toggle" role="group" aria-label="切换显示模式">
-              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="main" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="main"} onClick={()=>{setFeatureFocusInUrl([]);setComparisonFocus(null);setCompareInterfaceSelection(null);setCompareInterfaceId("");setSelectedSourceId("");const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);workspace.setWorkbenchView("main");}}>Main</button>
-              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="demo" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="demo"} onClick={()=>{setFeatureFocusInUrl([]);setComparisonFocus(null);setCompareInterfaceSelection(null);setCompareInterfaceId("");setSelectedSourceId("");const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);if(workspace.workbenchView==="demo"){workspace.setWorkbenchView("main");}else{workspace.setWorkbenchView("demo");}}}>Demo</button>
+              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="main" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="main"} onClick={()=>{setShowVersionComparison(false);setHistoryProject(null);setDemoComparison(null);setFeatureFocusInUrl([]);setComparisonFocus(null);setCompareInterfaceSelection(null);setCompareInterfaceId("");setSelectedSourceId("");const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);workspace.setWorkbenchView("main");}}>Main</button>
+              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="demo" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="demo"} onClick={()=>{setShowVersionComparison(false);setHistoryProject(null);setDemoComparison(null);setFeatureFocusInUrl([]);setComparisonFocus(null);setCompareInterfaceSelection(null);setCompareInterfaceId("");setSelectedSourceId("");const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);if(workspace.workbenchView==="demo"){workspace.setWorkbenchView("main");}else{workspace.setWorkbenchView("demo");}}}>Demo</button>
             </div>
             {documentErrors.length ? <details className="workbench-diagnostics"><summary><span>{documentErrors.length} 个错误</span></summary><ul>{documentErrors.map((error,index)=><li className="workbench-diagnostic-error" key={`error:${index}`}>错误：{error}</li>)}</ul></details> : null}
-            {showVersionComparison && workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} currentVersionLabel={currentVersionLabel} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : payload?.projectVersionLabel ? <button type="button" className="workbench-version-badge" onClick={()=>{setHistoryProject(null);setComparisonFocus(null);setCompareInterfaceSelection(null);setShowVersionComparison(true);}}>{payload.projectVersionLabel}</button> : null}
+            {workspace.selected && showVersionComparison ? <VersionComparison key={`${workspace.selected}:${workspace.workbenchView}`} projectId={workspace.selected} source={workspace.workbenchView==="demo"?"demo":"project"} currentVersionLabel={currentVersionLabel} initialTag={workspace.workbenchView==="demo"?demoComparisonTag:comparisonTag} onSelectedTagChange={workspace.workbenchView==="demo"?setDemoComparisonTagInUrl:setComparisonTagInUrl} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange} onDemoComparisonChange={handleDemoComparisonChange}/> : workspace.workbenchView==="main" ? payload?.projectVersionLabel ? <button type="button" className="workbench-version-badge" onClick={()=>{setHistoryProject(null);setComparisonFocus(null);setCompareInterfaceSelection(null);setShowVersionComparison(true);}}>{payload.projectVersionLabel}</button> : null : workspace.selected ? <button type="button" className="workbench-version-badge workbench-demo-version-button" onClick={()=>{setHistoryProject(null);setDemoComparison(null);setShowVersionComparison(true);}}>Demo 版本</button> : null}
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
           {scopedEnvironments.length === 0 && historicalEnvironments.length === 0
             ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前没有 scope={workspace.workbenchView} 的 Environment 文档{workspace.workbenchView==="demo" ? "（Demo 模式）" : ""}</p></main>
-            : <main className="workbench-panel docs-workspace"><EnvironmentPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!historyProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} floatingPreviewCounts={floatingPreviewCounts} onOpenFloatingPreview={openFloatingPreview}/></main>
+            : <main className="workbench-panel docs-workspace"><EnvironmentPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} floatingPreviewCounts={floatingPreviewCounts} onOpenFloatingPreview={openFloatingPreview}/></main>
           }
         </section>
         <WorkbenchDivider className="workbench-v-splitter workbench-document-splitter" orientation="vertical" label="拖动调整 Environment/Domain 与 Aspect 宽度" min={0} max={1} value={layout.paneWidths[0]} onValueChange={value=>resizeHorizontalDivider(0,value,mainSplitRef.current?.getBoundingClientRect().width||0)} onPointerDown={layout.beginDrag} onPointerMove={moveDivider(0)} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
-        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!historyProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl}/></main></section>
+        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl}/></main></section>
       <WorkbenchDivider className="workbench-v-splitter" orientation="vertical" label="拖动调整结构与接口宽度" min={0} max={1} value={layout.paneWidths[0]+layout.paneWidths[1]} onValueChange={value=>resizeHorizontalDivider(1,value,mainSplitRef.current?.getBoundingClientRect().width||0)} onPointerDown={layout.beginDrag} onPointerMove={moveDivider(1)} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
         <section className="workbench-card workbench-interface" aria-label="接口" ref={interfacePanelRef} style={activeAspect ? {gridTemplateRows:`minmax(0,${interfaceHeightRatio}fr) ${DIVIDER_SIZE_PX}px minmax(0,${1-interfaceHeightRatio}fr)`} : undefined}>
           {activeAspect && activeEnv && activeDomain ? <>
@@ -354,15 +381,15 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
                   const status=!previous?"added":!current?"removed":currentInterface?.markdown.trim()!==priorInterface?.markdown.trim()?"modified":undefined;
                   const cardInterface=currentInterface||priorInterface;
                   if(!cardInterface)return null;
-                  return <li key={sig}><button type="button" className={`design-method-list-item${sig===selectedInterfaceSig?" is-active":""}`} aria-current={sig===selectedInterfaceSig?"true":undefined} onClick={()=>{setCompareInterfaceSelection({focusKey:compareFocusKey,signature:sig});const id=focusToken("i",JSON.stringify([workspace.selected,view.activeName,view.sectionId,view.designTab,sig]));setCompareInterfaceId(historyProject?id:"");const url=new URL(window.location.href);if(historyProject)url.searchParams.set("iface",id);else url.searchParams.delete("iface");window.history.replaceState(null,"",url.pathname+url.search);if(current)onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${activeAspect.path}`,interface:sig});}}><InterfaceContractCard iface={cardInterface} status={historyProject?status:undefined}/></button></li>;
+                  return <li key={sig}><button type="button" data-env={activeEnv.name} data-domain={activeDomain.name} data-interface={sig} className={`design-method-list-item${sig===selectedInterfaceSig?" is-active":""}`} aria-current={sig===selectedInterfaceSig?"true":undefined} onClick={()=>{setCompareInterfaceSelection({focusKey:compareFocusKey,signature:sig});const id=focusToken("i",JSON.stringify([workspace.selected,view.activeName,view.sectionId,view.designTab,sig]));setCompareInterfaceId(activeHistoryProject?id:"");const url=new URL(window.location.href);if(activeHistoryProject)url.searchParams.set("iface",id);else url.searchParams.delete("iface");window.history.replaceState(null,"",url.pathname+url.search);if(current)onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${activeAspect.path}`,interface:sig});}}><InterfaceContractCard iface={cardInterface} status={activeHistoryProject?status:undefined}/></button></li>;
                 })}</ul>
               </nav>
               <WorkbenchDivider className="workbench-interface-hsplitter" orientation="vertical" label="拖动调整接口列表与源码宽度" min={0.22} max={0.78} value={interfaceSplitRatio} onValueChange={handleInterfaceSplitResize} onPointerDown={layout.beginDrag} onPointerMove={handleInterfaceSplitMove} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
-              <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span>{historyProject && activeAspect && activeEnv && activeDomain ? <SourceDiff key={`${workspace.selected}:${historyProject.tag}:${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} project={workspace.selected} tag={historyProject.tag} aspect={`${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} currentSourceFiles={currentSourceFiles} currentFileStats={aspect ? aspect.resolvedImplementationFileStats || [] : []} previousSourceFiles={previousSourceFiles} selectedFileId={selectedSourceId} onFileSelect={path=>{const id=path?focusToken("s",path):"";setSelectedSourceId(id);const url=new URL(window.location.href);if(id)url.searchParams.set("source",id);else url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);}}/> : aspect ? <SourceTree node={buildSourceTree(currentSourceFiles, new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/> : previousAspect ? <SourceTree node={buildSourceTree(previousSourceFiles, new Map((previousAspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(previousAspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/> : null}</aside>
+              <aside className="workbench-interface-source" aria-label="源码"><span className="domain-design-pane-label">源码</span>{activeHistoryProject && activeAspect && activeEnv && activeDomain ? <SourceDiff key={`${workspace.selected}:${activeHistoryProject.tag}:${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} project={workspace.selected} tag={activeHistoryProject.tag} aspect={`${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} currentSourceFiles={currentSourceFiles} currentFileStats={aspect ? aspect.resolvedImplementationFileStats || [] : []} previousSourceFiles={previousSourceFiles} selectedFileId={selectedSourceId} onFileSelect={path=>{const id=path?focusToken("s",path):"";setSelectedSourceId(id);const url=new URL(window.location.href);if(id)url.searchParams.set("source",id);else url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);}}/> : workspace.workbenchView==="demo" && demoComparison && activeAspect && activeEnv && activeDomain && demoSourceDiffState ? <SourceDiff key={`${workspace.selected}:demo:${demoComparison.tag}:${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} project={workspace.selected} tag={demoComparison.tag} aspect={`${activeEnv.name}.${activeDomain.name}.${activeAspect.aspect}`} state={demoSourceDiffState} emptyMessage="此版本与当前 Demo 没有源码差异" selectedFileId={selectedSourceId} onFileSelect={path=>{const id=path?focusToken("s",path):"";setSelectedSourceId(id);const url=new URL(window.location.href);if(id)url.searchParams.set("source",id);else url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);}}/> : aspect ? <SourceTree node={buildSourceTree(currentSourceFiles, new Map((aspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(aspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/> : previousAspect ? <SourceTree node={buildSourceTree(previousSourceFiles, new Map((previousAspect.resolvedImplementationFileStats || []).map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...(previousAspect.resolvedImplementationFileStats || []).map(s=>s.lineCount))}/> : null}</aside>
             </div>
             <WorkbenchDivider className="workbench-interface-hsplitter workbench-interface-vsplitter" orientation="horizontal" label="拖动调整接口/源码与伪代码区域高度" min={0.18} max={0.62} value={interfaceHeightRatio} onValueChange={handleInterfaceHeightResize} onPointerDown={layout.beginDrag} onPointerMove={handleInterfaceHeightMove} onPointerUp={layout.endDrag} onPointerCancel={layout.endDrag}/>
             {selectedInterface || previousInterface ? <section className="workbench-interface-reading">
-              <div className="workbench-interface-pseudocode docs-workspace" role="tabpanel" aria-label="接口伪代码">{historyProject ? <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={interfaceContentChanged} current={selectedInterface ? <InterfaceExplanation iface={selectedInterface}/> : null} previous={previousInterface ? <InterfaceExplanation iface={previousInterface}/> : null}/> : selectedInterface ? <InterfaceExplanation iface={selectedInterface}/> : null}</div>
+              <div className="workbench-interface-pseudocode docs-workspace" role="tabpanel" aria-label="接口伪代码">{activeHistoryProject ? <VersionedDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} changed={interfaceContentChanged} current={selectedInterface ? <InterfaceExplanation iface={selectedInterface}/> : null} previous={previousInterface ? <InterfaceExplanation iface={previousInterface}/> : null}/> : selectedInterface ? <InterfaceExplanation iface={selectedInterface}/> : null}</div>
             </section> : <p className="workbench-empty">选择接口查看内容</p>}
           </> : <p className="workbench-empty">选择 Aspect 查看内容</p>}
         </section>

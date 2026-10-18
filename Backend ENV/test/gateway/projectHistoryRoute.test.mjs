@@ -10,7 +10,7 @@ async function server(t) {
 }
 
 const MAIN_PROJECT = "010-my-ai-workspace";
-const ALPHA_TAG = "alpha-1.1.060";
+const ALPHA_TAG = "alpha-1.3.000";
 
 test("GET /api/project/tags returns tags for main project", async (t) => {
   const origin = await server(t);
@@ -39,7 +39,7 @@ test("GET /api/project/compare returns snapshot for alpha tag", async (t) => {
   assert.equal(body.tag, ALPHA_TAG);
   assert.ok(typeof body.name === "string");
   assert.equal(body.version, "Alpha 1.1");
-  assert.equal(body.projectVersionLabel, "Alpha 1.1");
+  assert.equal(body.projectVersionLabel, ALPHA_TAG);
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === "object");
 });
 

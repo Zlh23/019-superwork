@@ -56,11 +56,11 @@ test("a Feature stored in the URL opens on reload and closing it removes its URL
   await act(async () => { root.render(React.createElement(Probe)); await flush(); });
   const group = dom.window.document.querySelector(".design-topic");
   const card = dom.window.document.querySelector(".feature-card");
-  assert.equal(group.open, true);
+  assert.equal(group.tagName, "SECTION");
   assert.equal(card.open, true);
   await act(async () => { card.querySelector(":scope > summary").click(); await flush(); });
   assert.equal(card.open, false);
-  assert.equal(group.open, true);
+  assert.equal(group.tagName, "SECTION");
   assert.equal(new URL(dom.window.location.href).searchParams.has("featureId"), false);
 });
 

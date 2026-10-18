@@ -21,7 +21,7 @@ function fixture(t, aspects, sourceClaims) {
     sourceOwnership:sourceClaims||{},
     environments:[{
       name:"Backend ENV",
-      introMarkdown:"",
+      overview:{dependencies:"",communication:"",startup:""},
       domains:[{
         name:"Example",
         introMarkdown:"",

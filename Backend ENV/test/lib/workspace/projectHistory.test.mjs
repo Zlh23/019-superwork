@@ -9,7 +9,7 @@ import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 import { listProjectTags, loadProjectAtTag, loadSourceDiff } from "../../../src/Workspace/projectHistory.ts";
 
 const MAIN_PROJECT = "010-my-ai-workspace";
-const ALPHA_TAG = "alpha-1.1.060";
+const ALPHA_TAG = "alpha-1.3.000";
 
 test("project tags: listProjectTags returns valid tags for main project", () => {
   const result = listProjectTags(MAIN_PROJECT);
@@ -36,7 +36,7 @@ test("project compare: loadProjectAtTag returns snapshot for alpha tag", () => {
   assert.equal(result.body.tag, ALPHA_TAG);
   assert.ok(typeof result.body.name === "string");
   assert.equal(result.body.version, "Alpha 1.1");
-  assert.equal(result.body.projectVersionLabel, "Alpha 1.1");
+  assert.equal(result.body.projectVersionLabel, ALPHA_TAG);
   assert.ok(Array.isArray(result.body.environments));
   assert.ok(result.body.sourceOwnership && typeof result.body.sourceOwnership === "object");
   assert.ok(Array.isArray(result.body.errors));
@@ -116,7 +116,7 @@ function createTestProject(name, ownership, includeAspect = true) {
     sourceOwnership: ownership || {},
     environments: [{
       name: "Backend ENV",
-      introMarkdown: "",
+      overview: { dependencies: "", communication: "", startup: "" },
       domains: [{
         name: "Workspace",
         introMarkdown: "",

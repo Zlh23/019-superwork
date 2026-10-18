@@ -47,7 +47,7 @@ test("all file cards are buttons when onFileSelect is provided", () => {
   const tree = buildSourceTree(["src/a.ts", "src/b.ts"], new Map([["src/a.ts", 50], ["src/b.ts", 30]]));
   const diffByPath = new Map([["src/a.ts", { path: "src/a.ts", status: "modified", patch: "" }]]);
   const html = renderToString(
-    React.createElement(SourceTree, { node: tree, diffByPath, diffLineCounts: new Map(), onFileSelect: (p) => {} })
+    React.createElement(SourceTree, { node: tree, diffByPath, diffLineCounts: new Map(), onFileSelect: () => {} })
   );
   // Count buttons - both files should be buttons
   const buttonMatches = html.match(/<button/g);

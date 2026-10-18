@@ -1,0 +1,3 @@
+[submodule ".Demo/Diagram Demo Environment"]
+	path = .Demo/Diagram Demo Environment
+	url = https://github.com/Zlh23/010-Demo.git

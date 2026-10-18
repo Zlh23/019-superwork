@@ -44,7 +44,7 @@ function makeProject(t, { source = false } = {}) {
     sourceOwnership: owners,
     environments: [{
       name: 'Backend ENV',
-      introMarkdown: 'Backend description',
+      overview: { dependencies: 'Backend dependencies', communication: 'Backend communication', startup: 'Backend startup' },
       domains: [{
         name: 'Gateway',
         introMarkdown: 'Gateway description',
@@ -107,7 +107,7 @@ test('MCP supports concurrent Agent sessions and reconnects after a client close
   const secondRead = await call(second, 'environment', { project: '010-my-ai-workspace', action: 'list' });
   assert.notEqual(secondRead.isError, true);
   assert.ok(Array.isArray(secondRead.value));
-  assert.ok(secondRead.value[0].introMarkdown);
+  assert.ok(secondRead.value[0].overview.dependencies);
   assert.ok(secondRead.value[0].domains[0].introMarkdown);
 
   await first.close();
@@ -116,6 +116,44 @@ test('MCP supports concurrent Agent sessions and reconnects after a client close
   const replacementRead = await call(replacement, 'environment', { project: '010-my-ai-workspace', action: 'list' });
   assert.notEqual(replacementRead.isError, true);
   assert.ok(Array.isArray(replacementRead.value));
+});
+
+test('MCP idle sessions close their event stream without another request', async t => {
+  const app = createBackendServer({ mcpSessionIdleTimeoutMs: 40 });
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => app.close(resolve)));
+  const origin = `http://127.0.0.1:${app.address().port}`;
+
+  const initialized = await fetch(`${origin}/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+      protocolVersion: '2025-11-05', capabilities: {}, clientInfo: { name: 'idle-test', version: '1' },
+    } }),
+  });
+  assert.equal(initialized.status, 200);
+  const sessionId = initialized.headers.get('mcp-session-id');
+  assert.ok(sessionId, 'initialize must establish an MCP session');
+  await initialized.text();
+
+  const eventStream = await fetch(`${origin}/mcp`, {
+    method: 'GET',
+    headers: { 'mcp-session-id': sessionId, accept: 'application/json, text/event-stream' },
+  });
+  assert.equal(eventStream.status, 200);
+  const reader = eventStream.body.getReader();
+  const streamClosed = (async () => {
+    while (true) {
+      const { done } = await reader.read();
+      if (done) return true;
+    }
+  })();
+  const closedWithoutFurtherRequest = await Promise.race([
+    streamClosed,
+    new Promise(resolve => setTimeout(() => resolve(false), 250)),
+  ]);
+  if (!closedWithoutFurtherRequest) await reader.cancel();
+  assert.equal(closedWithoutFurtherRequest, true, 'idle timeout must close the transport without another MCP request');
 });
 
 test('Environment, Domain, and Aspect tools read, create, update, and cascade-delete document data', async t => {
@@ -142,12 +180,12 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
 
   const createdEnv = await call(client, 'environment', {
     action: 'create',
-    project: project.name, path: 'UI ENV', introMarkdown: 'UI services communicate over HTTP.',
+    project: project.name, path: 'UI ENV', overview: { dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' },
   });
   assert.equal(createdEnv.isError, undefined);
-  assert.equal((await call(client, 'environment', { project: project.name, action: 'read', path: 'UI ENV' })).value.introMarkdown,
-    'UI services communicate over HTTP.');
-  await call(client, 'environment', { project: project.name, action: 'update', path: 'UI ENV', introMarkdown: 'Updated UI description.' });
+  assert.deepEqual((await call(client, 'environment', { project: project.name, action: 'read', path: 'UI ENV' })).value.overview,
+    { dependencies: 'UI services', communication: 'HTTP', startup: 'npm start' });
+  await call(client, 'environment', { project: project.name, action: 'update', path: 'UI ENV', overview: { dependencies: 'Updated UI dependencies' } });
 
   await call(client, 'domain', {
     action: 'create',
@@ -329,11 +367,11 @@ test('MCP reads and mutates projects with document warnings and returns warnings
   assert.ok(created.warnings.some(warning => /Feature 缺少详细描述/.test(warning)));
 
   const changed = await call(client, 'environment', {
-    project: project.name, action: 'update', path: 'Backend ENV', introMarkdown: 'Updated despite warnings.',
+    project: project.name, action: 'update', path: 'Backend ENV', overview: { dependencies: 'Updated despite warnings.' },
   });
   assert.equal(changed.isError, undefined);
   assert.ok(changed.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].introMarkdown,
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].overview.dependencies,
     'Updated despite warnings.');
 });
 

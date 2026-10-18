@@ -768,14 +768,9 @@
 @media (prefers-reduced-motion:reduce) { .distribution-sector { transition:none; } }
 
 .design-topic { margin: 10px 0; border: 0; border-radius: 0; background: transparent; }
-.design-topic > summary { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; cursor: pointer; list-style: none; }
-.design-topic > summary::-webkit-details-marker { display: none; }
-.design-topic > summary::before { content: "▸"; flex: 0 0 12px; color: #8b96a5; transition: transform 120ms ease; }
-.design-topic[open] > summary::before { transform: rotate(90deg); }
-.design-topic > summary:hover { color: #c6e4f7; }
-.design-topic > summary:focus-visible { outline: 2px solid #5a9ec5; outline-offset: -2px; }
-.design-topic > summary .markdown-content { flex: 1; min-width: 0; font-weight: 600; }
-.design-topic > summary .markdown-content > p { margin: 0; }
+.design-topic__heading { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
+.design-topic__heading .markdown-content { flex: 1; min-width: 0; font-weight: 600; }
+.design-topic__heading .markdown-content > p { margin: 0; }
 .design-topic__body { padding: 2px 0 10px 20px; }
 .feature-card { margin: 4px 0; border: 1px solid color-mix(in srgb, var(--domain-accent, #64748b) 30%, #303842); border-radius: 5px; background: transparent; }
 .feature-card > summary { display: flex; align-items: baseline; gap: 8px; padding: 7px 9px; cursor: pointer; list-style: none; color: color-mix(in srgb, var(--domain-accent, #d8e8f5) 35%, #f1f5f9); background: color-mix(in srgb, var(--domain-accent, #64748b) 6%, #171c22); border-left: 3px solid var(--domain-accent, #5a9ec5); border-radius: 4px; }
@@ -879,5 +874,5 @@
 .markdown-content ol { list-style-type: decimal; }
 .markdown-content ul ul { list-style-type: circle; }
 .markdown-content ul ul ul { list-style-type: square; }
-.design-topic.is-removed > summary .markdown-content { color:#f87171; opacity:.55; text-decoration:line-through; text-decoration-color:color-mix(in srgb,#f87171 70%,transparent); }
-.design-topic > summary .markdown-content { flex:0 1 auto; }
+.design-topic.is-removed .design-topic__heading .markdown-content { color:#f87171; opacity:.55; text-decoration:line-through; text-decoration-color:color-mix(in srgb,#f87171 70%,transparent); }
+.design-topic__heading .markdown-content { flex:0 1 auto; }

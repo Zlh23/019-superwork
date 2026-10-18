@@ -1,6 +1,5 @@
 "use client";
 
-import {useEffect,useRef} from "react";
 import type { DesignReading } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 import {VersionedDetail} from "@/Layout/components/VersionedDetail";
@@ -39,21 +38,13 @@ function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLab
     removed:[...previousFeatures.keys()].filter(summary=>!currentFeatures.has(summary)).length,
   }:undefined;
   const hasFeatureChanges=!!featureChanges&&(featureChanges.added>0||featureChanges.removed>0);
-  const groupFeatureIds=features.map(getFeatureId);
-  const focusedFeatures=openFeatures?.filter(item=>groupFeatureIds.includes(item)) || [];
-  const groupRef=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{if(focusedFeatures.length&&groupRef.current)groupRef.current.open=true;},[focusedFeatures.length]);
-  const onGroupToggle=(open:boolean)=>{
-    if(open || !focusedFeatures.length || !openFeatures || !onOpenFeaturesChange)return;
-    onOpenFeaturesChange(openFeatures.filter(item=>!groupFeatureIds.includes(item)));
-  };
   return (
-    <details ref={groupRef} onToggle={event=>onGroupToggle(event.currentTarget.open)} className={`design-topic${removed?" is-removed":""}`} data-entity-type="FeatureGroup">
-      <summary aria-label={hasFeatureChanges?`${group.title}，${describeFeatureChanges(featureChanges!.added,featureChanges!.removed)}`:undefined}>
+    <section className={`design-topic${removed?" is-removed":""}`} data-entity-type="FeatureGroup">
+      <div className="design-topic__heading" aria-label={hasFeatureChanges?`${group.title}，${describeFeatureChanges(featureChanges!.added,featureChanges!.removed)}`:undefined}>
         {removed?<span className="version-change-marker diff-removed" aria-hidden="true">−</span>:null}
         <MarkdownView markdown={group.title} />
         {hasFeatureChanges?<ChangeBadge added={featureChanges!.added} removed={featureChanges!.removed} className="distribution-navigation__changes feature-group__changes"/>:null}
-      </summary>
+      </div>
       <div className="design-topic__body">
         {features.map(summary => {
           const currentFeature=currentFeatures.get(summary),previousFeature=previousFeatures.get(summary);
@@ -68,7 +59,7 @@ function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLab
           return <FeatureCard key={summary} feature={currentFeature} previous={previousFeature} comparisonActive={comparisonActive} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} open={isOpen} onOpenChange={onOpenChange}/>;
         }) }
       </div>
-    </details>
+    </section>
   );
 }
 

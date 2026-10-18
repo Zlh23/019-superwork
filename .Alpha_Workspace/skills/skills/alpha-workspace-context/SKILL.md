@@ -8,6 +8,7 @@ description: Teach agents the Alpha Workspace model and retrieve task-specific c
 ## Alpha Workspace model
 
 - **Project** identifies one managed product/repository. It owns project metadata, Environments, and source ownership.
+- `target=demo` selects the Demo contained by the same Alpha Workspace Project; it is not a separately registered Project. `target=main` and `target=demo` scope MCP reads and writes to `Environment.scope=main` and `scope=demo` respectively. Demo source lives under `.Demo/<Environment>/`.
 - **Environment** is a runtime, dependency, or delivery boundary. It records `scope` and an `overview` with `dependencies`, `communication`, and `startup`; those are independent data fields, even when their content uses Markdown.
 - **Domain** groups a coherent responsibility inside an Environment. It has a description, interfaces, and Aspects.
 - **Aspect** is an implementation and acceptance unit inside a Domain. It owns Feature Groups and declares the interfaces it implements.
@@ -49,6 +50,13 @@ Use exact field names when reasoning about or calling MCP. Do not confuse `summa
 - Source ownership is a loose relationship between existing repository files and one or more full Aspect paths. It is independent from document deletion: deleting a document does not delete source. A source file with no Aspect owner is a document error/warning to resolve through MCP; do not invent ownership or remove the file to silence it.
 - Use the connected MCP's `state.warnings` as document validation feedback. A warning does not automatically mean the MCP operation failed.
 
+### Demo and Main responsibility boundary
+
+- Demo Agent passes the host project (currently `010-my-ai-workspace`) with `target=demo` on every MCP operation. It sees and changes only `scope=demo` records and `.Demo/` source; the host project identity does not grant permission to use `target=main`.
+- Evaluate a Demo only against its own confirmed target and acceptance criteria. Lack of Main integration, production readiness, adoption, or migration is not a Demo gap unless the user explicitly included it in that target.
+- Demo Agent does not decide whether a Demo result should be adopted and does not implement or migrate it into Main. When the user approves adoption, Demo Agent hands off the confirmed behavior and evidence; Main Agent owns any separate Main project change.
+- Demo repository routine work stays on `main`; do not create parallel feature branches unless the user explicitly asks.
+
 ## Interface
 
 **Name:** `alpha-workspace-context`
@@ -61,7 +69,7 @@ Use exact field names when reasoning about or calling MCP. Do not confuse `summa
 
 1. Treat the user's account of symptoms, wishes, and desired outcome as product intent, not yet as an implementation specification. Identify the intended observable behavior and any boundaries that are still unclear.
 2. Take the target project identifier from the user or task configuration. Never substitute the current repository's project identifier as a default. If none is provided, ask which managed project is in scope before reading or writing project data.
-3. Use the connected Alpha Workspace MCP `status`/`state` and the relevant `environment`, `domain`, `aspect`, or `source_ownership` reads. Follow the live tool schema and pass the selected target identifier as `project`.
+3. Use the connected Alpha Workspace MCP `status`/`state` and the relevant `environment`, `domain`, `aspect`, or `source_ownership` reads. Pass the host project as `project` and the selected `main`/`demo` entry as `target` on every call.
 4. Locate the existing Feature that describes the behavior. If the intent adds, removes, or changes product behavior, route through `alpha-workspace-design` or `alpha-workspace-refactor` so the Feature delta is written and read back through MCP before code implementation. Do not let code search or an inferred fix replace this Feature step.
 5. For a purely internal refactor with no behavior change, identify the Feature that remains accurate and state that its contract is unchanged before implementation.
 6. Follow the documented hierarchy and exact interface signatures. Search source only after the owning concepts are known; use search to inspect consumers, not to invent project structure.
@@ -69,3 +77,5 @@ Use exact field names when reasoning about or calling MCP. Do not confuse `summa
 8. If the intended outcome is ambiguous, an expected Feature is missing, or current documentation conflicts with the user's latest direction, report the specific gap before dependent edits.
 
 This Skill is read-only. Use `alpha-workspace-design` to structure a target project, `alpha-workspace-refactor` for implementation, and `alpha-workspace-review` for independent verification.
+
+**Caller boundary:** The caller must pass the explicit host `project` and `target`; this Skill neither chooses either value nor grants cross-target access. Demo Agent uses `target=demo` and may not use `target=main`. Main and Sub Agents use `target=main` unless the user explicitly routes work to the Demo Agent.

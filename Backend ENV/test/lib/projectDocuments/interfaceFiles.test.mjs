@@ -19,7 +19,7 @@ function fixture(t, domains) {
     sourceOwnership: {},
     environments: [{
       name: "Backend ENV",
-      introMarkdown: "",
+      overview: { dependencies: "", communication: "", startup: "" },
       domains: domains || []
     }]
   };

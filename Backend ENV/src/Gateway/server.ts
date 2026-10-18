@@ -2,20 +2,21 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSourceDiff } from "@backend/Gateway/projectRoute";
+import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSourceDiff, serveDemoTags, serveDemoCompare } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
 
 type Route = (request: Request) => Response | Promise<Response>;
 type McpHandler = ReturnType<typeof createMcpHandler>;
 type McpSession = { handler: McpHandler; lastActivityAt: number };
-const MCP_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
   "/api/project/tags": { GET: serveProjectTags },
   "/api/project/compare": { GET: serveProjectCompare },
   "/api/project/source-diff": { GET: serveProjectSourceDiff },
+  "/api/demo/tags": { GET: serveDemoTags },
+  "/api/demo/compare": { GET: serveDemoCompare },
   "/api/projects": { GET: getProjects },
 };
 
@@ -74,8 +75,23 @@ function allowsMcpRequest(incoming: IncomingMessage): boolean {
   }
 }
 
-export function createBackendServer() {
+export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number } = {}) {
+  const idleTimeoutMs = options.mcpSessionIdleTimeoutMs ?? 30 * 60 * 1000;
+  if (!Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) throw new RangeError("MCP session idle timeout must be a positive finite number");
+  const sweepIntervalMs = Math.min(idleTimeoutMs, 60_000);
   const mcpSessions = new Map<string, McpSession>();
+
+  const sweepExpiredMcpSessions = () => {
+    const now = Date.now();
+    for (const [id, session] of mcpSessions) {
+      if (now - session.lastActivityAt >= idleTimeoutMs) {
+        mcpSessions.delete(id);
+        void session.handler.close();
+      }
+    }
+  };
+  const mcpSessionSweep = setInterval(sweepExpiredMcpSessions, sweepIntervalMs);
+  mcpSessionSweep.unref();
 
   const backend = createServer(async (incoming, outgoing) => {
     // MCP Streamable HTTP endpoint
@@ -87,12 +103,7 @@ export function createBackendServer() {
       }
 
       const now = Date.now();
-      for (const [id, session] of mcpSessions) {
-        if (now - session.lastActivityAt > MCP_SESSION_IDLE_TIMEOUT_MS) {
-          mcpSessions.delete(id);
-          void session.handler.close();
-        }
-      }
+      sweepExpiredMcpSessions();
 
       const sessionId = incoming.headers["mcp-session-id"];
       if (typeof sessionId === "string") {
@@ -153,6 +164,7 @@ export function createBackendServer() {
     }
   });
   backend.once("close", () => {
+    clearInterval(mcpSessionSweep);
     const sessions = [...mcpSessions.values()];
     mcpSessions.clear();
     for (const session of sessions) void session.handler.close();

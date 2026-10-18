@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/Documents/components/DesignDescription.tsx";
 
-test("Feature Groups and their Features are independently expandable cards", () => {
+test("Feature Groups are static headings and their Features are expandable cards", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: {
       featureGroups: [
@@ -18,7 +18,8 @@ test("Feature Groups and their Features are independently expandable cards", () 
       ],
     },
   }));
-  assert.equal((html.match(/<details /g) || []).length, 5);
+  assert.equal((html.match(/<details /g) || []).length, 3);
+  assert.equal((html.match(/<section[^>]*data-entity-type="FeatureGroup"/g) || []).length, 2);
   assert.match(html, /data-entity-type="FeatureGroup"/);
   assert.match(html, /data-entity-type="Feature"/);
   assert.match(html, /成功目标与实现牵引/);

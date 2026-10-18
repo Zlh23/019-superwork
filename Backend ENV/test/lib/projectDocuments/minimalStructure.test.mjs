@@ -24,7 +24,7 @@ const baseJson = {
   sourceOwnership: {},
   environments: [{
     name: "Backend ENV",
-    introMarkdown: "Environment 简介",
+    overview: { dependencies: "依赖", communication: "通信", startup: "启动" },
     domains: [{
       name: "Example",
       introMarkdown: "Domain 简介",

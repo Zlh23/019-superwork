@@ -48,7 +48,9 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
         const aspectPath=`${env.name}.${domain.name}.${aspect.aspect}`;
         if(aspectNames.has(aspect.aspect))warnings.push(`${aspectPath}: Aspect 名称在同一 Domain 内必须唯一`);
         aspectNames.add(aspect.aspect);
-        for(const group of aspect.reading?.featureGroups || []) {
+        const featureGroups=aspect.reading?.featureGroups || [];
+        if(!featureGroups.length)warnings.push(`${aspectPath}: Aspect 必须至少包含一个 Feature Group`);
+        for(const group of featureGroups) {
           if(!group.title.trim())warnings.push(`${aspectPath}: Feature Group 缺少标题`);
           if(!group.features?.length)warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
           for(const feature of group.features || []) {
