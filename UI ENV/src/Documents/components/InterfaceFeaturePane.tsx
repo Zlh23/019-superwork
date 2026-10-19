@@ -4,6 +4,8 @@ import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
 import type {Feature,DesignReading} from "@/shared/bridge/appBridge";
 import {MarkdownView} from "./MarkdownView";
 import {interfaceMethodName} from "@/Documents/interfaceMethodName";
+import {buildFeatureLineStats,featureOwnerKey,FeatureSourceStats,type FeatureLineStats} from "./DesignDescription";
+import type {ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
 
 const INTERFACE_GROUP="Interface";
 type Group=DesignReading["featureGroups"][number];
@@ -47,16 +49,17 @@ function groupFor(reading:DesignReading|undefined):Group|undefined {
 function statusFor(current:Feature|undefined,previous:Feature|undefined):Status {
   if(!previous&&current)return "added";
   if(previous&&!current)return "removed";
-  if(current&&previous) {
+    if(current&&previous) {
     const currentSections=parseInterfaceSections(current.descriptionMarkdown,current.summary);
     const previousSections=parseInterfaceSections(previous.descriptionMarkdown,previous.summary);
-    if(currentSections.input!==previousSections.input||currentSections.output!==previousSections.output||(current.isFuture??false)!==(previous.isFuture??false))return "modified";
+    if((current.title&&previous.title&&current.title!==previous.title)||currentSections.input!==previousSections.input||currentSections.output!==previousSections.output||(current.isFuture??false)!==(previous.isFuture??false))return "modified";
   }
   return undefined;
 }
-export function InterfaceFeaturePane({reading,previousReading,comparisonActive=false,openFeatures=[],onOpenFeaturesChange,onSelect}:{reading?:DesignReading;previousReading?:DesignReading;comparisonActive?:boolean;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelect?:(feature:Feature,isCurrent:boolean)=>void}) {
+export function InterfaceFeaturePane({reading,previousReading,comparisonActive=false,aspectPath="",currentOwnership,previousOwnership,sourceDiffFiles=[],lineStats:sharedLineStats,openFeatures=[],onOpenFeaturesChange,onSelect}:{reading?:DesignReading;previousReading?:DesignReading;comparisonActive?:boolean;aspectPath?:string;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>;lineStats?:FeatureLineStats;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelect?:(feature:Feature,isCurrent:boolean)=>void}) {
   const current=groupFor(reading)?.features||[];
   const previous=groupFor(previousReading)?.features||[];
+  const lineStats=sharedLineStats||buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
   const interfaceCount=current.filter(feature=>!feature.isFuture).length;
   const currentByName=new Map(current.map(feature=>[feature.summary,feature]));
   const previousByName=new Map(previous.map(feature=>[feature.summary,feature]));
@@ -72,10 +75,12 @@ export function InterfaceFeaturePane({reading,previousReading,comparisonActive=f
         const marker=status==="added"?"+":status==="removed"?"−":status==="modified"?"~":"";
         const future=chosen.isFuture===true;
         const featureId=getFeatureId(name),isFocused=openFeatures.includes(featureId);
+        const statKey=featureOwnerKey(INTERFACE_GROUP,name);
+        const lineStat=item?lineStats.current.get(statKey):lineStats.previous.get(statKey);
         const select=()=>{onOpenFeaturesChange?.([featureId]);onSelect?.(chosen,!!item);};
         return <section key={name} className={`feature-card${future?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={isFocused} data-focused={isFocused}>
           <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={isFocused} onClick={select} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();select();}}}>
-            {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":" diff-modified"}`} aria-hidden="true">{marker}</span>:null}<MarkdownView markdown={interfaceMethodName(name)}/>
+            {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":" diff-modified"}`} aria-hidden="true">{marker}</span>:null}<MarkdownView markdown={chosen.title||interfaceMethodName(name)}/><FeatureSourceStats stat={lineStat} maxLineCount={lineStats.maxLineCount} comparisonActive={comparisonActive}/>
           </div>
         </section>;
       })}

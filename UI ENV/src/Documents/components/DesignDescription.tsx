@@ -1,6 +1,6 @@
 "use client";
 
-import type { DesignReading, ProjectSnapshotDTO } from "@/shared/bridge/appBridge";
+import type { DesignReading, LegacyDemoSourceClaim, ProjectSnapshotDTO, SourceClaim } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
@@ -9,14 +9,22 @@ import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
 type Feature={summary:string;descriptionMarkdown:string;isFuture?:boolean};
 type FeatureGroup={title:string;features:Feature[]};
 type OwnerRangeMap = ProjectSnapshotDTO["sourceOwnership"];
-type FeatureLineStat = { lineCount:number; addedLines:number; removedLines:number };
+export type FeatureLineStat = { lineCount:number; addedLines:number; removedLines:number };
+export type FeatureLineStats = {current:Map<string,FeatureLineStat>;previous:Map<string,FeatureLineStat>;maxLineCount:number};
 type SourceDiffFile = { path:string; patch:string; binary?:boolean };
-const featureOwnerKey=(groupTitle:string,summary:string)=>JSON.stringify([groupTitle,summary]);
+export const featureOwnerKey=(groupTitle:string,summary:string)=>JSON.stringify([groupTitle,summary]);
+function claimMatchesFeature(claim:SourceClaim|LegacyDemoSourceClaim,aspectPath:string,groupTitle:string,summary:string) {
+  if(!("owner" in claim))return false;
+  const owner=claim.owner;
+  if(owner.aspect!==aspectPath)return false;
+  if(owner.kind==="feature")return owner.groupTitle===groupTitle&&owner.featureSummary===summary;
+  return groupTitle==="Interface"&&owner.kind==="interface"&&owner.signature===summary;
+}
 function ownedLineCount(ownership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,summary:string) {
   let count=0;
   for(const record of Object.values(ownership||{})) {
     if(Array.isArray(record))continue;
-    for(const claim of record.claims)if("owner" in claim&&claim.owner.kind==="feature"&&claim.owner.aspect===aspectPath&&claim.owner.groupTitle===groupTitle&&claim.owner.featureSummary===summary)
+    for(const claim of record.claims)if(claimMatchesFeature(claim,aspectPath,groupTitle,summary))
       count+=claim.ranges.reduce((total,[start,end])=>total+end-start+1,0);
   }
   return count;
@@ -24,7 +32,7 @@ function ownedLineCount(ownership:OwnerRangeMap|undefined,aspectPath:string,grou
 function lineIsOwned(ownership:OwnerRangeMap|undefined,path:string,line:number,aspectPath:string,groupTitle:string,summary:string) {
   const record=ownership?.[path];
   if(!record||Array.isArray(record))return false;
-  return record.claims.some(claim=>"owner" in claim&&claim.owner.kind==="feature"&&claim.owner.aspect===aspectPath&&claim.owner.groupTitle===groupTitle&&claim.owner.featureSummary===summary&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
+  return record.claims.some(claim=>claimMatchesFeature(claim,aspectPath,groupTitle,summary)&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
 }
 function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,summary:string) {
   let addedLines=0,removedLines=0;
@@ -42,7 +50,7 @@ function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap
   }
   return {addedLines,removedLines};
 }
-function buildFeatureLineStats(reading:DesignReading|undefined,previousReading:DesignReading|undefined,comparisonActive:boolean,aspectPath:string,currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,diffFiles:SourceDiffFile[]) {
+export function buildFeatureLineStats(reading:DesignReading|undefined,previousReading:DesignReading|undefined,comparisonActive:boolean,aspectPath:string,currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,diffFiles:SourceDiffFile[]):FeatureLineStats {
   const current=new Map<string,FeatureLineStat>(),previous=new Map<string,FeatureLineStat>();
   for(const group of reading?.featureGroups||[])for(const feature of group.features)current.set(featureOwnerKey(group.title,feature.summary),{lineCount:ownedLineCount(currentOwnership,aspectPath,group.title,feature.summary),addedLines:0,removedLines:0});
   for(const group of previousReading?.featureGroups||[])for(const feature of group.features)previous.set(featureOwnerKey(group.title,feature.summary),{lineCount:ownedLineCount(previousOwnership,aspectPath,group.title,feature.summary),addedLines:0,removedLines:0});
@@ -56,7 +64,7 @@ function buildFeatureLineStats(reading:DesignReading|undefined,previousReading:D
   const visibleCounts=[...visibleKeys].map(key=>Math.max(current.get(key)?.lineCount||0,previous.get(key)?.lineCount||0));
   return {current,previous,maxLineCount:Math.max(0,...visibleCounts)};
 }
-function FeatureSourceStats({stat,maxLineCount,comparisonActive}:{stat?:FeatureLineStat;maxLineCount:number;comparisonActive:boolean}) {
+export function FeatureSourceStats({stat,maxLineCount,comparisonActive}:{stat?:FeatureLineStat;maxLineCount:number;comparisonActive:boolean}) {
   if(!stat||stat.lineCount===0&&stat.addedLines===0&&stat.removedLines===0)return null;
   return <span className="feature-card__source-stats" aria-label={stat.lineCount+" 行源码"+(comparisonActive?", 新增 "+stat.addedLines+" 行，删除 "+stat.removedLines+" 行":"")}>
     <span className="feature-card__source-count">{stat.lineCount} 行</span>
@@ -93,7 +101,7 @@ function FeatureCard({ feature, previous, comparisonActive, currentVersionLabel,
   );
 }
 
-function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLabel, previousVersionLabel, lineStats, maxLineCount, openFeatures, onOpenFeaturesChange, onSelectFeature }: { group: FeatureGroup; previous?:FeatureGroup; comparisonActive:boolean; currentVersionLabel?:string; previousVersionLabel?:string; lineStats:{current:Map<string,FeatureLineStat>;previous:Map<string,FeatureLineStat>};maxLineCount:number;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void }) {
+function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLabel, previousVersionLabel, lineStats, maxLineCount, openFeatures, onOpenFeaturesChange, onSelectFeature }: { group: FeatureGroup; previous?:FeatureGroup; comparisonActive:boolean; currentVersionLabel?:string; previousVersionLabel?:string; lineStats:FeatureLineStats;maxLineCount:number;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void }) {
   const removed=comparisonActive&&!group.features.length&&!!previous?.features.length;
   const currentFeatures=new Map(group.features.map(feature=>[feature.summary,feature]));
   const previousFeatures=new Map((previous?.features || []).map(feature=>[feature.summary,feature]));
@@ -125,11 +133,11 @@ function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLab
   );
 }
 
-export function DesignDescription({ reading, previousReading, comparisonActive=false, currentVersionLabel, previousVersionLabel, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], openFeatures, onOpenFeaturesChange, onSelectFeature, excludeGroupTitles=[] }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; currentVersionLabel?:string; previousVersionLabel?:string; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void;excludeGroupTitles?:string[] }) {
+export function DesignDescription({ reading, previousReading, comparisonActive=false, currentVersionLabel, previousVersionLabel, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], lineStats:sharedLineStats, openFeatures, onOpenFeaturesChange, onSelectFeature, excludeGroupTitles=[] }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; currentVersionLabel?:string; previousVersionLabel?:string; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];lineStats?:FeatureLineStats;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void;excludeGroupTitles?:string[] }) {
   const currentGroups=new Map((reading?.featureGroups || []).map(group=>[group.title,group]));
   const previousGroups=new Map((previousReading?.featureGroups || []).map(group=>[group.title,group]));
   const titles=[...new Set([...currentGroups.keys(),...(comparisonActive?[...previousGroups.keys()]:[])])].filter(title=>!excludeGroupTitles.includes(title));
-  const lineStats=buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
+  const lineStats=sharedLineStats||buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
   return (
     <div className="design-description">
       {titles.map(title => {

@@ -125,13 +125,13 @@ test('an existing Feature with an empty description changed to nonempty uses a p
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.7',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.8',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
   demoDoc:{path:'',markdown:'Demo detail',headText:'Demo detail'},
   ...(historical?{tag}:{}),
   environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',overview:{description:'A comparison environment',dependencies:historical?'Old dependencies':'New dependencies',communication:'Stable communication',startup:'Start command'},parts:{intro:historical?'Old environment':'New environment',domains:[
    {name:'Api',intro:historical?'Old domain':'New domain',documents:[
-    {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]},{title:'Interface',features:historical?[{summary:'interface run()',descriptionMarkdown:'Old README'},{summary:'interface retired()',descriptionMarkdown:'Retired README'}]:[{summary:'interface run()',descriptionMarkdown:'New README'}]}]}}
+    {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]},{title:'Interface',features:historical?[{summary:'interface run()',title:'历史运行标题',descriptionMarkdown:'Old README'},{summary:'interface retired()',descriptionMarkdown:'Retired README'}]:[{summary:'interface run()',title:'当前运行标题',descriptionMarkdown:'New README'}]}]}}
    ]},...(historical?[{name:'Removed Domain',intro:'Only historical domain detail',documents:[{aspect:'Archive',path:'Comparison Env.Removed Domain.Archive',markdown:'',resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Archive features',features:[{summary:'Historical-only Feature',descriptionMarkdown:'Historical-only detail'}]}]}}]}]:[])
   ]}}]
  });
@@ -171,6 +171,9 @@ test('tag comparison stays in the original panes and lets history-only details b
  const domainDiff=body.querySelector('.env-domain-scroll .versioned-detail--text-diff');
  assert.ok(domainDiff?.querySelector('.version-text-diff__line.is-added'));
  assert.ok(domainDiff?.querySelector('.version-text-diff__line.is-removed'));
+ const interfaceCard=body.querySelector('.interface-feature-pane .feature-card__title');
+ await act(async()=>{interfaceCard.click();await flush();});
+ assert.equal(body.querySelector('.workbench-reading-focus__label')?.textContent.trim(),'当前运行标题');
  const retainedFeature=[...body.querySelectorAll('.feature-card')].find(card=>card.textContent.includes('Keeps state'));
  await act(async()=>{retainedFeature.querySelector('.feature-card__title').click();await flush();});
  assert.ok(body.textContent.includes('New state detail'));

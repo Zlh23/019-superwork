@@ -1,6 +1,6 @@
-/** App Bridge Alpha 1.7: project structure, interface Markdown and source files. */
-export type AppBridgeVersion = "Alpha 1.7";
-export type Feature = {summary: string; descriptionMarkdown: string; isFuture?: boolean; implementation?: {path:string;line:number}|null};
+/** App Bridge Alpha 1.8: project structure, interface titles, Markdown and source files. */
+export type AppBridgeVersion = "Alpha 1.8";
+export type Feature = {summary: string; descriptionMarkdown: string; isFuture?: boolean; title?: string; implementation?: {path:string;line:number}|null};
 export type DesignReading = {featureGroups: Array<{title: string; features: Feature[]}>};
 export type ProjectCatalogDTO = {projects:string[];root:string};
 export type SourceOwner =

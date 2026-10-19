@@ -127,7 +127,8 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
             }
             if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
-              (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean"))) {
+              (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") ||
+              (feature.title !== undefined && (group.title !== "Interface" || typeof feature.title !== "string" || !feature.title.trim())))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
             if (group.title !== "Interface" && group.features.some((feature) => Object.hasOwn(feature, "implementation"))) {

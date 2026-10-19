@@ -8,7 +8,7 @@ import { z } from "zod";
 import { safeProjectDir } from "@backend/Workspace/projectPath";
 import { searchProject } from "./searchProject";
 
-type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; implementation?: { path: string; line: number } | null };
+type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null };
 type InterfaceFeature = Feature;
 type FeatureGroup = { title: string; features: Feature[] };
 type AspectDoc = {
@@ -62,6 +62,7 @@ const featureGroupSchema = z.object({
     summary: z.string().trim(),
     descriptionMarkdown: z.string().trim(),
     isFuture: z.boolean().default(false),
+    title: z.string().trim().min(1).optional(),
     implementation: interfaceImplementationSchema.nullable().optional(),
   }).strict()),
 }).strict();
@@ -435,6 +436,34 @@ function assertUniqueInterfaceSignatures(domain: DomainDoc, currentAspectPath: s
   }
 }
 
+function assertUniqueInterfaceTitles(data: ProjectDoc, target: McpTarget, currentAspectPath: string, featureGroups: FeatureGroup[]) {
+  const candidate = featureGroups.find((group) => group.title === "Interface")?.features || [];
+  const titles = new Set<string>();
+  for (const feature of candidate) {
+    const title = feature.title?.trim();
+    if (!title) {
+      if (/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i.test(feature.summary)) {
+        throw new Error(`HTTP Interface 必须提供提炼后的 title：${feature.summary}`);
+      }
+      continue;
+    }
+    if (titles.has(title)) throw new Error(`Interface 标题在项目内重复：${title}`);
+    titles.add(title);
+  }
+  for (const environment of data.environments.filter((item) => targetEnvironment(item, target))) {
+    for (const domain of environment.domains) {
+      for (const aspect of domain.aspects) {
+        const aspectPath = `${environment.name}.${domain.name}.${aspect.aspect}`;
+        if (aspectPath === currentAspectPath) continue;
+        for (const feature of interfaceFeatures(aspect)) {
+          const title = feature.title?.trim();
+          if (title && titles.has(title)) throw new Error(`Interface 标题在项目内重复：${title}`);
+        }
+      }
+    }
+  }
+}
+
 function validateInterfaceImplementations(projectName: string, data: ProjectDoc, features: InterfaceFeature[], aspectPath: string) {
   for (const feature of features) {
     if (!feature.implementation) continue;
@@ -514,7 +543,7 @@ function storedClaimAspect(claim: StoredSourceClaim) {
 }
 
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.7.0-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.8.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
   const targetedProject = { ...project, target: targetSchema };
@@ -652,7 +681,7 @@ export function createMcpHandler() {
     });
   }));
 
-  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。接口是固定 Interface Feature Group 中的 Feature 特化；summary 保存完整接口签名，descriptionMarkdown 保存完整说明与输入输出，implementation 可选 {path,line}。search 用完整接口签名查找 Interface Feature 及其源码。migrateInterfaces 仅用于把当前全局 schemaVersion 4 一次迁移到 5，会把现存接口及其源码归属转为 Interface Feature Group，并移除旧的独立字段。target 可选 main/demo，默认 main；CRUD/search 限制在匹配 scope 的 Environment。", inputSchema: {
+  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。接口是固定 Interface Feature Group 中的 Feature 特化；summary 保存完整接口签名，title 保存项目内唯一的用户可读标题，descriptionMarkdown 保存完整说明与输入输出，implementation 可选 {path,line}。HTTP Interface 必须提供 title。search 用完整接口签名查找 Interface Feature 及其源码。migrateInterfaces 仅用于把当前全局 schemaVersion 4 一次迁移到 5，会把现存接口及其源码归属转为 Interface Feature Group，并移除旧的独立字段。target 可选 main/demo，默认 main；CRUD/search 限制在匹配 scope 的 Environment。", inputSchema: {
     ...targetedProject,
     action: aspectActionSchema.describe("list、read、search、create、update、delete，或一次性 migrateInterfaces"),
     path: text.optional().describe("list 使用 Environment.Domain；read/create/update/delete 使用 Environment.Domain.Aspect"),
@@ -696,6 +725,7 @@ export function createMcpHandler() {
       const interfaceGroups = featureGroups.filter((group) => group.title === "Interface");
       if (interfaceGroups.length > 1) throw new Error("每个 Aspect 只能有一个固定的 Interface Feature Group");
       assertUniqueInterfaceSignatures(domain, targetPath, featureGroups);
+      assertUniqueInterfaceTitles(data, args.target, targetPath, featureGroups);
       validateInterfaceImplementations(args.project, data, (interfaceGroups[0]?.features || []) as InterfaceFeature[], targetPath);
       domain.aspects.push({ aspect, featureGroups });
       return { created: targetPath };
@@ -706,6 +736,7 @@ export function createMcpHandler() {
       const interfaceGroups = args.featureGroups.filter((group) => group.title === "Interface");
       if (interfaceGroups.length > 1) throw new Error("每个 Aspect 只能有一个固定的 Interface Feature Group");
       assertUniqueInterfaceSignatures(domain, targetPath, args.featureGroups);
+      assertUniqueInterfaceTitles(data, args.target, targetPath, args.featureGroups);
       validateInterfaceImplementations(args.project, data, (interfaceGroups[0]?.features || []) as InterfaceFeature[], targetPath);
       aspect.featureGroups = args.featureGroups;
       return { updated: targetPath };

@@ -4,7 +4,7 @@ import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRo
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", demoDescription = "Demo", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.7",
+    version: "Alpha 1.8",
     projectVersionLabel: version,
     name,
     path: "010-my-ai-workspace",

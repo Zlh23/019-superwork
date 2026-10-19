@@ -220,7 +220,7 @@ export function useSourceDiffState({ project, tag, aspect, enabled }: { project:
 }
 
 type OwnerFile={path:string;line:number;aspect:string};
-export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], previousFileStats = [], sourceClaims = [], aspectDisplay = {}, emptyMessage = "暂无已认领源码", selectedFileId = "", onFileSelect, view = "tree", sourceProject = "", aspectPath = "", readCurrentSource = false, targetSourceLine, selectedOwner, ownerFiles=[], activeOwnerFileIndex=-1, onOwnerFileChange }: { state: SourceDiffState; currentSourceFiles?: string[]; currentFileStats?: { path: string; lineCount: number; fileLineCount?: number; ranges?: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean }[]; previousSourceFiles?: string[]; previousFileStats?: {path:string;lineCount:number;fileLineCount?:number;ranges?:Array<[number,number]>;sha256?:string;currentSha256?:string;hashMatches?:boolean}[]; sourceClaims?: Array<SourceClaim | { aspect: string; ranges: Array<[number, number]> }>; aspectDisplay?: Record<string, { domain: string; aspect: string; color: string; aspectColor?:string }>; emptyMessage?: string; selectedFileId?: string; onFileSelect?: (path: string | null) => void; view?: "tree" | "selected"; sourceProject?: string; aspectPath?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; selectedOwner?:SourceOwner|null; ownerFiles?:OwnerFile[]; activeOwnerFileIndex?:number; onOwnerFileChange?:(index:number)=>void }) {
+export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], previousFileStats = [], sourceClaims = [], aspectDisplay = {}, interfaceTitles = {}, emptyMessage = "暂无已认领源码", selectedFileId = "", onFileSelect, view = "tree", sourceProject = "", aspectPath = "", readCurrentSource = false, targetSourceLine, selectedOwner, ownerFiles=[], activeOwnerFileIndex=-1, onOwnerFileChange }: { state: SourceDiffState; currentSourceFiles?: string[]; currentFileStats?: { path: string; lineCount: number; fileLineCount?: number; ranges?: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean }[]; previousSourceFiles?: string[]; previousFileStats?: {path:string;lineCount:number;fileLineCount?:number;ranges?:Array<[number,number]>;sha256?:string;currentSha256?:string;hashMatches?:boolean}[]; sourceClaims?: Array<SourceClaim | { aspect: string; ranges: Array<[number, number]> }>; aspectDisplay?: Record<string, { domain: string; aspect: string; color: string; aspectColor?:string }>; interfaceTitles?:Record<string,string>; emptyMessage?: string; selectedFileId?: string; onFileSelect?: (path: string | null) => void; view?: "tree" | "selected"; sourceProject?: string; aspectPath?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; selectedOwner?:SourceOwner|null; ownerFiles?:OwnerFile[]; activeOwnerFileIndex?:number; onOwnerFileChange?:(index:number)=>void }) {
   const [sourceBody, setSourceBody] = useState<{ key: string; content: string; error: string }>({ key: "", content: "", error: "" });
   const [expandedSourceRangesState, setExpandedSourceRangesState] = useState<{ key: string; ranges: Record<string, boolean> }>({ key: "", ranges: {} });
   const currentLineCounts = new Map(currentFileStats.map(item => [item.path, item.lineCount]));
@@ -234,7 +234,7 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
   const claimAtLine = (line:number) => sourceClaims.find(claim => claim.ranges.some(([start, end]) => line >= start && line <= end));
   const ownerAtLine = (line: number) => {const claim=claimAtLine(line);return claim?"owner" in claim?JSON.stringify(claim.owner):claim.aspect:(isClaimedLine(line)?aspectPath:null);};
   const aspectAtOwnerKey=(key:string|null)=>{if(!key)return null;const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);return claim?"owner" in claim?claim.owner.aspect:claim.aspect:null;};
-  const ownerLabel=(key:string|null)=>{if(!key)return "未认领";const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);if(claim&&"owner" in claim)return claim.owner.kind==="feature"?claim.owner.featureSummary:interfaceMethodName(claim.owner.signature);return aspectDisplay[key]?.aspect||key.split(".").at(-1)||key;};
+  const ownerLabel=(key:string|null)=>{if(!key)return "未认领";const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);if(claim&&"owner" in claim)return claim.owner.kind==="feature"?claim.owner.featureSummary:interfaceTitles[JSON.stringify([claim.owner.aspect,claim.owner.signature])]||interfaceMethodName(claim.owner.signature);return aspectDisplay[key]?.aspect||key.split(".").at(-1)||key;};
   const ownerNavigation=selectedOwner&&activeOwnerFileIndex>=0&&ownerFiles.length>0?<div className="source-diff__owner-navigation"><button type="button" disabled={activeOwnerFileIndex<=0} aria-label="上一个关联源码文件" onClick={()=>onOwnerFileChange?.(activeOwnerFileIndex-1)}>‹</button><span>{activeOwnerFileIndex+1}/{ownerFiles.length}</span><button type="button" disabled={activeOwnerFileIndex>=ownerFiles.length-1} aria-label="下一个关联源码文件" onClick={()=>onOwnerFileChange?.(activeOwnerFileIndex+1)}>›</button></div>:null;
   const isSelectedOwnerLine=(line:number)=>!!selectedOwner&&sourceClaims.some(claim=>"owner" in claim&&JSON.stringify(claim.owner)===JSON.stringify(selectedOwner)&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
   const wasClaimedLine = (line: number) => selectedPreviousFileStats?.ranges?.some(([start, end]) => line >= start && line <= end) ?? false;
@@ -309,15 +309,35 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
             {fileDiff.status === "added" ? "新增" : fileDiff.status === "removed" ? "删除" : "变更"}
           </span>
         </header>
-        {fileDiff.binary ? <p className="source-diff-message">二进制文件发生变化，无法显示文本差异。</p> : <pre className="source-diff-patch"><code>{parsedDiffLines.map((line, index) => (
-          <span className={`source-diff-line is-${line.kind}${Number(line.kind === "removed" ? line.oldLine : line.newLine) === targetSourceLine ? " is-interface-target" : ""}${line.kind!=="removed"&&isSelectedOwnerLine(Number(line.newLine))?" is-owner-selected":""}${line.kind!=="removed"&&isSelectedOwnerLine(Number(line.newLine))&&claimAtLine(Number(line.newLine))?.ranges.some(([start])=>start===Number(line.newLine))?" is-owner-range-start":""}${line.kind!=="removed"&&isSelectedOwnerLine(Number(line.newLine))&&claimAtLine(Number(line.newLine))?.ranges.some(([,end])=>end===Number(line.newLine))?" is-owner-range-end":""}`} style={line.kind!=="removed"&&isSelectedOwnerLine(Number(line.newLine))?{"--owner-accent":aspectDisplay[selectedOwner!.aspect]?.aspectColor||"var(--color-domain-fallback)"} as CSSProperties:undefined} data-source-line={line.kind === "removed" ? line.oldLine : line.newLine || undefined} key={index}>
-            <span className={`source-diff-line__ownership${(line.kind === "removed" ? wasClaimedLine(Number(line.oldLine)) : isClaimedLine(Number(line.newLine))) ? " is-claimed" : ""}${line.kind !== "removed" && selectedFileStats?.hashMatches === false ? " is-stale" : ""}`} aria-hidden="true" />
+        {fileDiff.binary ? <p className="source-diff-message">二进制文件发生变化，无法显示文本差异。</p> : <pre className="source-diff-patch"><code>{parsedDiffLines.map((line, index) => {
+          const sourceLine = Number(line.kind === "removed" ? line.oldLine : line.newLine);
+          const claim = sourceLine ? claimAtLine(sourceLine) : undefined;
+          const claimed = line.kind === "removed" ? wasClaimedLine(sourceLine) : isClaimedLine(sourceLine);
+          const ownerAspectPath = claim
+            ? "owner" in claim ? claim.owner.aspect : claim.aspect
+            : claimed ? aspectPath : null;
+          const ownerColors = ownerAspectPath ? aspectDisplay[ownerAspectPath] : undefined;
+          const domainColor = ownerColors?.color || "var(--color-domain-fallback)";
+          const aspectColor = ownerColors?.aspectColor || "var(--color-domain-fallback)";
+          const selected = line.kind !== "removed" && isSelectedOwnerLine(sourceLine);
+          const selectedClaim = selected ? claimAtLine(sourceLine) : undefined;
+          const className = `source-diff-line is-${line.kind}${sourceLine === targetSourceLine ? " is-interface-target" : ""}${selected ? " is-owner-selected" : ""}${selectedClaim?.ranges.some(([start]) => start === sourceLine) ? " is-owner-range-start" : ""}${selectedClaim?.ranges.some(([, end]) => end === sourceLine) ? " is-owner-range-end" : ""}`;
+          return <span
+            className={className}
+            style={{ "--domain-accent": domainColor, "--aspect-accent": aspectColor, "--owner-accent": aspectColor } as CSSProperties}
+            data-source-line={line.kind === "removed" ? line.oldLine : line.newLine || undefined}
+            key={index}
+          >
+            <span className={`source-diff-line__ownership${claimed ? " is-claimed" : ""}${line.kind !== "removed" && selectedFileStats?.hashMatches === false ? " is-stale" : ""}`} aria-hidden="true">
+              <span className="source-diff-line__ownership-domain" />
+              <span className="source-diff-line__ownership-aspect" />
+            </span>
             <span className="source-diff-line__old">{line.oldLine ?? ""}</span>
             <span className="source-diff-line__new">{line.newLine ?? ""}</span>
             <span className="source-diff-line__marker">{line.kind === "added" ? "+" : line.kind === "removed" ? "−" : line.kind === "context" ? " " : ""}</span>
             <span><SourceTokens tokens={diffHighlight[index] || [{ text: line.source || " " }]} /></span>
-          </span>
-        ))}</code></pre>}
+          </span>;
+        })}</code></pre>}
       </div>;
     } else {
       const bodyIsCurrent = sourceBodyIsCurrent;
@@ -406,9 +426,9 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
                       >
                         <span className="source-reader-fold__ownership" aria-hidden="true"><span className="source-reader-fold__ownership-domain"/><span className="source-reader-fold__ownership-aspect"/></span>
                         <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
+                        <span className="source-reader-fold__range">第 {firstLine}–{lastLine} 行</span>
                         <span className="source-reader-fold__details">
                           <span className="source-reader-fold__hint">{owner?.domain && owner.domain !== currentDomain ? <><span style={{ color: owner.color }}>{owner.domain}.</span><span style={{ color: owner.aspectColor }}>{ownerName.slice(owner.domain.length + 1)}</span></> : <span style={{ color: owner?.aspectColor || ownerColor }}>{ownerName}</span>}</span>
-                          <span className="source-reader-fold__range">第 {firstLine}–{lastLine} 行</span>
                           <span className="source-reader-fold__count">{lastLine - firstLine + 1} 行</span>
                         </span>
                       </button>

@@ -14,6 +14,7 @@ import {VersionComparison, type DemoComparisonDTO} from "@/Layout/components/Ver
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {VersionHistoryControl} from "@/Documents/components/VersionHistoryControl";
 import {SourceDiff, useSourceDiffState, type SourceDiffState} from "@/Documents/components/SourceDiff";
+import {interfaceMethodName} from "@/Documents/interfaceMethodName";
 const EMPTY_SOURCE_READER_STATE:SourceDiffState={files:[],aspectStatus:"unchanged",addedLines:0,removedLines:0,error:"",loading:false};
 import {focusToken} from "@/Context/focusToken";
 import type {DesignReading,Feature,HistoricalProjectSnapshotDTO} from "@/shared/bridge/appBridge";
@@ -139,6 +140,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     const url=new URL(window.location.href);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial Focus is restored from the browser URL.
     setSelectedSourceId(url.searchParams.get("source") || "");
+    const readerMode=url.searchParams.get("reader");
+    if(readerMode==="source"||readerMode==="pseudocode")setReaderMode(readerMode);
     const sourceLine=Number(url.searchParams.get("sourceLine"));
     setSelectedSourceLine(Number.isSafeInteger(sourceLine)&&sourceLine>0?sourceLine:null);
     let changedUrl=false;
@@ -156,6 +159,12 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         setShowVersionComparison(true);
       }
     }
+  },[]);
+  const setReaderModeInUrl=useCallback((mode:"pseudocode"|"source")=>{
+    setReaderMode(mode);
+    const url=new URL(window.location.href);
+    url.searchParams.set("reader",mode);
+    window.history.replaceState(null,"",url.pathname+url.search);
   },[]);
   useEffect(()=>{
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Feature expansion is external URL state on initial load.
@@ -232,20 +241,29 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const currentSourceFiles=aspect?.resolvedImplementationFiles || [];
   const previousSourceFiles=previousAspect?.resolvedImplementationFiles || [];
   const readerInterfaceSignature=selectedSourceOwner?.kind==="interface"?selectedSourceOwner.signature:view.ifaceSig;
+  const interfaceTitlePairs=[...historicalEnvironments,...(payload?.environments||[])].flatMap(environment=>environment.parts.domains.flatMap(sourceDomain=>(sourceDomain.documents||[]).flatMap(document=>{
+    const features=document.reading?.featureGroups.find(group=>group.title==="Interface")?.features||[];
+    return features.map(feature=>[JSON.stringify([document.path,feature.summary]),feature.title||interfaceMethodName(feature.summary)] as const);
+  })));
+  const interfaceTitles=Object.fromEntries(interfaceTitlePairs);
   const findInterfaceFeature=(reading?:DesignReading):Feature|undefined=>reading?.featureGroups.find(group=>group.title==="Interface")?.features.find(feature=>feature.summary===readerInterfaceSignature);
   const currentReaderInterface=findInterfaceFeature(aspect?.reading);
   const previousReaderInterface=findInterfaceFeature(previousAspect?.reading);
-  const interfaceMarkdown=(feature:Feature|undefined)=>feature?`# ${feature.summary}\n\n${feature.descriptionMarkdown}`:"";
+  const interfaceMarkdown=(feature:Feature|undefined)=>{
+    if(!feature)return "";
+    const lines=feature.descriptionMarkdown.replace(/\r\n?/g,"\n").split("\n");
+    const heading=lines[0]?.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/)?.[1]?.replace(/`/g,"").trim();
+    return heading===feature.summary.trim()?lines.slice(1).join("\n").trimStart():feature.descriptionMarkdown;
+  };
   const currentInterfaceMarkdown=interfaceMarkdown(currentReaderInterface);
   const previousInterfaceMarkdown=interfaceMarkdown(previousReaderInterface);
   const readerSourceFiles=[...new Set([...currentSourceFiles,...previousSourceFiles])];
   const readerFileStats=[...(aspect?.resolvedImplementationFileStats||[]),...(previousAspect?.resolvedImplementationFileStats||[]).filter(item=>!aspect?.resolvedImplementationFileStats?.some(current=>current.path===item.path))];
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||previousSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
-  const readerFocusLabel=selectedSourceOwner?.kind==="feature"?selectedSourceOwner.featureSummary:selectedSourceOwner?.kind==="interface"?selectedSourceOwner.signature:selectedSourcePath||view.ifaceSig||"";
+  const readerFocusLabel=selectedSourceOwner?.kind==="feature"?selectedSourceOwner.featureSummary:selectedSourceOwner?.kind==="interface"?(interfaceTitles[JSON.stringify([selectedSourceOwner.aspect,selectedSourceOwner.signature])]||interfaceMethodName(selectedSourceOwner.signature)):view.ifaceSig?(currentReaderInterface?.title||interfaceMethodName(view.ifaceSig)):selectedSourcePath||"";
   const sourceOwnershipRecord=selectedSourcePath?(payload?.sourceOwnership[selectedSourcePath]??activeHistoryProject?.sourceOwnership[selectedSourcePath]):undefined;
   const selectedSourceClaims=Array.isArray(sourceOwnershipRecord)?[]:sourceOwnershipRecord?.claims||[];
   const selectSourceFile=(sourcePath:string|null,line?:number|null,owner:SourceOwner|null=null)=>{setSelectedSourceOwner(owner);const id=sourcePath?focusToken("s",sourcePath):"";
-    setReaderMode("source");
     setSelectedSourceId(id);
     const selectedLine=Number.isSafeInteger(line)&&Number(line)>0?Number(line):null;
     setSelectedSourceLine(selectedLine);
@@ -319,11 +337,11 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}</p> : null}
           {showProjectSummary||showDemoSummary ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
-            {showProjectSummary ? <section className="workbench-project-summary" aria-label="项目详情"><div className="workbench-project-summary__heading"><h2>项目详情</h2>{payload?.versionHistory ? <VersionHistoryControl history={payload.versionHistory} projectName={payload.name}/> : null}</div>{activeHistoryProject&&projectSummaryChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentProjectSummaryPresent?currentProjectSummary:null} previousText={previousProjectSummaryPresent?previousProjectSummary:null} currentPresent={currentProjectSummaryPresent} previousPresent={previousProjectSummaryPresent} entityName="项目详情" showHeader={false}/>:currentProjectSummaryPresent?<MarkdownView markdown={currentProjectSummary}/>:activeHistoryProject&&previousProjectSummaryPresent?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousProjectSummary} currentPresent={false} previousPresent entityName="项目详情" showHeader={false}/>:null}</section> : <section className="workbench-project-summary" aria-label="Demo 详情"><h2>Demo 详情</h2><MarkdownView markdown={payload!.demoDoc.markdown}/></section>}
+            {showProjectSummary ? <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情"><div className="workbench-project-summary__heading"><h2>项目详情</h2>{payload?.versionHistory ? <VersionHistoryControl history={payload.versionHistory} projectName={payload.name}/> : null}</div>{activeHistoryProject&&projectSummaryChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentProjectSummaryPresent?currentProjectSummary:null} previousText={previousProjectSummaryPresent?previousProjectSummary:null} currentPresent={currentProjectSummaryPresent} previousPresent={previousProjectSummaryPresent} entityName="项目详情" showHeader={false}/>:currentProjectSummaryPresent?<MarkdownView markdown={currentProjectSummary}/>:activeHistoryProject&&previousProjectSummaryPresent?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousProjectSummary} currentPresent={false} previousPresent entityName="项目详情" showHeader={false}/>:null}</section> : <section className="workbench-project-summary" aria-label="Demo 详情"><h2>Demo 详情</h2><MarkdownView markdown={payload!.demoDoc.markdown}/></section>}
             {environmentContent}
           </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
         </section>
-        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath,groupTitle,summary)=>{setReaderMode("source");selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}} onSelectInterface={(aspectPath,feature,isCurrent)=>{const owner:SourceOwner={kind:"interface",aspect:aspectPath,signature:feature.summary};if(isCurrent)selectSourceOwner(owner,feature.implementation);else if(feature.implementation)selectSourceFile(feature.implementation.path,feature.implementation.line,owner);else setSelectedSourceOwner(owner);setReaderMode("pseudocode");}}/></main></section>
+        <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath,groupTitle,summary)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}} onSelectInterface={(aspectPath,feature,isCurrent)=>{const owner:SourceOwner={kind:"interface",aspect:aspectPath,signature:feature.summary};if(isCurrent)selectSourceOwner(owner,feature.implementation);else if(feature.implementation)selectSourceFile(feature.implementation.path,feature.implementation.line,owner);else setSelectedSourceOwner(owner);}}/></main></section>
         <section className="workbench-card workbench-interface" aria-label="源码与警告">
           <WorkspaceSplit id="readerComposition" className="workbench-interface-layout">
             <WorkspaceSplit id="readerTop" className="workbench-reader-top">
@@ -341,18 +359,18 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
             </WorkspaceSplit>
             <section className="workbench-interface-reading" aria-label="阅读器">
               <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
-                <button type="button" role="tab" id="workbench-reading-tab-pseudocode" aria-controls="workbench-reading-panel" aria-selected={readerMode==="pseudocode"} className={`workbench-reading-tab${readerMode==="pseudocode"?" is-active":""}`} onClick={()=>setReaderMode("pseudocode")}><span aria-hidden="true">¶</span>伪代码</button>
-                <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderMode("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
+                <button type="button" role="tab" id="workbench-reading-tab-pseudocode" aria-controls="workbench-reading-panel" aria-selected={readerMode==="pseudocode"} className={`workbench-reading-tab${readerMode==="pseudocode"?" is-active":""}`} onClick={()=>setReaderModeInUrl("pseudocode")}><span aria-hidden="true">¶</span>伪代码</button>
+                <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
                 {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
               </div>
               <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="pseudocode"?"workbench-reading-tab-pseudocode":"workbench-reading-tab-source"}>
                 {readerMode==="pseudocode"
-                  ? !readerInterfaceSignature?<p className="workbench-empty">选择 Interface Feature 查看伪代码</p>:!currentReaderInterface&&!previousReaderInterface?<p className="workbench-empty">找不到所选 Interface Feature</p>:activeHistoryProject&&currentInterfaceMarkdown!==previousInterfaceMarkdown
+                  ? !readerInterfaceSignature?<p className="workbench-empty">选择 Interface Feature 查看伪代码</p>:!currentReaderInterface&&!previousReaderInterface?<p className="workbench-empty">找不到所选 Interface Feature</p>:<><h2 className="workbench-interface-signature">{readerInterfaceSignature}</h2>{activeHistoryProject&&currentInterfaceMarkdown!==previousInterfaceMarkdown
                     ? <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentInterfaceMarkdown||null} previousText={previousInterfaceMarkdown||null} currentPresent={!!currentReaderInterface} previousPresent={!!previousReaderInterface} entityName="Interface" showHeader={false}/>
-                    : <MarkdownView className="workbench-reading-pseudocode" markdown={currentInterfaceMarkdown||previousInterfaceMarkdown}/>
+                    : <MarkdownView className="workbench-reading-pseudocode" markdown={currentInterfaceMarkdown||previousInterfaceMarkdown}/>}</>
                   : comparisonSourceDiffState
-                    ? <SourceDiff state={comparisonSourceDiffState} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} previousSourceFiles={previousSourceFiles} previousFileStats={previousAspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
-                    : <SourceDiff state={EMPTY_SOURCE_READER_STATE} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
+                    ? <SourceDiff state={comparisonSourceDiffState} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} previousSourceFiles={previousSourceFiles} previousFileStats={previousAspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
+                    : <SourceDiff state={EMPTY_SOURCE_READER_STATE} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
                 }
               </div>
             </section>

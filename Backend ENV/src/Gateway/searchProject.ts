@@ -12,7 +12,7 @@ type SearchEntry = {
   fields: SearchField[];
   embeddingText?: string;
   groupTitle?: string;
-  feature?: { groupTitle: string; summary: string; descriptionMarkdown: string; isFuture: boolean };
+  feature?: { groupTitle: string; summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string };
 };
 
 type EmbeddingInfo = { model: string; revision: string; dimensions: number };
@@ -327,7 +327,7 @@ type SearchProject = {
       introMarkdown: string;
       aspects: Array<{
         aspect: string;
-        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string; isFuture?: boolean; implementation?: { path: string; line: number } | null }> }>;
+        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string; isFuture?: boolean; title?: string; implementation?: { path: string; line: number } | null }> }>;
       }>;
     }>;
   }>;
@@ -456,14 +456,15 @@ export async function searchProject(
             embeddingText: `${aspectPath}\n${group.title}\n${group.features.flatMap((feature) => [feature.summary, feature.descriptionMarkdown]).join("\n")}`,
           });
           for (const feature of group.features) add({
-            type: group.title === "Interface" ? "interface" : "feature", path: aspectPath, breadcrumbs: [environment.name, domain.name, aspect.aspect, group.title, feature.summary],
+            type: group.title === "Interface" ? "interface" : "feature", path: aspectPath, breadcrumbs: [environment.name, domain.name, aspect.aspect, group.title, group.title === "Interface" ? (feature.title || feature.summary) : feature.summary],
             fields: [
               { name: group.title === "Interface" ? "signature" : "summary", value: feature.summary, weight: 12 },
+              ...(group.title === "Interface" && feature.title ? [{ name: "title", value: feature.title, weight: 12 }] : []),
               { name: "description", value: feature.descriptionMarkdown, weight: 5 },
               ...(group.title === "Interface" && feature.implementation ? [{ name: "implementation", value: `${feature.implementation.path}:${feature.implementation.line}`, weight: 4 }] : []),
             ],
-            embeddingText: `${aspectPath}\n${group.title}\n${feature.summary}\n${feature.descriptionMarkdown}\n${group.title === "Interface" && feature.implementation ? `${feature.implementation.path}:${feature.implementation.line}` : ""}`,
-            feature: { groupTitle: group.title, summary: feature.summary, descriptionMarkdown: feature.descriptionMarkdown, isFuture: feature.isFuture ?? false },
+            embeddingText: `${aspectPath}\n${group.title}\n${feature.title || ""}\n${feature.summary}\n${feature.descriptionMarkdown}\n${group.title === "Interface" && feature.implementation ? `${feature.implementation.path}:${feature.implementation.line}` : ""}`,
+            feature: { groupTitle: group.title, summary: feature.summary, descriptionMarkdown: feature.descriptionMarkdown, isFuture: feature.isFuture ?? false, ...(group.title === "Interface" && feature.title ? { title: feature.title } : {}) },
           });
         }
       }

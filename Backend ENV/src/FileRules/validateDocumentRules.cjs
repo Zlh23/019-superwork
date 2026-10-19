@@ -100,6 +100,7 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
+  const interfaceTitles=new Map();
   warnings.push(...validateAgentSkillInterfaces(path.dirname(fs.realpathSync(docsDir)),workspace.environments));
   const demoSummary=workspace.demoSummaryMarkdown ?? workspace.demoDoc?.markdown;
   if(workspace.environments.some(env=>env.scope==="demo") && (typeof demoSummary!=="string" || !demoSummary.trim())) {
@@ -135,6 +136,15 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
         }
         for(const iface of interfaceFeatures) {
           const name=interfaceKey(iface.summary);
+          if(env.scope!=='demo') {
+            const title=typeof iface.title==='string'?iface.title.trim():'';
+            if(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i.test(iface.summary) && !title)warnings.push(`${env.name}/${domain.name}.${iface.summary}: HTTP Interface 缺少提炼标题`);
+            if(title) {
+              const previous=interfaceTitles.get(title);
+              if(previous)warnings.push(`${aspectPath}: Interface 标题「${title}」与 ${previous} 重复`);
+              else interfaceTitles.set(title,aspectPath);
+            }
+          }
           if(owners.has(name)) {
             const previous=owners.get(name);
             warnings.push(previous===aspectPath

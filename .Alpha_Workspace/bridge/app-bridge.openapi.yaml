@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.7 App Bridge
-  version: 1.7.0-alpha
+  title: Alpha 1.8 App Bridge
+  version: 1.8.0-alpha
 paths:
   /api/projects:
     get:
@@ -301,6 +301,11 @@ components:
         descriptionMarkdown: *a1
         isFuture:
           type: boolean
+        title:
+          type: string
+          minLength: 1
+          description: >-
+            Interface Feature 的用户可读用途标题；普通 Feature 不使用此字段。
         implementation:
           description: >-
             仅 Interface Feature 使用的可选实现位置；必须指向同一接口直接认领源码范围内的行。
@@ -443,7 +448,7 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.7
+          const: Alpha 1.8
         projectVersionLabel: *a1
         name: *a1
         path: *a1

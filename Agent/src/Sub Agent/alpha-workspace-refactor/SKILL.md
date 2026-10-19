@@ -1,6 +1,6 @@
 ---
 name: alpha-workspace-refactor
-description: Refactor or implement a selected project's code against confirmed Alpha Workspace contracts, then synchronize Features, interfaces, and source ownership through MCP. Use when the user requests code changes, restructuring, or behavior changes in an Alpha Workspace-managed project.
+description: Refactor or implement a selected project's code against confirmed Alpha Workspace contracts, then defer full MCP synchronization to alpha-workspace-change. Use when the user requests code changes, restructuring, behavior changes, or maintainer Skill bootstrap in an Alpha Workspace-managed main project.
 ---
 
 # Alpha Workspace Refactor
@@ -17,7 +17,7 @@ Before changing code, use `alpha-workspace-change` (which retrieves context thro
 
 **Input:** Target project identifier selected by the user or task configuration, confirmed user requirement, bounded code scope, and the context returned by `alpha-workspace-context`.
 
-**Output:** Code changes, MCP updates to the affected Feature/interface/source ownership, verification commands and actual results, and any unresolved cross-Aspect issue.
+**Output:** Code changes (including a new maintainer `SKILL.md` when bootstrapping), verification commands and actual results, handoff evidence that `alpha-workspace-change` completed post-change synchronization for every actually affected impact category, and any unresolved cross-Aspect issue. Specifying a bootstrap procedure is not evidence that bootstrap completed.
 
 ## Workflow
 
@@ -27,10 +27,30 @@ Before changing code, use `alpha-workspace-change` (which retrieves context thro
 3. If an MCP prerequisite read or write fails, stop before code edits. Never bypass MCP by editing backing project JSON directly.
 4. Interpret the confirmed outcome and bounded scope; clarify material ambiguity through Main Agent before editing. Do not turn a symptom or guessed technical fix into a Feature.
 5. Confirm actual consumers and behavior before editing or removing code. Work within the named Environment/Domain/Aspect; route cross-scope conflicts to the project owner instead of silently changing unrelated ownership.
-6. Before changing an exported callable or type, inspect its imports across Domain boundaries. If another Domain consumes it, update the provider Domain Interface and exact implementing Aspect through MCP in the same unit; synchronize affected callers and complete source claims. Do not promote same-Domain helpers to public interfaces.
+6. Before changing an exported callable or type, inspect its imports across Domain boundaries. If another Domain consumes it, ensure the provider Domain Interface and exact implementing Aspect are updated through MCP in the same unit (via the post-change `alpha-workspace-change` sync, or via design when the public contract must change first); synchronize affected callers. Do not promote same-Domain helpers to public interfaces.
 7. When a relevant test suite exists, run it before code edits and record the baseline. Implement one coherent unit from the saved Feature contract. Preserve confirmed interfaces and behavior except for the Feature changes explicitly recorded in MCP.
-8. Keep MCP documents synchronized with implementation: update actual Feature deltas, interface contracts, and source ownership as needed, then read back the affected Feature, interface, and ownership records (including unchanged records used for acceptance or attribution) and inspect `state.warnings`. If no contract change was needed, confirm the original Feature remains accurate. Follow the target project's documented test-file locations; do not register tests as production source unless its contract requires it. Resolve warnings within scope before handoff. Never edit `.Alpha_Workspace/project.json` directly.
-9. Run the requested checks after implementation. Report Feature additions/updates/removals, changed/deleted files, rationale, baseline and final command results, and unverified items. Do not commit or push without explicit authorization.
+8. **Post-change synchronization — defer entirely to `alpha-workspace-change`.** After any code, config, or Skill-file edit in this unit, invoke (or return to) `alpha-workspace-change` and require it to run its full impact checklist and post-change synchronize steps for every category that might be stale—not a narrower Features/interfaces/source-claims-only pass. That shared Skill is the canonical checklist covering:
+   - Project display metadata
+   - Environment overview (`description` / `dependencies` / `communication` / `startup`)
+   - Domain `introMarkdown`
+   - Aspect / Feature Group / Feature
+   - Domain Interface as specialized Feature + implementing Aspect
+   - Skill ↔ same-name Interface records
+   - Source ownership (complete hashes and line ranges)
+   - Readback of updated and acceptance-held records, plus `state.warnings`
+   - Version history **only** when the user explicitly authorizes a project version advance
+   Follow the target project's documented test-file locations; do not register tests as production source unless its contract requires it. Resolve in-scope warnings before handoff. Never edit `.Alpha_Workspace/project.json` directly. Do not invent a local subset checklist that replaces this deferral.
+9. Run the requested checks after implementation. Report Feature additions/updates/removals (as confirmed by the shared sync), changed/deleted files, rationale, baseline and final command results, whether `alpha-workspace-change` completed its full post-change sync, and unverified items. Do not commit or push without explicit authorization.
+
+### Maintainer Skill bootstrap (main only)
+
+When the operating context has no callable maintenance Skill for the target main project—no on-disk Skill the Agent can invoke **and** matching MCP Interface Feature with complete `source_ownership`—this Skill may create the physical Skill file as the bounded implementation step of bootstrap. Prefer registering the shared default Interface `alpha-workspace-change` unless Main explicitly approves another maintainer name.
+
+1. Confirm the target project documents an Agent source layout for Skills, **or** Main/user has explicitly approved another convention for where Agent Skills live. If neither exists, **stop** and report that missing decision; do not invent a path or copy Skill files from unrelated repos.
+2. Route MCP document design (Agent Environment as needed, Domain, Aspect, and the maintenance Interface Feature whose `summary` matches the Skill `name`, with `implementation.path`/`line` aimed at the approved layout) to `alpha-workspace-design`. Read back those records and inspect `state.warnings` before writing files.
+3. Under that documented or explicitly approved layout only, create the corresponding `SKILL.md` (content that makes the maintainer callable—typically pointing operators at the shared `alpha-workspace-change` workflow). Do not place it under an invented or foreign-repo path.
+4. Hand off to `alpha-workspace-change` to register the Interface (if still incomplete) and **complete** `source_ownership` for the new Skill file, then read back ownership (`hashMatches=true`), the Interface Feature, and `state.warnings`. Fix or report Skill-pair / ownership gaps before claiming success.
+5. **Do not claim bootstrap is done** merely because this procedure was specified or partially followed. Bootstrap is complete only after the validated on-disk Skill + same-name Interface + complete ownership pair exists and warnings for that path are cleared or explicitly reported. Then resume ordinary Feature-first work for the original request via `alpha-workspace-change`.
 
 When the work requires judging whether the result satisfies the contracts, use `alpha-workspace-review` as a separate review pass.
 

@@ -1,36 +1,77 @@
 ---
 name: alpha-workspace-change
-description: Route implementation requests, including small debugging, bug fixes, and UI presentation tweaks, through the relevant Feature contract before code and synchronize affected records through Alpha Workspace MCP afterward.
+description: Default Alpha Workspace maintenance Skill. Feature-first: confirm or update the Feature contract before code, impact-check all data categories, then synchronize only actually affected MCP records and read them back with warnings.
 ---
 
 # Alpha Workspace Change
+
+Default maintenance Skill for any selected Alpha Workspace project. Every managed project must have at least one callable maintenance Skill; this shared Skill is that default entry. Preserve Feature-first. After implementation, synchronize every actually affected saved record through Alpha Workspace MCP—never by editing `.Alpha_Workspace/project.json`.
 
 ## Interface
 
 **Name:** `alpha-workspace-change`
 
-**Input:** The selected host project and target, user intent or observed defect, relevant Feature/context records, and scope limits.
+**Input:** Explicit `project` and `target`, user intent or observed defect, relevant Feature/context records, and scope limits.
 
-**Output:** A confirmed Feature contract or Feature delta with its MCP readback, an implementation handoff, and post-change readback of affected Features, interfaces, source ownership, and warnings.
+**Output:** Confirmed Feature contract or Feature delta with MCP readback; an impact checklist (review vs rewrite); implementation handoff; post-change readback of every actually updated record plus acceptance-held records; and `state.warnings`.
+
+## Impact categories (review every change; rewrite only when content is stale)
+
+For each request, list which categories *might* be affected, then update **only** records whose content is made inaccurate by actual changed behavior, configuration, or contracts. Reviewing for impact is mandatory; rewriting untouched accurate records is forbidden.
+
+| Category | MCP surface | When to update |
+| --- | --- | --- |
+| Project display metadata | `environment` `configure` (`projectName`, `summaryMarkdown`, `versionLabel`; `projectName`/`versionLabel` only on `target=main`) | Display name, project/demo summary, or toolbar version label no longer matches reality |
+| Environment overview | `environment` `read`/`update` — `overview.description`, `dependencies`, `communication`, `startup` | Runtime purpose, deps, external/internal links, or startup commands changed |
+| Domain responsibilities | `domain` `read`/`update` — `introMarkdown` | Domain duty wording no longer matches what the Domain does |
+| Aspect / Feature Group / Feature | `aspect` `read`/`update` (Feature Groups and Features) | Observable behavior, grouping, or Aspect composition changed; Feature-first gate for behavior |
+| Domain Interface + implementing Aspect | `aspect` Interface Feature Group (same-name Interface Feature) and the Aspect that implements it | Public contract, signature text, or implementing Aspect binding changed |
+| Skill ↔ same-name Interface | Skill file on disk + MCP Interface Feature whose `summary` matches the Skill `name` | Any edit to a `SKILL.md` (or equivalent) that is the Interface implementation |
+| Source ownership | `source_ownership` `read`/`update` — full claims, hashes, line ranges | File lines or ownership mapping changed; Aspect is aggregate only, never a direct owner |
+| Warnings | `state` / response `state.warnings` | Always inspect after writes; fix or explicitly report document warnings |
+| Version history | `version_history` | **Only** when the user explicitly authorizes a project version advance—never from ordinary code/Git changes |
 
 ## Workflow
 
-1. Use `alpha-workspace-context` with explicit `project` and `target`, unless the caller passes fresh, target-scoped MCP context and Feature readback from the current task. Search for the relevant Feature if its path is unknown, then ensure its current record has been read before inspecting implementation code. Do this for all implementation requests, including a one-line debug fix, a small bug, and a visual or CSS adjustment.
-   - When working on versioned contracts or old tags in `010-my-ai-workspace`, read the `version_history` MCP value for manual legacy handling. This guide does not authorize automatic migrations or edits to historical records.
-2. Classify the request against the Feature:
-   - If the requested observable behavior or presentation changes, update the Feature through MCP and read it back before code.
-   - If actual behavior violates a Feature that still accurately describes the intended result, keep that Feature as the acceptance contract and fix the implementation without changing the Feature.
-   - If the Feature is missing, inaccurate, or the intended behavior is unclear, stop at the contract gate; resolve intent and update/read back the Feature before code.
-   - For a purely internal refactor, identify the still-accurate Feature and record that behavior is unchanged.
-   - Treat `isFuture=true` as a future placeholder, not a current implementation or review requirement. If the user explicitly asks to start it, first update it through MCP to `isFuture=false`, read it back, and only then route implementation.
-   - When source lines change, ensure each affected file's complete ownership claim set still covers every line exactly once, directly through Features or Interfaces, and confirm its hash only after reviewing the new line mapping. Aspect is an aggregate, never a direct owner.
-3. Route implementation only after the contract gate. For `target=main`, use the Main/Sub design and implementation Skills. For `target=demo`, the Demo Agent owns the Demo Feature update through MCP and only modifies Demo source; do not route Demo work through Main-only design or access `target=main`.
-4. After implementation, synchronize actual Feature, interface, and source-ownership changes through MCP. Read back the affected Feature, interface, and ownership records (including unchanged records used for acceptance or attribution) and inspect `state.warnings`; report any unchanged contract explicitly.
-5. If the required MCP read or write fails, stop before dependent code edits and report the blocker. Never bypass MCP by editing the backing project JSON directly.
+1. **Scope and maintenance gate.** Require explicit `project` and `target` on every MCP call. Use `alpha-workspace-context` (or equivalent) unless the caller already passed fresh, target-scoped MCP context and Feature readback for this task. Do not inspect or modify Demo docs/source unless `target=demo` and the Demo Agent owns the work.
+   - **Callable-maintainer check.** In the selected operating context, verify a callable maintenance Skill exists for the target project: both (a) an on-disk Skill file the operating Agent can invoke and (b) a matching MCP Interface Feature (`summary` = Skill `name`) with complete `source_ownership` for that file. Backend Skill-pair warnings appear only when an Agent Environment already exists—do not treat “no Agent Environment / no warnings” as proof that a maintainer is present.
+   - **Missing contract/file pair — bootstrap (do not claim the project has a maintainer until the full pair is validated).** Prefer the shared default Interface `alpha-workspace-change`. Use the operating Agent’s already-available generic maintenance Skill plus Alpha Workspace MCP and the **target project’s** documented source-implementation workflow; do not manually copy Skill files across unrelated repos or invent paths.
+     1. Confirm the target has a documented Agent source layout (or an explicitly approved convention for where Agent Skills live). If neither exists, **stop** and report that exact missing decision; do not assume a path.
+     2. Route to `alpha-workspace-design` to create and read back only the missing MCP structure for the maintainer: Agent `environment` (as needed), Domain, Aspect, and the maintenance Interface Feature (same-name as the Skill), with `implementation.path`/`line` aimed at the approved layout. Read back those records and inspect `state.warnings`.
+     3. Route to the bounded implementation Skill (`alpha-workspace-refactor` for `target=main`, or the Demo Agent’s implementation Skill for `target=demo`) to create the corresponding `SKILL.md` under that documented Agent source layout—not under an invented or foreign-repo path.
+     4. Through MCP, register **complete** `source_ownership` for the new Skill file (full line coverage, Interface owner), then read back ownership (`hashMatches=true`) and the Interface Feature, and confirm `state.warnings` has no Skill-pair / ownership gaps for that path.
+     5. Only after that validated pair exists, resume ordinary Feature-first work for the original request.
+
+2. **Feature-first contract gate.** Search for the relevant Feature if its path is unknown (`search` or `aspect` `search`), then `aspect` `read` it before inspecting implementation code. Do this for all implementation requests, including one-line debug fixes, small bugs, and visual/CSS tweaks.
+   - If observable behavior or presentation must change: update the Feature through MCP and read it back **before** code.
+   - If runtime still violates a Feature that accurately describes the intended result: keep that Feature as the acceptance contract; fix implementation only.
+   - If the Feature is missing, inaccurate, or intent is unclear: stop at the contract gate; resolve intent and update/read back the Feature before code.
+   - Pure internal refactor: identify the still-accurate Feature and record that visible behavior is unchanged; still run the impact checklist (Domain/Aspect wording may need updates even when Features stay).
+   - Treat `isFuture=true` as a placeholder. If the user asks to start it, first MCP-update to `isFuture=false`, read back, then implement.
+   - When working on versioned contracts or old tags, read `version_history` for manual legacy handling only; do not auto-migrate historical records.
+
+3. **Pre-change impact checklist.** Before coding, record which of the impact categories above *might* be touched (Project → Environment → Domain → Aspect / Feature Group / Feature → Interface → Skill → source ownership → version history). Prefer reading current records for categories that look relevant. Distinguish *review* (must consider) from *rewrite* (only if content is wrong after the change).
+
+4. **Route implementation** only after the contract gate. For `target=main`, use Main/Sub design and implementation Skills. For `target=demo`, the Demo Agent owns Demo Feature updates through MCP and only modifies Demo source; do not route Demo work through Main-only design or access `target=main`.
+
+5. **Post-change synchronize (actual impact only).** After code/config/Skill edits, walk the impact checklist against *what actually changed*. Through MCP, update every stale record in the categories above; skip categories whose saved content remains accurate. Required alignments when applicable:
+   - Project display metadata via `environment` `configure`.
+   - Environment `description` / `dependencies` / `communication` / `startup` via `environment` `update`.
+   - Domain `introMarkdown` via `domain` `update`.
+   - Aspect Feature Groups/Features via `aspect` `update`.
+   - Domain Interface Features and their implementing Aspects via `aspect` (Interface Feature Group).
+   - Skill file content and its same-name Interface Feature (`summary` = Skill `name`); keep `implementation.path`/`line` correct.
+   - Source ownership: each affected file's complete claim set must cover every line exactly once via Feature or Interface owners; confirm hash only after the new line mapping is reviewed (`source_ownership` `update`).
+   - Version history: only if the user explicitly authorized a project version advance.
+
+6. **Readback and warnings.** Read back every record that was updated and every unchanged record still used for acceptance or attribution. Inspect `state.warnings`. Document warnings must be fixed or explicitly reported. Zero structural warnings do not replace checking whether content is outdated. Report any held (intentionally unchanged) contract explicitly.
+
+7. **MCP failure.** If a required MCP read or write fails, stop before dependent code edits and report the blocker. Never bypass MCP by editing the backing project JSON.
 
 ## Boundaries
 
 - Planning-only and read-only requests stop before implementation.
 - Main/Sub Agents use `target=main`; Demo Agent uses `target=demo` on every MCP call and stays within Demo records and `.Demo/` source.
-- This Skill routes the work and contract gate; the responsible implementation Skill performs code changes and verification.
+- This Skill owns the maintenance route, Feature-first gate, impact checklist, and post-change MCP sync; the responsible implementation Skill performs code changes and verification.
 - Alpha tags have no compatibility promise; use `version_history` when a task touches versioned data or old tags, and do not add adapters unless the user asks.
+- Ordinary code changes never invent version-history entries; only an explicit user-authorized version advance does.

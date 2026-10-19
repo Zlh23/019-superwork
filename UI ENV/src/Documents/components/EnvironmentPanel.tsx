@@ -8,7 +8,7 @@ import {displayEnvName} from "@/shared/environmentDisplay";
 import {WorkspaceSplit} from "@/Layout/workspace/WorkspaceLayout";
 import {EnvironmentIntro,EnvironmentIntroComparison,DomainOverview} from "./OverviewSectionsView";
 import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups} from "@/Layout/components/DomainDesignDistribution";
-import {DesignDescription} from "./DesignDescription";
+import {buildFeatureLineStats,DesignDescription} from "./DesignDescription";
 import type {FloatingPreviewTarget} from "@/shared/environmentRuntime";
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {countFeatureChanges} from "@/Layout/versionComparison";
@@ -48,13 +48,13 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
               const prior=previousEnv?.parts.domains.find(item=>item.name===group.id);
               const featureChanges=comparisonActive?countFeatureChanges(currentDomain?.documents||[],prior?.documents||[]):undefined;
               const currentStats=currentDomain?environmentDistributionGroups([currentDomain])[0]?.stats||[]:[];
-              return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges,interfaceCount:domainInterfaceCount(currentDomain)};
+              return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges};
             })} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:activeEnv.name,domain:name})}/>
             <div className="doc-tabbed-panel env-domain-scroll">{activeDomain ? (comparisonActive
-              ? domain && previousDomain && domain.intro.trim()===previousDomain.intro.trim()
-                ? <DomainSection envName={env!.name} domain={domain}/>
-                : <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={domain?.intro ?? null} previousText={previousDomain?.intro ?? null} currentPresent={!!domain} previousPresent={!!previousDomain} entityName="Domain" contentLabel="简介"/>
-              : domain ? <DomainSection envName={activeEnv.name} domain={domain}/> : null) : null}</div>
+                ? domain && previousDomain && domain.intro.trim()===previousDomain.intro.trim()
+                ? <DomainSection envName={env!.name} domain={domain} interfaceCount={domainInterfaceCount(domain)}/>
+                : <div className="domain-section"><div className="domain-overview-scroll"><DomainOverview markdown={domain?.intro ?? previousDomain?.intro ?? ""} interfaceCount={domainInterfaceCount(domain||previousDomain)}/><VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={domain?.intro ?? null} previousText={previousDomain?.intro ?? null} currentPresent={!!domain} previousPresent={!!previousDomain} entityName="Domain"/></div></div>
+              : domain ? <DomainSection envName={activeEnv.name} domain={domain} interfaceCount={domainInterfaceCount(domain)}/> : null) : null}</div>
           </div>
         </WorkspaceSplit>
       </div>
@@ -62,8 +62,8 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
      : null}
   </div>;
 }
-function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
-  return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro}/></div></div>;
+function DomainSection({envName,domain,interfaceCount}:{envName:string;domain:EnvDomain;interfaceCount:number}) {
+  return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro} interfaceCount={interfaceCount}/></div></div>;
 }
 export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,openFeatures,onOpenFeaturesChange,onSelectFeature,onSelectInterface,currentOwnership,previousOwnership,sourceDiffFiles}:AspectPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
@@ -81,6 +81,7 @@ export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENT
   const colors=useMemo(()=>colorsForDomains([...environments,...previousEnvironments].flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments,previousEnvironments]);
   const aspectColors=colorsForAspects(allDocs.map(item=>item.aspect));
   if(!activeEnv || !activeDomain)return <div className="aspect-panel"/>;
+  const featureLineStats=buildFeatureLineStats(aspect?.reading,previousAspect?.reading,comparisonActive,activeAspect?.path||"",currentOwnership,previousOwnership,sourceDiffFiles||[]);
   const activeId=activeAspect?`__document__:${activeAspect.path}`:"";
   return <div className="aspect-panel" aria-label="Aspect 内容"><div className="aspect-panel__scope">
     <div className="domain-content-slot doc-tabbed" style={{"--domain-accent":colors[activeDomain.name]} as CSSProperties}>
@@ -91,8 +92,8 @@ export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENT
       }):[]} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile})}/>
       {activeAspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" style={{"--aspect-accent":aspectColors[activeAspect.aspect]} as CSSProperties} data-env={activeEnv.name} data-domain={activeDomain.name} data-internal-file={activeId} data-entity-type="Aspect">
         <WorkspaceSplit id="aspectFeatureContent" className="domain-design-content-split">
-          <div className="domain-design-desc"><DesignDescription key={activeAspect.path} reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} aspectPath={activeAspect.path} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelectFeature={(groupTitle,summary)=>onSelectFeature?.(activeAspect.path,groupTitle,summary)} excludeGroupTitles={["Interface"]}/></div>
-          <InterfaceFeaturePane reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelect={(feature,isCurrent)=>{onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile:activeId,interface:feature.summary});onSelectInterface?.(activeAspect.path,feature,isCurrent);}}/>
+          <div className="domain-design-desc"><DesignDescription key={activeAspect.path} reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} aspectPath={activeAspect.path} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} lineStats={featureLineStats} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelectFeature={(groupTitle,summary)=>onSelectFeature?.(activeAspect.path,groupTitle,summary)} excludeGroupTitles={["Interface"]}/></div>
+          <InterfaceFeaturePane reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} aspectPath={activeAspect.path} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} lineStats={featureLineStats} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelect={(feature,isCurrent)=>{onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile:activeId,interface:feature.summary});onSelectInterface?.(activeAspect.path,feature,isCurrent);}}/>
         </WorkspaceSplit>
       </div> : null}
     </div>

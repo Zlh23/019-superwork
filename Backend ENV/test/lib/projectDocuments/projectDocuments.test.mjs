@@ -17,8 +17,8 @@ test('valid project.json loads and normalizes', () => {
   const model = readProject(docsDir);
 
   assert.equal(model.projectDoc.path, '.Alpha_Workspace/project.json');
-  assert.equal(model.projectDoc.markdown, 'Alpha 1.7 project documentation.');
-  assert.equal(model.projectVersionLabel, 'Alpha 1.7');
+  assert.equal(model.projectDoc.markdown, 'Alpha 1.8 project documentation.');
+  assert.equal(model.projectVersionLabel, 'Alpha 1.8');
   assert.equal(model.environments.length, 1);
   assert.equal(model.environments[0].name, 'Backend ENV');
   assert.equal(model.environments[0].file, '.Alpha_Workspace/project.json');

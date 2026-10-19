@@ -161,6 +161,6 @@ export function EnvironmentIntroComparison({currentOverview,previousOverview,env
       : <VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousSection} currentPresent={false} previousPresent={previousOverview!==null} entityName="Environment"/>}
   </div>;
 }
-export function DomainOverview({markdown}:{markdown:string}) {
-  return <section className="domain-summary-content" aria-label="Domain 简介"><h4>简介</h4><MarkdownView markdown={markdown || "暂无简介"}/></section>;
+export function DomainOverview({markdown,interfaceCount}:{markdown:string;interfaceCount:number}) {
+  return <section className="domain-summary-content" aria-label="Domain 简介"><div className="domain-summary-content__heading"><h4>简介</h4><span className="domain-summary-content__interface-count" aria-label={`${interfaceCount} 个 Interface`}>Interface {interfaceCount}</span></div><MarkdownView markdown={markdown || "暂无简介"}/></section>;
 }
