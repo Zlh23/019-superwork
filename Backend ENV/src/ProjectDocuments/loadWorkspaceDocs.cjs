@@ -2,7 +2,35 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const EXPECTED_SCHEMA_VERSION = 3;
+const EXPECTED_SCHEMA_VERSION = 4;
+
+function normalizeVersionHistory(value) {
+  if (value === undefined) return { agentRules: [], entries: [] };
+  if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.agentRules) || !Array.isArray(value.entries)) {
+    throw new Error("project.json versionHistory 无效");
+  }
+  if (value.agentRules.some((rule) => typeof rule !== "string")) throw new Error("project.json versionHistory.agentRules 无效");
+  for (const entry of value.entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
+        typeof entry.version !== "string" || !entry.version.trim() ||
+        (entry.tag !== undefined && typeof entry.tag !== "string") ||
+        typeof entry.title !== "string" || !entry.title.trim() ||
+        !Array.isArray(entry.changes) || entry.changes.some((item) => typeof item !== "string") ||
+        !Array.isArray(entry.agentGuidance) || entry.agentGuidance.some((item) => typeof item !== "string")) {
+      throw new Error("project.json versionHistory.entries 无效");
+    }
+  }
+  return {
+    agentRules: [...value.agentRules],
+    entries: value.entries.map((entry) => ({
+      version: entry.version,
+      ...(entry.tag === undefined ? {} : { tag: entry.tag }),
+      title: entry.title,
+      changes: [...entry.changes],
+      agentGuidance: [...entry.agentGuidance],
+    })),
+  };
+}
 
 function readJson(docsDir, filename) {
   const filePath = path.join(docsDir, filename);
@@ -42,8 +70,20 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
       throw new Error("project.json 缺少 sourceOwnership 对象");
     }
-    for (const [file, owners] of Object.entries(projectJson.sourceOwnership)) {
-      if (typeof file !== "string" || !Array.isArray(owners) || owners.some((owner) => typeof owner !== "string")) {
+    for (const [file, record] of Object.entries(projectJson.sourceOwnership)) {
+      if (typeof file !== "string") throw new Error(`sourceOwnership 项无效：${file}`);
+      // The independently managed Demo target has not yet migrated. Main ownership
+      // records must use the current Feature/Interface owner schema.
+      if (Array.isArray(record)) {
+        if (record.some((owner) => typeof owner !== "string")) throw new Error(`sourceOwnership 项无效：${file}`);
+        continue;
+      }
+      if (!record || typeof record !== "object" || Array.isArray(record) ||
+          typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+          !Array.isArray(record.claims) || record.claims.some((claim) => !claim ||
+            !(claim.owner && typeof claim.owner === "object" && ["feature", "interface"].includes(claim.owner.kind) && typeof claim.owner.aspect === "string" || typeof claim.aspect === "string") ||
+            !Array.isArray(claim.ranges) || claim.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
+              !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])))) {
         throw new Error(`sourceOwnership 项无效：${file}`);
       }
     }
@@ -88,13 +128,18 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             if (!group || typeof group.title !== "string" || !Array.isArray(group.features)) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
             }
-            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string")) {
+            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
+              (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean"))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
           }
+          const featureGroups = aspect.featureGroups.map((group) => ({
+            ...group,
+            features: group.features.map((feature) => ({ ...feature, isFuture: feature.isFuture ?? false })),
+          }));
           const markdown = [
             `# ${aspect.aspect}`,
-            ...aspect.featureGroups.flatMap((group) => [
+            ...featureGroups.flatMap((group) => [
               `\n## ${group.title}`,
               ...group.features.flatMap((feature) => [`\n### ${feature.summary}`, feature.descriptionMarkdown]),
             ]),
@@ -103,7 +148,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             aspect: aspect.aspect,
             path: `${env.name}.${domain.name}.${aspect.aspect}`,
             markdown,
-            reading: { featureGroups: aspect.featureGroups },
+            reading: { featureGroups },
             implementedInterfaces: aspect.implementedInterfaces,
           };
         });
@@ -111,7 +156,16 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         const interfaces = domain.interfaces.map((iface) => {
           if (!iface || typeof iface.sig !== "string" || !iface.sig.trim()) throw new Error("interfaces[] 缺少 sig");
           if (typeof iface.markdown !== "string") throw new Error(`interfaces[].markdown 无效（${iface.sig}）`);
-          return { sig: iface.sig, markdown: iface.markdown };
+          const implementation = iface.implementation ?? null;
+          if (implementation !== null && (!implementation || typeof implementation !== "object" || Array.isArray(implementation) ||
+              typeof implementation.path !== "string" || !implementation.path.trim() ||
+              implementation.path.startsWith("/") || implementation.path.includes("\\") || implementation.path.includes("\0") ||
+              Object.keys(implementation).some((key) => !["path", "line"].includes(key)) ||
+              implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
+              !Number.isSafeInteger(implementation.line) || implementation.line < 1)) {
+            throw new Error(`interfaces[].implementation 无效（${iface.sig}）`);
+          }
+          return { sig: iface.sig, markdown: iface.markdown, implementation };
         });
 
         return {
@@ -137,9 +191,10 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
       demoDoc,
       environments,
       projectVersionLabel: typeof projectJson.versionLabel === "string" ? projectJson.versionLabel.trim() : "",
+      versionHistory: normalizeVersionHistory(projectJson.versionHistory),
     };
     Object.defineProperty(model, "sourceOwnership", { value: projectJson.sourceOwnership });
     return model;
 }
 
-module.exports = { loadWorkspaceDocs };
+module.exports = { EXPECTED_SCHEMA_VERSION, loadWorkspaceDocs };

@@ -18,11 +18,12 @@ description: Apply concrete user feedback to the Demo target quickly, verify the
 ## Operation
 
 1. Confirm `target=demo` is selected in Alpha Workspace MCP for `010-my-ai-workspace`.
-2. Read the user's feedback; identify the specific requested change or improvement.
-3. Apply the change to the Demo target, prioritizing speed and the requested observable outcome.
-4. Verify: run the demo, capture evidence (screenshots, run output) showing the requested change is in place.
-5. Compare against the feedback and the Demo's own acceptance criteria; report what was resolved, what remains open, and any gaps against that Demo target.
-6. Be ready for the next iteration cycle.
+2. Before inspecting or changing source, use `alpha-workspace-change` with `target=demo` to search/read the relevant Demo Feature. This applies to every iteration, including small debug fixes, bug fixes, and UI/CSS presentation adjustments.
+3. If requested visible behavior changes, update the Demo Feature through MCP and read it back before code. If implementation violates an accurate Demo Feature, preserve it as the acceptance contract. If intent or the Feature is unclear, resolve that before code. Never use Main-only design or `target=main` for Demo work.
+4. Apply the change to the Demo target, prioritizing speed and the requested observable outcome.
+5. Verify: run the demo and capture evidence (screenshots or run output).
+6. Synchronize actual Feature/interface/source-ownership changes through MCP. Read back the affected Feature, interface, and ownership records (including unchanged records used for acceptance or attribution) and inspect `state.warnings`. Compare against the Demo acceptance criteria; report resolution, gaps, and unverified items.
+7. Be ready for the next iteration cycle.
 
 Do not classify lack of Main integration, production readiness, adoption, or migration as a Demo gap unless the user explicitly made it part of the Demo target. Demo Agent focuses on making this Demo effective and does not decide whether it should move into Main.
 

@@ -18,7 +18,7 @@ function fixture(t, projectJson) {
 }
 
 const baseJson = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   name: "Demo",
   summaryMarkdown: "Demo",
   sourceOwnership: {},
@@ -51,13 +51,14 @@ test('loads all six entities without a flow source or compiler',t=>{
   assert.equal(domain.name,'Example');
   assert.equal(domain.intro,'Domain 简介');
   assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:[
-    {summary:'Users can read the data.',descriptionMarkdown:'The reader returns the requested project content.'},
-    {summary:'The reader reports failures.',descriptionMarkdown:'Invalid input produces a clear error instead of an empty snapshot.'},
+    {summary:'Users can read the data.',descriptionMarkdown:'The reader returns the requested project content.',isFuture:false},
+    {summary:'The reader reports failures.',descriptionMarkdown:'Invalid input produces a clear error instead of an empty snapshot.',isFuture:false},
   ]}]);
   assert.equal(aspect.implementedInterfaces.length,1);
   assert.equal(aspect.implementedInterfaces[0],'read() → {{Data}}');
   const iface=domain.interfaces[0];
   assert.equal(iface.sig,'read() → {{Data}}');
+  assert.equal(iface.implementation,null);
   assert.ok(iface.markdown.includes('读取数据'));
 });
 

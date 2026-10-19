@@ -3,9 +3,61 @@
 :root {
   --background: #18181b;
   --foreground: #f4f4f5;
+  /* Canonical frontend palette. Keep role colors here; components consume tokens. */
+  --color-domain-fallback: #6e7681;
+  --color-domain-1: #F3C300;
+  --color-domain-2: #875692;
+  --color-domain-3: #F38400;
+  --color-domain-4: #A1CAF1;
+  --color-domain-5: #C2B280;
+  --color-domain-6: #E68FAC;
+  --color-domain-7: #0067A5;
+  --color-domain-8: #F99379;
+  --color-domain-9: #604E97;
+  --color-domain-10: #F6A600;
+  --color-domain-11: #B3446C;
+  --color-domain-12: #DCD300;
+  --color-domain-13: #882D17;
+  --color-domain-14: #654522;
+  --color-domain-15: #E25822;
+  --color-aspect-1: #8dd3c7;
+  --color-aspect-2: #ffffb3;
+  --color-aspect-3: #bebada;
+  --color-aspect-4: #fb8072;
+  --color-aspect-5: #80b1d3;
+  --color-aspect-6: #fdb462;
+  --color-aspect-7: #b3de69;
+  --color-aspect-8: #fccde5;
+  --color-aspect-9: #d9d9d9;
+  --color-aspect-10: #bc80bd;
+  --color-aspect-11: #ccebc5;
+  --color-aspect-12: #ffed6f;
+  --color-diff-added: #4ade80;
+  --color-diff-added-strong: #3fb950;
+  --color-diff-added-border: #238636;
+  --color-diff-removed: #f87171;
+  --color-diff-removed-strong: #f85149;
+  --color-diff-removed-border: #da3633;
+  --color-diff-modified: #a1a1aa;
+  --color-diff-added-surface: #12261e;
+  --color-diff-added-text: #aff5b4;
+  --color-diff-removed-surface: #2b1719;
+  --color-diff-removed-text: #ffb3ad;
+  --color-diff-hunk-surface: #17233b;
+  --color-diff-hunk: #79c0ff;
+  --color-warning: #f4d27b;
+  --color-error: #fca5a5;
+  --color-focus: #7dd3fc;
+  --color-text-muted: #8b949e;
+  --color-surface-code: #0d1117;
+  --color-surface-code-raised: #161b22;
+  --color-border-code: #30363d;
   --workbench-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 文档正文统一字号 */
-  --ui-font-size: 15px;
+  /* 全工作台只使用这四档语义字号。 */
+  --font-title: 20px;
+  --font-subtitle: 16px;
+  --font-body: 14px;
+  --font-caption: 12px;
   /* 文档阅读语义色 */
   --semantic-status-pass: #39d98a;
   --semantic-status-fail: #ef4444;
@@ -33,7 +85,13 @@ body {
   max-height: 100%;
   overflow: hidden;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--font-body);
 }
+
+h1 { font-size: var(--font-title); }
+h2, h3, h4, h5, h6 { font-size: var(--font-subtitle); }
+small { font-size: var(--font-caption); }
+button, input, select, textarea { font: inherit; }
 
 /* 只锁工作台根；portal 浮层挂在 body 上，不能被一并 overflow:hidden */
 

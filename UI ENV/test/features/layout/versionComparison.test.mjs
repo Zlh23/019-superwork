@@ -4,7 +4,7 @@ import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRo
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", demoDescription = "Demo", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.5",
+    version: "Alpha 1.6",
     projectVersionLabel: version,
     name,
     path: "010-my-ai-workspace",
@@ -103,17 +103,25 @@ test("deleted ancestors retain readable removed descendants on the historical si
   assert.ok(result.find(row => row.label === "详细描述")?.previous?.includes("历史详情"));
 });
 
-test("source ownership compares paths and Aspect claims without source contents", () => {
+test("source ownership compares paths, Feature claims, and hashes without source contents", () => {
+  const owner = aspect => ({kind:"feature",aspect,groupTitle:"功能",featureSummary:"读取"});
   const result = rows(
-    snapshot({ ownership: { "UI ENV/src/new.ts": ["UI ENV.Layout.New"], "UI ENV/src/shared.ts": ["UI ENV.Layout.New"] } }),
-    snapshot({ ownership: { "UI ENV/src/old.ts": ["UI ENV.Layout.Old"], "UI ENV/src/shared.ts": ["UI ENV.Layout.Old"] } }),
+    snapshot({ ownership: {
+      "UI ENV/src/new.ts": {sha256:"new-hash",claims:[{owner:owner("UI ENV.Layout.New"),ranges:[[1,3]]}]},
+      "UI ENV/src/shared.ts": {sha256:"current-hash",claims:[{owner:owner("UI ENV.Layout.New"),ranges:[[1,5]]}]},
+    } }),
+    snapshot({ ownership: {
+      "UI ENV/src/old.ts": {sha256:"old-hash",claims:[{owner:owner("UI ENV.Layout.Old"),ranges:[[1,2]]}]},
+      "UI ENV/src/shared.ts": {sha256:"previous-hash",claims:[{owner:owner("UI ENV.Layout.Old"),ranges:[[1,5]]}]},
+    } }),
   ).filter(item => item.section === "源码认领");
   assert.equal(result.find(item => item.label === "UI ENV/src/new.ts").kind, "added");
   assert.equal(result.find(item => item.label === "UI ENV/src/old.ts").kind, "removed");
-  const changedClaim = result.find(item => item.label === "认领 Aspect" && item.key.includes("shared.ts"));
+  const changedClaim = result.find(item => item.label === "认领 Aspect 与行区间" && item.key.includes("shared.ts"));
   assert.equal(changedClaim.kind, "modified");
-  assert.equal(changedClaim.current, "UI ENV.Layout.New");
-  assert.equal(changedClaim.previous, "UI ENV.Layout.Old");
+  assert.match(changedClaim.current, /UI ENV\.Layout\.New/);
+  assert.match(changedClaim.previous, /UI ENV\.Layout\.Old/);
+  assert.equal(result.find(item => item.label === "认领时 SHA-256" && item.key.includes("shared.ts")).kind, "modified");
 });
 
 test("rows remain paired by section for the two-column view", () => {

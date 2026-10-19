@@ -3,8 +3,9 @@
 import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import type { EnvDomain } from "@/shared/bridge/appBridge";
 import {ChangeBadge,describeFeatureChanges} from "@/Documents/components/ChangeBadge";
+import {ASPECT_PALETTE} from "@/shared/domainColors";
 
-export const ASPECT_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#fb7185", "#22d3ee", "#c084fc", "#84cc16", "#f97316", "#60a5fa", "#e879f9", "#2dd4bf"];
+export const ASPECT_COLORS = ASPECT_PALETTE;
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
   const radians = (degrees - 90) * Math.PI / 180;
@@ -17,7 +18,7 @@ function openArcPath(cx: number, cy: number, radius: number, center: number, spa
   return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${span > 180 ? 1 : 0} 1 ${end.x} ${end.y}`;
 }
 
-type FileStat = { path: string; lineCount: number };
+type FileStat = { path: string; lineCount: number; fileLineCount?: number; ranges?: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean };
 type DistributionGroup = {
   id: string;
   title: string;
@@ -45,8 +46,18 @@ function uniqueStats(stats: FileStat[]): FileStat[] {
   return [...new Map(stats.map((entry) => [entry.path, entry])).values()];
 }
 
+function combineClaimStats(stats: FileStat[]): FileStat[] {
+  const combined = new Map<string, FileStat>();
+  for (const entry of stats) {
+    const current = combined.get(entry.path);
+    if (!current) combined.set(entry.path, { ...entry });
+    else combined.set(entry.path, { ...current, lineCount: current.lineCount + entry.lineCount, fileLineCount: entry.fileLineCount ?? current.fileLineCount });
+  }
+  return [...combined.values()];
+}
+
 function domainStats(domain: EnvDomain): FileStat[] {
-  return uniqueStats([...(domain.documents || []).flatMap((doc) => doc.resolvedImplementationFileStats || [])]);
+  return combineClaimStats([...(domain.documents || []).flatMap((doc) => doc.resolvedImplementationFileStats || [])]);
 }
 
 export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[] {
@@ -69,13 +80,13 @@ export function projectDistributionGroups(environments: Array<{ name: string; pa
   return environments.map((env) => ({
     id: env.name,
     title: env.name,
-    stats: uniqueStats(env.parts.domains.flatMap(domainStats)),
+    stats: combineClaimStats(env.parts.domains.flatMap(domainStats)),
   }));
 }
 
 export function computeItems(groups: DistributionGroup[]): DistributionItem[] {
   return groups.map((doc, index) => {
-    const stats = uniqueStats(doc.stats);
+    const stats = combineClaimStats(doc.stats);
     return {
       ...doc,
       stats,

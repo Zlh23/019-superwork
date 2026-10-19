@@ -9,13 +9,13 @@ import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 import { listProjectTags, loadProjectAtTag, loadSourceDiff } from "../../../src/Workspace/projectHistory.ts";
 
 const MAIN_PROJECT = "010-my-ai-workspace";
-const ALPHA_TAG = "alpha-1.3.000";
+const UNSUPPORTED_ALPHA_TAG = "alpha-1.5.000";
 
-test("project tags: listProjectTags returns valid tags for main project", () => {
+test("project tags: legacy Alpha schemas are excluded without compatibility mode", () => {
   const result = listProjectTags(MAIN_PROJECT);
   assert.equal(result.status, 200, "listProjectTags should return 200");
   assert.ok(Array.isArray(result.body.tags), "tags should be an array");
-  assert.ok(result.body.tags.includes(ALPHA_TAG), ALPHA_TAG + " tag should be present");
+  assert.equal(result.body.tags.includes(UNSUPPORTED_ALPHA_TAG), false);
 });
 
 test("project tags: listProjectTags rejects invalid project names", () => {
@@ -30,17 +30,10 @@ test("project tags: listProjectTags returns 404 for unknown project", () => {
   assert.equal(result.status, 404);
 });
 
-test("project compare: loadProjectAtTag returns snapshot for alpha tag", () => {
-  const result = loadProjectAtTag(MAIN_PROJECT, ALPHA_TAG);
-  assert.equal(result.status, 200, `loadProjectAtTag('${ALPHA_TAG}') should return 200`);
-  assert.equal(result.body.tag, ALPHA_TAG);
-  assert.ok(typeof result.body.name === "string");
-  assert.equal(result.body.version, "Alpha 1.5");
-  assert.equal(result.body.projectVersionLabel, ALPHA_TAG);
-  assert.ok(Array.isArray(result.body.environments));
-  assert.ok(result.body.sourceOwnership && typeof result.body.sourceOwnership === "object");
-  assert.ok(Array.isArray(result.body.errors));
-  assert.ok(Array.isArray(result.body.warnings));
+test("project compare: older Alpha schema is explicitly unsupported", () => {
+  const result = loadProjectAtTag(MAIN_PROJECT, UNSUPPORTED_ALPHA_TAG);
+  assert.equal(result.status, 422);
+  assert.match(result.body.error, /旧版文档结构|当前版本不支持/);
 });
 
 test("project compare: loadProjectAtTag rejects invalid tag names", () => {
@@ -56,34 +49,13 @@ test("project compare: loadProjectAtTag returns 404 for unknown tag", () => {
 });
 
 test("project compare: loadProjectAtTag returns 400 for invalid project name", () => {
-  const result = loadProjectAtTag("..", ALPHA_TAG);
+  const result = loadProjectAtTag("..", UNSUPPORTED_ALPHA_TAG);
   assert.equal(result.status, 400);
 });
 
-test("project compare: historical tag has stable project content", () => {
-  const result = loadProjectAtTag(MAIN_PROJECT, ALPHA_TAG);
-  assert.equal(result.status, 200);
-  assert.ok(result.body.name);
-  assert.ok(result.body.projectDoc.markdown);
-});
-
-test("project source diff: loadSourceDiff returns per-file diff list", () => {
-  const result = loadSourceDiff(MAIN_PROJECT, ALPHA_TAG, "Backend ENV.Workspace.Project Discovery");
-  assert.equal(result.status, 200);
-  assert.equal(result.body.tag, ALPHA_TAG);
-  assert.equal(result.body.aspect, "Backend ENV.Workspace.Project Discovery");
-  assert.ok(["added", "removed", "modified", "unchanged"].includes(result.body.aspectStatus));
-  assert.ok(Array.isArray(result.body.files));
-  assert.ok(typeof result.body.addedLines === "number");
-  assert.ok(typeof result.body.removedLines === "number");
-  for (const file of result.body.files) {
-    assert.ok(typeof file.path === "string");
-    assert.ok(["added", "removed", "modified"].includes(file.status));
-    assert.ok(typeof file.patch === "string");
-    assert.ok(typeof file.addedLines === "number");
-    assert.ok(typeof file.removedLines === "number");
-    assert.ok(typeof file.lineCount === "number");
-  }
+test("project compare: source diff rejects unsupported Alpha schema", () => {
+  const result = loadSourceDiff(MAIN_PROJECT, UNSUPPORTED_ALPHA_TAG, "Backend ENV.Workspace.Project Discovery");
+  assert.equal(result.status, 422);
 });
 
 test("project source diff: loadSourceDiff rejects invalid inputs", () => {
@@ -109,7 +81,7 @@ function createTestProject(name, ownership, includeAspect = true) {
   }] : [];
 
   const project = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: name,
     versionLabel: "test",
     summaryMarkdown: "Test project",

@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     }
 
     const root = resolve(process.cwd(), "..");
-    const directory = resolve(root, info.directory);
+    const directory = resolve(root, /*turbopackIgnore: true*/ info.directory);
     const child = spawn("npm", ["run", "dev"], {
       cwd: directory,
       detached: process.platform !== "win32",

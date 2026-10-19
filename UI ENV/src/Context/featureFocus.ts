@@ -16,14 +16,15 @@ export function getFeatureId(summary: string): FeatureFocus {
 
 export function readFeatureFocus(search: string): FeatureFocus[] {
   const params = new URLSearchParams(search);
-  const result: FeatureFocus[] = [];
+  let lastValid: FeatureFocus | undefined;
   for (const value of params.getAll(parameter)) {
-    if (/^f[a-f0-9]{16}$/.test(value) && !result.includes(value)) result.push(value);
+    if (/^f[a-f0-9]{16}$/.test(value)) lastValid = value;
   }
-  return result;
+  return lastValid ? [lastValid] : [];
 }
 
 export function writeFeatureFocus(url: URL, features: FeatureFocus[]): void {
   url.searchParams.delete(parameter);
-  for (const feature of features) url.searchParams.append(parameter, feature);
+  const feature = features[features.length - 1];
+  if (feature) url.searchParams.set(parameter, feature);
 }

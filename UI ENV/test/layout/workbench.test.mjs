@@ -48,21 +48,19 @@ test('Feature uses one change state and shows paired detail only for modificatio
  }));
  const document=new JSDOM(`<main>${html}</main>`).window.document;
  const cards=[...document.querySelectorAll('.feature-card')];
- const card=summary=>cards.find(item=>item.querySelector(':scope > summary').textContent.includes(summary));
- assert.match(card('新增能力').querySelector(':scope > summary').textContent,/\+/);
+ const card=summary=>cards.find(item=>item.querySelector(':scope > .feature-card__title').textContent.includes(summary));
+ assert.match(card('新增能力').querySelector(':scope > .feature-card__title').textContent,/\+/);
  assert.equal(card('新增能力').querySelector('.versioned-detail'),null);
  assert.ok(card('新增能力').textContent.includes('新增说明'));
- assert.match(card('移除能力').querySelector(':scope > summary').textContent,/−/);
+ assert.match(card('移除能力').querySelector(':scope > .feature-card__title').textContent,/−/);
  assert.equal(card('移除能力').querySelector('.versioned-detail'),null);
  assert.ok(card('移除能力').textContent.includes('旧能力说明'));
- assert.match(card('保留能力').querySelector(':scope > summary').textContent,/~/);
+ assert.match(card('保留能力').querySelector(':scope > .feature-card__title').textContent,/~/);
  assert.equal(card('保留能力').querySelectorAll('.versioned-detail__side').length,1);
  assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-added'));
  assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-removed'));
  assert.ok(card('保留能力').textContent.includes('当前说明'));
  assert.ok(card('保留能力').textContent.includes('历史说明'));
- assert.ok(card('保留能力').textContent.includes('Alpha 1.1.061'));
- assert.ok(card('保留能力').textContent.includes('Alpha 1.1.060'));
 });
 
 test('Environment and Domain text details render one unified Git-style diff with line counts',()=>{
@@ -95,7 +93,7 @@ test('an existing Feature with an empty description changed to nonempty uses a p
  }));
  const document=new JSDOM(`<main>${html}</main>`).window.document;
  const card=document.querySelector('.feature-card');
- assert.match(card.querySelector(':scope > summary').textContent,/~/);
+ assert.match(card.querySelector(':scope > .feature-card__title').textContent,/~/);
  assert.equal(card.querySelectorAll('.versioned-detail__side').length,1);
  assert.ok(card.querySelector('.version-text-diff__line.is-added'));
  assert.ok(card.textContent.includes('补充后的说明'));
@@ -104,7 +102,7 @@ test('an existing Feature with an empty description changed to nonempty uses a p
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.5',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.6',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
   demoDoc:{path:'',markdown:'Demo detail',headText:'Demo detail'},
   ...(historical?{tag}:{}),

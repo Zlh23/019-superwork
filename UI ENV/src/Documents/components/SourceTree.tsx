@@ -63,12 +63,14 @@ export function SourceTree({
   maxLines,
   diffByPath,
   diffLineCounts,
+  selectedPath,
   onFileSelect,
 }: {
   node: SourceTreeNode;
   maxLines?: number;
   diffByPath?: Map<string, SourceDiffFile>;
   diffLineCounts?: Map<string, number>;
+  selectedPath?: string | null;
   onFileSelect?: (path: string) => void;
 }) {
   let displayNode = node;
@@ -97,7 +99,7 @@ export function SourceTree({
       return <button
         type="button"
         key={file.path}
-        className={`domain-design-source-item source-tree-diff-item${changeClass}`}
+        className={`domain-design-source-item source-tree-diff-item${changeClass}${selectedPath === file.path ? " is-selected" : ""}`}
         title={file.path}
         onClick={() => onFileSelect(file.path)}
         style={maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? ((fileLineCount) / maxLines) * 100 : 0}%` } as CSSProperties : undefined}
@@ -128,7 +130,7 @@ export function SourceTree({
   };
 
   const children = <div className="source-tree-children">
-    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} diffByPath={diffByPath} diffLineCounts={diffLineCounts} onFileSelect={onFileSelect} />)}
+    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} diffByPath={diffByPath} diffLineCounts={diffLineCounts} selectedPath={selectedPath} onFileSelect={onFileSelect} />)}
     {displayNode.files.map(renderFile)}
   </div>;
 

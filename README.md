@@ -36,4 +36,6 @@ Diagram Demo 位于独立 Git 仓库 `https://github.com/Zlh23/010-Demo.git`，�
 
 Environment、Domain、Aspect、Feature、接口说明和源码归属等项目资料，必须通过后端 Alpha Workspace MCP 查询；Agent 按任务选择通用 Skill（源码位于 `Agent/src/Main Agent/` 与 `Agent/src/Sub Agent/` 两个角色目录）：[alpha-workspace-context](Agent/src/Main%20Agent/alpha-workspace-context/SKILL.md) 读取模型和目标项目上下文，[alpha-workspace-design](Agent/src/Main%20Agent/alpha-workspace-design/SKILL.md) 设计项目结构，[alpha-workspace-refactor](Agent/src/Sub%20Agent/alpha-workspace-refactor/SKILL.md) 实施代码改动并同步文档，[alpha-workspace-review](Agent/src/Sub%20Agent/alpha-workspace-review/SKILL.md) 独立检查。模型定义和操作流程写在 Skill 正文及其 MCP 接口契约中；这些 Skill 面向任意由用户选定的 Alpha Workspace 项目，不要求 Agent 阅读本仓库简介来理解模型。不要把代码搜索结果或历史文档当作项目结构和行为的权威说明，也不要直接读取或修改 `.Alpha_Workspace/project.json`。
 
+项目版本历史保存在 Alpha Workspace 的 `versionHistory` 结构化值中，通过 MCP `version_history` 可读取完整历史、按完整版本名精确检索单条记录，或人工替换历史；检索不命中时会返回明确错误。Agent 在确认版本更新时维护该值，不从独立 Markdown 文件自动生成或迁移。
+
 MCP 地址：`http://127.0.0.1:9765/mcp`。请求中的项目标识为 `010-my-ai-workspace`；`.mcp.json` 提供 MCP 连接配置。更新项目资料后，通过 MCP 回读并检查 `state.warnings`。

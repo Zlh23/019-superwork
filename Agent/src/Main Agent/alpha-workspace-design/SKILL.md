@@ -1,6 +1,6 @@
 ---
 name: alpha-workspace-design
-description: Structure or extend an Alpha Workspace-managed project from confirmed requirements by defining Environments, Domains, Aspects, Features, interfaces, and source ownership through MCP. Use when planning a new project or changing its documented architecture.
+description: Design or extend the structure, Features, and contracts of a selected Alpha Workspace project; use alpha-workspace-create for end-to-end new-product orchestration.
 ---
 
 # Alpha Workspace Design
@@ -9,28 +9,28 @@ description: Structure or extend an Alpha Workspace-managed project from confirm
 
 **Name:** `alpha-workspace-design`
 
-**Input:** Target project identifier, confirmed product requirements and constraints, and any existing project context returned by `alpha-workspace-context`.
+**Input:** Target project identifier, confirmed product requirements and constraints, and existing project context returned by `alpha-workspace-context`.
 
-**Output:** An Alpha Workspace structure and content written through MCP: Environment overview fields, Domain responsibilities, Aspect units, Feature Groups/Features, interface contracts, and source ownership where real paths already exist. Report unresolved decisions and MCP warnings.
-
-## Alpha Workspace model
-
-Use `alpha-workspace-context` as the reusable model reference. It defines the Project → Environment → Domain → Aspect → Feature Group → Feature hierarchy, the separate Domain Interface and Aspect implementation relationship, the JSON field meanings, and loose source ownership. This Skill must be usable against any selected target project without reading the host repository's README, project overview, or implementation.
+**Output:** Alpha Workspace records written through MCP: Environment overview fields, Domain responsibilities, Aspect units, Feature Groups/Features, interface contracts, and source ownership for paths that already exist. Report unresolved decisions and MCP warnings.
 
 ## Workflow
 
-1. Use `alpha-workspace-context` to learn the model and inspect the selected target project. Use only the project identifier selected by the user or task configuration; do not infer the target from this Skill's host repository. If no target is selected, clarify before reading or writing.
-2. Interpret the user's symptoms, wishes, and goals as product intent. Resolve the intended observable outcome and boundaries; ask about material ambiguity instead of guessing implementation details.
-3. Read the current Feature Groups and Features in the affected Aspects. Write an explicit Feature delta first: add a Feature for a new capability, update the existing Feature for changed behavior, or remove an obsolete Feature when the capability is intentionally removed. Summaries state the capability clearly; descriptions record behavior, boundaries, and relevant cases.
-4. If required parent records do not exist, define only the minimum Project/Environment/Domain/Aspect structure needed to place the Feature. During this design phase, keep supporting structure subordinate to the Feature contract.
-5. Create or update the Feature records through the selected project's MCP, then read them back and inspect `state.warnings`. Do not start code implementation until the intended Feature delta is present and confirmed in the target project's MCP. If MCP is unavailable or the write/read-back fails, stop and report the blocker.
-6. Define external or agent-callable behavior as Domain Interfaces. For each interface, document purpose, inputs, outputs, and errors/warnings; link its implementing Aspect with the exact `implementedInterfaces` signature.
-7. Audit planned code dependencies that cross Domain boundaries. Every callable or shared data contract consumed by another Domain must be recorded as an interface in its provider Domain and linked to the Aspect that implements it. Keep same-Domain helpers private; do not expose functions merely because they are exported from a file.
-8. Create or update remaining records only through the selected project's Alpha Workspace MCP. Do not edit its backing JSON directly. Do not invent source ownership for files that do not exist.
-9. Read all affected records back and inspect the returned project state. Report missing decisions and warnings without presenting them as successful implementation.
+1. Use `alpha-workspace-context` to learn the model and inspect the selected target. Use the host `project` and explicit `target` selected by the user or task configuration; never rely on a tool default. If either is missing, clarify before reading or writing.
+2. Interpret the confirmed intent as observable product behavior. Resolve material boundaries before designing records.
+3. Read affected Feature Groups and Features. Write an explicit Feature delta first: add, update, or remove the relevant capability. Keep supporting structure subordinate to this contract.
+   - Set `isFuture=true` only when the user explicitly describes a capability as a future placeholder; otherwise use the current default (`false`). Do not infer future status from uncertainty or implementation order.
+4. Define only the minimum missing Environment/Domain/Aspect structure needed to place the Feature. For a blank starting project, coordinate the end-to-end lifecycle through `alpha-workspace-create`; this Skill remains responsible only for the design phase.
+5. Create or update records through the selected project's MCP, read them back, and inspect `state.warnings`. Do not start dependent implementation until the intended Feature delta is confirmed. If MCP read/write fails, stop and report the blocker.
+6. Define each external or agent-callable behavior as a Domain Interface with purpose, inputs, outputs, and errors/warnings; link the implementing Aspect with the exact `implementedInterfaces` signature.
+7. Record cross-Domain callable/shared-data contracts at the provider Domain and link their implementing Aspect. Keep same-Domain helpers private; do not expose functions merely because they are exported from a file.
+8. Add source ownership only for paths that exist. Never invent ownership for planned or missing files.
+   - For each source file, record its SHA-256 and a complete set of positive, closed, non-overlapping line ranges. Every line must be directly claimed by a Feature or Interface; Aspect only aggregates. Before changing an existing hash, inspect the changed lines and update the complete claim set through MCP.
+   - Alpha has no compatibility obligation. If an old Alpha tag cannot be read under the live schema, mark it unsupported rather than adding an adapter.
+9. Return affected paths, Feature delta, warnings, and unresolved decisions to the caller.
 
-The Skill documents a target project; it does not create a repository or runtime directory that the selected MCP does not manage.
+## Boundaries
 
-## Demo Boundary
-
-Main Agent designs only `target=main`. Route Demo requests to Demo Agent, who uses `target=demo` before reading or changing Demo documents or `.Demo/` source.
+- This Skill designs Alpha Workspace documentation; it does not create a repository or runtime directory that the selected MCP does not manage.
+- Never edit backing project JSON directly.
+- Do not make `isFuture=true` Features current requirements or implementation scope unless the user explicitly activates them and the MCP record is updated/read back.
+- Main Agent designs only `target=main`. Route Demo requests to Demo Agent using `target=demo` before reading or changing Demo documents or `.Demo/` source.

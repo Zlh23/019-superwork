@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildSourceTree, SourceTree } from "../../../src/Documents/components/SourceTree";
-import { SourceDiff } from "../../../src/Layout/components/SourceDiff";
+import { SourceDiff } from "../../../src/Documents/components/SourceDiff";
 import { renderToString } from "react-dom/server";
 
 test("historical-only deleted file shows in tree with 0 current lines", () => {

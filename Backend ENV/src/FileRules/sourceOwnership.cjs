@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
 const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md)$/;
@@ -29,10 +30,7 @@ function hasSymlinkAncestor(projectDir, relativeDir, links) {
   for (const segment of segments) {
     current = current ? `${current}/${segment}` : segment;
     const absolute = path.join(projectDir, current);
-    if (isSymlink(absolute)) {
-      links.push(current);
-      return true;
-    }
+    if (isSymlink(absolute)) { links.push(current); return true; }
   }
   return false;
 }
@@ -42,9 +40,7 @@ function readWorkspaceEnvironments(projectDir) {
   try {
     const project = JSON.parse(readDocumentFile(projectFile, "utf8"));
     return Array.isArray(project.environments) ? project.environments : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 function environmentDirectory(environment) {
@@ -79,9 +75,14 @@ function sourceDomain(file, environments) {
   return base ? file.slice(`${base}/src/`.length).split("/")[0] || "" : "";
 }
 
-function lineCount(projectDir, file) {
-  const text = readDocumentFile(path.join(projectDir, file), "utf8").replace(/\r\n?/g, "\n");
-  return text.length ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0;
+function readSource(projectDir, file) {
+  const raw = fs.readFileSync(path.join(projectDir, file));
+  const content = raw.toString("utf8").replace(/\r\n?/g, "\n");
+  return {
+    content,
+    lineCount: content.length ? content.split("\n").length - (content.endsWith("\n") ? 1 : 0) : 0,
+    sha256: createHash("sha256").update(raw).digest("hex"),
+  };
 }
 
 function hasDirectory(projectDir, relativePath) {
@@ -90,18 +91,18 @@ function hasDirectory(projectDir, relativePath) {
 }
 
 function validateSourceDirectories(projectDir, environments) {
-  const warnings=[];
-  for(const environment of environments) {
-    const base=environmentDirectory(environment);
-    if(!base)continue;
-    if(!hasDirectory(projectDir,base))warnings.push(`${environment.name}: Environment 目录不存在：${base}`);
-    const sourceRoot=`${base}/src`;
-    if(!hasDirectory(projectDir,sourceRoot))warnings.push(`${environment.name}: Environment 源码目录不存在：${sourceRoot}`);
-    for(const domain of environment.parts?.domains || []) {
-      const name=domain.name;
-      if(typeof name!=="string" || !name.trim() || name!==path.posix.basename(name) || name==="." || name===".." || name.includes("\\") || name.includes("\0"))continue;
-      const domainDirectory=`${sourceRoot}/${name}`;
-      if(!hasDirectory(projectDir,domainDirectory))warnings.push(`${environment.name}.${name}: Domain 源码目录不存在：${domainDirectory}`);
+  const warnings = [];
+  for (const environment of environments) {
+    const base = environmentDirectory(environment);
+    if (!base) continue;
+    if (!hasDirectory(projectDir, base)) warnings.push(`${environment.name}: Environment 目录不存在：${base}`);
+    const sourceRoot = `${base}/src`;
+    if (!hasDirectory(projectDir, sourceRoot)) warnings.push(`${environment.name}: Environment 源码目录不存在：${sourceRoot}`);
+    for (const domain of environment.parts?.domains || []) {
+      const name = domain.name;
+      if (typeof name !== "string" || !name.trim() || name !== path.posix.basename(name) || name === "." || name === ".." || name.includes("\\") || name.includes("\0")) continue;
+      const domainDirectory = `${sourceRoot}/${name}`;
+      if (!hasDirectory(projectDir, domainDirectory)) warnings.push(`${environment.name}.${name}: Domain 源码目录不存在：${domainDirectory}`);
     }
   }
   return warnings;
@@ -109,11 +110,32 @@ function validateSourceDirectories(projectDir, environments) {
 
 function ownerRecords(environments) {
   return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
-    (domain.documents || []).map((document) => ({
-      environment, domain, document,
-      ownerPath: `${environment.name}.${domain.name}.${document.aspect}`,
-    })),
+    (domain.documents || []).map((document) => ({ environment, domain, document, ownerPath: `${environment.name}.${domain.name}.${document.aspect}` })),
   ));
+}
+
+function ownerAspectPath(claim) {
+  return claim?.owner?.aspect || claim?.aspect || "";
+}
+
+function featureOwnerKey(aspect, groupTitle, featureSummary) {
+  return JSON.stringify([aspect, groupTitle, featureSummary]);
+}
+
+function resolveDirectOwner(claim, ownerByPath, environments) {
+  if (!claim?.owner || !["feature", "interface"].includes(claim.owner.kind)) return null;
+  const aspect = ownerByPath.get(claim.owner.aspect);
+  if (!aspect) return null;
+  if (claim.owner.kind === "feature") {
+    const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === claim.owner.groupTitle)
+      ?.features?.find((item) => item.summary === claim.owner.featureSummary);
+    return feature ? { aspect, key: JSON.stringify(claim.owner), label: `Feature「${claim.owner.featureSummary}」` } : null;
+  }
+  const domain = environments.find((environment) => environment.name === aspect.environment.name)
+    ?.parts?.domains?.find((item) => item.name === aspect.domain.name);
+  const exists = aspect.document.implementedInterfaces.includes(claim.owner.signature) &&
+    domain?.interfaces?.some((item) => item.sig === claim.owner.signature);
+  return exists ? { aspect, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
 }
 
 function readSourceOwnership(value, warnings) {
@@ -124,17 +146,20 @@ function readSourceOwnership(value, warnings) {
   return value;
 }
 
+function validRange(range, lineCount) {
+  return Array.isArray(range) && range.length === 2 && Number.isSafeInteger(range[0]) && Number.isSafeInteger(range[1]) &&
+    range[0] >= 1 && range[1] >= range[0] && range[1] <= lineCount;
+}
+
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const { files: sourceFiles, links } = sourceInventory(projectDir, environments);
-  const warnings = validateSourceDirectories(projectDir,environments);
+  const warnings = validateSourceDirectories(projectDir, environments);
   const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
-  const ownerByPath = new Map();
-  for (const record of owners) {
-    ownerByPath.set(record.ownerPath, record);
-  }
+  const ownerByPath = new Map(owners.map((record) => [record.ownerPath, record]));
   const claimsByPath = new Map();
   const sourceSet = new Set(sourceFiles);
+  const sourceData = new Map();
 
   for (const file of sourceFiles) {
     if (!sourceEnvironment(file, environments)) warnings.push(`源码必须位于已登记 Environment 的 src/：${file}`);
@@ -145,6 +170,8 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
         !environments.some((environment) => environment.parts?.domains?.some((item) => item.name === domain))) {
       warnings.push(`src 一级目录必须属于已声明 Domain：${file}`);
     }
+    try { sourceData.set(file, readSource(projectDir, file)); }
+    catch (error) { warnings.push(`源码读取失败：${file}（${error instanceof Error ? error.message : String(error)}）`); }
   }
   for (const link of links) warnings.push(`源码树禁止符号链接：${link}`);
 
@@ -166,9 +193,10 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const filesByOwner = new Map(owners.map(({ document, ownerPath }) => {
     document.resolvedImplementationFiles = [];
     document.resolvedImplementationFileStats = [];
-    return [ownerPath, []];
+    return [ownerPath, new Map()];
   }));
-  for (const [file, aspectPaths] of Object.entries(sourceMap)) {
+  const claimedFeatureKeys = new Set();
+  for (const [file, record] of Object.entries(sourceMap)) {
     if (file.includes("\\") || file.includes("\0") || path.posix.normalize(file) !== file || path.posix.isAbsolute(file)) {
       warnings.push(`非法源码路径：${file}`);
       continue;
@@ -177,51 +205,103 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       warnings.push(`源码映射目标不存在或不是受支持的源码文件：${file}`);
       continue;
     }
-    if (!Array.isArray(aspectPaths) || aspectPaths.length === 0) {
-      warnings.push(`源码必须至少映射到一个 Aspect：${file}`);
+    if (Array.isArray(record)) {
+      warnings.push(`源码认领尚未迁移为哈希与行区间格式：${file}`);
       continue;
     }
-    const uniqueAspects = new Set();
-    for (const aspectPath of aspectPaths) {
-      if (typeof aspectPath !== "string" || uniqueAspects.has(aspectPath)) {
-        warnings.push(`源码映射中的 Aspect path 无效或重复：${file} → ${String(aspectPath)}`);
-        continue;
+    if (!record || typeof record !== "object" || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) || !Array.isArray(record.claims) || record.claims.length === 0) {
+      warnings.push(`源码认领记录无效：${file}`);
+      continue;
+    }
+    const data = sourceData.get(file);
+    if (!data) continue;
+    if (record.sha256 !== data.sha256) warnings.push(`源码自上次确认后已变化，请重新检查行区间认领：${file}`);
+    const ownership = [];
+    const allRanges = [];
+    const seenOwners = new Set();
+    const featureKeysInFile = new Set();
+    let validClaims = true;
+    for (const claim of record.claims) {
+      if (!claim || !Array.isArray(claim.ranges)) {
+        warnings.push(`源码认领中的直接归属或行区间无效：${file}`); validClaims = false; continue;
       }
-      uniqueAspects.add(aspectPath);
-      const owner = ownerByPath.get(aspectPath);
+      const ownerPath = ownerAspectPath(claim);
+      const legacyDemoClaim = !claim.owner && typeof claim.aspect === "string" && environments.find((item) => item.name === claim.aspect.split(".")[0])?.scope === "demo";
+      const owner = legacyDemoClaim ? ownerByPath.get(claim.aspect) : resolveDirectOwner(claim, ownerByPath, environments)?.aspect;
+      const identity = legacyDemoClaim ? `legacy:${claim.aspect}` : JSON.stringify(claim.owner);
+      if (!ownerPath || seenOwners.has(identity)) {
+        warnings.push(`源码认领中的 Feature/接口归属或行区间无效/重复：${file}`); validClaims = false; continue;
+      }
+      seenOwners.add(identity);
       if (!owner) {
-        warnings.push(`源码映射的 Aspect 不存在：${file} → ${aspectPath}`);
-        continue;
+        warnings.push(legacyDemoClaim ? `Demo 源码映射的 Aspect 不存在：${file} → ${ownerPath}` : `源码必须由现存 Feature 或接口直接认领：${file} → ${ownerPath}`);
+        validClaims = false; continue;
       }
       const environment = sourceEnvironment(file, environments);
-      if (environment !== owner.environment.name) {
-        warnings.push(`源码跨 Environment 认领：${file} → ${aspectPath}`);
-        continue;
-      }
+      if (environment !== owner.environment.name) { warnings.push(`源码跨 Environment 认领：${file} → ${ownerPath}`); validClaims = false; continue; }
       const domain = sourceDomain(file, environments);
-      if (domain && domain !== owner.domain.name && domain !== "shared") {
-        warnings.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${aspectPath} 认领`);
-        continue;
+      if (domain && domain !== owner.domain.name && domain !== "shared") { warnings.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${ownerPath} 认领`); validClaims = false; continue; }
+      if (claim.ranges.some((range) => !validRange(range, data.lineCount))) {
+        warnings.push(`源码认领区间必须是文件行范围内的正整数闭区间：${file} → ${ownerPath}`); validClaims = false; continue;
       }
-      filesByOwner.get(owner.ownerPath).push(file);
-      const claims = claimsByPath.get(file) || [];
-      claims.push(owner.ownerPath);
-      claimsByPath.set(file, claims);
+      if (claim.owner?.kind === "feature" && claim.ranges.length > 0) {
+        featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary));
+      }
+      for (const [startLine, endLine] of claim.ranges) allRanges.push({ startLine, endLine, aspect: ownerPath });
+      ownership.push(ownerPath);
+      const statsByFile = filesByOwner.get(ownerPath);
+      if (statsByFile) {
+        const previous = statsByFile.get(file);
+        const ranges = [...(previous?.ranges || []), ...claim.ranges.map(([start, end]) => [start, end])];
+        statsByFile.set(file, {
+          path: file,
+          lineCount: (previous?.lineCount || 0) + claim.ranges.reduce((sum, [start, end]) => sum + end - start + 1, 0),
+          fileLineCount: data.lineCount,
+          ranges,
+          sha256: record.sha256,
+          currentSha256: data.sha256,
+          hashMatches: record.sha256 === data.sha256,
+        });
+      }
+    }
+    allRanges.sort((left, right) => left.startLine - right.startLine || left.endLine - right.endLine);
+    let expectedLine = 1;
+    for (const range of allRanges) {
+      if (range.startLine !== expectedLine) {
+        warnings.push(range.startLine < expectedLine ? `源码行被多个 Feature 或接口重复认领：${file} 第 ${range.startLine} 行` : `源码存在未被 Feature 或接口认领的行：${file} 第 ${expectedLine}-${range.startLine - 1} 行`);
+        validClaims = false;
+      }
+      expectedLine = Math.max(expectedLine, range.endLine + 1);
+    }
+    if (expectedLine <= data.lineCount) { warnings.push(`源码存在未被 Feature 或接口认领的行：${file} 第 ${expectedLine}-${data.lineCount} 行`); validClaims = false; }
+    if (data.lineCount === 0 && allRanges.length !== 0) { warnings.push(`零行源码不应包含认领区间：${file}`); validClaims = false; }
+    if (validClaims) {
+      claimsByPath.set(file, ownership);
+      for (const key of featureKeysInFile) claimedFeatureKeys.add(key);
     }
   }
 
   for (const file of sourceFiles) {
-    if (!claimsByPath.has(file)) warnings.push(`源码未被任何 Aspect 认领：${file}`);
+    if (!claimsByPath.has(file) && !Array.isArray(sourceMap[file])) warnings.push(`源码未被任何 Feature 或接口完整认领：${file}`);
+  }
+  for (const { document, ownerPath } of owners) {
+    for (const group of document.reading?.featureGroups || []) {
+      for (const feature of group.features || []) {
+        if (feature?.isFuture === true) continue;
+        const key = featureOwnerKey(ownerPath, group.title, feature?.summary);
+        if (!claimedFeatureKeys.has(key)) {
+          warnings.push(`${ownerPath}: 当前 Feature「${feature?.summary || "（无摘要）"}」没有对应的源码行段`);
+        }
+      }
+    }
   }
   for (const [ownerPath, files] of filesByOwner) {
-    const record = ownerByPath.get(ownerPath);
-    const stats = [...new Set(files)].map((file) => ({ file, lineCount: lineCount(projectDir, file) }))
-      .sort((left, right) => right.lineCount - left.lineCount || left.file.localeCompare(right.file));
-    record.document.resolvedImplementationFiles = stats.map(({ file }) => file);
-    record.document.resolvedImplementationFileStats = stats.map(({ file, lineCount: count }) => ({ path: file, lineCount: count }));
+    const document = ownerByPath.get(ownerPath).document;
+    const stats = [...files.values()].sort((left, right) => right.lineCount - left.lineCount || left.path.localeCompare(right.path));
+    document.resolvedImplementationFiles = stats.map(({ path: file }) => file);
+    document.resolvedImplementationFileStats = stats;
   }
-
-  return { sourceFiles, owners, claimsByPath, warnings };
+  return { sourceFiles, owners, claimsByPath, warnings, sourceData };
 }
 
-module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files };
+module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files, readSource };

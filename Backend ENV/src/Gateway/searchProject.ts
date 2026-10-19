@@ -12,7 +12,7 @@ type SearchEntry = {
   fields: SearchField[];
   embeddingText?: string;
   groupTitle?: string;
-  feature?: { groupTitle: string; summary: string; descriptionMarkdown: string };
+  feature?: { groupTitle: string; summary: string; descriptionMarkdown: string; isFuture: boolean };
 };
 
 type EmbeddingInfo = { model: string; revision: string; dimensions: number };
@@ -325,15 +325,15 @@ type SearchProject = {
     domains: Array<{
       name: string;
       introMarkdown: string;
-      interfaces: Array<{ sig: string; markdown: string }>;
+      interfaces: Array<{ sig: string; markdown: string; implementation?: { path: string; line: number } | null }>;
       aspects: Array<{
         aspect: string;
-        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string }> }>;
+        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string; isFuture?: boolean }> }>;
         implementedInterfaces: string[];
       }>;
     }>;
   }>;
-  sourceOwnership: Record<string, string[]>;
+  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
 };
 
 const normalize = (value: string) => value.normalize("NFKC").toLowerCase();
@@ -467,21 +467,22 @@ export async function searchProject(
               { name: "description", value: feature.descriptionMarkdown, weight: 5 },
             ],
             embeddingText: `${aspectPath}\n${group.title}\n${feature.summary}\n${feature.descriptionMarkdown}`,
-            feature: { groupTitle: group.title, summary: feature.summary, descriptionMarkdown: feature.descriptionMarkdown },
+            feature: { groupTitle: group.title, summary: feature.summary, descriptionMarkdown: feature.descriptionMarkdown, isFuture: feature.isFuture ?? false },
           });
         }
       }
       for (const item of domain.interfaces) {
         add({
           type: "interface", path: domainPath, breadcrumbs: [environment.name, domain.name, item.sig],
-          fields: [{ name: "signature", value: item.sig, weight: 12 }, { name: "description", value: item.markdown, weight: 5 }],
-          embeddingText: `${environment.name}.${domain.name}\n${item.sig}\n${item.markdown}`,
+          fields: [{ name: "signature", value: item.sig, weight: 12 }, { name: "description", value: item.markdown, weight: 5 }, ...(item.implementation ? [{ name: "implementation", value: `${item.implementation.path}:${item.implementation.line}`, weight: 4 }] : [])],
+          embeddingText: `${environment.name}.${domain.name}\n${item.sig}\n${item.markdown}\n${item.implementation ? `${item.implementation.path}:${item.implementation.line}` : ""}`,
         });
       }
     }
   }
 
-  for (const [sourcePath, owners] of Object.entries(project.sourceOwnership)) {
+  for (const [sourcePath, ownership] of Object.entries(project.sourceOwnership)) {
+    const owners = Array.isArray(ownership) ? ownership : ownership.claims.map((claim) => claim.owner?.aspect || claim.aspect || "");
     const scopedOwners = owners.filter((owner) => scopedAspectPaths.has(owner));
     if (scopedOwners.length === 0) continue;
     add({

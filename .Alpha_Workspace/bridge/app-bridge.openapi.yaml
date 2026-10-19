@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.5 App Bridge
-  version: 1.5.0-alpha
+  title: Alpha 1.6 App Bridge
+  version: 1.6.0-alpha
 paths:
   /api/projects:
     get:
@@ -154,6 +154,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/project/source:
+    get:
+      operationId: loadCurrentSource
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: *a1
+        - name: aspect
+          in: query
+          required: true
+          schema: *a1
+        - name: path
+          in: query
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Current UTF-8 source text for a path owned by the specified Aspect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceFile"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/demo/tags:
     get:
       operationId: listDemoTags
@@ -256,6 +297,8 @@ components:
       properties:
         summary: *a1
         descriptionMarkdown: *a1
+        isFuture:
+          type: boolean
       required:
         - summary
         - descriptionMarkdown
@@ -293,9 +336,28 @@ components:
               path: *a1
               lineCount:
                 type: integer
+              fileLineCount:
+                type: integer
+              ranges:
+                type: array
+                items:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items:
+                    type: integer
+                    minimum: 1
+              sha256:
+                type: string
+              currentSha256:
+                type: string
+              hashMatches:
+                type: boolean
             required:
               - path
               - lineCount
+              - fileLineCount
+              - ranges
       required:
         - aspect
         - path
@@ -373,15 +435,30 @@ components:
       properties:
         sig: *a1
         markdown: *a1
+        implementation:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                path:
+                  type: string
+                  description: 项目内 POSIX 源码路径
+                line:
+                  type: integer
+                  minimum: 1
+                  description: 从 1 开始的源码逻辑行号
+              required: [path, line]
+            - type: "null"
       required:
         - sig
         - markdown
+        - implementation
     ProjectSnapshot:
       type: object
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.5
+          const: Alpha 1.6
         projectVersionLabel: *a1
         name: *a1
         path: *a1
@@ -421,13 +498,17 @@ components:
           items: *a1
           description: >-
             可读取项目中的文档结构、内容或源码归属诊断。警告随成功快照返回，不阻断读取或 MCP 文档操作。
+        versionHistory:
+          $ref: "#/components/schemas/VersionHistory"
         sourceOwnership:
           type: object
           additionalProperties:
-            type: array
-            items: *a1
+            oneOf:
+              - type: array
+                items: *a1
+              - $ref: "#/components/schemas/SourceOwnershipRecord"
           description: >-
-            源码路径到 Aspect path 的认领映射；不包含源码文件内容。
+            源码路径到带 SHA-256、行段和 Feature/接口 owner 的认领记录；独立 Demo target 仍可返回旧的 Aspect 路径数组。
         tag:
           type: string
           description: >-
@@ -442,7 +523,76 @@ components:
         - environments
         - errors
         - warnings
+        - versionHistory
         - sourceOwnership
+    VersionHistory:
+      type: object
+      additionalProperties: false
+      properties:
+        agentRules:
+          type: array
+          items: *a1
+        entries:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              version: *a1
+              tag: *a1
+              title: *a1
+              changes:
+                type: array
+                items: *a1
+              agentGuidance:
+                type: array
+                items: *a1
+            required: [version, title, changes, agentGuidance]
+      required: [agentRules, entries]
+    SourceOwnershipRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        sha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        claims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              owner:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    properties:
+                      kind:
+                        const: feature
+                      aspect: *a1
+                      groupTitle: *a1
+                      featureSummary: *a1
+                    required: [kind, aspect, groupTitle, featureSummary]
+                  - type: object
+                    additionalProperties: false
+                    properties:
+                      kind:
+                        const: interface
+                      aspect: *a1
+                      signature: *a1
+                    required: [kind, aspect, signature]
+              aspect: *a1
+              ranges:
+                type: array
+                items:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items:
+                    type: integer
+                    minimum: 1
+            required: [ranges]
+      required: [sha256, claims]
     ProjectTagCatalog:
       type: object
       additionalProperties: false
@@ -501,6 +651,15 @@ components:
         - addedLines
         - removedLines
         - binary
+    SourceFile:
+      type: object
+      additionalProperties: false
+      properties:
+        path: *a1
+        content: *a1
+      required:
+        - path
+        - content
     ProjectCatalog:
       type: object
       additionalProperties: false

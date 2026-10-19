@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {readProject}=require('../../../src/ProjectDocuments/readProject.cjs');
@@ -20,7 +21,7 @@ function fixture(t,files,domains,claims={}) {
 
   // Write project.json in new format
   const projectJson = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: "Demo",
     summaryMarkdown: "Demo project",
     sourceOwnership: claims,
@@ -54,7 +55,7 @@ test('Domain names are globally unique',t=>{
   fs.mkdirSync(docsDir,{recursive:true});
 
   const projectJson = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
@@ -133,6 +134,47 @@ test('interface implementation remains unique and every interface has an Aspect'
   assert.match(warnings,/write\(\).*接口缺少实现 Aspect/);
 });
 
+test('interface inputs and outputs without a declared contract are document warnings',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{
+    name:"Example",
+    aspects:[{aspect:"Reader",featureGroups:[],implementedInterfaces:["read(project)","readTyped(project: string): Project"]}],
+    interfaces:[
+      {sig:"read(project)",markdown:"# read(project)\n\nReads project data."},
+      {sig:"readTyped(project: string): Project",markdown:"# readTyped(project: string): Project\n\nReads project data."},
+      {sig:"readDocumented(project)",markdown:"# readDocumented(project)\n\nParameters:\n- `project`: string The project name.\n\n**返回值：** Project"},
+      {sig:"alpha-skill",markdown:"# alpha-skill\n\n**Input:** User task and project context.\n\n**Output:** A verified result and evidence."},
+      {sig:"GET /api/projects",markdown:"# GET /api/projects\n\n返回项目清单。"}
+    ]
+  }]);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/read\(project\).*接口输入「project」未注明类型/);
+  assert.match(warnings,/read\(project\).*接口输出未注明/);
+  assert.doesNotMatch(warnings,/readTyped\(project: string\): Project.*接口(?:输入|输出)未注明/);
+  assert.doesNotMatch(warnings,/readDocumented\(project\).*接口(?:输入|输出)未注明/);
+  assert.doesNotMatch(warnings,/alpha-skill.*接口输出未注明/);
+  assert.doesNotMatch(warnings,/GET \/api\/projects.*接口输出未注明/);
+});
+
+test('Agent Skill files and Alpha Workspace Interfaces must have matching names',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'agent-skill-contract-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const docsDir=path.join(dir,'.Alpha_Workspace');fs.mkdirSync(docsDir,{recursive:true});
+  const skillRoot=path.join(dir,'Agent/src/Main Agent');
+  for(const skill of ['alpha-existing','alpha-missing']){
+    const skillFile=path.join(skillRoot,skill,'SKILL.md');fs.mkdirSync(path.dirname(skillFile),{recursive:true});fs.writeFileSync(skillFile,`# ${skill}`);
+  }
+  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion:4,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
+    name:'Agent',overview:{description:'Agent skills',dependencies:'none',communication:'MCP',startup:'none'},domains:[{
+      name:'Main Agent',introMarkdown:'',aspects:[{aspect:'Planning',featureGroups:[{title:'Skills',features:[{summary:'Sync Skills',descriptionMarkdown:'Keep Skill and Interface names aligned.'}]}],implementedInterfaces:['alpha-existing','alpha-stale']}],
+      interfaces:[{sig:'alpha-existing',markdown:'**Input:** request.\n\n**Output:** result.'},{sig:'alpha-stale',markdown:'**Output:** stale.'}]
+    }]
+  }]}));
+  const workspace=readProject(docsDir),warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/Agent\.Main Agent\.alpha-missing: 存在 SKILL\.md，但缺少同名 Interface/);
+  assert.match(warnings,/Agent\.Main Agent\.alpha-stale: Interface 缺少同名 Skill 文件/);
+  assert.doesNotMatch(warnings,/Agent\.Main Agent\.alpha-existing/);
+});
+
 test('every Feature Group must contain at least one project Feature',t=>{
   const {docsDir,workspace}=fixture(t,[],[
     {
@@ -154,32 +196,88 @@ test('every Feature Group must contain at least one project Feature',t=>{
   assert.deepEqual(result.errors, []);
 });
 
+test('every current Feature needs its own valid source claim; future Features are exempt',t=>{
+  const source='Backend ENV/src/Example/feature.ts';
+  const content='export const feature = true;\n';
+  const sha256=createHash('sha256').update(content).digest('hex');
+  const {docsDir,workspace}=fixture(t,[[source,content]],[{
+    name:'Example',
+    aspects:[{
+      aspect:'Capabilities',
+      featureGroups:[{title:'Current',features:[{summary:'The current behavior is implemented.',descriptionMarkdown:'Current behavior.'}]}],
+      implementedInterfaces:['read(): void']
+    }],
+    interfaces:[{sig:'read(): void',markdown:'# read\n\nReturns `void`.'}]
+  }],{
+    [source]:{
+      sha256,
+      claims:[{owner:{kind:'interface',aspect:'Backend ENV.Example.Capabilities',signature:'read(): void'},ranges:[[1,1]]}]
+    }
+  });
+
+  const result=validateDocumentRules(docsDir,{workspace});
+  assert.ok(result.warnings.some(warning=>warning.includes('当前 Feature「The current behavior is implemented.」没有对应的源码行段')));
+
+  workspace.environments[0].parts.domains[0].documents[0].reading.featureGroups[0].features[0].isFuture=true;
+  const futureResult=validateDocumentRules(docsDir,{workspace});
+  assert.ok(!futureResult.warnings.some(warning=>warning.includes('当前 Feature「The current behavior is implemented.」没有对应的源码行段')));
+});
+
+test('a valid direct Feature source claim satisfies the implementation requirement',t=>{
+  const source='Backend ENV/src/Example/feature.ts';
+  const content='export const feature = true;\n';
+  const sha256=createHash('sha256').update(content).digest('hex');
+  const {docsDir,workspace}=fixture(t,[[source,content]],[{
+    name:'Example',
+    aspects:[{
+      aspect:'Capabilities',
+      featureGroups:[{title:'Current',features:[{summary:'The current behavior is implemented.',descriptionMarkdown:'Current behavior.'}]}],
+      implementedInterfaces:[]
+    }],
+    interfaces:[]
+  }],{
+    [source]:{
+      sha256,
+      claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Capabilities',groupTitle:'Current',featureSummary:'The current behavior is implemented.'},ranges:[[1,1]]}]
+    }
+  });
+
+  const result=validateDocumentRules(docsDir,{workspace});
+  assert.ok(!result.warnings.some(warning=>warning.includes('当前 Feature「The current behavior is implemented.」没有对应的源码行段')));
+});
+
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{
   const pathName='Backend ENV/src/Example/empty.ts';
+  const sha256=createHash('sha256').update('').digest('hex');
   const {docsDir,workspace}=fixture(t,[[pathName,'']],[
-    { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
+    { name: "Example", aspects: [{ aspect: "One", featureGroups: [{title:'Future',features:[{summary:'Future behavior',descriptionMarkdown:'Not implemented yet.',isFuture:true}]}], implementedInterfaces: [] }], interfaces: [] }
   ],{
-    [pathName]:['Backend ENV.Example.One'],
+    [pathName]:{sha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.One',groupTitle:'Future',featureSummary:'Future behavior'},ranges:[]}]},
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
   const aspect=workspace.environments[0].parts.domains[0].documents[0];
   assert.deepEqual(aspect.resolvedImplementationFiles,[pathName]);
-  assert.deepEqual(aspect.resolvedImplementationFileStats,[{path:pathName,lineCount:0}]);
+  assert.deepEqual(aspect.resolvedImplementationFileStats.map(({path,lineCount})=>({path,lineCount})),[{path:pathName,lineCount:0}]);
 });
 
-test('one source can be mapped to multiple Aspects',t=>{
+test('one shared source can be split between multiple Feature owners without overlap',t=>{
   const file='Backend ENV/src/Example/shared.ts';
-  const {docsDir,workspace}=fixture(t,[[file,'export const x=1;']],[
+  const content='export const first=1;\nexport const second=2;';
+  const sha256=createHash('sha256').update(content).digest('hex');
+  const {docsDir,workspace}=fixture(t,[[file,content]],[
     {
       name: "Example",
       aspects: [
-        { aspect: "One", featureGroups: [], implementedInterfaces: [] },
-        { aspect: "Two", featureGroups: [], implementedInterfaces: [] }
+        { aspect: "One", featureGroups: [{title:'One',features:[{summary:'First behavior',descriptionMarkdown:'First.'}]}], implementedInterfaces: [] },
+        { aspect: "Two", featureGroups: [{title:'Two',features:[{summary:'Second behavior',descriptionMarkdown:'Second.'}]}], implementedInterfaces: [] }
       ],
       interfaces: []
     }
-  ],{[file]:['Backend ENV.Example.One','Backend ENV.Example.Two']});
+  ],{[file]:{sha256,claims:[
+    {owner:{kind:'feature',aspect:'Backend ENV.Example.One',groupTitle:'One',featureSummary:'First behavior'},ranges:[[1,1]]},
+    {owner:{kind:'feature',aspect:'Backend ENV.Example.Two',groupTitle:'Two',featureSummary:'Second behavior'},ranges:[[2,2]]},
+  ]}});
   const result=validateDocumentRules(docsDir,{workspace});
   assert.equal(result.ok,true,result.errors.join('\n'));
   assert.deepEqual(workspace.environments[0].parts.domains[0].documents.map(aspect=>aspect.resolvedImplementationFiles),[[file],[file]]);
@@ -194,12 +292,12 @@ test('missing and unclaimed files are diagnosed independently',t=>{
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.ok(result.warnings.some(warning=>warning.includes('映射目标不存在')&&warning.includes('missing.ts')));
-  assert.ok(result.warnings.some(warning=>warning.includes('未被任何 Aspect 认领')&&warning.includes('present.ts')));
+  assert.ok(result.warnings.some(warning=>warning.includes('未被任何 Feature 或接口完整认领')&&warning.includes('present.ts')));
   const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
   assert.equal(index.sourceFiles.length,1);
 });
 
-test('source map rejects unsafe paths, duplicate owners and unknown Aspects',t=>{
+test('source map rejects unsafe paths and obsolete Aspect-only claims',t=>{
   const present='Backend ENV/src/Example/one.ts';
   const {docsDir,workspace}=fixture(t,[[present,'']],[
     { name: "Example", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }
@@ -209,8 +307,7 @@ test('source map rejects unsafe paths, duplicate owners and unknown Aspects',t=>
   });
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
   assert.match(warnings,/非法源码路径/);
-  assert.match(warnings,/重复/);
-  assert.match(warnings,/Aspect 不存在/);
+  assert.match(warnings,/尚未迁移为哈希与行区间格式/);
 });
 
 test('source claims stay within the source Environment and Domain; shared can be shared',t=>{
@@ -223,20 +320,18 @@ test('source claims stay within the source Environment and Domain; shared can be
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   for(const [name,content] of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);}
   const docsDir=path.join(dir,'.Alpha_Workspace');fs.mkdirSync(docsDir,{recursive:true});
-  const sourceOwnership={
-    'Backend ENV/src/Other/one.ts':['Backend ENV.Example.One'],
-    'Backend ENV/src/shared/common.ts':['Backend ENV.Example.One'],
-    'UI ENV/src/Example/foreign.ts':['Backend ENV.Example.One'],
-  };
+  const sha256=createHash('sha256').update('').digest('hex');
+  const sourceClaim={owner:{kind:'interface',aspect:'Backend ENV.Example.One',signature:'read(): void'},ranges:[]};
+  const sourceOwnership=Object.fromEntries(files.map(([file])=>[file,{sha256,claims:[sourceClaim]}]));
   const projectJson = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: "Demo",
     summaryMarkdown: "",
     sourceOwnership,
     environments: [{
       name: "Backend ENV",
       overview: { dependencies: "test", communication: "test", startup: "test" },
-      domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: [] }], interfaces: [] }]
+      domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: ['read(): void'] }], interfaces: [{sig:'read(): void',markdown:''}] }]
     }, {
       name: "UI ENV",
       overview: { dependencies: "test", communication: "test", startup: "test" },

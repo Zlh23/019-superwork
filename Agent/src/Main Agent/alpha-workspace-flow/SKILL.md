@@ -1,6 +1,6 @@
 ---
 name: alpha-workspace-flow
-description: Route an Alpha Workspace project request to the right phase-specific Skills and coordinate only the stages needed for the user's requested outcome.
+description: Route Alpha Workspace requests to phase Skills, including the explicit new-product entry point, and coordinate only the stages needed for the requested outcome.
 ---
 
 # Alpha Workspace Flow
@@ -21,27 +21,34 @@ description: Route an Alpha Workspace project request to the right phase-specifi
 |---|---|
 | Understand a project or locate its contracts | `alpha-workspace-context` |
 | Plan only: turn a symptom, idea, or wish into testable outcomes | `alpha-workspace-intake`, then stop |
+| **Start a new product from an idea through its first verified delivery** | **`alpha-workspace-create`** |
 | **Build or iterate a Demo** | **Route to Demo Agent (`alpha-demo-intake` → `alpha-demo-prototype` → `alpha-demo-iteration`), which selects `project=010-my-ai-workspace,target=demo` and stays within `scope=demo` docs and `.Demo/` source** |
 | Adopt a user-approved Demo outcome into Main | Main Agent treats this as a separate Main project change, using the approved behavior and evidence handoff; Demo Agent does not migrate or modify Main |
-| Execute a product behavior change | `alpha-workspace-intake` → `alpha-workspace-design` → `alpha-workspace-validation` → `alpha-workspace-refactor` |
+| Execute a product behavior change | `alpha-workspace-intake` → `alpha-workspace-design` → `alpha-workspace-validation` → `alpha-workspace-change` → `alpha-workspace-refactor` |
 | Evaluate a technical or product reference | `alpha-workspace-reference` → `alpha-workspace-design` |
-| Create or change project structure/contracts | `alpha-workspace-design` → `alpha-workspace-validation` |
-| Implement or refactor behavior | `alpha-workspace-context` → Feature delta via MCP and read-back → `alpha-workspace-refactor` → `alpha-workspace-validation` |
+| Create or change structure/contracts in an existing project | `alpha-workspace-design` → `alpha-workspace-validation` |
+| **Debug, fix a bug, or adjust UI presentation (including small changes)** | **Always start with `alpha-workspace-change`. If the current Feature accurately describes the intended result and code is defective: `alpha-workspace-refactor` → the requested checks. If the intended result changes or its Feature is missing/inaccurate: `alpha-workspace-design` → `alpha-workspace-validation` → `alpha-workspace-refactor` → the requested checks.** |
+| Implement or refactor behavior | `alpha-workspace-change` → `alpha-workspace-refactor` → `alpha-workspace-validation` |
 | Verify behavior in tests or the real product | `alpha-workspace-testing` |
 | Independently assess a change | `alpha-workspace-review` |
 | Prepare a complete handoff | `alpha-workspace-delivery` |
 
+## Skill calls
+
+Skills are callable phases, not duplicated checklists. Pass the selected project/target, confirmed decisions, relevant MCP records, and completed evidence to the next Skill. The called Skill performs only its phase, returns its result and status to the caller, and does not restart completed work or ask for known context again. Use the explicit handoffs in each Skill; this table is the routing source of truth.
+
 ## Gates
 
 1. Preserve the user's requested scope. A planning-only request ends after its plan; a read-only question does not trigger document or code writes.
-2. For any user-visible behavior change, capture the intent with `alpha-workspace-intake` when needed, then have Design or Refactor write the Feature addition/update/removal through the selected project's MCP and read it back before dependent code changes.
-3. Validate design records before implementation when the change adds or changes contracts. Internal refactors may proceed when the existing Feature is still accurate and that fact is recorded.
-4. After implementation, run the requested checks. Use Testing for acceptance, Review for an independent contract/code pass, and Delivery for a traceable handoff. Skip stages that are irrelevant to the requested outcome; do not report them as completed.
-5. At every MCP step, use the user-selected target project, follow live schemas, and report `state.warnings` separately from operation errors. Never edit the backing project JSON directly.
-6. **Demo boundary:** Route Demo creation and iteration to Demo Agent. Demo Agent uses the explicit MCP `target=demo` within the host project and never switches to `target=main`; Main Agent does not perform Demo CRUD or edit `.Demo/` source during ordinary Demo work. Demo Agent evaluates only the Demo's confirmed target and acceptance criteria; it does not decide adoption or migrate results into Main. If the user approves adoption, Demo Agent hands off the behavior and evidence; Main Agent owns any separate Main implementation.
+2. Every implementation request, including small debug fixes, bug fixes, and UI presentation adjustments, passes through `alpha-workspace-change`. If the requested outcome differs from or is missing in the current Feature, use `alpha-workspace-design` to write and read back the Feature delta, then `alpha-workspace-validation` before code. If the Feature accurately states the intended outcome and code is defective, preserve it as the acceptance contract and route directly to `alpha-workspace-refactor`.
+3. Implement Main code through `alpha-workspace-refactor`; do not leave the implementation Skill implicit. Internal refactors may proceed through Refactor when the existing Feature remains accurate and that fact is recorded.
+4. Run the checks the user requested. Invoke `alpha-workspace-testing` when acceptance testing is requested; if acceptance evidence is necessary to substantiate a user-visible result but was not requested, state that need before treating the result as verified. If testing is outside scope, report the outcome as unverified. Invoke `alpha-workspace-review` only for a requested or explicitly scoped independent review; invoke `alpha-workspace-delivery` when a traceable handoff is requested. Skip irrelevant stages and do not claim skipped work completed.
+5. At every MCP step, pass the user-selected host project and explicit `target`; never rely on the tool's `main` default. Follow live schemas and report `state.warnings` separately from operation errors. Never edit backing project JSON directly.
+6. **Demo boundary:** Route Demo creation and iteration to Demo Agent. Demo Agent uses explicit MCP `target=demo` within the host project and never switches to `target=main`; Main Agent does not perform Demo CRUD or edit `.Demo/` source during ordinary Demo work. Demo Agent does not decide adoption or migrate results into Main. If the user approves adoption, Main Agent owns a separate Main implementation.
 7. If a stage is blocked, preserve completed evidence and report the exact gate and next responsible Skill. Do not proceed as though a failed prerequisite passed.
 
 ## Limits
 
-- This Skill routes work; the phase Skill owns the operation and its boundaries.
+- This Skill routes work; phase Skills own their operations and boundaries.
 - No commit, push, tag, publish, or deployment occurs without explicit authorization for that action.
+- Treat `isFuture=true` Features as placeholders excluded from current implementation and review until the user activates them and MCP is updated/read back. Alpha versions do not promise compatibility; use structured `version_history` for per-version Agent rules.

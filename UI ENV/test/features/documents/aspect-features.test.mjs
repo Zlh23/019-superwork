@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/Documents/components/DesignDescription.tsx";
 
-test("Feature Groups are static headings and their Features are expandable cards", () => {
+test("Feature Groups are static headings and Feature details are always visible", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: {
       featureGroups: [
@@ -18,7 +18,8 @@ test("Feature Groups are static headings and their Features are expandable cards
       ],
     },
   }));
-  assert.equal((html.match(/<details /g) || []).length, 3);
+  assert.equal((html.match(/<section[^>]*data-entity-type="Feature"/g) || []).length, 3);
+  assert.doesNotMatch(html, /<details|<summary|aria-expanded/);
   assert.equal((html.match(/<section[^>]*data-entity-type="FeatureGroup"/g) || []).length, 2);
   assert.match(html, /data-entity-type="FeatureGroup"/);
   assert.match(html, /data-entity-type="Feature"/);
@@ -44,7 +45,8 @@ test("normal Feature cards use the bullet as their only marker column", () => {
     reading: { featureGroups: [{ title: "目标", features: [{ summary: "功能", descriptionMarkdown: "详情" }] }] },
   }));
   assert.doesNotMatch(html, /<span class="version-change-marker[^\"]*" aria-hidden="true"><\/span>/);
-  assert.match(html, /<summary><div class="markdown-content[^\"]*"><p>功能<\/p><\/div><\/summary>/);
+  assert.match(html, /<div class="feature-card__title"[^>]*><div class="markdown-content[^\"]*"><p>功能<\/p><\/div>/);
+  assert.match(html, /<div class="feature-card__body"><div class="markdown-content[^\"]*"><p>详情<\/p><\/div><\/div>/);
 });
 
 test("added and removed Features expose distinct classes for their accent strips", () => {

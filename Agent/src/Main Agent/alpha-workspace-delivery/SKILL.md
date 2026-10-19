@@ -19,10 +19,11 @@ description: Prepare a traceable project handoff after implementation, testing, 
 
 1. Use `alpha-workspace-validation` and `alpha-workspace-review` as appropriate to verify project records and implementation evidence. Read only the relevant scope through MCP and inspect the actual diff.
 2. Confirm the implementation follows the read-back Feature contract; affected interface documentation and source ownership are synchronized through MCP; and the required tests and checks have actual recorded results.
-3. Summarize additions, modifications, and deletions with reasons. If reporting line counts, include tracked changes and untracked added files (for example, combine diff statistics with line counts for new files); distinguish code from data/docs. Do not claim efficiency or token savings without measured comparable evidence.
-4. List unresolved cross-Aspect issues, warnings, and unverified behavior. Do not hide a failed check behind a successful build or test.
-5. Record the current branch, HEAD SHA, relevant remote ref/SHA, and whether the working tree contains uncommitted changes. Distinguish an already-published baseline from later local changes; earlier authorization to upload a baseline does not authorize publishing subsequent changes.
-6. Commit, push, tag, publish, or deploy only when the user explicitly authorized that specific action for the current changes. Otherwise leave the result ready for handoff and say that no external delivery action occurred.
+3. When the user explicitly advances the product version, update the project's structured `versionHistory` value through Alpha Workspace MCP, then read it back. Record each version's capability and contract changes plus how Agents must handle older records. Do not keep a separate Markdown history file, generate entries automatically, or bulk-rewrite old Features and tags; absent `isFuture` means current.
+4. Summarize additions, modifications, and deletions with reasons. If reporting line counts, include tracked changes and untracked added files (for example, combine diff statistics with line counts for new files); distinguish code from data/docs. Do not claim efficiency or token savings without measured comparable evidence.
+5. List unresolved cross-Aspect issues, warnings, and unverified behavior. Do not hide a failed check behind a successful build or test.
+6. Record the current branch, HEAD SHA, relevant remote ref/SHA, and whether the working tree contains uncommitted changes. Distinguish an already-published baseline from later local changes; earlier authorization to upload a baseline does not authorize publishing subsequent changes.
+7. Commit, push, tag, publish, or deploy only when the user explicitly authorized that specific action for the current changes. Otherwise leave the result ready for handoff and say that no external delivery action occurred.
 
 ## Boundaries
 

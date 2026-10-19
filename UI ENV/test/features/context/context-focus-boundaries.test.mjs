@@ -7,7 +7,7 @@ import { useContextController } from '../../../src/Context/useContextController.
 import { writePersistedFocus } from '../../../src/Context/persistContext.ts';
 
 const makeProject = name => ({
-  version: 'Alpha 1.5', projectVersionLabel: 'Alpha 1.5', name, path: '', errors: [], warnings: [],
+  version: 'Alpha 1.6', projectVersionLabel: 'Alpha 1.6', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
   demoDoc: { path: '', markdown: '', headText: '' },
   environments: [{

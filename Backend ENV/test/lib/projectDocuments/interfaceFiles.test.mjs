@@ -13,7 +13,7 @@ function fixture(t, domains) {
   const docs = path.join(dir, '.Alpha_Workspace');
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},

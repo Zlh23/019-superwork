@@ -129,7 +129,7 @@ export function useContextController(projects:string[]) {
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.5" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
+      if(data.version !== "Alpha 1.6" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
       const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
       const targetFocus=targetView===requestView ? (requestedFocusId ? resolveFocusCode(scopedEnvironments,requestedFocusId) : saved) : readPersistedFocus(name,targetView);

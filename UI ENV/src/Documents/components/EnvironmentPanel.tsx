@@ -3,18 +3,19 @@ import {useMemo,useState,type CSSProperties} from "react";
 import type {EnvironmentDoc,EnvDomain} from "@/shared/bridge/appBridge";
 import type {DocumentNavigation} from "@/Context/documentNavigation";
 import type {FocusInput} from "@/Context/model";
-import {colorsForDomains} from "@/shared/domainColors";
+import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
 import {displayEnvName} from "@/shared/environmentDisplay";
 import {WorkspaceSplit} from "@/Layout/workspace/WorkspaceLayout";
 import {EnvironmentIntro,EnvironmentIntroComparison,DomainOverview} from "./OverviewSectionsView";
-import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups,ASPECT_COLORS} from "@/Layout/components/DomainDesignDistribution";
+import {DesignDistribution,aspectDistributionGroups,environmentDistributionGroups,projectDistributionGroups} from "@/Layout/components/DomainDesignDistribution";
 import {DesignDescription} from "./DesignDescription";
 import type {FloatingPreviewTarget} from "@/shared/environmentRuntime";
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {countFeatureChanges} from "@/Layout/versionComparison";
 import type {FeatureFocus} from "@/Context/featureFocus";
+import type {ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
 type EnvironmentPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;floatingPreviewCounts:Record<string,number>;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void};
-type AspectPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void};
+type AspectPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>};
 const EMPTY_ENVIRONMENTS:EnvironmentDoc[]=[];
 export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,floatingPreviewCounts,onOpenFloatingPreview}:EnvironmentPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
@@ -60,7 +61,7 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
 function DomainSection({envName,domain}:{envName:string;domain:EnvDomain}) {
   return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro}/></div></div>;
 }
-export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,openFeatures,onOpenFeaturesChange}:AspectPanelProps) {
+export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,openFeatures,onOpenFeaturesChange,onSelectFeature,currentOwnership,previousOwnership,sourceDiffFiles}:AspectPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const previousEnv=previousEnvironments.find(item=>item.name===view.activeName);
@@ -74,17 +75,18 @@ export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENT
   const allDocs=comparisonActive?[...new Map([...docs,...previousDocs].map(item=>[item.path,item])).values()]:docs;
   const distributionDomain=activeDomain?{...activeDomain,documents:allDocs}:undefined;
   const colors=useMemo(()=>colorsForDomains([...environments,...previousEnvironments].flatMap(item=>item.parts.domains.map(domain=>domain.name))),[environments,previousEnvironments]);
+  const aspectColors=colorsForAspects(allDocs.map(item=>item.aspect));
   if(!activeEnv || !activeDomain)return <div className="aspect-panel"/>;
   const activeId=activeAspect?`__document__:${activeAspect.path}`:"";
   return <div className="aspect-panel" aria-label="Aspect 内容"><div className="aspect-panel__scope">
     <div className="domain-content-slot doc-tabbed" style={{"--domain-accent":colors[activeDomain.name]} as CSSProperties}>
-      <DesignDistribution label="Aspect" groups={distributionDomain?aspectDistributionGroups(distributionDomain).map((group,index)=>{
+      <DesignDistribution label="Aspect" groups={distributionDomain?aspectDistributionGroups(distributionDomain).map(group=>{
         const currentDoc=docs.find(doc=>doc.path===group.id),prior=previousDocs.find(doc=>doc.path===group.id);
         const featureChanges=comparisonActive?countFeatureChanges(currentDoc?[currentDoc]:[],prior?[prior]:[]):undefined;
-        return {...group,stats:currentDoc?.resolvedImplementationFileStats||[],id:`__document__:${group.id}`,color:ASPECT_COLORS[index%ASPECT_COLORS.length],envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${group.id}`,featureChanges};
+        return {...group,stats:currentDoc?.resolvedImplementationFileStats||[],id:`__document__:${group.id}`,color:aspectColors[group.title],envName:activeEnv.name,domain:activeDomain.name,internalFile:`__document__:${group.id}`,featureChanges};
       }):[]} activeId={activeId} onChange={internalFile=>onDocsFocus({envName:activeEnv.name,domain:activeDomain.name,internalFile})}/>
-      {activeAspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" data-env={activeEnv.name} data-domain={activeDomain.name} data-internal-file={activeId} data-entity-type="Aspect">
-        <div className="domain-design-desc"><DesignDescription key={activeAspect.path} reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange}/></div>
+      {activeAspect ? <div className="doc-tabbed-panel domain-content-body domain-design-document" style={{"--aspect-accent":aspectColors[activeAspect.aspect]} as CSSProperties} data-env={activeEnv.name} data-domain={activeDomain.name} data-internal-file={activeId} data-entity-type="Aspect">
+        <div className="domain-design-desc"><DesignDescription key={activeAspect.path} reading={aspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} aspectPath={activeAspect.path} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelectFeature={(groupTitle,summary)=>onSelectFeature?.(activeAspect.path,groupTitle,summary)}/></div>
       </div> : null}
     </div>
   </div></div>;

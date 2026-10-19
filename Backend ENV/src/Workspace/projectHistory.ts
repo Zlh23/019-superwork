@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { safeProjectDir } from "./projectPath";
 import { validateDocumentRules } from "@backend/FileRules/public.cjs";
-import { loadWorkspaceDocs } from "@backend/ProjectDocuments/loadWorkspaceDocs.cjs";
+import { EXPECTED_SCHEMA_VERSION, loadWorkspaceDocs } from "@backend/ProjectDocuments/loadWorkspaceDocs.cjs";
 import { loadProject } from "./loadProject";
 
 const TAG_PATTERN = /^(?:alpha|beta)-\d+\.\d+\.\d{3}(?:-[a-zA-Z0-9][a-zA-Z0-9._-]*)?$/;
@@ -24,12 +24,12 @@ function isValidTagRef(tag: string): boolean {
   return TAG_PATTERN.test(trimmed);
 }
 
-function hasProjectJsonAtTag(repoDir: string, tag: string): boolean {
+function hasSupportedProjectJsonAtTag(repoDir: string, tag: string): boolean {
   const result = runGit(repoDir, ["show", `refs/tags/${tag}:.Alpha_Workspace/project.json`]);
   if (!result.ok) return false;
   try {
-    loadWorkspaceDocs("", JSON.parse(result.stdout));
-    return true;
+    const project = JSON.parse(result.stdout);
+    return project?.schemaVersion === EXPECTED_SCHEMA_VERSION;
   } catch {
     return false;
   }
@@ -43,7 +43,7 @@ function getProjectJsonAtTag(repoDir: string, tag: string): { ok: boolean; conte
 type HistoricalAspect = {
   aspect: string;
   resolvedImplementationFiles?: string[];
-  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number }>;
+  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number; fileLineCount: number; ranges: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean }>;
 };
 type HistoricalEnvironment = {
   name: string;
@@ -54,7 +54,7 @@ function historicalSourceFiles(
   repoDir: string,
   tag: string,
   environments: HistoricalEnvironment[],
-  ownership: Record<string, string[]>,
+  ownership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>,
 ): string[] {
   const tree = runGit(repoDir, ["ls-tree", "-r", "--name-only", `refs/tags/${tag}`]);
   if (!tree.ok) return ["无法读取该 Tag 的源码目录"];
@@ -84,10 +84,12 @@ function historicalSourceFiles(
       for (const document of domain.documents) {
         const ownerPath = `${environment.name}.${domain.name}.${document.aspect}`;
         const stats = Object.entries(ownership)
-          .filter(([sourcePath, owners]) => validSourcePath(sourcePath) && tracked.has(sourcePath) && owners.includes(ownerPath))
-          .flatMap(([sourcePath]) => {
+          .filter(([sourcePath, record]) => validSourcePath(sourcePath) && tracked.has(sourcePath) && (Array.isArray(record) ? record.includes(ownerPath) : record.claims.some((claim) => (claim.owner?.aspect || claim.aspect) === ownerPath)))
+          .flatMap(([sourcePath, record]) => {
             const count = fileLines(sourcePath);
-            return count === null ? [] : [{ path: sourcePath, lineCount: count }];
+            if (count === null) return [];
+            const ranges = Array.isArray(record) ? (count ? [[1, count] as [number, number]] : []) : record.claims.filter((claim) => (claim.owner?.aspect || claim.aspect) === ownerPath).flatMap((claim) => claim.ranges);
+            return [{ path: sourcePath, lineCount: ranges.reduce((sum, [start, end]) => sum + end - start + 1, 0), fileLineCount: count, ranges, ...(!Array.isArray(record) ? { sha256: record.sha256, currentSha256: record.sha256, hashMatches: true } : {}) }];
           })
           .sort((left, right) => right.lineCount - left.lineCount || left.path.localeCompare(right.path));
         document.resolvedImplementationFiles = stats.map(({ path }) => path);
@@ -138,21 +140,22 @@ export function listProjectTags(name: string): TagsResult {
   }
 
   const allTags = tags.stdout.split("\n").filter((t) => t.length > 0);
-  const valid = allTags.filter((t) => isValidTagRef(t) && hasProjectJsonAtTag(repoResult.repoDir, t)).sort(compareVersionTags);
+  const valid = allTags.filter((t) => isValidTagRef(t) && hasSupportedProjectJsonAtTag(repoResult.repoDir, t)).sort(compareVersionTags);
 
   return { status: 200, body: { tags: valid } };
 }
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.5";
+  version: "Alpha 1.6";
   projectVersionLabel: string;
   name: string;
   path: string;
   projectDoc: { path: string; markdown: string; headText: string };
   demoDoc: { path: string; markdown: string; headText: string };
+  versionHistory: { agentRules: string[]; entries: Array<{ version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] }> };
   environments: unknown[];
-  sourceOwnership: Record<string, string[]>;
+  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
   errors: string[];
   warnings: string[];
 }
@@ -168,6 +171,9 @@ export type SourceDiffBody = {
 };
 export type SourceDiffResult = { status: number; body: SourceDiffBody | TagsErrorBody };
 
+export type SourceFileBody = { path: string; content: string };
+export type SourceFileResult = { status: number; body: SourceFileBody | TagsErrorBody };
+
 type SourceAspectSnapshot = {
   environments?: Array<{
     name: string;
@@ -178,7 +184,7 @@ type SourceAspectSnapshot = {
       documents?: Array<{ aspect: string }>;
     }>;
   }>;
-  sourceOwnership?: Record<string, string[]>;
+  sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
 };
 
 function aspectExists(snapshot: SourceAspectSnapshot, aspectPath: string): boolean {
@@ -199,7 +205,7 @@ function aspectExists(snapshot: SourceAspectSnapshot, aspectPath: string): boole
 function sourceFilesForAspect(snapshot: SourceAspectSnapshot, aspectPath: string): string[] {
   const ownership = snapshot.sourceOwnership || {};
   return Object.entries(ownership)
-    .filter(([, owners]) => owners.includes(aspectPath))
+    .filter(([, record]) => Array.isArray(record) ? record.includes(aspectPath) : record.claims.some((claim) => (claim.owner?.aspect || claim.aspect) === aspectPath))
     .map(([path]) => path)
     .sort();
 }
@@ -218,6 +224,30 @@ function readCurrentSource(projectDir: string, sourcePath: string, maxBytes: num
   } catch {
     return null;
   }
+}
+
+export function loadCurrentSource(name: string, aspectPath: string, sourcePath: string): SourceFileResult {
+  const dirResult = resolveProjectDir(name);
+  if (dirResult.status !== 200) return dirResult;
+  if (!aspectPath || aspectPath.length > 1000) return { status: 400, body: { error: "缺少或非法的 Aspect path" } };
+  if (!sourcePath || sourcePath.length > 2000 || sourcePath.includes("\\") || sourcePath.includes("\0") ||
+      path.posix.isAbsolute(sourcePath) || sourcePath.split("/").some((part) => !part || part === "." || part === "..")) {
+    return { status: 400, body: { error: "缺少或非法的源码路径" } };
+  }
+
+  const projectResult = loadProject(name);
+  if (projectResult.status !== 200) return { status: projectResult.status, body: { error: String(projectResult.body.error || "当前项目读取失败") } };
+  const snapshot = projectResult.body as SourceAspectSnapshot;
+  if (!aspectExists(snapshot, aspectPath)) return { status: 404, body: { error: "Aspect 不存在" } };
+  const ownership = snapshot.sourceOwnership?.[sourcePath];
+  const isOwned = Array.isArray(ownership) ? ownership.includes(aspectPath) : ownership?.claims.some((claim) => (claim.owner?.aspect || claim.aspect) === aspectPath);
+  if (!isOwned) {
+    return { status: 422, body: { error: "该 Aspect 未认领此源码路径" } };
+  }
+
+  const content = readCurrentSource(dirResult.dir, sourcePath, 2 * 1024 * 1024);
+  if (content === null) return { status: 422, body: { error: "源码文件无法安全读取或超过 2 MiB" } };
+  return { status: 200, body: { path: sourcePath, content } };
 }
 
 function readTaggedSource(repoDir: string, tag: string, sourcePath: string, maxBytes: number): string | null {
@@ -423,12 +453,13 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.5",
+        version: "Alpha 1.6",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,
         projectDoc: model.projectDoc,
         demoDoc: model.demoDoc,
+        versionHistory: model.versionHistory,
         environments: model.environments,
         sourceOwnership: parsed.sourceOwnership,
         errors: diagnostics.errors,
@@ -436,10 +467,13 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       },
     };
   } catch (error) {
+    const message = error instanceof Error ? error.message : "无法解析 tag 的 project.json";
     return {
       status: 422,
       body: {
-        error: error instanceof Error ? error.message : "无法解析 tag 的 project.json",
+        error: message.startsWith("schemaVersion 不匹配")
+          ? "此 Alpha Tag 使用旧版文档结构，当前版本不支持。Alpha 阶段不提供旧版兼容。"
+          : message,
       },
     };
   }

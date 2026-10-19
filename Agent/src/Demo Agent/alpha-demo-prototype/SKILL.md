@@ -18,13 +18,15 @@ description: Build an isolated, interactive demo through the Alpha Workspace Dem
 ## Operation
 
 1. Confirm the Demo target via Alpha Workspace MCP using `project=010-my-ai-workspace,target=demo`.
-2. Read only `scope=demo` Environment, Domain, Aspect, Feature, interface, and source ownership records via MCP.
-3. Implement the demo prototype, prioritizing:
+2. Before reading implementation source, use `alpha-workspace-change` with `target=demo` to confirm the relevant Feature. Update and read back changed Demo behavior through MCP first; if the existing Feature is accurate, treat it as the contract. Do not use Main-only design or read `target=main`.
+3. Read any other needed `scope=demo` Environment, Domain, Aspect, interface, and source-ownership records through MCP.
+4. Implement the demo prototype, prioritizing:
    - Fast, accurate capture of user intent
    - Interactive, observable outcomes
    - Clean isolation in the Demo target and `.Demo/` source tree
-4. Verify the prototype: run it, capture evidence (screenshots, run output), compare against acceptance criteria.
-5. Report: what works against the Demo target, gaps against its acceptance criteria, open issues, and verification evidence.
+5. Verify the prototype: run it, capture evidence (screenshots, run output), compare against acceptance criteria.
+6. Synchronize actual Demo Feature/interface/source-ownership changes through MCP; read back the affected Feature, interface, and ownership records, including unchanged records used for acceptance or attribution, and inspect `state.warnings`.
+7. Report: what works against the Demo target, gaps against its acceptance criteria, open issues, and verification evidence.
 
 Do not treat production integration, adoption into Main, or migration to Main as prototype completion criteria unless the user explicitly includes them in the Demo target. A Demo may explore a future Main capability or an unrelated component; its relationship to Main does not change the Demo Agent's scope.
 

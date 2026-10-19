@@ -183,6 +183,8 @@ function appendFeatureGroups(
       const currentFeature = currentFeatures.get(summary);
       const previousFeature = previousFeatures.get(summary);
       const descriptionKind = compareText(currentFeature?.descriptionMarkdown, previousFeature?.descriptionMarkdown);
+      const futureStatusChanged = currentFeature !== undefined && previousFeature !== undefined
+        && (currentFeature.isFuture ?? false) !== (previousFeature.isFuture ?? false);
       appendEntity(rows, {
         key: `${aspectPath}/group:${title}/feature:${summary}`,
         section,
@@ -190,7 +192,15 @@ function appendFeatureGroups(
         depth: depth + 1,
         current: currentFeature ? summary : undefined,
         previous: previousFeature ? summary : undefined,
-        kind: currentFeature && previousFeature && descriptionKind !== "unchanged" ? "modified" : undefined,
+        kind: currentFeature && previousFeature && (descriptionKind !== "unchanged" || futureStatusChanged) ? "modified" : undefined,
+      });
+      if (futureStatusChanged) appendField(rows, {
+        key: `${aspectPath}/group:${title}/feature:${summary}/status`,
+        section,
+        label: "状态",
+        depth: depth + 2,
+        current: currentFeature!.isFuture === true ? "未来占位" : "当前 Feature",
+        previous: previousFeature!.isFuture === true ? "未来占位" : "当前 Feature",
       });
       appendField(rows, {
         key: `${aspectPath}/group:${title}/feature:${summary}/description`,
@@ -257,7 +267,9 @@ function appendInterfaces(
   for (const sig of signatures) {
     const currentInterface = currentInterfaces.get(sig);
     const previousInterface = previousInterfaces.get(sig);
-    const descriptionKind = compareText(currentInterface?.markdown, previousInterface?.markdown);
+    const currentImplementation = currentInterface?.implementation ? `${currentInterface.implementation.path}:${currentInterface.implementation.line}` : "";
+    const previousImplementation = previousInterface?.implementation ? `${previousInterface.implementation.path}:${previousInterface.implementation.line}` : "";
+    const descriptionKind = compareText(`${currentInterface?.markdown ?? ""}\n${currentImplementation}`, `${previousInterface?.markdown ?? ""}\n${previousImplementation}`);
     appendEntity(rows, {
       key: `${envName}.${domainName}/interface:${sig}`,
       section,
@@ -274,6 +286,14 @@ function appendInterfaces(
       depth: depth + 1,
       current: currentInterface?.markdown,
       previous: previousInterface?.markdown,
+    });
+    appendField(rows, {
+      key: `${envName}.${domainName}/interface:${sig}/implementation`,
+      section,
+      label: "实现源码位置",
+      depth: depth + 1,
+      current: currentInterface ? currentInterface.implementation ? `${currentInterface.implementation.path}:${currentInterface.implementation.line}` : "" : undefined,
+      previous: previousInterface ? previousInterface.implementation ? `${previousInterface.implementation.path}:${previousInterface.implementation.line}` : "" : undefined,
     });
   }
 }
@@ -397,26 +417,42 @@ export function computeProjectSnapshotDiffs(
   const currentOwnership = current.sourceOwnership ?? {};
   const previousOwnership = previous.sourceOwnership ?? {};
   const paths = [...new Set([...Object.keys(currentOwnership), ...Object.keys(previousOwnership)])].sort();
+  const ownershipClaims = (record: typeof currentOwnership[string] | undefined) => {
+    if (!record) return undefined;
+    if (Array.isArray(record)) return record.slice().sort().join("\n");
+    return record.claims.slice().sort((left, right) => JSON.stringify("owner" in left?left.owner:left.aspect).localeCompare(JSON.stringify("owner" in right?right.owner:right.aspect))).map((claim) =>
+      `${JSON.stringify("owner" in claim?claim.owner:claim.aspect)}: ${claim.ranges.map(([start, end]) => `[${start},${end}]`).join(", ")}`,
+    ).join("\n");
+  };
   for (const path of paths) {
-    const currentOwners = currentOwnership[path];
-    const previousOwners = previousOwnership[path];
-    const currentValue = currentOwners?.slice().sort().join("\n");
-    const previousValue = previousOwners?.slice().sort().join("\n");
+    const currentRecord = currentOwnership[path];
+    const previousRecord = previousOwnership[path];
+    const currentValue = ownershipClaims(currentRecord);
+    const previousValue = ownershipClaims(previousRecord);
     appendEntity(rows, {
       key: `source:${path}`,
       section: "源码认领",
       label: path,
       depth: 0,
-      current: currentOwners ? path : undefined,
-      previous: previousOwners ? path : undefined,
+      current: currentRecord ? path : undefined,
+      previous: previousRecord ? path : undefined,
     });
     appendField(rows, {
-      key: `source:${path}/aspects`,
+      key: `source:${path}/claims`,
       section: "源码认领",
-      label: "认领 Aspect",
+      label: "认领 Aspect 与行区间",
       depth: 1,
       current: currentValue,
       previous: previousValue,
+    });
+    const hashValue = (record: typeof currentOwnership[string] | undefined) => !record || Array.isArray(record) ? undefined : record.sha256;
+    appendField(rows, {
+      key: `source:${path}/sha256`,
+      section: "源码认领",
+      label: "认领时 SHA-256",
+      depth: 1,
+      current: hashValue(currentRecord),
+      previous: hashValue(previousRecord),
     });
   }
   return rows;

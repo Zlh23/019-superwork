@@ -10,7 +10,7 @@ async function server(t) {
 }
 
 const MAIN_PROJECT = "010-my-ai-workspace";
-const ALPHA_TAG = "alpha-1.3.000";
+const UNSUPPORTED_ALPHA_TAG = "alpha-1.5.000";
 
 test("GET /api/project/tags returns tags for main project", async (t) => {
   const origin = await server(t);
@@ -18,7 +18,7 @@ test("GET /api/project/tags returns tags for main project", async (t) => {
   assert.equal(resp.status, 200);
   const body = await resp.json();
   assert.ok(Array.isArray(body.tags), "tags should be array");
-  assert.ok(body.tags.includes(ALPHA_TAG), ALPHA_TAG + " tag should be present");
+  assert.equal(body.tags.includes(UNSUPPORTED_ALPHA_TAG), false);
 });
 
 test("GET /api/project/tags rejects invalid project name", async (t) => {
@@ -31,16 +31,12 @@ test("GET /api/project/tags returns 404 for unknown project", async (t) => {
   assert.equal((await fetch(`${origin}/api/project/tags?name=missing`)).status, 404);
 });
 
-test("GET /api/project/compare returns snapshot for alpha tag", async (t) => {
+test("GET /api/project/compare rejects a tag with an unsupported Alpha schema", async (t) => {
   const origin = await server(t);
-  const resp = await fetch(`${origin}/api/project/compare?name=${MAIN_PROJECT}&tag=${ALPHA_TAG}`);
-  assert.equal(resp.status, 200);
+  const resp = await fetch(`${origin}/api/project/compare?name=${MAIN_PROJECT}&tag=${UNSUPPORTED_ALPHA_TAG}`);
+  assert.equal(resp.status, 422);
   const body = await resp.json();
-  assert.equal(body.tag, ALPHA_TAG);
-  assert.ok(typeof body.name === "string");
-  assert.equal(body.version, "Alpha 1.5");
-  assert.equal(body.projectVersionLabel, ALPHA_TAG);
-  assert.ok(body.sourceOwnership && typeof body.sourceOwnership === "object");
+  assert.match(body.error, /旧版文档结构|当前版本不支持/);
 });
 
 test("GET /api/project/compare rejects invalid tag name", async (t) => {

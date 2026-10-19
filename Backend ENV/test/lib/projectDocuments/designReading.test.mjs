@@ -13,7 +13,7 @@ function fixture(t, domains) {
   const docs = path.join(dir, '.Alpha_Workspace');
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
@@ -35,11 +35,11 @@ test('Aspect reading maps feature groups and features directly from JSON', async
       aspect: "Workspace selection",
       featureGroups: [
         { title: "Selection", features: [
-          { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded." },
-          { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload." }
+          { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded.", isFuture: false },
+          { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload.", isFuture: false }
         ] },
         { title: "Interface reading", features: [
-          { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown." }
+          { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown.", isFuture: false }
         ] }
       ],
       implementedInterfaces: []
@@ -51,11 +51,11 @@ test('Aspect reading maps feature groups and features directly from JSON', async
   assert.deepEqual(aspect.reading, {
     featureGroups: [
       { title: "Selection", features: [
-        { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded." },
-        { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload." }
+        { summary: "Users can select a workspace", descriptionMarkdown: "The selected workspace is loaded.", isFuture: false },
+        { summary: "The selection persists", descriptionMarkdown: "The workspace remains selected after a reload.", isFuture: false }
       ] },
       { title: "Interface reading", features: [
-        { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown." }
+        { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown.", isFuture: false }
       ] }
     ]
   });
@@ -94,4 +94,5 @@ test('interface markdown is stored separately from aspect feature groups', async
   const iface = domain.interfaces[0];
   assert.equal(aspect.reading.featureGroups.length, 1);
   assert.equal(iface.markdown, "# read()\nLoads data.");
+  assert.equal(iface.implementation, null);
 });

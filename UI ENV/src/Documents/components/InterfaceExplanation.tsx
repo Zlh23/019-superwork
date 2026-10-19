@@ -55,18 +55,24 @@ function markdownParameterFields(markdown:string):ContractField[] {
 }
 
 function routeContract(markdown:string):{inputs:ContractField[];outputs:ContractField[]}|null {
-  const route=markdown.match(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+\x60([^\x60]+)\x60/i)?.[1];
+  const route=markdown.match(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+\x60([^\x60]+)\x60/i)?.[1]
+    ||markdown.match(/^\s*(?:#{1,6}\s+)?(?:GET|POST|PUT|PATCH|DELETE)\s+(\S+)/im)?.[1];
   if(!route)return null;
   const endpoint=route.split("?")[0];
   const inputs:ContractField[]=[];
-  for(const match of route.matchAll(/[?&]([\w-]+)=<([^>]+)>/g))inputs.push({name:match[1],type:"string"});
+  for(const match of route.matchAll(/[?&]([\w-]+)=(?:<([^>]+)>|\{([^}]+)\})/g))inputs.push({name:match[1],type:"string"});
   if(endpoint==="/api/projects")return {inputs,outputs:[{name:"projects",type:"string[]"},{name:"root",type:"string"}]};
   if(endpoint==="/api/project")return {inputs,outputs:[{name:"response",type:"ProjectSnapshotDTO | ErrorResponse"}]};
   if(endpoint==="/api/project/tags")return {inputs,outputs:[{name:"tags",type:"string[]"},{name:"error",type:"string（失败时）"}]};
   if(endpoint==="/api/project/compare")return {inputs,outputs:[{name:"response",type:"HistoricalProjectSnapshotDTO | ErrorResponse"}]};
   if(endpoint==="/api/project/source-diff")return {inputs,outputs:[{name:"response",type:"SourceDiffResponse | ErrorResponse"}]};
+  if(endpoint==="/api/project/source")return {inputs,outputs:[{name:"response",type:"SourceFileResponse | ErrorResponse"}]};
   if(endpoint==="/mcp")return {inputs:[{name:"request",type:"MCP JSON-RPC request"}],outputs:[{name:"response",type:"MCP JSON-RPC response"}]};
   return {inputs,outputs:[{name:"response",type:"JSON"}]};
+}
+
+function skillContractText(markdown:string,label:"Input"|"Output"):string|undefined {
+  return markdown.match(new RegExp(`\\*\\*${label}\\s*:\\*\\*\\s*([\\s\\S]*?)(?=\\n\\*\\*(?:Input|Output)\\s*:\\*\\*|\\n#{1,6}\\s|$)`,"i"))?.[1]?.trim();
 }
 
 export function interfaceContract(iface:DomainInterface):{title:string;inputs:ContractField[];outputs:ContractField[]} {
@@ -74,16 +80,19 @@ export function interfaceContract(iface:DomainInterface):{title:string;inputs:Co
   const fields=new Map(signature.inputs.map(field=>[field.name.replace(/^\.\.\./,"").replace(/\?$/,""),field]));
   for(const field of documented){const key=field.name.replace(/\?$/,""),existing=fields.get(key);fields.set(key,{...existing,...field,type:field.type==="未注明"?(existing?.type||field.type):field.type});}
   for(const field of route?.inputs||[])if(!fields.has(field.name))fields.set(field.name,field);
+  const skillInput=skillContractText(iface.markdown,"Input");
+  if(!fields.size&&skillInput)fields.set("request",{name:"request",type:"Skill input",description:skillInput});
   const explicit=iface.markdown.match(/\*\*返回值?\s*[：:]\*\*\s*([^\n]+)/i)?.[1]?.trim();
   const documentedOutput=explicit?{name:"返回值",type:explicit.match(/^([\w$.]+(?:<[^>]+>)?(?:\[\])?)/)?.[1]||"返回值"}:null;
-  const outputs=signature.output?[{name:"返回值",type:signature.output}]:documentedOutput?[documentedOutput]:route?.outputs||[{name:"返回值",type:"文档未注明"}];
+  const skillOutput=skillContractText(iface.markdown,"Output");
+  const outputs=signature.output?[{name:"返回值",type:signature.output}]:documentedOutput?[documentedOutput]:route?.outputs|| (skillOutput?[{name:"result",type:"Skill result",description:skillOutput}]:[{name:"返回值",type:"文档未注明"}]);
   const open=iface.sig.indexOf("("),title=(open<0?iface.sig:iface.sig.slice(0,open)).trim();
   return {title,inputs:[...fields.values()],outputs};
 }
 
 export function InterfaceContractCard({iface,status}:{iface:DomainInterface;status?:"added"|"removed"|"modified"}) {
   const contract=interfaceContract(iface);
-  const renderFields=(fields:ContractField[],empty:string)=>fields.length?fields.map(field=><span className="interface-contract__field" key={field.name}><code>{field.name}</code><span>{field.type}</span>{field.description&&<small>{field.description}</small>}</span>):<span className="interface-contract__empty">{empty}</span>;
+  const renderFields=(fields:ContractField[],empty:string)=>fields.length?fields.map(field=><span className="interface-contract__field" key={field.name}>{field.type}</span>):<span className="interface-contract__empty">{empty}</span>;
   return <>
     <span className="interface-contract__heading">
       <span className="interface-contract__title">{contract.title}</span>

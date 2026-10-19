@@ -1,5 +1,5 @@
 import { loadProject } from "@backend/Workspace/loadProject";
-import { listProjectTags, loadProjectAtTag, loadSourceDiff } from "@backend/Workspace/projectHistory";
+import { listProjectTags, loadCurrentSource, loadProjectAtTag, loadSourceDiff } from "@backend/Workspace/projectHistory";
 import { compareDemoVersion, listDemoTags } from "@backend/Workspace/demoHistory";
 
 type Result<T> = { status: number; body: T };
@@ -39,6 +39,17 @@ export async function serveProjectSourceDiff(request: Request) {
   if (!tag) return Response.json({ error: "缺少 tag 参数" }, { status: 400 });
   if (!aspect) return Response.json({ error: "缺少 aspect 参数" }, { status: 400 });
   const result = loadSourceDiff(name, tag, aspect);
+  return json(result);
+}
+
+export async function serveProjectSource(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const name = params.get("name") || "";
+  const aspect = params.get("aspect") || "";
+  const sourcePath = params.get("path") || "";
+  if (!aspect) return Response.json({ error: "缺少 aspect 参数" }, { status: 400 });
+  if (!sourcePath) return Response.json({ error: "缺少 path 参数" }, { status: 400 });
+  const result = loadCurrentSource(name, aspect, sourcePath);
   return json(result);
 }
 

@@ -31,10 +31,76 @@ function interfaceKey(sig) {
   if(params.length===1 && params[0].length===0) return name+"()";
   return name+"("+params.join(", ")+")";
 }
+function splitInterfaceParameters(value) {
+  const result=[];let start=0,depth=0;
+  for(let index=0;index<value.length;index++) {
+    const char=value[index];
+    if("<([{".includes(char))depth++;
+    else if(">)]}".includes(char))depth=Math.max(0,depth-1);
+    else if(char===","&&depth===0){result.push(value.slice(start,index).trim());start=index+1;}
+  }
+  const last=value.slice(start).trim();if(last)result.push(last);
+  return result;
+}
+function interfaceContractWarnings(iface,location) {
+  const warnings=[],signature=String(iface.sig||""),markdown=String(iface.markdown||"");
+  const open=signature.indexOf("(");let close=-1,depth=0;
+  if(open>=0)for(let index=open;index<signature.length;index++) {
+    if(signature[index]==="(")depth++;
+    else if(signature[index]===")"&&--depth===0){close=index;break;}
+  }
+  const documentedParameters=new Map();let inParameters=false;
+  for(const line of markdown.split(/\r?\n/)) {
+    const trimmed=line.trim();
+    if(/(?:参数|输入|parameters?|inputs?)\s*[：:]?\s*\*{0,2}$/i.test(trimmed)){inParameters=true;continue;}
+    if(/^\s*(?:#{1,6}\s+|\*\*)/.test(line)&&/(返回|输出|行为|注意|returns?|outputs?)/i.test(line)){inParameters=false;continue;}
+    if(!inParameters)continue;
+    const bullet=line.match(/^\s*[-*]\s+(?:`([^`]+)`|([\w$]+\??))\s*(?:—|–|:|-)?\s*(.*)$/);
+    if(!bullet)continue;
+    const name=(bullet[1]||bullet[2]).replace(/\?$/,""),detail=(bullet[3]||"").trim().replace(/^可选的?\s*/,"");
+    const type=detail.match(/^([\w$.]+(?:<[^>]+>)?(?:\[\])?)(?:\s+|，|,|；|;|$)/)?.[1]||(detail.includes("回调")?"回调":"");
+    if(type)documentedParameters.set(name,type);
+  }
+  if(open>=0&&close>=open)for(const parameter of splitInterfaceParameters(signature.slice(open+1,close))) {
+    const parsed=parameter.match(/^(?:\.\.\.)?([\w$]+)\??\s*(?::\s*(.+))?$/);
+    if(!parsed)continue;
+    const name=parsed[1],type=parsed[2]?.trim()||documentedParameters.get(name);
+    if(!type)warnings.push(`${location}: 接口输入「${name}」未注明类型`);
+  }
+  const explicitOutput=markdown.match(/\*\*返回值?\s*[：:]\*\*\s*([^\n]+)/i)?.[1]?.trim();
+  const skillOutput=markdown.match(/\*\*(?:outputs?|输出)\s*[：:]\*\*\s*([\s\S]*?)(?=\n\*\*(?:inputs?|outputs?|输入|输出)\s*[：:]\*\*|\n#{1,6}\s|$)/i)?.[1]?.trim();
+  const route=markdown.match(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+`([^`]+)`/i)?.[1]
+    ||markdown.match(/^\s*(?:#{1,6}\s+)?(?:GET|POST|PUT|PATCH|DELETE)\s+(\S+)/im)?.[1];
+  const routeEndpoint=route?.split("?")[0];
+  const knownRoutes=new Set(["/api/projects","/api/project","/api/project/tags","/api/project/compare","/api/project/source-diff","/api/project/source","/api/demo/tags","/api/demo/compare","/mcp"]);
+  const hasSignatureOutput=close>=0&&/^\s*:\s*\S/.test(signature.slice(close+1));
+  if(!hasSignatureOutput&&!explicitOutput&&!skillOutput&&!(routeEndpoint&&knownRoutes.has(routeEndpoint)))warnings.push(`${location}: 接口输出未注明`);
+  return warnings;
+}
+function validateAgentSkillInterfaces(projectDir,environments) {
+  const agentEnvironment=environments.find(environment=>environment.name==="Agent");
+  if(!agentEnvironment)return [];
+  const sourceRoot=path.join(projectDir,"Agent","src");
+  if(!fs.existsSync(sourceRoot))return ["Agent Environment: Agent/src 不存在，无法核对 Skill 与 Interface"];
+  const warnings=[];
+  for(const domain of agentEnvironment.parts?.domains||[]) {
+    const domainRoot=path.join(sourceRoot,domain.name),skillNames=new Set();
+    if(fs.existsSync(domainRoot))for(const entry of fs.readdirSync(domainRoot,{withFileTypes:true})) {
+      if(!entry.isDirectory())continue;
+      const skillFile=path.join(domainRoot,entry.name,"SKILL.md");
+      if(fs.existsSync(skillFile)&&fs.statSync(skillFile).isFile())skillNames.add(entry.name);
+    }
+    const interfaces=new Set((domain.interfaces||[]).map(iface=>iface.sig));
+    for(const skill of skillNames)if(!interfaces.has(skill))warnings.push(`Agent.${domain.name}.${skill}: 存在 SKILL.md，但缺少同名 Interface`);
+    for(const sig of interfaces)if(!skillNames.has(sig))warnings.push(`Agent.${domain.name}.${sig}: Interface 缺少同名 Skill 文件`);
+  }
+  return warnings;
+}
 function validateDocumentRules(docsDir,{workspace,ownership}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
+  warnings.push(...validateAgentSkillInterfaces(path.dirname(fs.realpathSync(docsDir)),workspace.environments));
   const demoSummary=workspace.demoSummaryMarkdown ?? workspace.demoDoc?.markdown;
   if(workspace.environments.some(env=>env.scope==="demo") && (typeof demoSummary!=="string" || !demoSummary.trim())) {
     warnings.push("Demo 项目详情 demoSummaryMarkdown 为空");
@@ -76,10 +142,19 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
       }
       for(const iface of domain.interfaces) {
         if(!iface.markdown?.trim())warnings.push(`${env.name}/${domain.name}.${iface.sig}: 缺少接口 README`);
+        warnings.push(...interfaceContractWarnings(iface,`${env.name}/${domain.name}.${iface.sig}`));
         if(!owners.has(interfaceKey(iface.sig)))warnings.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
+        const implementationAspect=owners.get(interfaceKey(iface.sig));
+        if(iface.implementation && implementationAspect && env.scope!=='demo') {
+          const record=workspace.sourceOwnership?.[iface.implementation.path];
+          const interfaceClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
+            claim.owner?.kind==='interface' && claim.owner.aspect===implementationAspect && claim.owner.signature===iface.sig &&
+            claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
+          if(!interfaceClaim)warnings.push(`${env.name}/${domain.name}.${iface.sig}: 实现源码行必须由该接口直接认领`);
+        }
       }
     }
   }
   return {ok:true,errors:[],warnings:[...new Set(warnings)]};
 }
-module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames};
+module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};

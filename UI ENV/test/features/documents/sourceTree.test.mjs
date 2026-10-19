@@ -3,7 +3,7 @@ import test from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {buildSourceTree,SourceTree} from '../../../src/Documents/components/SourceTree.tsx';
-import {SourceDiff} from '../../../src/Layout/components/SourceDiff.tsx';
+import {SourceDiff} from '../../../src/Documents/components/SourceDiff.tsx';
 
 test('source tree renders real files with actual line counts',()=>{
  const files=['UI ENV/src/Example/file.ts'];
