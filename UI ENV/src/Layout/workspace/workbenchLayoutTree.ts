@@ -1,6 +1,6 @@
 export const DIVIDER_SIZE_PX = 8;
 
-export type LayoutLeaf = { region: string };
+export type LayoutLeaf = { region: string; layout?: SplitDefinition };
 export type SplitDefinition = {
   id: string;
   axis: "horizontal" | "vertical";
@@ -18,7 +18,7 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
   sizes: [0.324, 0.396, 0.28],
   minSizes: [220, 260, 220],
   cascade: true,
-  labels: ["Environment 与 Domain", "Aspect", "接口"],
+  labels: ["Environment 与 Domain", "Aspect", "源码与警告"],
   children: [
     {
       id: "environmentColumn",
@@ -40,25 +40,33 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
         },
       ],
     },
-    { region: "aspect" },
+    { region: "aspect", layout: {
+        id: "aspectFeatureContent",
+        axis: "vertical",
+        sizes: [0.62, 0.38],
+        minSizes: [120, 140],
+        cascade: false,
+        labels: ["Feature Groups", "Interface"],
+        children: [{ region: "featureGroups" }, { region: "aspectInterfaces" }],
+      } },
     {
-      id: "interfacePanel",
+      id: "readerComposition",
       axis: "vertical",
-      sizes: [0.22, 0.78],
-      minSizes: [96, 120],
+      sizes: [0.28, 0.72],
+      minSizes: [100, 150],
       cascade: false,
-      labels: ["接口与源码", "接口内容"],
+      labels: ["源码文件与错误警告", "阅读器"],
       children: [
         {
-          id: "interfaceSource",
+          id: "readerTop",
           axis: "horizontal",
-          sizes: [0.42, 0.58],
-          minSizes: [140, 160],
+          sizes: [0.55, 0.45],
+          minSizes: [120, 110],
           cascade: false,
-          labels: ["接口列表", "源码"],
-          children: [{ region: "interfaceList" }, { region: "source" }],
+          labels: ["源码文件", "错误与警告"],
+          children: [{ region: "sourceTree" }, { region: "interfaceDiagnostics" }],
         },
-        { region: "interfaceReading" },
+        { region: "sourceReaderContent" },
       ],
     },
   ],
@@ -70,6 +78,9 @@ export function findSplitDefinition(id: string, node: SplitDefinition = WORKBENC
     if ("id" in child) {
       const found = findSplitDefinition(id, child);
       if (found) return found;
+    } else if(child.layout) {
+      const found = findSplitDefinition(id, child.layout);
+      if(found)return found;
     }
   }
   return undefined;

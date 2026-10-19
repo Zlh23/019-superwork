@@ -28,6 +28,7 @@ type DistributionGroup = {
   domain?: string;
   internalFile?: string;
   featureChanges?: { added: number; removed: number };
+  interfaceCount?: number;
 };
 type DistributionItem = DistributionGroup & {
   stats: FileStat[];
@@ -276,7 +277,7 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
-                      aria-label={item.featureChanges&&describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)?`${item.title}，${describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)}`:item.title}
+                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.featureChanges&&describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)?describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed):""].filter(Boolean).join("，")}
                       data-entity-type={label === "Aspect" ? "Aspect" : undefined}
                       className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
                       style={{ "--distribution-color": item.color } as CSSProperties}
@@ -299,6 +300,7 @@ export function DesignDistribution({
                       <span className="domain-design-distribution__label" title={item.title}>
                         {item.title}
                       </span>
+                      {item.interfaceCount!==undefined?<span className="distribution-navigation__changes" style={{marginLeft:"auto"}} aria-hidden="true">Interface {item.interfaceCount}</span>:null}
                       {item.featureChanges?<ChangeBadge added={item.featureChanges.added} removed={item.featureChanges.removed}/> : null}
                     </button>
                   </div>

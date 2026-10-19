@@ -23,7 +23,7 @@ test("Feature open state round-trips in the URL without replacing other workbenc
   assert.equal(url.searchParams.has("featureId"), false);
 });
 
-test("Feature details stay visible and selecting one Feature updates its URL Focus", async t => {
+test("only one Feature detail opens at a time and the selected Feature can close", async t => {
   const first = { group: "功能分组 A", summary: "可恢复的 Feature" };
   const second = { group: "功能分组 B", summary: "另一条 Feature" };
   const featureId = getFeatureId(first.summary);
@@ -63,7 +63,7 @@ test("Feature details stay visible and selecting one Feature updates its URL Foc
   const cards = dom.window.document.querySelectorAll(".feature-card");
   assert.equal(groups[0].tagName, "SECTION");
   assert.equal(cards[0].querySelector(".feature-card__body").textContent, "详情 A");
-  assert.equal(cards[1].querySelector(".feature-card__body").textContent, "详情 B");
+  assert.equal(cards[1].querySelector(".feature-card__body"), null);
   assert.equal(cards[0].querySelector(":scope > .feature-card__title").getAttribute("aria-pressed"), "true");
   assert.equal(cards[1].querySelector(":scope > .feature-card__title").getAttribute("aria-pressed"), "false");
   await act(async () => { cards[1].querySelector(":scope > .feature-card__title").click(); await flush(); });
@@ -71,6 +71,10 @@ test("Feature details stay visible and selecting one Feature updates its URL Foc
   assert.equal(cards[1].querySelector(":scope > .feature-card__title").getAttribute("aria-pressed"), "true");
   assert.deepEqual(readFeatureFocus(dom.window.location.search), [getFeatureId(second.summary)]);
   assert.equal(new URL(dom.window.location.href).searchParams.getAll("featureId").length, 1);
+  await act(async () => { cards[1].querySelector(":scope > .feature-card__title").click(); await flush(); });
+  assert.equal(cards[0].querySelector(".feature-card__body"), null);
+  assert.equal(cards[1].querySelector(".feature-card__body"), null);
+  assert.deepEqual(readFeatureFocus(dom.window.location.search), []);
 });
 
 test("Feature IDs are short, deterministic, and independent of Feature Group", () => {

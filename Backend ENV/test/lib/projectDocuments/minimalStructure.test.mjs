@@ -18,7 +18,7 @@ function fixture(t, projectJson) {
 }
 
 const baseJson = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   name: "Demo",
   summaryMarkdown: "Demo",
   sourceOwnership: {},
@@ -33,10 +33,10 @@ const baseJson = {
         featureGroups: [{ title: "Feature Group", features: [
           { summary: "Users can read the data.", descriptionMarkdown: "The reader returns the requested project content." },
           { summary: "The reader reports failures.", descriptionMarkdown: "Invalid input produces a clear error instead of an empty snapshot." },
-        ] }],
-        implementedInterfaces: ["read() → {{Data}}"]
-      }],
-      interfaces: [{ sig: "read() → {{Data}}", markdown: "# read() → {{Data}}\n\n读取数据。" }]
+        ] }, { title: "Interface", features: [
+          { summary: "read() → {{Data}}", descriptionMarkdown: "# read() → {{Data}}\n\n读取数据。", implementation: null }
+        ] }]
+      }]
     }]
   }]
 };
@@ -50,22 +50,20 @@ test('loads all six entities without a flow source or compiler',t=>{
   assert.equal(env.name,'Backend ENV');
   assert.equal(domain.name,'Example');
   assert.equal(domain.intro,'Domain 简介');
-  assert.deepEqual(aspect.reading.featureGroups,[{title:'Feature Group',features:[
-    {summary:'Users can read the data.',descriptionMarkdown:'The reader returns the requested project content.',isFuture:false},
-    {summary:'The reader reports failures.',descriptionMarkdown:'Invalid input produces a clear error instead of an empty snapshot.',isFuture:false},
-  ]}]);
-  assert.equal(aspect.implementedInterfaces.length,1);
-  assert.equal(aspect.implementedInterfaces[0],'read() → {{Data}}');
-  const iface=domain.interfaces[0];
-  assert.equal(iface.sig,'read() → {{Data}}');
+  assert.equal(aspect.reading.featureGroups.length,2);
+  const iface=aspect.reading.featureGroups.find(group=>group.title==='Interface').features[0];
+  assert.equal(iface.summary,'read() → {{Data}}');
   assert.equal(iface.implementation,null);
-  assert.ok(iface.markdown.includes('读取数据'));
+  assert.ok(iface.descriptionMarkdown.includes('读取数据'));
 });
 
 test('interface arguments are preserved from JSON',t=>{
   const json=JSON.parse(JSON.stringify(baseJson));
-  json.environments[0].domains[0].aspects[0].implementedInterfaces=['read(left, right) → {{Data}}','write(value)'];
+  json.environments[0].domains[0].aspects[0].featureGroups.find(group=>group.title==='Interface').features=[
+    {summary:'read(left, right) → {{Data}}',descriptionMarkdown:'Read data.'},
+    {summary:'write(value)',descriptionMarkdown:'Write data.'},
+  ];
   const {docs}=fixture(t,json);
   const aspect=readProject(docs).environments[0].parts.domains[0].documents[0];
-  assert.deepEqual(aspect.implementedInterfaces,['read(left, right) → {{Data}}','write(value)']);
+  assert.deepEqual(aspect.reading.featureGroups.find(group=>group.title==='Interface').features.map(feature=>feature.summary),['read(left, right) → {{Data}}','write(value)']);
 });

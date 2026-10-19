@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const EXPECTED_SCHEMA_VERSION = 4;
+const EXPECTED_SCHEMA_VERSION = 5;
 
 function normalizeVersionHistory(value) {
   if (value === undefined) return { agentRules: [], entries: [] };
@@ -115,15 +115,13 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         if (!domain || typeof domain.name !== "string" || !domain.name.trim()) throw new Error("domains[] 缺少 name");
         if (typeof domain.introMarkdown !== "string") throw new Error(`domains[].introMarkdown 无效（${domain.name}）`);
         if (!Array.isArray(domain.aspects)) throw new Error(`domains[].aspects 不是数组（${domain.name}）`);
-        if (!Array.isArray(domain.interfaces)) throw new Error(`domains[].interfaces 不是数组（${domain.name}）`);
+        if (Object.hasOwn(domain, "interfaces")) throw new Error(`domains[].interfaces 已移除；接口必须位于 Interface Feature Group（${domain.name}）`);
 
         const documents = domain.aspects.map((aspect) => {
           if (!aspect || typeof aspect.aspect !== "string" || !aspect.aspect.trim()) throw new Error("aspects[] 缺少 aspect");
           if (Object.hasOwn(aspect, "id") || Object.hasOwn(aspect, "title")) throw new Error(`aspects[] 不再接受 id/title，请使用 aspect（${aspect.aspect}）`);
           if (!Array.isArray(aspect.featureGroups)) throw new Error(`aspects[].featureGroups 不是数组（${aspect.aspect}）`);
-          if (!Array.isArray(aspect.implementedInterfaces) || aspect.implementedInterfaces.some((sig) => typeof sig !== "string")) {
-            throw new Error(`aspects[].implementedInterfaces 无效（${aspect.aspect}）`);
-          }
+          if (Object.hasOwn(aspect, "implementedInterfaces")) throw new Error(`aspects[].implementedInterfaces 已移除；接口必须位于 Interface Feature Group（${aspect.aspect}）`);
           for (const group of aspect.featureGroups) {
             if (!group || typeof group.title !== "string" || !Array.isArray(group.features)) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
@@ -131,6 +129,18 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
               (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean"))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
+            }
+            if (group.title !== "Interface" && group.features.some((feature) => Object.hasOwn(feature, "implementation"))) {
+              throw new Error(`implementation 只能出现在 Interface Feature Group（${aspect.aspect}/${group.title}）`);
+            }
+            if (group.title === "Interface" && group.features.some((feature) => feature.implementation !== undefined && feature.implementation !== null &&
+              (!feature.implementation || typeof feature.implementation !== "object" || Array.isArray(feature.implementation) ||
+                typeof feature.implementation.path !== "string" || !feature.implementation.path.trim() ||
+                feature.implementation.path.startsWith("/") || feature.implementation.path.includes("\\") || feature.implementation.path.includes("\0") ||
+                Object.keys(feature.implementation).some((key) => !["path", "line"].includes(key)) ||
+                feature.implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
+                !Number.isSafeInteger(feature.implementation.line) || feature.implementation.line < 1))) {
+              throw new Error(`Interface Feature implementation 无效（${aspect.aspect}）`);
             }
           }
           const featureGroups = aspect.featureGroups.map((group) => ({
@@ -149,30 +159,12 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             path: `${env.name}.${domain.name}.${aspect.aspect}`,
             markdown,
             reading: { featureGroups },
-            implementedInterfaces: aspect.implementedInterfaces,
           };
         });
-
-        const interfaces = domain.interfaces.map((iface) => {
-          if (!iface || typeof iface.sig !== "string" || !iface.sig.trim()) throw new Error("interfaces[] 缺少 sig");
-          if (typeof iface.markdown !== "string") throw new Error(`interfaces[].markdown 无效（${iface.sig}）`);
-          const implementation = iface.implementation ?? null;
-          if (implementation !== null && (!implementation || typeof implementation !== "object" || Array.isArray(implementation) ||
-              typeof implementation.path !== "string" || !implementation.path.trim() ||
-              implementation.path.startsWith("/") || implementation.path.includes("\\") || implementation.path.includes("\0") ||
-              Object.keys(implementation).some((key) => !["path", "line"].includes(key)) ||
-              implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
-              !Number.isSafeInteger(implementation.line) || implementation.line < 1)) {
-            throw new Error(`interfaces[].implementation 无效（${iface.sig}）`);
-          }
-          return { sig: iface.sig, markdown: iface.markdown, implementation };
-        });
-
         return {
           name: domain.name,
           intro: domain.introMarkdown || "",
           documents,
-          interfaces,
         };
       });
 

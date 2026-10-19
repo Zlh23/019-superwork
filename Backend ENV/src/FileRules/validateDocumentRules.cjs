@@ -90,7 +90,7 @@ function validateAgentSkillInterfaces(projectDir,environments) {
       const skillFile=path.join(domainRoot,entry.name,"SKILL.md");
       if(fs.existsSync(skillFile)&&fs.statSync(skillFile).isFile())skillNames.add(entry.name);
     }
-    const interfaces=new Set((domain.interfaces||[]).map(iface=>iface.sig));
+    const interfaces=new Set((domain.documents||[]).flatMap(aspect => (aspect.reading?.featureGroups||[]).filter(group=>group.title==='Interface').flatMap(group=>group.features||[]).map(feature=>feature.summary)));
     for(const skill of skillNames)if(!interfaces.has(skill))warnings.push(`Agent.${domain.name}.${skill}: 存在 SKILL.md，但缺少同名 Interface`);
     for(const sig of interfaces)if(!skillNames.has(sig))warnings.push(`Agent.${domain.name}.${sig}: Interface 缺少同名 Skill 文件`);
   }
@@ -129,8 +129,12 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
             if(!feature || typeof feature.descriptionMarkdown !== "string" || !feature.descriptionMarkdown.trim()) warnings.push(`${aspectPath}: Feature 缺少详细描述`);
           }
         }
-        for(const sig of aspect.implementedInterfaces) {
-          const name=interfaceKey(sig);
+        const interfaceFeatures=featureGroups.filter(group=>group.title==='Interface').flatMap(group=>group.features||[]);
+        if(featureGroups.some(group=>group.title==='Interface') && featureGroups.filter(group=>group.title==='Interface').length>1) {
+          warnings.push(`${aspectPath}: 每个 Aspect 只能有一个固定的 Interface Feature Group`);
+        }
+        for(const iface of interfaceFeatures) {
+          const name=interfaceKey(iface.summary);
           if(owners.has(name)) {
             const previous=owners.get(name);
             warnings.push(previous===aspectPath
@@ -140,17 +144,18 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
           else owners.set(name,aspectPath);
         }
       }
-      for(const iface of domain.interfaces) {
-        if(!iface.markdown?.trim())warnings.push(`${env.name}/${domain.name}.${iface.sig}: 缺少接口 README`);
-        warnings.push(...interfaceContractWarnings(iface,`${env.name}/${domain.name}.${iface.sig}`));
-        if(!owners.has(interfaceKey(iface.sig)))warnings.push(`${env.name}/${domain.name}.${iface.sig}: 接口缺少实现 Aspect`);
-        const implementationAspect=owners.get(interfaceKey(iface.sig));
+      for(const aspect of domain.documents||[]) for(const group of aspect.reading?.featureGroups||[]) if(group.title==='Interface') for(const iface of group.features||[]) {
+        const location=`${env.name}/${domain.name}.${iface.summary}`;
+        if(!iface.descriptionMarkdown?.trim())warnings.push(`${location}: 缺少接口详细描述`);
+        warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
+        if(!owners.has(interfaceKey(iface.summary)))warnings.push(`${location}: 接口缺少实现 Aspect`);
+        const implementationAspect=owners.get(interfaceKey(iface.summary));
         if(iface.implementation && implementationAspect && env.scope!=='demo') {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
           const interfaceClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
-            claim.owner?.kind==='interface' && claim.owner.aspect===implementationAspect && claim.owner.signature===iface.sig &&
+            claim.owner?.kind==='interface' && claim.owner.aspect===implementationAspect && claim.owner.signature===iface.summary &&
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
-          if(!interfaceClaim)warnings.push(`${env.name}/${domain.name}.${iface.sig}: 实现源码行必须由该接口直接认领`);
+          if(!interfaceClaim)warnings.push(`${location}: 实现源码行必须由该接口直接认领`);
         }
       }
     }

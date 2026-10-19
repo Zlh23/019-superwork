@@ -84,11 +84,11 @@ function FeatureCard({ feature, previous, comparisonActive, currentVersionLabel,
         : null;
   const isFuture=(feature??previous)?.isFuture===true;
   return (
-    <section className={`feature-card${isFuture?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={!!selected}>
-      <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={!!selected} onClick={()=>onSelect?.(summary)} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect?.(summary);}}}>
+    <section className={`feature-card${isFuture?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={!!selected} data-focused={!!selected}>
+      <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={!!selected} aria-expanded={!!selected} onClick={()=>onSelect?.(summary)} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect?.(summary);}}}>
         {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span>:null}<MarkdownView markdown={summary} /><FeatureSourceStats stat={lineStat} maxLineCount={maxLineCount} comparisonActive={comparisonActive}/>
       </div>
-      <div className="feature-card__body">{details}</div>
+      {selected?<div className="feature-card__body">{details}</div>:null}
     </section>
   );
 }
@@ -115,7 +115,7 @@ function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLab
           const currentFeature=currentFeatures.get(summary),previousFeature=previousFeatures.get(summary);
           const featureId=getFeatureId(summary);
           const isOpen=openFeatures?.includes(featureId);
-          const select=onOpenFeaturesChange&&openFeatures ? ()=>onOpenFeaturesChange([featureId]) : undefined;
+          const select=onOpenFeaturesChange&&openFeatures ? ()=>onOpenFeaturesChange(isOpen?[]:[featureId]) : undefined;
           const key=featureOwnerKey(group.title,summary);
           const lineStat=currentFeature?lineStats.current.get(key):lineStats.previous.get(key);
           return <FeatureCard key={summary} feature={currentFeature} previous={previousFeature} comparisonActive={comparisonActive} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} lineStat={lineStat} maxLineCount={maxLineCount} selected={isOpen} onSelect={value=>{select?.();onSelectFeature?.(group.title,value);}}/>;
@@ -125,10 +125,10 @@ function FeatureGroupCard({ group, previous, comparisonActive, currentVersionLab
   );
 }
 
-export function DesignDescription({ reading, previousReading, comparisonActive=false, currentVersionLabel, previousVersionLabel, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], openFeatures, onOpenFeaturesChange, onSelectFeature }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; currentVersionLabel?:string; previousVersionLabel?:string; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void }) {
+export function DesignDescription({ reading, previousReading, comparisonActive=false, currentVersionLabel, previousVersionLabel, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], openFeatures, onOpenFeaturesChange, onSelectFeature, excludeGroupTitles=[] }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; currentVersionLabel?:string; previousVersionLabel?:string; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void;excludeGroupTitles?:string[] }) {
   const currentGroups=new Map((reading?.featureGroups || []).map(group=>[group.title,group]));
   const previousGroups=new Map((previousReading?.featureGroups || []).map(group=>[group.title,group]));
-  const titles=[...new Set([...currentGroups.keys(),...(comparisonActive?[...previousGroups.keys()]:[])])];
+  const titles=[...new Set([...currentGroups.keys(),...(comparisonActive?[...previousGroups.keys()]:[])])].filter(title=>!excludeGroupTitles.includes(title));
   const lineStats=buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
   return (
     <div className="design-description">

@@ -325,11 +325,9 @@ type SearchProject = {
     domains: Array<{
       name: string;
       introMarkdown: string;
-      interfaces: Array<{ sig: string; markdown: string; implementation?: { path: string; line: number } | null }>;
       aspects: Array<{
         aspect: string;
-        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string; isFuture?: boolean }> }>;
-        implementedInterfaces: string[];
+        featureGroups: Array<{ title: string; features: Array<{ summary: string; descriptionMarkdown: string; isFuture?: boolean; implementation?: { path: string; line: number } | null }> }>;
       }>;
     }>;
   }>;
@@ -439,17 +437,14 @@ export async function searchProject(
         const aspectPath = `${domainPath}.${aspect.aspect}`;
         scopedAspectPaths.add(aspectPath);
         const aspectText = aspect.featureGroups.flatMap((group) => [group.title, ...group.features.map((feature) => feature.summary)]).join("\n");
-        const interfaceText = domain.interfaces.filter((item) => aspect.implementedInterfaces.includes(item.sig)).map((item) => item.sig).join("\n");
         const aspectDetails = aspect.featureGroups.flatMap((group) => [group.title, ...group.features.flatMap((feature) => [feature.summary, feature.descriptionMarkdown])]).join("\n");
-        const aspectInterfaces = domain.interfaces.filter((item) => aspect.implementedInterfaces.includes(item.sig)).map((item) => `${item.sig}\n${item.markdown}`).join("\n");
         add({
           type: "aspect", path: aspectPath, breadcrumbs: [environment.name, domain.name, aspect.aspect],
           fields: [
             { name: "name", value: aspect.aspect, weight: 10 },
             { name: "features", value: aspectText, weight: 5 },
-            { name: "interfaces", value: interfaceText, weight: 7 },
           ],
-          embeddingText: `${aspectPath}\n${aspectDetails}\n${aspectInterfaces}`,
+          embeddingText: `${aspectPath}\n${aspectDetails}`,
         });
         for (const group of aspect.featureGroups) {
           add({
@@ -461,22 +456,16 @@ export async function searchProject(
             embeddingText: `${aspectPath}\n${group.title}\n${group.features.flatMap((feature) => [feature.summary, feature.descriptionMarkdown]).join("\n")}`,
           });
           for (const feature of group.features) add({
-            type: "feature", path: aspectPath, breadcrumbs: [environment.name, domain.name, aspect.aspect, group.title, feature.summary],
+            type: group.title === "Interface" ? "interface" : "feature", path: aspectPath, breadcrumbs: [environment.name, domain.name, aspect.aspect, group.title, feature.summary],
             fields: [
-              { name: "summary", value: feature.summary, weight: 12 },
+              { name: group.title === "Interface" ? "signature" : "summary", value: feature.summary, weight: 12 },
               { name: "description", value: feature.descriptionMarkdown, weight: 5 },
+              ...(group.title === "Interface" && feature.implementation ? [{ name: "implementation", value: `${feature.implementation.path}:${feature.implementation.line}`, weight: 4 }] : []),
             ],
-            embeddingText: `${aspectPath}\n${group.title}\n${feature.summary}\n${feature.descriptionMarkdown}`,
+            embeddingText: `${aspectPath}\n${group.title}\n${feature.summary}\n${feature.descriptionMarkdown}\n${group.title === "Interface" && feature.implementation ? `${feature.implementation.path}:${feature.implementation.line}` : ""}`,
             feature: { groupTitle: group.title, summary: feature.summary, descriptionMarkdown: feature.descriptionMarkdown, isFuture: feature.isFuture ?? false },
           });
         }
-      }
-      for (const item of domain.interfaces) {
-        add({
-          type: "interface", path: domainPath, breadcrumbs: [environment.name, domain.name, item.sig],
-          fields: [{ name: "signature", value: item.sig, weight: 12 }, { name: "description", value: item.markdown, weight: 5 }, ...(item.implementation ? [{ name: "implementation", value: `${item.implementation.path}:${item.implementation.line}`, weight: 4 }] : [])],
-          embeddingText: `${environment.name}.${domain.name}\n${item.sig}\n${item.markdown}\n${item.implementation ? `${item.implementation.path}:${item.implementation.line}` : ""}`,
-        });
       }
     }
   }

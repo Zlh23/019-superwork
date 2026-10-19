@@ -7,18 +7,18 @@ import { useContextController } from '../../../src/Context/useContextController.
 import { writePersistedFocus } from '../../../src/Context/persistContext.ts';
 
 const makeProject = name => ({
-  version: 'Alpha 1.6', projectVersionLabel: 'Alpha 1.6', name, path: '', errors: [], warnings: [],
+  version: 'Alpha 1.7', projectVersionLabel: 'Alpha 1.7', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
   demoDoc: { path: '', markdown: '', headText: '' },
   environments: [{
     name: 'UI ENV', scope: 'main', file: '', markdown: '',
     parts: { intro: '', composition: '', domains: [
-      { name: 'Layout', intro: '', interfaces: [], documents: [] },
+      { name: 'Layout', intro: '', documents: [] },
       {
-        name: 'Context', intro: '', interfaces: [],
+        name: 'Context', intro: '',
         documents: [{
           aspect: 'Context', path: 'UI ENV.Context.Context', markdown: '',
-          implementedInterfaces: ['interface startWorkspace()']
+          reading: {featureGroups:[{title:'Interface',features:[{summary:'interface startWorkspace()',descriptionMarkdown:''}]}]}
         }]
       }
     ] }

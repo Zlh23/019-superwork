@@ -10,7 +10,7 @@ const LayoutContext = createContext<LayoutContextValue | null>(null);
 
 function defaultSplits(node:SplitDefinition = WORKBENCH_LAYOUT_TREE):SplitMap {
   const result:SplitMap = {[node.id]:[...node.sizes]};
-  node.children.forEach(child=>{if("id" in child)Object.assign(result,defaultSplits(child));});
+  node.children.forEach(child=>{if("id" in child)Object.assign(result,defaultSplits(child));else if(child.layout)Object.assign(result,defaultSplits(child.layout));});
   return result;
 }
 

@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/Documents/components/DesignDescription.tsx";
 
-test("Feature Groups are static headings and Feature details are always visible", () => {
+test("Feature Groups are static headings and Feature details are collapsed until focused", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: {
       featureGroups: [
@@ -19,7 +19,7 @@ test("Feature Groups are static headings and Feature details are always visible"
     },
   }));
   assert.equal((html.match(/<section[^>]*data-entity-type="Feature"/g) || []).length, 3);
-  assert.doesNotMatch(html, /<details|<summary|aria-expanded/);
+  assert.doesNotMatch(html, /<details|<summary/);
   assert.equal((html.match(/<section[^>]*data-entity-type="FeatureGroup"/g) || []).length, 2);
   assert.match(html, /data-entity-type="FeatureGroup"/);
   assert.match(html, /data-entity-type="Feature"/);
@@ -27,8 +27,8 @@ test("Feature Groups are static headings and Feature details are always visible"
   assert.match(html, /功能 A/);
   assert.match(html, /功能 B/);
   assert.match(html, /约束 C/);
-  assert.match(html, /功能 A 的详细行为。/);
-  assert.match(html, /功能 B 的开发约束。/);
+  assert.equal((html.match(/aria-expanded="false"/g) || []).length, 3);
+  assert.doesNotMatch(html, /功能 A 的详细行为。|功能 B 的开发约束。/);
   assert.doesNotMatch(html, /<ul class="feature-list">/);
   assert.doesNotMatch(html, /design-description__intro|>Feature</);
 });
@@ -40,13 +40,14 @@ test("empty groups do not render because a group must contain a Feature", () => 
   assert.equal(html, '<div class="design-description"></div>');
 });
 
-test("normal Feature cards use the bullet as their only marker column", () => {
+test("normal Feature cards use the bullet as their only marker and start collapsed", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: { featureGroups: [{ title: "目标", features: [{ summary: "功能", descriptionMarkdown: "详情" }] }] },
   }));
   assert.doesNotMatch(html, /<span class="version-change-marker[^\"]*" aria-hidden="true"><\/span>/);
   assert.match(html, /<div class="feature-card__title"[^>]*><div class="markdown-content[^\"]*"><p>功能<\/p><\/div>/);
-  assert.match(html, /<div class="feature-card__body"><div class="markdown-content[^\"]*"><p>详情<\/p><\/div><\/div>/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.doesNotMatch(html, /feature-card__body|>详情/);
 });
 
 test("added and removed Features expose distinct classes for their accent strips", () => {

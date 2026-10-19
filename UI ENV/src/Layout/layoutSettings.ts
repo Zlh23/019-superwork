@@ -9,7 +9,7 @@ function defaults(): PersistedLayoutState {
   const splits: Record<string, number[]> = {};
   const visit = (node: typeof WORKBENCH_LAYOUT_TREE) => {
     splits[node.id] = [...node.sizes];
-    node.children.forEach(child => { if ("id" in child) visit(child); });
+    node.children.forEach(child => { if ("id" in child) visit(child); else if(child.layout)visit(child.layout); });
   };
   visit(WORKBENCH_LAYOUT_TREE);
   return { splits };
@@ -34,8 +34,6 @@ function migrate(value: Record<string, unknown>): PersistedLayoutState {
   const initial = defaults();
   initial.splits.workspace = [main * document, main * (1 - document), 1 - main];
   initial.splits.environmentContent = [clampRatio(value.envSplit, 0.3), 1 - clampRatio(value.envSplit, 0.3)];
-  initial.splits.interfaceSource = [clampRatio(value.interfaceSplit, 0.42), 1 - clampRatio(value.interfaceSplit, 0.42)];
-  initial.splits.interfacePanel = [clampRatio(value.interfaceHeight, 0.22), 1 - clampRatio(value.interfaceHeight, 0.22)];
   return initial;
 }
 

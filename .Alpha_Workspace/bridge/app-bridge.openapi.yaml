@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.6 App Bridge
-  version: 1.6.0-alpha
+  title: Alpha 1.7 App Bridge
+  version: 1.7.0-alpha
 paths:
   /api/projects:
     get:
@@ -282,6 +282,8 @@ components:
     FeatureGroup:
       type: object
       additionalProperties: false
+      description: >-
+        一组项目 Feature。接口是 Aspect 内 title 固定为 Interface 的 Feature Group；该组内每个 Feature.summary 是完整签名，descriptionMarkdown 包含接口说明及输入输出。
       properties:
         title: *a1
         features:
@@ -299,6 +301,22 @@ components:
         descriptionMarkdown: *a1
         isFuture:
           type: boolean
+        implementation:
+          description: >-
+            仅 Interface Feature 使用的可选实现位置；必须指向同一接口直接认领源码范围内的行。
+          oneOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                path:
+                  type: string
+                  description: 项目内 POSIX 源码路径
+                line:
+                  type: integer
+                  minimum: 1
+                  description: 从 1 开始的源码逻辑行号
+              required: [path, line]
+            - type: "null"
       required:
         - summary
         - descriptionMarkdown
@@ -321,9 +339,6 @@ components:
                 $ref: "#/components/schemas/FeatureGroup"
           required:
             - featureGroups
-        implementedInterfaces:
-          type: array
-          items: *a1
         resolvedImplementationFiles:
           type: array
           items: *a1
@@ -363,17 +378,12 @@ components:
         - path
         - markdown
         - reading
-        - implementedInterfaces
     Domain:
       type: object
       additionalProperties: false
       properties:
         name: *a1
         intro: *a1
-        interfaces:
-          type: array
-          items:
-            $ref: "#/components/schemas/Interface"
         documents:
           type: array
           items:
@@ -381,7 +391,6 @@ components:
       required:
         - name
         - intro
-        - interfaces
         - documents
     Environment:
       type: object
@@ -429,36 +438,12 @@ components:
         - file
         - overview
         - parts
-    Interface:
-      type: object
-      additionalProperties: false
-      properties:
-        sig: *a1
-        markdown: *a1
-        implementation:
-          oneOf:
-            - type: object
-              additionalProperties: false
-              properties:
-                path:
-                  type: string
-                  description: 项目内 POSIX 源码路径
-                line:
-                  type: integer
-                  minimum: 1
-                  description: 从 1 开始的源码逻辑行号
-              required: [path, line]
-            - type: "null"
-      required:
-        - sig
-        - markdown
-        - implementation
     ProjectSnapshot:
       type: object
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.6
+          const: Alpha 1.7
         projectVersionLabel: *a1
         name: *a1
         path: *a1

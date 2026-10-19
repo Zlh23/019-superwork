@@ -16,7 +16,7 @@ function fixture(t, aspects, sourceClaims) {
   const docsDir=path.join(dir,'.Alpha_Workspace');
   fs.mkdirSync(docsDir,{recursive:true});
   const projectJson={
-    schemaVersion: 4,
+    schemaVersion: 5,
     name:"Demo",
     summaryMarkdown:"Demo",
     sourceOwnership:sourceClaims||{},
@@ -26,8 +26,7 @@ function fixture(t, aspects, sourceClaims) {
       domains:[{
         name:"Example",
         introMarkdown:"",
-        aspects:aspects||[],
-        interfaces:[]
+        aspects:aspects||[]
       }]
     }]
   };
@@ -36,7 +35,7 @@ function fixture(t, aspects, sourceClaims) {
 }
 
 test('inventory all retained source and report unclaimed files',t=>{
-  const {dir,docsDir}=fixture(t,[{aspect: 'One',featureGroups:[{title:'Inventory',features:[{summary:'Read inventoried files',descriptionMarkdown:'Reads each claimed source file.'}]}],implementedInterfaces:[]}],{});
+  const {dir,docsDir}=fixture(t,[{aspect: 'One',featureGroups:[{title:'Inventory',features:[{summary:'Read inventoried files',descriptionMarkdown:'Reads each claimed source file.'}]}]}],{});
   fs.mkdirSync(path.join(dir,'Backend ENV/src/Example'),{recursive:true});
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/one.ts'),'one');
   fs.writeFileSync(path.join(dir,'Backend ENV/src/Example/two.ts'),'two');

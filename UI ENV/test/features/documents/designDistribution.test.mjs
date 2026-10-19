@@ -20,7 +20,6 @@ const documentA = {
   aspect: '设计 A',
   path: 'UI ENV.Annotations.设计 A',
   markdown: '',
-  implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath1],
   resolvedImplementationFileStats: [{ path: existingPath1, lineCount: 100 }],
 };
@@ -29,7 +28,6 @@ const documentB = {
   aspect: '设计 B',
   path: 'UI ENV.Annotations.设计 B',
   markdown: '',
-  implementedInterfaces: [],
   resolvedImplementationFiles: [existingPath2, existingPath3],
   resolvedImplementationFileStats: [
     { path: existingPath2, lineCount: 50 },
@@ -37,7 +35,7 @@ const documentB = {
   ],
 };
 
-const domain = { name: 'Annotations', intro: '', interfaces: [], documents: [documentA, documentB] };
+const domain = { name: 'Annotations', intro: '', documents: [documentA, documentB] };
 
 test('real zero-line file still counts as an existing file', () => {
   const zeroLineDoc = {

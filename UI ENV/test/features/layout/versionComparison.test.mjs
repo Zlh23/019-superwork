@@ -4,7 +4,7 @@ import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRo
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", demoDescription = "Demo", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.6",
+    version: "Alpha 1.7",
     projectVersionLabel: version,
     name,
     path: "010-my-ai-workspace",
@@ -21,12 +21,12 @@ function environment({ name = "UI ENV", intro = "UI", domains = [] } = {}) {
   return { name, scope: "main", file: ".Alpha_Workspace/project.json", markdown: intro, overview: { description: "", dependencies: "", communication: "", startup: "" }, parts: { intro, domains } };
 }
 
-function domain({ name = "Layout", intro = "Layout", documents = [], interfaces = [] } = {}) {
-  return { name, intro, documents, interfaces };
+function domain({ name = "Layout", intro = "Layout", documents = [] } = {}) {
+  return { name, intro, documents };
 }
 
-function aspect({ aspect: name = "Workbench", path = "UI ENV.Layout.Workbench", groups = [], interfaces = [] } = {}) {
-  return { aspect: name, path, markdown: "", reading: { featureGroups: groups }, implementedInterfaces: interfaces };
+function aspect({ aspect: name = "Workbench", path = "UI ENV.Layout.Workbench", groups = [] } = {}) {
+  return { aspect: name, path, markdown: "", reading: { featureGroups: groups } };
 }
 
 function group(title, features = []) { return { title, features }; }
@@ -47,24 +47,24 @@ test("project identity and descriptions compare their current and historical val
   assert.equal(demoDescription.previous, "Old Demo details");
 });
 
-test("Feature detail and interface README changes are visible with both versions", () => {
+test("Feature and Interface Feature detail changes are visible with both versions", () => {
   const currentAspect = aspect({
-    groups: [group("数据呈现", [feature("读取项目快照", "读取当前 JSON 文档。")])],
+    groups: [group("数据呈现", [feature("读取项目快照", "读取当前 JSON 文档。")]),group("Interface",[feature("readProject()","新接口说明")])],
   });
   const previousAspect = aspect({
-    groups: [group("数据呈现", [feature("读取项目快照", "读取旧 Markdown 文档。")])],
+    groups: [group("数据呈现", [feature("读取项目快照", "读取旧 Markdown 文档。")]),group("Interface",[feature("readProject()","旧接口说明")])],
   });
-  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [currentAspect], interfaces: [{ sig: "readProject()", markdown: "新接口说明" }] })] })] });
-  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousAspect], interfaces: [{ sig: "readProject()", markdown: "旧接口说明" }] })] })] });
+  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [currentAspect] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousAspect] })] })] });
   const result = rows(current, previous);
-  const detail = result.find(item => item.label === "详细描述");
+  const detail = result.find(item => item.key.endsWith("feature:读取项目快照/description"));
   assert.equal(detail.kind, "modified");
   assert.equal(detail.current, "读取当前 JSON 文档。");
   assert.equal(detail.previous, "读取旧 Markdown 文档。");
-  const readme = result.find(item => item.label === "README");
-  assert.equal(readme.kind, "modified");
-  assert.equal(readme.current, "新接口说明");
-  assert.equal(readme.previous, "旧接口说明");
+  const interfaceDetail = result.find(item => item.key.endsWith("feature:readProject()/description"));
+  assert.equal(interfaceDetail.kind, "modified");
+  assert.equal(interfaceDetail.current, "新接口说明");
+  assert.equal(interfaceDetail.previous, "旧接口说明");
 });
 
 test("a Feature summary rename appears as a removed old Feature and added new Feature", () => {
@@ -93,14 +93,15 @@ test("child-only edits do not mark Environment, Domain, Aspect, or Feature Group
 
 test("deleted ancestors retain readable removed descendants on the historical side", () => {
   const oldAspect = aspect({ groups: [group("功能", [feature("保留说明", "历史详情")])] });
-  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [oldAspect], interfaces: [{ sig: "run()", markdown: "历史 README" }] })] })] });
+  oldAspect.reading.featureGroups.push(group("Interface",[feature("run()","历史接口说明")]));
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [oldAspect] })] })] });
   const result = rows(snapshot(), previous);
-  for (const label of ["Environment · UI ENV", "Domain · Layout", "Aspect · Workbench", "Feature Group · 功能", "Feature · 保留说明", "接口 · run()", "README"]) {
+  for (const label of ["Environment · UI ENV", "Domain · Layout", "Aspect · Workbench", "Feature Group · 功能", "Feature · 保留说明", "Feature Group · Interface", "Feature · run()"]) {
     const item = result.find(row => row.label === label);
     assert.equal(item?.kind, "removed", label);
     assert.ok(item?.previous, `${label} remains available in the historical column`);
   }
-  assert.ok(result.find(row => row.label === "详细描述")?.previous?.includes("历史详情"));
+  assert.ok(result.find(row => row.key.endsWith("feature:保留说明/description"))?.previous?.includes("历史详情"));
 });
 
 test("source ownership compares paths, Feature claims, and hashes without source contents", () => {

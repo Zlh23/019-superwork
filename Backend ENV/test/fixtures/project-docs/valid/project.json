@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "name": "Alpha 1.1",
-  "versionLabel": "Alpha 1.6",
-  "summaryMarkdown": "Alpha 1.6 project documentation.",
+  "versionLabel": "Alpha 1.7",
+  "summaryMarkdown": "Alpha 1.7 project documentation.",
   "sourceOwnership": {},
   "environments": [
     {
@@ -22,15 +22,17 @@
                     "summary": "List available projects",
                     "descriptionMarkdown": "The catalog contains only folders with a readable project JSON entry."
                   }]
+                },
+                {
+                  "title": "Interface",
+                  "features": [{
+                    "summary": "loadProject(name)",
+                    "descriptionMarkdown": "# loadProject(name)\nLoads a project by name.",
+                    "isFuture": false,
+                    "implementation": null
+                  }]
                 }
-              ],
-              "implementedInterfaces": ["loadProject(name)"]
-            }
-          ],
-          "interfaces": [
-            {
-              "sig": "loadProject(name)",
-              "markdown": "# loadProject(name)\nLoads a project by name."
+              ]
             }
           ]
         }

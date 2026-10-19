@@ -16,7 +16,7 @@ export function loadProject(name:string):ProjectResult {
     try {
       const model=readProject(docsDir);
       const diagnostics=validateDocumentRules(docsDir,{workspace:model});
-      return {status:200,body:{version:"Alpha 1.6",name,path:dir,...model,sourceOwnership:model.sourceOwnership,errors:diagnostics.errors,warnings:diagnostics.warnings}};
+      return {status:200,body:{version:"Alpha 1.7",name,path:dir,...model,sourceOwnership:model.sourceOwnership,errors:diagnostics.errors,warnings:diagnostics.warnings}};
     } catch(error) {return {status:422,body:{error:error instanceof Error ? error.message : "项目读取失败"}};}
   });
 }

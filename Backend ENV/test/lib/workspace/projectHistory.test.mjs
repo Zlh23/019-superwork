@@ -76,12 +76,11 @@ function createTestProject(name, ownership, includeAspect = true) {
     featureGroups: [{
       title: "Test",
       features: [{ summary: "test feature", descriptionMarkdown: "" }]
-    }],
-    implementedInterfaces: []
+    }]
   }] : [];
 
   const project = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: name,
     versionLabel: "test",
     summaryMarkdown: "Test project",
@@ -93,7 +92,6 @@ function createTestProject(name, ownership, includeAspect = true) {
         name: "Workspace",
         introMarkdown: "",
         aspects: aspects,
-        interfaces: []
       }]
     }]
   };
@@ -264,7 +262,6 @@ test("project source diff: aspect exists only in current -> added", (t) => {
       title: "Test",
       features: [{ summary: "test feature", descriptionMarkdown: "" }]
     }],
-    implementedInterfaces: []
   }];
   fs.writeFileSync(projectJson, JSON.stringify(project));
 

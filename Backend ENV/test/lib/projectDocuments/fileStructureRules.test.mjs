@@ -21,7 +21,7 @@ function fixture(t,files,domains,claims={}) {
 
   // Write project.json in new format
   const projectJson = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: "Demo",
     summaryMarkdown: "Demo project",
     sourceOwnership: claims,
@@ -31,15 +31,13 @@ function fixture(t,files,domains,claims={}) {
       domains: domains.map(d => ({
         name: d.name,
         introMarkdown: "",
-        aspects: (d.aspects || []).map(a => ({
-          aspect: a.aspect,
-          featureGroups: a.featureGroups || [],
-          implementedInterfaces: a.implementedInterfaces || []
-        })),
-        interfaces: (d.interfaces || []).map(i => ({
-          sig: i.sig,
-          markdown: i.markdown || ""
-        }))
+        aspects: (d.aspects || []).map(a => {
+          const interfaces=(d.interfaces||[]).filter(iface=>(a.implementedInterfaces||[]).includes(iface.sig));
+          return {
+            aspect: a.aspect,
+            featureGroups: [...(a.featureGroups || []), ...(interfaces.length ? [{title:"Interface",features:interfaces.map(i=>({summary:i.sig,descriptionMarkdown:i.markdown||"",isFuture:false}))}] : [])]
+          };
+        })
       }))
     }]
   };
@@ -55,13 +53,13 @@ test('Domain names are globally unique',t=>{
   fs.mkdirSync(docsDir,{recursive:true});
 
   const projectJson = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
     environments: [
-      { name: "Backend ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] },
-      { name: "UI ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [], interfaces: [] }] }
+      { name: "Backend ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [] }] },
+      { name: "UI ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [] }] }
     ]
   };
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
@@ -116,22 +114,18 @@ test('every Aspect must have at least one Feature Group',t=>{
   assert.deepEqual(result.errors,[]);
 });
 
-test('interface implementation remains unique and every interface has an Aspect',t=>{
+test('Interface Feature signatures are unique within a Domain',t=>{
   const {docsDir,workspace}=fixture(t,[],[
     {
       name: "Example",
       aspects: [
-        { aspect: "One", featureGroups: [], implementedInterfaces: ["read()"] },
-        { aspect: "Two", featureGroups: [], implementedInterfaces: ["read()"] }
-      ],
-      interfaces: [
-        { sig: "write()", markdown: "" }
+        { aspect: "One", featureGroups: [{title:"Interface",features:[{summary:"read()",descriptionMarkdown:"Returns data."}]}] },
+        { aspect: "Two", featureGroups: [{title:"Interface",features:[{summary:"read()",descriptionMarkdown:"Returns data."}]}] }
       ]
     }
   ]);
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
   assert.match(warnings,/接口被多个 Aspect 认领/);
-  assert.match(warnings,/write\(\).*接口缺少实现 Aspect/);
 });
 
 test('interface inputs and outputs without a declared contract are document warnings',t=>{
@@ -163,10 +157,9 @@ test('Agent Skill files and Alpha Workspace Interfaces must have matching names'
   for(const skill of ['alpha-existing','alpha-missing']){
     const skillFile=path.join(skillRoot,skill,'SKILL.md');fs.mkdirSync(path.dirname(skillFile),{recursive:true});fs.writeFileSync(skillFile,`# ${skill}`);
   }
-  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion:4,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
+  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion: 5,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
     name:'Agent',overview:{description:'Agent skills',dependencies:'none',communication:'MCP',startup:'none'},domains:[{
-      name:'Main Agent',introMarkdown:'',aspects:[{aspect:'Planning',featureGroups:[{title:'Skills',features:[{summary:'Sync Skills',descriptionMarkdown:'Keep Skill and Interface names aligned.'}]}],implementedInterfaces:['alpha-existing','alpha-stale']}],
-      interfaces:[{sig:'alpha-existing',markdown:'**Input:** request.\n\n**Output:** result.'},{sig:'alpha-stale',markdown:'**Output:** stale.'}]
+      name:'Main Agent',introMarkdown:'',aspects:[{aspect:'Planning',featureGroups:[{title:'Skills',features:[{summary:'Sync Skills',descriptionMarkdown:'Keep Skill and Interface names aligned.'}]},{title:'Interface',features:[{summary:'alpha-existing',descriptionMarkdown:'**Input:** request.\n\n**Output:** result.'},{summary:'alpha-stale',descriptionMarkdown:'**Output:** stale.'}]}]}]
     }]
   }]}));
   const workspace=readProject(docsDir),warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
@@ -244,6 +237,20 @@ test('a valid direct Feature source claim satisfies the implementation requireme
 
   const result=validateDocumentRules(docsDir,{workspace});
   assert.ok(!result.warnings.some(warning=>warning.includes('当前 Feature「The current behavior is implemented.」没有对应的源码行段')));
+});
+
+test('a direct Interface source claim satisfies the specialized Feature coverage rule',t=>{
+  const source='Backend ENV/src/Example/reader.ts';
+  const content='export function read() { return true; }\n';
+  const sha256=createHash('sha256').update(content).digest('hex');
+  const {docsDir,workspace}=fixture(t,[[source,content]],[{
+    name:'Example',
+    aspects:[{aspect:'Reading',featureGroups:[{title:'Interface',features:[{summary:'read()',descriptionMarkdown:'Returns the requested value.'}]}]}]
+  }],{
+    [source]:{sha256,claims:[{owner:{kind:'interface',aspect:'Backend ENV.Example.Reading',signature:'read()'},ranges:[[1,1]]}]}
+  });
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.doesNotMatch(warnings,/当前 Feature「read\(\)」没有对应的源码行段/);
 });
 
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{
@@ -324,14 +331,14 @@ test('source claims stay within the source Environment and Domain; shared can be
   const sourceClaim={owner:{kind:'interface',aspect:'Backend ENV.Example.One',signature:'read(): void'},ranges:[]};
   const sourceOwnership=Object.fromEntries(files.map(([file])=>[file,{sha256,claims:[sourceClaim]}]));
   const projectJson = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: "Demo",
     summaryMarkdown: "",
     sourceOwnership,
     environments: [{
       name: "Backend ENV",
       overview: { dependencies: "test", communication: "test", startup: "test" },
-      domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [], implementedInterfaces: ['read(): void'] }], interfaces: [{sig:'read(): void',markdown:''}] }]
+      domains: [{ name: "Example", introMarkdown: "", aspects: [{ aspect: "One", featureGroups: [{title:'Interface',features:[{summary:'read(): void',descriptionMarkdown:''}]}] }] }]
     }, {
       name: "UI ENV",
       overview: { dependencies: "test", communication: "test", startup: "test" },

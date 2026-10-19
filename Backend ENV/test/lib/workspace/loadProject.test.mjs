@@ -21,7 +21,7 @@ function makeTempProject(name, summaryMarkdown) {
   const docsDir = path.join(dir, ".Alpha_Workspace");
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({
-    schemaVersion: 4,
+    schemaVersion: 5,
     name,
     summaryMarkdown,
     sourceOwnership: {},
@@ -66,7 +66,7 @@ test("W-03：项目目录符号链接不能读取 projects 根目录之外的内
   const name = "test-project-symlink-" + Date.now();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "workspace-outside-"));
   fs.mkdirSync(path.join(outside, ".Alpha_Workspace"), { recursive: true });
-  fs.writeFileSync(path.join(outside, ".Alpha_Workspace", "project.json"), JSON.stringify({schemaVersion: 4,name:"Outside",summaryMarkdown:"Outside",sourceOwnership:{},environments:[]}));
+  fs.writeFileSync(path.join(outside, ".Alpha_Workspace", "project.json"), JSON.stringify({schemaVersion: 5,name:"Outside",summaryMarkdown:"Outside",sourceOwnership:{},environments:[]}));
   fs.symlinkSync(outside, path.join(PROJECTS_ROOT, name), "dir");
   t.after(() => {
     fs.rmSync(path.join(PROJECTS_ROOT, name), { recursive: true, force: true });
@@ -151,7 +151,7 @@ test("W-03：loadProject 不缓存，重新读取变化内容", async (t) => {
 
   // 修改项目内容
   const docsDir = path.join(PROJECTS_ROOT, name, ".Alpha_Workspace");
-  fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({schemaVersion: 4,name,summaryMarkdown:"Updated Content",sourceOwnership:{},environments:[]}));
+  fs.writeFileSync(path.join(docsDir, "project.json"), JSON.stringify({schemaVersion: 5,name,summaryMarkdown:"Updated Content",sourceOwnership:{},environments:[]}));
 
   const secondLoad = loadProject(name);
   assert.equal(secondLoad.status, 200);
@@ -165,7 +165,7 @@ test("W-03：文档结构问题作为警告随快照交付，且不令校验失�
   const dir = makeTempProject(name, "Broken fixture");
   const projectFile = path.join(dir, ".Alpha_Workspace", "project.json");
   const project = JSON.parse(fs.readFileSync(projectFile, "utf8"));
-  project.environments = [{name:"Backend ENV",overview:{dependencies:"",communication:"",startup:""},domains:[{name:"Workspace",introMarkdown:"",aspects:[{aspect: "Broken",featureGroups:[{title:"Empty group",features:[]}],implementedInterfaces:[]}],interfaces:[]}]}];
+  project.environments = [{name:"Backend ENV",overview:{dependencies:"",communication:"",startup:""},domains:[{name:"Workspace",introMarkdown:"",aspects:[{aspect: "Broken",featureGroups:[{title:"Empty group",features:[]}]}]}]}];
   fs.writeFileSync(projectFile, JSON.stringify(project));
 
   t.after(() => {

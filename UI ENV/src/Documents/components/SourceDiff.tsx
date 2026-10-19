@@ -5,6 +5,7 @@ import { buildSourceTree, SourceTree } from "@/Documents/components/SourceTree";
 import { SourceTokens, useSourceHighlight } from "@/Documents/components/CodeHighlight";
 import { focusToken } from "@/Context/focusToken";
 import type { SourceOwner, SourceClaim } from "@/shared/bridge/appBridge";
+import { interfaceMethodName } from "@/Documents/interfaceMethodName";
 
 export type SourceDiffFile = { path: string; status: "added" | "removed" | "modified"; patch: string; addedLines: number; removedLines: number; lineCount?: number; binary?: boolean };
 export type SourceDiffState = { files: SourceDiffFile[]; aspectStatus: "added" | "removed" | "modified" | "unchanged"; addedLines: number; removedLines: number; error: string; loading: boolean };
@@ -75,8 +76,8 @@ function sourceFunctionRanges(content: string, filePath: string): SourceFunction
   const delimiterStacks: Record<string, number[]> = { "(": [], "[": [], "{": [] };
   const closer: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
   tokens.forEach((token, index) => {
-    if (token.value in delimiterStacks) delimiterStacks[token.value].push(index);
-    else if (token.value in closer) {
+    if (Object.prototype.hasOwnProperty.call(delimiterStacks, token.value)) delimiterStacks[token.value].push(index);
+    else if (Object.prototype.hasOwnProperty.call(closer, token.value)) {
       const open = delimiterStacks[closer[token.value]].pop();
       if (open !== undefined) { matching.set(open, index); matching.set(index, open); }
     }
@@ -233,7 +234,7 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
   const claimAtLine = (line:number) => sourceClaims.find(claim => claim.ranges.some(([start, end]) => line >= start && line <= end));
   const ownerAtLine = (line: number) => {const claim=claimAtLine(line);return claim?"owner" in claim?JSON.stringify(claim.owner):claim.aspect:(isClaimedLine(line)?aspectPath:null);};
   const aspectAtOwnerKey=(key:string|null)=>{if(!key)return null;const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);return claim?"owner" in claim?claim.owner.aspect:claim.aspect:null;};
-  const ownerLabel=(key:string|null)=>{if(!key)return "未认领";const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);if(claim&&"owner" in claim)return claim.owner.kind==="feature"?claim.owner.featureSummary:claim.owner.signature;return aspectDisplay[key]?.aspect||key.split(".").at(-1)||key;};
+  const ownerLabel=(key:string|null)=>{if(!key)return "未认领";const claim=sourceClaims.find(item=>"owner" in item?JSON.stringify(item.owner)===key:item.aspect===key);if(claim&&"owner" in claim)return claim.owner.kind==="feature"?claim.owner.featureSummary:interfaceMethodName(claim.owner.signature);return aspectDisplay[key]?.aspect||key.split(".").at(-1)||key;};
   const ownerNavigation=selectedOwner&&activeOwnerFileIndex>=0&&ownerFiles.length>0?<div className="source-diff__owner-navigation"><button type="button" disabled={activeOwnerFileIndex<=0} aria-label="上一个关联源码文件" onClick={()=>onOwnerFileChange?.(activeOwnerFileIndex-1)}>‹</button><span>{activeOwnerFileIndex+1}/{ownerFiles.length}</span><button type="button" disabled={activeOwnerFileIndex>=ownerFiles.length-1} aria-label="下一个关联源码文件" onClick={()=>onOwnerFileChange?.(activeOwnerFileIndex+1)}>›</button></div>:null;
   const isSelectedOwnerLine=(line:number)=>!!selectedOwner&&sourceClaims.some(claim=>"owner" in claim&&JSON.stringify(claim.owner)===JSON.stringify(selectedOwner)&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
   const wasClaimedLine = (line: number) => selectedPreviousFileStats?.ranges?.some(([start, end]) => line >= start && line <= end) ?? false;
@@ -403,7 +404,7 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
                           return { key: sourceReadKey, ranges: { ...ranges, [rangeKey]: !ranges[rangeKey] } };
                         })}
                       >
-                        <span className={`source-reader-fold__ownership${expanded ? " is-hidden" : ""}`} aria-hidden="true"><span className="source-reader-fold__ownership-domain"/><span className="source-reader-fold__ownership-aspect"/></span>
+                        <span className="source-reader-fold__ownership" aria-hidden="true"><span className="source-reader-fold__ownership-domain"/><span className="source-reader-fold__ownership-aspect"/></span>
                         <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                         <span className="source-reader-fold__details">
                           <span className="source-reader-fold__hint">{owner?.domain && owner.domain !== currentDomain ? <><span style={{ color: owner.color }}>{owner.domain}.</span><span style={{ color: owner.aspectColor }}>{ownerName.slice(owner.domain.length + 1)}</span></> : <span style={{ color: owner?.aspectColor || ownerColor }}>{ownerName}</span>}</span>

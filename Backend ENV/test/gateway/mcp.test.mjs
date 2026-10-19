@@ -46,7 +46,7 @@ function makeProject(t, { source = false } = {}) {
     };
   }
   const data = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name,
     summaryMarkdown: name,
     sourceOwnership: owners,
@@ -59,9 +59,7 @@ function makeProject(t, { source = false } = {}) {
         aspects: [{
           aspect: 'Base Gateway',
           featureGroups: [{ title: 'Reading', features: [{ summary: 'Read project data', descriptionMarkdown: 'Return the selected project snapshot.', isFuture: false }] }],
-          implementedInterfaces: [],
         }],
-        interfaces: [],
       }],
     }],
   };
@@ -94,25 +92,27 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per scope', asy
   assert.ok(toolNames.includes('state'), 'state tool must be exposed');
   assert.ok(toolNames.includes('status'), 'status tool must be exposed');
   assert.ok(toolNames.includes('aspect'), 'aspect tool must be exposed');
-  assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete');
+  assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete,migrateInterfaces');
   assert.equal(tools.find(tool => tool.name === 'environment').inputSchema.properties.action.enum.join(','), 'list,read,create,update,delete,configure');
   const actionBased = ['aspect', 'environment', 'domain', 'source_ownership'];
   assert.ok(tools.filter(tool => !actionBased.includes(tool.name) && tool.name !== 'version_history').every(tool => !(tool.inputSchema.properties?.action?.enum)));
   assert.ok(tools.filter(tool => actionBased.includes(tool.name)).every(tool => tool.inputSchema.properties.action.enum.join(',') === 'list,read,create,update,delete' || tool.name === 'aspect' || tool.name === 'environment'));
   assert.ok(tools.every(tool => !('aspectId' in tool.inputSchema.properties)));
   const aspectFields = tools.find(tool => tool.name === 'aspect').inputSchema.properties;
-  assert.ok(['path', 'implementedInterface', 'featureGroups', 'interfaces'].every(field => field in aspectFields));
+  assert.ok(['path', 'signature', 'featureGroups'].every(field => field in aspectFields));
+  assert.ok(!('implementedInterface' in aspectFields) && !('interfaces' in aspectFields));
   assert.ok(['environment', 'domain', 'title'].every(field => !(field in aspectFields)));
 });
 
 test('MCP supports concurrent Agent sessions and reconnects after a client closes', async t => {
   const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
   const first = await connect(origin, clients);
   const second = await connect(origin, clients);
 
   assert.ok((await first.listTools()).tools.length >= 6, 'first session must expose tools');
   assert.ok((await second.listTools()).tools.length >= 6, 'second session must expose tools');
-  const secondRead = await call(second, 'environment', { project: '010-my-ai-workspace', action: 'list' });
+  const secondRead = await call(second, 'environment', { project: project.name, action: 'list' });
   assert.notEqual(secondRead.isError, true);
   assert.ok(Array.isArray(secondRead.value));
   assert.ok(secondRead.value[0].overview.dependencies);
@@ -121,7 +121,7 @@ test('MCP supports concurrent Agent sessions and reconnects after a client close
   await first.close();
   const replacement = await connect(origin, clients);
   assert.ok((await replacement.listTools()).tools.length >= 6, 'replacement session must expose tools');
-  const replacementRead = await call(replacement, 'environment', { project: '010-my-ai-workspace', action: 'list' });
+  const replacementRead = await call(replacement, 'environment', { project: project.name, action: 'list' });
   assert.notEqual(replacementRead.isError, true);
   assert.ok(Array.isArray(replacementRead.value));
 });
@@ -212,8 +212,10 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   await call(client, 'aspect', {
     action: 'create',
     project: project.name, path: 'UI ENV.Documents.Document reading',
-    featureGroups: [{ title: 'Navigation', features: [{ summary: 'Read documents in order', descriptionMarkdown: 'The client reads the selected project hierarchy.' }] }],
-    interfaces: [{ sig: 'read()', markdown: '# read\nReturns a document.' }],
+    featureGroups: [
+      { title: 'Navigation', features: [{ summary: 'Read documents in order', descriptionMarkdown: 'The client reads the selected project hierarchy.' }] },
+      { title: 'Interface', features: [{ summary: 'read()', descriptionMarkdown: '# read\nReturns a document.' }] },
+    ],
   });
   const aspectList = await call(client, 'aspect', {
     project: project.name, action: 'list', path: 'UI ENV.Documents',
@@ -224,27 +226,29 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
     action: 'read',
     project: project.name, path: 'UI ENV.Documents.Document reading',
   });
-  assert.deepEqual(aspect.value.featureGroups[0].features, [{ summary: 'Read documents in order', descriptionMarkdown: 'The client reads the selected project hierarchy.', isFuture: false }]);
-  assert.equal(aspect.value.interfaces[0].markdown, '# read\nReturns a document.');
-  assert.equal(aspect.value.interfaces[0].implementation, null);
-  const search = await call(client, 'aspect', { project: project.name, action: 'search', implementedInterface: 'read()' });
+  assert.equal(aspect.value.featureGroups[0].features[0].summary, 'Read documents in order');
+  assert.equal(aspect.value.featureGroups[1].title, 'Interface');
+  assert.equal(aspect.value.featureGroups[1].features[0].descriptionMarkdown, '# read\nReturns a document.');
+  const search = await call(client, 'aspect', { project: project.name, action: 'search', signature: 'read()' });
   assert.deepEqual(search.value.matches.map(match => match.path), ['UI ENV.Documents.Document reading']);
-  assert.equal(search.value.matches[0].interface.markdown, '# read\nReturns a document.');
+  assert.equal(search.value.matches[0].interface.descriptionMarkdown, '# read\nReturns a document.');
   await call(client, 'aspect', {
     action: 'update',
     project: project.name, path: 'UI ENV.Documents.Document reading',
-    featureGroups: [{ title: 'Navigation', features: [
-      { summary: 'Read documents', descriptionMarkdown: 'The client loads content for the selected project.' },
-      { summary: 'Restore location', descriptionMarkdown: 'A valid saved Focus is restored after reload.' },
-    ] }],
-    interfaces: [{ sig: 'readUpdated()', markdown: '# readUpdated\nReturns an updated document.' }],
+    featureGroups: [
+      { title: 'Navigation', features: [
+        { summary: 'Read documents', descriptionMarkdown: 'The client loads content for the selected project.' },
+        { summary: 'Restore location', descriptionMarkdown: 'A valid saved Focus is restored after reload.' },
+      ] },
+      { title: 'Interface', features: [{ summary: 'readUpdated()', descriptionMarkdown: '# readUpdated\nReturns an updated document.' }] },
+    ],
   });
   const updatedAspect = await call(client, 'aspect', {
     action: 'read',
     project: project.name, path: 'UI ENV.Documents.Document reading',
   });
   assert.equal(updatedAspect.value.featureGroups[0].features.length, 2);
-  assert.equal(updatedAspect.value.interfaces[0].sig, 'readUpdated()');
+  assert.equal(updatedAspect.value.featureGroups.find(group => group.title === 'Interface').features[0].summary, 'readUpdated()');
 
   await call(client, 'aspect', {
     action: 'delete',
@@ -298,27 +302,62 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   const project = makeProject(t, { source: true });
   const client = await connect(origin, clients);
   const domain = project.data.environments[0].domains[0];
-  domain.aspects[0].implementedInterfaces = ['compile(input)'];
-  domain.interfaces = [{ sig: 'compile(input)', markdown: '# compile(input)\nBuilds the requested output.' }];
+  domain.aspects[0].featureGroups.push({ title: 'Interface', features: [{ summary: 'compile(input)', descriptionMarkdown: '# compile(input)\nBuilds the requested output.' }] });
+  project.data.sourceOwnership['Backend ENV/src/Gateway/fixture.ts'].claims[0].owner = { kind: 'interface', aspect: 'Backend ENV.Gateway.Base Gateway', signature: 'compile(input)' };
   fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
 
   const found = await call(client, 'aspect', {
-    action: 'search', project: project.name, implementedInterface: 'compile(input)',
+    action: 'search', project: project.name, signature: 'compile(input)',
   });
   assert.deepEqual(found.value, {
-    implementedInterface: 'compile(input)',
+    signature: 'compile(input)',
     matches: [{
       path: 'Backend ENV.Gateway.Base Gateway',
       aspect: 'Base Gateway',
-      featureGroups: project.data.environments[0].domains[0].aspects[0].featureGroups,
-      interface: { sig: 'compile(input)', markdown: '# compile(input)\nBuilds the requested output.', implementation: null },
+      featureGroups: project.data.environments[0].domains[0].aspects[0].featureGroups.map(group => ({
+        ...group, features: group.features.map(feature => ({ ...feature, isFuture: feature.isFuture ?? false, ...(group.title === 'Interface' ? { implementation: null } : {}) })),
+      })),
+      interface: { summary: 'compile(input)', descriptionMarkdown: '# compile(input)\nBuilds the requested output.', isFuture: false, implementation: null },
       sourcePaths: ['Backend ENV/src/Gateway/fixture.ts'],
     }],
   });
   const missing = await call(client, 'aspect', {
-    action: 'search', project: project.name, implementedInterface: 'notImplemented()',
+    action: 'search', project: project.name, signature: 'notImplemented()',
   });
   assert.deepEqual(missing.value.matches, []);
+});
+
+test('migrateInterfaces atomically converts schema 4 contracts and preserves direct source claims', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t, { source: true });
+  const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
+  const oldClaim = { owner: { kind: 'interface', aspect: 'Backend ENV.Gateway.Base Gateway', signature: 'read()' }, ranges: [[1, 1]] };
+  const data = project.data;
+  data.schemaVersion = 4;
+  data.environments[0].domains[0].aspects[0].implementedInterfaces = ['read()'];
+  data.environments[0].domains[0].interfaces = [{
+    sig: 'read()', markdown: '# read()\n\nReads a project.\n\n**Input:** none.\n\n**Output:** project.',
+    implementation: { path: sourcePath, line: 1 },
+  }];
+  data.sourceOwnership[sourcePath].claims = [oldClaim];
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(data, null, 2));
+
+  const client = await connect(origin, clients);
+  const migrated = await call(client, 'aspect', { project: project.name, target: 'main', action: 'migrateInterfaces' });
+  assert.equal(migrated.isError, undefined);
+  assert.deepEqual(migrated.value, { migratedToSchemaVersion: 5, interfaceFeatures: 1 });
+  const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8'));
+  assert.equal(saved.schemaVersion, 5);
+  assert.equal(Object.hasOwn(saved.environments[0].domains[0], 'interfaces'), false);
+  assert.equal(Object.hasOwn(saved.environments[0].domains[0].aspects[0], 'implementedInterfaces'), false);
+  const feature = saved.environments[0].domains[0].aspects[0].featureGroups.find(group => group.title === 'Interface').features[0];
+  assert.deepEqual(feature, {
+    summary: 'read()',
+    descriptionMarkdown: '# read()\n\nReads a project.\n\n**Input:** none.\n\n**Output:** project.',
+    isFuture: false,
+    implementation: { path: sourcePath, line: 1 },
+  });
+  assert.deepEqual(saved.sourceOwnership[sourcePath].claims, [oldClaim]);
 });
 
 test('deleting an Aspect with claimed source succeeds with an ownership warning and preserves source', async t => {
@@ -342,12 +381,12 @@ test('MCP reads and mutates projects with document warnings and returns warnings
   project.data.environments[0].domains[0].aspects[0].featureGroups = [{ title: '', features: [] }];
   fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
 
-  const stateRead = await call(client, 'state', { project: '010-my-ai-workspace' });
+  const stateRead = await call(client, 'state', { project: project.name });
   assert.equal(stateRead.isError, undefined);
-  assert.ok(typeof stateRead.value.project === 'string' && stateRead.value.project === '010-my-ai-workspace');
+  assert.ok(typeof stateRead.value.project === 'string' && stateRead.value.project === project.name);
   assert.ok(Array.isArray(stateRead.value.warnings), 'state returns warnings array');
 
-  const statusRead = await call(client, 'status', { project: '010-my-ai-workspace' });
+  const statusRead = await call(client, 'status', { project: project.name });
   assert.equal(statusRead.isError, undefined);
   assert.ok(typeof statusRead.value.project === 'string');
   assert.ok(Array.isArray(statusRead.value.warnings), 'status remains compatible');

@@ -239,62 +239,7 @@ function appendAspects(
       current: currentAspect?.aspect,
       previous: previousAspect?.aspect,
     });
-    appendField(rows, {
-      key: `${aspectPath}/implemented-interfaces`,
-      section,
-      label: "实现的接口",
-      depth: depth + 1,
-      current: currentAspect?.implementedInterfaces?.slice().sort().join("\n"),
-      previous: previousAspect?.implementedInterfaces?.slice().sort().join("\n"),
-    });
     appendFeatureGroups(rows, section, aspectPath, currentAspect, previousAspect, depth + 1);
-  }
-}
-
-function appendInterfaces(
-  rows: DiffRow[],
-  section: string,
-  envName: string,
-  domainName: string,
-  current: EnvDomain | undefined,
-  previous: EnvDomain | undefined,
-  depth: number,
-): void {
-  const currentInterfaces = keyed(current?.interfaces ?? [], iface => iface.sig);
-  const previousInterfaces = keyed(previous?.interfaces ?? [], iface => iface.sig);
-  const signatures = [...new Set([...currentInterfaces.keys(), ...previousInterfaces.keys()])].sort();
-
-  for (const sig of signatures) {
-    const currentInterface = currentInterfaces.get(sig);
-    const previousInterface = previousInterfaces.get(sig);
-    const currentImplementation = currentInterface?.implementation ? `${currentInterface.implementation.path}:${currentInterface.implementation.line}` : "";
-    const previousImplementation = previousInterface?.implementation ? `${previousInterface.implementation.path}:${previousInterface.implementation.line}` : "";
-    const descriptionKind = compareText(`${currentInterface?.markdown ?? ""}\n${currentImplementation}`, `${previousInterface?.markdown ?? ""}\n${previousImplementation}`);
-    appendEntity(rows, {
-      key: `${envName}.${domainName}/interface:${sig}`,
-      section,
-      label: `接口 · ${sig}`,
-      depth,
-      current: currentInterface?.sig,
-      previous: previousInterface?.sig,
-      kind: currentInterface && previousInterface && descriptionKind !== "unchanged" ? "modified" : undefined,
-    });
-    appendField(rows, {
-      key: `${envName}.${domainName}/interface:${sig}/readme`,
-      section,
-      label: "README",
-      depth: depth + 1,
-      current: currentInterface?.markdown,
-      previous: previousInterface?.markdown,
-    });
-    appendField(rows, {
-      key: `${envName}.${domainName}/interface:${sig}/implementation`,
-      section,
-      label: "实现源码位置",
-      depth: depth + 1,
-      current: currentInterface ? currentInterface.implementation ? `${currentInterface.implementation.path}:${currentInterface.implementation.line}` : "" : undefined,
-      previous: previousInterface ? previousInterface.implementation ? `${previousInterface.implementation.path}:${previousInterface.implementation.line}` : "" : undefined,
-    });
   }
 }
 
@@ -329,7 +274,6 @@ function appendDomains(
       previous: previousDomain?.intro,
     });
     appendAspects(rows, section, envName, name, currentDomain, previousDomain, 2);
-    appendInterfaces(rows, section, envName, name, currentDomain, previousDomain, 2);
   }
 }
 

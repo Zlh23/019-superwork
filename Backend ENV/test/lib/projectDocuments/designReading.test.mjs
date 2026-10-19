@@ -13,7 +13,7 @@ function fixture(t, domains) {
   const docs = path.join(dir, '.Alpha_Workspace');
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: "Demo",
     summaryMarkdown: "Demo",
     sourceOwnership: {},
@@ -41,10 +41,8 @@ test('Aspect reading maps feature groups and features directly from JSON', async
         { title: "Interface reading", features: [
           { summary: "Users can open an interface README", descriptionMarkdown: "The full README is rendered as Markdown.", isFuture: false }
         ] }
-      ],
-      implementedInterfaces: []
-    }],
-    interfaces: []
+      ]
+    }]
   }]);
   const model = readProject(docs);
   const aspect = model.environments[0].parts.domains[0].documents[0];
@@ -68,31 +66,28 @@ test('empty feature groups are returned as-is', async (t) => {
     aspects: [{
       aspect: "Empty",
       featureGroups: [],
-      implementedInterfaces: []
-    }],
-    interfaces: []
+    }]
   }]);
   const model = readProject(docs);
   const aspect = model.environments[0].parts.domains[0].documents[0];
   assert.deepEqual(aspect.reading, { featureGroups: [] });
 });
 
-test('interface markdown is stored separately from aspect feature groups', async (t) => {
+test('Interface Feature shares the Aspect Feature Group contract', async (t) => {
   const { docs } = fixture(t, [{
     name: "Workspace",
     introMarkdown: "",
     aspects: [{
       aspect: "One",
-      featureGroups: [{ title: "Group", features: [{ summary: "Feature one", descriptionMarkdown: "Details for feature one." }] }],
-      implementedInterfaces: ["read()"]
-    }],
-    interfaces: [{ sig: "read()", markdown: "# read()\nLoads data." }]
+      featureGroups: [
+        { title: "Group", features: [{ summary: "Feature one", descriptionMarkdown: "Details for feature one." }] },
+        { title: "Interface", features: [{ summary: "read()", descriptionMarkdown: "# read()\nLoads data." }] }
+      ]
+    }]
   }]);
   const model = readProject(docs);
-  const domain = model.environments[0].parts.domains[0];
-  const aspect = domain.documents[0];
-  const iface = domain.interfaces[0];
-  assert.equal(aspect.reading.featureGroups.length, 1);
-  assert.equal(iface.markdown, "# read()\nLoads data.");
-  assert.equal(iface.implementation, null);
+  const aspect = model.environments[0].parts.domains[0].documents[0];
+  const iface = aspect.reading.featureGroups.find(group => group.title === 'Interface').features[0];
+  assert.equal(aspect.reading.featureGroups.length, 2);
+  assert.equal(iface.descriptionMarkdown, "# read()\nLoads data.");
 });

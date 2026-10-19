@@ -131,11 +131,9 @@ function resolveDirectOwner(claim, ownerByPath, environments) {
       ?.features?.find((item) => item.summary === claim.owner.featureSummary);
     return feature ? { aspect, key: JSON.stringify(claim.owner), label: `Feature「${claim.owner.featureSummary}」` } : null;
   }
-  const domain = environments.find((environment) => environment.name === aspect.environment.name)
-    ?.parts?.domains?.find((item) => item.name === aspect.domain.name);
-  const exists = aspect.document.implementedInterfaces.includes(claim.owner.signature) &&
-    domain?.interfaces?.some((item) => item.sig === claim.owner.signature);
-  return exists ? { aspect, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
+  const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === "Interface")
+    ?.features?.find((item) => item.summary === claim.owner.signature);
+  return feature ? { aspect, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
 }
 
 function readSourceOwnership(value, warnings) {
@@ -246,6 +244,9 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       }
       if (claim.owner?.kind === "feature" && claim.ranges.length > 0) {
         featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary));
+      }
+      if (claim.owner?.kind === "interface" && claim.ranges.length > 0) {
+        featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, "Interface", claim.owner.signature));
       }
       for (const [startLine, endLine] of claim.ranges) allRanges.push({ startLine, endLine, aspect: ownerPath });
       ownership.push(ownerPath);

@@ -41,8 +41,8 @@ function resolveFocusCode(environments:EnvironmentDoc[],id:string):WorkspaceFocu
       for(const aspect of domain.documents||[]){
         const aspectFocus:WorkspaceFocus={envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,rev:0};
         if(focusCode(aspectFocus)===id)return aspectFocus;
-        for(const iface of aspect.implementedInterfaces){
-          const interfaceFocus={...aspectFocus,interface:iface};
+        for(const iface of aspect.reading?.featureGroups.find(group=>group.title==="Interface")?.features||[]){
+          const interfaceFocus={...aspectFocus,interface:iface.summary};
           if(focusCode(interfaceFocus)===id)return interfaceFocus;
         }
       }
@@ -68,9 +68,10 @@ function validateFocus(environments:EnvironmentDoc[],focus:WorkspaceFocus|null):
   const documents=domain.documents || [];
   const aspect=documents.find(item=>`__document__:${item.path}`===focus.internalFile) || documents[0];
   if(!aspect)return {...focus,envName:env.name,domain:domain.name,internalFile:undefined,interface:undefined};
-  const iface=focus.interface && aspect.implementedInterfaces.includes(focus.interface)
+  const interfaces=aspect.reading?.featureGroups.find(group=>group.title==="Interface")?.features||[];
+  const iface=focus.interface && interfaces.some(item=>item.summary===focus.interface)
     ? focus.interface
-    : aspect.implementedInterfaces[0];
+    : interfaces[0]?.summary;
   return {...focus,envName:env.name,domain:domain.name,internalFile:`__document__:${aspect.path}`,interface:iface};
 }
 
@@ -129,7 +130,7 @@ export function useContextController(projects:string[]) {
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.6" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
+      if(data.version !== "Alpha 1.7" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
       const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
       const targetFocus=targetView===requestView ? (requestedFocusId ? resolveFocusCode(scopedEnvironments,requestedFocusId) : saved) : readPersistedFocus(name,targetView);

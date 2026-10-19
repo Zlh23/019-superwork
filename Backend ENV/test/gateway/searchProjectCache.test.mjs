@@ -20,11 +20,12 @@ function fixture(summary = 'A concise project feature summary.') {
       domains: [{
         name: 'Search',
         introMarkdown: 'Semantic retrieval domain.',
-        interfaces: [{ sig: 'search(query)', markdown: 'Search the project.' }],
         aspects: [{
           aspect: 'Vector Cache',
-          featureGroups: [{ title: 'Persistence', features: [{ summary, descriptionMarkdown: 'Reuse embeddings by document hash.' }] }],
-          implementedInterfaces: ['search(query)'],
+          featureGroups: [
+            { title: 'Persistence', features: [{ summary, descriptionMarkdown: 'Reuse embeddings by document hash.' }] },
+            { title: 'Interface', features: [{ summary: 'search(query)', descriptionMarkdown: 'Search the project.' }] },
+          ],
         }],
       }],
     }],

@@ -12,7 +12,7 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-test('Alpha 1.6 exposes only project catalog and document snapshots', async t => {
+test('Alpha 1.7 exposes only project catalog and document snapshots', async t => {
   const origin = await server(t);
   const catalog = await fetch(origin + '/api/projects');
   assert.equal(catalog.status, 200);
@@ -21,8 +21,8 @@ test('Alpha 1.6 exposes only project catalog and document snapshots', async t =>
   const response = await fetch(origin + '/api/project?name=010-my-ai-workspace');
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.version, 'Alpha 1.6');
-  assert.equal(body.projectVersionLabel, 'Alpha 1.6');
+  assert.equal(body.version, 'Alpha 1.7');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.7');
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment', 'Agent', 'Color Palette Lab']);
@@ -99,7 +99,7 @@ test('client cancels response body before completion and server continues', asyn
   const docsDir = path.join(tmpDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
-    schemaVersion: 4,
+    schemaVersion: 5,
     name: tmpName,
     summaryMarkdown: 'Large Project\n\n' + 'x'.repeat(2 * 1024 * 1024),
     sourceOwnership: {},
@@ -117,7 +117,7 @@ test('client cancels response body before completion and server continues', asyn
   const req2 = await fetch(origin + '/api/project?name=010-my-ai-workspace');
   assert.equal(req2.status, 200);
   const json = await req2.json();
-  assert.equal(json.version, 'Alpha 1.6');
+  assert.equal(json.version, 'Alpha 1.7');
 });
 
 test('POST PUT DELETE rejected with 405 on all routes', async t => {

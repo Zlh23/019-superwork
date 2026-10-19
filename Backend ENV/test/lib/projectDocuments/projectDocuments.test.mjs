@@ -17,8 +17,8 @@ test('valid project.json loads and normalizes', () => {
   const model = readProject(docsDir);
 
   assert.equal(model.projectDoc.path, '.Alpha_Workspace/project.json');
-  assert.equal(model.projectDoc.markdown, 'Alpha 1.6 project documentation.');
-  assert.equal(model.projectVersionLabel, 'Alpha 1.6');
+  assert.equal(model.projectDoc.markdown, 'Alpha 1.7 project documentation.');
+  assert.equal(model.projectVersionLabel, 'Alpha 1.7');
   assert.equal(model.environments.length, 1);
   assert.equal(model.environments[0].name, 'Backend ENV');
   assert.equal(model.environments[0].file, '.Alpha_Workspace/project.json');
@@ -29,22 +29,19 @@ test('valid project.json loads and normalizes', () => {
   assert.equal(domain.name, 'Workspace');
   assert.equal(domain.intro, 'Workspace domain.');
   assert.equal(domain.documents.length, 1);
-  assert.equal(domain.interfaces.length, 1);
 
   const aspect = domain.documents[0];
   assert.equal(aspect.aspect, 'Project reading');
   assert.equal(aspect.path, 'Backend ENV.Workspace.Project reading');
   assert.equal(Object.hasOwn(aspect, 'id'), false);
   assert.equal(Object.hasOwn(aspect, 'title'), false);
-  assert.equal(aspect.reading.featureGroups.length, 1);
+  assert.equal(aspect.reading.featureGroups.length, 2);
   assert.equal(aspect.reading.featureGroups[0].title, 'Project discovery');
   assert.equal(aspect.reading.featureGroups[0].features.length, 1);
-  assert.equal(aspect.implementedInterfaces[0], 'loadProject(name)');
-
-  const iface = domain.interfaces[0];
-  assert.equal(iface.sig, 'loadProject(name)');
+  const iface = aspect.reading.featureGroups.find(group => group.title === 'Interface').features[0];
+  assert.equal(iface.summary, 'loadProject(name)');
   assert.equal(iface.implementation, null);
-  assert.ok(iface.markdown.includes('# loadProject(name)'));
+  assert.ok(iface.descriptionMarkdown.includes('# loadProject(name)'));
 });
 
 test('malformed JSON throws', () => {
@@ -62,15 +59,15 @@ test('missing required field throws', () => {
   assert.throws(() => readProject(docsDir), /缺少 name/);
 });
 
-test('aspect featureGroups separated from interface markdown', () => {
+test('Interface is a Feature Group specialization inside the Aspect', () => {
   const docsDir = path.join(fixturesRoot, 'valid');
   const model = readProject(docsDir);
   const domain = model.environments[0].parts.domains[0];
   const aspect = domain.documents[0];
-  const iface = domain.interfaces[0];
+  const iface = aspect.reading.featureGroups.find(group => group.title === 'Interface').features[0];
 
   assert.notEqual(aspect.reading.featureGroups.length, 0);
-  assert.ok(iface.markdown.includes('# loadProject(name)'));
+  assert.ok(iface.descriptionMarkdown.includes('# loadProject(name)'));
   assert.equal(aspect.reading.featureGroups[0].features[0].summary, 'List available projects');
   assert.ok(aspect.reading.featureGroups[0].features[0].descriptionMarkdown.includes('catalog'));
   assert.ok(aspect.markdown.includes('### List available projects'));
