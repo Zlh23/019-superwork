@@ -1,12 +1,17 @@
-/** App Bridge Alpha 1.8: project structure, interface titles, Markdown and source files. */
-export type AppBridgeVersion = "Alpha 1.8";
+/** App Bridge Alpha 1.9: project structure, interface titles, Markdown and source files. */
+export type AppBridgeVersion = "Alpha 1.9";
 export type Feature = {summary: string; descriptionMarkdown: string; isFuture?: boolean; title?: string; implementation?: {path:string;line:number}|null};
 export type DesignReading = {featureGroups: Array<{title: string; features: Feature[]}>};
 export type ProjectCatalogDTO = {projects:string[];root:string};
 export type SourceOwner =
   | {kind:"feature";aspect:string;groupTitle:string;featureSummary:string}
   | {kind:"interface";aspect:string;signature:string};
-export type SourceClaim = {owner:SourceOwner;ranges:Array<[number,number]>};
+export type SourcePseudocodeSegment = {range:[number,number];pseudocode:string};
+export type SourceClaim = {owner:SourceOwner;ranges:Array<[number,number]>;pseudocodeSegments?:SourcePseudocodeSegment[]};
+export type TestOwner = {kind:"feature";aspect:string;groupTitle:string;featureSummary:string};
+export type TestCase = {name:string;ranges:Array<[number,number]>;title?:string;scenario?:string;input?:string;expectedOutput?:string;evidence?:string};
+export type TestOwnershipClaim = {owner:TestOwner;tests:TestCase[]};
+export type TestOwnershipRecord = {sha256:string;claims:TestOwnershipClaim[]};
 export type LegacyDemoSourceClaim = {aspect:string;ranges:Array<[number,number]>};
 export type DomainDocumentFile = {
   aspect:string;path:string;markdown:string;reading?:DesignReading;
@@ -30,6 +35,7 @@ export type ProjectSnapshotDTO = {
   projectDoc:ProjectDocView;demoDoc:ProjectDocView;environments:EnvironmentDoc[];
   versionHistory:VersionHistoryDTO;
   sourceOwnership:Record<string,{sha256:string;claims:Array<SourceClaim|LegacyDemoSourceClaim>}|string[]>;
+  testOwnership:Record<string,TestOwnershipRecord>;
 };
 export type HistoricalProjectSnapshotDTO = ProjectSnapshotDTO & {tag:string};
 export type ProjectTagCatalogDTO = {tags:string[]};

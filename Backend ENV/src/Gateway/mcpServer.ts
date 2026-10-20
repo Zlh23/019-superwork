@@ -6,6 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import { safeProjectDir } from "@backend/Workspace/projectPath";
+import { initializeProject } from "@backend/Workspace/projectDiscovery";
 import { searchProject } from "./searchProject";
 
 type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null };
@@ -29,10 +30,14 @@ type McpTarget = "main" | "demo";
 type SourceOwner =
   | { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }
   | { kind: "interface"; aspect: string; signature: string };
-type SourceClaim = { owner: SourceOwner; ranges: Array<[number, number]> };
+type SourcePseudocodeSegment = { range: [number, number]; pseudocode: string };
+type SourceClaim = { owner: SourceOwner; ranges: Array<[number, number]>; pseudocodeSegments?: SourcePseudocodeSegment[] };
 type LegacyDemoSourceClaim = { aspect: string; ranges: Array<[number, number]> };
 type StoredSourceClaim = SourceClaim | LegacyDemoSourceClaim;
 type SourceOwnershipRecord = { sha256: string; claims: StoredSourceClaim[] };
+type TestOwner = { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string };
+type TestOwnershipClaim = { owner: TestOwner; tests: Array<{ name: string; ranges: Array<[number, number]>; title?: string; scenario?: string; input?: string; expectedOutput?: string; evidence?: string }> };
+type TestOwnershipRecord = { sha256: string; claims: TestOwnershipClaim[] };
 type ProjectDoc = {
   schemaVersion: number;
   name: string;
@@ -41,12 +46,16 @@ type ProjectDoc = {
   versionHistory?: VersionHistory;
   environments: EnvironmentDoc[];
   sourceOwnership: Record<string, SourceOwnershipRecord | string[]>;
+  testOwnership?: Record<string, TestOwnershipRecord>;
   [key: string]: unknown;
 };
 
 const require = createRequire(import.meta.url);
 const { validateDocumentRules } = require("../FileRules/public.cjs") as {
-  validateDocumentRules(docsDir: string, options: { workspace: unknown }): { errors: string[]; warnings: string[] };
+  validateDocumentRules(docsDir: string, options: { workspace: unknown; testScope?: "main" | "demo" }): { errors: string[]; warnings: string[] };
+};
+const { testInventory } = require("../FileRules/testOwnership.cjs") as {
+  testInventory(projectDir: string, environments: EnvironmentDoc[]): Map<string, { path: string; sha256: string; lineCount: number; tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
 };
 const { loadWorkspaceDocs } = require("../ProjectDocuments/loadWorkspaceDocs.cjs") as {
   loadWorkspaceDocs(docsDir: string, projectOverride?: unknown): unknown;
@@ -91,6 +100,23 @@ const sourceOwnerSchema = z.discriminatedUnion("kind", [
 const sourceClaimSchema = z.object({
   owner: sourceOwnerSchema,
   ranges: z.array(z.tuple([z.number().int().positive(), z.number().int().positive()])),
+  pseudocodeSegments: z.array(z.object({
+    range: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+    pseudocode: z.string().trim().min(1),
+  }).strict()).optional(),
+}).strict();
+const testOwnerSchema = z.object({ kind: z.literal("feature"), aspect: z.string().trim().min(1), groupTitle: z.string().trim().min(1), featureSummary: z.string().trim().min(1) }).strict();
+const testCaseSchema = z.object({
+  name: z.string().trim().min(1),
+  ranges: z.array(z.tuple([z.number().int().positive(), z.number().int().positive()])).min(1),
+  scenario: z.string().trim().min(1).max(2000),
+  input: z.string().trim().min(1).max(4000),
+  expectedOutput: z.string().trim().min(1).max(4000),
+  evidence: z.string().trim().min(1).max(2000),
+}).strict();
+const testOwnershipClaimSchema = z.object({
+  owner: testOwnerSchema,
+  tests: z.array(testCaseSchema).min(1),
 }).strict();
 
 function environmentOverview(environment: EnvironmentDoc): EnvironmentOverview {
@@ -219,6 +245,7 @@ function asWorkspace(data: ProjectDoc) {
       },
     })),
     sourceOwnership: data.sourceOwnership,
+    testOwnership: data.testOwnership ?? {},
   };
 }
 
@@ -327,7 +354,7 @@ function errorResult(error: unknown, state: ProjectState | null = null) {
 
 function readProjectState(projectName: string, target: McpTarget = "main"): ProjectState {
   const { data, docsDir } = readProject(projectName);
-  const diagnostics = validateDocumentRules(docsDir, { workspace: asWorkspace(data) }).warnings;
+  const diagnostics = validateDocumentRules(docsDir, { workspace: asWorkspace(data), testScope: target }).warnings;
   const inScope = data.environments.filter((environment) => targetEnvironment(environment, target)).map((environment) => environment.name);
   const outOfScope = data.environments.filter((environment) => !targetEnvironment(environment, target)).map((environment) => environment.name);
   const warnings = diagnostics.filter((warning) =>
@@ -487,6 +514,7 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
   const sourceRoot = path.relative(fs.realpathSync(safeProjectDir(projectName)!), source.absolute).replace(/\\/g, "/");
   const lineCount = source.lineCount;
   const sorted = [] as Array<{ start: number; end: number; aspect: string }>;
+  const sortedPseudocodeRanges = [] as Array<{ start: number; end: number }>;
   const owners = new Set<string>();
   for (const claim of claims) {
     const ownerKey = JSON.stringify(claim.owner);
@@ -514,6 +542,14 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
     if (claim.ranges.some(([start, end]) => !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end > lineCount)) {
       throw new Error(`源码认领行区间超出文件范围（1-${lineCount}）：${sourcePath} → ${claim.owner.aspect}`);
     }
+    for (const segment of claim.pseudocodeSegments || []) {
+      const [start, end] = segment.range;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end > lineCount ||
+          !claim.ranges.some(([claimStart, claimEnd]) => start >= claimStart && end <= claimEnd)) {
+        throw new Error(`伪代码子段必须是文件范围内的闭区间，并完整位于同一 Feature/接口认领段内：${sourcePath} 第 ${start}-${end} 行`);
+      }
+      sortedPseudocodeRanges.push({ start, end });
+    }
     for (const [start, end] of claim.ranges) sorted.push({ start, end, aspect: claim.owner.aspect });
   }
   sorted.sort((left, right) => left.start - right.start || left.end - right.end);
@@ -525,6 +561,12 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
   }
   if (expected <= lineCount) throw new Error(`源码存在未被 Feature 或接口认领的行：${sourcePath} 第 ${expected}-${lineCount} 行`);
   if (lineCount === 0 && sorted.length !== 0) throw new Error(`零行源码不能声明行区间：${sourcePath}`);
+  sortedPseudocodeRanges.sort((left, right) => left.start - right.start || left.end - right.end);
+  for (let index = 1; index < sortedPseudocodeRanges.length; index += 1) {
+    if (sortedPseudocodeRanges[index].start <= sortedPseudocodeRanges[index - 1].end) {
+      throw new Error(`伪代码子段不能重叠：${sourcePath} 第 ${sortedPseudocodeRanges[index].start} 行`);
+    }
+  }
   return { sha256: source.sha256, lineCount };
 }
 
@@ -535,7 +577,7 @@ function claimsForAspect(record: SourceOwnershipRecord | string[] | undefined, a
 
 function claimsForInterface(record: SourceOwnershipRecord | string[] | undefined, aspectPath: string, signature: string) {
   if (Array.isArray(record)) return [];
-  return record?.claims.filter((claim) => "owner" in claim && claim.owner.kind === "interface" && claim.owner.aspect === aspectPath && claim.owner.signature === signature) || [];
+  return record?.claims.filter((claim) => "owner" in claim && claim.owner.aspect === aspectPath && (claim.owner.kind === "interface" ? claim.owner.signature === signature : claim.owner.groupTitle === "Interface" && claim.owner.featureSummary === signature)) || [];
 }
 
 function storedClaimAspect(claim: StoredSourceClaim) {
@@ -543,7 +585,7 @@ function storedClaimAspect(claim: StoredSourceClaim) {
 }
 
 export function createMcpHandler() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.8.0-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.9.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
   const targetedProject = { ...project, target: targetSchema };
@@ -551,6 +593,13 @@ export function createMcpHandler() {
   server.registerTool("status", { description: "读取项目状态；target 可选 main/demo，成功响应总是通过结构化字段一并返回当前目标的 state。", inputSchema: targetedProject, outputSchema: stateSchema }, statusHandler);
 
   server.registerTool("state", { description: "读取项目状态；target 可选 main/demo，成功响应总是通过结构化字段一并返回当前目标的 state。", inputSchema: targetedProject, outputSchema: stateSchema }, statusHandler);
+
+  server.registerTool("project", { description: "为 projects 根目录下已存在且尚未登记的项目初始化 Alpha Workspace 文档入口。仅 action=initialize；拒绝路径穿越、符号链接、已有注册或非空冲突文档目录，不扫描源码、不生成 Environment/Feature。成功响应附带当前 state。", inputSchema: {
+    ...project,
+    action: z.literal("initialize"),
+    name: z.string().trim().min(1).max(160).describe("用户确认的 Project 展示名"),
+    summaryMarkdown: z.string().trim().min(1).describe("用户确认的项目对外简介；初始化不会替用户推断"),
+  }, outputSchema: stateSchema }, (args) => run(args.project, "main", () => initializeProject(args.project, args.name, args.summaryMarkdown)));
 
   server.registerTool("version_history", { description: "读取、按完整版本名精确检索或人工替换 Main 项目保存在 Alpha Workspace 中的结构化版本历史；target 仅支持 main。search 只返回一个匹配版本条目，无匹配时返回 MCP 错误；read/replace 返回完整历史。成功响应均附带最新 state。不会自动迁移或生成历史内容。", inputSchema: {
     ...targetedProject,
@@ -749,11 +798,11 @@ export function createMcpHandler() {
     throw new Error("Aspect 不支持该 action");
   }));
 
-  server.registerTool("source_ownership", { description: "按 action 管理带 SHA-256 和行区间的源码认领。每个区间必须直接认领给现存 Feature（owner:{kind:'feature',aspect,groupTitle,featureSummary}）或接口（owner:{kind:'interface',aspect,signature}）；Aspect 仅作为归属分组与统计维度，不是直接认领者。create/update 必须提交文件完整的 claims；区间不重叠且覆盖所有行。读取返回哈希漂移状态，只有显式 update 才确认新哈希。delete 只清理磁盘上已不存在文件的陈旧记录。", inputSchema: {
+  server.registerTool("source_ownership", { description: "按 action 管理带 SHA-256 和行区间的源码认领。每个区间必须直接认领给现存 Feature（owner:{kind:'feature',aspect,groupTitle,featureSummary}）或接口（owner:{kind:'interface',aspect,signature}）；Aspect 仅作为归属分组与统计维度，不是直接认领者。claim 可选用 pseudocodeSegments 在所属 Feature 行段内继续绑定伪代码片段；该字段不影响完整行覆盖。create/update 必须提交文件完整的 claims；区间不重叠且覆盖所有行。读取返回哈希漂移状态，只有显式 update 才确认新哈希。delete 只清理磁盘上已不存在文件的陈旧记录。", inputSchema: {
     ...targetedProject,
     action: actionSchema.describe("list、read、create、update 或 delete"),
     path: text.optional().describe("项目内 POSIX 源码路径；read/create/update/delete 必填"),
-    claims: z.array(sourceClaimSchema).optional().describe("create/update 必填：完整替换后的 Feature/接口直接归属与闭区间列表；owner 必须是现存 Feature 或接口，ranges 为 [startLine,endLine] 数组，所有区间须不重叠并覆盖文件全部行"),
+    claims: z.array(sourceClaimSchema).optional().describe("create/update 必填：完整替换后的 Feature/接口直接归属与闭区间列表；owner 必须是现存 Feature 或接口，ranges 为 [startLine,endLine] 数组且不重叠并覆盖文件全部行；pseudocodeSegments 可选，格式为 [{range:[startLine,endLine],pseudocode}]，子段必须完全包含在本 claim 的一个 range 内且全文件不重叠"),
   }, outputSchema: stateSchema }, (args) => run(args.project, args.target, () => {
     if (args.action === "list") {
       const data = readProject(args.project).data;
@@ -838,6 +887,72 @@ export function createMcpHandler() {
       if (!ownerPaths.some((owner) => { try { findAspect(data, owner, args.target); return true; } catch { return false; } })) throw new Error(`当前 target 没有该源码认领记录：${sourcePath}`);
       delete data.sourceOwnership[sourcePath];
       return { deleted: { path: sourcePath } };
+    });
+  }));
+
+  server.registerTool("test_ownership", { description: "按 action 管理测试用例到 Feature 的直接认领和阅读卡片说明。只扫描每个 Environment 中与 src/ 并列的 test/ 目录。Interface 是 Feature 特化，owner 使用 kind='feature'、groupTitle='Interface' 和完整接口签名作为 featureSummary。测试文件使用 SHA-256；每个用例以名称和声明行段定位，scenario、input、expectedOutput、evidence 必须完整填写，卡片按示例输入、预期输出、实际测试代码、验证依据固定展示；scenario 同时作为卡片标题。当前 Feature 必须至少有一个可定位的测试，未来 Feature 可暂缺。list 会同时列出未认领用例，读取或修改都返回状态。", inputSchema: {
+    ...targetedProject,
+    action: actionSchema.describe("list、read、create、update 或 delete"),
+    path: text.optional().describe("项目内 POSIX 测试文件路径；read/create/update/delete 必填"),
+    claims: z.array(testOwnershipClaimSchema).optional().describe("create/update 必填：该文件全部测试用例各自关联到一个现存 Feature；每个用例含 name、声明行 ranges、真实场景标题 scenario、示例输入 input、预期输出 expectedOutput、验证依据 evidence；四项文字均必填"),
+  }, outputSchema: stateSchema }, (args) => run(args.project, args.target, () => {
+    const { data } = readProject(args.project);
+    const projectDir = safeProjectDir(args.project)!;
+    data.testOwnership ??= {};
+    const inventory = testInventory(projectDir, data.environments);
+    const inTarget = (file: string) => data.environments.some(environment => targetEnvironment(environment, args.target) && file.startsWith(`${environment.scope === "demo" ? `.Demo/${environment.name}` : environment.name}/test/`));
+    const validOwnerKeys = new Set(data.environments.filter(environment => targetEnvironment(environment, args.target)).flatMap(environment => environment.domains.flatMap(domain => domain.aspects.flatMap(aspect => aspect.featureGroups.flatMap(group => group.features.map(feature => JSON.stringify([`${environment.name}.${domain.name}.${aspect.aspect}`, group.title, feature.summary])))))));
+    const entry = (file: string) => {
+      const actual = inventory.get(file);
+      if (!actual || !inTarget(file)) throw new Error(`当前 target 下不存在该测试文件：${file}`);
+      const record = data.testOwnership?.[file];
+      const claimed = new Map<string, TestOwner>();
+      for (const claim of record?.claims || []) {
+        const ownerKey = JSON.stringify([claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary]);
+        if (!validOwnerKeys.has(ownerKey)) continue;
+        for (const test of claim.tests) claimed.set(`${test.name}\0${JSON.stringify(test.ranges)}`, claim.owner);
+      }
+      return { ...actual, tests: actual.tests.map(({ source: _source, sourceRanges: _sourceRanges, ...test }) => ({ ...test, owner: claimed.get(`${test.name}\0${JSON.stringify(test.ranges)}`) || null })) , sha256: record?.sha256 || null, currentSha256: actual.sha256, hashMatches: record ? record.sha256 === actual.sha256 : null, claims: record?.claims || [] };
+    };
+    if (args.action === "list") return [...inventory.keys()].filter(inTarget).sort().map(entry);
+    const testPath = requiredText(args.path, "path");
+    const existing = data.testOwnership[testPath];
+    if (args.action === "read") return entry(testPath);
+    if (args.action === "delete") return mutate(args.project, (next) => {
+      if (!inTarget(testPath)) throw new Error(`当前 target 下不存在该测试文件：${testPath}`);
+      if (!next.testOwnership?.[testPath]) throw new Error(`测试认领不存在：${testPath}`);
+      const nextInventory = testInventory(projectDir, next.environments);
+      const removed = next.testOwnership[testPath];
+      delete next.testOwnership[testPath];
+      return { deleted: { path: testPath, claims: removed.claims } };
+    });
+    const claims = args.claims;
+    if (!claims) throw new Error("create/update 必须提供完整 claims");
+    if (args.action === "create" && existing) throw new Error(`测试认领已存在：${testPath}`);
+    if (args.action === "update" && !existing) throw new Error(`测试认领不存在：${testPath}`);
+    const actual = inventory.get(testPath);
+    if (!actual || !inTarget(testPath)) throw new Error(`当前 target 下不存在该测试文件：${testPath}`);
+    if (actual.tests.length === 0) throw new Error(`测试文件中没有可识别的 test/it/specify 声明：${testPath}`);
+    const claimedNames = new Set<string>();
+    const allFeatures = new Set(data.environments.filter(environment => targetEnvironment(environment, args.target)).flatMap(environment => environment.domains.flatMap(domain => domain.aspects.flatMap(aspect => aspect.featureGroups.flatMap(group => group.features.map(feature => JSON.stringify([{ aspect: `${environment.name}.${domain.name}.${aspect.aspect}`, groupTitle: group.title, featureSummary: feature.summary }, feature.isFuture === true])))))));
+    for (const claim of claims) {
+      if (!allFeatures.has(JSON.stringify([{ aspect: claim.owner.aspect, groupTitle: claim.owner.groupTitle, featureSummary: claim.owner.featureSummary }, false])) &&
+          !allFeatures.has(JSON.stringify([{ aspect: claim.owner.aspect, groupTitle: claim.owner.groupTitle, featureSummary: claim.owner.featureSummary }, true]))) throw new Error(`测试归属必须指向当前 target 下现存 Feature：${claim.owner.featureSummary}`);
+      for (const test of claim.tests) {
+        const discovered = actual.tests.find(item => item.name === test.name && JSON.stringify(item.ranges) === JSON.stringify(test.ranges));
+        if (!discovered) throw new Error(`测试用例不存在：${test.name}`);
+        if (JSON.stringify(test.ranges) !== JSON.stringify(discovered.ranges)) throw new Error(`测试用例行号不匹配：${test.name}，实际声明行是 ${discovered.ranges.map(range => range.join("-")).join(", ")}`);
+        const identity = `${test.name}\0${JSON.stringify(test.ranges)}`;
+        if (claimedNames.has(identity)) throw new Error(`同一测试文件中的用例只能由一个 Feature 认领：${test.name}`);
+        claimedNames.add(identity);
+      }
+    }
+    if (actual.tests.some(test => !claimedNames.has(`${test.name}\0${JSON.stringify(test.ranges)}`))) throw new Error(`必须为该文件的所有测试用例建立 Feature 认领；尚缺：${actual.tests.filter(test => !claimedNames.has(`${test.name}\0${JSON.stringify(test.ranges)}`)).map(test => test.name).join("、")}`);
+    return mutate(args.project, (next) => {
+      next.testOwnership ??= {};
+      const record = { sha256: actual.sha256, claims };
+      next.testOwnership[testPath] = record;
+      return { [args.action === "create" ? "created" : "updated"]: { path: testPath, ...record, lineCount: actual.lineCount } };
     });
   }));
 

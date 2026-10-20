@@ -83,8 +83,28 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
           !Array.isArray(record.claims) || record.claims.some((claim) => !claim ||
             !(claim.owner && typeof claim.owner === "object" && ["feature", "interface"].includes(claim.owner.kind) && typeof claim.owner.aspect === "string" || typeof claim.aspect === "string") ||
             !Array.isArray(claim.ranges) || claim.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
-              !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])))) {
+              !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])) ||
+            (claim.pseudocodeSegments !== undefined && (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.some((segment) =>
+              !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !Array.isArray(segment.range) || segment.range.length !== 2 ||
+              !Number.isSafeInteger(segment.range[0]) || !Number.isSafeInteger(segment.range[1])))))) {
         throw new Error(`sourceOwnership 项无效：${file}`);
+      }
+    }
+    const testOwnership = projectJson.testOwnership ?? {};
+    if (!testOwnership || typeof testOwnership !== "object" || Array.isArray(testOwnership)) {
+      throw new Error("project.json testOwnership 必须为对象");
+    }
+    for (const [file, record] of Object.entries(testOwnership)) {
+      if (!file || file.includes("\\") || file.startsWith("/") || file.split("/").some((part) => !part || part === "." || part === "..") ||
+          !record || typeof record !== "object" || Array.isArray(record) || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+          !Array.isArray(record.claims) || record.claims.some((claim) => !claim || !claim.owner || claim.owner.kind !== "feature" ||
+            typeof claim.owner.aspect !== "string" || typeof claim.owner.groupTitle !== "string" || typeof claim.owner.featureSummary !== "string" ||
+            !Array.isArray(claim.tests) || claim.tests.some((test) => !test || typeof test.name !== "string" || !test.name.trim() ||
+              (test.title !== undefined && (typeof test.title !== "string" || !test.title.trim() || test.title.length > 48 || !/[\u3400-\u9fff]/.test(test.title))) ||
+              ["scenario", "input", "expectedOutput", "evidence"].some((field) => test[field] !== undefined && (typeof test[field] !== "string" || !test[field].trim())) ||
+              !Array.isArray(test.ranges) || test.ranges.length === 0 || test.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
+                !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1]))))) {
+        throw new Error(`testOwnership 项无效：${file}`);
       }
     }
 
@@ -187,6 +207,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
       versionHistory: normalizeVersionHistory(projectJson.versionHistory),
     };
     Object.defineProperty(model, "sourceOwnership", { value: projectJson.sourceOwnership });
+    Object.defineProperty(model, "testOwnership", { value: testOwnership });
     return model;
 }
 

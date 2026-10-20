@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/Documents/components/DesignDescription.tsx";
 
-test("Feature Groups are static headings and Feature details are collapsed until focused", () => {
+test("Feature Groups are static headings and Feature details are not rendered inline", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: {
       featureGroups: [
@@ -27,7 +27,7 @@ test("Feature Groups are static headings and Feature details are collapsed until
   assert.match(html, /功能 A/);
   assert.match(html, /功能 B/);
   assert.match(html, /约束 C/);
-  assert.equal((html.match(/aria-expanded="false"/g) || []).length, 3);
+  assert.equal((html.match(/aria-pressed="false"/g) || []).length, 3);
   assert.doesNotMatch(html, /功能 A 的详细行为。|功能 B 的开发约束。/);
   assert.doesNotMatch(html, /<ul class="feature-list">/);
   assert.doesNotMatch(html, /design-description__intro|>Feature</);
@@ -40,13 +40,13 @@ test("empty groups do not render because a group must contain a Feature", () => 
   assert.equal(html, '<div class="design-description"></div>');
 });
 
-test("normal Feature cards use the bullet as their only marker and start collapsed", () => {
+test("normal Feature cards use the bullet as their only marker and have no inline details", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
     reading: { featureGroups: [{ title: "目标", features: [{ summary: "功能", descriptionMarkdown: "详情" }] }] },
   }));
   assert.doesNotMatch(html, /<span class="version-change-marker[^\"]*" aria-hidden="true"><\/span>/);
   assert.match(html, /<div class="feature-card__title"[^>]*><div class="markdown-content[^\"]*"><p>功能<\/p><\/div>/);
-  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-pressed="false"/);
   assert.doesNotMatch(html, /feature-card__body|>详情/);
 });
 

@@ -20,6 +20,9 @@ description: Route Alpha Workspace requests to phase Skills, including the expli
 | User need | Skill path |
 |---|---|
 | Understand a project or locate its contracts | `alpha-workspace-context` |
+| **Explain what a registered project does and how to start/use it** | **`alpha-workspace-explain` (read-only; combines Project summary, Environment overview, relevant Features and Interfaces)** |
+| **Recommend the next steps for an existing project** | **`alpha-workspace-roadmap` (read-only; ranks evidence-backed work, acceptance outcomes, and prerequisites)** |
+| **Bring an existing codebase into Alpha Workspace** | **`alpha-workspace-adopt` (inventory evidence → propose structure/Features → user confirms → initialize/update through MCP → validate ownership and warnings)** |
 | Plan only: turn a symptom, idea, or wish into testable outcomes | `alpha-workspace-intake`, then stop |
 | **Start a new product from an idea through its first verified delivery** | **`alpha-workspace-create`** |
 | **Build or iterate a Demo** | **Route to Demo Agent (`alpha-demo-intake` → `alpha-demo-prototype` → `alpha-demo-iteration`), which selects `project=010-my-ai-workspace,target=demo` and stays within `scope=demo` docs and `.Demo/` source** |
@@ -40,6 +43,8 @@ Skills are callable phases, not duplicated checklists. Pass the selected project
 ## Gates
 
 1. Preserve the user's requested scope. A planning-only request ends after its plan; a read-only question does not trigger document or code writes.
+   - A read-only “what is this project / how do I use it?” request routes to `alpha-workspace-explain`, not the new-product creation flow.
+   - An existing-repository adoption request routes to `alpha-workspace-adopt`. It must distinguish an already registered project with incomplete records from an unregistered repository; only the latter needs MCP `project(action="initialize")`, after user confirmation of its display name and summary.
 2. Every implementation request, including small debug fixes, bug fixes, and UI presentation adjustments, passes through `alpha-workspace-change`. If the requested outcome differs from or is missing in the current Feature, use `alpha-workspace-design` to write and read back the Feature delta, then `alpha-workspace-validation` before code. If the Feature accurately states the intended outcome and code is defective, preserve it as the acceptance contract and route directly to `alpha-workspace-refactor`.
 3. Implement Main code through `alpha-workspace-refactor`; do not leave the implementation Skill implicit. Internal refactors may proceed through Refactor when the existing Feature remains accurate and that fact is recorded.
 4. Run the checks the user requested. Invoke `alpha-workspace-testing` when acceptance testing is requested; if acceptance evidence is necessary to substantiate a user-visible result but was not requested, state that need before treating the result as verified. If testing is outside scope, report the outcome as unverified. Invoke `alpha-workspace-review` only for a requested or explicitly scoped independent review; invoke `alpha-workspace-delivery` when a traceable handoff is requested. Skip irrelevant stages and do not claim skipped work completed.

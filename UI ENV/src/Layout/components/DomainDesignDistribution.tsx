@@ -27,8 +27,9 @@ type DistributionGroup = {
   envName?: string;
   domain?: string;
   internalFile?: string;
-  featureChanges?: { added: number; removed: number };
+  featureChanges?: { added: number; removed: number; modified: number };
   interfaceCount?: number;
+  containsFutureFeature?: boolean;
 };
 type DistributionItem = DistributionGroup & {
   stats: FileStat[];
@@ -61,11 +62,18 @@ function domainStats(domain: EnvDomain): FileStat[] {
   return combineClaimStats([...(domain.documents || []).flatMap((doc) => doc.resolvedImplementationFileStats || [])]);
 }
 
+export function documentsContainFutureFeature(documents: EnvDomain["documents"] = []): boolean {
+  return (documents || []).some((document) =>
+    document.reading?.featureGroups.some((group) => group.features.some((feature) => feature.isFuture === true))
+  );
+}
+
 export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[] {
   return [...(domain.documents || []).map((doc) => ({
     id: doc.path,
     title: doc.aspect,
     stats: uniqueStats(doc.resolvedImplementationFileStats || []),
+    containsFutureFeature: documentsContainFutureFeature([doc]),
   }))];
 }
 
@@ -74,6 +82,7 @@ export function environmentDistributionGroups(domains: EnvDomain[]): Distributio
     id: domain.name,
     title: domain.name,
     stats: domainStats(domain),
+    containsFutureFeature: documentsContainFutureFeature(domain.documents),
   }));
 }
 
@@ -82,6 +91,7 @@ export function projectDistributionGroups(environments: Array<{ name: string; pa
     id: env.name,
     title: env.name,
     stats: combineClaimStats(env.parts.domains.flatMap(domainStats)),
+    containsFutureFeature: env.parts.domains.some((domain) => documentsContainFutureFeature(domain.documents)),
   }));
 }
 
@@ -277,9 +287,10 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
-                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.featureChanges&&describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed)?describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed):""].filter(Boolean).join("，")}
+                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.featureChanges&&describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed,item.featureChanges.modified)?describeFeatureChanges(item.featureChanges.added,item.featureChanges.removed,item.featureChanges.modified):""].filter(Boolean).join("，")}
                       data-entity-type={label === "Aspect" ? "Aspect" : undefined}
-                      className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
+                      className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}${item.containsFutureFeature ? " has-future-descendant" : ""}`}
+                      data-future-descendant={item.containsFutureFeature || undefined}
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
                       data-domain={item.domain}
@@ -301,7 +312,7 @@ export function DesignDistribution({
                         {item.title}
                       </span>
                       {item.interfaceCount!==undefined?<span className="distribution-navigation__changes" style={{marginLeft:"auto"}} aria-hidden="true">Interface {item.interfaceCount}</span>:null}
-                      {item.featureChanges?<ChangeBadge added={item.featureChanges.added} removed={item.featureChanges.removed}/> : null}
+                      {item.featureChanges?<ChangeBadge added={item.featureChanges.added} removed={item.featureChanges.removed} modified={item.featureChanges.modified}/> : null}
                     </button>
                   </div>
                 )

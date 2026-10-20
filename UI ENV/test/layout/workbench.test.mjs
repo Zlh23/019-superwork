@@ -48,7 +48,7 @@ test('version comparison tag selector is an inline workbench control, not a sepa
  assert.doesNotMatch(html,/role="dialog"|aria-modal|version-comparison-overlay|version-comparison-body/);
 });
 
-test('Feature uses one change state and shows paired detail only for modifications',()=>{
+test('Feature change markers do not render descriptions inline',()=>{
  const html=renderToStaticMarkup(React.createElement(DesignDescription,{
   comparisonActive:true,currentVersionLabel:'Alpha 1.1.061',previousVersionLabel:'Alpha 1.1.060',
   reading:{featureGroups:[{title:'项目能力',features:[{summary:'保留能力',descriptionMarkdown:'当前说明'},{summary:'新增能力',descriptionMarkdown:'新增说明'}]}]},
@@ -65,11 +65,9 @@ test('Feature uses one change state and shows paired detail only for modificatio
  assert.equal(card('移除能力').querySelector('.versioned-detail'),null);
  assert.equal(card('移除能力').querySelector('.feature-card__body'),null);
  assert.match(card('保留能力').querySelector(':scope > .feature-card__title').textContent,/~/);
- assert.equal(card('保留能力').querySelectorAll('.versioned-detail__side').length,1);
- assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-added'));
- assert.ok(card('保留能力').querySelector('.version-text-diff__line.is-removed'));
- assert.ok(card('保留能力').textContent.includes('当前说明'));
- assert.ok(card('保留能力').textContent.includes('历史说明'));
+ assert.equal(card('保留能力').querySelector('.feature-card__body'),null);
+ assert.equal(card('保留能力').textContent.includes('当前说明'),false);
+ assert.equal(card('保留能力').textContent.includes('历史说明'),false);
 });
 
 test('Interface entries render as selectable Feature cards without inline detail',()=>{
@@ -107,7 +105,7 @@ test('an absent entity with empty historical content keeps its deletion status',
  assert.ok(html.includes('该Domain已删除，历史内容为空'));
 });
 
-test('an existing Feature with an empty description changed to nonempty uses a paired modified detail',()=>{
+test('an existing Feature with a changed description remains marked without inline details',()=>{
  const html=renderToStaticMarkup(React.createElement(DesignDescription,{
   comparisonActive:true,
   reading:{featureGroups:[{title:'项目能力',features:[{summary:'已有能力',descriptionMarkdown:'补充后的说明'}]}]},
@@ -117,15 +115,14 @@ test('an existing Feature with an empty description changed to nonempty uses a p
  const document=new JSDOM(`<main>${html}</main>`).window.document;
  const card=document.querySelector('.feature-card');
  assert.match(card.querySelector(':scope > .feature-card__title').textContent,/~/);
- assert.equal(card.querySelectorAll('.versioned-detail__side').length,1);
- assert.ok(card.querySelector('.version-text-diff__line.is-added'));
- assert.ok(card.textContent.includes('补充后的说明'));
+ assert.equal(card.querySelector('.feature-card__body'),null);
+ assert.equal(card.textContent.includes('补充后的说明'),false);
 });
 
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.8',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.9',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
   demoDoc:{path:'',markdown:'Demo detail',headText:'Demo detail'},
   ...(historical?{tag}:{}),
@@ -136,14 +133,17 @@ test('tag comparison stays in the original panes and lets history-only details b
   ]}}]
  });
  const current=makeSnapshot(false),history=makeSnapshot(true);
+ current.testOwnership={'Backend ENV/test/layout/state.test.mjs':{sha256:'a'.repeat(64),claims:[{owner:{kind:'feature',aspect:'Comparison Env.Api.Aspect',groupTitle:'Runtime behavior',featureSummary:'Keeps state'},tests:[{name:'keepsStateThroughReload',ranges:[[4,4]],scenario:'刷新后保留用户输入的编辑状态',input:'输入标题“新项目”并刷新页面。',expectedOutput:'刷新后标题仍显示“新项目”。',evidence:'测试断言刷新前后的标题文本一致。'}]}]}};
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ const sourceRequests=[];
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  globalThis.fetch=async input=>{
   const url=new URL(String(input),'http://localhost/');
   if(url.pathname==='/api/project')return Response.json(current);
   if(url.pathname==='/api/project/tags')return Response.json({tags:[tag]});
   if(url.pathname==='/api/project/compare')return Response.json(history);
+  if(url.pathname==='/api/project/source'){sourceRequests.push(url);return Response.json({path:url.searchParams.get('path'),content:"test('keepsStateThroughReload', () => {});",ranges:[[4,4]]});}
   return Response.json({status:'unknown'});
  };
  const root=createRoot(dom.window.document.getElementById('root'));
@@ -162,6 +162,8 @@ test('tag comparison stays in the original panes and lets history-only details b
  assert.equal(body.querySelector('[role="dialog"]'),null);
  assert.ok(body.textContent.includes('New domain'));
  assert.ok(body.textContent.includes('Old domain'));
+ assert.ok([...body.querySelectorAll('.workbench-reading-tab')].some(tab=>tab.textContent.includes('详情')));
+ assert.equal([...body.querySelectorAll('.workbench-reading-tab')].some(tab=>tab.textContent.includes('伪代码')),false);
  const dependencyTab=[...body.querySelectorAll('[role="tab"]')].find(tab=>tab.textContent.trim()==='依赖');
  assert.ok(dependencyTab);
  await act(async()=>{dependencyTab.click();await flush();});
@@ -174,19 +176,36 @@ test('tag comparison stays in the original panes and lets history-only details b
  const interfaceCard=body.querySelector('.interface-feature-pane .feature-card__title');
  await act(async()=>{interfaceCard.click();await flush();});
  assert.equal(body.querySelector('.workbench-reading-focus__label')?.textContent.trim(),'当前运行标题');
+ assert.equal(body.querySelector('.workbench-reading-panel').textContent.includes('interface run()'),true);
+ assert.equal(body.querySelector('.workbench-reading-panel').textContent.includes('New README'),true);
  const retainedFeature=[...body.querySelectorAll('.feature-card')].find(card=>card.textContent.includes('Keeps state'));
  await act(async()=>{retainedFeature.querySelector('.feature-card__title').click();await flush();});
+ assert.equal(body.querySelector('.feature-card__body'),null);
+ assert.ok(body.querySelector('.workbench-reading-panel').textContent.includes('New state detail'));
+ assert.ok(body.querySelector('.workbench-reading-panel').textContent.includes('Old state detail'));
+ assert.ok(body.querySelector('.workbench-reading-panel .versioned-detail--text-diff'));
  assert.ok(body.textContent.includes('New state detail'));
  assert.ok(body.textContent.includes('Old state detail'));
  assert.ok(body.textContent.includes('Added capability'));
  assert.ok(body.textContent.includes('Removed capability'));
+ const testsTab=body.querySelector('#workbench-reading-tab-tests');
+ await act(async()=>{testsTab.click();await flush();});
+ assert.equal(body.querySelector('.workbench-reading-panel').textContent.includes('刷新后保留用户输入的编辑状态'),true);
+ await act(async()=>{body.querySelector('.workbench-reading-test__summary').click();await flush();});
+ assert.ok(body.querySelector('.workbench-reading-panel').textContent.includes("test('keepsStateThroughReload'"));
+ assert.ok(body.querySelector('.workbench-reading-panel').textContent.includes('对应测试正文：第 4 行'));
+ assert.equal(sourceRequests[0]?.searchParams.get('path'),'Backend ENV/test/layout/state.test.mjs');
+ assert.equal(sourceRequests[0]?.searchParams.get('testName'),'keepsStateThroughReload');
+ assert.equal(body.querySelector('#workbench-reading-tab-tests').getAttribute('aria-selected'),'true');
+ await act(async()=>{interfaceCard.click();await flush();});
+ assert.equal(body.querySelector('#workbench-reading-tab-tests').getAttribute('aria-selected'),'true','changing Feature Focus does not change the reader tab');
  const removedDomain=body.querySelector('[data-distribution-level="Domain"] [data-tab-id="Removed Domain"] button');
  await act(async()=>{removedDomain.click();await flush();});
  assert.ok(body.textContent.includes('Only historical domain detail'));
  const historyOnlyFeature=[...body.querySelectorAll('.feature-card')].find(card=>card.textContent.includes('Historical-only Feature'));
+ await act(async()=>{body.querySelector('#workbench-reading-tab-details').click();await flush();});
  await act(async()=>{historyOnlyFeature.querySelector('.feature-card__title').click();await flush();});
- assert.ok(body.textContent.includes('Historical-only Feature'));
- assert.ok(body.textContent.includes('Historical-only detail'));
+ assert.ok(body.querySelector('.workbench-reading-panel').textContent.includes('Historical-only detail'));
 });
 
 test('workbench separators keep keyboard controls and accessible bounds',async t=>{

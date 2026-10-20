@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { buildSourceTree, SourceTree } from "@/Documents/components/SourceTree";
 import { SourceTokens, useSourceHighlight } from "@/Documents/components/CodeHighlight";
 import { focusToken } from "@/Context/focusToken";
@@ -230,6 +230,12 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
   const selectedDiff = selectedFilePath ? diffByPath.get(selectedFilePath) : undefined;
   const selectedFileStats = currentFileStats.find(item => item.path === selectedFilePath);
   const selectedPreviousFileStats = previousFileStats.find(item => item.path === selectedFilePath);
+  // Overlay display only: show every claim's pseudocodeSegments on visible lines.
+  // Do not gate on selectedOwner JSON equality — Interface selection uses kind:"interface"
+  // while claims store Interface Feature Group as kind:"feature" + groupTitle:"Interface".
+  const sourcePseudocodeSegments = sourceClaims.flatMap(claim => "owner" in claim
+    ? (claim.pseudocodeSegments || []).map(segment => ({ ...segment, ownerKey: JSON.stringify(claim.owner) }))
+    : []);
   const isClaimedLine = (line: number) => selectedFileStats?.ranges?.some(([start, end]) => line >= start && line <= end) ?? false;
   const claimAtLine = (line:number) => sourceClaims.find(claim => claim.ranges.some(([start, end]) => line >= start && line <= end));
   const ownerAtLine = (line: number) => {const claim=claimAtLine(line);return claim?"owner" in claim?JSON.stringify(claim.owner):claim.aspect:(isClaimedLine(line)?aspectPath:null);};
@@ -399,6 +405,28 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
                         <span className="source-reader-line__content"><SourceTokens tokens={tokens} /></span>
                       </span>;
                     };
+                    const renderOwnedLines = (start: number, end: number) => {
+                      const nodes: ReactNode[] = [];
+                      let index = start;
+                      while (index < end) {
+                        const lineNumber = index + 1;
+                        const segment = sourcePseudocodeSegments.find(item => lineNumber >= item.range[0] && lineNumber <= item.range[1]);
+                        if (!segment) {
+                          nodes.push(renderLine(lineNumber, visibleLines[index]));
+                          index += 1;
+                          continue;
+                        }
+                        const segmentEnd = Math.min(end, segment.range[1]);
+                        nodes.push(<span className="source-reader-pseudocode-segment" data-pseudocode-start={segment.range[0]} data-pseudocode-end={segment.range[1]} key={`pseudo:${segment.ownerKey}:${segment.range[0]}:${segment.range[1]}:${index}`}>
+                          {visibleLines.slice(index, segmentEnd).map((tokens, offset) => renderLine(lineNumber + offset, tokens))}
+                          <span className="source-reader-pseudocode-overlay" aria-label={`关联伪代码：${segment.pseudocode}`}>
+                            <span className="source-reader-pseudocode-overlay__label">{segment.pseudocode}</span>
+                          </span>
+                        </span>);
+                        index = segmentEnd;
+                      }
+                      return nodes;
+                    };
                     if (isInsideSelectedFunction) {
                       return <span className="source-reader-function-owner-group" key={rangeKey}>
                         <span className="source-reader-function-owner" style={{ "--domain-accent": owner?.color || "var(--color-domain-fallback)", "--aspect-accent": owner?.aspectColor || "var(--color-domain-fallback)", "--owner-accent": ownerColor } as CSSProperties}>
@@ -408,7 +436,7 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
                           </span>
                           <span className="source-reader-function-owner__count">{lastLine - firstLine + 1} 行</span>
                         </span>
-                        {visibleLines.slice(group.start, group.end).map((tokens, offset) => renderLine(firstLine + offset, tokens))}
+                        {renderOwnedLines(group.start, group.end)}
                       </span>;
                     }
                     if (!isSelectedOwner) {
@@ -432,10 +460,10 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
                           <span className="source-reader-fold__count">{lastLine - firstLine + 1} 行</span>
                         </span>
                       </button>
-                      {expanded && <span className="source-reader-fold__lines">{visibleLines.slice(group.start, group.end).map((tokens, offset) => renderLine(firstLine + offset, tokens))}</span>}
+                      {expanded && <span className="source-reader-fold__lines">{renderOwnedLines(group.start, group.end)}</span>}
                     </span>;
                     }
-                    return <span className="source-reader-claimed-group" key={rangeKey}>{visibleLines.slice(group.start, group.end).map((tokens, offset) => renderLine(firstLine + offset, tokens))}</span>;
+                    return <span className="source-reader-claimed-group" key={rangeKey}>{renderOwnedLines(group.start, group.end)}</span>;
                   });
                 })()}</code></pre>}
       </div>;

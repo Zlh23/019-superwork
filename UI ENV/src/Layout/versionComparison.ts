@@ -7,7 +7,15 @@ import type {
 
 export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
-export type FeatureChangeCounts = { added: number; removed: number };
+export type FeatureChangeCounts = { added: number; removed: number; modified: number };
+
+type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean };
+
+export function featureContentChanged(current: FeatureSnapshot, previous: FeatureSnapshot): boolean {
+  return (current.title ?? "").trim() !== (previous.title ?? "").trim()
+    || current.descriptionMarkdown.trim() !== previous.descriptionMarkdown.trim()
+    || (current.isFuture ?? false) !== (previous.isFuture ?? false);
+}
 
 export type TextDiffLine = {
   kind: "context" | "added" | "removed" | "modified";
@@ -94,18 +102,21 @@ export function compareTextLines(current: string | null, previous: string | null
 }
 
 export function countFeatureChanges(current: DomainDocumentFile[], previous: DomainDocumentFile[]): FeatureChangeCounts {
-  const featureKeys = (documents: DomainDocumentFile[]) => new Set(documents.flatMap(document =>
+  const featureMap = (documents: DomainDocumentFile[]) => new Map(documents.flatMap(document =>
     (document.reading?.featureGroups ?? []).flatMap(group =>
-      group.features.map(feature => `${document.path}\u0000${group.title}\u0000${feature.summary}`),
+      group.features.map(feature => [`${document.path}\u0000${group.title}\u0000${feature.summary}`, feature] as const),
     ),
   ));
-  const currentKeys = featureKeys(current);
-  const previousKeys = featureKeys(previous);
-  let added = 0;
-  let removed = 0;
-  for (const key of currentKeys) if (!previousKeys.has(key)) added++;
-  for (const key of previousKeys) if (!currentKeys.has(key)) removed++;
-  return { added, removed };
+  const currentFeatures = featureMap(current);
+  const previousFeatures = featureMap(previous);
+  let added = 0, removed = 0, modified = 0;
+  for (const [key, feature] of currentFeatures) {
+    const previousFeature = previousFeatures.get(key);
+    if (!previousFeature) added++;
+    else if (featureContentChanged(feature, previousFeature)) modified++;
+  }
+  for (const key of previousFeatures.keys()) if (!currentFeatures.has(key)) removed++;
+  return { added, removed, modified };
 }
 
 export type DiffRow = {

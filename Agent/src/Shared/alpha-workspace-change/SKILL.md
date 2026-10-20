@@ -7,6 +7,10 @@ description: Default Alpha Workspace maintenance Skill. Feature-first: confirm o
 
 Default maintenance Skill for any selected Alpha Workspace project. Every managed project must have at least one callable maintenance Skill; this shared Skill is that default entry. Preserve Feature-first. After implementation, synchronize every actually affected saved record through Alpha Workspace MCP—never by editing `.Alpha_Workspace/project.json`.
 
+## Feature and Interface inheritance
+
+An Interface is a specialized Feature in the fixed `Interface` Feature Group. Unless a request or rule explicitly says it applies only to ordinary Features, every rule stated for a Feature also applies to Interface Features. This includes Feature-first planning, `isFuture` handling, review and test coverage, change status, source ownership, line counts, reading/display behavior, and post-change synchronization. Interface-specific requirements—such as its unique human-readable `title`, callable signature in `summary`, input/output contract, and implementation location—add constraints; they do not remove inherited Feature requirements. For every Feature-level behavior or presentation change, explicitly check both an ordinary Feature and an Interface scenario before considering the change complete.
+
 ## Interface
 
 **Name:** `alpha-workspace-change`
@@ -28,6 +32,7 @@ For each request, list which categories *might* be affected, then update **only*
 | Domain Interface + implementing Aspect | `aspect` Interface Feature Group (same-name Interface Feature) and the Aspect that implements it | Public contract, signature text, or implementing Aspect binding changed |
 | Skill ↔ same-name Interface | Skill file on disk + MCP Interface Feature whose `summary` matches the Skill `name` | Any edit to a `SKILL.md` (or equivalent) that is the Interface implementation |
 | Source ownership | `source_ownership` `read`/`update` — full claims, hashes, line ranges | File lines or ownership mapping changed; Aspect is aggregate only, never a direct owner |
+| Test ownership | `test_ownership` `list`/`read`/`create`/`update` — Feature identity, test names, declaration lines and hashes | A Feature behavior, test case, test file, or test ownership changes; every current Feature and discovered test case needs a direct Feature link; future Features are exempt |
 | Warnings | `state` / response `state.warnings` | Always inspect after writes; fix or explicitly report document warnings |
 | Version history | `version_history` | **Only** when the user explicitly authorizes a project version advance—never from ordinary code/Git changes |
 
@@ -62,6 +67,7 @@ For each request, list which categories *might* be affected, then update **only*
    - Domain Interface Features and their implementing Aspects via `aspect` (Interface Feature Group).
    - Skill file content and its same-name Interface Feature (`summary` = Skill `name`); keep `implementation.path`/`line` correct.
    - Source ownership: each affected file's complete claim set must cover every line exactly once via Feature or Interface owners; confirm hash only after the new line mapping is reviewed (`source_ownership` `update`).
+   - Test ownership: enumerate discovered tests with `test_ownership` `list`; each test case must be linked exactly once to a current Feature using `{kind:"feature",aspect,groupTitle,featureSummary}`. Interface uses the fixed `Interface` group and its full signature as `featureSummary`. Preserve complete test file claims, test names, declaration line ranges, and the backend-computed SHA-256 via `test_ownership` create/update; read back and confirm the hash. Current Features need at least one test; `isFuture=true` Features are exempt. Test ownership is separate from source ownership; test files do not become production source.
    - Version history: only if the user explicitly authorized a project version advance.
 
 6. **Readback and warnings.** Read back every record that was updated and every unchanged record still used for acceptance or attribution. Inspect `state.warnings`. Document warnings must be fixed or explicitly reported. Zero structural warnings do not replace checking whether content is outdated. Report any held (intentionally unchanged) contract explicitly.

@@ -114,18 +114,29 @@ test('every Aspect must have at least one Feature Group',t=>{
   assert.deepEqual(result.errors,[]);
 });
 
-test('Interface Feature signatures are unique within a Domain',t=>{
+test('Interface identity uses the complete signature and keeps distinct overloads separate',t=>{
   const {docsDir,workspace}=fixture(t,[],[
     {
       name: "Example",
       aspects: [
-        { aspect: "One", featureGroups: [{title:"Interface",features:[{summary:"read()",descriptionMarkdown:"Returns data."}]}] },
-        { aspect: "Two", featureGroups: [{title:"Interface",features:[{summary:"read()",descriptionMarkdown:"Returns data."}]}] }
+        { aspect: "One", featureGroups: [{title:"Interface",features:[
+          {summary:"read(): Project",descriptionMarkdown:"Returns project data."},
+          {summary:"read(project: string): Project",descriptionMarkdown:"Returns the selected project."},
+        ]}] },
+        { aspect: "Two", featureGroups: [{title:"Interface",features:[{summary:"read(): Project",descriptionMarkdown:"Returns project data."}]}] }
       ]
     }
   ]);
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
-  assert.match(warnings,/接口被多个 Aspect 认领/);
+  assert.match(warnings,/Backend ENV\/Example\.read\(\): 接口被多个 Aspect 认领/);
+  assert.doesNotMatch(warnings,/Backend ENV\/Example\.read\(project: string\)/);
+});
+
+test('registered Environment and Domain source directories are required',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{name:'Example',aspects:[]}]);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/Backend ENV: Environment 源码目录不存在：Backend ENV\/src/);
+  assert.match(warnings,/Backend ENV\.Example: Domain 源码目录不存在：Backend ENV\/src\/Example/);
 });
 
 test('interface inputs and outputs without a declared contract are document warnings',t=>{
@@ -239,18 +250,18 @@ test('a valid direct Feature source claim satisfies the implementation requireme
   assert.ok(!result.warnings.some(warning=>warning.includes('当前 Feature「The current behavior is implemented.」没有对应的源码行段')));
 });
 
-test('a direct Interface source claim satisfies the specialized Feature coverage rule',t=>{
+test('a direct Interface Feature source claim satisfies the implementation requirement',t=>{
   const source='Backend ENV/src/Example/reader.ts';
   const content='export function read() { return true; }\n';
   const sha256=createHash('sha256').update(content).digest('hex');
   const {docsDir,workspace}=fixture(t,[[source,content]],[{
     name:'Example',
-    aspects:[{aspect:'Reading',featureGroups:[{title:'Interface',features:[{summary:'read()',descriptionMarkdown:'Returns the requested value.'}]}]}]
+    aspects:[{aspect:'Reading',featureGroups:[{title:'Interface',features:[{summary:'read()',descriptionMarkdown:'Returns the requested value.',implementation:{path:source,line:1}}]}]}]
   }],{
-    [source]:{sha256,claims:[{owner:{kind:'interface',aspect:'Backend ENV.Example.Reading',signature:'read()'},ranges:[[1,1]]}]}
+    [source]:{sha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Reading',groupTitle:'Interface',featureSummary:'read()'},ranges:[[1,1]]}]}
   });
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
-  assert.doesNotMatch(warnings,/当前 Feature「read\(\)」没有对应的源码行段/);
+  assert.doesNotMatch(warnings,/实现源码行必须由对应的 Interface Feature 直接认领/);
 });
 
 test('each real source is mapped to an existing Aspect and zero-line files stay zero',t=>{

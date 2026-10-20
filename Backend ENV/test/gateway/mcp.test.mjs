@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createBackendServer } from '../../src/Gateway/server.ts';
 import { PROJECTS_ROOT } from '../../src/Workspace/catalogRoot.ts';
+const { buildTestOwnershipIndex } = createRequire(import.meta.url)('../../src/FileRules/testOwnership.cjs');
 
 async function startServer(t) {
   const app = createBackendServer();
@@ -84,6 +86,29 @@ test('keeps existing read-only project routes available', async t => {
   assert.ok((await response.json()).projects.includes('010-my-ai-workspace'));
 });
 
+test('project initialize registers an existing empty project through MCP', async t => {
+  const { origin, clients } = await startServer(t);
+  const name = `mcp-initialize-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const projectDir = path.join(PROJECTS_ROOT, name);
+  fs.mkdirSync(projectDir);
+  t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+  const client = await connect(origin, clients);
+
+  const initialized = await call(client, 'project', {
+    project: name,
+    action: 'initialize',
+    name: '初始化验收项目',
+    summaryMarkdown: '用于验证 MCP 项目初始化接口。',
+  });
+
+  assert.notEqual(initialized.isError, true);
+  assert.deepEqual(initialized.value, { project: name, name: '初始化验收项目', initialized: true });
+  assert.equal(initialized.structuredContent.state.project, name);
+  const document = JSON.parse(fs.readFileSync(path.join(projectDir, '.Alpha_Workspace', 'project.json'), 'utf8'));
+  assert.equal(document.summaryMarkdown, '用于验证 MCP 项目初始化接口。');
+  assert.deepEqual(document.environments, []);
+});
+
 test('MCP uses Streamable HTTP and exposes one action-based tool per scope', async t => {
   const { origin, clients } = await startServer(t);
   const client = await connect(origin, clients);
@@ -94,7 +119,7 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per scope', asy
   assert.ok(toolNames.includes('aspect'), 'aspect tool must be exposed');
   assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete,migrateInterfaces');
   assert.equal(tools.find(tool => tool.name === 'environment').inputSchema.properties.action.enum.join(','), 'list,read,create,update,delete,configure');
-  const actionBased = ['aspect', 'environment', 'domain', 'source_ownership'];
+  const actionBased = ['aspect', 'environment', 'domain', 'source_ownership', 'test_ownership'];
   assert.ok(tools.filter(tool => !actionBased.includes(tool.name) && tool.name !== 'version_history').every(tool => !(tool.inputSchema.properties?.action?.enum)));
   assert.ok(tools.filter(tool => actionBased.includes(tool.name)).every(tool => tool.inputSchema.properties.action.enum.join(',') === 'list,read,create,update,delete' || tool.name === 'aspect' || tool.name === 'environment'));
   assert.ok(tools.every(tool => !('aspectId' in tool.inputSchema.properties)));
@@ -102,6 +127,64 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per scope', asy
   assert.ok(['path', 'signature', 'featureGroups'].every(field => field in aspectFields));
   assert.ok(!('implementedInterface' in aspectFields) && !('interfaces' in aspectFields));
   assert.ok(['environment', 'domain', 'title'].every(field => !(field in aspectFields)));
+});
+
+test('test ownership maps every test declaration to a Feature, including Interface Features', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  const testPath = 'Backend ENV/test/gateway/project.test.mjs';
+  const content = "/* 😀 */\nimport test from 'node:test';\n// 😀 test('comment text is not a test', () => {});\ntest('reads project data', () => {});\ntest('reports project errors', () => {});\n";
+  fs.mkdirSync(path.dirname(path.join(project.projectDir, testPath)), { recursive: true });
+  fs.writeFileSync(path.join(project.projectDir, testPath), content);
+  const ignoredTestPath = 'Backend ENV/tests/gateway/ignored.test.mjs';
+  fs.mkdirSync(path.dirname(path.join(project.projectDir, ignoredTestPath)), { recursive: true });
+  fs.writeFileSync(path.join(project.projectDir, ignoredTestPath), "test('outside canonical test directory', () => {});\n");
+  const client = await connect(origin, clients);
+  const listed = await call(client, 'test_ownership', { project: project.name, action: 'list' });
+  assert.notEqual(listed.isError, true);
+  assert.equal(listed.value.some(item => item.path === ignoredTestPath), false, 'only the canonical test/ directory is scanned');
+  const file = listed.value.find(item => item.path === testPath);
+  assert.equal(file.tests.some(item => item.name === 'outside canonical test directory'), false, 'test-like text inside fixture strings is not a test declaration');
+  assert.deepEqual(file.tests.map(item => [item.name, item.ranges]), [
+    ['reads project data', [[4, 4]]], ['reports project errors', [[5, 5]]],
+  ]);
+  assert.equal(file.tests[0].owner, null);
+  const owner = { kind: 'feature', aspect: 'Backend ENV.Gateway.Base Gateway', groupTitle: 'Reading', featureSummary: 'Read project data' };
+  const missingScenario = await call(client, 'test_ownership', { project: project.name, action: 'create', path: testPath, claims: [{ owner, tests: file.tests.map(({ name, ranges }) => ({ name, ranges })) }] });
+  assert.equal(missingScenario.isError, true, 'test claims without a scenario title are rejected');
+  const created = await call(client, 'test_ownership', { project: project.name, action: 'create', path: testPath, claims: [{ owner, tests: file.tests.map(({ name, ranges }) => ({ name, ranges, scenario: `场景：${name}`, input: '输入项目请求。', expectedOutput: '返回对应的项目结果。', evidence: '断言响应中的项目数据与预期一致。' })) }] });
+  assert.notEqual(created.isError, true);
+  assert.equal(created.value.created.sha256.length, 64);
+  const read = await call(client, 'test_ownership', { project: project.name, action: 'read', path: testPath });
+  assert.deepEqual(read.value.tests.map(item => item.owner), [owner, owner]);
+  const removed = await call(client, 'aspect', { project: project.name, action: 'delete', path: 'Backend ENV.Gateway.Base Gateway' });
+  assert.equal(removed.isError, undefined);
+  const orphaned = await call(client, 'test_ownership', { project: project.name, action: 'read', path: testPath });
+  assert.deepEqual(orphaned.value.tests.map(item => item.owner), [null, null], 'a deleted Feature cannot appear as a valid current test owner');
+});
+
+test('test ownership diagnostics stay within the selected Main or Demo target', t => {
+  const projectDir = fs.mkdtempSync(path.join(PROJECTS_ROOT, 'test-ownership-scope-'));
+  t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+  const environments = [
+    { name: 'Main ENV', scope: 'main', parts: { domains: [{ name: 'Main Domain', documents: [{ aspect: 'Main Aspect', reading: { featureGroups: [{ title: 'Behavior', features: [{ summary: 'main behavior' }] }] } }] }] } },
+    { name: 'Demo ENV', scope: 'demo', parts: { domains: [{ name: 'Demo Domain', documents: [{ aspect: 'Demo Aspect', reading: { featureGroups: [{ title: 'Behavior', features: [{ summary: 'demo behavior' }] }] } }] }] } },
+  ];
+  for (const [file, declaration] of [
+    ['Main ENV/test/main.test.mjs', "test('main case', () => {});\n"],
+    ['.Demo/Demo ENV/test/demo.test.mjs', "test('demo case', () => {});\n"],
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(projectDir, file)), { recursive: true });
+    fs.writeFileSync(path.join(projectDir, file), declaration);
+  }
+  const main = buildTestOwnershipIndex(projectDir, environments, {}, 'main');
+  const demo = buildTestOwnershipIndex(projectDir, environments, {}, 'demo');
+  assert.deepEqual([...main.inventory.keys()], ['Main ENV/test/main.test.mjs']);
+  assert.deepEqual([...demo.inventory.keys()], ['.Demo/Demo ENV/test/demo.test.mjs']);
+  assert.match(main.warnings.join('\n'), /main behavior/);
+  assert.doesNotMatch(main.warnings.join('\n'), /demo behavior|Demo ENV/);
+  assert.match(demo.warnings.join('\n'), /demo behavior/);
+  assert.doesNotMatch(demo.warnings.join('\n'), /main behavior|Main ENV/);
 });
 
 test('MCP supports concurrent Agent sessions and reconnects after a client closes', async t => {
@@ -258,6 +341,41 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   await call(client, 'environment', { action: 'delete', project: project.name, path: 'UI ENV' });
   const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8'));
   assert.deepEqual(saved.environments.map(environment => environment.name), ['Backend ENV']);
+});
+
+test('Environment, Domain, and Aspect use dotted paths and stay within the selected target', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  project.data.environments.push({
+    name: 'Demo ENV',
+    scope: 'demo',
+    overview: { description: 'Demo only', dependencies: '', communication: '', startup: '' },
+    domains: [{ name: 'Existing Demo', introMarkdown: 'Demo scope', aspects: [] }],
+  });
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
+  const client = await connect(origin, clients);
+
+  const mainEnvironments = await call(client, 'environment', { project: project.name, target: 'main', action: 'list' });
+  const demoEnvironments = await call(client, 'environment', { project: project.name, target: 'demo', action: 'list' });
+  assert.deepEqual(mainEnvironments.value.map(environment => environment.name), ['Backend ENV']);
+  assert.deepEqual(demoEnvironments.value.map(environment => environment.name), ['Demo ENV']);
+
+  const demoDomain = await call(client, 'domain', {
+    project: project.name, target: 'demo', action: 'create',
+    path: 'Demo ENV.Layout', introMarkdown: 'Demo layout domain.',
+  });
+  assert.equal(demoDomain.isError, undefined);
+  const demoAspect = await call(client, 'aspect', {
+    project: project.name, target: 'demo', action: 'create', path: 'Demo ENV.Layout.Reader',
+    featureGroups: [{ title: 'Reading', features: [{ summary: 'Read Demo layout', descriptionMarkdown: 'Render the selected Demo view.' }] }],
+  });
+  assert.equal(demoAspect.isError, undefined);
+  assert.equal((await call(client, 'aspect', { project: project.name, target: 'demo', action: 'read', path: 'Demo ENV.Layout.Reader' })).value.path,
+    'Demo ENV.Layout.Reader');
+  assert.equal((await call(client, 'domain', { project: project.name, target: 'main', action: 'list', path: 'Backend ENV' })).value[0].name,
+    'Gateway');
+  assert.equal((await call(client, 'domain', { project: project.name, target: 'main', action: 'list', path: 'Demo ENV' })).isError,
+    true, 'Main must not traverse a Demo Environment path');
 });
 
 test('source ownership edits may leave document warnings without failing or editing source files', async t => {

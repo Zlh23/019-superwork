@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadProject } from '../../src/Workspace/loadProject.ts';
+import { listProjectTags, loadProjectAtTag } from '../../src/Workspace/projectHistory.ts';
+
+const projectName = '010-my-ai-workspace';
+const snapshot = () => {
+  const result = loadProject(projectName);
+  assert.equal(result.status, 200, result.body?.error);
+  return result.body;
+};
+
+test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
+  const current = snapshot();
+  assert.equal(current.version, 'Alpha 1.9');
+  assert.equal(typeof current.projectVersionLabel, 'string');
+  assert.ok(Array.isArray(current.environments));
+  assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');
+  assert.ok(current.demoDoc && typeof current.demoDoc.markdown === 'string');
+  assert.ok(current.sourceOwnership && typeof current.sourceOwnership === 'object');
+  assert.ok(current.testOwnership && typeof current.testOwnership === 'object');
+});
+
+test('HistoricalProjectSnapshotDTO preserves the snapshot fields and identifies its tag', () => {
+  const catalog = listProjectTags(projectName);
+  assert.equal(catalog.status, 200, catalog.body?.error);
+  assert.ok(catalog.body.tags.length > 0);
+  const historical = loadProjectAtTag(projectName, catalog.body.tags[0]);
+  assert.equal(historical.status, 200, historical.body?.error);
+  assert.equal(historical.body.tag, catalog.body.tags[0]);
+  assert.ok(Array.isArray(historical.body.environments));
+  assert.ok(historical.body.projectDoc);
+});
+
+test('EnvironmentDoc carries its scope, overview and child Domains', () => {
+  const current = snapshot();
+  const environment = current.environments.find(item => item.name === 'Backend ENV');
+  assert.ok(environment);
+  assert.equal(environment.scope, 'main');
+  assert.equal(typeof environment.file, 'string');
+  assert.ok(environment.file.length > 0);
+  assert.ok(environment.overview);
+  assert.ok(environment.parts.domains.some(domain => domain.name === 'Gateway'));
+});
+
+test('EnvironmentOverview provides description, dependencies, communication and startup', () => {
+  const environment = snapshot().environments.find(item => item.name === 'Backend ENV');
+  for (const field of ['description', 'dependencies', 'communication', 'startup']) {
+    assert.equal(typeof environment.overview[field], 'string', `${field} must be present as text`);
+    assert.ok(environment.overview[field].trim().length > 0, `${field} must be documented`);
+  }
+  assert.deepEqual(environment.parts.overview, environment.overview);
+});
+
+test('project snapshots expose every Environment overview section to the reader', () => {
+  const current = snapshot();
+  const environment = current.environments.find(item => item.name === 'Backend ENV');
+  assert.ok(environment);
+  for (const section of ['description', 'dependencies', 'communication', 'startup']) {
+    assert.equal(environment.parts.overview[section], environment.overview[section]);
+  }
+});
+
+test('EnvDomain exposes its name, introduction and document collection', () => {
+  const environment = snapshot().environments.find(item => item.name === 'Backend ENV');
+  const domain = environment.parts.domains.find(item => item.name === 'Gateway');
+  assert.ok(domain);
+  assert.equal(typeof domain.intro, 'string');
+  assert.ok(Array.isArray(domain.documents));
+  assert.ok(domain.documents.some(document => document.aspect === 'MCP'));
+});
+
+test('DomainDocumentFile exposes the Aspect path and Markdown document', () => {
+  const environment = snapshot().environments.find(item => item.name === 'Backend ENV');
+  const gateway = environment.parts.domains.find(item => item.name === 'Gateway');
+  const document = gateway.documents.find(item => item.aspect === 'MCP');
+  assert.ok(document);
+  assert.equal(document.path, 'Backend ENV.Gateway.MCP');
+  assert.equal(typeof document.markdown, 'string');
+  assert.ok(document.markdown.length > 0);
+});
+
+test('DesignReading exposes Feature Groups and Interface Features for an Aspect', () => {
+  const environment = snapshot().environments.find(item => item.name === 'Backend ENV');
+  const gateway = environment.parts.domains.find(item => item.name === 'Gateway');
+  const document = gateway.documents.find(item => item.aspect === 'MCP');
+  assert.ok(document);
+  assert.ok(Array.isArray(document.reading.featureGroups));
+  assert.ok(document.reading.featureGroups.some(group => group.title === 'Interface' && group.features.length > 0));
+});
+
+test('VersionHistoryDTO carries project rules and version entries', () => {
+  const history = snapshot().versionHistory;
+  assert.ok(history);
+  assert.ok(Array.isArray(history.agentRules));
+  assert.ok(Array.isArray(history.entries));
+  assert.ok(history.entries.some(entry => typeof entry.version === 'string' && Array.isArray(entry.changes)));
+});

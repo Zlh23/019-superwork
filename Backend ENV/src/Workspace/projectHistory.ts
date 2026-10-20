@@ -2,10 +2,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { safeProjectDir } from "./projectPath";
 import { validateDocumentRules } from "@backend/FileRules/public.cjs";
 import { EXPECTED_SCHEMA_VERSION, loadWorkspaceDocs } from "@backend/ProjectDocuments/loadWorkspaceDocs.cjs";
 import { loadProject } from "./loadProject";
+
+const require = createRequire(import.meta.url);
+const { testInventory } = require("../FileRules/testOwnership.cjs") as {
+  testInventory: (projectDir: string, environments: Array<{ name: string; scope?: "main" | "demo" }>) => Map<string, { tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
+};
 
 const TAG_PATTERN = /^(?:alpha|beta)-\d+\.\d+\.\d{3}(?:-[a-zA-Z0-9][a-zA-Z0-9._-]*)?$/;
 
@@ -49,6 +55,7 @@ type HistoricalEnvironment = {
   name: string;
   parts: { domains: Array<{ name: string; documents: HistoricalAspect[] }> };
 };
+type TestCaseDetail = { name: string; ranges: Array<[number, number]>; title?: string; scenario?: string; input?: string; expectedOutput?: string; evidence?: string };
 
 function historicalSourceFiles(
   repoDir: string,
@@ -147,7 +154,7 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.8";
+  version: "Alpha 1.9";
   projectVersionLabel: string;
   name: string;
   path: string;
@@ -156,6 +163,7 @@ export interface HistoryBody {
   versionHistory: { agentRules: string[]; entries: Array<{ version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] }> };
   environments: unknown[];
   sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  testOwnership: Record<string, { sha256: string; claims: Array<{ owner: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; tests: TestCaseDetail[] }> }>;
   errors: string[];
   warnings: string[];
 }
@@ -171,7 +179,7 @@ export type SourceDiffBody = {
 };
 export type SourceDiffResult = { status: number; body: SourceDiffBody | TagsErrorBody };
 
-export type SourceFileBody = { path: string; content: string };
+export type SourceFileBody = { path: string; content: string; ranges?: Array<[number, number]> };
 export type SourceFileResult = { status: number; body: SourceFileBody | TagsErrorBody };
 
 type SourceAspectSnapshot = {
@@ -185,6 +193,7 @@ type SourceAspectSnapshot = {
     }>;
   }>;
   sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  testOwnership?: Record<string, { claims?: Array<{ owner: { kind: string; aspect: string }; tests: Array<{ name: string; ranges: Array<[number, number]> }> }> }>;
 };
 
 function aspectExists(snapshot: SourceAspectSnapshot, aspectPath: string): boolean {
@@ -226,7 +235,7 @@ function readCurrentSource(projectDir: string, sourcePath: string, maxBytes: num
   }
 }
 
-export function loadCurrentSource(name: string, aspectPath: string, sourcePath: string): SourceFileResult {
+export function loadCurrentSource(name: string, aspectPath: string, sourcePath: string, options: { testName?: string; testLine?: number; target?: "main" | "demo" } = {}): SourceFileResult {
   const dirResult = resolveProjectDir(name);
   if (dirResult.status !== 200) return dirResult;
   if (!aspectPath || aspectPath.length > 1000) return { status: 400, body: { error: "缺少或非法的 Aspect path" } };
@@ -239,6 +248,26 @@ export function loadCurrentSource(name: string, aspectPath: string, sourcePath: 
   if (projectResult.status !== 200) return { status: projectResult.status, body: { error: String(projectResult.body.error || "当前项目读取失败") } };
   const snapshot = projectResult.body as SourceAspectSnapshot;
   if (!aspectExists(snapshot, aspectPath)) return { status: 404, body: { error: "Aspect 不存在" } };
+  if (options.testName !== undefined) {
+    if (options.testName.length > 500 || !options.testName.trim() ||
+        (options.testLine !== undefined && (!Number.isSafeInteger(options.testLine) || options.testLine < 1))) {
+      return { status: 400, body: { error: "测试用例名称或行号非法" } };
+    }
+    const target = options.target || "main";
+    const environments = (snapshot.environments as Array<{ name: string; scope?: "main" | "demo" }> || [])
+      .filter((environment) => (environment.scope || "main") === target);
+    const inventory = testInventory(dirResult.dir, environments);
+    const testCase = inventory.get(sourcePath)?.tests.find((item) =>
+      item.name === options.testName && (options.testLine === undefined || item.ranges.some(([start]) => start === options.testLine)),
+    );
+    const claimed = (snapshot.testOwnership?.[sourcePath] as { claims?: Array<{ owner: { kind: string; aspect: string }; tests: Array<{ name: string; ranges: Array<[number, number]> }> }> } | undefined)
+      ?.claims?.some((claim) => claim.owner?.kind === "feature" && claim.owner.aspect === aspectPath &&
+        claim.tests.some((item) => item.name === options.testName && (options.testLine === undefined || item.ranges.some(([start]) => start === options.testLine))));
+    if (!testCase || !claimed) return { status: 404, body: { error: "找不到该 Aspect 已认领的测试用例" } };
+    if (Buffer.byteLength(testCase.source, "utf8") > 128 * 1024) return { status: 422, body: { error: "测试用例超过 128 KiB，无法在卡片中展示" } };
+    return { status: 200, body: { path: sourcePath, content: testCase.source, ranges: testCase.sourceRanges } };
+  }
+
   const ownership = snapshot.sourceOwnership?.[sourcePath];
   const isOwned = Array.isArray(ownership) ? ownership.includes(aspectPath) : ownership?.claims.some((claim) => (claim.owner?.aspect || claim.aspect) === aspectPath);
   if (!isOwned) {
@@ -453,7 +482,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.8",
+        version: "Alpha 1.9",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,
@@ -462,6 +491,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
         versionHistory: model.versionHistory,
         environments: model.environments,
         sourceOwnership: parsed.sourceOwnership,
+        testOwnership: parsed.testOwnership || {},
         errors: diagnostics.errors,
         warnings: [...diagnostics.warnings, ...sourceWarnings],
       },

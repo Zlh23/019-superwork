@@ -109,3 +109,28 @@ test('project.json symlink is rejected', (t) => {
   fs.symlinkSync(outside, path.join(docsDir, 'project.json'));
   assert.throws(() => readProject(docsDir), /JSON 文档路径无效/);
 });
+
+test('testOwnership is preserved in the ProjectModel and malformed indexes are rejected', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'test-ownership-project-model-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const docsDir = path.join(root, '.Alpha_Workspace');
+  fs.mkdirSync(docsDir, { recursive: true });
+  const project = JSON.parse(fs.readFileSync(path.join(fixturesRoot, 'valid', 'project.json'), 'utf8'));
+  project.testOwnership = {
+    'Backend ENV/test/example.test.mjs': {
+      sha256: 'a'.repeat(64),
+      claims: [{
+        owner: { kind: 'feature', aspect: 'Backend ENV.Workspace.Project reading', groupTitle: 'Project discovery', featureSummary: 'List available projects' },
+        tests: [{ name: 'list projects', ranges: [[1, 1]] }],
+      }],
+    },
+  };
+  const projectPath = path.join(docsDir, 'project.json');
+  fs.writeFileSync(projectPath, JSON.stringify(project));
+
+  const model = readProject(docsDir);
+  assert.deepEqual(model.testOwnership, project.testOwnership);
+
+  fs.writeFileSync(projectPath, JSON.stringify({ ...project, testOwnership: [] }));
+  assert.throws(() => readProject(docsDir), /testOwnership 必须为对象/);
+});

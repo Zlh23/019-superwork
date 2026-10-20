@@ -61,7 +61,7 @@
 .workbench-source-tree {display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto;padding:7px;background:#14181e;border-right:1px solid #2a3038;}
 .workbench-source-tree > .source-tree {min-height:0;overflow:auto;}
 .workbench-interface-reading {display:flex;min-width:0;min-height:0;flex-direction:column;overflow:hidden;}
-.workbench-reading-pseudocode {flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:12px 16px;}
+.workbench-reading-details {flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:12px 16px;}
 .workbench-interface-signature {margin:12px 16px 0;color:var(--color-text-primary);font-size:var(--font-subtitle);font-weight:600;overflow-wrap:anywhere;}
 .workbench-diagnostics-panel {display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto;padding:10px;background:#14181e;border-left:1px solid #303741;}
 .workbench-diagnostics-panel h2 {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;color:#cbd5e1;font-size:var(--font-subtitle);}
@@ -85,6 +85,26 @@
 .workbench-reading-panel {display:flex;flex:1 1 0;flex-direction:column;min-width:0;min-height:0;overflow:hidden;padding:0;}
 .workbench-reading-panel > .versioned-detail {flex:1 1 0;min-height:0;height:auto;}
 .workbench-reading-panel > .versioned-detail .versioned-detail__side,.workbench-reading-panel > .versioned-detail .versioned-detail__content {min-height:0;}
+.workbench-reading-tests {display:flex;flex:1 1 0;flex-direction:column;gap:12px;min-height:0;overflow:auto;padding:12px;}
+.workbench-reading-test {flex:none;border:1px solid #303741;border-radius:4px;background:#171b22;color:#d9e0e9;}
+.workbench-reading-test[open] {border-color:color-mix(in srgb,var(--color-aspect,#7f9fb7) 62%,#303741);}
+.workbench-reading-test__summary {display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:10px 12px;cursor:pointer;list-style:none;}
+.workbench-reading-test__summary::-webkit-details-marker {display:none;}
+.workbench-reading-test__summary::before {content:"›";flex:none;color:var(--color-aspect,#9bb7cc);font-size:18px;line-height:1;transition:transform 140ms ease;}
+.workbench-reading-test[open]>.workbench-reading-test__summary::before {transform:rotate(90deg);}
+.workbench-reading-test__title {min-width:0;flex:1;color:#e2e8f0;font-size:var(--font-body);font-weight:600;line-height:1.5;overflow-wrap:anywhere;}
+.workbench-reading-test__index {flex:none;color:#8996a6;font-size:var(--font-caption);white-space:nowrap;}
+.workbench-reading-test__body {display:grid;gap:14px;padding:0 14px 16px 30px;}
+.workbench-reading-test__field,.workbench-reading-test__evidence {min-width:0;}
+.workbench-reading-test__field h4,.workbench-reading-test__evidence h4 {margin:0 0 6px;color:#9eacbc;font-size:var(--font-caption);font-weight:600;}
+.workbench-reading-test__field p,.workbench-reading-test__evidence p {margin:0;overflow-wrap:anywhere;color:#c8d0da;font-size:var(--font-body);line-height:1.55;}
+.workbench-reading-test__field pre {margin:0;overflow:visible;padding:8px 10px;border:1px solid #29313b;border-radius:3px;background:#12161b;color:#c8d0da;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--font-caption);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
+.workbench-reading-test__field .workbench-reading-test__code {max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;}
+.workbench-reading-test__muted {color:#8996a6!important;}
+.workbench-reading-test__error {color:var(--color-error,#ff6b6b)!important;}
+.workbench-reading-test-warning {margin:0;padding:10px 12px;border-left:3px solid var(--color-warning,#e7b84b);background:color-mix(in srgb,var(--color-warning,#e7b84b) 8%,transparent);color:#e7c978;font-size:var(--font-body);line-height:1.55;}
+.workbench-reading-test__evidence {padding-top:8px;border-top:1px solid #303741;}
+.workbench-reading-test__evidence p+p {margin-top:3px;}
 .workbench-empty {padding:16px;color:#71717a;font-size: var(--font-body);}
 .version-comparison-stack {display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto;min-width:0;}
 .version-comparison-current {max-width:100%;overflow:hidden;color:#aeb8c4;font-size: var(--font-caption);line-height:1.2;text-overflow:ellipsis;white-space:nowrap;}
@@ -152,16 +172,12 @@
 .workbench-project-summary > .versioned-detail {min-height:0;height:100%;}
 .workbench-project-summary > .versioned-detail .versioned-detail__side {min-height:0;}
 .workbench-project-summary > .versioned-detail .versioned-detail__content {min-height:0;}
-.feature-card__body > .versioned-detail {height:auto;min-height:110px;}
-.feature-card__body > .versioned-detail .versioned-detail__side {min-height:110px;overflow:visible;}
-.feature-card__body > .versioned-detail .versioned-detail__content {flex:1 1 auto;min-height:60px;overflow:visible;}
 .version-change-marker {display:inline-block;min-width:10px;margin-right:4px;font-weight:700;text-align:center;vertical-align:baseline;}
 .version-change-marker.diff-added {color:var(--color-diff-added);}
 .version-change-marker.diff-removed {color:var(--color-diff-removed);}
 .version-change-marker.diff-modified {color:var(--color-diff-modified-strong);}
 .versioned-detail .version-comparison-empty {padding:16px;color:#71717a;}
 .versioned-detail .design-topic {margin:0;border-radius:0;}
-.versioned-detail .feature-card__body {padding:0;}
 .versioned-detail .feature-card .versioned-detail {min-height:110px;}
 .versioned-detail .workbench-interface-source {height:100%;}
 .workbench-interface-source > .versioned-detail {flex:1;min-height:0;}
@@ -285,6 +301,12 @@
   border-radius:6px 6px 0 0; padding:4px 9px; gap:2px 6px;
   line-height:1.2; text-align:left; background:#101419; cursor:pointer;
 }
+.distribution-navigation button[role="tab"].has-future-descendant::before {
+  position:absolute; z-index:0; inset:0; border-radius:inherit; pointer-events:none;
+  background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--distribution-color) 15%,transparent) 8px 10px);
+  content:"";
+}
+.distribution-navigation button[role="tab"].has-future-descendant > * { position:relative; z-index:1; }
 .distribution-navigation button[role="tab"]:hover { background:#20262e; border-top-color:#657183; }
 .distribution-navigation button[role="tab"]:focus-visible { outline:2px solid var(--color-focus); outline-offset:-3px; }
 .distribution-navigation button[role="tab"].is-active {

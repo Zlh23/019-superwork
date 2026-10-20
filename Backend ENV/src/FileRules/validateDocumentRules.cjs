@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { buildSourceOwnershipIndex } = require("./sourceOwnership.cjs");
+const { buildTestOwnershipIndex } = require("./testOwnership.cjs");
 function validateGlobalDomainNames(environments) {
   const names=new Map(),environmentNames=new Set(),warnings=[];
   for(const env of environments) {
@@ -96,10 +97,12 @@ function validateAgentSkillInterfaces(projectDir,environments) {
   }
   return warnings;
 }
-function validateDocumentRules(docsDir,{workspace,ownership}={}) {
+function validateDocumentRules(docsDir,{workspace,ownership,testScope}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
+  const testIndex=buildTestOwnershipIndex(path.dirname(fs.realpathSync(docsDir)),workspace.environments,workspace.testOwnership,testScope);
+  warnings.push(...testIndex.warnings);
   const interfaceTitles=new Map();
   warnings.push(...validateAgentSkillInterfaces(path.dirname(fs.realpathSync(docsDir)),workspace.environments));
   const demoSummary=workspace.demoSummaryMarkdown ?? workspace.demoDoc?.markdown;
@@ -162,10 +165,10 @@ function validateDocumentRules(docsDir,{workspace,ownership}={}) {
         const implementationAspect=owners.get(interfaceKey(iface.summary));
         if(iface.implementation && implementationAspect && env.scope!=='demo') {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
-          const interfaceClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
-            claim.owner?.kind==='interface' && claim.owner.aspect===implementationAspect && claim.owner.signature===iface.summary &&
+          const featureClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
+            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle==='Interface' && claim.owner.featureSummary===iface.summary &&
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
-          if(!interfaceClaim)warnings.push(`${location}: 实现源码行必须由该接口直接认领`);
+          if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Interface Feature 直接认领`);
         }
       }
     }

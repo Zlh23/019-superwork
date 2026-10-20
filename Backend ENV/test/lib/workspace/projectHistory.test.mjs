@@ -116,6 +116,27 @@ function setupGit(dir, files) {
   execSync("git tag alpha-1.0.000", { cwd: dir });
 }
 
+test("project tags provide a historical snapshot and source comparison against the current workspace", (t) => {
+  const name = "test-history-snapshot-and-diff-" + Date.now();
+  const { dir } = createTestProject(name, { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] });
+  setupGit(dir, { "src/feature.ts": "export const currentValue = 'tagged';\n" });
+  fs.writeFileSync(path.join(dir, "src", "feature.ts"), "export const currentValue = 'working';\n");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const tags = listProjectTags(name);
+  const history = loadProjectAtTag(name, "alpha-1.0.000");
+  const diff = loadSourceDiff(name, "alpha-1.0.000", "Backend ENV.Workspace.TestFeature");
+
+  assert.equal(tags.status, 200);
+  assert.ok(tags.body.tags.includes("alpha-1.0.000"));
+  assert.equal(history.status, 200);
+  assert.equal(history.body.name, name);
+  assert.equal(diff.status, 200);
+  assert.equal(diff.body.aspectStatus, "modified");
+  assert.ok(diff.body.files[0].patch.includes("'tagged'"));
+  assert.ok(diff.body.files[0].patch.includes("'working'"));
+});
+
 test("project source diff: content changed but same paths -> modified", (t) => {
   const name = "test-diff-modified-" + Date.now();
   const { dir } = createTestProject(name, { "src/feature.ts": ["Backend ENV.Workspace.TestFeature"] });

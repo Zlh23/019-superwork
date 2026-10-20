@@ -47,9 +47,15 @@ export async function serveProjectSource(request: Request) {
   const name = params.get("name") || "";
   const aspect = params.get("aspect") || "";
   const sourcePath = params.get("path") || "";
+  const testName = params.get("testName");
+  const testLineValue = params.get("testLine");
+  const targetValue = params.get("target") || "main";
   if (!aspect) return Response.json({ error: "缺少 aspect 参数" }, { status: 400 });
   if (!sourcePath) return Response.json({ error: "缺少 path 参数" }, { status: 400 });
-  const result = loadCurrentSource(name, aspect, sourcePath);
+  if (targetValue !== "main" && targetValue !== "demo") return Response.json({ error: "target 必须是 main 或 demo" }, { status: 400 });
+  const testLine = testLineValue === null ? undefined : Number(testLineValue);
+  if (testLineValue !== null && (!Number.isSafeInteger(testLine) || Number(testLine) < 1)) return Response.json({ error: "testLine 必须是正整数" }, { status: 400 });
+  const result = loadCurrentSource(name, aspect, sourcePath, { testName: testName ?? undefined, testLine, target: targetValue });
   return json(result);
 }
 

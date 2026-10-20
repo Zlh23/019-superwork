@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.8 App Bridge
-  version: 1.8.0-alpha
+  title: Alpha 1.9 App Bridge
+  version: 1.9.0-alpha
 paths:
   /api/projects:
     get:
@@ -169,10 +169,32 @@ paths:
         - name: path
           in: query
           required: true
-          schema: *a1
+          schema:
+            type: string
+          description: Project-relative source or test file path
+        - name: target
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [main, demo]
+            default: main
+        - name: testName
+          in: query
+          required: false
+          schema:
+            type: string
+          description: When present, read one Feature-owned test declaration instead of a production source file
+        - name: testLine
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Declaration line used to disambiguate a test name within the file
       responses:
         "200":
-          description: Current UTF-8 source text for a path owned by the specified Aspect
+          description: Current UTF-8 source text for a path owned by the specified Aspect; with testName, returns one authorized Feature-owned test call and its line ranges
           content:
             application/json:
               schema:
@@ -448,7 +470,7 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.8
+          const: Alpha 1.9
         projectVersionLabel: *a1
         name: *a1
         path: *a1
@@ -499,6 +521,12 @@ components:
               - $ref: "#/components/schemas/SourceOwnershipRecord"
           description: >-
             源码路径到带 SHA-256、行段和 Feature/接口 owner 的认领记录；独立 Demo target 仍可返回旧的 Aspect 路径数组。
+        testOwnership:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TestOwnershipRecord"
+          description: >-
+            测试文件路径到带 SHA-256、用例名称、声明行段和 Feature owner 的认领记录；Interface 使用 Interface Feature Group 中的标准 Feature 身份。测试用例可记录中文标题、场景、输入、预期输出和验证依据供测试卡片展示。
         tag:
           type: string
           description: >-
@@ -515,6 +543,67 @@ components:
         - warnings
         - versionHistory
         - sourceOwnership
+        - testOwnership
+    TestOwnershipRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        sha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        claims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              owner:
+                type: object
+                additionalProperties: false
+                properties:
+                  kind:
+                    const: feature
+                  aspect: *a1
+                  groupTitle: *a1
+                  featureSummary: *a1
+                required: [kind, aspect, groupTitle, featureSummary]
+              tests:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    name: *a1
+                    title:
+                      type: string
+                      maxLength: 48
+                      description: Optional concise Chinese test-card title
+                    scenario:
+                      type: string
+                      maxLength: 2000
+                    input:
+                      type: string
+                      maxLength: 4000
+                    expectedOutput:
+                      type: string
+                      maxLength: 4000
+                    evidence:
+                      type: string
+                      maxLength: 2000
+                    ranges:
+                      type: array
+                      items:
+                        type: array
+                        prefixItems:
+                          - type: integer
+                            minimum: 1
+                          - type: integer
+                            minimum: 1
+                        minItems: 2
+                        maxItems: 2
+                  required: [name, ranges]
+            required: [owner, tests]
+      required: [sha256, claims]
     VersionHistory:
       type: object
       additionalProperties: false
@@ -581,6 +670,25 @@ components:
                   items:
                     type: integer
                     minimum: 1
+              pseudocodeSegments:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    range:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      items:
+                        type: integer
+                        minimum: 1
+                    pseudocode:
+                      type: string
+                      minLength: 1
+                  required: [range, pseudocode]
+                description: >-
+                  可选的伪代码子段；每个闭区间必须完整包含在该 claim 的一个源码认领区间内，同文件子段不可重叠。
             required: [ranges]
       required: [sha256, claims]
     ProjectTagCatalog:
@@ -647,6 +755,17 @@ components:
       properties:
         path: *a1
         content: *a1
+        ranges:
+          type: array
+          items:
+            type: array
+            prefixItems:
+              - type: integer
+                minimum: 1
+              - type: integer
+                minimum: 1
+            minItems: 2
+            maxItems: 2
       required:
         - path
         - content

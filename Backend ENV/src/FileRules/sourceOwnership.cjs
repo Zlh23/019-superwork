@@ -216,6 +216,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     if (record.sha256 !== data.sha256) warnings.push(`源码自上次确认后已变化，请重新检查行区间认领：${file}`);
     const ownership = [];
     const allRanges = [];
+    const allPseudocodeRanges = [];
     const seenOwners = new Set();
     const featureKeysInFile = new Set();
     let validClaims = true;
@@ -242,6 +243,12 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       if (claim.ranges.some((range) => !validRange(range, data.lineCount))) {
         warnings.push(`源码认领区间必须是文件行范围内的正整数闭区间：${file} → ${ownerPath}`); validClaims = false; continue;
       }
+      if (claim.pseudocodeSegments !== undefined && (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.some((segment) =>
+        !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !validRange(segment.range, data.lineCount) ||
+        !claim.ranges.some(([start, end]) => segment.range[0] >= start && segment.range[1] <= end)))) {
+        warnings.push(`源码伪代码子段必须有非空内容、有效闭区间且完整位于本 Feature/接口的单个认领区间内：${file} → ${ownerPath}`); validClaims = false; continue;
+      }
+      for (const segment of claim.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
       if (claim.owner?.kind === "feature" && claim.ranges.length > 0) {
         featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary));
       }
@@ -266,6 +273,12 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       }
     }
     allRanges.sort((left, right) => left.startLine - right.startLine || left.endLine - right.endLine);
+    allPseudocodeRanges.sort((left, right) => left.startLine - right.startLine || left.endLine - right.endLine);
+    for (let index = 1; index < allPseudocodeRanges.length; index += 1) {
+      if (allPseudocodeRanges[index].startLine <= allPseudocodeRanges[index - 1].endLine) {
+        warnings.push(`源码伪代码子段不得重叠：${file} 第 ${allPseudocodeRanges[index].startLine} 行`); validClaims = false;
+      }
+    }
     let expectedLine = 1;
     for (const range of allRanges) {
       if (range.startLine !== expectedLine) {

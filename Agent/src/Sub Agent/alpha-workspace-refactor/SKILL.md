@@ -9,6 +9,8 @@ description: Refactor or implement a selected project's code against confirmed A
 
 Before changing code, use `alpha-workspace-change` (which retrieves context through `alpha-workspace-context`) to apply the complete Project → Environment → Domain → Aspect → Feature Group → Feature model, distinguish Domain interfaces from their implementing Aspects, and understand direct Feature/Interface source claims with SHA-256 and complete line coverage. Reuse its fresh MCP readback instead of repeating the same reads. Do not rely on the host repository's README, project summary, or local implementation to learn this model.
 
+An Interface is a specialized Feature in the fixed `Interface` Feature Group. Apply every generic Feature rule to Interface Features too, unless the request explicitly limits that rule to ordinary Features. Interface-specific title/signature/input/output requirements are additional constraints, not exemptions from Feature requirements. When a code or presentation change is described as applying to Features generally, include an Interface case in implementation review and verification. Tests are also owned by Feature identity: every current Feature needs test coverage, every discovered test case needs exactly one Feature owner, and Interface tests use `{kind:"feature", groupTitle:"Interface", featureSummary:<full signature>}`.
+
 ## Interface
 
 **Name:** `alpha-workspace-refactor`
@@ -37,9 +39,10 @@ Before changing code, use `alpha-workspace-change` (which retrieves context thro
    - Domain Interface as specialized Feature + implementing Aspect
    - Skill ↔ same-name Interface records
    - Source ownership (complete hashes and line ranges)
+   - Test ownership (`test_ownership` full test-case list, Feature owners, declaration lines and file hashes; future Features exempt)
    - Readback of updated and acceptance-held records, plus `state.warnings`
    - Version history **only** when the user explicitly authorizes a project version advance
-   Follow the target project's documented test-file locations; do not register tests as production source unless its contract requires it. Resolve in-scope warnings before handoff. Never edit `.Alpha_Workspace/project.json` directly. Do not invent a local subset checklist that replaces this deferral.
+   Follow the target project's documented test-file locations; use `test_ownership` MCP to map tests and Features, and keep test files separate from production source ownership. Resolve in-scope warnings before handoff. Never edit `.Alpha_Workspace/project.json` directly. Do not invent a local subset checklist that replaces this deferral.
 9. Run the requested checks after implementation. Report Feature additions/updates/removals (as confirmed by the shared sync), changed/deleted files, rationale, baseline and final command results, whether `alpha-workspace-change` completed its full post-change sync, and unverified items. Do not commit or push without explicit authorization.
 
 ### Maintainer Skill bootstrap (main only)

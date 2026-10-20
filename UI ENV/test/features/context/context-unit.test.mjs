@@ -15,7 +15,7 @@ test('a late project response cannot overwrite the current project or its docume
  t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(()=>root.render(React.createElement(Probe)));
  let first,second;await act(()=>{first=controller.requestProjectSnapshot('first');second=controller.requestProjectSnapshot('second');});
- const payload=name=>({version:'Alpha 1.8',projectVersionLabel:'Alpha 1.8',name,path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},demoDoc:{path:'',markdown:'',headText:''},environments:[]});
+ const payload=name=>({version:'Alpha 1.9',projectVersionLabel:'Alpha 1.9',name,path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},demoDoc:{path:'',markdown:'',headText:''},environments:[]});
  await act(async()=>{inFlightRequests.get('second')(Response.json(payload('second')));await second;});
  await act(async()=>{inFlightRequests.get('first')(Response.json(payload('first')));await first;});
  assert.equal(controller.selected,'second');assert.equal(controller.project.name,'second');assert.equal(controller.loading,false);

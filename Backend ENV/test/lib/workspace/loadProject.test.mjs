@@ -112,6 +112,23 @@ test("W-03：临时项目 project.json 不可读（为目录）返回 422", asyn
   assert.equal(result.status, 422, "project.json 为目录时应返回 422");
 });
 
+test("W-03：损坏的项目 JSON 返回明确错误且不伪造项目快照", (t) => {
+  const name = "test-invalid-json-" + Date.now();
+  makeTempProject(name, "valid before corruption");
+  t.after(() => cleanupTempProject(name));
+  fs.writeFileSync(path.join(PROJECTS_ROOT, name, ".Alpha_Workspace", "project.json"), "{broken json");
+
+  const result = loadProject(name);
+  assert.equal(result.status, 422);
+  assert.match(result.body.error, /JSON/);
+  assert.equal(Object.hasOwn(result.body, "environments"), false);
+  assert.deepEqual(validateProject(name), {
+    ok: false,
+    errors: [result.body.error],
+    warnings: [],
+  });
+});
+
 test("W-03：两个临时项目返回各自独立内容", async (t) => {
   const name1 = "test-proj-a-" + Date.now();
   const name2 = "test-proj-b-" + Date.now();
