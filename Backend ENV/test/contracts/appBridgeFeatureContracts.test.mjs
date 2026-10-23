@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadProject } from '../../src/Workspace/loadProject.ts';
 import { listProjectTags, loadProjectAtTag } from '../../src/Workspace/projectHistory.ts';
 
-const projectName = '010-my-ai-workspace';
+const projectName = '010-my-alpha-workspace';
 const snapshot = () => {
   const result = loadProject(projectName);
   assert.equal(result.status, 200, result.body?.error);
@@ -12,7 +12,7 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.9');
+  assert.equal(current.version, 'Alpha 1.10.000');
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');

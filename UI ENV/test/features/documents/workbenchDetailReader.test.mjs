@@ -9,7 +9,7 @@ import { JSDOM } from 'jsdom';
 import { DocumentWorkbench } from '../../../src/Layout/components/DocumentWorkbench.tsx';
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../');
-const projectName = '010-my-ai-workspace';
+const projectName = '010-my-alpha-workspace';
 const history = {
   agentRules: ['历史 Feature 应按当前测试归属规则人工复核。'],
   entries: [{ version: 'Alpha 1.8', tag: 'alpha-1.8.000', title: '测试归属', changes: ['Feature 可关联测试用例。'], agentGuidance: ['补齐测试映射。'] }],
@@ -17,9 +17,9 @@ const history = {
 
 function snapshot() {
   return {
-    version: 'Alpha 1.9', projectVersionLabel: 'Alpha 1.9', name: projectName,
+    version: 'Alpha 1.10.000', projectVersionLabel: 'Alpha 1.10.000', name: projectName,
     summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
-    errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
+    errors: [], warnings: [], diagnosticsByTarget: { main: { ok: true, errors: [], warnings: [] }, demo: { ok: true, errors: [], warnings: [] } }, sourceOwnership: {}, testOwnership: {},
     projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },
     demoDoc: { path: '', markdown: '', headText: '' },
     environments: [{
@@ -28,6 +28,7 @@ function snapshot() {
         name: 'Documents', intro: '文档阅读。', documents: [{
           aspect: 'Details', path: 'UI ENV.Documents.Details', markdown: '', resolvedImplementationFiles: [],
           reading: { featureGroups: [
+            { title: 'State', features: [{ summary: '当前阅读器状态由 JSON 字段展示。', descriptionMarkdown: '读取器保留清晰的状态说明。', state: { name: 'readerMode', type: 'details | source | tests', initialValue: 'details', persistence: 'URL 参数 reader', writers: '阅读器标签按钮', readers: '工作台阅读器', lifecycle: '挂载时恢复，切换时更新。' } }] },
             { title: 'Feature 阅读', features: [{ summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
             { title: 'Interface', features: [{ summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '读取项目快照的完整 Interface 说明。\n\n输入：项目名\n输出：项目快照' }] },
           ] },
@@ -43,6 +44,7 @@ async function mountWorkbench(t) {
     window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage,
     fetch: globalThis.fetch, Element: globalThis.Element, HTMLElement: globalThis.HTMLElement,
     MutationObserver: globalThis.MutationObserver, ResizeObserver: globalThis.ResizeObserver,
+    Event: globalThis.Event, CustomEvent: globalThis.CustomEvent,
     getComputedStyle: globalThis.getComputedStyle, requestAnimationFrame: globalThis.requestAnimationFrame,
     cancelAnimationFrame: globalThis.cancelAnimationFrame, act: globalThis.IS_REACT_ACT_ENVIRONMENT,
   };
@@ -51,6 +53,8 @@ async function mountWorkbench(t) {
   globalThis.localStorage = dom.window.localStorage;
   globalThis.Element = dom.window.Element;
   globalThis.HTMLElement = dom.window.HTMLElement;
+  globalThis.Event = dom.window.Event;
+  globalThis.CustomEvent = dom.window.CustomEvent;
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
     const classes = this.classList;
     const rects = [
@@ -83,6 +87,7 @@ async function mountWorkbench(t) {
     Object.assign(globalThis, {
       window: saved.window, document: saved.document, localStorage: saved.localStorage, fetch: saved.fetch,
       Element: saved.Element, HTMLElement: saved.HTMLElement, MutationObserver: saved.MutationObserver,
+      Event: saved.Event, CustomEvent: saved.CustomEvent,
       ResizeObserver: saved.ResizeObserver, getComputedStyle: saved.getComputedStyle,
       requestAnimationFrame: saved.requestAnimationFrame, cancelAnimationFrame: saved.cancelAnimationFrame,
       IS_REACT_ACT_ENVIRONMENT: saved.act,
@@ -114,6 +119,22 @@ test('Workbench reader renders the full selected Feature description', async t =
   await act(async () => { title.click(); await flush(); });
   assert.equal(dom.window.document.querySelector('#workbench-reading-tab-details').getAttribute('aria-selected'), 'true');
   assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'));
+});
+
+test('State Feature renders its structured state fields in a distinct reader panel', async t => {
+  const { dom, flush } = await mountWorkbench(t);
+  const title = dom.window.document.querySelector('.state-feature-pane .feature-card__title');
+  assert.ok(title);
+  await act(async () => { title.click(); await flush(); });
+  const details = dom.window.document.querySelector('[data-state-feature-details="true"]');
+  assert.ok(details);
+  assert.equal(details.querySelectorAll('[data-state-field]').length, 7);
+  for (const value of ['readerMode','details | source | tests','details','URL 参数 reader','阅读器标签按钮','工作台阅读器','挂载时恢复，切换时更新。']) {
+    assert.ok(details.textContent.includes(value), `缺少状态字段值：${value}`);
+  }
+  assert.ok(details.textContent.includes('状态名'));
+  assert.ok(details.textContent.includes('写入方'));
+  assert.ok(details.textContent.includes('生命周期'));
 });
 
 test('project details open the structured version history stored in the snapshot', async t => {

@@ -9,12 +9,13 @@ export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
 export type FeatureChangeCounts = { added: number; removed: number; modified: number };
 
-type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean };
+type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean; state?: Record<string,string> };
 
 export function featureContentChanged(current: FeatureSnapshot, previous: FeatureSnapshot): boolean {
   return (current.title ?? "").trim() !== (previous.title ?? "").trim()
     || current.descriptionMarkdown.trim() !== previous.descriptionMarkdown.trim()
-    || (current.isFuture ?? false) !== (previous.isFuture ?? false);
+    || (current.isFuture ?? false) !== (previous.isFuture ?? false)
+    || JSON.stringify(current.state ?? null) !== JSON.stringify(previous.state ?? null);
 }
 
 export type TextDiffLine = {
@@ -361,7 +362,7 @@ export function computeProjectSnapshotDiffs(
     for (const field of ["description", "dependencies", "communication", "startup"] as const) appendField(rows, {
       key: `environment:${name}/overview/${field}`,
       section,
-      label: ({description:"简介",dependencies:"依赖",communication:"通信",startup:"启动"} as const)[field],
+      label: ({description:"简介",dependencies:"依赖",communication:"通信",startup:"部署"} as const)[field],
       depth: 1,
       current: currentEnv?.overview[field],
       previous: previousEnv?.overview[field],

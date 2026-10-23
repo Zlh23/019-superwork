@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { listDemoTags, compareDemoVersion } from "../../../src/Workspace/demoHistory.ts";
 import { loadCurrentSource } from "../../../src/Workspace/projectHistory.ts";
 
-const project = "010-my-ai-workspace";
+const project = "010-my-alpha-workspace";
 const demoTag = "26-10-18-21-24";
 
 test("listDemoTags returns valid Demo submodule tags in newest-first order", () => {

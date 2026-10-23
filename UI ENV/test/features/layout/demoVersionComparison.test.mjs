@@ -32,7 +32,7 @@ test('Demo comparison reuses the tag control while displaying Demo time tags and
 
   await act(async () => {
     root.render(React.createElement(VersionComparison, {
-      projectId: '010-my-ai-workspace', source: 'demo', currentVersionLabel: 'Alpha 1.9',
+      projectId: '010-my-alpha-workspace', source: 'demo', currentVersionLabel: 'Alpha 1.10.000',
       onClose: () => {}, onHistoryProjectChange: value => historyChanges.push(value),
       onDemoComparisonChange: value => comparisons.push(value),
     }));

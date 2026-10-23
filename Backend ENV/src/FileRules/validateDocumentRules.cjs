@@ -16,6 +16,82 @@ function validateGlobalDomainNames(environments) {
   return warnings;
 }
 function prepareSourceOwnership({projectDir,environments,options}) { return buildSourceOwnershipIndex(projectDir,environments,options); }
+function environmentRoot(environment) {
+  return environment.scope === "demo" ? `.Demo/${environment.name}` : environment.name;
+}
+function hasSubstantiveMarkdown(markdown) {
+  if (typeof markdown !== "string") return false;
+  const body = markdown
+    .replace(/^---\s*\r?\n[\s\S]*?\r?\n---\s*(?:\r?\n|$)/, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/^\s{0,3}#{1,6}\s+.*$/gm, "")
+    .replace(/^\s*(?:[-*_]\s*){3,}\s*$/gm, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[`*_~>#|]/g, "")
+    .replace(/&(?:nbsp|ensp|emsp);/gi, " ")
+    .trim();
+  return /[\p{L}\p{N}]/u.test(body);
+}
+const stateFeatureFields = ["name", "type", "initialValue", "persistence", "writers", "readers", "lifecycle"];
+function stateFeatureWarnings(feature, groupTitle, location) {
+  const warnings=[];
+  if(groupTitle!=="State") {
+    if(feature?.state!==undefined)warnings.push(`${location}: 错误：只有 State Feature 可以包含 state 结构化数据`);
+    return warnings;
+  }
+  const state=feature?.state;
+  const missing=stateFeatureFields.filter(field=>typeof state?.[field]!=="string"||!state[field].trim());
+  if(missing.length)warnings.push(`${location}: 错误：State Feature 缺少必填结构化字段：${missing.join("、")}`);
+  if(/^\s{0,3}#{1,6}\s+状态定义\s*$/mu.test(feature?.descriptionMarkdown||""))warnings.push(`${location}: 错误：状态定义必须保存在 state JSON 对象中，不得放在详情 Markdown`);
+  return warnings;
+}
+function isCanonicalAlphaVersion(value) {
+  return typeof value === "string" && /^Alpha (?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.\d{3}$/.test(value.trim());
+}
+function validateProductVersion(workspace) {
+  const warnings = [];
+  const label = typeof workspace.projectVersionLabel === "string" ? workspace.projectVersionLabel.trim() : "";
+  if (!label) warnings.push("项目缺少当前产品版本 versionLabel；格式必须为 Alpha <主版本>.<次版本>.<三位序号>");
+  else if (!isCanonicalAlphaVersion(label)) warnings.push(`项目 versionLabel「${label}」格式无效；必须为 Alpha <主版本>.<次版本>.<三位序号>，例如 Alpha 1.9.000`);
+
+  const entries = Array.isArray(workspace.versionHistory?.entries) ? workspace.versionHistory.entries : [];
+  const latest = entries.at(-1);
+  if (!latest) return warnings;
+  const latestVersion = typeof latest.version === "string" ? latest.version.trim() : "";
+  if (!isCanonicalAlphaVersion(latestVersion)) {
+    warnings.push(`versionHistory 最新条目版本「${latestVersion || "（缺失）"}」格式无效；必须为 Alpha <主版本>.<次版本>.<三位序号>`);
+  }
+  if (label && isCanonicalAlphaVersion(label) && latestVersion !== label) {
+    warnings.push(`当前 versionLabel「${label}」与 versionHistory 最新版本「${latestVersion || "（缺失）"}」不一致`);
+  }
+  const versionParts = latestVersion.match(/^Alpha ((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.\d{3})$/);
+  if (latest.tag && versionParts && !new RegExp(`^alpha-${versionParts[1].replaceAll(".", "\\.")}(?:-[a-z0-9][a-z0-9.-]*)?$`).test(latest.tag)) {
+    warnings.push(`versionHistory 最新 tag「${latest.tag}」与版本「${latestVersion}」不一致`);
+  }
+  return warnings;
+}
+/** @param {string} docsDir @param {{workspace: any, target: "main"|"demo"}} options */
+function validateDocumentRulesForTarget(docsDir,{workspace,target}={}) {
+  if(target!=="main"&&target!=="demo")throw new Error("target 必须是 main 或 demo");
+  if(!workspace||!Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
+  const environments=workspace.environments.filter(environment=>(environment.scope||"main")===target);
+  const sourceRoots=environments.map(environment=>`${environmentRoot(environment)}/src/`);
+  const testRoots=environments.map(environment=>`${environmentRoot(environment)}/test/`);
+  const sourceOwnership=Object.fromEntries(Object.entries(workspace.sourceOwnership||{}).filter(([file])=>
+    (target==="main"&&(file.startsWith("src/")||(/(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file)&&!file.startsWith("tests/"))))||sourceRoots.some(root=>file.startsWith(root))));
+  const mainEnvironments=environments.filter(environment=>(environment.scope||"main")==="main");
+  const testOwnership=Object.fromEntries(Object.entries(workspace.testOwnership||{}).filter(([file])=>
+    testRoots.some(root=>file.startsWith(root))||(target==="main"&&mainEnvironments.length===1&&file.startsWith("tests/"))));
+  const scopedWorkspace={
+    ...workspace,
+    environments,
+    sourceOwnership,
+    testOwnership,
+    demoSummaryMarkdown:target==="demo"?(workspace.demoSummaryMarkdown??workspace.demoDoc?.markdown):"",
+  };
+  return validateDocumentRules(docsDir,{workspace:scopedWorkspace,testScope:target,sourceOptions:{includeSharedRoot:target==="main"}});
+}
 function interfaceKey(sig) {
   let value=String(sig || "").replace(/^(?:interface|method)\s+/i, "").trim();
   const open=value.indexOf("(");
@@ -43,8 +119,28 @@ function splitInterfaceParameters(value) {
   const last=value.slice(start).trim();if(last)result.push(last);
   return result;
 }
+function interfaceMarkdownSections(markdown) {
+  const sections={input:"",output:"",description:""};
+  let active="";
+  for(const line of String(markdown||"").split(/\r?\n/)) {
+    const heading=line.match(/^##\s+(输入|输出|描述)\s*#*\s*$/u);
+    if(heading) { active=heading[1]==="输入"?"input":heading[1]==="输出"?"output":"description"; continue; }
+    // Non-contract headings belong to the current section (especially nested
+    // headings inside the Interface description) until the next fixed section.
+    if(active)sections[active]+=(sections[active]?"\n":"")+line;
+  }
+  for(const key of Object.keys(sections))sections[key]=sections[key].trim();
+  return sections;
+}
 function interfaceContractWarnings(iface,location) {
   const warnings=[],signature=String(iface.sig||""),markdown=String(iface.markdown||"");
+  const sections=interfaceMarkdownSections(markdown);
+  const expectedOrder=[...markdown.matchAll(/^##\s+(输入|输出|描述)\s*#*\s*$/gmu)].map(match=>match[1]);
+  if(expectedOrder.length!==3||expectedOrder.join("、")!=="输入、输出、描述")warnings.push(`${location}: Interface 详情必须按顺序包含「输入」「输出」「描述」三个独立章节`);
+  for(const [key,label] of [["input","输入"],["output","输出"],["description","描述"]]) {
+    if(!sections[key]||!hasSubstantiveMarkdown(sections[key]))warnings.push(`${location}: Interface「${label}」内容为空或无实质内容`);
+  }
+  if(/未注明|文档未注明/.test(`${sections.input}\n${sections.output}`))warnings.push(`${location}: Interface 输入或输出不能使用“未注明”`);
   const open=signature.indexOf("(");let close=-1,depth=0;
   if(open>=0)for(let index=open;index<signature.length;index++) {
     if(signature[index]==="(")depth++;
@@ -53,8 +149,10 @@ function interfaceContractWarnings(iface,location) {
   const documentedParameters=new Map();let inParameters=false;
   for(const line of markdown.split(/\r?\n/)) {
     const trimmed=line.trim();
-    if(/(?:参数|输入|parameters?|inputs?)\s*[：:]?\s*\*{0,2}$/i.test(trimmed)){inParameters=true;continue;}
-    if(/^\s*(?:#{1,6}\s+|\*\*)/.test(line)&&/(返回|输出|行为|注意|returns?|outputs?)/i.test(line)){inParameters=false;continue;}
+    const heading=trimmed.match(/^#{1,6}\s+(.+?)\s*#*$/)?.[1]?.trim();
+    if(heading){inParameters=/^(?:输入|输入参数|参数|inputs?|parameters?)$/i.test(heading);continue;}
+    if(/^(?:\*\*)?(?:输入|参数)\s*[：:]\*\*/i.test(trimmed)){inParameters=true;continue;}
+    if(/^(?:\*\*)?(?:返回值?|输出)\s*[：:]\*\*/i.test(trimmed)){inParameters=false;continue;}
     if(!inParameters)continue;
     const bullet=line.match(/^\s*[-*]\s+(?:`([^`]+)`|([\w$]+\??))\s*(?:—|–|:|-)?\s*(.*)$/);
     if(!bullet)continue;
@@ -68,12 +166,12 @@ function interfaceContractWarnings(iface,location) {
     const name=parsed[1],type=parsed[2]?.trim()||documentedParameters.get(name);
     if(!type)warnings.push(`${location}: 接口输入「${name}」未注明类型`);
   }
-  const explicitOutput=markdown.match(/\*\*返回值?\s*[：:]\*\*\s*([^\n]+)/i)?.[1]?.trim();
+  const explicitOutput=sections.output.split(/\r?\n/).find(line=>line.trim())?.trim()||markdown.match(/\*\*返回值?\s*[：:]\*\*\s*([^\n]+)/i)?.[1]?.trim();
   const skillOutput=markdown.match(/\*\*(?:outputs?|输出)\s*[：:]\*\*\s*([\s\S]*?)(?=\n\*\*(?:inputs?|outputs?|输入|输出)\s*[：:]\*\*|\n#{1,6}\s|$)/i)?.[1]?.trim();
   const route=markdown.match(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+`([^`]+)`/i)?.[1]
     ||markdown.match(/^\s*(?:#{1,6}\s+)?(?:GET|POST|PUT|PATCH|DELETE)\s+(\S+)/im)?.[1];
   const routeEndpoint=route?.split("?")[0];
-  const knownRoutes=new Set(["/api/projects","/api/project","/api/project/tags","/api/project/compare","/api/project/source-diff","/api/project/source","/api/demo/tags","/api/demo/compare","/mcp"]);
+  const knownRoutes=new Set(["/api/projects","/api/project","/api/project/tags","/api/project/compare","/api/project/source-diff","/api/project/source","/api/demo/tags","/api/demo/compare","/api/environment-execution","/mcp"]);
   const hasSignatureOutput=close>=0&&/^\s*:\s*\S/.test(signature.slice(close+1));
   if(!hasSignatureOutput&&!explicitOutput&&!skillOutput&&!(routeEndpoint&&knownRoutes.has(routeEndpoint)))warnings.push(`${location}: 接口输出未注明`);
   return warnings;
@@ -97,10 +195,11 @@ function validateAgentSkillInterfaces(projectDir,environments) {
   }
   return warnings;
 }
-function validateDocumentRules(docsDir,{workspace,ownership,testScope}={}) {
+/** @param {string} docsDir @param {{workspace: any, ownership?: any, testScope?: "main"|"demo", sourceOptions?: {includeSharedRoot?: boolean}}} options */
+function validateDocumentRules(docsDir,{workspace,ownership,testScope,sourceOptions={}}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
-  const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
-  const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings];
+  const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership,...sourceOptions}});
+  const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings,...validateProductVersion(workspace)];
   const testIndex=buildTestOwnershipIndex(path.dirname(fs.realpathSync(docsDir)),workspace.environments,workspace.testOwnership,testScope);
   warnings.push(...testIndex.warnings);
   const interfaceTitles=new Map();
@@ -130,7 +229,22 @@ function validateDocumentRules(docsDir,{workspace,ownership,testScope}={}) {
           if(!group.features?.length)warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
           for(const feature of group.features || []) {
             if(!feature || typeof feature.summary !== "string" || !feature.summary.trim()) warnings.push(`${aspectPath}: Feature 缺少摘要`);
-            if(!feature || typeof feature.descriptionMarkdown !== "string" || !feature.descriptionMarkdown.trim()) warnings.push(`${aspectPath}: Feature 缺少详细描述`);
+            warnings.push(...stateFeatureWarnings(feature,group.title,`${aspectPath}/${group.title}/${feature?.summary||"（无摘要）"}`));
+            if (!feature || feature.isFuture !== true) {
+              const displayName = group.title === "Interface"
+                ? (typeof feature?.title === "string" ? feature.title.trim() : "")
+                : (typeof feature?.summary === "string" ? feature.summary.trim() : "");
+              if (!/\p{Script=Han}/u.test(displayName)) {
+                warnings.push(`${aspectPath}: Feature 展示名称「${displayName || "（缺失）"}」不含中文字符`);
+              }
+              if (!hasSubstantiveMarkdown(feature?.descriptionMarkdown)) {
+                if (typeof feature?.descriptionMarkdown !== "string" || !feature.descriptionMarkdown.trim()) {
+                  warnings.push(`${aspectPath}: Feature 缺少详细描述`);
+                } else {
+                  warnings.push(`${aspectPath}: Feature「${feature?.summary || "（无摘要）"}」缺少实质性详细描述`);
+                }
+              }
+            }
           }
         }
         const interfaceFeatures=featureGroups.filter(group=>group.title==='Interface').flatMap(group=>group.features||[]);
@@ -175,4 +289,4 @@ function validateDocumentRules(docsDir,{workspace,ownership,testScope}={}) {
   }
   return {ok:true,errors:[],warnings:[...new Set(warnings)]};
 }
-module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};
+module.exports={prepareSourceOwnership,validateDocumentRules,validateDocumentRulesForTarget,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};

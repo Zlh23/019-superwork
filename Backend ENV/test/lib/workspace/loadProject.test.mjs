@@ -203,7 +203,7 @@ test("W-03：文档结构问题作为警告随快照交付，且不令校验失�
 
 test("W-03：validateProject 返回标准化结果", () => {
   const catalog = listProjects();
-  const projects = catalog.projects.filter((p) => p.endsWith("010-my-ai-workspace"));
+  const projects = catalog.projects.filter((p) => p.endsWith("010-my-alpha-workspace"));
   if (projects.length === 0) {
     // 如果没有本项目，使用任意现有项目
     assert.ok(catalog.projects.length > 0, "至少应有一个项目");

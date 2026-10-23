@@ -38,7 +38,7 @@ test('alpha-demo-prototype exposes the Demo Agent role and input/output interfac
 test('alpha-demo-prototype uses Demo Feature contracts before isolated implementation', () => {
   const markdown = readSkill('alpha-demo-prototype');
   assert.match(markdown, /alpha-workspace-change.*target=demo/);
-  assert.match(markdown, /project=010-my-ai-workspace,target=demo/);
+  assert.match(markdown, /project=010-my-alpha-workspace,target=demo/);
   assert.match(markdown, /Do not use Main-only design or read `target=main`/);
   assert.match(markdown, /only inside the `\.Demo\/` Git submodule/);
   assert.match(markdown, /inspect `state\.warnings`/);

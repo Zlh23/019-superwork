@@ -3,6 +3,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const EXPECTED_SCHEMA_VERSION = 5;
+const STATE_FEATURE_FIELDS = ["name", "type", "initialValue", "persistence", "writers", "readers", "lifecycle"];
+
+function isValidStateFeature(value) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    && Object.keys(value).length === STATE_FEATURE_FIELDS.length
+    && STATE_FEATURE_FIELDS.every((field) => typeof value[field] === "string" && value[field].trim());
+}
 
 function normalizeVersionHistory(value) {
   if (value === undefined) return { agentRules: [], entries: [] };
@@ -30,6 +37,35 @@ function normalizeVersionHistory(value) {
       agentGuidance: [...entry.agentGuidance],
     })),
   };
+}
+
+function normalizeEnvironmentExecution(value, environmentName) {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length || Object.keys(value).some((key) => !["build", "install", "start", "versionCheck", "devStart", "installDirectory"].includes(key))) {
+    throw new Error(`environments[].execution 无效（${environmentName}）`);
+  }
+  const result = {};
+  if (value.installDirectory !== undefined && (typeof value.installDirectory !== "string" || !value.installDirectory.trim() || (value.installDirectory !== "." && (value.installDirectory.startsWith("/") || value.installDirectory.includes("\\") || value.installDirectory.includes("\0") || value.installDirectory.split("/").some((part) => !part || part === "." || part === ".."))))) {
+    throw new Error(`environments[].execution.installDirectory 必须是 Environment 内的相对目录（${environmentName}）`);
+  }
+  for (const [stage, command] of Object.entries(value)) {
+    if (stage === "installDirectory") continue;
+    if (!command || typeof command !== "object" || Array.isArray(command) || Object.keys(command).some((key) => !["script", "timeoutMs", "readinessUrl"].includes(key)) ||
+        typeof command.script !== "string" || !command.script.trim() || command.script.length > 64_000 || command.script.includes("\0")) {
+      throw new Error(`environments[].execution.${stage} 必须是非空、长度不超过 64000 字符且不含 NUL 的 Bash 脚本（${environmentName}）`);
+    }
+    if (command.timeoutMs !== undefined && (!Number.isSafeInteger(command.timeoutMs) || command.timeoutMs < 1000 || command.timeoutMs > 3600000)) {
+      throw new Error(`environments[].execution.${stage}.timeoutMs 无效（${environmentName}）`);
+    }
+    if (command.readinessUrl !== undefined) {
+      let parsed;
+      try { parsed = new URL(command.readinessUrl); } catch { throw new Error(`environments[].execution.${stage}.readinessUrl 无效（${environmentName}）`); }
+      if (!["http:", "https:"].includes(parsed.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname.toLowerCase())) throw new Error(`readinessUrl 只能是本机地址（${environmentName}）`);
+    }
+    result[stage] = { script: command.script, ...(command.timeoutMs === undefined ? {} : { timeoutMs: command.timeoutMs }), ...(command.readinessUrl === undefined ? {} : { readinessUrl: command.readinessUrl }) };
+  }
+  if (value.installDirectory !== undefined) result.installDirectory = value.installDirectory.trim();
+  return result;
 }
 
 function readJson(docsDir, filename) {
@@ -130,6 +166,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         throw new Error(`environments[].overview 无效（${env.name}）`);
       }
       if (!Array.isArray(env.domains)) throw new Error(`environments[].domains 不是数组（${env.name}）`);
+      const execution = normalizeEnvironmentExecution(env.execution, env.name);
 
       const domains = env.domains.map((domain) => {
         if (!domain || typeof domain.name !== "string" || !domain.name.trim()) throw new Error("domains[] 缺少 name");
@@ -148,6 +185,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             }
             if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
               (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") ||
+              (feature.state !== undefined && !isValidStateFeature(feature.state)) ||
               (feature.title !== undefined && (group.title !== "Interface" || typeof feature.title !== "string" || !feature.title.trim())))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
@@ -193,6 +231,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         name: env.name,
         scope: env.scope || "main",
         file: ".Alpha_Workspace/project.json",
+        ...(execution ? { execution } : {}),
         overview: { description: overview.description || "", dependencies: overview.dependencies, communication: overview.communication, startup: overview.startup },
         parts: { overview: { description: overview.description || "", dependencies: overview.dependencies, communication: overview.communication, startup: overview.startup }, domains },
       };

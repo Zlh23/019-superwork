@@ -4,7 +4,11 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSource, serveProjectSourceDiff, serveDemoTags, serveDemoCompare } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
+import { DELETE as deleteEnvironmentExecution, GET as getEnvironmentExecution, POST as postEnvironmentExecution, stopAllEnvironmentJobs } from "@backend/Gateway/environmentExecutionRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
+import { loadLocalEnvironment } from "@backend/Gateway/loadLocalEnvironment";
+
+loadLocalEnvironment();
 
 type Route = (request: Request) => Response | Promise<Response>;
 type McpHandler = ReturnType<typeof createMcpHandler>;
@@ -19,10 +23,11 @@ const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/demo/tags": { GET: serveDemoTags },
   "/api/demo/compare": { GET: serveDemoCompare },
   "/api/projects": { GET: getProjects },
+  "/api/environment-execution": { GET: getEnvironmentExecution, POST: postEnvironmentExecution, DELETE: deleteEnvironmentExecution },
 };
 
 function makeRequest(incoming: IncomingMessage, controller: AbortController): Request {
-  const host = incoming.headers.host || `127.0.0.1:${process.env.PORT || "9765"}`;
+  const host = incoming.headers.host || "127.0.0.1:9765";
   const url = new URL(incoming.url || "/", `http://${host}`);
   const method = (incoming.method || "GET").toUpperCase();
   const headers = new Headers();
@@ -62,6 +67,25 @@ function isLoopbackHost(value: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+const workbenchOrigins = new Set(["http://localhost:9664", "http://127.0.0.1:9664", "http://[::1]:9664"]);
+function isWorkbenchOrigin(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" && !parsed.username && !parsed.password && workbenchOrigins.has(parsed.origin);
+  } catch { return false; }
+}
+function allowsEnvironmentExecutionRequest(incoming: IncomingMessage): boolean {
+  if (!isLoopbackAddress(incoming.socket.remoteAddress) || !isLoopbackHost(incoming.headers.host)) return false;
+  const fetchSite = incoming.headers["sec-fetch-site"];
+  if (fetchSite && fetchSite !== "same-origin") return false;
+  const origin = incoming.headers.origin;
+  if (origin !== undefined) return isWorkbenchOrigin(origin);
+  if (fetchSite !== "same-origin" || !incoming.headers.referer) return false;
+  try { return isWorkbenchOrigin(new URL(incoming.headers.referer).origin); }
+  catch { return false; }
 }
 
 function allowsMcpRequest(incoming: IncomingMessage): boolean {
@@ -152,8 +176,14 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
       const route = routes[url.pathname];
       const handler = route?.[request.method];
       if (!handler) {
-        await sendResponse(Response.json({ error: route ? "Method not allowed" : "Not found" }, { status: route ? 405 : 404, headers: route ? { Allow: "GET" } : {} }), outgoing);
+        await sendResponse(Response.json({ error: route ? "Method not allowed" : "Not found" }, { status: route ? 405 : 404, headers: route ? { Allow: Object.keys(route).join(", ") } : {} }), outgoing);
         return;
+      }
+      if (url.pathname === "/api/environment-execution") {
+        if (!allowsEnvironmentExecutionRequest(incoming)) {
+          await sendResponse(Response.json({ error: "环境命令只允许由本机工作台发起" }, { status: 403 }), outgoing);
+          return;
+        }
       }
       await sendResponse(await handler(request), outgoing);
     } catch (error) {
@@ -166,6 +196,7 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
   });
   backend.once("close", () => {
     clearInterval(mcpSessionSweep);
+    stopAllEnvironmentJobs();
     const sessions = [...mcpSessions.values()];
     mcpSessions.clear();
     for (const session of sessions) void session.handler.close();
@@ -174,10 +205,8 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
 }
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
-  const port = Number(process.env.PORT || 9765);
-  const host = process.env.HOST || "127.0.0.1";
   const server = createBackendServer();
-  server.listen(port, host, () => console.log(`Backend ENV listening on http://${host}:${port}`));
+  server.listen(9765, "127.0.0.1", () => console.log("Backend ENV listening on http://127.0.0.1:9765"));
   const stop = () => server.close(() => process.exit(0));
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);

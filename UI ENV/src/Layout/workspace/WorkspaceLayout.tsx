@@ -49,7 +49,8 @@ export function WorkspaceLayoutProvider({children}:{children:ReactNode}) {
   const resize=useCallback((id:string,index:number,targetRatio:number,extent:number)=>{
     const definition=findSplitDefinition(id);
     if(!definition)return;
-    const previous=splitsRef.current[id]||definition.sizes;
+    const saved=splitsRef.current[id];
+    const previous=saved?.length===definition.children.length?saved:definition.sizes;
     const next=applyResize(definition,previous,index,targetRatio,extent);
     if(next===previous)return;
     const updated={...splitsRef.current,[id]:next};
@@ -72,30 +73,38 @@ export type WorkspaceSplitProps={
   id:string;
   className?:string;
   children:ReactNode;
+  /** Optional shared header cells aligned with each pane. The parent owns their common boundary. */
+  headerRow?:ReactNode[];
   containerRef?:RefObject<HTMLDivElement|null>;
   style?:CSSProperties;
   overlay?:ReactNode;
 };
 
-export function WorkspaceSplit({id,className="",children,containerRef,style,overlay}:WorkspaceSplitProps) {
+export function WorkspaceSplit({id,className="",children,headerRow,containerRef,style,overlay}:WorkspaceSplitProps) {
   const layout=useContext(LayoutContext);
   if(!layout)throw new Error("WorkspaceSplit must be used inside WorkspaceLayoutProvider");
   const definition=findSplitDefinition(id);
   if(!definition)throw new Error(`Unknown workspace split: ${id}`);
   const localRef=useRef<HTMLDivElement>(null);
   const pointerOffsets=useRef(new Map<number,number>());
-  const sizes=layout.splits[id]||definition.sizes;
   const panes=Array.isArray(children)?children:[children];
   if(panes.length!==definition.children.length)throw new Error(`Split '${id}' expects ${definition.children.length} regions, received ${panes.length}`);
+  if(headerRow&&headerRow.length!==panes.length)throw new Error(`Split '${id}' expects ${panes.length} header cells, received ${headerRow.length}`);
+  const savedSizes=layout.splits[id];
+  const sizes=savedSizes?.length===panes.length?savedSizes:definition.sizes;
   const track=sizes.map(size=>`minmax(0,${size}fr)`);
   const tracks=track.flatMap((value,index)=>index===track.length-1?[value]:[value,`${DIVIDER_SIZE_PX}px`]).join(" ");
   const isHorizontal=definition.axis==="horizontal";
-  const gridStyle={...style,[isHorizontal?"gridTemplateColumns":"gridTemplateRows"]:tracks} as CSSProperties;
+  if(headerRow&&!isHorizontal)throw new Error(`Split '${id}' can only have a shared header row when its axis is horizontal`);
+  const gridStyle={...style,[isHorizontal?"gridTemplateColumns":"gridTemplateRows"]:tracks,...(headerRow?{gridTemplateRows:"auto minmax(0,1fr)"}:{})} as CSSProperties;
   const extent=()=>{
     const rect=(containerRef?.current||localRef.current)?.getBoundingClientRect();
     return isHorizontal?rect?.width||0:rect?.height||0;
   };
   return <div ref={containerRef||localRef} className={`workspace-split${className?` ${className}`:""}`} style={gridStyle}>
+    {headerRow?<div className="workspace-split__header-row" style={{gridColumn:"1 / -1",gridRow:1,gridTemplateColumns:tracks}}>
+      {headerRow.map((header,index)=><div className="workspace-split__header-cell" key={`${id}-header-${index}`} style={{gridColumn:index*2+1,gridRow:1}}>{header}</div>)}
+    </div>:null}
     {panes.flatMap((pane,index)=>{
       if(index===panes.length-1)return [pane];
       const ratio=sizes.slice(0,index+1).reduce((sum,value)=>sum+value,0);
@@ -109,7 +118,7 @@ export function WorkspaceSplit({id,className="",children,containerRef,style,over
         const boundary=ratio*available+index*DIVIDER_SIZE_PX+DIVIDER_SIZE_PX/2;
         pointerOffsets.current.set(event.pointerId,coordinate-(start+boundary));
       }} onPointerMove={event=>{
-        if(event.buttons===0)return;
+        if(!pointerOffsets.current.has(event.pointerId))return;
         const rect=(containerRef?.current||localRef.current)?.getBoundingClientRect();
         if(!rect)return;
         const start=isHorizontal?rect.left:rect.top;

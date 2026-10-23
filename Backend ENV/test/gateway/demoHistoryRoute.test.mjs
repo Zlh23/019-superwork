@@ -12,7 +12,7 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-const project = "010-my-ai-workspace";
+const project = "010-my-alpha-workspace";
 const tag = "26-10-18-21-24";
 const demoRepository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.Demo/Diagram Demo Environment");
 

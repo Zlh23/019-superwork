@@ -4,10 +4,10 @@ import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRo
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", demoDescription = "Demo", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.9",
+    version: "Alpha 1.10.000",
     projectVersionLabel: version,
     name,
-    path: "010-my-ai-workspace",
+    path: "010-my-alpha-workspace",
     errors: [],
     warnings: [],
     projectDoc: { path: ".Alpha_Workspace/project.json", markdown: description, headText: description },

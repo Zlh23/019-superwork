@@ -28,9 +28,9 @@ function installDom(t, url = 'http://localhost/') {
   return { dom, root, flush };
 }
 
-const overview = { description: '用途', dependencies: '依赖', communication: '通信', startup: '启动说明' };
+const overview = { description: '用途', dependencies: '依赖', communication: '通信', startup: '## 构建\n构建\n## 安装\n安装\n## 启动\n启动说明' };
 const environmentProps = (environmentName, activeTab, onOpenFloatingPreview = () => {}) => ({
-  overview, environmentName, activeTab, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview,
+  overview, environmentName, activeTab, onActiveTabChange: () => {}, startupPhase: '启动', onStartupPhaseChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview,
 });
 
 function pointer(dom, type, x, y, pointerId = 1) {
@@ -90,14 +90,14 @@ test('managed Environment starts and stops from its tab and opens a preview when
   };
   await act(async () => { root.render(React.createElement(EnvironmentIntro, environmentProps('Diagram Demo Environment', 3, target => opened.push(target)))); await flush(); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
-  const start = dom.window.document.querySelector('.environment-startup button:not(.environment-startup__preview-button)');
+  const start = dom.window.document.querySelector('.environment-startup__status-row button:not(.environment-startup__preview-button)');
   assert.ok(start && !start.disabled);
   await act(async () => { start.click(); await flush(); });
   const preview = dom.window.document.querySelector('.environment-startup__preview-button');
   assert.equal(preview.disabled, false, `${dom.window.document.querySelector('[role="status"]').textContent}; ${JSON.stringify(requests)}`);
   await act(async () => { preview.click(); });
   assert.deepEqual(opened, [{ environmentName: 'Diagram Demo Environment', previewUrl: 'http://127.0.0.1:9674/' }]);
-  const stop = dom.window.document.querySelector('.environment-startup button:not(.environment-startup__preview-button)');
+  const stop = dom.window.document.querySelector('.environment-startup__status-row button:not(.environment-startup__preview-button)');
   await act(async () => { stop.click(); await flush(); });
   assert.deepEqual(requests.filter(request => request.method === 'POST').map(request => JSON.parse(request.body).action), ['start', 'stop']);
 });
@@ -107,7 +107,7 @@ test('a running service opened elsewhere stays visible but cannot be closed from
   globalThis.fetch = async () => Response.json({ status: 'running', managed: false, canStart: false, canStop: false });
   await act(async () => { root.render(React.createElement(EnvironmentIntro, environmentProps('Backend ENV', 3))); await flush(); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
-  const close = dom.window.document.querySelector('.environment-startup button:not(.environment-startup__preview-button)');
+  const close = dom.window.document.querySelector('.environment-startup__status-row button:not(.environment-startup__preview-button)');
   assert.equal(dom.window.document.querySelector('[role="status"]').textContent, '运行中');
   assert.equal(close.textContent, '关闭');
   assert.equal(close.disabled, true);
@@ -163,6 +163,21 @@ test('FloatingPreviewWindow retains its identity and minimized visibility state'
   assert.equal(panel.getAttribute('aria-hidden'), 'true');
   assert.equal(panel.style.visibility, 'hidden');
   assert.equal(panel.querySelector('iframe').getAttribute('title'), 'Backend ENV 页面');
+});
+
+test('floating preview window list keeps open windows and their minimized flags together', async t => {
+  const { dom, root, flush } = installDom(t);
+  const windows = [
+    { id: 1, environmentName: 'UI ENV', previewUrl: 'http://127.0.0.1:9664/', minimized: false },
+    { id: 2, environmentName: 'Backend ENV', previewUrl: 'http://127.0.0.1:9765/', minimized: true },
+  ];
+  await act(async () => { root.render(React.createElement(FloatingPagePreview, { windows, onClose: () => {}, onMinimize: () => {}, onActivate: () => {} })); await flush(); });
+  const panels = [...dom.window.document.querySelectorAll('aside.environment-floating-page')];
+  assert.equal(panels.length, 2);
+  assert.equal(panels[0].getAttribute('aria-hidden'), 'false');
+  assert.equal(panels[1].getAttribute('aria-hidden'), 'true');
+  assert.equal(panels[0].style.visibility, 'visible');
+  assert.equal(panels[1].style.visibility, 'hidden');
 });
 
 test('minimized previews share a draggable toolbar and restore their selected window', async t => {

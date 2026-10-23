@@ -9,7 +9,7 @@ description: Assess and onboard an existing codebase into Alpha Workspace by gro
 
 **Name:** `alpha-workspace-adopt`
 
-**Role:** Main Agent. Coordinates adoption of an existing codebase into a selected Alpha Workspace Project.
+**Role:** Sub Agent. Executes approved adoption work for a selected Main Alpha Workspace Project; Main routes the request, gathers user decisions, and performs final acceptance.
 
 **Input:** Existing repository identifier, explicit Main scope, adoption goal, available runtime/test evidence, and user-approved authority to initialize or update project records.
 
@@ -19,6 +19,7 @@ description: Assess and onboard an existing codebase into Alpha Workspace by gro
 
 1. Confirm the existing repository and adoption scope. Work only on `target=main`; Demo is owned by Demo Agent and is never silently included.
 2. Inspect the repository to inventory runtime entrypoints, dependencies, communication boundaries, startup commands, public/agent-callable interfaces, implementation files, tests, and existing behavior. Use the project’s documented commands and observable evidence when available. Label every statement as verified, inferred, or unknown.
+   - For a repository spanning several Environments/Domains, follow `alpha-workspace-flow`'s long-context rule: first build a shared inventory, then delegate independent source/test/operational scans only when permitted. Keep each record/file assigned once, and have Main reconcile evidence before proposing a unified model.
 3. Draft the external Project summary and minimum Environment/Domain/Aspect boundaries. Derive current Features from observed behavior; do not convert every directory, function, or file into a Feature. Identify interfaces and cross-Domain contracts explicitly.
 4. Present the proposed summary, structure, current Features, Interfaces, and ownership plan to the user. Do not initialize or rewrite Alpha Workspace records until the user confirms this adoption map.
 5. If the repository is not registered, check that its existing directory is a direct child of the configured projects root. After confirmation, call Alpha Workspace MCP `project` with `action="initialize"`, the directory name, confirmed display name, and confirmed summary. This creates only the minimal Project record; it does not invent Environments, Features, or ownership.
@@ -31,5 +32,6 @@ description: Assess and onboard an existing codebase into Alpha Workspace by gro
 - This Skill adopts existing code; use `alpha-workspace-create` for a genuinely new product idea and `alpha-workspace-explain` for read-only questions about a registered project.
 - User confirmation is required for the inferred Project summary, responsibilities, and Feature set before creating the initial project record or committing structural assumptions through MCP.
 - The `project(action="initialize")` MCP operation is Main-only and refuses to overwrite or take over an existing non-empty `.Alpha_Workspace` directory.
+- Do not send a whole repository dump to one Agent. Subtasks return path-level evidence and uncertainty; Main owns user confirmation and all structural decisions.
 - Alpha versions have no backward-compatibility obligation. Do not add automatic schema adapters for old Alpha records.
 - No code refactor, test execution, commit, tag, or push is implied by documentation adoption.

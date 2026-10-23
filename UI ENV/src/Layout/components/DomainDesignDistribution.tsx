@@ -147,11 +147,13 @@ export function DesignDistribution({
   activeId,
   onChange,
   label,
+  showHeading = true,
 }: {
   groups: DistributionGroup[];
   activeId: string;
   onChange: (id: string) => void;
   label: string;
+  showHeading?: boolean;
 }) {
   const legendRef = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState<number[]>([]);
@@ -211,10 +213,10 @@ export function DesignDistribution({
             <span>{activeItem.lineCount} 行 · {activeItem.fileCount} 文件</span>
           </div>
         ) : <span />}
-        <h4>
+        {showHeading ? <h4>
           <span>{label}</span>
           <small>{totalLines} 行 · {totalFiles} 文件</small>
-        </h4>
+        </h4> : null}
       </div>
       <div className="domain-design-distribution__body">
         <div className="domain-design-distribution__chart" title="外弧：源码文件数量；内圆：源码行数">

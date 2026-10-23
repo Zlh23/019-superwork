@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 
-const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE_RE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?|^test_.*\.py$|_test\.py$)/;
 const TEST_CALL_RE = /\b(?:test|it|specify)\s*\(/g;
 
 function maskNonCode(source) {
@@ -43,6 +43,26 @@ function maskNonCode(source) {
       chars[i] = chars[i + 1] = " ";
       i += 1;
       state = "block-comment";
+    } else if (current === "/" && canStartRegexLiteral(source, i)) {
+      chars[i] = " ";
+      let inCharacterClass = false;
+      let escaped = false;
+      for (i += 1; i < source.length; i += 1) {
+        const regexCharacter = source[i];
+        if (regexCharacter === "\n") { i -= 1; break; }
+        chars[i] = " ";
+        if (escaped) { escaped = false; continue; }
+        if (regexCharacter === "\\") { escaped = true; continue; }
+        if (regexCharacter === "[") { inCharacterClass = true; continue; }
+        if (regexCharacter === "]") { inCharacterClass = false; continue; }
+        if (regexCharacter === "/" && !inCharacterClass) {
+          while (/[a-z]/i.test(source[i + 1] || "")) {
+            i += 1;
+            chars[i] = " ";
+          }
+          break;
+        }
+      }
     } else if (current === "'" || current === '"' || current === "`") {
       quote = current;
       chars[i] = " ";
@@ -50,6 +70,14 @@ function maskNonCode(source) {
     }
   }
   return chars.join("");
+}
+
+function canStartRegexLiteral(source, index) {
+  let previous = index - 1;
+  while (previous >= 0 && /\s/.test(source[previous])) previous -= 1;
+  if (previous < 0 || /[([{:;,=!?&|+*%^~<>-]/.test(source[previous])) return true;
+  const prefix = source.slice(0, previous + 1).match(/([A-Za-z_$][\w$]*)$/)?.[1];
+  return ["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "yield", "await"].includes(prefix);
 }
 
 function stringArgument(source, index) {
@@ -112,6 +140,27 @@ function walk(directory, relative, files) {
   }
 }
 
+function pythonTests(content) {
+  const lines = content.split("\n");
+  const tests = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^(\s*)def\s+(test_[A-Za-z0-9_]+)\s*\(/);
+    if (!match) continue;
+    const indent = match[1].length;
+    let end = index + 1;
+    while (end < lines.length) {
+      const line = lines[end];
+      if (line.trim() && !line.trimStart().startsWith("#")) {
+        const nextIndent = line.length - line.trimStart().length;
+        if (nextIndent <= indent) break;
+      }
+      end += 1;
+    }
+    tests.push({ name: match[2], ranges: [[index + 1, index + 1]], sourceRanges: [[index + 1, end]], source: lines.slice(index, end).join("\n") });
+  }
+  return tests;
+}
+
 function testInventory(projectDir, environments = []) {
   const files = new Map();
   for (const environment of environments) {
@@ -120,30 +169,29 @@ function testInventory(projectDir, environments = []) {
     const found = [];
     const relative = `${base}/test`;
     walk(path.join(projectDir, ...relative.split("/")), relative, found);
+    const mainEnvironments = environments.filter((item) => (item.scope || "main") === "main");
+    if ((environment.scope || "main") === "main" && mainEnvironments.length === 1) walk(path.join(projectDir, "tests"), "tests", found);
     for (const file of found) {
       let raw;
       try { raw = fs.readFileSync(path.join(projectDir, ...file.split("/"))); }
       catch { continue; }
       const content = raw.toString("utf8").replace(/\r\n?/g, "\n");
-      const tests = [];
-      const code = maskNonCode(content);
-      for (const match of code.matchAll(TEST_CALL_RE)) {
-        const start = match.index ?? 0;
-        const name = stringArgument(content, start + match[0].length);
-        if (!name?.trim()) continue;
-        const line = content.slice(0, start).split("\n").length;
-        const sourceRange = callSourceRange(code, start);
-        const sourceStart = sourceRange?.[0] ?? start;
-        let sourceEnd = sourceRange?.[1] ?? start + match[0].length;
-        if (content[sourceEnd] === ";") sourceEnd += 1;
-        const sourceStartLine = content.slice(0, sourceStart).split("\n").length;
-        const sourceEndLine = content.slice(0, sourceEnd).split("\n").length;
-        tests.push({
-          name: name.trim(),
-          ranges: [[line, line]],
-          sourceRanges: [[sourceStartLine, sourceEndLine]],
-          source: content.slice(sourceStart, sourceEnd),
-        });
+      const tests = file.endsWith(".py") ? pythonTests(content) : [];
+      if (!file.endsWith(".py")) {
+        const code = maskNonCode(content);
+        for (const match of code.matchAll(TEST_CALL_RE)) {
+          const start = match.index ?? 0;
+          const name = stringArgument(content, start + match[0].length);
+          if (!name?.trim()) continue;
+          const line = content.slice(0, start).split("\n").length;
+          const sourceRange = callSourceRange(code, start);
+          const sourceStart = sourceRange?.[0] ?? start;
+          let sourceEnd = sourceRange?.[1] ?? start + match[0].length;
+          if (content[sourceEnd] === ";") sourceEnd += 1;
+          const sourceStartLine = content.slice(0, sourceStart).split("\n").length;
+          const sourceEndLine = content.slice(0, sourceEnd).split("\n").length;
+          tests.push({ name: name.trim(), ranges: [[line, line]], sourceRanges: [[sourceStartLine, sourceEndLine]], source: content.slice(sourceStart, sourceEnd) });
+        }
       }
       files.set(file, {
         path: file,
@@ -183,6 +231,7 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}, targe
     const base = environmentDirectory(environment);
     return base ? `${base}/test/` : "";
   }).filter(Boolean);
+  if (targetScope === "main" && scopedEnvironments.filter((environment) => (environment.scope || "main") === "main").length === 1) prefixes.push("tests/");
   const scopedOwnership = targetScope
     ? Object.fromEntries(Object.entries(ownership || {}).filter(([file]) => prefixes.some((prefix) => file.startsWith(prefix))))
     : ownership || {};

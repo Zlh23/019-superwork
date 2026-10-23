@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const agentRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(agentRoot, "..");
-const project = process.env.ALPHA_ONBOARDING_PROJECT || "010-my-ai-workspace";
+const project = process.env.ALPHA_ONBOARDING_PROJECT || "010-my-alpha-workspace";
 const target = "main";
 const enabled = process.env.ALPHA_ONBOARDING_ACCEPTANCE === "1";
 
@@ -85,7 +85,7 @@ test("新 Agent 仅依赖 Skills 与 MCP 完成项目上手和 Feature 优先路
     skill("Main Agent", "alpha-workspace-explain"),
     skill("Main Agent", "alpha-workspace-flow"),
     skill("Shared", "alpha-workspace-change"),
-    skill("Sub Agent", "alpha-workspace-refactor"),
+    skill("Sub Agent", "alpha-workspace-implementation"),
   ]);
   assert.match(explain, /Environment overview fields.*description.*dependencies.*communication.*startup/s);
   assert.match(explain, /retrievalMode/);

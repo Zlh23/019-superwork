@@ -124,11 +124,11 @@ test("GET /api/project/source-diff rejects invalid project name, tag, or aspect"
     400,
   );
   assert.equal(
-    (await fetch(`${origin}/api/project/source-diff?name=010-my-ai-workspace&tag=refs/tags/alpha-1.0.000&aspect=${encodeURIComponent(ASPECT)}`)).status,
+    (await fetch(`${origin}/api/project/source-diff?name=010-my-alpha-workspace&tag=refs/tags/alpha-1.0.000&aspect=${encodeURIComponent(ASPECT)}`)).status,
     400,
   );
   assert.equal(
-    (await fetch(`${origin}/api/project/source-diff?name=010-my-ai-workspace&tag=${TAG}&aspect=`)).status,
+    (await fetch(`${origin}/api/project/source-diff?name=010-my-alpha-workspace&tag=${TAG}&aspect=`)).status,
     400,
   );
 });
@@ -153,7 +153,7 @@ test("GET /api/project/source-diff returns 404 for unknown project or tag", asyn
 test("GET /api/project/source-diff returns 422 for unsupported historical schema", async (t) => {
   const origin = await server(t);
   const resp = await fetch(
-    `${origin}/api/project/source-diff?name=010-my-ai-workspace&tag=alpha-1.5.000&aspect=${encodeURIComponent("Backend ENV.Workspace.Project Discovery")}`,
+    `${origin}/api/project/source-diff?name=010-my-alpha-workspace&tag=alpha-1.5.000&aspect=${encodeURIComponent("Backend ENV.Workspace.Project Discovery")}`,
   );
   assert.equal(resp.status, 422);
   const body = await resp.json();
@@ -251,11 +251,11 @@ test("GET /api/project/source rejects invalid project name or path traversal", a
     400,
   );
   assert.equal(
-    (await fetch(`${origin}/api/project/source?name=010-my-ai-workspace&aspect=${encodeURIComponent(ASPECT)}&path=${encodeURIComponent("../secret.ts")}`)).status,
+    (await fetch(`${origin}/api/project/source?name=010-my-alpha-workspace&aspect=${encodeURIComponent(ASPECT)}&path=${encodeURIComponent("../secret.ts")}`)).status,
     400,
   );
   assert.equal(
-    (await fetch(`${origin}/api/project/source?name=010-my-ai-workspace&aspect=${encodeURIComponent(ASPECT)}&path=${encodeURIComponent("/abs/path.ts")}`)).status,
+    (await fetch(`${origin}/api/project/source?name=010-my-alpha-workspace&aspect=${encodeURIComponent(ASPECT)}&path=${encodeURIComponent("/abs/path.ts")}`)).status,
     400,
   );
 });

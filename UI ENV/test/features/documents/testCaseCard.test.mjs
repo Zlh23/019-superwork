@@ -31,7 +31,7 @@ test('test card uses the scenario as its title and expands into input, expected 
   });
 
   await act(() => root.render(React.createElement(TestCaseCard, {
-    project: '010-my-ai-workspace',
+    project: '010-my-alpha-workspace',
     target: 'main',
     aspect: 'UI ENV.Layout.Workbench',
     path: 'UI ENV/test/reader.test.mjs',

@@ -12,17 +12,17 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-test('Alpha 1.9 exposes only project catalog and document snapshots', async t => {
+test('Alpha 1.10.000 exposes only project catalog and document snapshots', async t => {
   const origin = await server(t);
   const catalog = await fetch(origin + '/api/projects');
   assert.equal(catalog.status, 200);
-  assert.ok((await catalog.json()).projects.includes('010-my-ai-workspace'));
+  assert.ok((await catalog.json()).projects.includes('010-my-alpha-workspace'));
 
-  const response = await fetch(origin + '/api/project?name=010-my-ai-workspace');
+  const response = await fetch(origin + '/api/project?name=010-my-alpha-workspace');
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.version, 'Alpha 1.9');
-  assert.equal(body.projectVersionLabel, 'Alpha 1.9');
+  assert.equal(body.version, 'Alpha 1.10.000');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.10.000');
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
   assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment', 'Agent', 'Color Palette Lab']);
@@ -92,6 +92,29 @@ test('unsupported methods with bodies do not hang', async t => {
   await post.json();
 });
 
+test('Environment execution accepts only the exact local workbench origin', async t => {
+  const origin = await server(t);
+  const tmpName = `execution-origin-project-${process.pid}-${Date.now()}`;
+  const projectDir = path.join(PROJECTS_ROOT, tmpName);
+  const docsDir = path.join(projectDir, '.Alpha_Workspace');
+  fs.mkdirSync(path.join(projectDir, 'Test ENV'), { recursive: true });
+  fs.mkdirSync(docsDir, { recursive: true });
+  fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
+    versionLabel: 'Alpha 0.1.000',
+    environments: [{ name: 'Test ENV', execution: { build: { script: 'printf ready' } } }],
+  }));
+  t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+
+  const body = JSON.stringify({ project: tmpName, target: 'main', environment: 'Test ENV', stage: 'build' });
+  const siblingOrigin = await fetch(origin + '/api/environment-execution', {
+    method: 'POST', headers: { origin: 'http://127.0.0.1:3000', 'sec-fetch-site': 'same-site', 'content-type': 'text/plain' }, body,
+  });
+  assert.equal(siblingOrigin.status, 403);
+
+  const noOriginVersionCheck = await fetch(origin + `/api/environment-execution?project=${tmpName}&environment=Test%20ENV&checkVersion=1`);
+  assert.equal(noOriginVersionCheck.status, 403);
+});
+
 test('client cancels response body before completion and server continues', async t => {
   const origin = await server(t);
   const tmpName = `large-project-${process.pid}-${Date.now()}`;
@@ -114,23 +137,23 @@ test('client cancels response body before completion and server continues', asyn
   await new Promise(r => setTimeout(r, 50));
 
   // Prove server still works with a subsequent request
-  const req2 = await fetch(origin + '/api/project?name=010-my-ai-workspace');
+  const req2 = await fetch(origin + '/api/project?name=010-my-alpha-workspace');
   assert.equal(req2.status, 200);
   const json = await req2.json();
-  assert.equal(json.version, 'Alpha 1.9');
+  assert.equal(json.version, 'Alpha 1.10.000');
 });
 
 test('POST PUT DELETE rejected with 405 on all routes', async t => {
   const origin = await server(t);
   // GET works
   assert.equal((await fetch(origin + '/api/projects')).status, 200);
-  assert.equal((await fetch(origin + '/api/project?name=010-my-ai-workspace')).status, 200);
-  assert.equal((await fetch(origin + '/api/project/tags?name=010-my-ai-workspace')).status, 200);
-  const listedTags = await fetch(origin + '/api/project/tags?name=010-my-ai-workspace').then(response => response.json());
+  assert.equal((await fetch(origin + '/api/project?name=010-my-alpha-workspace')).status, 200);
+  assert.equal((await fetch(origin + '/api/project/tags?name=010-my-alpha-workspace')).status, 200);
+  const listedTags = await fetch(origin + '/api/project/tags?name=010-my-alpha-workspace').then(response => response.json());
   if (listedTags.tags.length) {
-    assert.equal((await fetch(origin + `/api/project/compare?name=010-my-ai-workspace&tag=${listedTags.tags[0]}`)).status, 200);
+    assert.equal((await fetch(origin + `/api/project/compare?name=010-my-alpha-workspace&tag=${listedTags.tags[0]}`)).status, 200);
   } else {
-    assert.equal((await fetch(origin + '/api/project/compare?name=010-my-ai-workspace&tag=alpha-1.5.000')).status, 422);
+    assert.equal((await fetch(origin + '/api/project/compare?name=010-my-alpha-workspace&tag=alpha-1.5.000')).status, 422);
   }
 
   // POST rejected

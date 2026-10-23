@@ -5,6 +5,7 @@ type Props = {
   selected: string;
   loading: boolean;
   listError?: string;
+  onRetryBackend: () => void;
   onSelect: (name: string) => void;
 };
 
@@ -14,6 +15,7 @@ export function ProjectDockBar({
   selected,
   loading,
   listError = "",
+  onRetryBackend,
   onSelect,
 }: Props) {
   return (
@@ -31,6 +33,7 @@ export function ProjectDockBar({
       </select>
       {loading ? <span className="project-dock-status" role="status">加载中…</span> : null}
       {listError ? <span className="project-dock-error" role="alert">{listError}</span> : null}
+      {listError ? <button type="button" className="project-dock-retry" disabled={loading} onClick={onRetryBackend}>{loading ? "正在重试…" : "重新尝试连接后端"}</button> : null}
     </div>
   );
 }

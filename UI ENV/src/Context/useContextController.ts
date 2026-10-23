@@ -1,10 +1,14 @@
 "use client";
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
 import type {EnvironmentDoc,ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
 import {resolveDocumentNavigation} from "./documentNavigation";
 import {type FocusInput,type WorkspaceFocus} from "./model";
 import {readPersistedFocus,writePersistedFocus} from "./persistContext";
 import {focusToken} from "./focusToken";
+
+function subscribeNothing(){return ()=>{};}
+function clientTrue(){return true;}
+function serverFalse(){return false;}
 
 const focusParam="focus";
 const obsoleteFocusParams=["focusEnv","focusDomain","focusAspect","focusInterface"] as const;
@@ -87,24 +91,26 @@ export function useContextController(projects:string[]) {
   const [error,setError]=useState("");
   const [focus,setFocus]=useState<WorkspaceFocus|null>(null);
   const [workbenchView,setWorkbenchView]=useState<WorkbenchView>("main");
-  const [viewReady,setViewReady]=useState(false);
+  /** Client-only flag via useSyncExternalStore so SSR and hydration snapshots stay false/identical. */
+  const isClient=useSyncExternalStore(subscribeNothing,clientTrue,serverFalse);
   const generation=useRef(0);
   const focusRef=useRef<WorkspaceFocus|null>(null);
   const selectedRef=useRef("");
   const viewRef=useRef<WorkbenchView>("main");
+  const urlViewSynced=useRef(false);
 
-  // Read view mode from URL after mount (window exists in browser)
+  // After hydration, sync Main/Demo from the browser URL without changing the SSR/hydrate tree.
   useEffect(()=>{
+    if(!isClient||urlViewSynced.current)return;
+    urlViewSynced.current=true;
     const url=new URL(window.location.href);
     const view=readViewFromUrl(url);
     viewRef.current=view;
-    // The browser URL is external state and is only available after hydration.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Browser URL is external state available only on the client.
     setWorkbenchView(view);
-    setViewReady(true);
-  },[]);
+  },[isClient]);
 
-  useEffect(()=>()=>{generation.current+=1;focusRef.current=null;selectedRef.current="";viewRef.current="main";},[]);
+  useEffect(()=>()=>{generation.current+=1;focusRef.current=null;selectedRef.current="";viewRef.current="main";urlViewSynced.current=false;},[]);
 
   const requestProjectSnapshot=useCallback(async(name:string)=>{
     const request=++generation.current;
@@ -126,11 +132,11 @@ export function useContextController(projects:string[]) {
     window.history.replaceState(null,"",url.pathname+url.search);
     if(!name){setLoading(false);return;}
     try {
-      const response=await fetch(`/api/project?${new URLSearchParams({name})}`);
+      const response=await fetch(`/api/project?${new URLSearchParams({name})}`,{cache:"no-store"});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.9" || !Array.isArray(data.environments))throw new Error("项目数据版本不匹配，请更新 Backend");
+      if(data.version !== "Alpha 1.10.000" || !Array.isArray(data.environments) || !data.diagnosticsByTarget || !["main","demo"].every(target=>Array.isArray(data.diagnosticsByTarget[target as "main"|"demo"]?.warnings)&&Array.isArray(data.diagnosticsByTarget[target as "main"|"demo"]?.errors)))throw new Error("项目数据版本不匹配或缺少 Main/Demo 独立警告，请更新 Backend");
       const targetView=viewRef.current;
       const scopedEnvironments=data.environments.filter((item:EnvironmentDoc)=>item.scope===viewToScope(targetView));
       const targetFocus=targetView===requestView ? (requestedFocusId ? resolveFocusCode(scopedEnvironments,requestedFocusId) : saved) : readPersistedFocus(name,targetView);
@@ -196,6 +202,6 @@ export function useContextController(projects:string[]) {
     window.history.replaceState(null,"",url.pathname+url.search);
   },[project]);
 
-  return {selected,loading,project,error,focus,documentView,workbenchView,viewReady,setWorkbenchView:setWorkbenchViewWithUrl,setDocsFocus,requestProjectSnapshot};
+  return {selected,loading,project,error,focus,documentView,workbenchView,setWorkbenchView:setWorkbenchViewWithUrl,setDocsFocus,requestProjectSnapshot};
 }
 export type ContextController=ReturnType<typeof useContextController>;

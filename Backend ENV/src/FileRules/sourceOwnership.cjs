@@ -5,7 +5,7 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
-const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md)$/;
+const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md|py|service)$/;
 
 function isSymlink(absolute) {
   try { return fs.lstatSync(absolute).isSymbolicLink(); }
@@ -21,6 +21,21 @@ function walk(projectDir, relativeDir, files, links) {
     if (entry.isSymbolicLink()) links.push(relative);
     else if (entry.isDirectory()) walk(projectDir, relative, files, links);
     else if (SOURCE_FILE_RE.test(entry.name)) files.push(relative);
+  }
+}
+
+function walkPythonSources(projectDir, relativeDir, files, links) {
+  const absoluteDir = path.join(projectDir, relativeDir);
+  if (isSymlink(absoluteDir)) { links.push(relativeDir); return; }
+  if (!fs.existsSync(absoluteDir)) return;
+  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+    const relative = path.posix.join(relativeDir.replace(/\\/g, "/"), entry.name);
+    if (entry.isSymbolicLink()) links.push(relative);
+    else if (entry.isDirectory()) {
+      if (![".git", ".Alpha_Workspace", "__pycache__", "docs", "tests", "test", ".venv", "venv"].includes(entry.name)) {
+        walkPythonSources(projectDir, relative, files, links);
+      }
+    } else if (entry.isFile() && (/\.py$/i.test(entry.name) || /\.i3\.conf\.example$/i.test(entry.name) || /\.service$/i.test(entry.name))) files.push(relative);
   }
 }
 
@@ -51,28 +66,47 @@ function environmentDirectory(environment) {
   return name;
 }
 
-function sourceInventory(projectDir, environments = readWorkspaceEnvironments(projectDir)) {
+function sourceInventory(projectDir, environments = readWorkspaceEnvironments(projectDir), { includeSharedRoot = true } = {}) {
   const files = [], links = [];
-  if (!hasSymlinkAncestor(projectDir, "src", links)) walk(projectDir, "src", files, links);
+  if (includeSharedRoot && !hasSymlinkAncestor(projectDir, "src", links)) walk(projectDir, "src", files, links);
   for (const environment of environments) {
     const base = environmentDirectory(environment);
     const sourceRoot = base ? `${base}/src` : "";
     if (sourceRoot && !hasSymlinkAncestor(projectDir, sourceRoot, links)) walk(projectDir, sourceRoot, files, links);
   }
+  // Support adopted single-environment Python repositories whose source files
+  // remain in their existing package layout instead of being copied into src/.
+  const mainEnvironments = environments.filter((environment) => (environment.scope || "main") === "main");
+  if (mainEnvironments.length === 1) {
+    for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) { links.push(entry.name); continue; }
+      if (entry.isDirectory() && ![".git", ".Alpha_Workspace", "docs", "tests", "test", ".venv", "venv"].includes(entry.name)) {
+        walkPythonSources(projectDir, entry.name, files, links);
+      } else if (entry.isFile() && /\.py$/i.test(entry.name)) files.push(entry.name);
+    }
+    for (const relative of ["i3pwr.i3.conf.example", "systemd/i3pwr.service"]) {
+      const absolute = path.join(projectDir, relative);
+      if (fs.existsSync(absolute) && fs.statSync(absolute).isFile()) files.push(relative);
+    }
+  }
   return { files: files.sort(), links: links.sort() };
 }
 
 function sourceEnvironment(file, environments) {
-  return environments.filter((environment) => {
+  const match = environments.filter((environment) => {
     const base = environmentDirectory(environment);
     return base && file.startsWith(`${base}/src/`);
-  }).sort((left, right) => environmentDirectory(right).length - environmentDirectory(left).length)[0]?.name || "";
+  }).sort((left, right) => environmentDirectory(right).length - environmentDirectory(left).length)[0];
+  if (match) return match.name;
+  const main = environments.filter((environment) => (environment.scope || "main") === "main");
+  return main.length === 1 && /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file) && !file.startsWith("tests/") ? main[0].name : "";
 }
 
 function sourceDomain(file, environments) {
   const environment = environments.find((item) => item.name === sourceEnvironment(file, environments));
   const base = environmentDirectory(environment);
-  return base ? file.slice(`${base}/src/`.length).split("/")[0] || "" : "";
+  if (base && file.startsWith(`${base}/src/`)) return file.slice(`${base}/src/`.length).split("/")[0] || "";
+  return /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file) ? "shared" : "";
 }
 
 function readSource(projectDir, file) {
@@ -129,11 +163,11 @@ function resolveDirectOwner(claim, ownerByPath, environments) {
   if (claim.owner.kind === "feature") {
     const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === claim.owner.groupTitle)
       ?.features?.find((item) => item.summary === claim.owner.featureSummary);
-    return feature ? { aspect, key: JSON.stringify(claim.owner), label: `Feature「${claim.owner.featureSummary}」` } : null;
+    return feature ? { aspect, feature, key: JSON.stringify(claim.owner), label: `Feature「${claim.owner.featureSummary}」` } : null;
   }
   const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === "Interface")
     ?.features?.find((item) => item.summary === claim.owner.signature);
-  return feature ? { aspect, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
+  return feature ? { aspect, feature, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
 }
 
 function readSourceOwnership(value, warnings) {
@@ -149,8 +183,78 @@ function validRange(range, lineCount) {
     range[0] >= 1 && range[1] >= range[0] && range[1] <= lineCount;
 }
 
+const FILE_CLAIM_WARNING_PREFIXES = [
+  "非法源码路径",
+  "源码映射目标不存在或不是受支持的源码文件",
+  "源码认领尚未迁移为哈希与行区间格式",
+  "源码认领记录无效",
+  "源码自上次确认后已变化，请重新检查行区间认领",
+  "源码认领中的直接归属或行区间无效",
+  "源码认领中的 Feature/接口归属或行区间无效/重复",
+  "Demo 源码映射的 Aspect 不存在",
+  "源码必须由现存 Feature 或接口直接认领",
+  "源码跨 Environment 认领",
+  "源码跨 Domain 认领",
+  "源码认领区间必须是文件行范围内的正整数闭区间",
+  "源码伪代码子段不得重叠",
+  "源码行被多个 Feature 或接口重复认领",
+  "源码存在未被 Feature 或接口认领的行",
+  "零行源码不应包含认领区间",
+  "源码未被任何 Feature 或接口完整认领",
+];
+
+function fileClaimWarning(warning) {
+  const separator = warning.indexOf("：");
+  if (separator < 0) return null;
+  const prefix = warning.slice(0, separator);
+  if (!FILE_CLAIM_WARNING_PREFIXES.includes(prefix)) return null;
+  const detail = warning.slice(separator + 1);
+  const end = detail.search(/(?: → | 属于 | 第 \d|（)/);
+  const file = (end < 0 ? detail : detail.slice(0, end)).trim();
+  if (!file) return null;
+
+  let issue;
+  if (prefix === "源码自上次确认后已变化，请重新检查行区间认领") issue = "文件哈希已变化，需复核认领行段";
+  else if (prefix === "源码行被多个 Feature 或接口重复认领") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行重复认领");
+  else if (prefix === "源码存在未被 Feature 或接口认领的行") issue = detail.slice(file.length).trim().replace(/^第 (\d+)-(\d+) 行$/, "第 $1-$2 行未认领");
+  else if (prefix === "源码伪代码子段不得重叠") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行伪代码关联重叠");
+  else if (prefix === "源码未被任何 Feature 或接口完整认领") issue = "文件尚未被完整认领";
+  else if (prefix === "源码认领尚未迁移为哈希与行区间格式") issue = "认领记录格式过时";
+  else if (prefix === "源码认领记录无效") issue = "认领记录无效";
+  else if (prefix === "源码映射目标不存在或不是受支持的源码文件") issue = "映射目标不存在或文件类型不受支持";
+  else if (prefix === "源码认领中的直接归属或行区间无效") issue = "认领记录缺少有效的归属或行段";
+  else if (prefix === "源码认领中的 Feature/接口归属或行区间无效/重复") issue = "存在无效或重复的 Feature/接口认领";
+  else if (prefix === "源码认领区间必须是文件行范围内的正整数闭区间") issue = `认领行段范围或格式无效${detail.slice(file.length).trim()}`;
+  else if (prefix === "源码必须由现存 Feature 或接口直接认领") issue = `认领目标不是现存 Feature/接口${detail.slice(file.length).trim()}`;
+  else if (prefix === "Demo 源码映射的 Aspect 不存在") issue = `Demo Aspect 认领目标不存在${detail.slice(file.length).trim()}`;
+  else if (prefix === "源码跨 Environment 认领") issue = `认领目标属于其他 Environment${detail.slice(file.length).trim()}`;
+  else if (prefix === "源码跨 Domain 认领") issue = `认领目标属于其他 Domain${detail.slice(file.length).trim()}`;
+  else issue = `${prefix}${detail.slice(file.length).trim()}`;
+  return { file, issue };
+}
+
+function groupFileClaimWarnings(warnings) {
+  const rows = [];
+  const groups = new Map();
+  for (const warning of warnings) {
+    const parsed = fileClaimWarning(warning);
+    if (!parsed) {
+      rows.push({ type: "warning", warning });
+      continue;
+    }
+    if (!groups.has(parsed.file)) {
+      groups.set(parsed.file, new Set());
+      rows.push({ type: "file", file: parsed.file });
+    }
+    groups.get(parsed.file).add(parsed.issue);
+  }
+  return rows.map((row) => row.type === "warning"
+    ? row.warning
+    : `源码文件认领异常：${row.file}；${[...groups.get(row.file)].join("；")}`);
+}
+
 function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
-  const { files: sourceFiles, links } = sourceInventory(projectDir, environments);
+  const { files: sourceFiles, links } = sourceInventory(projectDir, environments, options);
   const warnings = validateSourceDirectories(projectDir, environments);
   const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
@@ -226,7 +330,8 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       }
       const ownerPath = ownerAspectPath(claim);
       const legacyDemoClaim = !claim.owner && typeof claim.aspect === "string" && environments.find((item) => item.name === claim.aspect.split(".")[0])?.scope === "demo";
-      const owner = legacyDemoClaim ? ownerByPath.get(claim.aspect) : resolveDirectOwner(claim, ownerByPath, environments)?.aspect;
+      const directOwner = legacyDemoClaim ? null : resolveDirectOwner(claim, ownerByPath, environments);
+      const owner = legacyDemoClaim ? ownerByPath.get(claim.aspect) : directOwner?.aspect;
       const identity = legacyDemoClaim ? `legacy:${claim.aspect}` : JSON.stringify(claim.owner);
       if (!ownerPath || seenOwners.has(identity)) {
         warnings.push(`源码认领中的 Feature/接口归属或行区间无效/重复：${file}`); validClaims = false; continue;
@@ -247,6 +352,10 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
         !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !validRange(segment.range, data.lineCount) ||
         !claim.ranges.some(([start, end]) => segment.range[0] >= start && segment.range[1] <= end)))) {
         warnings.push(`源码伪代码子段必须有非空内容、有效闭区间且完整位于本 Feature/接口的单个认领区间内：${file} → ${ownerPath}`); validClaims = false; continue;
+      }
+      if (claim.ranges.length > 0 && !/\.md$/i.test(file) && directOwner?.feature?.isFuture !== true &&
+          (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.length === 0)) {
+        warnings.push(`当前 Feature/接口认领的源码段缺少非空伪代码关联：${file} → ${ownerPath}`);
       }
       for (const segment of claim.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
       if (claim.owner?.kind === "feature" && claim.ranges.length > 0) {
@@ -315,7 +424,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     document.resolvedImplementationFiles = stats.map(({ path: file }) => file);
     document.resolvedImplementationFileStats = stats;
   }
-  return { sourceFiles, owners, claimsByPath, warnings, sourceData };
+  return { sourceFiles, owners, claimsByPath, warnings: groupFileClaimWarnings(warnings), sourceData };
 }
 
 module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files, readSource };

@@ -8,7 +8,7 @@ register();
 import { PROJECTS_ROOT } from "../../../src/Workspace/catalogRoot.ts";
 import { listProjectTags, loadProjectAtTag, loadSourceDiff } from "../../../src/Workspace/projectHistory.ts";
 
-const MAIN_PROJECT = "010-my-ai-workspace";
+const MAIN_PROJECT = "010-my-alpha-workspace";
 const UNSUPPORTED_ALPHA_TAG = "alpha-1.5.000";
 
 test("project tags: legacy Alpha schemas are excluded without compatibility mode", () => {

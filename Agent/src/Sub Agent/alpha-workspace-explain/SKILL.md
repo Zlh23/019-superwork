@@ -9,7 +9,7 @@ description: Explain how a selected, registered Alpha Workspace project is used 
 
 **Name:** `alpha-workspace-explain`
 
-**Role:** Main Agent. User-facing, read-only project guide.
+**Role:** Sub Agent. Performs the read-only project guide; Main routes the question and delivers the concise user-facing result.
 
 **Input:** Explicit registered `project`, explicit `target` (`main` or `demo`), and the user's question about the project's purpose, startup, or usage.
 

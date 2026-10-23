@@ -27,13 +27,13 @@ test('VersionHistoryControl opens project history in a modal and closes on reque
     Object.assign(globalThis, saved);
   });
 
-  await act(() => root.render(React.createElement(VersionHistoryControl, { history, projectName: '010-my-ai-workspace' })));
+  await act(() => root.render(React.createElement(VersionHistoryControl, { history, projectName: '010-my-alpha-workspace' })));
   const open = dom.window.document.querySelector('.workbench-version-history-button');
   assert.ok(open);
   await act(() => open.click());
   const dialog = dom.window.document.querySelector('[role="dialog"]');
   assert.ok(dialog);
-  assert.ok(dialog.textContent.includes('010-my-ai-workspace'));
+  assert.ok(dialog.textContent.includes('010-my-alpha-workspace'));
   assert.ok(dialog.textContent.includes('alpha-1.8.000'));
   assert.ok(dialog.textContent.includes('Feature 可关联测试用例。'));
 

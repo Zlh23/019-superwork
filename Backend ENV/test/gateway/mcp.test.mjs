@@ -83,7 +83,7 @@ test('keeps existing read-only project routes available', async t => {
   const { origin } = await startServer(t);
   const response = await fetch(`${origin}/api/projects`);
   assert.equal(response.status, 200);
-  assert.ok((await response.json()).projects.includes('010-my-ai-workspace'));
+  assert.ok((await response.json()).projects.includes('010-my-alpha-workspace'));
 });
 
 test('project initialize registers an existing empty project through MCP', async t => {
@@ -185,6 +185,44 @@ test('test ownership diagnostics stay within the selected Main or Demo target', 
   assert.doesNotMatch(main.warnings.join('\n'), /demo behavior|Demo ENV/);
   assert.match(demo.warnings.join('\n'), /demo behavior/);
   assert.doesNotMatch(demo.warnings.join('\n'), /main behavior|Main ENV/);
+});
+
+test('Main and Demo status and project snapshot return isolated document warnings', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  project.data.versionLabel = 'Alpha 0.1.000';
+  project.data.environments.push({
+    name: 'Demo ENV',
+    scope: 'demo',
+    overview: { description: 'Demo', dependencies: 'Demo dependencies', communication: 'Demo communication', startup: 'Demo startup' },
+    domains: [{
+      name: 'Demo Domain',
+      introMarkdown: 'Demo domain',
+      aspects: [{
+        aspect: 'Demo Aspect',
+        featureGroups: [{ title: 'Behavior', features: [{ summary: 'demo behavior', descriptionMarkdown: 'Demo feature.', isFuture: false }] }],
+      }],
+    }],
+  });
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
+  const client = await connect(origin, clients);
+  const main = await call(client, 'status', { project: project.name, target: 'main' });
+  const demo = await call(client, 'status', { project: project.name, target: 'demo' });
+  assert.equal(main.isError, undefined);
+  assert.equal(demo.isError, undefined);
+  assert.ok(main.value.warnings.some(warning => warning.includes('Backend ENV')));
+  assert.doesNotMatch(main.value.warnings.join('\n'), /Demo ENV|demo behavior|Demo 项目详情/);
+  assert.ok(demo.value.warnings.some(warning => warning.includes('Demo ENV')));
+  assert.ok(demo.value.warnings.some(warning => warning.includes('demo behavior')));
+  assert.ok(demo.value.warnings.some(warning => warning.includes('Demo 项目详情')));
+  assert.doesNotMatch(demo.value.warnings.join('\n'), /versionLabel/);
+  assert.doesNotMatch(demo.value.warnings.join('\n'), /Backend ENV|Read project data/);
+
+  const snapshotResponse = await fetch(`${origin}/api/project?name=${encodeURIComponent(project.name)}`);
+  assert.equal(snapshotResponse.status, 200);
+  const snapshot = await snapshotResponse.json();
+  assert.deepEqual(snapshot.diagnosticsByTarget.main.warnings, main.value.warnings);
+  assert.deepEqual(snapshot.diagnosticsByTarget.demo.warnings, demo.value.warnings);
 });
 
 test('MCP supports concurrent Agent sessions and reconnects after a client closes', async t => {

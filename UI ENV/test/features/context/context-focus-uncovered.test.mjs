@@ -12,12 +12,13 @@ import { focusToken } from '../../../src/Context/focusToken.ts';
 
 function makeDualViewProject(name) {
   return {
-    version: 'Alpha 1.9',
-    projectVersionLabel: 'Alpha 1.9',
+    version: 'Alpha 1.10.000',
+    projectVersionLabel: 'Alpha 1.10.000',
     name,
     path: '',
     errors: [],
     warnings: [],
+    diagnosticsByTarget: { main: { ok: true, errors: [], warnings: [] }, demo: { ok: true, errors: [], warnings: [] } },
     projectDoc: { path: '', markdown: '', headText: '' },
     demoDoc: { path: '', markdown: '', headText: '' },
     environments: [

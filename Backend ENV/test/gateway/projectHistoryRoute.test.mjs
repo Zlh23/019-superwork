@@ -9,7 +9,7 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-const MAIN_PROJECT = "010-my-ai-workspace";
+const MAIN_PROJECT = "010-my-alpha-workspace";
 const UNSUPPORTED_ALPHA_TAG = "alpha-1.5.000";
 
 test("GET /api/project/tags returns tags for main project", async (t) => {

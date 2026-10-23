@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("项目路线图 Skill 为现有项目提供只读且有证据的优先级计划", () => {
-  const skillPath = path.join(root, "src", "Main Agent", "alpha-workspace-roadmap", "SKILL.md");
+  const skillPath = path.join(root, "src", "Sub Agent", "alpha-workspace-roadmap", "SKILL.md");
   assert.ok(fs.existsSync(skillPath), "Roadmap Skill 文件存在");
 
   const markdown = fs.readFileSync(skillPath, "utf8");

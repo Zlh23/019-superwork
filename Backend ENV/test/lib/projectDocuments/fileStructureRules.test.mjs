@@ -24,6 +24,7 @@ function fixture(t,files,domains,claims={}) {
     schemaVersion: 5,
     name: "Demo",
     summaryMarkdown: "Demo project",
+    versionLabel: "Alpha 1.0.000",
     sourceOwnership: claims,
     environments: [{
       name: "Backend ENV",
@@ -35,7 +36,7 @@ function fixture(t,files,domains,claims={}) {
           const interfaces=(d.interfaces||[]).filter(iface=>(a.implementedInterfaces||[]).includes(iface.sig));
           return {
             aspect: a.aspect,
-            featureGroups: [...(a.featureGroups || []), ...(interfaces.length ? [{title:"Interface",features:interfaces.map(i=>({summary:i.sig,descriptionMarkdown:i.markdown||"",isFuture:false}))}] : [])]
+            featureGroups: [...(a.featureGroups || []), ...(interfaces.length ? [{title:"Interface",features:interfaces.map(i=>({summary:i.sig,title:i.title,descriptionMarkdown:i.markdown||"",isFuture:false}))}] : [])]
           };
         })
       }))
@@ -45,6 +46,31 @@ function fixture(t,files,domains,claims={}) {
 
   return {dir,docsDir,workspace:readProject(docsDir)};
 }
+
+test('当前产品版本必须遵循 Alpha 三段格式并与最新历史记录一致',t=>{
+  const {docsDir,workspace}=fixture(t,[],[]);
+  workspace.projectVersionLabel='Alpha 2.4.009';
+  workspace.versionHistory={entries:[{version:'Alpha 2.4.009',tag:'alpha-2.4.009'}]};
+  let warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.doesNotMatch(warnings,/versionLabel|versionHistory 最新/);
+
+  workspace.projectVersionLabel='Alpha 2.4.09';
+  warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/versionLabel「Alpha 2\.4\.09」格式无效/);
+
+  workspace.projectVersionLabel='Alpha 2.4.010';
+  workspace.versionHistory.entries[0]={version:'Alpha 2.4.009',tag:'alpha-2.4.008'};
+  warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/与 versionHistory 最新版本「Alpha 2\.4\.009」不一致/);
+  assert.match(warnings,/versionHistory 最新 tag「alpha-2\.4\.008」与版本「Alpha 2\.4\.009」不一致/);
+});
+
+test('缺少当前产品版本时产生明确警告',t=>{
+  const {docsDir,workspace}=fixture(t,[],[]);
+  workspace.projectVersionLabel='';
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/项目缺少当前产品版本 versionLabel/);
+});
 
 test('Domain names are globally unique',t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'domain-unique-'));
@@ -198,6 +224,70 @@ test('every Feature Group must contain at least one project Feature',t=>{
   const result=validateDocumentRules(docsDir,{workspace});
   assert.ok(result.warnings.some(warning=>warning.includes('Feature Group「Empty group」必须至少包含一个 Feature')));
   assert.deepEqual(result.errors, []);
+});
+
+test('当前 Feature 展示名无汉字或详情只有标题时产生警告',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{
+    name:'Example',
+    aspects:[{aspect:'Reading',featureGroups:[{title:'Behavior',features:[
+      {summary:'English feature name',descriptionMarkdown:'# A heading only'},
+      {summary:'中文功能名称',descriptionMarkdown:'# 详情\n\n说明了可观察的行为。'},
+    ]}]}],
+  }]);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.match(warnings,/Feature 展示名称「English feature name」不含中文字符/);
+  assert.match(warnings,/Feature「English feature name」缺少实质性详细描述/);
+  assert.doesNotMatch(warnings,/Feature 展示名称「中文功能名称」不含中文字符/);
+  assert.doesNotMatch(warnings,/Feature「中文功能名称」缺少实质性详细描述/);
+});
+
+test('Interface Feature 使用中文标题校验展示名称而非调用签名',t=>{
+  const {docsDir,workspace}=fixture(t,[],[{
+    name:'Example',
+    aspects:[{aspect:'Reading',featureGroups:[{title:'Interface',features:[{
+      summary:'readProject(): Project',title:'读取项目',descriptionMarkdown:'# 读取项目\n\n返回指定项目的数据。',
+    }]}]}],
+  }]);
+  const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
+  assert.doesNotMatch(warnings,/Feature 展示名称「读取项目」不含中文字符/);
+});
+
+test('当前源码认领缺少伪代码时警告且未来 Feature 豁免',t=>{
+  const source='Backend ENV/src/Example/reader.ts';
+  const content='export const value = 1;\n';
+  const notes='Backend ENV/src/Example/notes.md';
+  const notesContent='# Feature notes\n';
+  const interfaceSource='Backend ENV/src/Example/interface.ts';
+  const interfaceContent='export function read() { return 1; }\n';
+  const sha256=createHash('sha256').update(content).digest('hex');
+  const notesSha256=createHash('sha256').update(notesContent).digest('hex');
+  const interfaceSha256=createHash('sha256').update(interfaceContent).digest('hex');
+  const {docsDir,workspace}=fixture(t,[[source,content],[notes,notesContent],[interfaceSource,interfaceContent]],[{
+    name:'Example',
+    aspects:[{aspect:'Reading',featureGroups:[
+      {title:'Behavior',features:[
+        {summary:'读取功能',descriptionMarkdown:'读取并返回当前值。'},
+        {summary:'未来功能',descriptionMarkdown:'未来计划中的行为。',isFuture:true},
+      ]},
+      {title:'Interface',features:[{summary:'read(): number',title:'读取数值',descriptionMarkdown:'读取并返回数值。'}]},
+    ]}],
+  }],{
+    [source]:{sha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Reading',groupTitle:'Behavior',featureSummary:'读取功能'},ranges:[[1,1]]}]},
+    [notes]:{sha256:notesSha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Reading',groupTitle:'Behavior',featureSummary:'读取功能'},ranges:[[1,1]]}]},
+    [interfaceSource]:{sha256:interfaceSha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Reading',groupTitle:'Interface',featureSummary:'read(): number'},ranges:[[1,1]]}]},
+  });
+  const initialWarnings=validateDocumentRules(docsDir,{workspace}).warnings;
+  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(source)));
+  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(interfaceSource)));
+  assert.ok(!initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(notes)));
+  workspace.sourceOwnership[source].claims[0].pseudocodeSegments=[{range:[1,1],pseudocode:'读取并返回当前值'}];
+  workspace.sourceOwnership[interfaceSource].claims[0].pseudocodeSegments=[{range:[1,1],pseudocode:'读取并返回数值'}];
+  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')));
+  workspace.sourceOwnership[source].claims[0].pseudocodeSegments=[];
+  workspace.sourceOwnership[interfaceSource].claims[0].pseudocodeSegments=[];
+  workspace.environments[0].parts.domains[0].documents[0].reading.featureGroups[0].features[0].isFuture=true;
+  workspace.environments[0].parts.domains[0].documents[0].reading.featureGroups[1].features[0].isFuture=true;
+  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')));
 });
 
 test('every current Feature needs its own valid source claim; future Features are exempt',t=>{

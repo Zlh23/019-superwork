@@ -9,7 +9,8 @@ import { safeProjectDir } from "@backend/Workspace/projectPath";
 import { initializeProject } from "@backend/Workspace/projectDiscovery";
 import { searchProject } from "./searchProject";
 
-type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null };
+type FeatureState = { name: string; type: string; initialValue: string; persistence: string; writers: string; readers: string; lifecycle: string };
+type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null; state?: FeatureState };
 type InterfaceFeature = Feature;
 type FeatureGroup = { title: string; features: Feature[] };
 type AspectDoc = {
@@ -23,7 +24,9 @@ type DomainDoc = {
 };
 type LegacyInterfaceDoc = { sig: string; markdown: string; implementation?: { path: string; line: number } | null };
 type EnvironmentOverview = { description: string; dependencies: string; communication: string; startup: string };
-type EnvironmentDoc = { name: string; scope?: "main" | "demo"; overview: EnvironmentOverview; domains: DomainDoc[] };
+type EnvironmentScript = { script: string; timeoutMs?: number; readinessUrl?: string };
+type EnvironmentExecution = { build?: EnvironmentScript; install?: EnvironmentScript; start?: EnvironmentScript; versionCheck?: EnvironmentScript; devStart?: EnvironmentScript; installDirectory?: string };
+type EnvironmentDoc = { name: string; scope?: "main" | "demo"; overview: EnvironmentOverview; execution?: EnvironmentExecution; domains: DomainDoc[] };
 type VersionHistoryEntry = { version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] };
 type VersionHistory = { agentRules: string[]; entries: VersionHistoryEntry[] };
 type McpTarget = "main" | "demo";
@@ -51,8 +54,9 @@ type ProjectDoc = {
 };
 
 const require = createRequire(import.meta.url);
-const { validateDocumentRules } = require("../FileRules/public.cjs") as {
+const { validateDocumentRules, validateDocumentRulesForTarget } = require("../FileRules/public.cjs") as {
   validateDocumentRules(docsDir: string, options: { workspace: unknown; testScope?: "main" | "demo" }): { errors: string[]; warnings: string[] };
+  validateDocumentRulesForTarget(docsDir: string, options: { workspace: unknown; target: "main" | "demo" }): { errors: string[]; warnings: string[] };
 };
 const { testInventory } = require("../FileRules/testOwnership.cjs") as {
   testInventory(projectDir: string, environments: EnvironmentDoc[]): Map<string, { path: string; sha256: string; lineCount: number; tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
@@ -65,6 +69,15 @@ const interfaceImplementationSchema = z.object({
   path: z.string().trim().min(1).refine(value => !value.startsWith("/") && !value.includes("\\") && !value.includes("\0") && value.split("/").every(segment => segment && segment !== "." && segment !== ".."), "必须是项目内 POSIX 源码路径"),
   line: z.number().int().positive(),
 }).strict();
+const featureStateSchema = z.object({
+  name: z.string().trim().min(1).describe("状态名"),
+  type: z.string().trim().min(1).describe("状态类型"),
+  initialValue: z.string().trim().min(1).describe("初始值"),
+  persistence: z.string().trim().min(1).describe("持久化方式"),
+  writers: z.string().trim().min(1).describe("写入方"),
+  readers: z.string().trim().min(1).describe("读取方"),
+  lifecycle: z.string().trim().min(1).describe("生命周期"),
+}).strict();
 const featureGroupSchema = z.object({
   title: z.string().trim(),
   features: z.array(z.object({
@@ -73,14 +86,47 @@ const featureGroupSchema = z.object({
     isFuture: z.boolean().default(false),
     title: z.string().trim().min(1).optional(),
     implementation: interfaceImplementationSchema.nullable().optional(),
-  }).strict()),
-}).strict();
+    state: featureStateSchema.optional(),
+  }).strict().superRefine((feature, context) => {
+    if (feature.state && /^\s{0,3}#{1,6}\s+状态定义\s*$/mu.test(feature.descriptionMarkdown)) {
+      context.addIssue({ code: "custom", path: ["descriptionMarkdown"], message: "状态字段必须保存在 state 对象中，不得重复写入详情 Markdown" });
+    }
+  })),
+}).strict().superRefine((group, context) => {
+  group.features.forEach((feature, index) => {
+    if (group.title === "State" && !feature.state) {
+      context.addIssue({ code: "custom", path: ["features", index, "state"], message: "State Feature 必须完整提供 name、type、initialValue、persistence、writers、readers、lifecycle" });
+    }
+    if (group.title !== "State" && feature.state) {
+      context.addIssue({ code: "custom", path: ["features", index, "state"], message: "state 字段只允许出现在 State Feature Group" });
+    }
+  });
+});
 const environmentOverviewSchema = z.object({
   description: z.string().optional(),
   dependencies: z.string().optional(),
   communication: z.string().optional(),
   startup: z.string().optional(),
 }).strict();
+const environmentScriptSchema = z.object({
+  script: z.string().min(1).max(64_000).refine(value => !value.includes("\0") && value.trim().length > 0, "脚本不能为空或包含 NUL 字符"),
+  timeoutMs: z.number().int().min(1000).max(3_600_000).optional(),
+  readinessUrl: z.string().url().optional().refine(value => {
+    if (value === undefined) return true;
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname.toLowerCase());
+    } catch { return false; }
+  }, "启动就绪 URL 必须使用 loopback HTTP(S) 地址"),
+}).strict();
+const environmentExecutionSchema = z.object({
+  build: environmentScriptSchema.optional(),
+  install: environmentScriptSchema.optional(),
+  start: environmentScriptSchema.optional(),
+  versionCheck: environmentScriptSchema.optional(),
+  devStart: environmentScriptSchema.optional(),
+  installDirectory: z.string().trim().min(1).refine(value => value === "." || (!value.startsWith("/") && !value.includes("\\") && !value.includes("\0") && value.split("/").every(part => part && part !== "." && part !== "..")), "必须是 Environment 内的相对安装目录").optional(),
+}).strict().refine(value => Object.keys(value).length > 0, "至少登记一个可执行阶段");
 const versionHistoryEntrySchema = z.object({
   version: z.string().trim().min(1),
   tag: z.string().trim().min(1).optional(),
@@ -228,6 +274,8 @@ function migrateLegacyInterfaces(projectName: string) {
 
 function asWorkspace(data: ProjectDoc) {
   return {
+    projectVersionLabel: data.versionLabel || "",
+    versionHistory: data.versionHistory,
     demoSummaryMarkdown: data.demoSummaryMarkdown || "",
     environments: data.environments.map((environment) => ({
       name: environment.name,
@@ -354,12 +402,8 @@ function errorResult(error: unknown, state: ProjectState | null = null) {
 
 function readProjectState(projectName: string, target: McpTarget = "main"): ProjectState {
   const { data, docsDir } = readProject(projectName);
-  const diagnostics = validateDocumentRules(docsDir, { workspace: asWorkspace(data), testScope: target }).warnings;
-  const inScope = data.environments.filter((environment) => targetEnvironment(environment, target)).map((environment) => environment.name);
-  const outOfScope = data.environments.filter((environment) => !targetEnvironment(environment, target)).map((environment) => environment.name);
-  const warnings = diagnostics.filter((warning) =>
-    !outOfScope.some((name) => warning.includes(name)) && (inScope.length === 0 || inScope.some((name) => warning.includes(name)) || !data.environments.some((environment) => warning.includes(environment.name))));
-  return { project: projectName, target, warnings };
+  const diagnostics = validateDocumentRulesForTarget(docsDir, { workspace: asWorkspace(data), target });
+  return { project: projectName, target, warnings: diagnostics.warnings };
 }
 
 function tryReadProjectState(projectName: string, target: McpTarget = "main"): ProjectState | null {
@@ -534,8 +578,9 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
       }
     }
     const sourcePrefix = target === "demo" ? `.Demo/${environment.name}/src/` : `${environment.name}/src/`;
-    if (!sourceRoot.startsWith(sourcePrefix)) throw new Error(`源码路径不属于当前 target=${target}：${sourcePath}`);
-    const sourceDomain = sourceRoot.slice(sourcePrefix.length).split("/")[0] || "";
+    const rootPythonSource = target === "main" && data.environments.filter((item) => (item.scope || "main") === "main").length === 1 && /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(sourcePath) && !sourcePath.startsWith("tests/");
+    if (!sourceRoot.startsWith(sourcePrefix) && !rootPythonSource) throw new Error(`源码路径不属于当前 target=${target}：${sourcePath}`);
+    const sourceDomain = rootPythonSource ? "shared" : sourceRoot.slice(sourcePrefix.length).split("/")[0] || "";
     if (!sourceDomain || (sourceDomain !== "shared" && sourceDomain !== domainName)) {
       throw new Error(`源码必须位于对应 Domain 或 shared 目录：${sourcePath} → ${claim.owner.aspect}`);
     }
@@ -584,7 +629,7 @@ function storedClaimAspect(claim: StoredSourceClaim) {
   return "owner" in claim ? claim.owner.aspect : claim.aspect;
 }
 
-export function createMcpHandler() {
+function createMcpServer() {
   const server = new McpServer({ name: "alpha-workspace", version: "1.9.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
@@ -618,11 +663,12 @@ export function createMcpHandler() {
     return searchProject(args.project, data, args.target, args.query, args.types, args.limit);
   }));
 
-  server.registerTool("environment", { description: "按 action 管理 Environment 和项目展示配置。target 可选 main/demo，默认 main；list 和所有 CRUD 均限制在匹配 scope 的 Environment。overview 使用 description、dependencies、communication、startup 四个独立字段；description 用于概述 Environment 的用途，list 返回 scope、overview 及 Domain 子项简介；configure 的 summaryMarkdown 按 target 更新 Main 项目简介或 Demo 详情，projectName 与 versionLabel 仅允许 target=main。delete 会级联删除文档子项。成功响应均返回当前目标的 state。", inputSchema: {
+  server.registerTool("environment", { description: "按 action 管理 Environment、项目展示配置和受控 Bash 脚本。target 可选 main/demo，默认 main；list 和所有 CRUD 均限制在匹配 scope 的 Environment。overview 使用 description、dependencies、communication、startup 四个独立字段；execution 可分别登记 build/install/start、版本检测 versionCheck、DEV 开发启动 devStart 的完整脚本文本及安装目录。脚本由 Backend 保存并执行；UI 只读展示，阶段请求只传固定 stage/mode，不得传脚本、参数或工作目录。版本检查可由 Backend 静默执行；普通安装/启动要求版本匹配。configure 的 summaryMarkdown 按 target 更新 Main 项目简介或 Demo 详情，projectName 与 versionLabel 仅允许 target=main。delete 会级联删除文档子项。成功响应均返回当前目标的 state。", inputSchema: {
     ...targetedProject,
     action: environmentActionSchema.describe("list、read、create、update、delete 或 configure"),
     path: text.optional().describe("Environment 名称；read/create/update/delete 必填"),
     overview: environmentOverviewSchema.optional().describe("Environment 简介及依赖、通信、启动说明分别写入对应字段；内容可使用 Markdown 排版"),
+    execution: environmentExecutionSchema.nullable().optional().describe("可选：分别登记 build/install/start/versionCheck/devStart 的完整 Bash 脚本文本及 installDirectory。脚本原文从 MCP 写入 Backend 并由 Backend 执行，前端只展示原文和触发固定阶段；versionCheck 可静默执行，普通 install/start 由服务端强制要求版本最新。脚本从固定中性目录启动，应自行定位项目；installDirectory 是 Environment 内相对目录，. 表示 Environment 根目录。传 null 清除配置。"),
     scope: z.enum(["main", "demo"]).optional().describe("Environment 所属范围；create 默认为 main，update 可修改"),
     projectName: text.optional().describe("configure 可选：更新项目显示名，不改变 project 目录标识"),
     summaryMarkdown: text.optional().describe("configure 可选：更新当前 target 的项目级简介；main 写 summaryMarkdown，demo 写 demoSummaryMarkdown"),
@@ -633,6 +679,7 @@ export function createMcpHandler() {
       scope: environment.scope || "main",
       path: environment.name,
       overview: environmentOverview(environment),
+      execution: environment.execution,
       domains: environment.domains.map((domain) => ({
         name: domain.name,
         path: `${environment.name}.${domain.name}`,
@@ -669,16 +716,20 @@ export function createMcpHandler() {
       const name = requiredText(args.path, "path");
       const scope = args.scope ?? args.target;
       if (scope !== args.target) throw new Error(`target=${args.target} 不能创建 scope=${scope} 的 Environment`);
-      data.environments.push({ name, scope, overview: { description: args.overview?.description ?? "", dependencies: args.overview?.dependencies ?? "", communication: args.overview?.communication ?? "", startup: args.overview?.startup ?? "" }, domains: [] });
+      data.environments.push({ name, scope, overview: { description: args.overview?.description ?? "", dependencies: args.overview?.dependencies ?? "", communication: args.overview?.communication ?? "", startup: args.overview?.startup ?? "" }, ...(args.execution ? { execution: args.execution } : {}), domains: [] });
       return { created: name, scope };
     });
     if (args.action === "update") return mutate(args.project, (data) => {
       const name = requiredText(args.path, "path");
       const environment = findEnvironment(data, name, args.target);
-      if (args.overview === undefined && args.scope === undefined) throw new Error("update 至少需要 overview 或 scope");
+      if (args.overview === undefined && args.scope === undefined && args.execution === undefined) throw new Error("update 至少需要 overview、execution 或 scope");
       if (args.scope !== undefined && args.scope !== args.target) throw new Error(`target=${args.target} 不能把 Environment 移到 scope=${args.scope}`);
       if (args.overview !== undefined) environment.overview = { ...environmentOverview(environment), ...args.overview };
       if (args.scope !== undefined) environment.scope = args.scope;
+      if (args.execution !== undefined) {
+        if (args.execution === null) delete environment.execution;
+        else environment.execution = args.execution;
+      }
       return { updated: name, scope: environment.scope || "main" };
     });
     return mutate(args.project, (data) => {
@@ -730,7 +781,7 @@ export function createMcpHandler() {
     });
   }));
 
-  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。接口是固定 Interface Feature Group 中的 Feature 特化；summary 保存完整接口签名，title 保存项目内唯一的用户可读标题，descriptionMarkdown 保存完整说明与输入输出，implementation 可选 {path,line}。HTTP Interface 必须提供 title。search 用完整接口签名查找 Interface Feature 及其源码。migrateInterfaces 仅用于把当前全局 schemaVersion 4 一次迁移到 5，会把现存接口及其源码归属转为 Interface Feature Group，并移除旧的独立字段。target 可选 main/demo，默认 main；CRUD/search 限制在匹配 scope 的 Environment。", inputSchema: {
+  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。State Feature 必须通过 state 对象提供完整的 name、type、initialValue、persistence、writers、readers、lifecycle；这些数据不写在 descriptionMarkdown。其他 Feature Group 禁止 state 字段。接口是固定 Interface Feature Group 中的 Feature 特化；summary 保存完整接口签名，title 保存项目内唯一的用户可读标题，descriptionMarkdown 保存完整说明与输入输出，implementation 可选 {path,line}。HTTP Interface 必须提供 title。search 用完整接口签名查找 Interface Feature 及其源码。migrateInterfaces 仅用于把当前全局 schemaVersion 4 一次迁移到 5，会把现存接口及其源码归属转为 Interface Feature Group，并移除旧的独立字段。target 可选 main/demo，默认 main；CRUD/search 限制在匹配 scope 的 Environment。", inputSchema: {
     ...targetedProject,
     action: aspectActionSchema.describe("list、read、search、create、update、delete，或一次性 migrateInterfaces"),
     path: text.optional().describe("list 使用 Environment.Domain；read/create/update/delete 使用 Environment.Domain.Aspect"),
@@ -900,7 +951,10 @@ export function createMcpHandler() {
     const projectDir = safeProjectDir(args.project)!;
     data.testOwnership ??= {};
     const inventory = testInventory(projectDir, data.environments);
-    const inTarget = (file: string) => data.environments.some(environment => targetEnvironment(environment, args.target) && file.startsWith(`${environment.scope === "demo" ? `.Demo/${environment.name}` : environment.name}/test/`));
+    const inTarget = (file: string) => data.environments.some(environment => targetEnvironment(environment, args.target) && (
+      file.startsWith(`${environment.scope === "demo" ? `.Demo/${environment.name}` : environment.name}/test/`) ||
+      (args.target === "main" && file.startsWith("tests/") && data.environments.filter(item => (item.scope || "main") === "main").length === 1)
+    ));
     const validOwnerKeys = new Set(data.environments.filter(environment => targetEnvironment(environment, args.target)).flatMap(environment => environment.domains.flatMap(domain => domain.aspects.flatMap(aspect => aspect.featureGroups.flatMap(group => group.features.map(feature => JSON.stringify([`${environment.name}.${domain.name}.${aspect.aspect}`, group.title, feature.summary])))))));
     const entry = (file: string) => {
       const actual = inventory.get(file);
@@ -956,6 +1010,11 @@ export function createMcpHandler() {
     });
   }));
 
+  return server;
+}
+
+export function createMcpHandler() {
+  const server = createMcpServer();
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID() });
   const ready = server.connect(transport);
   return { transport, ready, close: () => server.close() };

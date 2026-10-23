@@ -58,7 +58,7 @@ Use exact field names when reasoning about or calling MCP. Do not confuse `summa
 
 ### Demo and Main responsibility boundary
 
-- Demo Agent passes the host project (currently `010-my-ai-workspace`) with `target=demo` on every MCP operation. It sees and changes only `scope=demo` records and `.Demo/` source; the host project identity does not grant permission to use `target=main`.
+- Demo Agent passes the host project (currently `010-my-alpha-workspace`) with `target=demo` on every MCP operation. It sees and changes only `scope=demo` records and `.Demo/` source; the host project identity does not grant permission to use `target=main`.
 - Evaluate a Demo only against its own confirmed target and acceptance criteria. Lack of Main integration, production readiness, adoption, or migration is not a Demo gap unless the user explicitly included it in that target.
 - Demo Agent does not decide whether a Demo result should be adopted and does not implement or migrate it into Main. When the user approves adoption, Demo Agent hands off the confirmed behavior and evidence; Main Agent owns any separate Main project change.
 - Demo repository routine work stays on `main`; do not create parallel feature branches unless the user explicitly asks.
