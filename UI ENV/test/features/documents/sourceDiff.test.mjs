@@ -24,7 +24,7 @@ test("historical-only deleted file shows in tree with 0 current lines", () => {
 
 test("SourceDiff renders historical-only files when the whole Aspect is removed", () => {
   const html = renderToStaticMarkup(React.createElement(SourceDiff, {
-    project: "demo",
+    project: "sample-project",
     tag: "alpha-1.0.001",
     aspect: "Backend.Core.RemovedAspect",
     currentSourceFiles: [],

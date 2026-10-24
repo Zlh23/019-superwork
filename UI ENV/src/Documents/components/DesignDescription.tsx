@@ -1,6 +1,6 @@
 "use client";
 
-import type { DesignReading, LegacyDemoSourceClaim, ProjectSnapshotDTO, SourceClaim } from "@/shared/bridge/appBridge";
+import type { DesignReading, ProjectSnapshotDTO, SourceClaim } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
 import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
 import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
@@ -14,7 +14,7 @@ export type FeatureLineStat = { lineCount:number; addedLines:number; removedLine
 export type FeatureLineStats = {current:Map<string,FeatureLineStat>;previous:Map<string,FeatureLineStat>;maxLineCount:number};
 type SourceDiffFile = { path:string; patch:string; binary?:boolean };
 export const featureOwnerKey=(groupTitle:string,summary:string)=>JSON.stringify([groupTitle,summary]);
-function claimMatchesFeature(claim:SourceClaim|LegacyDemoSourceClaim,aspectPath:string,groupTitle:string,summary:string) {
+function claimMatchesFeature(claim:SourceClaim,aspectPath:string,groupTitle:string,summary:string) {
   if(!("owner" in claim))return false;
   const owner=claim.owner;
   if(owner.aspect!==aspectPath)return false;

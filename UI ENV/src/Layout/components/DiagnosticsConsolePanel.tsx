@@ -8,8 +8,8 @@ function withoutOutput(job: WorkbenchExecutionJob): WorkbenchExecutionJob {
   return { ...job, output: "" };
 }
 
-export function DiagnosticsConsolePanel({ project, target, activeEnvironment, errors, warnings }: {
-  project: string; target: "main" | "demo"; activeEnvironment: string;
+export function DiagnosticsConsolePanel({ project, activeEnvironment, errors, warnings }: {
+  project: string; activeEnvironment: string;
   errors: string[]; warnings: string[];
 }) {
   const jobsRef = useRef<WorkbenchExecutionJob[]>([]);
@@ -17,16 +17,20 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
   const summaryRef = useRef<HTMLElement>(null);
   const [problemsOpen,setProblemsOpen]=useState(false);
   const [popoverPosition,setPopoverPosition]=useState({top:0,right:0});
-  const [trackedEnvironment, setTrackedEnvironment] = useState(activeEnvironment);
-  const environmentName = trackedEnvironment || activeEnvironment;
+  const [environmentSelection, setEnvironmentSelection] = useState({
+    sourceEnvironment: activeEnvironment,
+    selectedEnvironment: activeEnvironment,
+  });
+  if (environmentSelection.sourceEnvironment !== activeEnvironment) {
+    setEnvironmentSelection({ sourceEnvironment: activeEnvironment, selectedEnvironment: activeEnvironment });
+  }
+  const environmentName = environmentSelection.selectedEnvironment || activeEnvironment;
   const updateJobs = useCallback((update: (current: WorkbenchExecutionJob[]) => WorkbenchExecutionJob[]) => {
     jobsRef.current = update(jobsRef.current).slice(-32).map(withoutOutput);
   }, []);
   const upsertJob = useCallback((job: WorkbenchExecutionJob) => {
     updateJobs(current => [...current.filter(item => item.id !== job.id), job]);
   }, [updateJobs]);
-
-  useEffect(() => { setTrackedEnvironment(activeEnvironment); }, [activeEnvironment]);
 
   useEffect(() => {
     if (!project || !environmentName) { jobsRef.current = []; return; }
@@ -36,7 +40,7 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
       if (polling) return;
       polling = true;
       try {
-        const params = new URLSearchParams({ project, target, environment: environmentName });
+        const params = new URLSearchParams({ project, environment: environmentName });
         const latestResponse = await fetch(`/api/environment-execution?${params}`, { cache: "no-store" });
         const latestData = await latestResponse.json();
         if (disposed) return;
@@ -45,7 +49,7 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
         if (latest) upsertJob(latest);
         const ids = jobsRef.current.filter(job => job.status === "running").map(job => job.id);
         const updates = await Promise.all(ids.map(async id => {
-          const jobParams = new URLSearchParams({ project, target, environment: environmentName, id });
+          const jobParams = new URLSearchParams({ project, environment: environmentName, id });
           const response = await fetch(`/api/environment-execution?${jobParams}`, { cache: "no-store" });
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || "读取 Environment 任务失败");
@@ -65,14 +69,14 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
     void load();
     const interval = window.setInterval(() => { void load(); }, 700);
     return () => { disposed = true; window.clearInterval(interval); };
-  }, [environmentName, project, target, upsertJob]);
+  }, [environmentName, project, upsertJob]);
 
   useEffect(() => listenForWorkbenchConsoleRequest(request => {
-    setTrackedEnvironment(request.environmentName);
+    setEnvironmentSelection({ sourceEnvironment: activeEnvironment, selectedEnvironment: request.environmentName });
     if (request.action === "run") {
       void fetch("/api/environment-execution", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ project, target, environment: request.environmentName, stage: request.stage, mode: request.mode ?? "installed", scriptHash: request.scriptHash }),
+        body: JSON.stringify({ project, environment: request.environmentName, stage: request.stage, mode: request.mode ?? "installed", scriptHash: request.scriptHash }),
       }).then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Environment 阶段启动失败");
@@ -84,7 +88,7 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
         publishWorkbenchConsoleSnapshot({ environmentName: request.environmentName, job: null, error: message });
       });
     } else if (request.action === "stop" && request.jobId) {
-      const params = new URLSearchParams({ project, target, environment: request.environmentName, id: request.jobId });
+      const params = new URLSearchParams({ project, environment: request.environmentName, id: request.jobId });
       void fetch(`/api/environment-execution?${params}`, { method: "DELETE" }).then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "停止 Environment 阶段失败");
@@ -96,7 +100,7 @@ export function DiagnosticsConsolePanel({ project, target, activeEnvironment, er
         publishWorkbenchConsoleSnapshot({ environmentName: request.environmentName, job: null, error: message });
       });
     }
-  }), [project, target, upsertJob]);
+  }), [activeEnvironment, project, upsertJob]);
 
   const count=errors.length+warnings.length;
   useLayoutEffect(()=>{

@@ -6,11 +6,10 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { safeProjectDir } from "@backend/Workspace/projectPath";
 
 type Stage = "build" | "install" | "start";
-type Target = "main" | "demo";
 type Script = { script: string; timeoutMs?: number; readinessUrl?: string };
 type Execution = { build?: Script; install?: Script; start?: Script; versionCheck?: Script; devStart?: Script; installDirectory?: string };
 type Job = {
-  id: string; project: string; target: Target; environment: string; stage: Stage; mode: "installed" | "dev";
+  id: string; project: string; environment: string; stage: Stage; mode: "installed" | "dev";
   status: "running" | "succeeded" | "failed" | "stopped"; output: string; startedAt: string;
   finishedAt?: string; exitCode?: number | null; process: ChildProcess; timer?: NodeJS.Timeout; verifyDirectory?: string; projectVersion?: string;
 };
@@ -71,21 +70,20 @@ function resolveEnvironmentPath(environmentDirectory: string, relativePath: stri
   }
   return current;
 }
-function loadContext(project: string, target: Target, environmentName: string, stage?: Stage, mode: "installed" | "dev" = "installed") {
+function loadContext(project: string, environmentName: string, stage?: Stage, mode: "installed" | "dev" = "installed") {
   const projectDir = safeProjectDir(project);
   if (!projectDir || !fs.existsSync(projectDir) || fs.lstatSync(projectDir).isSymbolicLink()) throw new Error("项目不存在或项目名无效");
   const docsDir = path.join(projectDir, ".Alpha_Workspace");
   const docsFile = path.join(docsDir, "project.json");
   if (fs.lstatSync(docsDir).isSymbolicLink() || fs.lstatSync(docsFile).isSymbolicLink()) throw new Error("项目文档路径无效");
-  const data = JSON.parse(fs.readFileSync(docsFile, "utf8")) as { versionLabel?: string; environments?: Array<{ name: string; scope?: Target; execution?: Execution }> };
-  const environment = data.environments?.find(item => item.name === environmentName && (item.scope || "main") === target);
-  if (!environment) throw new Error(`找不到 scope=${target} 的 Environment：${environmentName}`);
-  const base = target === "demo" ? path.join(projectDir, ".Demo", environmentName) : path.join(projectDir, environmentName);
+  const data = JSON.parse(fs.readFileSync(docsFile, "utf8")) as { versionLabel?: string; environments?: Array<{ name: string; execution?: Execution }> };
+  const environment = data.environments?.find(item => item.name === environmentName);
+  if (!environment) throw new Error(`找不到 Environment：${environmentName}`);
+  const base = path.join(projectDir, environmentName);
   if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error(`Environment 目录不存在：${environmentName}`);
   const realProject = fs.realpathSync(projectDir);
   const realBase = fs.realpathSync(base);
-  const expectedParent = target === "demo" ? path.join(realProject, ".Demo") : realProject;
-  if (realBase !== path.join(expectedParent, environmentName) || !realBase.startsWith(`${realProject}${path.sep}`)) throw new Error("Environment 目录解析后越出项目边界");
+  if (realBase !== path.join(realProject, environmentName) || !realBase.startsWith(`${realProject}${path.sep}`)) throw new Error("Environment 目录解析后越出项目边界");
   const command = stage === "start" && mode === "dev" ? environment.execution?.devStart
     : stage === "build" ? environment.execution?.build
     : stage === "install" ? environment.execution?.install
@@ -97,7 +95,7 @@ function serialize(job: Job) {
   const { process: _process, timer: _timer, verifyDirectory: _verifyDirectory, projectVersion: _projectVersion, ...publicJob } = job;
   return publicJob;
 }
-function startJob(project: string, target: Target, environment: string, stage: Stage, command: Script, environmentDirectory: string, projectDirectory: string, options: { verifyDirectory?: string; installDirectory?: string; projectVersion?: string; mode?: "installed" | "dev" } = {}) {
+function startJob(project: string, environment: string, stage: Stage, command: Script, environmentDirectory: string, projectDirectory: string, options: { verifyDirectory?: string; installDirectory?: string; projectVersion?: string; mode?: "installed" | "dev" } = {}) {
   for (const [id, job] of jobs) {
     if (job.status !== "running" && job.finishedAt && Date.now() - Date.parse(job.finishedAt) > 60 * 60_000) jobs.delete(id);
   }
@@ -106,7 +104,7 @@ function startJob(project: string, target: Target, environment: string, stage: S
     if (!oldestTerminal) throw new Error("执行任务数量已达上限，请先停止正在运行的任务");
     jobs.delete(oldestTerminal.id);
   }
-  const running = [...jobs.values()].find(job => job.project === project && job.target === target && job.environment === environment && job.status === "running");
+  const running = [...jobs.values()].find(job => job.project === project && job.environment === environment && job.status === "running");
   if (running) throw new Error(`该 Environment 已有运行中的任务：${running.stage}（${running.id.slice(0, 8)}）`);
   const script = safeScript(command, `Environment「${environment}」${stage} 脚本`);
   const timeoutMs = Math.max(1000, Math.min(script.timeoutMs ?? (stage === "start" ? 3_600_000 : 15 * 60_000), 3_600_000));
@@ -116,7 +114,7 @@ function startJob(project: string, target: Target, environment: string, stage: S
     ...(options.projectVersion ? { ALPHA_WORKSPACE_VERSION: options.projectVersion } : {}),
   }, stdio: ["ignore", "pipe", "pipe"] });
   const job: Job = {
-    id: crypto.randomUUID(), project, target, environment, stage, mode: options.mode ?? "installed", status: "running",
+    id: crypto.randomUUID(), project, environment, stage, mode: options.mode ?? "installed", status: "running",
     output: "", startedAt: new Date().toISOString(), process: child, ...(options.verifyDirectory ? { verifyDirectory: options.verifyDirectory } : {}), ...(options.projectVersion ? { projectVersion: options.projectVersion } : {}),
   };
   jobs.set(job.id, job);
@@ -156,35 +154,34 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const project = params.get("project") || "", environment = params.get("environment") || "";
-    const target = (params.get("target") || "main") as Target;
-    if (!project || !environment || !["main", "demo"].includes(target)) return json({ error: "需要 project、environment 和有效的 target" }, 400);
-    const context = loadContext(project, target, environment);
+    if (!project || !environment) return json({ error: "需要 project 和 environment" }, 400);
+    const context = loadContext(project, environment);
     if (params.get("checkVersion") === "1") {
       const buildVersion = await checkBuildVersion(context.environment.execution, context.cwd, context.projectVersion, context.projectDir);
       const installation = readInstallState(context.environment.execution, context.cwd, context.projectVersion);
       return json({ buildVersion, installation });
     }
     const jobId = params.get("id");
-    const result = jobId ? jobs.get(jobId) : [...jobs.values()].filter(job => job.project === project && job.target === target && job.environment === environment).at(-1);
-    if (jobId && (!result || result.project !== project || result.target !== target || result.environment !== environment)) return json({ error: "任务不存在" }, 404);
+    const result = jobId ? jobs.get(jobId) : [...jobs.values()].filter(job => job.project === project && job.environment === environment).at(-1);
+    if (jobId && (!result || result.project !== project || result.environment !== environment)) return json({ error: "任务不存在" }, 404);
     return json({ job: result ? serialize(result) : null });
   } catch (error) { return json({ error: errorMessage(error) }, 400); }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as { project?: string; target?: Target; environment?: string; stage?: Stage; mode?: "installed" | "dev"; scriptHash?: string };
-    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => !["project", "target", "environment", "stage", "mode", "scriptHash"].includes(key))) {
+    const body = await request.json() as { project?: string; environment?: string; stage?: Stage; mode?: "installed" | "dev"; scriptHash?: string };
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => !["project", "environment", "stage", "mode", "scriptHash"].includes(key))) {
       return json({ error: "请求只能选择已登记的项目、Environment、阶段和模式；不能提交脚本、参数或工作目录" }, 400);
     }
-    const project = body.project || "", target = body.target || "main", environment = body.environment || "";
-    if (!project || !environment || !["main", "demo"].includes(target)) return json({ error: "需要 project、environment 和有效的 target" }, 400);
+    const project = body.project || "", environment = body.environment || "";
+    if (!project || !environment) return json({ error: "需要 project 和 environment" }, 400);
     if (body.stage !== "build" && body.stage !== "install" && body.stage !== "start") return json({ error: "stage 必须是 build、install 或 start" }, 400);
     const mode = body.mode ?? "installed";
     if (mode !== "installed" && mode !== "dev") throw new Error("mode 必须是 installed 或 dev");
     if (mode === "dev" && body.stage !== "start") throw new Error("DEV 模式只用于启动阶段");
     if (typeof body.scriptHash !== "string" || !/^[a-f0-9]{64}$/i.test(body.scriptHash)) throw new Error("请先读取并核对 Backend 返回的脚本预览");
-    const context = loadContext(project, target, environment, body.stage, mode);
+    const context = loadContext(project, environment, body.stage, mode);
     const execution = context.environment.execution!;
     const command = safeScript(body.stage === "start" && mode === "dev" ? execution.devStart : execution[body.stage], `Environment「${environment}」${body.stage} 脚本`);
     const currentScriptHash = createHash("sha256").update(command.script, "utf8").digest("hex");
@@ -207,7 +204,7 @@ export async function POST(request: Request) {
       const marker = path.join(resolveEnvironmentPath(context.cwd, verifyDirectory), ".alpha-workspace-install.json");
       try { if (fs.existsSync(marker)) fs.unlinkSync(marker); } catch { /* The install process will report path or permission failure. */ }
     }
-    const job = startJob(project, target, environment, body.stage, command, context.cwd, context.projectDir, { installDirectory, verifyDirectory, projectVersion: context.projectVersion, mode });
+    const job = startJob(project, environment, body.stage, command, context.cwd, context.projectDir, { installDirectory, verifyDirectory, projectVersion: context.projectVersion, mode });
     return json({ job: serialize(job) }, 202);
   } catch (error) { return json({ error: errorMessage(error) }, 400); }
 }
@@ -260,9 +257,8 @@ export async function DELETE(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const id = params.get("id") || "", project = params.get("project") || "", environment = params.get("environment") || "";
-    const target = (params.get("target") || "main") as Target;
     const job = jobs.get(id);
-    if (!job || job.project !== project || job.environment !== environment || job.target !== target) return json({ error: "任务不存在" }, 404);
+    if (!job || job.project !== project || job.environment !== environment) return json({ error: "任务不存在" }, 404);
     stopJob(job);
     return json({ job: serialize(job) });
   } catch (error) { return json({ error: errorMessage(error) }, 400); }

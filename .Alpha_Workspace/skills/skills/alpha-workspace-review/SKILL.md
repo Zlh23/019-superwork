@@ -29,10 +29,6 @@ Use `alpha-workspace-context` for the full Project → Environment → Domain �
 5. Inspect source ownership hashes and line ranges: every line must be covered exactly once by a direct Feature or Interface owner; Aspect is only an aggregate. Also inspect required Environment/`src`/Domain directories and MCP state warnings. Treat each warning as evidence to report or route, not as an MCP operation failure by default.
 6. Report actionable findings first. Separate confirmed defects from risks and unverified questions; cite the smallest relevant file/line or MCP path. Do not silently repair findings during review.
 
-## Demo Boundary
-
-Sub Agent reviews only the selected main product project. Sub Agent does not inspect or modify demo project docs, code, or Environment. Demo review routes to Demo Agent.
-
 ## Alpha compatibility
 
 Alpha versions do not promise tag or project-data compatibility. An old unreadable tag is unsupported rather than a finding for missing compatibility unless the user set that expectation.

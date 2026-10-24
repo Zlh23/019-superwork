@@ -33,4 +33,3 @@ description: Design or extend the structure, Features, and contracts of a select
 - This Skill designs Alpha Workspace documentation; it does not create a repository or runtime directory that the selected MCP does not manage.
 - Never edit backing project JSON directly.
 - Do not make `isFuture=true` Features current requirements or implementation scope unless the user explicitly activates them and the MCP record is updated/read back.
-- Sub Agent designs only routed `target=main` work. Main routes Demo requests to Demo Agent using `target=demo`; do not read or change Demo documents or `.Demo/` source.

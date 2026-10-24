@@ -22,7 +22,7 @@ test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(()=>root.render(React.createElement(DocumentWorkbench,{initialProjects:[]})));
  const html=dom.window.document.getElementById('root').innerHTML;
- for(const text of ['Environment 和 Domain 内容','Aspect 内容','aria-label="源码与警告"','aria-label="问题面板"'])assert.ok(html.includes(text));
+ for(const text of ['Environment 和 Domain 内容','Aspect 内容','aria-label="Interface 与源码"','问题，共'])assert.ok(html.includes(text));
  assert.doesNotMatch(html,/Alpha 1\.1/);
  assert.match(html,/<section class="workbench-card workbench-left"[^>]*aria-label="Environment 和 Domain 内容"><header class="workbench-toolbar" aria-label="Environment 项目工具栏">/);
  assert.doesNotMatch(html,/<div class="workbench-root"><header class="workbench-toolbar"/);
@@ -34,7 +34,7 @@ test('refresh rereads the Project directory and then reloads the selected projec
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  const requests=[];
- const snapshot={version:'Alpha 1.10.000',projectVersionLabel:'Alpha 1.10.000',name:'sample',path:'',errors:[],warnings:[],diagnosticsByTarget:{main:{ok:true,errors:[],warnings:[]},demo:{ok:true,errors:[],warnings:[]}},projectDoc:{path:'',markdown:'',headText:''},demoDoc:{path:'',markdown:'',headText:''},environments:[]};
+ const snapshot={version:'Alpha 1.11.000',projectVersionLabel:'Alpha 1.11.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(String(input),'http://localhost/');requests.push({path:url.pathname,cache:init?.cache});
   if(url.pathname==='/api/projects')return Response.json({projects:['sample','020']});
@@ -59,7 +59,7 @@ test('backend retry reloads the selected project after a failed snapshot request
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  let projectRequests=0,projectListRequests=0;
- const snapshot={version:'Alpha 1.10.000',projectVersionLabel:'Alpha 1.10.000',name:'sample',path:'',errors:[],warnings:[],diagnosticsByTarget:{main:{ok:true,errors:[],warnings:[]},demo:{ok:true,errors:[],warnings:[]}},projectDoc:{path:'',markdown:'',headText:''},demoDoc:{path:'',markdown:'',headText:''},environments:[]};
+ const snapshot={version:'Alpha 1.11.000',projectVersionLabel:'Alpha 1.11.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
  globalThis.fetch=async input=>{
   const url=new URL(String(input),'http://localhost/');
   if(url.pathname==='/api/projects'){projectListRequests+=1;return Response.json({projects:['sample']});}
@@ -81,13 +81,13 @@ test('backend retry reloads the selected project after a failed snapshot request
  assert.equal(dom.window.document.querySelector('.workbench-backend-retry'),null);
 });
 test('layout split defaults are defined by the shared workbench tree',()=>{
- assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.324,.396,.28]);
+ assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.324,.676]);
  assert.deepEqual(findSplitDefinition('environmentContent').sizes,[.3,.7]);
  assert.deepEqual(findSplitDefinition('readerComposition').sizes,[.28,.72]);
  assert.deepEqual(findSplitDefinition('readerTop').sizes,[.55,.45]);
  assert.equal(findSplitDefinition('readerComposition').axis,'vertical');
  assert.equal(findSplitDefinition('readerTop').axis,'horizontal');
- assert.deepEqual(findSplitDefinition('aspectFeatureContent').sizes,[.62,.38]);
+ assert.deepEqual(findSplitDefinition('aspectFeatureContent').sizes,[.3,.7]);
  assert.equal(findSplitDefinition('aspectInterfaceContent'),undefined);
 });
 
@@ -173,22 +173,22 @@ test('an existing Feature with a changed description remains marked without inli
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.10.000',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],diagnosticsByTarget:{main:{ok:true,errors:[],warnings:[]},demo:{ok:true,errors:[],warnings:[]}},
+  version:'Alpha 1.11.000',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
-  demoDoc:{path:'',markdown:'Demo detail',headText:'Demo detail'},
+
   ...(historical?{tag}:{}),
   environments:[{name:'Comparison Env',scope:'main',file:'',markdown:'',overview:{description:'A comparison environment',dependencies:historical?'Old dependencies':'New dependencies',communication:'Stable communication',startup:'Start command'},parts:{intro:historical?'Old environment':'New environment',domains:[
    {name:'Api',intro:historical?'Old domain':'New domain',documents:[
-    {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]},{title:'Interface',features:historical?[{summary:'interface run()',title:'历史运行标题',descriptionMarkdown:'Old README'},{summary:'interface retired()',descriptionMarkdown:'Retired README'}]:[{summary:'interface run()',title:'当前运行标题',descriptionMarkdown:'New README'}]}]}}
+    {aspect:'Aspect',path:'Comparison Env.Api.Aspect',markdown:'',resolvedImplementationFiles:['src/shared.ts',historical?'src/old.ts':'src/new.ts'],resolvedImplementationFileStats:[{path:'src/shared.ts',lineCount:8},{path:historical?'src/old.ts':'src/new.ts',lineCount:3}],reading:{featureGroups:[{title:'Runtime behavior',features:historical?[{summary:'Keeps state',descriptionMarkdown:'Old state detail'},{summary:'Removed capability',descriptionMarkdown:'Old removed detail'}]:[{summary:'Keeps state',descriptionMarkdown:'New state detail'},{summary:'Added capability',descriptionMarkdown:'New added detail'}]},{title:'Interface',features:historical?[{summary:'interface run()',title:'历史运行标题',descriptionMarkdown:'## 输入\n无\n\n## 输出\n结果\n\n## 描述\nOld README'},{summary:'interface retired()',descriptionMarkdown:'## 输入\n无\n\n## 输出\n结果\n\n## 描述\nRetired README'}]:[{summary:'interface run()',title:'当前运行标题',descriptionMarkdown:'## 输入\n无\n\n## 输出\n结果\n\n## 描述\nNew README'}]}]}}
    ]},...(historical?[{name:'Removed Domain',intro:'Only historical domain detail',documents:[{aspect:'Archive',path:'Comparison Env.Removed Domain.Archive',markdown:'',resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Archive features',features:[{summary:'Historical-only Feature',descriptionMarkdown:'Historical-only detail'}]}]}}]}]:[])
   ]}}]
  });
  const current=makeSnapshot(false),history=makeSnapshot(true);
  current.testOwnership={'Backend ENV/test/layout/state.test.mjs':{sha256:'a'.repeat(64),claims:[{owner:{kind:'feature',aspect:'Comparison Env.Api.Aspect',groupTitle:'Runtime behavior',featureSummary:'Keeps state'},tests:[{name:'keepsStateThroughReload',ranges:[[4,4]],scenario:'刷新后保留用户输入的编辑状态',input:'输入标题“新项目”并刷新页面。',expectedOutput:'刷新后标题仍显示“新项目”。',evidence:'测试断言刷新前后的标题文本一致。'}]}]}};
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample'});
- const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,Event:globalThis.Event,CustomEvent:globalThis.CustomEvent,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  const sourceRequests=[];
- globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.Event=dom.window.Event;globalThis.CustomEvent=dom.window.CustomEvent;globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  globalThis.fetch=async input=>{
   const url=new URL(String(input),'http://localhost/');
   if(url.pathname==='/api/project')return Response.json(current);
@@ -199,14 +199,13 @@ test('tag comparison stays in the original panes and lets history-only details b
  };
  const root=createRoot(dom.window.document.getElementById('root'));
  const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
- t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
+ t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.Event=saved.Event;globalThis.CustomEvent=saved.CustomEvent;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(async()=>{root.render(React.createElement(DocumentWorkbench,{initialProjects:['sample']}));await flush();});
- await act(async()=>{await flush();});
- await act(async()=>{dom.window.document.querySelector('.workbench-version-badge').click();await flush();});
- await act(async()=>{await flush();});
+ await act(async()=>{await flush(); await flush();});
  const selector=dom.window.document.querySelector('.version-comparison-tag-select select');
+ assert.ok(selector,'历史版本选择器应直接出现在工具栏');
  await act(async()=>{selector.value=tag;selector.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await flush();});
- await act(async()=>{await flush();});
+ await act(async()=>{await flush(); await flush();});
  const body=dom.window.document.getElementById('root');
  assert.equal(body.querySelectorAll('.workbench-card').length,3);
  assert.ok(body.querySelector('.workbench-toolbar'));
@@ -261,10 +260,10 @@ test('tag comparison stays in the original panes and lets history-only details b
 
 test('workbench separators keep keyboard controls and accessible bounds',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
- const saved={window:globalThis.window,document:globalThis.document,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
- globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const saved={window:globalThis.window,document:globalThis.document,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  const root=createRoot(dom.window.document.getElementById('root'));
- t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
+ t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  let value=.5;
  function Probe(){
   const [current,setCurrent]=useState(value);
@@ -288,11 +287,11 @@ test('saved workbench ratios restore within the supported numeric range',t=>{
  globalThis.window=dom.window;
  globalThis.localStorage=dom.window.localStorage;
  t.after(()=>{dom.window.close();globalThis.window=saved.window;globalThis.localStorage=saved.localStorage;});
- writePersistedLayout({splits:{workspace:[.6,.25,.15],readerComposition:[.7,.3]}});
+ writePersistedLayout({splits:{workspace:[.6,.4],readerComposition:[.7,.3]}});
  const loaded=readPersistedLayout();
- assert.deepEqual(loaded.splits.workspace,[.6,.25,.15]);
+ assert.deepEqual(loaded.splits.workspace,[.6,.4]);
  assert.deepEqual(loaded.splits.readerComposition,[.7,.3]);
- writePersistedLayout({splits:{workspace:[1.5,-1,.5],sourceReader:[Number.NaN,Number.NaN]}});
+ writePersistedLayout({splits:{workspace:[1.5,-1],sourceReader:[Number.NaN,Number.NaN]}});
  const loaded2=readPersistedLayout();
  assert.ok(loaded2.splits.workspace.every(value=>value>0&&value<1));
  assert.ok(Math.abs(loaded2.splits.workspace.reduce((sum,value)=>sum+value,0)-1)<1e-9);
@@ -308,9 +307,9 @@ test('reader tab selection restores from URL and stays when Focus changes',async
   ]},
  };
  const makeSnapshot=()=>({
-  version:'Alpha 1.10.000',projectVersionLabel:'Alpha 1.10.000',name:'sample',path:'',errors:[],warnings:[],
-  diagnosticsByTarget:{main:{ok:true,errors:[],warnings:[]},demo:{ok:true,errors:[],warnings:[]}},
-  projectDoc:{path:'',markdown:'简介',headText:'简介'},sourceOwnership:{},demoDoc:{path:'',markdown:'',headText:''},testOwnership:{},
+  version:'Alpha 1.11.000',projectVersionLabel:'Alpha 1.11.000',name:'sample',path:'',errors:[],warnings:[],
+
+  projectDoc:{path:'',markdown:'简介',headText:'简介'},sourceOwnership:{},testOwnership:{},
   environments:[{name:'Sample ENV',scope:'main',file:'',markdown:'',overview:{description:'d',dependencies:'',communication:'',startup:''},parts:{intro:'',domains:[{name:'Api',intro:'domain',documents:[aspect]}]}}],
  });
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample&reader=tests'});
@@ -339,9 +338,9 @@ test('comparison tag restores from URL and loads the historical snapshot',async 
  const tag='alpha-1.1.060';
  const documents=[{aspect:'Aspect',path:'Cmp ENV.Api.Aspect',markdown:'',resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Runtime',features:[{summary:'Same',descriptionMarkdown:'now'}]},{title:'Interface',features:[]}]}}];
  const current={
-  version:'Alpha 1.10.000',projectVersionLabel:'Alpha 1.10.000',name:'sample',path:'',errors:[],warnings:[],
-  diagnosticsByTarget:{main:{ok:true,errors:[],warnings:[]},demo:{ok:true,errors:[],warnings:[]}},
-  projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{},demoDoc:{path:'',markdown:'',headText:''},testOwnership:{},
+  version:'Alpha 1.11.000',projectVersionLabel:'Alpha 1.11.000',name:'sample',path:'',errors:[],warnings:[],
+
+  projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{},testOwnership:{},
   environments:[{name:'Cmp ENV',scope:'main',file:'',markdown:'',overview:{description:'now',dependencies:'',communication:'',startup:''},parts:{intro:'',domains:[{name:'Api',intro:'now domain',documents}]}}],
  };
  const history={...current,tag,projectVersionLabel:'Alpha 1.1.060',environments:[{...current.environments[0],overview:{...current.environments[0].overview,description:'was'},parts:{intro:'',domains:[{name:'Api',intro:'was domain',documents}]}}]};

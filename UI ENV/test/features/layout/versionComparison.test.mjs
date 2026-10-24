@@ -2,23 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRows } from "../../../src/Layout/versionComparison.ts";
 
-function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", demoDescription = "Demo", environments = [], ownership = {} } = {}) {
+function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.10.000",
+    version: "Alpha 1.11.000",
     projectVersionLabel: version,
     name,
     path: "010-my-alpha-workspace",
     errors: [],
     warnings: [],
     projectDoc: { path: ".Alpha_Workspace/project.json", markdown: description, headText: description },
-    demoDoc: { path: ".Alpha_Workspace/project.json#demo", markdown: demoDescription, headText: demoDescription },
     environments,
     sourceOwnership: ownership,
   };
 }
 
 function environment({ name = "UI ENV", intro = "UI", domains = [] } = {}) {
-  return { name, scope: "main", file: ".Alpha_Workspace/project.json", markdown: intro, overview: { description: "", dependencies: "", communication: "", startup: "" }, parts: { intro, domains } };
+  return { name, file: ".Alpha_Workspace/project.json", markdown: intro, overview: { description: "", dependencies: "", communication: "", startup: "" }, parts: { intro, domains } };
 }
 
 function domain({ name = "Layout", intro = "Layout", documents = [] } = {}) {
@@ -35,16 +34,13 @@ function rows(current, previous) { return computeProjectSnapshotDiffs(current, p
 
 test("project identity and descriptions compare their current and historical values", () => {
   const result = rows(
-    snapshot({ name: "New Name", version: "alpha-1.1.061-demo", description: "New project", demoDescription: "New Demo details" }),
-    snapshot({ name: "Old Name", version: "alpha-1.1.060", description: "Old project", demoDescription: "Old Demo details" }),
+    snapshot({ name: "New Name", version: "alpha-1.1.061", description: "New project" }),
+    snapshot({ name: "Old Name", version: "alpha-1.1.060", description: "Old project" }),
   );
-  assert.deepEqual(result.filter(item => item.section === "项目").slice(1).map(item => item.kind), ["modified", "modified", "modified", "modified"]);
+  assert.deepEqual(result.filter(item => item.section === "项目").slice(1).map(item => item.kind), ["modified", "modified", "modified"]);
   const description = result.find(item => item.key === "project/description");
   assert.equal(description.current, "New project");
   assert.equal(description.previous, "Old project");
-  const demoDescription = result.find(item => item.key === "project/demo-description");
-  assert.equal(demoDescription.current, "New Demo details");
-  assert.equal(demoDescription.previous, "Old Demo details");
 });
 
 test("Feature and Interface Feature detail changes are visible with both versions", () => {
@@ -118,7 +114,7 @@ test("source ownership compares paths, Feature claims, and hashes without source
   ).filter(item => item.section === "源码认领");
   assert.equal(result.find(item => item.label === "UI ENV/src/new.ts").kind, "added");
   assert.equal(result.find(item => item.label === "UI ENV/src/old.ts").kind, "removed");
-  const changedClaim = result.find(item => item.label === "认领 Aspect 与行区间" && item.key.includes("shared.ts"));
+  const changedClaim = result.find(item => item.label === "认领 Feature 与行区间" && item.key.includes("shared.ts"));
   assert.equal(changedClaim.kind, "modified");
   assert.match(changedClaim.current, /UI ENV\.Layout\.New/);
   assert.match(changedClaim.previous, /UI ENV\.Layout\.Old/);

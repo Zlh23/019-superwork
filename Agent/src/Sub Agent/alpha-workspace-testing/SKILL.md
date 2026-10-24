@@ -33,7 +33,3 @@ description: Verify a selected project's implemented behavior against Alpha Work
 - Do not perform production-impacting tests or destructive operations unless the user explicitly authorized them.
 - Report MCP document warnings separately from test failures.
 - Alpha versions do not promise compatibility. If a selected old Alpha tag is unreadable under the current schema, report it as unsupported rather than treating that as a product test failure.
-
-## Demo Boundary
-
-Sub Agent tests only the selected main product project. Sub Agent does not inspect or modify demo project docs, code, or Environment. Demo testing routes to Demo Agent.

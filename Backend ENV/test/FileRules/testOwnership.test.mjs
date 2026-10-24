@@ -34,7 +34,6 @@ function fixture(t) {
 
   const environments = [{
     name: 'Backend ENV',
-    scope: 'main',
     parts: {
       domains: [{
         name: 'FileRules',

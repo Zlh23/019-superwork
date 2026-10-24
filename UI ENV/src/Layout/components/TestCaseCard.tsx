@@ -5,7 +5,6 @@ import type { TestCase } from "@/shared/bridge/appBridge";
 
 type TestCaseCardProps = {
   project: string;
-  target: "main" | "demo";
   aspect: string;
   path: string;
   test: TestCase & Required<Pick<TestCase, "scenario" | "input" | "expectedOutput" | "evidence">>;
@@ -18,7 +17,7 @@ function formatRanges(ranges: Array<[number, number]>) {
   return ranges.map(([start, end]) => start === end ? `${start} 行` : `${start}–${end} 行`).join("、");
 }
 
-export function TestCaseCard({ project, target, aspect, path, test, index }: TestCaseCardProps) {
+export function TestCaseCard({ project, aspect, path, test, index }: TestCaseCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [source, setSource] = useState<TestSourceResponse | null>(null);
   const [error, setError] = useState("");
@@ -32,7 +31,6 @@ export function TestCaseCard({ project, target, aspect, path, test, index }: Tes
       name: project,
       aspect,
       path,
-      target,
       testName: test.name,
       testLine: String(testLine),
     });
@@ -50,7 +48,7 @@ export function TestCaseCard({ project, target, aspect, path, test, index }: Tes
         setError(reason instanceof Error ? reason.message : "读取测试源码失败");
       });
     return () => controller.abort();
-  }, [aspect, expanded, path, project, source, target, test.name, testLine]);
+  }, [aspect, expanded, path, project, source, test.name, testLine]);
 
   return <details className="workbench-reading-test" onToggle={event => {
     const open = event.currentTarget.open;

@@ -10,7 +10,7 @@ import { loadProject } from "./loadProject";
 
 const require = createRequire(import.meta.url);
 const { testInventory } = require("../FileRules/testOwnership.cjs") as {
-  testInventory: (projectDir: string, environments: Array<{ name: string; scope?: "main" | "demo" }>) => Map<string, { tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
+  testInventory: (projectDir: string, environments: Array<{ name: string }>) => Map<string, { tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
 };
 
 const TAG_PATTERN = /^(?:alpha|beta)-\d+\.\d+\.\d{3}(?:-[a-zA-Z0-9][a-zA-Z0-9._-]*)?$/;
@@ -154,12 +154,11 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.10.000";
+  version: "Alpha 1.11.000";
   projectVersionLabel: string;
   name: string;
   path: string;
   projectDoc: { path: string; markdown: string; headText: string };
-  demoDoc: { path: string; markdown: string; headText: string };
   versionHistory: { agentRules: string[]; entries: Array<{ version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] }> };
   environments: unknown[];
   sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
@@ -235,7 +234,7 @@ function readCurrentSource(projectDir: string, sourcePath: string, maxBytes: num
   }
 }
 
-export function loadCurrentSource(name: string, aspectPath: string, sourcePath: string, options: { testName?: string; testLine?: number; target?: "main" | "demo" } = {}): SourceFileResult {
+export function loadCurrentSource(name: string, aspectPath: string, sourcePath: string, options: { testName?: string; testLine?: number } = {}): SourceFileResult {
   const dirResult = resolveProjectDir(name);
   if (dirResult.status !== 200) return dirResult;
   if (!aspectPath || aspectPath.length > 1000) return { status: 400, body: { error: "缺少或非法的 Aspect path" } };
@@ -253,9 +252,7 @@ export function loadCurrentSource(name: string, aspectPath: string, sourcePath: 
         (options.testLine !== undefined && (!Number.isSafeInteger(options.testLine) || options.testLine < 1))) {
       return { status: 400, body: { error: "测试用例名称或行号非法" } };
     }
-    const target = options.target || "main";
-    const environments = (snapshot.environments as Array<{ name: string; scope?: "main" | "demo" }> || [])
-      .filter((environment) => (environment.scope || "main") === target);
+    const environments = (snapshot.environments as Array<{ name: string }> || []);
     const inventory = testInventory(dirResult.dir, environments);
     const testCase = inventory.get(sourcePath)?.tests.find((item) =>
       item.name === options.testName && (options.testLine === undefined || item.ranges.some(([start]) => start === options.testLine)),
@@ -482,12 +479,11 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.10.000",
+        version: "Alpha 1.11.000",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,
         projectDoc: model.projectDoc,
-        demoDoc: model.demoDoc,
         versionHistory: model.versionHistory,
         environments: model.environments,
         sourceOwnership: parsed.sourceOwnership,

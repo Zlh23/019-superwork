@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSource, serveProjectSourceDiff, serveDemoTags, serveDemoCompare } from "@backend/Gateway/projectRoute";
+import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSource, serveProjectSourceDiff } from "@backend/Gateway/projectRoute";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { DELETE as deleteEnvironmentExecution, GET as getEnvironmentExecution, POST as postEnvironmentExecution, stopAllEnvironmentJobs } from "@backend/Gateway/environmentExecutionRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
@@ -20,8 +20,6 @@ const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project/compare": { GET: serveProjectCompare },
   "/api/project/source-diff": { GET: serveProjectSourceDiff },
   "/api/project/source": { GET: serveProjectSource },
-  "/api/demo/tags": { GET: serveDemoTags },
-  "/api/demo/compare": { GET: serveDemoCompare },
   "/api/projects": { GET: getProjects },
   "/api/environment-execution": { GET: getEnvironmentExecution, POST: postEnvironmentExecution, DELETE: deleteEnvironmentExecution },
 };

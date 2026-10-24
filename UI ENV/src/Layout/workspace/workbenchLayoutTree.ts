@@ -26,7 +26,7 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
       sizes: [0.14, 0.86],
       minSizes: [70, 160],
       cascade: false,
-      labels: ["项目 / Demo 详情", "Environment 内容"],
+      labels: ["项目详情", "Environment 内容"],
       children: [
         { region: "projectSummary" },
         {

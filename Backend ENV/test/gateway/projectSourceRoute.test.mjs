@@ -212,7 +212,6 @@ test("GET /api/project/source returns only an authorized test case body and its 
     path: testPath,
     testName,
     testLine: "1",
-    target: "main",
   });
   const response = await fetch(`${origin}/api/project/source?${params}`);
   assert.equal(response.status, 200);

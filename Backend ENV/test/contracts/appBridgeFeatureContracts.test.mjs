@@ -12,11 +12,10 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.10.000');
+  assert.equal(current.version, 'Alpha 1.11.000');
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');
-  assert.ok(current.demoDoc && typeof current.demoDoc.markdown === 'string');
   assert.ok(current.sourceOwnership && typeof current.sourceOwnership === 'object');
   assert.ok(current.testOwnership && typeof current.testOwnership === 'object');
 });
@@ -32,11 +31,10 @@ test('HistoricalProjectSnapshotDTO preserves the snapshot fields and identifies 
   assert.ok(historical.body.projectDoc);
 });
 
-test('EnvironmentDoc carries its scope, overview and child Domains', () => {
+test('EnvironmentDoc carries its overview and child Domains', () => {
   const current = snapshot();
   const environment = current.environments.find(item => item.name === 'Backend ENV');
   assert.ok(environment);
-  assert.equal(environment.scope, 'main');
   assert.equal(typeof environment.file, 'string');
   assert.ok(environment.file.length > 0);
   assert.ok(environment.overview);

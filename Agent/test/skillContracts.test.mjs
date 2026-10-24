@@ -56,13 +56,12 @@ function assertSkillContract(agentGroup, name) {
     assert.match(markdown, /published baseline/);
     assert.match(markdown, /synchronize the project display label and structured `versionHistory` through Alpha Workspace MCP/);
     assert.match(markdown, /Main retains the final release decision/);
-    assert.match(markdown, /Demo delivery under Demo Agent ownership/);
   }
 }
 
 test("alpha-workspace-create exposes a complete Agent Skill contract", () => assertSkillContract("Sub Agent", "alpha-workspace-create"));
 test("alpha-workspace-adopt exposes a complete Agent Skill contract", () => assertSkillContract("Sub Agent", "alpha-workspace-adopt"));
-test("alpha-workspace-delivery exposes a complete Agent Skill contract", () => assertSkillContract("Main Agent", "alpha-workspace-delivery"));
+test("alpha-workspace-delivery exposes a complete Agent Skill contract", () => assertSkillContract("Sub Agent", "alpha-workspace-delivery"));
 test("alpha-workspace-design exposes a complete Agent Skill contract", () => assertSkillContract("Sub Agent", "alpha-workspace-design"));
 test("alpha-workspace-explain exposes a complete Agent Skill contract", () => assertSkillContract("Sub Agent", "alpha-workspace-explain"));
 test("alpha-workspace-flow exposes a complete Agent Skill contract", () => assertSkillContract("Main Agent", "alpha-workspace-flow"));

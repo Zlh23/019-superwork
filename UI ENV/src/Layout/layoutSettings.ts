@@ -28,11 +28,12 @@ function migrate(value: Record<string, unknown>): PersistedLayoutState {
     return {splits};
   }
 
-  // Convert the previous per-component ratios into the new declarative split map.
+  // Convert the previous per-component ratios into the current 2-pane workspace map.
   const main = clampRatio(value.mainSplit, 0.72);
   const document = clampRatio(value.documentSplit, 0.45);
   const initial = defaults();
-  initial.splits.workspace = [main * document, main * (1 - document), 1 - main];
+  const left = main * document;
+  initial.splits.workspace = [left, 1 - left];
   initial.splits.environmentContent = [clampRatio(value.envSplit, 0.3), 1 - clampRatio(value.envSplit, 0.3)];
   return initial;
 }

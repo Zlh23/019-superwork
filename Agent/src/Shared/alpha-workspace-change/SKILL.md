@@ -21,15 +21,13 @@ An Interface is a specialized Feature in the fixed `Interface` Feature Group. Un
 
 ## 快捷入口：清警
 
-用户说“清警”时，将其视为对当前项目进行完整警告清理：分别读取 Main 与 Demo 的最新状态，按职责修复所有真实警告并读回。Main Agent 负责 Main；Demo 内容只交给 Demo Agent 通过 Cursor 处理。只有 Main 与 Demo 的警告都为零，才能报告完成；无法修复的项目必须逐项说明原因，并明确任务尚未完成。
-
 ## Impact categories (review every change; rewrite only when content is stale)
 
 For each request, list which categories *might* be affected, then update **only** records whose content is made inaccurate by actual changed behavior, configuration, or contracts. Reviewing for impact is mandatory; rewriting untouched accurate records is forbidden.
 
 | Category | MCP surface | When to update |
 | --- | --- | --- |
-| Project display metadata | `environment` `configure` (`projectName`, `summaryMarkdown`, `versionLabel`; `projectName`/`versionLabel` only on `target=main`) | Display name, project/demo summary, or toolbar version label no longer matches reality |
+| Project display metadata | `environment` `configure` (`projectName`, `summaryMarkdown`, `versionLabel`; `projectName`/`versionLabel` only on the project) | Display name, project summary, or toolbar version label no longer matches reality |
 | Environment overview | `environment` `read`/`update` — `overview.description`, `dependencies`, `communication`, `startup` | Runtime purpose, deps, external/internal links, or startup commands changed |
 | Domain responsibilities | `domain` `read`/`update` — `introMarkdown` | Domain duty wording no longer matches what the Domain does |
 | Aspect / Feature Group / Feature | `aspect` `read`/`update` (Feature Groups and Features) | Observable behavior, grouping, or Aspect composition changed; Feature-first gate for behavior |
@@ -44,13 +42,11 @@ When a version advance is authorized, use the product format `Alpha <major>.<min
 
 ## Workflow
 
-1. **Scope and maintenance gate.** Require explicit `project` and `target` on every MCP call. Use `alpha-workspace-context` (or equivalent) unless the caller already passed fresh, target-scoped MCP context and Feature readback for this task. Do not inspect or modify Demo docs/source unless `target=demo` and the Demo Agent owns the work.
    - Before a broad inventory or cross-Domain change, use `alpha-workspace-flow`'s long-context rule to decide whether independent work units need delegation. Confirm delegation is authorized, preserve one Feature-first contract and one owner per shared file/record, and send only the relevant context to each unit.
    - **Callable-maintainer check.** In the selected operating context, verify a callable maintenance Skill exists for the target project: both (a) an on-disk Skill file the operating Agent can invoke and (b) a matching MCP Interface Feature (`summary` = Skill `name`) with complete `source_ownership` for that file. Backend Skill-pair warnings appear only when an Agent Environment already exists—do not treat “no Agent Environment / no warnings” as proof that a maintainer is present.
    - **Missing contract/file pair — bootstrap (do not claim the project has a maintainer until the full pair is validated).** Prefer the shared default Interface `alpha-workspace-change`. Use the operating Agent’s already-available generic maintenance Skill plus Alpha Workspace MCP and the **target project’s** documented source-implementation workflow; do not manually copy Skill files across unrelated repos or invent paths.
      1. Confirm the target has a documented Agent source layout (or an explicitly approved convention for where Agent Skills live). If neither exists, **stop** and report that exact missing decision; do not assume a path.
      2. Route to `alpha-workspace-design` to create and read back only the missing MCP structure for the maintainer: Agent `environment` (as needed), Domain, Aspect, and the maintenance Interface Feature (same-name as the Skill), with `implementation.path`/`line` aimed at the approved layout. Read back those records and inspect `state.warnings`.
-     3. Route to Sub Agent's implementation Skill (`alpha-workspace-implementation` for `target=main`, or the Demo Agent’s implementation Skill for `target=demo`) to create the corresponding `SKILL.md` under that documented Agent source layout—not under an invented or foreign-repo path.
      4. Through MCP, register **complete** `source_ownership` for the new Skill file (full line coverage, Interface owner), then read back ownership (`hashMatches=true`) and the Interface Feature, and confirm `state.warnings` has no Skill-pair / ownership gaps for that path.
      5. Only after that validated pair exists, resume ordinary Feature-first work for the original request.
 
@@ -63,8 +59,6 @@ When a version advance is authorized, use the product format `Alpha <major>.<min
    - When working on versioned contracts or old tags, read `version_history` for manual legacy handling only; do not auto-migrate historical records.
 
 3. **Pre-change impact checklist.** Before coding, record which of the impact categories above *might* be touched (Project → Environment → Domain → Aspect / Feature Group / Feature → Interface → Skill → source ownership → version history). Prefer reading current records for categories that look relevant. Distinguish *review* (must consider) from *rewrite* (only if content is wrong after the change).
-
-4. **Route implementation** only after the contract gate. For `target=main`, Sub Agent owns the substantive requirements/design/documentation/implementation/refactor/review/testing workload. Main is the router, gathers user-only product or contract decisions, integrates cross-Domain results, and retains final acceptance. Local Agent may take only a small, fixed behavior-preserving code refactor that meets its tested O3 eligibility; other work does not flow to Local. For `target=demo`, the Demo Agent owns Demo Feature updates through MCP and only modifies Demo source. Its project-level standing permission allows it to proactively read relevant Main baseline contracts at intake, prototype, and iteration start using `target=main`, without per-task approval. Never write Main records or source from Demo work; escalate Main contract or shared integration changes to Main Agent.
 
 5. **Post-change synchronize (actual impact only).** After code/config/Skill edits, walk the impact checklist against *what actually changed*. Through MCP, update every stale record in the categories above; skip categories whose saved content remains accurate. Required alignments when applicable:
    - Project display metadata via `environment` `configure`.
@@ -90,7 +84,6 @@ When a version advance is authorized, use the product format `Alpha <major>.<min
 ## Boundaries
 
 - Planning-only and read-only requests stop before implementation.
-- Main, Sub Agent, and Local Agent use `target=main`. Demo Agent uses `target=demo` for Demo records and all Demo writes, and stays within `.Demo/` source; standing project permission lets it read only relevant Main contracts with `target=main` at stage start, never write Main. Local's single narrow code-refactor eligibility does not broaden its project scope.
 - This Skill owns the maintenance route, Feature-first gate, impact checklist, post-change MCP sync, and the shared per-reply state gate above; the responsible implementation Skill performs code changes and verification.
 - Alpha tags have no compatibility promise; use `version_history` when a task touches versioned data or old tags, and do not add adapters unless the user asks.
 - Ordinary code changes never invent version-history entries; only an explicit user-authorized version advance does.

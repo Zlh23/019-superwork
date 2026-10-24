@@ -16,9 +16,7 @@ function validateGlobalDomainNames(environments) {
   return warnings;
 }
 function prepareSourceOwnership({projectDir,environments,options}) { return buildSourceOwnershipIndex(projectDir,environments,options); }
-function environmentRoot(environment) {
-  return environment.scope === "demo" ? `.Demo/${environment.name}` : environment.name;
-}
+function environmentRoot(environment) { return environment.name; }
 function hasSubstantiveMarkdown(markdown) {
   if (typeof markdown !== "string") return false;
   const body = markdown
@@ -70,27 +68,6 @@ function validateProductVersion(workspace) {
     warnings.push(`versionHistory 最新 tag「${latest.tag}」与版本「${latestVersion}」不一致`);
   }
   return warnings;
-}
-/** @param {string} docsDir @param {{workspace: any, target: "main"|"demo"}} options */
-function validateDocumentRulesForTarget(docsDir,{workspace,target}={}) {
-  if(target!=="main"&&target!=="demo")throw new Error("target 必须是 main 或 demo");
-  if(!workspace||!Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
-  const environments=workspace.environments.filter(environment=>(environment.scope||"main")===target);
-  const sourceRoots=environments.map(environment=>`${environmentRoot(environment)}/src/`);
-  const testRoots=environments.map(environment=>`${environmentRoot(environment)}/test/`);
-  const sourceOwnership=Object.fromEntries(Object.entries(workspace.sourceOwnership||{}).filter(([file])=>
-    (target==="main"&&(file.startsWith("src/")||(/(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file)&&!file.startsWith("tests/"))))||sourceRoots.some(root=>file.startsWith(root))));
-  const mainEnvironments=environments.filter(environment=>(environment.scope||"main")==="main");
-  const testOwnership=Object.fromEntries(Object.entries(workspace.testOwnership||{}).filter(([file])=>
-    testRoots.some(root=>file.startsWith(root))||(target==="main"&&mainEnvironments.length===1&&file.startsWith("tests/"))));
-  const scopedWorkspace={
-    ...workspace,
-    environments,
-    sourceOwnership,
-    testOwnership,
-    demoSummaryMarkdown:target==="demo"?(workspace.demoSummaryMarkdown??workspace.demoDoc?.markdown):"",
-  };
-  return validateDocumentRules(docsDir,{workspace:scopedWorkspace,testScope:target,sourceOptions:{includeSharedRoot:target==="main"}});
 }
 function interfaceKey(sig) {
   let value=String(sig || "").replace(/^(?:interface|method)\s+/i, "").trim();
@@ -171,7 +148,7 @@ function interfaceContractWarnings(iface,location) {
   const route=markdown.match(/\b(?:GET|POST|PUT|PATCH|DELETE)\s+`([^`]+)`/i)?.[1]
     ||markdown.match(/^\s*(?:#{1,6}\s+)?(?:GET|POST|PUT|PATCH|DELETE)\s+(\S+)/im)?.[1];
   const routeEndpoint=route?.split("?")[0];
-  const knownRoutes=new Set(["/api/projects","/api/project","/api/project/tags","/api/project/compare","/api/project/source-diff","/api/project/source","/api/demo/tags","/api/demo/compare","/api/environment-execution","/mcp"]);
+  const knownRoutes=new Set(["/api/projects","/api/project","/api/project/tags","/api/project/compare","/api/project/source-diff","/api/project/source","/api/environment-execution","/mcp"]);
   const hasSignatureOutput=close>=0&&/^\s*:\s*\S/.test(signature.slice(close+1));
   if(!hasSignatureOutput&&!explicitOutput&&!skillOutput&&!(routeEndpoint&&knownRoutes.has(routeEndpoint)))warnings.push(`${location}: 接口输出未注明`);
   return warnings;
@@ -195,19 +172,15 @@ function validateAgentSkillInterfaces(projectDir,environments) {
   }
   return warnings;
 }
-/** @param {string} docsDir @param {{workspace: any, ownership?: any, testScope?: "main"|"demo", sourceOptions?: {includeSharedRoot?: boolean}}} options */
-function validateDocumentRules(docsDir,{workspace,ownership,testScope,sourceOptions={}}={}) {
+/** @param {string} docsDir @param {{workspace: any, ownership?: any, sourceOptions?: {includeSharedRoot?: boolean}}} options */
+function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
   const index=ownership || prepareSourceOwnership({projectDir:path.dirname(fs.realpathSync(docsDir)),environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership,...sourceOptions}});
   const warnings=[...validateGlobalDomainNames(workspace.environments),...index.warnings,...validateProductVersion(workspace)];
-  const testIndex=buildTestOwnershipIndex(path.dirname(fs.realpathSync(docsDir)),workspace.environments,workspace.testOwnership,testScope);
+  const testIndex=buildTestOwnershipIndex(path.dirname(fs.realpathSync(docsDir)),workspace.environments,workspace.testOwnership);
   warnings.push(...testIndex.warnings);
   const interfaceTitles=new Map();
   warnings.push(...validateAgentSkillInterfaces(path.dirname(fs.realpathSync(docsDir)),workspace.environments));
-  const demoSummary=workspace.demoSummaryMarkdown ?? workspace.demoDoc?.markdown;
-  if(workspace.environments.some(env=>env.scope==="demo") && (typeof demoSummary!=="string" || !demoSummary.trim())) {
-    warnings.push("Demo 项目详情 demoSummaryMarkdown 为空");
-  }
   for(const env of workspace.environments) {
     if(env.error)warnings.push(`${env.name}: ${env.error}`);
     const overview=env.parts?.overview;
@@ -253,7 +226,7 @@ function validateDocumentRules(docsDir,{workspace,ownership,testScope,sourceOpti
         }
         for(const iface of interfaceFeatures) {
           const name=interfaceKey(iface.summary);
-          if(env.scope!=='demo') {
+          {
             const title=typeof iface.title==='string'?iface.title.trim():'';
             if(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i.test(iface.summary) && !title)warnings.push(`${env.name}/${domain.name}.${iface.summary}: HTTP Interface 缺少提炼标题`);
             if(title) {
@@ -277,7 +250,7 @@ function validateDocumentRules(docsDir,{workspace,ownership,testScope,sourceOpti
         warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
         if(!owners.has(interfaceKey(iface.summary)))warnings.push(`${location}: 接口缺少实现 Aspect`);
         const implementationAspect=owners.get(interfaceKey(iface.summary));
-        if(iface.implementation && implementationAspect && env.scope!=='demo') {
+        if(iface.implementation && implementationAspect) {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
           const featureClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
             claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle==='Interface' && claim.owner.featureSummary===iface.summary &&
@@ -289,4 +262,4 @@ function validateDocumentRules(docsDir,{workspace,ownership,testScope,sourceOpti
   }
   return {ok:true,errors:[],warnings:[...new Set(warnings)]};
 }
-module.exports={prepareSourceOwnership,validateDocumentRules,validateDocumentRulesForTarget,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};
+module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.10.000 App Bridge
-  version: Alpha 1.10.000
+  title: Alpha 1.11.000 App Bridge
+  version: Alpha 1.11.000
 paths:
   /api/projects:
     get:
@@ -172,13 +172,6 @@ paths:
           schema:
             type: string
           description: Project-relative source or test file path
-        - name: target
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [main, demo]
-            default: main
         - name: testName
           in: query
           required: false
@@ -217,88 +210,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /api/demo/tags:
-    get:
-      operationId: listDemoTags
-      parameters:
-        - name: name
-          in: query
-          required: true
-          schema: *a1
-      responses:
-        "200":
-          description: Diagram Demo tags in YY-MM-DD-HH-mm format (24-hour Shanghai time), sorted newest first; legacy tags are excluded
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DemoVersionTagCatalog"
-        "400":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "500":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /api/demo/compare:
-    get:
-      operationId: compareDemoVersion
-      parameters:
-        - name: name
-          in: query
-          required: true
-          schema: *a1
-        - name: tag
-          in: query
-          required: true
-          schema: *a1
-      responses:
-        "200":
-          description: Read-only file differences between the current Diagram Demo submodule and a selected timestamp-format tag
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DemoVersionDiff"
-        "400":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
 components:
   schemas:
     FeatureGroup:
@@ -315,6 +226,25 @@ components:
       required:
         - title
         - features
+    FeatureState:
+      type: object
+      additionalProperties: false
+      properties:
+        name: *a1
+        type: *a1
+        initialValue: *a1
+        persistence: *a1
+        writers: *a1
+        readers: *a1
+        lifecycle: *a1
+      required:
+        - name
+        - type
+        - initialValue
+        - persistence
+        - writers
+        - readers
+        - lifecycle
     Feature:
       type: object
       additionalProperties: false
@@ -328,6 +258,10 @@ components:
           minLength: 1
           description: >-
             Interface Feature 的用户可读用途标题；普通 Feature 不使用此字段。
+        state:
+          description: >-
+            可选的 State Feature 结构化字段；普通 Feature 与 Interface Feature 可不提供。
+          $ref: "#/components/schemas/FeatureState"
         implementation:
           description: >-
             仅 Interface Feature 使用的可选实现位置；必须指向同一接口直接认领源码范围内的行。
@@ -424,12 +358,11 @@ components:
       additionalProperties: false
       properties:
         name: *a1
-        scope:
-          type: string
-          enum: [main, demo]
-          description: >-
-            Environment 所属的前端关注范围。main 为主项目；demo 为 Demo 项目展示范围。
         file: *a1
+        execution:
+          type: object
+          additionalProperties: true
+          description: Optional Backend-managed Environment scripts and install directory.
         overview:
           type: object
           additionalProperties: false
@@ -461,7 +394,6 @@ components:
             - domains
       required:
         - name
-        - scope
         - file
         - overview
         - parts
@@ -470,22 +402,11 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.10.000
+          const: Alpha 1.11.000
         projectVersionLabel: *a1
         name: *a1
         path: *a1
         projectDoc:
-          type: object
-          additionalProperties: false
-          properties:
-            path: *a1
-            markdown: *a1
-            headText: *a1
-          required:
-            - path
-            - markdown
-            - headText
-        demoDoc:
           type: object
           additionalProperties: false
           properties:
@@ -510,19 +431,6 @@ components:
           items: *a1
           description: >-
             可读取项目中的文档结构、内容或源码归属诊断。警告随成功快照返回，不阻断读取或 MCP 文档操作。
-        diagnosticsByTarget:
-          type: object
-          additionalProperties: false
-          properties:
-            main:
-              $ref: "#/components/schemas/TargetDiagnostics"
-            demo:
-              $ref: "#/components/schemas/TargetDiagnostics"
-          required:
-            - main
-            - demo
-          description: >-
-            当前项目分别按 Main 与 Demo target 提供 errors/warnings，供工作台隔离显示。历史快照可不包含此字段。
         versionHistory:
           $ref: "#/components/schemas/VersionHistory"
         sourceOwnership:
@@ -533,7 +441,7 @@ components:
                 items: *a1
               - $ref: "#/components/schemas/SourceOwnershipRecord"
           description: >-
-            源码路径到带 SHA-256、行段和 Feature/接口 owner 的认领记录；独立 Demo target 仍可返回旧的 Aspect 路径数组。
+            源码路径到带 SHA-256、行段和 Feature/接口 owner 的认领记录。
         testOwnership:
           type: object
           additionalProperties:
@@ -550,29 +458,12 @@ components:
         - name
         - path
         - projectDoc
-        - demoDoc
         - environments
         - errors
         - warnings
         - versionHistory
         - sourceOwnership
         - testOwnership
-    TargetDiagnostics:
-      type: object
-      additionalProperties: false
-      properties:
-        ok:
-          type: boolean
-        errors:
-          type: array
-          items: *a1
-        warnings:
-          type: array
-          items: *a1
-      required:
-        - ok
-        - errors
-        - warnings
     TestOwnershipRecord:
       type: object
       additionalProperties: false
@@ -729,90 +620,3 @@ components:
           items: *a1
       required:
         - tags
-    DemoVersionTagCatalog:
-      type: object
-      additionalProperties: false
-      properties:
-        tags:
-          type: array
-          items: *a1
-      required:
-        - tags
-    DemoVersionDiff:
-      type: object
-      additionalProperties: false
-      properties:
-        tag: *a1
-        files:
-          type: array
-          items:
-            $ref: "#/components/schemas/DemoVersionFileDiff"
-        addedLines:
-          type: integer
-        removedLines:
-          type: integer
-      required:
-        - tag
-        - files
-        - addedLines
-        - removedLines
-    DemoVersionFileDiff:
-      type: object
-      additionalProperties: false
-      properties:
-        path: *a1
-        status:
-          type: string
-          enum: [added, removed, modified]
-        patch: *a1
-        addedLines:
-          type: integer
-        removedLines:
-          type: integer
-        binary:
-          type: boolean
-      required:
-        - path
-        - status
-        - patch
-        - addedLines
-        - removedLines
-        - binary
-    SourceFile:
-      type: object
-      additionalProperties: false
-      properties:
-        path: *a1
-        content: *a1
-        ranges:
-          type: array
-          items:
-            type: array
-            prefixItems:
-              - type: integer
-                minimum: 1
-              - type: integer
-                minimum: 1
-            minItems: 2
-            maxItems: 2
-      required:
-        - path
-        - content
-    ProjectCatalog:
-      type: object
-      additionalProperties: false
-      properties:
-        projects:
-          type: array
-          items: *a1
-        root: *a1
-      required:
-        - projects
-        - root
-    Error:
-      type: object
-      additionalProperties: false
-      properties:
-        error: *a1
-      required:
-        - error

@@ -29,4 +29,3 @@ description: Validate Alpha Workspace project documentation, Feature contracts, 
 - Validation is read-only and does not certify code behavior; use `alpha-workspace-testing` for acceptance and `alpha-workspace-review` for independent implementation review.
 - Do not invent Features, paths, ownership, or interface behavior to make a report appear complete.
 - Alpha tags and project data have no compatibility guarantee; an unreadable old tag is unsupported unless the user requests another policy. Use structured `version_history` MCP for version-specific Agent instructions.
-- Sub Agent validates only routed `target=main`. Main routes Demo requests to Demo Agent, who validates `target=demo` before reading or inspecting Demo documents or `.Demo/` source.

@@ -1,5 +1,5 @@
-/** App Bridge Alpha 1.10.000: project structure, state features, execution status, and document rendering. */
-export type AppBridgeVersion = "Alpha 1.10.000";
+/** App Bridge Alpha 1.11.000: project structure, state features, execution status, and document rendering. */
+export type AppBridgeVersion = "Alpha 1.11.000";
 export type FeatureState = {name:string;type:string;initialValue:string;persistence:string;writers:string;readers:string;lifecycle:string};
 export type Feature = {summary: string; descriptionMarkdown: string; isFuture?: boolean; title?: string; implementation?: {path:string;line:number}|null; state?:FeatureState};
 export type DesignReading = {featureGroups: Array<{title: string; features: Feature[]}>};
@@ -13,7 +13,6 @@ export type TestOwner = {kind:"feature";aspect:string;groupTitle:string;featureS
 export type TestCase = {name:string;ranges:Array<[number,number]>;title?:string;scenario?:string;input?:string;expectedOutput?:string;evidence?:string};
 export type TestOwnershipClaim = {owner:TestOwner;tests:TestCase[]};
 export type TestOwnershipRecord = {sha256:string;claims:TestOwnershipClaim[]};
-export type LegacyDemoSourceClaim = {aspect:string;ranges:Array<[number,number]>};
 export type DomainDocumentFile = {
   aspect:string;path:string;markdown:string;reading?:DesignReading;
   resolvedImplementationFiles?:string[];
@@ -27,7 +26,7 @@ export type EnvironmentOverview = {description:string;dependencies:string;commun
 export type EnvironmentScript = {script:string;scriptHash?:string;timeoutMs?:number;readinessUrl?:string};
 export type EnvironmentExecution = {build?:EnvironmentScript;install?:EnvironmentScript;start?:EnvironmentScript;versionCheck?:EnvironmentScript;devStart?:EnvironmentScript;installDirectory?:string};
 export type EnvironmentDoc = {
-  name:string;scope:"main"|"demo";file:string;overview:EnvironmentOverview;execution?:EnvironmentExecution;error?:string;
+  name:string;file:string;overview:EnvironmentOverview;execution?:EnvironmentExecution;error?:string;
   parts:{overview:EnvironmentOverview;domains:EnvDomain[]};
 };
 export type ProjectDocView = {path:string;markdown:string;headText:string};
@@ -35,10 +34,10 @@ export type VersionHistoryEntry = {version:string;tag?:string;title:string;chang
 export type VersionHistoryDTO = {agentRules:string[];entries:VersionHistoryEntry[]};
 export type ProjectSnapshotDTO = {
   version:AppBridgeVersion;projectVersionLabel:string;name:string;path:string;errors:string[];warnings:string[];
-  diagnosticsByTarget?:Record<"main"|"demo",{errors:string[];warnings:string[]}>;
-  projectDoc:ProjectDocView;demoDoc:ProjectDocView;environments:EnvironmentDoc[];
+  /** @deprecated Backend may still emit this; UI Context validates only top-level errors/warnings. */
+  projectDoc:ProjectDocView;environments:EnvironmentDoc[];
   versionHistory:VersionHistoryDTO;
-  sourceOwnership:Record<string,{sha256:string;claims:Array<SourceClaim|LegacyDemoSourceClaim>}|string[]>;
+  sourceOwnership:Record<string,{sha256:string;claims:Array<SourceClaim>}>;
   testOwnership:Record<string,TestOwnershipRecord>;
 };
 export type HistoricalProjectSnapshotDTO = ProjectSnapshotDTO & {tag:string};

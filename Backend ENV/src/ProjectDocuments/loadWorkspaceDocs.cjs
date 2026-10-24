@@ -100,7 +100,6 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     // Validate required top-level fields
     if (typeof projectJson.name !== "string" || !projectJson.name.trim()) throw new Error("project.json 缺少 name");
     if (typeof projectJson.summaryMarkdown !== "string") throw new Error("project.json 缺少 summaryMarkdown");
-    if (projectJson.demoSummaryMarkdown !== undefined && typeof projectJson.demoSummaryMarkdown !== "string") throw new Error("project.json demoSummaryMarkdown 无效");
     if (projectJson.versionLabel !== undefined && typeof projectJson.versionLabel !== "string") throw new Error("project.json versionLabel 无效");
     if (!Array.isArray(projectJson.environments)) throw new Error("project.json 缺少 environments 数组");
     if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
@@ -108,8 +107,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     }
     for (const [file, record] of Object.entries(projectJson.sourceOwnership)) {
       if (typeof file !== "string") throw new Error(`sourceOwnership 项无效：${file}`);
-      // The independently managed Demo target has not yet migrated. Main ownership
-      // records must use the current Feature/Interface owner schema.
+      // Ownership records must use the current Feature/Interface owner schema.
       if (Array.isArray(record)) {
         if (record.some((owner) => typeof owner !== "string")) throw new Error(`sourceOwnership 项无效：${file}`);
         continue;
@@ -150,15 +148,8 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
       markdown: projectJson.summaryMarkdown || "",
       headText: projectJson.summaryMarkdown || "",
     };
-    const demoDoc = {
-      path: ".Alpha_Workspace/project.json",
-      markdown: projectJson.demoSummaryMarkdown || "",
-      headText: projectJson.demoSummaryMarkdown || "",
-    };
-
     const environments = projectJson.environments.map((env) => {
       if (!env || typeof env.name !== "string" || !env.name.trim()) throw new Error("environments[] 缺少 name");
-      if (env.scope !== undefined && !["main", "demo"].includes(env.scope)) throw new Error(`environments[].scope 无效（${env.name}）`);
       const overview=env.overview;
       if (!overview || typeof overview!=="object" || Array.isArray(overview) ||
           ["dependencies","communication","startup"].some((key)=>typeof overview[key]!=="string") ||
@@ -229,7 +220,6 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
 
       return {
         name: env.name,
-        scope: env.scope || "main",
         file: ".Alpha_Workspace/project.json",
         ...(execution ? { execution } : {}),
         overview: { description: overview.description || "", dependencies: overview.dependencies, communication: overview.communication, startup: overview.startup },
@@ -240,7 +230,6 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     const model = {
       name: projectJson.name.trim(),
       projectDoc,
-      demoDoc,
       environments,
       projectVersionLabel: typeof projectJson.versionLabel === "string" ? projectJson.versionLabel.trim() : "",
       versionHistory: normalizeVersionHistory(projectJson.versionHistory),

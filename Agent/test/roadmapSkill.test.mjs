@@ -12,7 +12,6 @@ test("项目路线图 Skill 为现有项目提供只读且有证据的优先级�
 
   const markdown = fs.readFileSync(skillPath, "utf8");
   assert.match(markdown, /^name: alpha-workspace-roadmap$/m);
-  assert.match(markdown, /target=main/);
   assert.match(markdown, /alpha-workspace-context/);
   assert.match(markdown, /alpha-workspace-validation/);
   assert.match(markdown, /alpha-workspace-review/);

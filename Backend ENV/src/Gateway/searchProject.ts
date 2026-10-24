@@ -232,14 +232,13 @@ function embeddingConfig(): { baseUrl: string; apiKey?: string; timeoutMs: numbe
 
 async function rankByEmbedding(
   projectName: string,
-  target: "main" | "demo",
   query: string,
   entries: SearchEntry[],
   limit: number,
 ): Promise<{ ranked: Array<{ entry: SearchEntry; score: number }>; cacheDiagnostics: string[] }> {
   const config = embeddingConfig();
   const info = await getEmbeddingInfo(config.baseUrl, config.apiKey, config.timeoutMs);
-  const cacheNamespace = JSON.stringify([projectName, target, config.baseUrl, info.model, info.revision, info.dimensions, embeddingCacheSchemaVersion]);
+  const cacheNamespace = JSON.stringify([projectName, config.baseUrl, info.model, info.revision, info.dimensions, embeddingCacheSchemaVersion]);
   const namespaceHash = stableHash(cacheNamespace);
   const cacheDirectory = join(embeddingCacheRoot(), namespaceHash);
   const cacheDiagnostics: string[] = [];
@@ -317,10 +316,8 @@ async function rankByEmbedding(
 type SearchProject = {
   name: string;
   summaryMarkdown: string;
-  demoSummaryMarkdown?: string;
   environments: Array<{
     name: string;
-    scope?: "main" | "demo";
     overview: { description?: string; dependencies: string; communication: string; startup: string };
     domains: Array<{
       name: string;
@@ -393,7 +390,6 @@ function scoreEntry(entry: SearchEntry, query: string, queryTerms: string[]) {
 export async function searchProject(
   projectId: string,
   project: SearchProject,
-  target: "main" | "demo",
   query: string,
   types: SearchType[] | undefined,
   limit: number,
@@ -403,14 +399,14 @@ export async function searchProject(
     if (!types || types.includes(entry.type)) entries.push(entry);
   };
 
-  const projectSummary=target==="main"?project.summaryMarkdown:project.demoSummaryMarkdown||"";
+  const projectSummary = project.summaryMarkdown;
   if(projectSummary.trim())add({
-    type: "project", path: ".", breadcrumbs: target==="main"?[project.name]:[project.name,"Demo"],
-    fields: [{ name: "name", value: target==="main"?project.name:"Demo", weight: 9 }, { name: "summary", value: projectSummary, weight: 5 }],
-    embeddingText: `${target==="main"?project.name:"Demo"}\n${projectSummary}`,
+    type: "project", path: ".", breadcrumbs: [project.name],
+    fields: [{ name: "name", value: project.name, weight: 9 }, { name: "summary", value: projectSummary, weight: 5 }],
+    embeddingText: `${project.name}\n${projectSummary}`,
   });
 
-  const scopedEnvironments = project.environments.filter((environment) => (environment.scope || "main") === target);
+  const scopedEnvironments = project.environments;
   const scopedAspectPaths = new Set<string>();
   for (const environment of scopedEnvironments) {
     const environmentPath = environment.name;
@@ -477,7 +473,7 @@ export async function searchProject(
     const scopedOwners = owners.filter((owner) => scopedAspectPaths.has(owner));
     if (scopedOwners.length === 0) continue;
     add({
-      type: "source", path: sourcePath, breadcrumbs: [target, sourcePath, ...scopedOwners],
+      type: "source", path: sourcePath, breadcrumbs: [sourcePath, ...scopedOwners],
       fields: [{ name: "path", value: sourcePath, weight: 12 }, { name: "aspect", value: scopedOwners.join("\n"), weight: 7 }],
     });
   }
@@ -493,7 +489,7 @@ export async function searchProject(
   let ranked = lexicalRanked;
   if (entries.some((entry) => Boolean(entry.embeddingText))) {
     try {
-      const semantic = await rankByEmbedding(projectId, target, query, entries, limit);
+      const semantic = await rankByEmbedding(projectId, query, entries, limit);
       retrievalDiagnostics.push(...semantic.cacheDiagnostics);
       const fused = new Map<string, { entry: SearchEntry; lexicalMatch?: { matchedField: string; excerpt: string }; score: number }>();
       const rrfConstant = 60;
@@ -535,7 +531,6 @@ export async function searchProject(
 
   return {
     query,
-    target,
     retrievalMode,
     ...(retrievalDiagnostics.length ? { retrievalDiagnostics } : {}),
     totalMatches: ranked.length,

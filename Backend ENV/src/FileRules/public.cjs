@@ -1,3 +1,3 @@
 "use strict";
-const {prepareSourceOwnership,validateDocumentRules,validateDocumentRulesForTarget}=require("./validateDocumentRules.cjs");
-module.exports={prepareSourceOwnership,validateDocumentRules,validateDocumentRulesForTarget};
+const {prepareSourceOwnership,validateDocumentRules}=require("./validateDocumentRules.cjs");
+module.exports={prepareSourceOwnership,validateDocumentRules};

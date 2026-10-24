@@ -83,9 +83,7 @@ export async function POST(request: Request) {
     const root = resolve(process.cwd(), "..");
     const directory = name === "Backend ENV"
       ? resolve(root, "Backend ENV")
-      : name === "Diagram Demo Environment"
-        ? resolve(root, ".Demo", "Diagram Demo Environment")
-        : null;
+      : null;
     if (!directory) return NextResponse.json({ error: "Environment 启动目录未配置" }, { status: 400 });
     const child = spawn("npm", ["run", "dev"], {
       cwd: directory,

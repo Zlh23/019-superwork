@@ -11,14 +11,13 @@ description: Perform a scoped full-document, full-code, or changed-document-and-
 
 **Role: Sub Agent.** Owns the substantive review workload and findings. Main routes the review, resolves user-only decisions, checks cross-Domain integration, and retains final acceptance.
 
-**Input:** Explicit `project` and `target=main`, one review mode (`full-documents`, `full-code`, or `changes`), required coverage boundary, baseline or change set, and any requested focus.
+**Input:** Explicit `project`, one review mode (`full-documents`, `full-code`, or `changes`), required coverage boundary, baseline or change set, and any requested focus.
 
 **Output:** Mode, checked scope and exclusions, evidence-backed prioritized findings, checks and actual results, warnings, unresolved items, and a coverage manifest for Main.
 
 ## Shared setup and rules
 
 1. Use `alpha-workspace-context` and Alpha Workspace MCP as needed. MCP records are the acceptance contract; never read `.Alpha_Workspace/project.json` directly. Explicitly pass `project` and `target` on every MCP call.
-2. For Main review, use `target=main` only. Do not inspect Demo documents, `.Demo/`, or Demo source; Demo Agent owns Demo review.
 3. Read relevant Features, Interfaces, source/test ownership and current warnings before judging code. Interface is a Feature specialization and inherits the general Feature rules. Exclude `isFuture=true` placeholders from current acceptance; absent/false means current.
 4. Do not modify reviewed source, documents, ownership, or configuration. Findings must be verified against current evidence, not inferred from warning counts or another Agent's report.
 5. State exact scope and exclusions. A review with incomplete inventory or unavailable MCP state is incomplete; do not imply full coverage.

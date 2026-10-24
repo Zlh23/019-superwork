@@ -7,12 +7,10 @@ import { useContextController } from '../../../src/Context/useContextController.
 import { writePersistedFocus } from '../../../src/Context/persistContext.ts';
 
 const makeProject = name => ({
-  version: 'Alpha 1.10.000', projectVersionLabel: 'Alpha 1.10.000', name, path: '', errors: [], warnings: [],
-  diagnosticsByTarget: { main: { ok: true, errors: [], warnings: [] }, demo: { ok: true, errors: [], warnings: [] } },
+  version: 'Alpha 1.11.000', projectVersionLabel: 'Alpha 1.11.000', name, path: '', errors: [], warnings: [],
   projectDoc: { path: '', markdown: '', headText: '' },
-  demoDoc: { path: '', markdown: '', headText: '' },
   environments: [{
-    name: 'UI ENV', scope: 'main', file: '', markdown: '',
+    name: 'UI ENV', file: '', markdown: '',
     parts: { intro: '', composition: '', domains: [
       { name: 'Layout', intro: '', documents: [] },
       {
@@ -96,7 +94,7 @@ test('project switch clears Focus while loading, ignores the prior response, the
 
 test('stale saved children are cleared when restoring a parent selection', async t => {
   const harness = await mountController(t, ['restored']);
-  writePersistedFocus('restored', 'main', {
+  writePersistedFocus('restored', {
     envName: 'UI ENV', domain: 'Removed Domain',
     internalFile: '__document__:UI ENV.Context.Context', interface: 'interface startWorkspace()', rev: 8
   });
@@ -115,7 +113,7 @@ test('stale saved children are cleared when restoring a parent selection', async
 
 test('retry after a read failure restores this project’s persisted Focus', async t => {
   const harness = await mountController(t, ['retry']);
-  writePersistedFocus('retry', 'main', {
+  writePersistedFocus('retry', {
     envName: 'UI ENV', domain: 'Context',
     internalFile: '__document__:UI ENV.Context.Context', interface: 'interface startWorkspace()', rev: 3
   });

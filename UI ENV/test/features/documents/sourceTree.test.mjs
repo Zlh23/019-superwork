@@ -107,7 +107,7 @@ test('equal line count tie-break uses stable name sort',()=>{
 test('source diff summary renders source tree with current files',()=>{
  const html=renderToStaticMarkup(
    React.createElement(SourceDiff,{
-     project:'demo',
+     project:'sample-project',
      tag:'main',
      aspect:'auth',
      currentSourceFiles:['src/auth/index.ts','src/auth/handler.ts'],
@@ -122,7 +122,7 @@ test('source diff summary renders source tree with current files',()=>{
 test('source diff shows per-file change badges',()=>{
  const html=renderToStaticMarkup(
    React.createElement(SourceDiff,{
-     project:'demo',
+     project:'sample-project',
      tag:'main',
      aspect:'auth',
      currentSourceFiles:['src/auth/index.ts'],
@@ -137,7 +137,7 @@ test('source diff shows per-file change badges',()=>{
 test('source diff shows unchanged when no files changed',()=>{
  const html=renderToStaticMarkup(
    React.createElement(SourceDiff,{
-     project:'demo',
+     project:'sample-project',
      tag:'main',
      aspect:'auth',
      currentSourceFiles:['src/auth/index.ts'],
@@ -152,7 +152,7 @@ test('source diff shows unchanged when no files changed',()=>{
 test('source diff shows no changes message for unchanged file selection',()=>{
  const html=renderToStaticMarkup(
    React.createElement(SourceDiff,{
-     project:'demo',
+     project:'sample-project',
      tag:'main',
      aspect:'auth',
      currentSourceFiles:['src/auth/index.ts'],

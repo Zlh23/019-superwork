@@ -17,8 +17,8 @@ function fixture(t, aspects, sourceClaims) {
   fs.mkdirSync(docsDir,{recursive:true});
   const projectJson={
     schemaVersion: 5,
-    name:"Demo",
-    summaryMarkdown:"Demo",
+    name:"Example",
+    summaryMarkdown:"Example",
     sourceOwnership:sourceClaims||{},
     environments:[{
       name:"Backend ENV",
@@ -55,9 +55,9 @@ test('inventory all retained source and report unclaimed files',t=>{
   const workspace=readProject(docsDir);
   const index=prepareSourceOwnership({projectDir:dir,environments:workspace.environments,options:{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}});
   const allSource=listSourceFiles(dir);
-  const unclaimed=index.warnings.filter(warning=>warning.includes('源码未被任何 Feature 或接口完整认领'));
+  const unclaimed=index.warnings.filter(warning=>warning.includes('文件尚未被完整认领'));
   assert.equal(allSource.length,4);
   assert.equal(unclaimed.length,2);
-  assert.ok(unclaimed.some(f=>f.endsWith('orphan1.ts')));
-  assert.ok(unclaimed.some(f=>f.endsWith('orphan2.ts')));
+  assert.ok(unclaimed.some(f=>f.includes('orphan1.ts')));
+  assert.ok(unclaimed.some(f=>f.includes('orphan2.ts')));
 });

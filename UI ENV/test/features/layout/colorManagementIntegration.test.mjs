@@ -8,7 +8,7 @@ import { WorkspaceLayoutProvider } from '../../../src/Layout/workspace/Workspace
 
 test('Aspect panels use the shared Domain and local Aspect color assignments', () => {
   const environment = {
-    name: 'UI ENV', scope: 'main', overview: { description: 'UI', dependencies: '', communication: '', startup: '' },
+    name: 'UI ENV', overview: { description: 'UI', dependencies: '', communication: '', startup: '' },
     parts: { domains: [{ name: 'Documents', intro: 'Reading', documents: [{
       aspect: 'Sources', path: 'UI ENV.Documents.Sources', markdown: '', resolvedImplementationFiles: [],
       reading: { featureGroups: [{ title: 'Behavior', features: [{ summary: 'Render source', descriptionMarkdown: 'Source reader.' }] }] },

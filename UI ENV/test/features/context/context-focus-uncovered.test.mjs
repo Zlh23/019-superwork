@@ -10,21 +10,19 @@ import { useContextFocus } from '../../../src/Context/useContextFocus.ts';
 import { readFeatureFocus, writeFeatureFocus, getFeatureId } from '../../../src/Context/featureFocus.ts';
 import { focusToken } from '../../../src/Context/focusToken.ts';
 
-function makeDualViewProject(name) {
+function makeProjectWithMultipleEnvironments(name) {
   return {
-    version: 'Alpha 1.10.000',
-    projectVersionLabel: 'Alpha 1.10.000',
+    version: 'Alpha 1.11.000',
+    projectVersionLabel: 'Alpha 1.11.000',
     name,
     path: '',
     errors: [],
     warnings: [],
-    diagnosticsByTarget: { main: { ok: true, errors: [], warnings: [] }, demo: { ok: true, errors: [], warnings: [] } },
     projectDoc: { path: '', markdown: '', headText: '' },
-    demoDoc: { path: '', markdown: '', headText: '' },
     environments: [
       {
         name: 'UI ENV',
-        scope: 'main',
+
         file: '',
         markdown: '',
         parts: {
@@ -54,8 +52,8 @@ function makeDualViewProject(name) {
         },
       },
       {
-        name: 'Demo ENV',
-        scope: 'demo',
+        name: 'Other ENV',
+
         file: '',
         markdown: '',
         parts: {
@@ -63,16 +61,16 @@ function makeDualViewProject(name) {
           composition: '',
           domains: [
             {
-              name: 'DemoDomain',
+              name: 'OtherDomain',
               intro: '',
               documents: [{
-                aspect: 'DemoAspect',
-                path: 'Demo ENV.DemoDomain.DemoAspect',
+                aspect: 'OtherAspect',
+                path: 'Other ENV.OtherDomain.OtherAspect',
                 markdown: '',
                 reading: {
                   featureGroups: [{
                     title: 'Interface',
-                    features: [{ summary: 'demoOnly()', descriptionMarkdown: '' }],
+                    features: [{ summary: 'otherOnly()', descriptionMarkdown: '' }],
                   }],
                 },
               }],
@@ -129,9 +127,9 @@ async function loadProject(harness, name, payload) {
   });
 }
 
-test('Main and Demo Focus stay isolated per project and survive view switches', async t => {
+test('Focus persists per project across environments without view switching', async t => {
   const harness = await mountController(t, ['isolated']);
-  await loadProject(harness, 'isolated', makeDualViewProject('isolated'));
+  await loadProject(harness, 'isolated', makeProjectWithMultipleEnvironments('isolated'));
   await act(() => harness.controller.setDocsFocus({
     envName: 'UI ENV',
     domain: 'Context',
@@ -139,35 +137,25 @@ test('Main and Demo Focus stay isolated per project and survive view switches', 
     interface: 'secondInterface()',
   }));
   assert.equal(harness.controller.focus.interface, 'secondInterface()');
-  assert.equal(harness.controller.workbenchView, 'main');
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), null);
-
-  await act(() => harness.controller.setWorkbenchView('demo'));
-  assert.equal(harness.controller.workbenchView, 'demo');
-  assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), 'demo');
-  assert.equal(harness.controller.focus.envName, 'Demo ENV');
-  assert.equal(harness.controller.focus.domain, 'DemoDomain');
-  assert.equal(harness.controller.focus.interface, 'demoOnly()');
-  assert.notEqual(readPersistedFocus('isolated', 'main')?.interface, readPersistedFocus('isolated', 'demo')?.interface);
+  assert.equal(readPersistedFocus('isolated')?.interface, 'secondInterface()');
 
   await act(() => harness.controller.setDocsFocus({
-    envName: 'Demo ENV',
-    domain: 'DemoDomain',
-    internalFile: '__document__:Demo ENV.DemoDomain.DemoAspect',
-    interface: 'demoOnly()',
+    envName: 'Other ENV',
+    domain: 'OtherDomain',
+    internalFile: '__document__:Other ENV.OtherDomain.OtherAspect',
+    interface: 'otherOnly()',
   }));
-  await act(() => harness.controller.setWorkbenchView('main'));
-  assert.equal(harness.controller.workbenchView, 'main');
+  assert.equal(harness.controller.focus.envName, 'Other ENV');
+  assert.equal(harness.controller.focus.domain, 'OtherDomain');
+  assert.equal(harness.controller.focus.interface, 'otherOnly()');
+  assert.equal(readPersistedFocus('isolated')?.envName, 'Other ENV');
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), null);
-  assert.equal(harness.controller.focus.envName, 'UI ENV');
-  assert.equal(harness.controller.focus.domain, 'Context');
-  assert.equal(harness.controller.focus.interface, 'secondInterface()');
-  assert.equal(readPersistedFocus('isolated', 'demo')?.envName, 'Demo ENV');
 });
 
 test('compact focus and source tokens round-trip interface and file selection without exposing names', async t => {
   const harness = await mountController(t, ['share']);
-  await loadProject(harness, 'share', makeDualViewProject('share'));
+  await loadProject(harness, 'share', makeProjectWithMultipleEnvironments('share'));
   await act(() => harness.controller.setDocsFocus({
     envName: 'UI ENV',
     domain: 'Context',
@@ -193,7 +181,7 @@ test('compact focus and source tokens round-trip interface and file selection wi
 
   harness.dom.window.history.replaceState(null, '', `/?project=share&focus=${focusId}`);
   harness.dom.window.localStorage.clear();
-  await loadProject(harness, 'share', makeDualViewProject('share'));
+  await loadProject(harness, 'share', makeProjectWithMultipleEnvironments('share'));
   assert.equal(harness.controller.focus.envName, 'UI ENV');
   assert.equal(harness.controller.focus.domain, 'Context');
   assert.equal(harness.controller.focus.internalFile, '__document__:UI ENV.Context.Focus');
@@ -205,7 +193,7 @@ test('compact focus and source tokens round-trip interface and file selection wi
 
 test('selecting an Aspect without an interface defaults to its first Interface Feature', async t => {
   const harness = await mountController(t, ['default-iface']);
-  await loadProject(harness, 'default-iface', makeDualViewProject('default-iface'));
+  await loadProject(harness, 'default-iface', makeProjectWithMultipleEnvironments('default-iface'));
   await act(() => harness.controller.setDocsFocus({
     envName: 'UI ENV',
     domain: 'Context',
@@ -225,7 +213,7 @@ test('selecting an Aspect without an interface defaults to its first Interface F
 
 test('FocusInput carries env and optional domain, aspect, and interface into Focus updates', async t => {
   const harness = await mountController(t, ['focus-input']);
-  await loadProject(harness, 'focus-input', makeDualViewProject('focus-input'));
+  await loadProject(harness, 'focus-input', makeProjectWithMultipleEnvironments('focus-input'));
   const input = {
     envName: 'UI ENV',
     domain: 'Context',
@@ -242,7 +230,7 @@ test('FocusInput carries env and optional domain, aspect, and interface into Foc
 
 test('WorkspaceFocus adds a revision counter on top of FocusInput fields', async t => {
   const harness = await mountController(t, ['workspace-focus']);
-  await loadProject(harness, 'workspace-focus', makeDualViewProject('workspace-focus'));
+  await loadProject(harness, 'workspace-focus', makeProjectWithMultipleEnvironments('workspace-focus'));
   await act(() => harness.controller.setDocsFocus({
     envName: 'UI ENV',
     domain: 'Context',
@@ -263,7 +251,7 @@ test('WorkspaceFocus adds a revision counter on top of FocusInput fields', async
 });
 
 test('DocumentNavigation exposes activeName, sectionId, ifaceSig, and designTab strings', () => {
-  const environments = makeDualViewProject('nav').environments.filter(item => item.scope === 'main');
+  const environments = makeProjectWithMultipleEnvironments('nav').environments;
   const navigation = resolveDocumentNavigation(environments, {
     envName: 'UI ENV',
     domain: 'Context',

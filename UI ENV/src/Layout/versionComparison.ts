@@ -327,14 +327,6 @@ export function computeProjectSnapshotDiffs(
     current: current.projectDoc.markdown,
     previous: previous.projectDoc.markdown,
   });
-  appendField(rows, {
-    key: "project/demo-description",
-    section: projectSection,
-    label: "Demo 详情",
-    depth: 1,
-    current: current.demoDoc.markdown,
-    previous: previous.demoDoc.markdown,
-  });
 
   const currentEnvironments = keyed(current.environments, env => env.name);
   const previousEnvironments = keyed(previous.environments, env => env.name);
@@ -351,18 +343,10 @@ export function computeProjectSnapshotDiffs(
       current: currentEnv?.name,
       previous: previousEnv?.name,
     });
-    appendField(rows, {
-      key: `environment:${name}/scope`,
-      section,
-      label: "范围",
-      depth: 1,
-      current: currentEnv?.scope,
-      previous: previousEnv?.scope,
-    });
     for (const field of ["description", "dependencies", "communication", "startup"] as const) appendField(rows, {
       key: `environment:${name}/overview/${field}`,
       section,
-      label: ({description:"简介",dependencies:"依赖",communication:"通信",startup:"部署"} as const)[field],
+      label: ({description:"简介",dependencies:"依赖",communication:"通信",startup:"开发启动"} as const)[field],
       depth: 1,
       current: currentEnv?.overview[field],
       previous: previousEnv?.overview[field],
@@ -375,16 +359,13 @@ export function computeProjectSnapshotDiffs(
   const paths = [...new Set([...Object.keys(currentOwnership), ...Object.keys(previousOwnership)])].sort();
   const ownershipClaims = (record: typeof currentOwnership[string] | undefined) => {
     if (!record) return undefined;
-    if (Array.isArray(record)) return record.slice().sort().join("\n");
-    return record.claims.slice().sort((left, right) => JSON.stringify("owner" in left?left.owner:left.aspect).localeCompare(JSON.stringify("owner" in right?right.owner:right.aspect))).map((claim) =>
-      `${JSON.stringify("owner" in claim?claim.owner:claim.aspect)}: ${claim.ranges.map(([start, end]) => `[${start},${end}]`).join(", ")}`,
+    return record.claims.slice().sort((left, right) => JSON.stringify(left.owner).localeCompare(JSON.stringify(right.owner))).map((claim) =>
+      `${JSON.stringify(claim.owner)}: ${claim.ranges.map(([start, end]) => `[${start},${end}]`).join(", ")}`,
     ).join("\n");
   };
   for (const path of paths) {
     const currentRecord = currentOwnership[path];
     const previousRecord = previousOwnership[path];
-    const currentValue = ownershipClaims(currentRecord);
-    const previousValue = ownershipClaims(previousRecord);
     appendEntity(rows, {
       key: `source:${path}`,
       section: "源码认领",
@@ -396,12 +377,12 @@ export function computeProjectSnapshotDiffs(
     appendField(rows, {
       key: `source:${path}/claims`,
       section: "源码认领",
-      label: "认领 Aspect 与行区间",
+      label: "认领 Feature 与行区间",
       depth: 1,
-      current: currentValue,
-      previous: previousValue,
+      current: ownershipClaims(currentRecord),
+      previous: ownershipClaims(previousRecord),
     });
-    const hashValue = (record: typeof currentOwnership[string] | undefined) => !record || Array.isArray(record) ? undefined : record.sha256;
+    const hashValue = (record: typeof currentOwnership[string] | undefined) => !record ? undefined : record.sha256;
     appendField(rows, {
       key: `source:${path}/sha256`,
       section: "源码认领",

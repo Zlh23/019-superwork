@@ -11,7 +11,7 @@ description: Implement confirmed Main-project Features across the assigned scope
 
 **Role: Sub Agent.** Owns substantive implementation for confirmed Main-project work. Main routes the task, gathers user-only product decisions, integrates cross-Domain results, and performs final acceptance; Sub performs the investigation, code changes, required document synchronization, and requested verification.
 
-**Input:** Explicit `project` / `target=main`, a confirmed Feature/Interface contract, exact requested outcome and scope, exclusions, stopping rule, and relevant `alpha-workspace-change` readback.
+**Input:** Explicit `project` / the project, a confirmed Feature/Interface contract, exact requested outcome and scope, exclusions, stopping rule, and relevant `alpha-workspace-change` readback.
 
 **Output:** Implemented changes aligned with confirmed Features, updated MCP records and ownership, actual verification results, changed-path manifest, unresolved items, and fresh state evidence.
 
@@ -28,8 +28,7 @@ description: Implement confirmed Main-project Features across the assigned scope
 
 ## Boundaries
 
-- Sub Agent performs the main implementation workload for `target=main`; Main remains the top-level router and final acceptance owner.
-- Do not inspect or modify Demo records or `.Demo/` source. Demo tasks belong to Demo Agent under `target=demo`.
+- Sub Agent performs the main implementation workload for the project; Main remains the top-level router and final acceptance owner.
 - Do not edit backing Alpha Workspace JSON, commit, push, tag, publish, or deploy unless the user explicitly authorized that action.
 - Warnings or errors block a completion claim. Follow `alpha-workspace-change`'s mandatory fresh-state gate before every user-facing reply and immediately before final delivery.
 - Alpha versions have no compatibility promise. Handle old tags as unsupported unless the user asks for a specific migration.

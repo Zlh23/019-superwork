@@ -11,14 +11,12 @@ import {getFeatureId,readFeatureFocus,writeFeatureFocus,type FeatureFocus} from 
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
 import {WarningFloat} from "@/Layout/components/WarningFloat";
-import {VersionComparison, type DemoComparisonDTO} from "@/Layout/components/VersionComparison";
+import {VersionComparison} from "@/Layout/components/VersionComparison";
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {VersionHistoryControl} from "@/Documents/components/VersionHistoryControl";
 import {TestCaseCard} from "@/Layout/components/TestCaseCard";
 import {SourceDiff, useSourceDiffState, type SourceDiffState} from "@/Documents/components/SourceDiff";
 import {interfaceMethodName} from "@/Documents/interfaceMethodName";
-import {ChangeBadge} from "@/Documents/components/ChangeBadge";
-import {countFeatureChanges} from "@/Layout/versionComparison";
 const EMPTY_SOURCE_READER_STATE:SourceDiffState={files:[],aspectStatus:"unchanged",addedLines:0,removedLines:0,error:"",loading:false};
 import {focusToken} from "@/Context/focusToken";
 import type {DesignReading,Feature,HistoricalProjectSnapshotDTO,TestCase,TestOwner} from "@/shared/bridge/appBridge";
@@ -27,7 +25,7 @@ import {missingRuntimeConfigurationWarning} from "@/Documents/components/Overvie
 import {type FloatingPreviewTarget,type FloatingPreviewWindow} from "@/shared/environmentRuntime";
 import {WorkspaceLayoutProvider,WorkspaceSplit} from "@/Layout/workspace/WorkspaceLayout";
 import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
-import type {EnvironmentDoc,SourceOwner} from "@/shared/bridge/appBridge";
+import type {SourceOwner} from "@/shared/bridge/appBridge";
 import { DiagnosticsConsolePanel } from "@/Layout/components/DiagnosticsConsolePanel";
 type Props={initialProjects:string[];initialListError?:string};
 type CompleteTestCase=TestCase&Required<Pick<TestCase,"scenario"|"input"|"expectedOutput"|"evidence">>;
@@ -188,16 +186,16 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
 
 function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const workspace=useContextController(initialProjects);
+  const selectedProject=workspace.selected;
+  const requestProjectSnapshot=workspace.requestProjectSnapshot;
   const [projects,setProjects]=useState(initialProjects);
   const [projectListError,setProjectListError]=useState(initialListError);
   const [refreshingProjects,setRefreshingProjects]=useState(false);
   const [floatingPreviews,setFloatingPreviews]=useState<FloatingPreviewWindow[]>([]);
   const [openFeatures,setOpenFeatures]=useState<FeatureFocus[]>([]);
   const [comparisonTag,setComparisonTag]=useState("");
-  const [demoComparisonTag,setDemoComparisonTag]=useState("");
   const [comparisonLoading,setComparisonLoading]=useState(false);
   const [historyProject,setHistoryProject]=useState<HistoricalProjectSnapshotDTO|null>(null);
-  const [demoComparison,setDemoComparison]=useState<DemoComparisonDTO|null>(null);
   const [comparisonFocus,setComparisonFocus]=useState<FocusInput|null>(null);
   const [selectedSourceId,setSelectedSourceId]=useState("");
   const [selectedSourceLine,setSelectedSourceLine]=useState<number|null>(null);
@@ -214,16 +212,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     if(readerMode==="source"||readerMode==="details"||readerMode==="tests")setReaderMode(readerMode);
     const sourceLine=Number(url.searchParams.get("sourceLine"));
     setSelectedSourceLine(Number.isSafeInteger(sourceLine)&&sourceLine>0?sourceLine:null);
-    let changedUrl=false;
-    if(url.searchParams.has("demoFrom")){url.searchParams.delete("demoFrom");changedUrl=true;}
-    if(url.searchParams.has("demoTo")){url.searchParams.delete("demoTo");changedUrl=true;}
-    if(changedUrl)window.history.replaceState(null,"",url.pathname+url.search);
     if(tag){
       setComparisonTag(tag);
-    }
-    const demoTag=url.searchParams.get("demoCompareTag") || "";
-    if(demoTag){
-      setDemoComparisonTag(demoTag);
     }
   },[]);
   const setReaderModeInUrl=useCallback((mode:"details"|"source"|"tests")=>{
@@ -248,30 +238,15 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     window.history.replaceState(null,"",url.pathname+url.search);
     setComparisonTag(tag);
   },[]);
-  const setDemoComparisonTagInUrl=useCallback((tag:string)=>{
-    const url=new URL(window.location.href);
-    if(tag)url.searchParams.set("demoCompareTag",tag);else url.searchParams.delete("demoCompareTag");
-    window.history.replaceState(null,"",url.pathname+url.search);
-    setDemoComparisonTag(tag);
-  },[]);
-  const resetComparisonState=useCallback(()=>{
-    setComparisonTagInUrl("");
-    setDemoComparisonTagInUrl("");
-    setHistoryProject(null);
-    setDemoComparison(null);
-    setComparisonFocus(null);
-    setSelectedSourceId("");setSelectedSourceOwner(null);
-    const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);
-  },[setComparisonTagInUrl,setDemoComparisonTagInUrl]);
   const handleHistoryProjectChange=useCallback((project:HistoricalProjectSnapshotDTO|null)=>{
     setHistoryProject(project);
   },[]);
-  const handleDemoComparisonChange=useCallback((comparison:DemoComparisonDTO|null)=>setDemoComparison(comparison),[]);
+  const resetComparisonState=useCallback(()=>{setComparisonTagInUrl("");setHistoryProject(null);setComparisonFocus(null);setSelectedSourceId("");setSelectedSourceOwner(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);},[setComparisonTagInUrl]);
   useContextFocus(rootRef,workspace.focus);useDocumentScrollEdges(rootRef);
   const payload=workspace.project;
-  const scopedEnvironments=payload?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
-  const activeHistoryProject=workspace.workbenchView==="main"?historyProject:null;
-  const historicalEnvironments=activeHistoryProject?.environments.filter((item:EnvironmentDoc)=>item.scope===workspace.workbenchView) || [];
+  const scopedEnvironments=payload?.environments || [];
+  const activeHistoryProject=historyProject;
+  const historicalEnvironments=activeHistoryProject?.environments || [];
   const view=comparisonFocus ? {activeName:comparisonFocus.envName,sectionId:comparisonFocus.domain || "",ifaceSig:comparisonFocus.interface || "",designTab:comparisonFocus.internalFile || ""} : workspace.documentView;
   const onDocsFocus=(target:FocusInput)=>{
     const sameAspect=target.envName===view.activeName&&(target.domain||"")===view.sectionId&&(target.internalFile||"")===view.designTab;
@@ -383,20 +358,10 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     const file=sourceOwnerFiles[index];
     if(file)selectSourceFile(file.path,file.line,selectedSourceOwner);
   };
-  const demoSourceDiffState:SourceDiffState|undefined=demoComparison?{files:demoComparison.files.map(file=>({...file})),aspectStatus:demoComparison.files.length?"modified":"unchanged",addedLines:demoComparison.addedLines,removedLines:demoComparison.removedLines,error:"",loading:false}:undefined;
   const mainSourceDiffState=useSourceDiffState({project:workspace.selected,tag:activeHistoryProject?.tag||"",aspect:activeAspectPath,enabled:!!activeHistoryProject&&!!activeAspectPath});
-  const comparisonSourceDiffState=activeHistoryProject?mainSourceDiffState:workspace.workbenchView==="demo"&&demoComparison?demoSourceDiffState:undefined;
-  const activeDiagnostics=payload?.diagnosticsByTarget?.[workspace.workbenchView];
-  const runtimeWarningsFor=(scope:"main"|"demo")=>(payload?.environments||[])
-    .filter(environment=>environment.scope===scope)
-    .map(environment=>missingRuntimeConfigurationWarning(environment.name,environment.parts.overview?.startup,environment.execution))
-    .filter((warning):warning is string=>warning!==null);
-  const activeWarnings=[...(activeDiagnostics?.warnings??(workspace.workbenchView==="main"?payload?.warnings||[]:[])),...runtimeWarningsFor(workspace.workbenchView)];
-  const activeErrors=activeDiagnostics?.errors??(workspace.workbenchView==="main"?payload?.errors||[]:[]);
-  const mainWarnings=[...(payload?.diagnosticsByTarget?.main.warnings??payload?.warnings??[]),...runtimeWarningsFor("main")];
-  const demoWarnings=[...(payload?.diagnosticsByTarget?.demo.warnings??[]),...runtimeWarningsFor("demo")];
-  const mainFeatureChanges=activeHistoryProject?countFeatureChanges((payload?.environments||[]).filter(environment=>environment.scope==="main").flatMap(environment=>environment.parts.domains.flatMap(domain=>domain.documents||[])),activeHistoryProject.environments.filter(environment=>environment.scope==="main").flatMap(environment=>environment.parts.domains.flatMap(domain=>domain.documents||[]))):undefined;
-  const demoFileChanges=demoComparison?.files.reduce((counts,file)=>{counts[file.status]+=1;return counts;},{added:0,removed:0,modified:0});
+  const comparisonSourceDiffState=activeHistoryProject?mainSourceDiffState:undefined;
+  const activeWarnings=[...(payload?.warnings||[]),...(payload?.environments||[]).map(environment=>missingRuntimeConfigurationWarning(environment.name,environment.parts.overview?.startup,environment.execution)).filter((warning):warning is string=>warning!==null)];
+  const activeErrors=payload?.errors||[];
   const floatingPreviewCounts=floatingPreviews.reduce<Record<string,number>>((counts,preview)=>{counts[preview.environmentName]=(counts[preview.environmentName]||0)+1;return counts;},{});
   const openFloatingPreview=(target:FloatingPreviewTarget)=>setFloatingPreviews(current=>[...current,{...target,id:nextPreviewId.current++,minimized:false}]);
   const closeFloatingPreview=(id:number)=>setFloatingPreviews(current=>current.filter(preview=>preview.id!==id));
@@ -423,65 +388,60 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       if(!Array.isArray(data.projects)||data.projects.some(name=>typeof name!=="string"))throw new Error("项目目录响应格式无效");
       const nextProjects=data.projects as string[];
       setProjects(nextProjects);
-      if(workspace.selected&&nextProjects.includes(workspace.selected)){
-        await workspace.requestProjectSnapshot(workspace.selected);
-      }else if(workspace.selected){
+      if(selectedProject&&nextProjects.includes(selectedProject)){
+        await requestProjectSnapshot(selectedProject);
+      }else if(selectedProject){
         resetComparisonState();
         setFeatureFocusInUrl([]);
         setSelectedSourceId("");
         setSelectedSourceLine(null);
         setSelectedSourceOwner(null);
-        await workspace.requestProjectSnapshot("");
+        await requestProjectSnapshot("");
       }else{
         const requestedProject=new URL(window.location.href).searchParams.get("project")||"";
-        if(requestedProject&&nextProjects.includes(requestedProject))await workspace.requestProjectSnapshot(requestedProject);
+        if(requestedProject&&nextProjects.includes(requestedProject))await requestProjectSnapshot(requestedProject);
       }
     }catch(error){
       setProjectListError(error instanceof Error?error.message:"项目目录读取失败");
     }finally{
       setRefreshingProjects(false);
     }
-  },[refreshingProjects,workspace.selected,workspace.requestProjectSnapshot,resetComparisonState,setFeatureFocusInUrl]);
+  },[refreshingProjects,selectedProject,requestProjectSnapshot,resetComparisonState,setFeatureFocusInUrl]);
   const environmentContent=scopedEnvironments.length===0&&historicalEnvironments.length===0
-    ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前没有 scope={workspace.workbenchView} 的 Environment 文档{workspace.workbenchView==="demo" ? "（Demo 模式）" : ""}</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} target={workspace.workbenchView} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} floatingPreviewCounts={floatingPreviewCounts} onOpenFloatingPreview={openFloatingPreview}/></main>;
+    ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} floatingPreviewCounts={floatingPreviewCounts} onOpenFloatingPreview={openFloatingPreview}/></main>;
   const currentProjectSummaryPresent=!!payload?.projectDoc.headText;
   const previousProjectSummaryPresent=!!activeHistoryProject?.projectDoc.headText;
   const currentProjectSummary=payload?.projectDoc.markdown ?? "";
   const previousProjectSummary=activeHistoryProject?.projectDoc.markdown ?? "";
   const projectSummaryChanged=currentProjectSummary!==previousProjectSummary;
-  const showProjectSummary=workspace.workbenchView==="main"&&(currentProjectSummaryPresent||!!activeHistoryProject&&previousProjectSummaryPresent);
-  const showDemoSummary=workspace.workbenchView==="demo"&&!!payload?.demoDoc.headText;
+  const showProjectSummary=currentProjectSummaryPresent||!!activeHistoryProject&&previousProjectSummaryPresent;
   const aspectPanelProps={environments:scopedEnvironments,previousEnvironments:historicalEnvironments,comparisonActive:!!activeHistoryProject,view,onDocsFocus,openFeatures,onOpenFeaturesChange:setFeatureFocusInUrl,currentOwnership:payload?.sourceOwnership,previousOwnership:activeHistoryProject?.sourceOwnership,sourceDiffFiles:comparisonSourceDiffState?.files,onSelectFeature:(aspectPath:string,groupTitle:string,summary:string)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});},onSelectInterface:(aspectPath:string,feature:Feature,isCurrent:boolean)=>{const owner:SourceOwner={kind:"interface",aspect:aspectPath,signature:feature.summary};if(isCurrent)selectSourceOwner(owner,feature.implementation);else if(feature.implementation)selectSourceFile(feature.implementation.path,feature.implementation.line,owner);else setSelectedSourceOwner(owner);}};
-  return <div ref={rootRef} className={`workbench-root${workspace.workbenchView==="demo" ? " workbench-demo-theme" : ""}`}>
-    <WorkspaceSplit id="workspace" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainAspectFrame containerRef={mainSplitRef} scopeKey={`${payload?.name}:${workspace.workbenchView}:${view.activeName}:${view.sectionId}`} heading={<AspectPanel {...aspectPanelProps} part="polygonHeading"/>}/> }>
+  return <div ref={rootRef} className="workbench-root">
+    <WorkspaceSplit id="workspace" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainAspectFrame containerRef={mainSplitRef} scopeKey={`${payload?.name}:${view.activeName}:${view.sectionId}`} heading={<AspectPanel {...aspectPanelProps} part="polygonHeading"/>}/> }>
         <section className="workbench-card workbench-left" aria-label="Environment 和 Domain 内容">
           <header className="workbench-toolbar" aria-label="Environment 项目工具栏">
             <div className="workbench-toolbar-row workbench-toolbar-row--primary">
-              <ProjectDockBar projects={projects} selected={workspace.selected} loading={workspace.loading||refreshingProjects} listError={projectListError} onRetryBackend={()=>{void refreshProjectDirectory();}} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);void workspace.requestProjectSnapshot(name);}}/>
-              {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新读取项目目录和当前项目" title="刷新" disabled={refreshingProjects} onClick={()=>{resetComparisonState();setFeatureFocusInUrl([]);void refreshProjectDirectory();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
-              <div className="workbench-view-toggle" role="group" aria-label="切换显示模式">
-              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="main" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="main"} aria-label={`Main，${mainWarnings.length} 条警告${mainFeatureChanges?`，新增 ${mainFeatureChanges.added}，移除 ${mainFeatureChanges.removed}，修改 ${mainFeatureChanges.modified} 个 Feature`:""}`} onClick={()=>{setHistoryProject(null);setDemoComparison(null);setFeatureFocusInUrl([]);setComparisonFocus(null);setSelectedSourceId("");setSelectedSourceOwner(null);setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);workspace.setWorkbenchView("main");}}>Main{mainFeatureChanges?<ChangeBadge {...mainFeatureChanges} className="distribution-navigation__changes workbench-change-badge"/>:null}<span className="workbench-warning-badge" data-count={mainWarnings.length} aria-hidden="true">{mainWarnings.length}</span></button>
-              <button type="button" className={`workbench-view-btn${workspace.workbenchView==="demo" ? " is-active" : ""}`} aria-pressed={workspace.workbenchView==="demo"} aria-label={`Demo，${demoWarnings.length} 条警告${demoFileChanges?`，新增 ${demoFileChanges.added}，移除 ${demoFileChanges.removed}，修改 ${demoFileChanges.modified} 个文件`:""}`} onClick={()=>{setHistoryProject(null);setDemoComparison(null);setFeatureFocusInUrl([]);setComparisonFocus(null);setSelectedSourceId("");setSelectedSourceOwner(null);setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);if(workspace.workbenchView==="demo"){workspace.setWorkbenchView("main");}else{workspace.setWorkbenchView("demo");}}}>Demo{demoFileChanges?<ChangeBadge {...demoFileChanges} className="distribution-navigation__changes workbench-change-badge"/>:null}<span className="workbench-warning-badge" data-count={demoWarnings.length} aria-hidden="true">{demoWarnings.length}</span></button>
+              <div className="workbench-toolbar-project">
+                <ProjectDockBar projects={projects} selected={workspace.selected} loading={workspace.loading||refreshingProjects} listError={projectListError} onRetryBackend={()=>{void refreshProjectDirectory();}} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);void workspace.requestProjectSnapshot(name);}}/>
+                {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新读取项目目录和当前项目" title="刷新" disabled={refreshingProjects} onClick={()=>{resetComparisonState();setFeatureFocusInUrl([]);void refreshProjectDirectory();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
               </div>
-            </div>
-            {workspace.selected ? <div className="workbench-toolbar-row workbench-toolbar-row--versions">
-              <div className="workbench-version-context">
-                <span className="workbench-current-version">{workspace.workbenchView==="main" ? currentVersionLabel : "Demo 当前版本"}</span>
+              {workspace.selected ? <div className="workbench-toolbar-version" aria-label="当前项目版本">
+                <span className="workbench-current-version">{currentVersionLabel}</span>
                 {comparisonLoading ? <span role="status" className="version-comparison-loading">读取中…</span> : null}
-              </div>
-              <VersionComparison key={`${workspace.selected}:${workspace.workbenchView}`} projectId={workspace.selected} source={workspace.workbenchView==="demo"?"demo":"project"} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={workspace.workbenchView==="demo"?demoComparisonTag:comparisonTag} onSelectedTagChange={workspace.workbenchView==="demo"?setDemoComparisonTagInUrl:setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange} onDemoComparisonChange={handleDemoComparisonChange}/>
-            </div> : null}
+              </div> : null}
+              {workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : null}
+            </div>
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{isBackendUnavailableError(workspace.error)?<button type="button" className="workbench-backend-retry" disabled={refreshingProjects||workspace.loading} onClick={()=>{void refreshProjectDirectory();}}>{refreshingProjects?"正在重试…":"重新尝试连接后端"}</button>:null}</p> : null}
-          {showProjectSummary||showDemoSummary ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
-            {showProjectSummary ? <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情"><div className="workbench-project-summary__heading"><h2>项目详情</h2>{payload?.versionHistory ? <VersionHistoryControl history={payload.versionHistory} projectName={payload.name}/> : null}</div>{activeHistoryProject&&projectSummaryChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentProjectSummaryPresent?currentProjectSummary:null} previousText={previousProjectSummaryPresent?previousProjectSummary:null} currentPresent={currentProjectSummaryPresent} previousPresent={previousProjectSummaryPresent} entityName="项目详情" showHeader={false}/>:currentProjectSummaryPresent?<MarkdownView markdown={currentProjectSummary}/>:activeHistoryProject&&previousProjectSummaryPresent?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousProjectSummary} currentPresent={false} previousPresent entityName="项目详情" showHeader={false}/>:null}</section> : <section className="workbench-project-summary" aria-label="Demo 详情"><h2>Demo 详情</h2><MarkdownView markdown={payload!.demoDoc.markdown}/></section>}
+          {showProjectSummary ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
+            <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情"><div className="workbench-project-summary__heading"><h2>项目详情</h2>{payload?.versionHistory ? <VersionHistoryControl history={payload.versionHistory} projectName={payload.name}/> : null}</div>{activeHistoryProject&&projectSummaryChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentProjectSummaryPresent?currentProjectSummary:null} previousText={previousProjectSummaryPresent?previousProjectSummary:null} currentPresent={currentProjectSummaryPresent} previousPresent={previousProjectSummaryPresent} entityName="项目详情" showHeader={false}/>:currentProjectSummaryPresent?<MarkdownView markdown={currentProjectSummary}/>:activeHistoryProject&&previousProjectSummaryPresent?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={null} previousText={previousProjectSummary} currentPresent={false} previousPresent entityName="项目详情" showHeader={false}/>:null}</section>
             {environmentContent}
           </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
         </section>
       <WorkspaceSplit id="selectionPage" className="workbench-selection-page" headerRow={[
         <AspectPanel key="aspect-selector" {...aspectPanelProps} part="selector"/>,
-        <div key="selection-actions" className="workbench-selection-actions"><DiagnosticsConsolePanel project={workspace.selected} target={workspace.workbenchView} activeEnvironment={view.activeName} errors={activeErrors} warnings={activeWarnings}/></div>,
+        <div key="selection-actions" className="workbench-selection-actions"><DiagnosticsConsolePanel project={workspace.selected} activeEnvironment={view.activeName} errors={activeErrors} warnings={activeWarnings}/></div>,
       ]}>
         <section className="workbench-card workbench-middle" aria-label="Aspect 内容"><main className="workbench-panel docs-workspace"><AspectPanel {...aspectPanelProps} part="content"/></main></section>
         <section className="workbench-card workbench-interface" aria-label="Interface 与源码">
@@ -504,7 +464,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
               </div>
               <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":readerMode==="source"?"workbench-reading-tab-source":"workbench-reading-tab-tests"}>
                 {readerMode==="tests"
-                  ? !readerTestOwner?<p className="workbench-empty">选择 Feature 或 Interface 查看关联测试</p>:focusedTests.length?<div className="workbench-reading-tests" aria-label="Feature 测试">{completeFocusedTests.map((test,index)=><TestCaseCard key={`${test.path}:${test.name}:${JSON.stringify(test.ranges)}`} project={workspace.selected} target={workspace.workbenchView} aspect={readerTestOwner.aspect} path={test.path} test={test} index={index}/>)}{incompleteFocusedTestCount>0?<p className="workbench-reading-test-warning" role="alert">有 {incompleteFocusedTestCount} 条测试缺少必填内容，已隐藏。每条测试必须有场景标题、示例输入、预期输出、可定位的实际测试代码和验证依据。</p>:null}</div>:<p className="workbench-empty">当前 Feature 尚未关联测试</p>
+                  ? !readerTestOwner?<p className="workbench-empty">选择 Feature 或 Interface 查看关联测试</p>:focusedTests.length?<div className="workbench-reading-tests" aria-label="Feature 测试">{completeFocusedTests.map((test,index)=><TestCaseCard key={`${test.path}:${test.name}:${JSON.stringify(test.ranges)}`} project={workspace.selected} aspect={readerTestOwner.aspect} path={test.path} test={test} index={index}/>)}{incompleteFocusedTestCount>0?<p className="workbench-reading-test-warning" role="alert">有 {incompleteFocusedTestCount} 条测试缺少必填内容，已隐藏。每条测试必须有场景标题、示例输入、预期输出、可定位的实际测试代码和验证依据。</p>:null}</div>:<p className="workbench-empty">当前 Feature 尚未关联测试</p>
                   : readerMode==="details"
                   ? readerInterfaceSignature
                     ? !currentReaderInterface&&!previousReaderInterface?<p className="workbench-empty">找不到所选 Interface</p>:<InterfaceFeatureDetails title={currentReaderInterface?.title} previousTitle={previousReaderInterface?.title} signature={currentReaderInterface?.summary||readerInterfaceSignature} previousSignature={previousReaderInterface?.summary} markdown={currentInterfaceMarkdown} previousMarkdown={previousInterfaceMarkdown} comparisonActive={!!activeHistoryProject} currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentPresent={!!currentReaderInterface} previousPresent={!!previousReaderInterface}/>

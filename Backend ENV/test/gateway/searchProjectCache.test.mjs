@@ -35,7 +35,7 @@ function fixture(summary = 'A concise project feature summary.') {
 function runSearch(project, baseUrl, cacheDir) {
   const script = `
     const { searchProject } = await import('./src/Gateway/searchProject.ts');
-    const result = await searchProject('cache-fixture', JSON.parse(process.env.SEARCH_FIXTURE), 'main', 'cache test query', undefined, 5);
+    const result = await searchProject('cache-fixture', JSON.parse(process.env.SEARCH_FIXTURE), 'cache test query', undefined, 5);
     process.stdout.write(JSON.stringify(result));
   `;
   return new Promise((resolve, reject) => {

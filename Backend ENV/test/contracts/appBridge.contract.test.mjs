@@ -7,7 +7,7 @@ import {listProjectTags, loadProjectAtTag} from '../../src/Workspace/projectHist
 const require=createRequire(import.meta.url);const {parse}=require('yaml');const Ajv=require('ajv/dist/2020');
 test('current project snapshot and history satisfy the App Bridge wire contract',()=>{
  const spec=parse(fs.readFileSync(new URL('../../../.Alpha_Workspace/bridge/app-bridge.openapi.yaml',import.meta.url),'utf8'));
- assert.deepEqual(Object.keys(spec.paths),['/api/projects','/api/project','/api/project/tags','/api/project/compare','/api/project/source-diff','/api/project/source','/api/demo/tags','/api/demo/compare']);
+ assert.deepEqual(Object.keys(spec.paths),['/api/projects','/api/project','/api/project/tags','/api/project/compare','/api/project/source-diff','/api/project/source']);
  const validate=new Ajv({strict:false}).compile({$ref:'#/components/schemas/ProjectSnapshot',components:spec.components});
  const result=loadProject('010-my-alpha-workspace');assert.equal(result.status,200);
  assert.ok(validate(result.body),JSON.stringify(validate.errors));

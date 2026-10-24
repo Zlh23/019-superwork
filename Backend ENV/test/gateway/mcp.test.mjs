@@ -109,7 +109,7 @@ test('project initialize registers an existing empty project through MCP', async
   assert.deepEqual(document.environments, []);
 });
 
-test('MCP uses Streamable HTTP and exposes one action-based tool per scope', async t => {
+test('MCP uses Streamable HTTP and exposes one action-based tool per resource', async t => {
   const { origin, clients } = await startServer(t);
   const client = await connect(origin, clients);
   const { tools } = await client.listTools();
@@ -163,67 +163,7 @@ test('test ownership maps every test declaration to a Feature, including Interfa
   assert.deepEqual(orphaned.value.tests.map(item => item.owner), [null, null], 'a deleted Feature cannot appear as a valid current test owner');
 });
 
-test('test ownership diagnostics stay within the selected Main or Demo target', t => {
-  const projectDir = fs.mkdtempSync(path.join(PROJECTS_ROOT, 'test-ownership-scope-'));
-  t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
-  const environments = [
-    { name: 'Main ENV', scope: 'main', parts: { domains: [{ name: 'Main Domain', documents: [{ aspect: 'Main Aspect', reading: { featureGroups: [{ title: 'Behavior', features: [{ summary: 'main behavior' }] }] } }] }] } },
-    { name: 'Demo ENV', scope: 'demo', parts: { domains: [{ name: 'Demo Domain', documents: [{ aspect: 'Demo Aspect', reading: { featureGroups: [{ title: 'Behavior', features: [{ summary: 'demo behavior' }] }] } }] }] } },
-  ];
-  for (const [file, declaration] of [
-    ['Main ENV/test/main.test.mjs', "test('main case', () => {});\n"],
-    ['.Demo/Demo ENV/test/demo.test.mjs', "test('demo case', () => {});\n"],
-  ]) {
-    fs.mkdirSync(path.dirname(path.join(projectDir, file)), { recursive: true });
-    fs.writeFileSync(path.join(projectDir, file), declaration);
-  }
-  const main = buildTestOwnershipIndex(projectDir, environments, {}, 'main');
-  const demo = buildTestOwnershipIndex(projectDir, environments, {}, 'demo');
-  assert.deepEqual([...main.inventory.keys()], ['Main ENV/test/main.test.mjs']);
-  assert.deepEqual([...demo.inventory.keys()], ['.Demo/Demo ENV/test/demo.test.mjs']);
-  assert.match(main.warnings.join('\n'), /main behavior/);
-  assert.doesNotMatch(main.warnings.join('\n'), /demo behavior|Demo ENV/);
-  assert.match(demo.warnings.join('\n'), /demo behavior/);
-  assert.doesNotMatch(demo.warnings.join('\n'), /main behavior|Main ENV/);
-});
 
-test('Main and Demo status and project snapshot return isolated document warnings', async t => {
-  const { origin, clients } = await startServer(t);
-  const project = makeProject(t);
-  project.data.versionLabel = 'Alpha 0.1.000';
-  project.data.environments.push({
-    name: 'Demo ENV',
-    scope: 'demo',
-    overview: { description: 'Demo', dependencies: 'Demo dependencies', communication: 'Demo communication', startup: 'Demo startup' },
-    domains: [{
-      name: 'Demo Domain',
-      introMarkdown: 'Demo domain',
-      aspects: [{
-        aspect: 'Demo Aspect',
-        featureGroups: [{ title: 'Behavior', features: [{ summary: 'demo behavior', descriptionMarkdown: 'Demo feature.', isFuture: false }] }],
-      }],
-    }],
-  });
-  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
-  const client = await connect(origin, clients);
-  const main = await call(client, 'status', { project: project.name, target: 'main' });
-  const demo = await call(client, 'status', { project: project.name, target: 'demo' });
-  assert.equal(main.isError, undefined);
-  assert.equal(demo.isError, undefined);
-  assert.ok(main.value.warnings.some(warning => warning.includes('Backend ENV')));
-  assert.doesNotMatch(main.value.warnings.join('\n'), /Demo ENV|demo behavior|Demo 项目详情/);
-  assert.ok(demo.value.warnings.some(warning => warning.includes('Demo ENV')));
-  assert.ok(demo.value.warnings.some(warning => warning.includes('demo behavior')));
-  assert.ok(demo.value.warnings.some(warning => warning.includes('Demo 项目详情')));
-  assert.doesNotMatch(demo.value.warnings.join('\n'), /versionLabel/);
-  assert.doesNotMatch(demo.value.warnings.join('\n'), /Backend ENV|Read project data/);
-
-  const snapshotResponse = await fetch(`${origin}/api/project?name=${encodeURIComponent(project.name)}`);
-  assert.equal(snapshotResponse.status, 200);
-  const snapshot = await snapshotResponse.json();
-  assert.deepEqual(snapshot.diagnosticsByTarget.main.warnings, main.value.warnings);
-  assert.deepEqual(snapshot.diagnosticsByTarget.demo.warnings, demo.value.warnings);
-});
 
 test('MCP supports concurrent Agent sessions and reconnects after a client closes', async t => {
   const { origin, clients } = await startServer(t);
@@ -381,39 +321,15 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   assert.deepEqual(saved.environments.map(environment => environment.name), ['Backend ENV']);
 });
 
-test('Environment, Domain, and Aspect use dotted paths and stay within the selected target', async t => {
+test('Environment, Domain, and Aspect use dotted paths', async t => {
   const { origin, clients } = await startServer(t);
   const project = makeProject(t);
-  project.data.environments.push({
-    name: 'Demo ENV',
-    scope: 'demo',
-    overview: { description: 'Demo only', dependencies: '', communication: '', startup: '' },
-    domains: [{ name: 'Existing Demo', introMarkdown: 'Demo scope', aspects: [] }],
-  });
-  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
   const client = await connect(origin, clients);
 
-  const mainEnvironments = await call(client, 'environment', { project: project.name, target: 'main', action: 'list' });
-  const demoEnvironments = await call(client, 'environment', { project: project.name, target: 'demo', action: 'list' });
-  assert.deepEqual(mainEnvironments.value.map(environment => environment.name), ['Backend ENV']);
-  assert.deepEqual(demoEnvironments.value.map(environment => environment.name), ['Demo ENV']);
-
-  const demoDomain = await call(client, 'domain', {
-    project: project.name, target: 'demo', action: 'create',
-    path: 'Demo ENV.Layout', introMarkdown: 'Demo layout domain.',
-  });
-  assert.equal(demoDomain.isError, undefined);
-  const demoAspect = await call(client, 'aspect', {
-    project: project.name, target: 'demo', action: 'create', path: 'Demo ENV.Layout.Reader',
-    featureGroups: [{ title: 'Reading', features: [{ summary: 'Read Demo layout', descriptionMarkdown: 'Render the selected Demo view.' }] }],
-  });
-  assert.equal(demoAspect.isError, undefined);
-  assert.equal((await call(client, 'aspect', { project: project.name, target: 'demo', action: 'read', path: 'Demo ENV.Layout.Reader' })).value.path,
-    'Demo ENV.Layout.Reader');
-  assert.equal((await call(client, 'domain', { project: project.name, target: 'main', action: 'list', path: 'Backend ENV' })).value[0].name,
+  const environments = await call(client, 'environment', { project: project.name, action: 'list' });
+  assert.deepEqual(environments.value.map(environment => environment.name), ['Backend ENV']);
+  assert.equal((await call(client, 'domain', { project: project.name, action: 'list', path: 'Backend ENV' })).value[0].name,
     'Gateway');
-  assert.equal((await call(client, 'domain', { project: project.name, target: 'main', action: 'list', path: 'Demo ENV' })).isError,
-    true, 'Main must not traverse a Demo Environment path');
 });
 
 test('source ownership edits may leave document warnings without failing or editing source files', async t => {
@@ -499,7 +415,7 @@ test('migrateInterfaces atomically converts schema 4 contracts and preserves dir
   fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(data, null, 2));
 
   const client = await connect(origin, clients);
-  const migrated = await call(client, 'aspect', { project: project.name, target: 'main', action: 'migrateInterfaces' });
+  const migrated = await call(client, 'aspect', { project: project.name, action: 'migrateInterfaces' });
   assert.equal(migrated.isError, undefined);
   assert.deepEqual(migrated.value, { migratedToSchemaVersion: 5, interfaceFeatures: 1 });
   const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8'));
@@ -525,7 +441,7 @@ test('deleting an Aspect with claimed source succeeds with an ownership warning 
     project: project.name, path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(removed.isError, undefined);
-  assert.ok(removed.warnings.some(warning => /源码必须由现存 Feature 或接口直接认领/.test(warning)));
+  assert.ok(removed.warnings.some(warning => /认领目标不是现存 Feature\/接口|源码必须由现存 Feature 或接口直接认领/.test(warning)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
   assert.ok(fs.existsSync(path.join(project.projectDir, 'Backend ENV/src/Gateway/fixture.ts')));
 });

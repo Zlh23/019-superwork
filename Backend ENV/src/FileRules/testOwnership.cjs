@@ -124,7 +124,7 @@ function environmentDirectory(environment) {
   const name = environment?.name;
   if (typeof name !== "string" || !name.trim() || name.includes("\\") || name.includes("\0") ||
       name !== path.posix.basename(name) || name === "." || name === "..") return "";
-  return environment.scope === "demo" ? `.Demo/${name}` : name;
+  return name;
 }
 
 function walk(directory, relative, files) {
@@ -169,8 +169,7 @@ function testInventory(projectDir, environments = []) {
     const found = [];
     const relative = `${base}/test`;
     walk(path.join(projectDir, ...relative.split("/")), relative, found);
-    const mainEnvironments = environments.filter((item) => (item.scope || "main") === "main");
-    if ((environment.scope || "main") === "main" && mainEnvironments.length === 1) walk(path.join(projectDir, "tests"), "tests", found);
+    if (environments.length === 1) walk(path.join(projectDir, "tests"), "tests", found);
     for (const file of found) {
       let raw;
       try { raw = fs.readFileSync(path.join(projectDir, ...file.split("/"))); }
@@ -222,19 +221,15 @@ function ownerIndex(environments) {
   return owners;
 }
 
-function buildTestOwnershipIndex(projectDir, environments, ownership = {}, targetScope) {
-  const scopedEnvironments = targetScope ? environments.filter((environment) =>
-    (environment.scope === "demo" ? "demo" : "main") === targetScope) : environments;
-  const inventory = testInventory(projectDir, scopedEnvironments);
-  const owners = ownerIndex(scopedEnvironments);
-  const prefixes = scopedEnvironments.map((environment) => {
+function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
+  const inventory = testInventory(projectDir, environments);
+  const owners = ownerIndex(environments);
+  const prefixes = environments.map((environment) => {
     const base = environmentDirectory(environment);
     return base ? `${base}/test/` : "";
   }).filter(Boolean);
-  if (targetScope === "main" && scopedEnvironments.filter((environment) => (environment.scope || "main") === "main").length === 1) prefixes.push("tests/");
-  const scopedOwnership = targetScope
-    ? Object.fromEntries(Object.entries(ownership || {}).filter(([file]) => prefixes.some((prefix) => file.startsWith(prefix))))
-    : ownership || {};
+  if (environments.length === 1) prefixes.push("tests/");
+  const scopedOwnership = ownership || {};
   const warnings = [];
   const claimedTests = new Set();
   const testedOwners = new Set();

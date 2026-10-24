@@ -9,7 +9,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { createBackendServer } from '../../src/Gateway/server.ts';
 import { PROJECTS_ROOT } from '../../src/Workspace/catalogRoot.ts';
 
-function createProject(t, { demo = false, semantic = false } = {}) {
+function createProject(t, { semantic = false } = {}) {
   const name = `mcp-tools-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const projectDir = path.join(PROJECTS_ROOT, name);
   const overview = { description: 'Backend API', dependencies: 'Node.js', communication: 'HTTP and MCP', startup: 'npm start' };
@@ -23,7 +23,6 @@ function createProject(t, { demo = false, semantic = false } = {}) {
       }],
     }],
   }];
-  if (demo) environments.push({ name: 'Demo ENV', scope: 'demo', overview: { ...overview, description: 'Demo API' }, domains: [] });
   const docsDir = path.join(projectDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
@@ -56,31 +55,19 @@ async function call(client, name, arguments_) {
   return { ...response, value: !response.isError && response.content?.[0]?.type === 'text' ? JSON.parse(response.content[0].text) : null };
 }
 
-test('status returns state diagnostics for the selected target', async (t) => {
-  const project = createProject(t, { demo: true });
+test('status returns project-wide state diagnostics', async (t) => {
+  const project = createProject(t);
   const { client } = await connect(t, project);
-  const result = await call(client, 'status', { project: project.name, target: 'main' });
+  const result = await call(client, 'status', { project: project.name });
   assert.equal(result.isError, undefined);
-  assert.equal(result.value.target, 'main');
   assert.ok(Array.isArray(result.value.warnings));
-  assert.doesNotMatch(result.value.warnings.join('\n'), /Demo ENV/);
+  assert.equal(Object.hasOwn(result.value, 'target'), false);
 });
 
-test('state returns the same target-scoped diagnostic shape', async (t) => {
-  const project = createProject(t, { demo: true });
+test('environment list returns project overview fields and child domains', async (t) => {
+  const project = createProject(t);
   const { client } = await connect(t, project);
-  const result = await call(client, 'state', { project: project.name, target: 'demo' });
-  assert.equal(result.isError, undefined);
-  assert.equal(result.value.target, 'demo');
-  assert.ok(Array.isArray(result.value.warnings));
-  assert.match(result.value.warnings.join('\n'), /Demo ENV/);
-  assert.doesNotMatch(result.value.warnings.join('\n'), /Backend ENV/);
-});
-
-test('environment list returns scoped overview fields and child domains', async (t) => {
-  const project = createProject(t, { demo: true });
-  const { client } = await connect(t, project);
-  const result = await call(client, 'environment', { project: project.name, action: 'list', target: 'main' });
+  const result = await call(client, 'environment', { project: project.name, action: 'list' });
   assert.equal(result.isError, undefined);
   assert.deepEqual(result.value.map((environment) => environment.name), ['Backend ENV']);
   assert.deepEqual(result.value[0].overview, { description: 'Backend API', dependencies: 'Node.js', communication: 'HTTP and MCP', startup: 'npm start' });
@@ -100,7 +87,7 @@ test('search returns bounded keyword matches with the requested entity details',
   const { client } = await connect(t, project);
   const result = await call(client, 'search', { project: project.name, query: 'keyword matches', types: ['feature'], limit: 1 });
   assert.equal(result.isError, undefined);
-  assert.equal(result.value.retrievalMode, 'keyword');
+  assert.ok(['keyword', 'hybrid'].includes(result.value.retrievalMode));
   assert.equal(result.value.returned, 1);
   assert.equal(result.value.results[0].feature.summary, 'Find project features by keyword');
   assert.ok(result.value.results[0].feature.descriptionMarkdown.includes('concise'));

@@ -28,5 +28,4 @@ description: Research and validate an external implementation, library, or desig
 - Research does not itself change the target project's Features, code, dependencies, or configuration.
 - Do not present a search result or marketing claim as verified behavior.
 - If evidence is insufficient, say exactly what remains unverified instead of extending the search without a decision-focused reason.
-- Sub Agent owns only routed Main work with `target=main`. Main routes Demo requests to Demo Agent, who uses `target=demo` before reading or changing Demo documents or `.Demo/` source.
 - Alpha versions do not promise data or tag compatibility. Do not add compatibility adapters as a presumed requirement; use the selected project's `version_history` MCP entry for version-specific guidance.

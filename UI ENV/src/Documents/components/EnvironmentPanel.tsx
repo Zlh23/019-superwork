@@ -6,7 +6,7 @@ import type {FocusInput} from "@/Context/model";
 import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
 import {displayEnvName} from "@/shared/environmentDisplay";
 import {WorkspaceSplit} from "@/Layout/workspace/WorkspaceLayout";
-import {EnvironmentIntro,EnvironmentIntroComparison,DomainOverview,type StartupPhase} from "./OverviewSectionsView";
+import {EnvironmentIntro,EnvironmentIntroComparison,DomainOverview} from "./OverviewSectionsView";
 import {DesignDistribution,aspectDistributionGroups,computeItems,documentsContainFutureFeature,environmentDistributionGroups,projectDistributionGroups} from "@/Layout/components/DomainDesignDistribution";
 import {buildFeatureLineStats,DesignDescription,StateFeaturePane} from "./DesignDescription";
 import type {FloatingPreviewTarget} from "@/shared/environmentRuntime";
@@ -14,7 +14,7 @@ import {countFeatureChanges} from "@/Layout/versionComparison";
 import {InterfaceFeaturePane} from "./InterfaceFeaturePane";
 import type {FeatureFocus} from "@/Context/featureFocus";
 import type {ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
-type EnvironmentPanelProps={projectName:string;target:"main"|"demo";environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;floatingPreviewCounts:Record<string,number>;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void};
+type EnvironmentPanelProps={projectName:string;environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;floatingPreviewCounts:Record<string,number>;onOpenFloatingPreview:(target:FloatingPreviewTarget)=>void};
 type AspectPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;onSelectInterface?:(aspect:string,feature:Feature,isCurrent:boolean)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>;part?:"all"|"selector"|"content"|"interfaces"|"polygonHeading"};
 const EMPTY_ENVIRONMENTS:EnvironmentDoc[]=[];
 function domainInterfaceCount(domain:EnvDomain|undefined):number {
@@ -23,7 +23,7 @@ function domainInterfaceCount(domain:EnvDomain|undefined):number {
 function domainFeatureCount(domain:EnvDomain|undefined):number {
   return (domain?.documents||[]).reduce((count,document)=>count+(document.reading?.featureGroups.reduce((groupCount,group)=>groupCount+group.features.length,0)||0),0);
 }
-export function EnvironmentPanel({projectName,target,environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,floatingPreviewCounts,onOpenFloatingPreview}:EnvironmentPanelProps) {
+export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,floatingPreviewCounts,onOpenFloatingPreview}:EnvironmentPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const previousEnv=previousEnvironments.find(item=>item.name===view.activeName);
@@ -33,7 +33,6 @@ export function EnvironmentPanel({projectName,target,environments,previousEnviro
   const comparisonEnvironments=useMemo(()=>comparisonActive?[...new Map([...environments,...previousEnvironments].map(item=>[item.name,item])).values()]:environments,[comparisonActive,environments,previousEnvironments]);
   const colors=useMemo(()=>colorsForDomains(comparisonEnvironments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[comparisonEnvironments]);
   const [introTab,setIntroTab]=useState(0);
-  const [startupPhase,setStartupPhase]=useState<StartupPhase>("启动");
   const visibleIntroTab=Math.min(introTab,3);
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
     <DesignDistribution label="Environment" groups={projectDistributionGroups(comparisonEnvironments).map(group=>{
@@ -45,7 +44,7 @@ export function EnvironmentPanel({projectName,target,environments,previousEnviro
     {activeEnv ?
       <div className="doc-tabbed-panel panel-content-grid is-document env-body" style={{"--domain-accent":colors[activeDomain?.name || ""]} as CSSProperties}>
         <div className="env-body-stack panel-main-scroll"><WorkspaceSplit id="environmentContent" className="env-split-stack">
-          <div className="env-overview-slot"><div className="env-overview-scroll">{comparisonActive ? <EnvironmentIntroComparison key={`${activeEnv.name}:comparison`} target={target} environmentName={activeEnv.name} currentExists={!!env} currentOverview={env?.overview ?? null} previousOverview={previousEnv?.overview ?? null} currentExecution={env?.execution} previousExecution={previousEnv?.execution} activeTab={visibleIntroTab} onActiveTabChange={setIntroTab} startupPhase={startupPhase} onStartupPhaseChange={setStartupPhase} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} floatingPreviewCount={floatingPreviewCounts[env?.name || ""] || 0} onOpenFloatingPreview={onOpenFloatingPreview}/> : env ? <EnvironmentIntro key={env.name} projectName={projectName} target={target} currentVersionLabel={currentVersionLabel} environmentName={env.name} overview={env.overview} execution={env.execution} activeTab={visibleIntroTab} onActiveTabChange={setIntroTab} startupPhase={startupPhase} onStartupPhaseChange={setStartupPhase} floatingPreviewCount={floatingPreviewCounts[env.name] || 0} onOpenFloatingPreview={onOpenFloatingPreview}/> : null}</div></div>
+          <div className="env-overview-slot"><div className="env-overview-scroll">{comparisonActive ? <EnvironmentIntroComparison key={`${activeEnv.name}:comparison`} environmentName={activeEnv.name} currentExists={!!env} currentOverview={env?.overview ?? null} previousOverview={previousEnv?.overview ?? null} currentExecution={env?.execution} previousExecution={previousEnv?.execution} activeTab={visibleIntroTab} onActiveTabChange={setIntroTab} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel}/> : env ? <EnvironmentIntro key={env.name} environmentName={env.name} overview={env.overview} execution={env.execution} activeTab={visibleIntroTab} onActiveTabChange={setIntroTab} floatingPreviewCount={floatingPreviewCounts[env.name] || 0} onOpenFloatingPreview={onOpenFloatingPreview}/> : null}</div></div>
           <div className="env-domains-slot doc-tabbed">
             <DesignDistribution label="Domain" groups={environmentDistributionGroups(comparisonActive?[...new Map([...(env?.parts.domains||[]),...(previousEnv?.parts.domains||[])].map(item=>[item.name,item])).values()]:env?.parts.domains||[]).map(group=>{
               const currentDomain=env?.parts.domains.find(item=>item.name===group.id);

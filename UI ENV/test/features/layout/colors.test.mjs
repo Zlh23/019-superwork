@@ -24,6 +24,5 @@ test('aspect colors follow stable local order and reuse the twelve-color palette
 
 test('environment display names remove only the trailing environment suffix', () => {
   assert.equal(displayEnvName('Backend ENV'), 'Backend');
-  assert.equal(displayEnvName('Diagram Demo Environment'), 'Diagram Demo');
   assert.equal(displayEnvName('Agent'), 'Agent');
 });

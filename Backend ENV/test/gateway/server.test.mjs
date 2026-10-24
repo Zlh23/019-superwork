@@ -12,7 +12,7 @@ async function server(t) {
   return `http://127.0.0.1:${app.address().port}`;
 }
 
-test('Alpha 1.10.000 exposes only project catalog and document snapshots', async t => {
+test('Alpha 1.11.000 exposes only project catalog and document snapshots', async t => {
   const origin = await server(t);
   const catalog = await fetch(origin + '/api/projects');
   assert.equal(catalog.status, 200);
@@ -21,12 +21,11 @@ test('Alpha 1.10.000 exposes only project catalog and document snapshots', async
   const response = await fetch(origin + '/api/project?name=010-my-alpha-workspace');
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.version, 'Alpha 1.10.000');
-  assert.equal(body.projectVersionLabel, 'Alpha 1.10.000');
+  assert.equal(body.version, 'Alpha 1.11.000');
+  assert.equal(body.projectVersionLabel, 'Alpha 1.11.000');
   assert.ok(body.sourceOwnership && typeof body.sourceOwnership === 'object');
   assert.deepEqual(body.errors, []);
-  assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Diagram Demo Environment', 'Agent', 'Color Palette Lab']);
-  assert.equal(body.environments.find(env => env.name === 'Diagram Demo Environment')?.scope, 'demo');
+  assert.deepEqual(body.environments.map(env => env.name), ['Backend ENV', 'UI ENV', 'Agent']);
   const firstAspect = body.environments[0].parts.domains[0].documents[0];
   assert.equal(firstAspect.aspect, 'Structure');
   assert.equal(firstAspect.path, `Backend ENV.FileRules.${firstAspect.aspect}`);
@@ -105,7 +104,7 @@ test('Environment execution accepts only the exact local workbench origin', asyn
   }));
   t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
 
-  const body = JSON.stringify({ project: tmpName, target: 'main', environment: 'Test ENV', stage: 'build' });
+  const body = JSON.stringify({ project: tmpName, environment: 'Test ENV', stage: 'build' });
   const siblingOrigin = await fetch(origin + '/api/environment-execution', {
     method: 'POST', headers: { origin: 'http://127.0.0.1:3000', 'sec-fetch-site': 'same-site', 'content-type': 'text/plain' }, body,
   });
@@ -140,7 +139,7 @@ test('client cancels response body before completion and server continues', asyn
   const req2 = await fetch(origin + '/api/project?name=010-my-alpha-workspace');
   assert.equal(req2.status, 200);
   const json = await req2.json();
-  assert.equal(json.version, 'Alpha 1.10.000');
+  assert.equal(json.version, 'Alpha 1.11.000');
 });
 
 test('POST PUT DELETE rejected with 405 on all routes', async t => {

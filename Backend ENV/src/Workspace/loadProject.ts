@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { safeProjectDir } from "./projectPath";
 const require = createRequire(import.meta.url);
 const { readProject } = require("../ProjectDocuments/readProject.cjs");
-const { validateDocumentRulesForTarget } = require("../FileRules/public.cjs");
+const { validateDocumentRules } = require("../FileRules/public.cjs");
 const { withDocumentFiles } = require("../shared/documentFiles.cjs");
 export type ProjectResult = {status:number;body:Record<string,unknown>};
 export function loadProject(name:string):ProjectResult {
@@ -16,12 +16,9 @@ export function loadProject(name:string):ProjectResult {
     if(!fs.existsSync(path.join(docsDir,"project.json")))return {status:404,body:{error:"没有 .Alpha_Workspace/project.json"}};
     try {
       const model=readProject(docsDir);
-      const mainDiagnostics=validateDocumentRulesForTarget(docsDir,{workspace:model,target:"main"});
-      const demoDiagnostics=validateDocumentRulesForTarget(docsDir,{workspace:model,target:"demo"});
-      const diagnosticsByTarget={main:mainDiagnostics,demo:demoDiagnostics};
+      const diagnostics=validateDocumentRules(docsDir,{workspace:model});
       // Source and test ownership validation enriches the loaded document model
-      // with resolved file lists and line statistics. Clone only after both
-      // scopes have been resolved so the API response includes that data.
+      // with resolved file lists and line statistics.
       const responseModel=structuredClone(model);
       for (const environment of responseModel.environments) {
         const execution = environment.execution as Record<string, unknown> | undefined;
@@ -30,7 +27,7 @@ export function loadProject(name:string):ProjectResult {
           if (configured && typeof configured.script === "string") configured.scriptHash = createHash("sha256").update(configured.script, "utf8").digest("hex");
         }
       }
-      return {status:200,body:{version:"Alpha 1.10.000",name,path:dir,...responseModel,sourceOwnership:model.sourceOwnership,testOwnership:model.testOwnership||{},errors:mainDiagnostics.errors,warnings:mainDiagnostics.warnings,diagnosticsByTarget}};
+      return {status:200,body:{version:"Alpha 1.11.000",name,path:dir,...responseModel,sourceOwnership:model.sourceOwnership,testOwnership:model.testOwnership||{},errors:diagnostics.errors,warnings:diagnostics.warnings}};
     } catch(error) {return {status:422,body:{error:error instanceof Error ? error.message : "项目读取失败"}};}
   });
 }

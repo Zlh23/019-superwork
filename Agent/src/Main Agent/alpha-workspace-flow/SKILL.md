@@ -21,13 +21,9 @@ Each route is an explicit Main entry path. Main classifies the request by this l
 
 ### Mandatory dispatch protocol
 
-For every handoff to Sub Agent, Local Agent, or Demo Agent, choose the route below and directly invoke its exact named Skill through the host's native Skill mechanism. Pass the explicit project and permitted `target` as call context.
-
 Do not call Alpha Workspace MCP `search` to find a worker, Skill, or routing contract. Use MCP `search` only when the task itself requires locating a project Feature, Interface, source path, or other project record. The routing map in this Skill is authoritative for worker selection.
 
 Keep the handoff short: exact project and target; exact Skill name; requested outcome; relevant known context; scope and exclusions; open user decisions; expected evidence. Do not paste the Skill text or repeat instructions the called Skill already owns. If native Skill invocation is unavailable, state that limitation rather than disguising a long free-form prompt as a Skill call.
-
-For Demo work, invoke Demo Agent `alpha-demo-intake` directly with `target=demo`. Main does not inspect or edit Demo records. Demo Agent owns Demo-scope discovery and uses its own `target=demo` project workflow.
 
 ### 1. Problem, change, or idea
 
@@ -101,17 +97,9 @@ For Demo work, invoke Demo Agent `alpha-demo-intake` directly with `target=demo`
 - **Route to:** Sub Agent `alpha-workspace-delivery` for evidence gathering, synchronization, checks, and a release plan.
 - **Main owns:** Final integration acceptance and the external-action decision. Commit, push, tag, publish, and deploy each require explicit user authorization for the current changes.
 
-### 13. Demo work
-
-- **Use when:** The user asks to build or iterate an isolated Demo.
-- **Route to:** Demo Agent `alpha-demo-intake` → `alpha-demo-prototype` → `alpha-demo-iteration`, with `target=demo`.
-- **Main owns:** Routing only. Demo Agent may use its standing read-only access to relevant Main contracts; Main/Sub/Local do not inspect or edit Demo documents or source.
-
 ## Handoff protocol
 
 Every handoff states the exact project and target, task outcome, relevant Feature/Interface when known, paths or records in scope, exclusions, stop condition, and requested evidence. Use MCP to locate or read project contracts when the task requires them; never inspect `.Alpha_Workspace/project.json` directly. For implementation, follow Shared `alpha-workspace-change` before code and synchronize actual changes through MCP afterward.
-
-Sub Agent performs substantive Main-project research, planning, design, documentation, implementation, refactoring, review, testing, and delivery preparation. Local Agent has only its narrow, previously tested behavior-preserving refactor scope. Demo Agent owns Demo execution. Main collects user-only decisions, checks handoffs and cross-Domain integration, and retains final acceptance.
 
 ## Long-context routing
 

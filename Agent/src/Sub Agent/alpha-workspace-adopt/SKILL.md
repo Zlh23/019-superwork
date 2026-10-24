@@ -17,7 +17,6 @@ description: Assess and onboard an existing codebase into Alpha Workspace by gro
 
 ## Workflow
 
-1. Confirm the existing repository and adoption scope. Work only on `target=main`; Demo is owned by Demo Agent and is never silently included.
 2. Inspect the repository to inventory runtime entrypoints, dependencies, communication boundaries, startup commands, public/agent-callable interfaces, implementation files, tests, and existing behavior. Use the project’s documented commands and observable evidence when available. Label every statement as verified, inferred, or unknown.
    - For a repository spanning several Environments/Domains, follow `alpha-workspace-flow`'s long-context rule: first build a shared inventory, then delegate independent source/test/operational scans only when permitted. Keep each record/file assigned once, and have Main reconcile evidence before proposing a unified model.
 3. Draft the external Project summary and minimum Environment/Domain/Aspect boundaries. Derive current Features from observed behavior; do not convert every directory, function, or file into a Feature. Identify interfaces and cross-Domain contracts explicitly.

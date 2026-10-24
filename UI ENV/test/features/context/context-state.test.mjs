@@ -8,19 +8,17 @@ import { readPersistedFocus, writePersistedFocus } from '../../../src/Context/pe
 
 function makeProject(name) {
   return {
-    version: 'Alpha 1.10.000',
-    projectVersionLabel: 'Alpha 1.10.000',
+    version: 'Alpha 1.11.000',
+    projectVersionLabel: 'Alpha 1.11.000',
     name,
     path: '',
     errors: [],
     warnings: [],
-    diagnosticsByTarget: { main: { ok: true, errors: [], warnings: [] }, demo: { ok: true, errors: [], warnings: [] } },
     projectDoc: { path: '', markdown: '', headText: '' },
-    demoDoc: { path: '', markdown: '', headText: '' },
     environments: [
       {
         name: 'UI ENV',
-        scope: 'main',
+
         file: '',
         markdown: '',
         parts: {
@@ -49,8 +47,8 @@ function makeProject(name) {
         },
       },
       {
-        name: 'Demo ENV',
-        scope: 'demo',
+        name: 'Other ENV',
+
         file: '',
         markdown: '',
         parts: {
@@ -58,16 +56,16 @@ function makeProject(name) {
           composition: '',
           domains: [
             {
-              name: 'DemoDomain',
+              name: 'OtherDomain',
               intro: '',
               documents: [{
-                aspect: 'DemoAspect',
-                path: 'Demo ENV.DemoDomain.DemoAspect',
+                aspect: 'OtherAspect',
+                path: 'Other ENV.OtherDomain.OtherAspect',
                 markdown: '',
                 reading: {
                   featureGroups: [{
                     title: 'Interface',
-                    features: [{ summary: 'demoOnly()', descriptionMarkdown: '' }],
+                    features: [{ summary: 'otherOnly()', descriptionMarkdown: '' }],
                   }],
                 },
               }],
@@ -168,17 +166,13 @@ test('snapshot request lifecycle exposes loading project and error without persi
   assert.equal(harness.controller.error, '');
 });
 
-test('workbenchView persists Main or Demo through the view URL parameter', async t => {
-  const harness = await mountController(t, ['views']);
-  await loadProject(harness, 'views', makeProject('views'));
-  assert.equal(harness.controller.workbenchView, 'main');
+test('snapshot load clears obsolete view URL parameter', async t => {
+  const harness = await mountController(t, ['views'], 'http://localhost/?project=views&view=obsolete');
+  await act(async () => {
+    harness.inFlightRequests.get('views')(Response.json(makeProject('views')));
+  });
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), null);
-  await act(() => harness.controller.setWorkbenchView('demo'));
-  assert.equal(harness.controller.workbenchView, 'demo');
-  assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), 'demo');
-  await act(() => harness.controller.setWorkbenchView('main'));
-  assert.equal(harness.controller.workbenchView, 'main');
-  assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), null);
+  assert.equal(harness.controller.project.name, 'views');
 });
 
 test('workspace reading position restores from URL focus token over localStorage', async t => {
@@ -193,9 +187,9 @@ test('workspace reading position restores from URL focus token over localStorage
   const focusId = new URL(harness.dom.window.location.href).searchParams.get('focus');
   assert.match(focusId, /^f[a-f0-9]{16}$/);
   assert.equal(harness.controller.focus.interface, 'secondInterface()');
-  assert.equal(readPersistedFocus('focus-state', 'main')?.interface, 'secondInterface()');
+  assert.equal(readPersistedFocus('focus-state')?.interface, 'secondInterface()');
 
-  writePersistedFocus('focus-state', 'main', {
+  writePersistedFocus('focus-state', {
     envName: 'UI ENV',
     domain: 'Context',
     internalFile: '__document__:UI ENV.Context.Focus',
@@ -206,4 +200,17 @@ test('workspace reading position restores from URL focus token over localStorage
   await loadProject(harness, 'focus-state', makeProject('focus-state'));
   assert.equal(harness.controller.focus.interface, 'secondInterface()');
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('focus'), focusId);
+});
+
+test('项目上下文控制器公开项目快照、阅读位置和重试操作', async t => {
+  const harness = await mountController(t, ['contract']);
+  const controller = harness.controller;
+  assert.equal(controller.selected, '');
+  assert.equal(controller.loading, false);
+  assert.equal(controller.project, null);
+  assert.equal(controller.error, '');
+  assert.equal(controller.focus, null);
+  assert.equal(typeof controller.documentView, 'object');
+  assert.equal(typeof controller.setDocsFocus, 'function');
+  assert.equal(typeof controller.requestProjectSnapshot, 'function');
 });

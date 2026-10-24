@@ -20,21 +20,9 @@ npm ci
 npm run dev
 ```
 
-在浏览器打开 `http://localhost:9664`。如需单独查看 Control Flow Demo，在第三个终端运行：
-
-```bash
-cd ".Demo/Diagram Demo Environment"
-npm ci
-npm run dev
-```
-
-Demo 使用端口 `9674`，打开 `http://localhost:9674`。停止相应终端中的进程即可关闭服务。
-
 ## 桌面窗口开发入口
 
 浏览器入口继续用于日常预览和页面操作。在 `UI ENV` 运行 `npm run desktop:dev` 可打开 Electron 桌面窗口，默认聚焦 `010-my-alpha-workspace`（可用 `ALPHA_WORKSPACE_PROJECT` 覆盖）。它会复用已运行的 Backend/UI 开发服务，只启动缺失的服务；窗口使用同一 Next.js 开发服务器，保存代码后仍由 Fast Refresh 更新。窗口隐藏 Electron 原生边框和标题栏，但仍是普通窗口；平铺、浮动、层级与工作区由桌面环境控制，程序不强制置顶、浮动或跨工作区。关闭桌面窗口时只停止本入口启动的服务。Chromium 调试端口默认关闭；如需通过 Playwright 等工具连接，可设置 `ALPHA_WORKSPACE_DEBUG_PORT=9222` 后启动，端口仅绑定本机回环地址。
-
-Diagram Demo 位于独立 Git 仓库 `https://github.com/Zlh23/010-Demo.git`，并作为本仓库的 submodule。首次克隆本仓库时使用 `git clone --recurse-submodules https://github.com/Zlh23/010-my-alpha-workspace.git`；已有克隆可运行 `git submodule update --init --recursive`。Demo 保持轻量，日常开发集中在 `main` 分支，不建立并行功能分支；它用于快速试验和展示 Main 计划扩展的能力。Demo 发布版本时，实际 Git tag 使用上海时间（24 小时制）的 `YY-MM-DD-HH-mm` 格式，例如 `26-10-18-21-24`；版本比较列表按时间从新到旧显示，并忽略旧格式标签。前端把 Demo tag 显示为 `YY-MM-DD_HH:mm`，例如 `26-10-18_21:24`，但选择和比较仍使用实际 Git tag 名。主 UI 切换到 Demo 后，使用与 Main 相同的版本比较入口，选择一个 Demo 历史标签，与当前 Demo 工作区比较；对比工具栏不显示当前 Demo 版本号。Demo 的标签和源码差异来自 Demo 仓库，比较结果显示在工作台原有的源码面板中。
 
 ## 项目文档入口
 

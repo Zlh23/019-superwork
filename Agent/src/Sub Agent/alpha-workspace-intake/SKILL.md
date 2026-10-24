@@ -9,7 +9,7 @@ description: Turn a user's request, problem report, or project idea into confirm
 
 **Name:** `alpha-workspace-intake`
 
-**Input:** User's request and constraints, selected project identifier and explicit `target` (`main` or `demo`), and any known acceptance evidence.
+**Input:** User's request and constraints, selected project identifier, and any known acceptance evidence.
 
 **Output:** A concise, confirmed intent brief with observable outcomes, important scenarios, boundaries, affected project concepts, and candidate Feature additions, changes, or removals. Mark unresolved decisions explicitly.
 
@@ -27,6 +27,4 @@ description: Turn a user's request, problem report, or project idea into confirm
 
 - This Skill does not edit code or write project documents.
 - Preserve the user's latest correction when earlier statements conflict.
-- Sub Agent handles routed Main work with `target=main`. Main routes Demo requests to Demo Agent, who uses `target=demo` and has standing project permission to read relevant Main baseline contracts at each stage start; Demo Agent cannot write Main records or source, and Sub Agent does not read or modify Demo content.
 - Alpha versions do not promise data or tag compatibility. Do not design migration or compatibility work unless the user explicitly requests it; use `version_history` MCP for version-specific Agent rules.
-- A user-approved request to adopt a Demo outcome into Main is a separate Main project change. Work from the approved behavior and evidence handoff; Demo Agent does not perform the migration.

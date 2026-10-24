@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { DiagnosticsConsolePanel } from '../../../src/Layout/components/DiagnosticsConsolePanel.tsx';
 import { requestWorkbenchConsole } from '../../../src/shared/environmentRuntime.ts';
 
-test('Environment stage execution remains available without a Terminal panel', async t => {
+test('Environment 开发脚本可执行且不依赖 Terminal 面板', async t => {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
   const saved = {
     window: globalThis.window,
@@ -29,7 +29,7 @@ test('Environment stage execution remains available without a Terminal panel', a
     const method = init.method || 'GET';
     requests.push({ url: String(input), method, body: init.body });
     if (method === 'POST') return Response.json({ job: {
-      id: 'build-job-1', project: 'fixture-project', target: 'main', environment: 'Backend ENV',
+      id: 'build-job-1', project: 'fixture-project', environment: 'Backend ENV',
       stage: 'build', status: 'running', output: 'build output', startedAt: new Date().toISOString(),
     } });
     return Response.json({ job: null });
@@ -49,7 +49,7 @@ test('Environment stage execution remains available without a Terminal panel', a
 
   await act(async () => {
     root.render(React.createElement(DiagnosticsConsolePanel, {
-      project: 'fixture-project', target: 'main', activeEnvironment: 'Backend ENV', errors: [], warnings: [],
+      project: 'fixture-project', activeEnvironment: 'Backend ENV', errors: [], warnings: [],
     }));
     await new Promise(resolve => setTimeout(resolve, 0));
   });
@@ -58,11 +58,11 @@ test('Environment stage execution remains available without a Terminal panel', a
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 
-  assert.equal(dom.window.document.querySelector('.workbench-diagnostics-panel').getAttribute('aria-label'), '问题面板');
+  assert.equal(dom.window.document.querySelector('.workbench-problems-disclosure summary').getAttribute('aria-label'), '问题，共 0 条');
   assert.equal(dom.window.document.querySelector('.workbench-terminal'), null);
   assert.equal(dom.window.document.body.textContent.includes('Terminal'), false);
   const post = requests.find(request => request.method === 'POST');
   assert.ok(post);
-  assert.deepEqual(JSON.parse(post.body), { project: 'fixture-project', target: 'main', environment: 'Backend ENV', stage: 'build', mode: 'installed', scriptHash: 'a'.repeat(64) });
+  assert.deepEqual(JSON.parse(post.body), { project: 'fixture-project', environment: 'Backend ENV', stage: 'build', mode: 'installed', scriptHash: 'a'.repeat(64) });
   assert.equal(Object.hasOwn(JSON.parse(post.body), 'script'), false);
 });

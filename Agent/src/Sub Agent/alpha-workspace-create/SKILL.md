@@ -17,7 +17,6 @@ description: Coordinate a new product from its idea to a first verified delivery
 
 ## Workflow
 
-1. Confirm the selected host project and explicit target. Use `alpha-workspace-context` for the model and current state; do not infer a project from the Skill host or rely on MCP defaults. Main creation uses `target=main`; route Demo creation to Demo Agent.
 2. Before recording the first project version, ask the user to choose the product `Alpha <major>.<minor>` line if it has not already been confirmed. The Agent may initialize only the final sequence as `.000`; it must not invent or infer the prefix, major, or minor. For an already-versioned project, preserve its confirmed line and read the current label/history through MCP.
 3. Call `alpha-workspace-intake` to turn the idea into confirmed outcomes, scenarios, boundaries, and candidate Features. Continue with its returned brief; do not repeat its questions or restate its procedure.
 4. Call `alpha-workspace-reference` only if an unresolved reference decision could change the design. Feed its evidence and the accepted decision to Design.
@@ -32,7 +31,6 @@ description: Coordinate a new product from its idea to a first verified delivery
 - If the first delivery spans multiple independent Environments/Domains or implementation units, follow `alpha-workspace-flow`'s long-context rule. Keep requirements and Feature decisions with Main; delegate only bounded independent work when current user and global instructions permit, and pass forward concise decisions/evidence instead of full phase transcripts.
 - Use `alpha-workspace-flow` when the user requests general routing or a partial task rather than starting a new product end to end.
 - Skip Reference when it cannot change a decision; skip implementation, testing, review, or delivery when outside the user's requested scope. Never claim a skipped phase completed.
-- Sub Agent uses `target=main`. Demo work belongs to Demo Agent and `target=demo`; do not read or modify Demo records or source here.
 - Features marked `isFuture=true` are not part of current creation acceptance unless the user explicitly activates them and they are updated/read back through MCP.
 - Alpha versions do not promise compatibility. Use `version_history` MCP for version-specific guidance; do not add automatic migrations or adapters by default.
 

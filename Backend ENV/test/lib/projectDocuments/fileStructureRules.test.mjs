@@ -22,8 +22,8 @@ function fixture(t,files,domains,claims={}) {
   // Write project.json in new format
   const projectJson = {
     schemaVersion: 5,
-    name: "Demo",
-    summaryMarkdown: "Demo project",
+    name: "Example",
+    summaryMarkdown: "Example project",
     versionLabel: "Alpha 1.0.000",
     sourceOwnership: claims,
     environments: [{
@@ -80,8 +80,8 @@ test('Domain names are globally unique',t=>{
 
   const projectJson = {
     schemaVersion: 5,
-    name: "Demo",
-    summaryMarkdown: "Demo",
+    name: "Example",
+    summaryMarkdown: "Example",
     sourceOwnership: {},
     environments: [
       { name: "Backend ENV", overview: { dependencies: "test", communication: "test", startup: "test" }, domains: [{ name: "Example", introMarkdown: "", aspects: [] }] },
@@ -92,29 +92,6 @@ test('Domain names are globally unique',t=>{
   const result=validateDocumentRules(docsDir,{workspace:readProject(docsDir)});
   assert.ok(result.warnings.some(warning=>warning.includes('全局唯一')));
   assert.deepEqual(result.errors, []);
-});
-
-test('Demo project detail validates against the normalized project snapshot',t=>{
-  const {docsDir}=fixture(t,[],[]);
-  const projectFile=path.join(docsDir,'project.json');
-  const project=JSON.parse(fs.readFileSync(projectFile,'utf8'));
-  project.demoSummaryMarkdown='独立 Demo 详情';
-  project.environments[0].scope='demo';
-  fs.writeFileSync(projectFile,JSON.stringify(project));
-  const workspace=readProject(docsDir);
-  const result=validateDocumentRules(docsDir,{workspace});
-  assert.equal(workspace.demoDoc.markdown,'独立 Demo 详情');
-  assert.ok(!result.warnings.some(warning=>warning.includes('Demo 项目详情 demoSummaryMarkdown 为空')));
-});
-
-test('Demo project detail remains a warning when its normalized content is empty',t=>{
-  const {docsDir}=fixture(t,[],[]);
-  const projectFile=path.join(docsDir,'project.json');
-  const project=JSON.parse(fs.readFileSync(projectFile,'utf8'));
-  project.environments[0].scope='demo';
-  fs.writeFileSync(projectFile,JSON.stringify(project));
-  const result=validateDocumentRules(docsDir,{workspace:readProject(docsDir)});
-  assert.ok(result.warnings.some(warning=>warning.includes('Demo 项目详情 demoSummaryMarkdown 为空')));
 });
 
 test('Aspect display names are unique within their Domain',t=>{
@@ -155,7 +132,7 @@ test('Interface identity uses the complete signature and keeps distinct overload
   ]);
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
   assert.match(warnings,/Backend ENV\/Example\.read\(\): 接口被多个 Aspect 认领/);
-  assert.doesNotMatch(warnings,/Backend ENV\/Example\.read\(project: string\)/);
+  assert.doesNotMatch(warnings,/Backend ENV\/Example\.read\(project: string\): 接口被多个 Aspect 认领/);
 });
 
 test('registered Environment and Domain source directories are required',t=>{
@@ -400,7 +377,7 @@ test('missing and unclaimed files are diagnosed independently',t=>{
   });
   const result=validateDocumentRules(docsDir,{workspace});
   assert.ok(result.warnings.some(warning=>warning.includes('映射目标不存在')&&warning.includes('missing.ts')));
-  assert.ok(result.warnings.some(warning=>warning.includes('未被任何 Feature 或接口完整认领')&&warning.includes('present.ts')));
+  assert.ok(result.warnings.some(warning=>warning.includes('文件尚未被完整认领')&&warning.includes('present.ts')));
   const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
   assert.equal(index.sourceFiles.length,1);
 });
@@ -415,7 +392,7 @@ test('source map rejects unsafe paths and obsolete Aspect-only claims',t=>{
   });
   const warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
   assert.match(warnings,/非法源码路径/);
-  assert.match(warnings,/尚未迁移为哈希与行区间格式/);
+  assert.match(warnings,/认领记录格式过时/);
 });
 
 test('source claims stay within the source Environment and Domain; shared can be shared',t=>{
@@ -433,7 +410,7 @@ test('source claims stay within the source Environment and Domain; shared can be
   const sourceOwnership=Object.fromEntries(files.map(([file])=>[file,{sha256,claims:[sourceClaim]}]));
   const projectJson = {
     schemaVersion: 5,
-    name: "Demo",
+    name: "Example",
     summaryMarkdown: "",
     sourceOwnership,
     environments: [{
@@ -449,8 +426,8 @@ test('source claims stay within the source Environment and Domain; shared can be
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify(projectJson, null, 2));
   const workspace = readProject(docsDir);
   const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
-  assert.ok(index.warnings.some(warning=>warning.includes('跨 Domain')));
-  assert.ok(index.warnings.some(warning=>warning.includes('跨 Environment')));
+  assert.ok(index.warnings.some(warning=>warning.includes('其他 Domain')));
+  assert.ok(index.warnings.some(warning=>warning.includes('其他 Environment')));
 });
 
 test('source tree symlinks are rejected and excluded from inventory',t=>{

@@ -14,8 +14,8 @@ function fixture(t, domains) {
   fs.mkdirSync(docs, { recursive: true });
   const projectJson = {
     schemaVersion: 5,
-    name: "Demo",
-    summaryMarkdown: "Demo",
+    name: "Example",
+    summaryMarkdown: "Example",
     sourceOwnership: {},
     environments: [{
       name: "Backend ENV",

@@ -21,7 +21,7 @@ Before changing code, use `alpha-workspace-change` (which retrieves context thro
 
 ## Workflow
 
-1. Before implementation, require a confirmed `alpha-workspace-change` handoff for all code requests, including small debug fixes, bug fixes, and UI/CSS presentation adjustments; use explicit `target=main` and do not access Demo. If the caller has not provided it, invoke the Skill. Reuse its fresh context and Feature readback.
+1. Before implementation, require a confirmed `alpha-workspace-change` handoff for all code requests, including small debug fixes, bug fixes, and UI/CSS presentation adjustments. If the caller has not provided it, invoke the Skill. Reuse its fresh context and Feature readback.
 2. Follow the shared change gate: read the relevant Feature before inspecting implementation; update and read it back through MCP before code if requested behavior/presentation changes; for a bug that violates an accurate Feature, keep that Feature unchanged as the acceptance contract; if the Feature is missing, inaccurate, or intent is unclear, stop for contract resolution. For a purely internal refactor, record that the existing Feature remains accurate.
    - Do not implement Features with `isFuture=true` as part of current work. If the user explicitly activates one, update it to `isFuture=false` through MCP and read it back before implementation. Missing or `false` means current.
 3. If an MCP prerequisite read or write fails, stop before code edits. Never bypass MCP by editing backing project JSON directly.
@@ -33,10 +33,6 @@ Before changing code, use `alpha-workspace-change` (which retrieves context thro
 9. Run the requested checks after implementation. Report Feature additions/updates/removals, changed/deleted files, rationale, baseline and final command results, and unverified items. Do not commit or push without explicit authorization.
 
 When the work requires judging whether the result satisfies the contracts, use `alpha-workspace-review` as a separate review pass.
-
-## Demo Boundary
-
-Sub Agent works only on bounded main product project scopes. Sub Agent does not inspect or modify demo project docs, code, or Environment. Demo tasks route to Demo Agent.
 
 ## Alpha compatibility
 

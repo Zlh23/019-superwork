@@ -62,7 +62,6 @@ function environmentDirectory(environment) {
   const name = environment?.name;
   if (typeof name !== "string" || !name.trim() || name.includes("\\") || name.includes("\0") ||
       name !== path.posix.basename(name) || name === "." || name === "..") return "";
-  if (environment.scope === "demo") return `.Demo/${name}`;
   return name;
 }
 
@@ -76,8 +75,7 @@ function sourceInventory(projectDir, environments = readWorkspaceEnvironments(pr
   }
   // Support adopted single-environment Python repositories whose source files
   // remain in their existing package layout instead of being copied into src/.
-  const mainEnvironments = environments.filter((environment) => (environment.scope || "main") === "main");
-  if (mainEnvironments.length === 1) {
+  if (environments.length === 1) {
     for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) { links.push(entry.name); continue; }
       if (entry.isDirectory() && ![".git", ".Alpha_Workspace", "docs", "tests", "test", ".venv", "venv"].includes(entry.name)) {
@@ -98,8 +96,7 @@ function sourceEnvironment(file, environments) {
     return base && file.startsWith(`${base}/src/`);
   }).sort((left, right) => environmentDirectory(right).length - environmentDirectory(left).length)[0];
   if (match) return match.name;
-  const main = environments.filter((environment) => (environment.scope || "main") === "main");
-  return main.length === 1 && /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file) && !file.startsWith("tests/") ? main[0].name : "";
+  return environments.length === 1 && /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(file) && !file.startsWith("tests/") ? environments[0].name : "";
 }
 
 function sourceDomain(file, environments) {
@@ -191,7 +188,6 @@ const FILE_CLAIM_WARNING_PREFIXES = [
   "源码自上次确认后已变化，请重新检查行区间认领",
   "源码认领中的直接归属或行区间无效",
   "源码认领中的 Feature/接口归属或行区间无效/重复",
-  "Demo 源码映射的 Aspect 不存在",
   "源码必须由现存 Feature 或接口直接认领",
   "源码跨 Environment 认领",
   "源码跨 Domain 认领",
@@ -226,7 +222,6 @@ function fileClaimWarning(warning) {
   else if (prefix === "源码认领中的 Feature/接口归属或行区间无效/重复") issue = "存在无效或重复的 Feature/接口认领";
   else if (prefix === "源码认领区间必须是文件行范围内的正整数闭区间") issue = `认领行段范围或格式无效${detail.slice(file.length).trim()}`;
   else if (prefix === "源码必须由现存 Feature 或接口直接认领") issue = `认领目标不是现存 Feature/接口${detail.slice(file.length).trim()}`;
-  else if (prefix === "Demo 源码映射的 Aspect 不存在") issue = `Demo Aspect 认领目标不存在${detail.slice(file.length).trim()}`;
   else if (prefix === "源码跨 Environment 认领") issue = `认领目标属于其他 Environment${detail.slice(file.length).trim()}`;
   else if (prefix === "源码跨 Domain 认领") issue = `认领目标属于其他 Domain${detail.slice(file.length).trim()}`;
   else issue = `${prefix}${detail.slice(file.length).trim()}`;
@@ -329,16 +324,15 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
         warnings.push(`源码认领中的直接归属或行区间无效：${file}`); validClaims = false; continue;
       }
       const ownerPath = ownerAspectPath(claim);
-      const legacyDemoClaim = !claim.owner && typeof claim.aspect === "string" && environments.find((item) => item.name === claim.aspect.split(".")[0])?.scope === "demo";
-      const directOwner = legacyDemoClaim ? null : resolveDirectOwner(claim, ownerByPath, environments);
-      const owner = legacyDemoClaim ? ownerByPath.get(claim.aspect) : directOwner?.aspect;
-      const identity = legacyDemoClaim ? `legacy:${claim.aspect}` : JSON.stringify(claim.owner);
+      const directOwner = resolveDirectOwner(claim, ownerByPath, environments);
+      const owner = directOwner?.aspect;
+      const identity = JSON.stringify(claim.owner);
       if (!ownerPath || seenOwners.has(identity)) {
         warnings.push(`源码认领中的 Feature/接口归属或行区间无效/重复：${file}`); validClaims = false; continue;
       }
       seenOwners.add(identity);
       if (!owner) {
-        warnings.push(legacyDemoClaim ? `Demo 源码映射的 Aspect 不存在：${file} → ${ownerPath}` : `源码必须由现存 Feature 或接口直接认领：${file} → ${ownerPath}`);
+        warnings.push(`源码必须由现存 Feature 或接口直接认领：${file} → ${ownerPath}`);
         validClaims = false; continue;
       }
       const environment = sourceEnvironment(file, environments);
