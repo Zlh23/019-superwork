@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -8,6 +10,8 @@ import { fileURLToPath } from "node:url";
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const desktopEntry = path.join(uiRoot, "src/Layout/Desktop/desktop-dev.mjs");
 const projectRoot = path.resolve(uiRoot, "..");
+const require = createRequire(import.meta.url);
+const { registerForceRefreshHotkey } = require("../../../src/Layout/Desktop/reloadOnF5.cjs");
 
 async function startProjectsServer(t, status = 200) {
   const server = createServer((_request, response) => {
@@ -68,4 +72,21 @@ test("Wayland 图形会话也允许运行桌面窗口入口检查", async t => {
 
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /图形桌面会话/);
+});
+
+test("桌面客户端按 F5 忽略缓存重载页面", () => {
+  const webContents = new EventEmitter();
+  let prevented = false;
+  let reloadCount = 0;
+  webContents.reloadIgnoringCache = () => { reloadCount += 1; };
+  registerForceRefreshHotkey(webContents);
+
+  webContents.emit("before-input-event", { preventDefault: () => { prevented = true; } }, { type: "keyDown", key: "F5" });
+  assert.equal(prevented, true);
+  assert.equal(reloadCount, 1);
+
+  prevented = false;
+  webContents.emit("before-input-event", { preventDefault: () => { prevented = true; } }, { type: "keyDown", key: "F6" });
+  assert.equal(prevented, false);
+  assert.equal(reloadCount, 1);
 });

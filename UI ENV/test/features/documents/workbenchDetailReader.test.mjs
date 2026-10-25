@@ -17,7 +17,7 @@ const history = {
 
 function snapshot() {
   return {
-    version: 'Alpha 1.12.000', projectVersionLabel: 'Alpha 1.12.000', name: projectName,
+    version: 'Alpha 1.13.000', projectVersionLabel: 'Alpha 1.13.000', name: projectName,
     summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
     errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
     projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },

@@ -1,4 +1,5 @@
 import { DocumentWorkbench } from "@/Layout/components/DocumentWorkbench";
+import { ForceRefreshShortcut } from "@/Layout/components/ForceRefreshShortcut";
 
 export default async function Home() {
   let projects: string[] = [];
@@ -12,5 +13,5 @@ export default async function Home() {
   } catch (error) {
     listError = String((error as Error).message || error);
   }
-  return <DocumentWorkbench initialProjects={projects} initialListError={listError} />;
+  return <><ForceRefreshShortcut /><DocumentWorkbench initialProjects={projects} initialListError={listError} /></>;
 }

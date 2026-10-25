@@ -34,7 +34,7 @@ test('refresh rereads the Project directory and then reloads the selected projec
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  const requests=[];
- const snapshot={version:'Alpha 1.12.000',projectVersionLabel:'Alpha 1.12.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
+ const snapshot={version:'Alpha 1.13.000',projectVersionLabel:'Alpha 1.13.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(String(input),'http://localhost/');requests.push({path:url.pathname,cache:init?.cache});
   if(url.pathname==='/api/projects')return Response.json({projects:['sample','020']});
@@ -59,7 +59,7 @@ test('backend retry reloads the selected project after a failed snapshot request
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  let projectRequests=0,projectListRequests=0;
- const snapshot={version:'Alpha 1.12.000',projectVersionLabel:'Alpha 1.12.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
+ const snapshot={version:'Alpha 1.13.000',projectVersionLabel:'Alpha 1.13.000',name:'sample',path:'',errors:[],warnings:[],projectDoc:{path:'',markdown:'',headText:''},environments:[]};
  globalThis.fetch=async input=>{
   const url=new URL(String(input),'http://localhost/');
   if(url.pathname==='/api/projects'){projectListRequests+=1;return Response.json({projects:['sample']});}
@@ -173,7 +173,7 @@ test('an existing Feature with a changed description remains marked without inli
 test('tag comparison stays in the original panes and lets history-only details be selected',async t=>{
  const tag='alpha-1.1.060';
  const makeSnapshot=(historical=false)=>({
-  version:'Alpha 1.12.000',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.13.000',projectVersionLabel:historical?'Alpha 1.1.060':'Alpha 1.1.061',name:'sample',path:'',errors:[],warnings:[],
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{'src/shared.ts':['Comparison Env.Api.Aspect'],[historical?'src/old.ts':'src/new.ts']:['Comparison Env.Api.Aspect']},
 
   ...(historical?{tag}:{}),
@@ -307,7 +307,7 @@ test('reader tab selection restores from URL and stays when Focus changes',async
   ]},
  };
  const makeSnapshot=()=>({
-  version:'Alpha 1.12.000',projectVersionLabel:'Alpha 1.12.000',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.13.000',projectVersionLabel:'Alpha 1.13.000',name:'sample',path:'',errors:[],warnings:[],
 
   projectDoc:{path:'',markdown:'简介',headText:'简介'},sourceOwnership:{},testOwnership:{},
   environments:[{name:'Sample ENV',scope:'main',file:'',markdown:'',overview:{description:'d',dependencies:'',communication:'',startup:''},parts:{intro:'',domains:[{name:'Api',intro:'domain',documents:[aspect]}]}}],
@@ -338,7 +338,7 @@ test('comparison tag restores from URL and loads the historical snapshot',async 
  const tag='alpha-1.1.060';
  const documents=[{aspect:'Aspect',path:'Cmp ENV.Api.Aspect',markdown:'',resolvedImplementationFiles:[],reading:{featureGroups:[{title:'Runtime',features:[{summary:'Same',descriptionMarkdown:'now'}]},{title:'Interface',features:[]}]}}];
  const current={
-  version:'Alpha 1.12.000',projectVersionLabel:'Alpha 1.12.000',name:'sample',path:'',errors:[],warnings:[],
+  version:'Alpha 1.13.000',projectVersionLabel:'Alpha 1.13.000',name:'sample',path:'',errors:[],warnings:[],
 
   projectDoc:{path:'',markdown:'',headText:''},sourceOwnership:{},testOwnership:{},
   environments:[{name:'Cmp ENV',scope:'main',file:'',markdown:'',overview:{description:'now',dependencies:'',communication:'',startup:''},parts:{intro:'',domains:[{name:'Api',intro:'now domain',documents}]}}],

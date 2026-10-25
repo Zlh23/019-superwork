@@ -271,15 +271,15 @@
                       }
                     },
                     {
-                      "summary": "GET /api/harness?project={project}&action={status|list|get}",
-                      "descriptionMarkdown": "## 输入\n- `project`：必填，Alpha Workspace 项目目录名。\n- `action`：`status`、`list` 或 `get`；`get` 还需要 `ticketId`。\n\n## 输出\n`status` 返回 Harness 运行配置与就绪状态；`list` 返回工单摘要数组；`get` 返回指定工单详情。数据目录未配置、用户 API 未构建或项目没有 Harness Environment 时返回明确错误状态。\n\n## 描述\n供本机 Harness 工作台读取状态、工单列表和工单详情。仅接受受信任的本机工作台来源，不启动 Agent MCP，不创建第二份工单存储。",
+                      "summary": "GET /api/harness?project={project}&action={status|assistant|models|local-model-test|list|get}",
+                      "descriptionMarkdown": "## 输入\n- `project`：必填，Alpha Workspace 项目目录名。\n- `action`：`status`、`assistant`、`models`、`local-model-test`、`list` 或 `get`；`models` 需要 `provider=codex|local`，`get` 还需要 `ticketId`。\n\n## 输出\n`status` 返回 Harness 运行配置与就绪状态；`assistant` 返回 ChatGPT/本地模型连接状态；`models` 返回所选服务商的实际模型目录，每项包含模型标识、显示名、默认配置和该模型支持的推理配置；`list` 返回工单摘要数组；`get` 返回指定工单详情。数据目录未配置、用户 API 未构建或项目没有 Harness Environment 时返回明确错误状态。\n\n## 描述\n供本机 Harness 工作台读取运行状态、聊天服务状态与模型目录，以及工单列表和工单详情。模型目录来自 Codex App Server 或已配置的本地 OpenAI 兼容服务；仅接受受信任的本机工作台来源，不启动 Agent MCP，不创建第二份工单存储。",
                       "isFuture": false,
                       "title": "Harness 工单查询",
                       "implementation": null
                     },
                     {
                       "summary": "POST /api/harness?project={project}",
-                      "descriptionMarkdown": "## 输入\nJSON `action` 为 `create`、`answer`、`resolve` 或 `withdraw`，并提供相应工单 ID、标题/原始问题、问题 ID/答案字段。\n\n## 输出\n返回新建/更新后的工单或已回答问题；参数错误、工单状态不允许或服务未配置时返回明确 HTTP 错误。\n\n## 描述\n由本机 Backend 调用同一 TicketService 与共享 SQLite 数据目录。答复、人工解决和软撤回使用 `ActorContext::user()`，Agent STDIO MCP 不获得用户权限。解决操作由工作台在验收记录逐项通过且没有待答问题时开放。",
+                      "descriptionMarkdown": "## 输入\n- `project`：必填，项目目录名；仅接受本机工作台来源。\n- `action=create|answer|resolve|withdraw`：传入相应工单字段。\n- `action=codex-login|codex-logout`：开始或结束 Codex App Server 的官方 ChatGPT OAuth 会话。\n- `action=local-model-save|local-model-test|local-model-clear`：配置本机 OpenAI 兼容模型；`config` 可含 `baseUrl`、`model` 和可选 `apiKey`。\n- `action=chat`：传入 `provider`（`codex` 或 `local`）、可选 `model` 与 `configuration`、`conversation_id` 和 `message`。\n\n## 输出\n工单操作返回更新后的工单或问答结果。登录返回官方授权 URL 和可选设备码；连接设置返回状态与模型清单，不返回 API Key。聊天响应为 SSE，包含消息增量、完成或错误事件；所选模型和配置由 Backend 校验后用于当前对话；同一服务商内沿用对应会话上下文，服务商之间不共享内部会话状态。无效参数、认证缺失、连接失败或未配置服务时返回明确错误。\n\n## 描述\n本机 Backend 复用 Agent STDIO MCP 使用的 TicketService 与共享 SQLite 数据目录。用户的答复、人工解决和软撤回使用 `ActorContext::user()`。Codex 聊天经 Codex CLI 的 App Server 运行，使用官方账号认证；新建聊天会话以请求项目对应的项目根目录作为工作目录，并使用只读沙箱及禁用的 MCP/多 Agent 配置。本地模型请求只允许发往 loopback 地址；设置保存在本机权限受限的配置文件中，密钥不离开 Backend。聊天与连接管理不要求工单数据库就绪，但仍受本机工作台来源校验。工单解决仍由工作台在验收记录逐项通过且没有待答问题时开放。",
                       "isFuture": false,
                       "title": "Harness 工单用户操作",
                       "implementation": null
@@ -1516,6 +1516,11 @@
                       "summary": "项目工具栏固定为两行，首行放置项目选择与无外框刷新图标；次行左侧以纯文本显示当前版本，右侧提供历史版本下拉对比。",
                       "descriptionMarkdown": "工具栏首行：项目选择与刷新；次行：当前版本纯文本与历史版本对比下拉。工具栏不包含视图切换控件。",
                       "isFuture": false
+                    },
+                    {
+                      "summary": "客户端按 F5 强制重新加载工作台页面。",
+                      "descriptionMarkdown": "在 Electron 桌面客户端中按 F5 强制重新加载当前前端页面并忽略缓存；浏览器入口使用浏览器自身的 F5 刷新行为。重载不调用 Backend 命令、不修改项目数据；可恢复的工作区位置按既有 URL 和本地存储规则恢复。",
+                      "isFuture": false
                     }
                   ]
                 },
@@ -1649,7 +1654,17 @@
                   "features": [
                     {
                       "summary": "Harness 工具栏入口打开工单工作台、运行状态和模块契约视图。",
-                      "descriptionMarkdown": "工具栏在项目包含 Codex Harness Runtime 时显示 Harness 入口。工作台展示工单列表与详情、问题答复、逐项验收、执行计划、进展历史和工具审计，并提供运行配置状态及 Harness Domain/Feature 文档浏览。工单操作经本机 Backend 用户 API 调用，复用 Agent STDIO MCP 的现有数据目录；未配置共享数据目录或用户端辅助程序时明确显示未连接并禁用写操作。",
+                      "descriptionMarkdown": "项目工具栏提供 Harness 浮窗入口。工作台导航包含独立聊天、工单工作台、运行状态、模块契约和设置；聊天接入 Codex 官方登录与受限本机模型连接。工单读写复用 Agent STDIO MCP 的现有数据目录，连接未就绪时明确显示状态并禁用工单写操作。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "Harness 提供独立的纯聊天页面，与工单内容分开展示。",
+                      "descriptionMarkdown": "Harness 提供独立聊天页面，显示对话与消息输入，不混入工单详情、阶段或工具审计。聊天按三级选择运行模型：先选择服务商（ChatGPT 或本地模型），再从该服务商的实际模型目录选择模型，最后选择该模型支持的运行配置。ChatGPT 模型目录与推理强度从 Codex App Server 获取；本地模型目录从已配置的 OpenAI 兼容服务的 /v1/models 获取，本地配置选择 temperature 预设。切换模型或配置后，后续消息使用新选择并沿用该服务商的会话上下文；切换服务商后，消息进入该服务商对应的会话，服务商之间不共享内部会话状态。服务商连接地址、账号和凭据仍由设置页管理。\n\nCodex 会话以当前所选项目根目录为工作目录，并通过只读沙箱和关闭的 MCP/多 Agent 配置运行；本地会话由 Backend 连接本机模型服务并保留当前对话上下文。消息以流式方式返回；未连接、模型目录为空或模型配置不可用时显示原因并禁用发送，不模拟回答。对话记录只保存在当前页面会话，刷新后清空。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "Harness 设置页面集中展示登录、模型连接与运行环境配置状态。",
+                      "descriptionMarkdown": "设置页接入真实的 Codex 与本地模型连接。Codex 使用 Codex App Server 的官方 ChatGPT OAuth 登录流程；Backend 通过用户的 CODEX_HOME 读取认证状态，不向浏览器暴露令牌。用户可以连接本机 Ollama、LM Studio 或其他 OpenAI 兼容服务；Backend 先检测 /v1/models，再保存地址与模型名。本地地址仅允许 localhost、127.0.0.0/8 或 ::1，API Key 仅存放在本机用户配置目录并设为 0600，不写入项目文档或返回前端。设置页同时显示 Harness 工单 API 和共享数据目录状态。",
                       "isFuture": false
                     }
                   ]
@@ -2030,295 +2045,9 @@
       }
     },
     {
-      "name": "Agent",
-      "scope": "main",
-      "domains": [
-        {
-          "name": "Main Agent",
-          "introMarkdown": "Main Agent Domain：作为项目任务的前台路由入口，在 `alpha-workspace-flow` 中按需求接收、项目理解、路线规划、参考研究、Feature 设计、新建、接管、实现、重构、审查、测试和交付等任务类型分别路由到对应 Agent/Skill。Main 负责确认项目、收集必须由用户决定的事项、传递有界交接、检查跨 Domain 集成并做最终验收；主体执行由 Sub Agent 完成。",
-          "aspects": [
-            {
-              "aspect": "Coordination",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-flow",
-                      "descriptionMarkdown": "# alpha-workspace-flow\n\n## 输入\n用户请求、项目与范围。\n\n## 输出\n具名 Agent/Skill 路由、精简交接与验收证据。\n\n## 描述\nMain 的任务入口；按任务类型直接调用路由表中指定的 Skill。详细操作规则见本 Skill。",
-                      "isFuture": false,
-                      "title": "任务入口与分流",
-                      "implementation": {
-                        "path": "Agent/src/Main Agent/alpha-workspace-flow/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Sub Agent",
-          "introMarkdown": "Sub Agent Domain：承担 Main Agent 路由的主要工作量，负责需求澄清、参考研究、结构与 Feature/Interface 设计、文档验证、项目导读与路线图、既有仓库接管、新项目编排、项目结构重构、实现与代码重构、全面审查、场景测试和交付准备。按确认边界独立执行、同步 MCP 文档并回传覆盖与验收证据；需要用户作产品/契约决定时交 Main。",
-          "aspects": [
-            {
-              "aspect": "Quality",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-testing",
-                      "descriptionMarkdown": "# alpha-workspace-testing\n\n## 输入\n已确认的 Feature、场景和测试范围。\n\n## 输出\n执行结果、证据与失败项。\n\n## 描述\n按用户要求验证产品场景，并将失败送回对应实现流程。",
-                      "isFuture": false,
-                      "title": "场景验收测试",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-testing/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-review",
-                      "descriptionMarkdown": "# alpha-workspace-review\n\n## 输入\n审查模式、范围与基线。\n\n## 输出\n覆盖范围、证据和分级发现。\n\n## 描述\n负责全文档、全代码或本次改动审查；具体审查步骤见本 Skill。",
-                      "isFuture": false,
-                      "title": "项目审查",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-review/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "aspect": "Planning",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-intake",
-                      "descriptionMarkdown": "# alpha-workspace-intake\n\n## 输入\n用户意图、约束、项目与已知验收信息。\n\n## 输出\n可观察目标、场景、边界与待决项。\n\n## 描述\n把问题或想法整理成可确认的需求简报，不代替后续设计。",
-                      "isFuture": false,
-                      "title": "需求意图澄清",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-intake/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-reference",
-                      "descriptionMarkdown": "# alpha-workspace-reference\n\n## 输入\n已确认的需求、技术问题或候选参考。\n\n## 输出\n来源、验证结果与采用建议。\n\n## 描述\n检索并验证相关参考，形成可供选择的证据简报。",
-                      "isFuture": false,
-                      "title": "参考项目评估",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-reference/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-design",
-                      "descriptionMarkdown": "# alpha-workspace-design\n\n## 输入\n已确认需求、约束与项目上下文。\n\n## 输出\nEnvironment、Domain、Feature 和接口设计。\n\n## 描述\n通过 MCP 建立或调整项目结构契约，并读回确认。",
-                      "isFuture": false,
-                      "title": "结构契约设计",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-design/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-validation",
-                      "descriptionMarkdown": "# alpha-workspace-validation\n\n## 输入\n项目路径、受影响记录与当前阶段。\n\n## 输出\n准入结论、缺口与下一步。\n\n## 描述\n检查结构和契约是否足以进入下一阶段；详细规则见本 Skill。",
-                      "isFuture": false,
-                      "title": "文档契约校验",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-validation/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-create",
-                      "descriptionMarkdown": "# alpha-workspace-create\n\n## 输入\n产品想法、约束与期望停止阶段。\n\n## 输出\n按阶段形成的项目方案或交付。\n\n## 描述\n编排新项目的需求、设计、实现与验收 Skills，并按用户指定阶段停止。",
-                      "isFuture": false,
-                      "title": "新项目编排交付",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-create/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-explain",
-                      "descriptionMarkdown": "# alpha-workspace-explain\n\n## 输入\n已登记项目、target 与用户问题。\n\n## 输出\n项目用途、启动方式及对应依据。\n\n## 描述\n只读介绍项目和使用路径；答案引用相关 Alpha Workspace 记录。",
-                      "isFuture": false,
-                      "title": "已登记项目导读",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-explain/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-adopt",
-                      "descriptionMarkdown": "# alpha-workspace-adopt\n\n## 输入\n现有仓库、接管范围与授权。\n\n## 输出\n结构映射、MCP 文档和覆盖证据。\n\n## 描述\n把已有代码库纳入 Alpha Workspace 管理，并核对源码与测试归属。",
-                      "isFuture": false,
-                      "title": "既有代码库接管",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-adopt/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-roadmap",
-                      "descriptionMarkdown": "# alpha-workspace-roadmap\n\n## 输入\n项目、规划周期和当前证据。\n\n## 输出\n排序后的下一步、前置条件与验收结果。\n\n## 描述\n基于现有项目状态提出可验证的后续计划。",
-                      "isFuture": false,
-                      "title": "项目下一步规划",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-roadmap/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "aspect": "Execution",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-project-refactor",
-                      "descriptionMarkdown": "# alpha-workspace-project-refactor\n\n## 输入\n已确认的新 Feature 结构与旧项目映射。\n\n## 输出\n迁移结果、覆盖核对与验证证据。\n\n## 描述\n先重排 Feature，再按新结构调整代码并核实覆盖。",
-                      "isFuture": false,
-                      "title": "项目结构重构",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-project-refactor/SKILL.md",
-                        "line": 10
-                      }
-                    },
-                    {
-                      "summary": "alpha-workspace-implementation",
-                      "descriptionMarkdown": "# alpha-workspace-implementation\n\n## 输入\n已确认的 Feature 契约、范围与变更依据。\n\n## 输出\n实现、同步记录与实际验证结果。\n\n## 描述\n依照 Feature 契约完成实现；详细流程和检查项见本 Skill。",
-                      "isFuture": false,
-                      "title": "功能实现",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-implementation/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "aspect": "Delivery",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-delivery",
-                      "descriptionMarkdown": "# alpha-workspace-delivery\n\n## 输入\n改动范围、验收证据和发布授权。\n\n## 输出\n覆盖审查、遗留项与交付结论。\n\n## 描述\n核对文档、实现与验收证据，形成可追溯的交付准备。",
-                      "isFuture": false,
-                      "title": "交付准备",
-                      "implementation": {
-                        "path": "Agent/src/Sub Agent/alpha-workspace-delivery/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Shared",
-          "introMarkdown": "Shared Domain：提供 Main、Sub、Local Agent 共用的 Alpha Workspace 模型、上下文定位和 Feature-first 维护规则。Sub Agent 承担项目的主要执行职责；Main 负责路由、用户决策、跨域集成与最终验收；Local Agent 只保留已验证的行为保持型代码重构窄职责。",
-          "aspects": [
-            {
-              "aspect": "Context",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-context",
-                      "descriptionMarkdown": "# alpha-workspace-context\n\n## 输入\n项目、target 与需要定位的问题。\n\n## 输出\n相关记录、源码归属和警告状态。\n\n## 描述\n通过 Alpha Workspace MCP 定位必要上下文，不读取底层 JSON 文件。",
-                      "isFuture": false,
-                      "title": "项目上下文读取",
-                      "implementation": {
-                        "path": "Agent/src/Shared/alpha-workspace-context/SKILL.md",
-                        "line": 69
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "aspect": "Change",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-change",
-                      "descriptionMarkdown": "# alpha-workspace-change\n\n## 输入\n变更意图、项目范围和现有 Feature。\n\n## 输出\nFeature-first 依据、实施交接与读回结果。\n\n## 描述\n协调 Feature 更新、实现前确认和完成后的 MCP 同步。",
-                      "isFuture": false,
-                      "title": "项目文档维护",
-                      "implementation": {
-                        "path": "Agent/src/Shared/alpha-workspace-change/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Local Agent",
-          "introMarkdown": "Local Agent Domain：更便宜的 Local Agent，仅承接经隔离测试验证的行为保持型代码重构 `alpha-workspace-code-refactor`，且必须是固定小范围、既有 Feature/契约明确、无结构重排的任务。实现、需求/契约决策、项目重构、测试、审查和最终验收由 Sub/Main 承担；超出边界立即升级。证据仅支持此窄场景，不表示 Local 零错误。",
-          "aspects": [
-            {
-              "aspect": "Implementation",
-              "featureGroups": [
-                {
-                  "title": "Interface",
-                  "features": [
-                    {
-                      "summary": "alpha-workspace-code-refactor",
-                      "descriptionMarkdown": "# alpha-workspace-code-refactor\n\n## 输入\n边界明确、行为不变的代码重构任务。\n\n## 输出\n代码改动、基线与验证证据。\n\n## 描述\nLocal Agent 仅承担符合限定条件的小范围行为保持型重构。",
-                      "isFuture": false,
-                      "title": "代码重构",
-                      "implementation": {
-                        "path": "Agent/src/Local Agent/alpha-workspace-code-refactor/SKILL.md",
-                        "line": 10
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "overview": {
-        "description": "集中维护 Main、Sub、Local 三类 Agent 的技能与职责。Main 主要负责请求路由、收集用户决策、跨域集成和最终验收；Sub Agent 承担 Main 项目绝大多数规划、文档、实现、重构、审查与测试工作；Local Agent 仅承担经隔离测试验证的窄范围行为保持型代码重构。",
-        "dependencies": "Agent Skills 位于 `Agent/src/`，按 Main Agent、Sub Agent、Local Agent 和 Shared 组织。Main Agent 负责路由，Sub Agent 承担主要工作流，Local Agent 仅处理已验证的有界代码重构。文档操作使用 Alpha Workspace MCP 的单一项目文档（可省略 target）。",
-        "communication": "Main Agent 将最小充分上下文、Feature 契约、路径边界、停止条件与证据要求交给 Sub Agent；Sub Agent 完成主体工作并返回覆盖清单、MCP 读回、测试/审查证据和未决项。Main 收集必要的用户决策，处理跨域集成并最终验收。仅小型、边界固定且行为不变的代码重构可交 Local Agent。",
-        "startup": "## 构建\nN/A — Agent Environment 不构建可执行服务，仅保存技能文档。\n\n## 安装\nN/A — Skills 随仓库检出即可供宿主 Agent 加载，无独立依赖安装步骤。\n\n## 启动\nN/A — 不运行独立进程或监听端口；由宿主 Agent 按 Main/Sub/Local 角色调用 Skill。\n\nMain 路由入口：`Agent/src/Main Agent/alpha-workspace-flow/SKILL.md`。Sub Agent 主要工作流：`Agent/src/Sub Agent/`；Local Agent 的窄范围代码重构：`Agent/src/Local Agent/`；共用上下文与 Feature-first 规则：`Agent/src/Shared/`。"
-      }
-    },
-    {
       "name": "Codex Harness Runtime",
       "overview": {
-        "description": "运行 OpenAI Codex Agent Loop，并用工单绑定与强制 Harness 统一承载工具写入、权限决策和审计。Codex 上游源码以独立 Git 子模块固定在经验证的版本；首期仅支持官方 Codex 与用户自己的 ChatGPT/API 认证，不包含本地模型、桌面 GUI 或自治多 Agent。",
+        "description": "运行 OpenAI Codex Agent Loop，并用工单绑定与强制 Harness 统一承载工具写入、权限决策和审计。Codex 上游源码以独立 Git 子模块固定在经验证的版本。Harness 用户端聊天现支持 Codex 官方 ChatGPT OAuth 与可选的本机 OpenAI 兼容模型；本地模型地址只允许 loopback，由 Backend 独立连接，不参与 Agent 工具授权。首期不包含桌面 GUI 或自治多 Agent。",
         "dependencies": "Codex Rust workspace 作为独立 Git 子模块放在 Environment 的第三方目录，不纳入 Alpha 源码认领；固定基线为 OpenAI Codex rust-v0.164.0（commit 6aaac694803004a63c6f393d153c96d22521a6b9），子模块指向 Zlh23 自有 Fork，并保留 OpenAI upstream remote。Environment 自有 Rust 实现位于 src/，测试位于 test/。Pinned Rust toolchain 为 1.99.1；需要 Rust/Cargo、just、cargo-nextest 及上游平台依赖。首次构建前检查并安装精确工具链。",
         "communication": "Codex app-server 由本 Environment 启动并通过本机 JSON-RPC 驱动 Agent Loop；用户消息、Agent 工具调用与执行结果都关联当前工单。工单、Agent 身份、阶段、问答和审计由本 Environment 自己持有，不依赖 Alpha Workspace MCP 工单能力。所有会产生副作用的 Codex 工具请求必须经 Harness Dispatcher；补丁通过本 Environment 的 ApplyPatches，Shell、文件系统及 MCP 工具也由 Harness 策略检查与审计。Harness 不可用、工单未绑定或策略结果未知时拒绝执行，不回退至 Codex 原生执行。Alpha Workspace MCP 仅维护本 Environment 文档、源码与测试认领。",
         "startup": "N/A — 当前版本不运行工作台管理的独立进程，无监听端口、无可启停进程；Harness MCP 使用 STDIO，由 MCP 宿主按 Agent 会话启动并在连接断开时退出。\n\n## 手动联调\nMCP 宿主启动命令：`cargo run --locked --manifest-path \"$ALPHA_WORKSPACE_ENVIRONMENT_DIR/src/HarnessMcp/Cargo.toml\" --bin harness_mcp_stdio`。宿主必须提供 `HARNESS_MCP_REPOSITORY_ROOT`、`HARNESS_MCP_MANAGED_WORKTREE_ROOT`、`HARNESS_MCP_DATA_DIR` 三个绝对路径；托管工作区与数据目录必须位于仓库之外且互不重叠。Rust 工具链由 Environment 根目录的 `rust-toolchain.toml` 固定。"
@@ -2765,28 +2494,38 @@
                   "title": "托管 worktree 与主仓保护",
                   "features": [
                     {
-                      "summary": "每张 live 绑定工单在配置的托管根下生成独立 detached Git worktree，目的地由校验后的 ticketId 派生，不接受模型任意路径。",
-                      "descriptionMarkdown": "CreateWorkspace 使用显式配置的 repository_root 与 baseline（默认配置的 HEAD，先 `rev-parse` 成 commit hash）。worktree 路径为 `managed_worktree_root/<ticketId>`。Git 仅通过 `Command` 参数数组调用，不用 shell 字符串。每个 Git 子进程有墙钟超时（超时 best-effort kill）；本阶段无协作式异步取消令牌。",
+                      "summary": "每张 live 绑定工单在配置的托管根下使用唯一 ticket/<ticketId> Git 分支和独立 worktree，不接受模型指定分支名或路径。",
+                      "descriptionMarkdown": "CreateWorkspace 用显式 repository_root 与 baseline（默认配置 HEAD，先 `rev-parse` 为 commit hash），通过受控参数创建 `ticket/<validatedTicketId>` 分支及其 worktree，并将 branchName 写入可恢复的 WorkspaceRecord 与工单映射。分支名冲突、目的地占用或部分未知结果均 fail-closed；Git 只通过参数数组调用。",
                       "isFuture": false
                     },
                     {
                       "summary": "创建前经 TicketService live execution context 认证，要求 open reviewGate，拒绝伪造/过期身份与终态工单。",
-                      "descriptionMarkdown": "调用 `get_execution_context` 校验 live binding、session/authz_epoch 与 ReviewGate::Open。创建成功后通过 Ticketing `set_workspace_mapping` 把 worktree 根写入工单映射，使 ToolHarness 解析到隔离 worktree 而非主 checkout。",
+                      "descriptionMarkdown": "调用 `get_execution_context` 校验 live binding、session/authz_epoch 与 ReviewGate::Open。创建成功后通过 Ticketing `set_workspace_mapping` 把 worktree 根和 ticket branch 写入工单映射，使 ToolHarness 解析到隔离 worktree 而非主 checkout。",
                       "isFuture": false
                     },
                     {
                       "summary": "创建前后比对主仓 HEAD 与 porcelain=v2 -z 状态；无法证明未变则 fail-closed，绝不 reset/clean 主仓。",
-                      "descriptionMarkdown": "创建前捕获 `git rev-parse HEAD` 与 `git status --porcelain=v2 -z --untracked-files=all`；`git worktree add --detach` 后重读并要求字节级一致。失败时保留诊断状态与可能已存在的目的地证据，不自动清理潜在用户数据。",
+                      "descriptionMarkdown": "创建前捕获 `git rev-parse HEAD` 与 `git status --porcelain=v2 -z --untracked-files=all`；创建 ticket branch/worktree 后重读并要求字节级一致。失败时保留诊断状态与可能已存在的目的地证据，不自动清理潜在用户数据。",
                       "isFuture": false
                     },
                     {
                       "summary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。",
-                      "descriptionMarkdown": "校验绝对规范根、组件非符号链接、managed 根不得位于仓库内。重复 ticket、已占用目的地、BlockedPartial/Creating 行均拒绝 recreate。manifest 持久化 workspaceId/ticketId/baseline/roots/created_at/state；reopen 读回同一记录。",
+                      "descriptionMarkdown": "校验绝对规范根、组件非符号链接、managed 根不得位于仓库内。重复 ticket、已占用目的地、BlockedPartial/Creating 行均拒绝 recreate。manifest 持久化 workspaceId/ticketId/baseline/branchName/roots/created_at/state；reopen 读回同一记录。",
                       "isFuture": false
                     },
                     {
-                      "summary": "FrozenUnknown、BlockedPartial、Creating 或 PatchApplication freeze marker 时拒绝写入根；本阶段无 commit/SafeUndo/retire/thaw。",
-                      "descriptionMarkdown": "公开窄 API：create/get/status/list 与 get_workspace_root_for_writes。写入拒绝依赖现有 PatchApplication freeze 行为与本 Domain 状态门。不提供模型面原始 store/path 任意写 API；无公开 MCP/HTTP Apply 路由。",
+                      "summary": "FrozenUnknown、BlockedPartial、Creating 或 PatchApplication freeze marker 时拒绝写入；撤回通过新 revert commit 保留原提交历史。",
+                      "descriptionMarkdown": "公开窄 API 提供 create/get/status/list 与受控提交、回退能力。每个已验收阶段在 ticket branch 上创建 checkpoint commit 并记录提交哈希；SafeUndo 生成新的 Git revert commit，不 reset/clean、不改写历史。只有所有验收项通过且用户批准后才能合并主分支。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "每个已完成阶段将 checkpoint commit 推送至对应工单远端分支，Git 同步失败时保留本地记录并阻止阶段标记为已同步。",
+                      "descriptionMarkdown": "远端分支固定为 `ticket/<ticketId>`。阶段提交写入 ticket audit/history 并推送到配置的 remote；push 超时或结果未知时冻结后续提交，先查询远端 ref 与 commit hash，不盲目重试。缺少 remote/权限时显式阻塞，不静默跳过 Git 记录。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "工单通过人工验收并合并后，只有在其提交可从主分支到达时才可清理远端 ticket branch。",
+                      "descriptionMarkdown": "工单 branch 默认保留到人工验收和 merge 完成。合并必须保留阶段 commit 的可达历史；确认 merge commit 可从目标主分支到达后才允许删除远端分支。未合并、阻塞、撤回中的分支不得自动清理；工单保留 branch 名、基线和提交哈希。",
                       "isFuture": false
                     }
                   ]
@@ -2796,9 +2535,9 @@
                   "features": [
                     {
                       "summary": "WorkspaceIsolationService::create_workspace(&self, session: &SessionContext, baseline_ref: Option<&str>) -> WorkspaceIsolationResult<WorkspaceRecord>",
-                      "descriptionMarkdown": "## 输入\n- `session` — 运行时认证的 SessionContext（非模型权威）\n- `baseline_ref` — 可选 Git ref；缺省用配置默认（通常 HEAD），解析为 commit hash\n\n## 输出\n- `WorkspaceRecord`：workspaceId、ticketId、baselineCommit、roots、createdAt、Ready 状态\n\n## 描述\n认证后创建托管 detached worktree，证明主仓脏状态未变，写入 SQLite 清单并 set_workspace_mapping。失败 fail-closed。",
+                      "descriptionMarkdown": "## 输入\n- `session` — 运行时认证的 SessionContext（非模型权威）\n- `baseline_ref` — 可选 Git ref；缺省用配置默认（通常 HEAD），解析为 commit hash\n\n## 输出\n- `WorkspaceRecord`：workspaceId、ticketId、branchName、baselineCommit、roots、createdAt、Ready 状态\n\n## 描述\n认证后创建受控 `ticket/<ticketId>` 分支及隔离 worktree，证明主仓脏状态未变，写入 SQLite 清单并更新 ticket workspace mapping。失败 fail-closed。",
                       "isFuture": false,
-                      "title": "创建隔离工作区",
+                      "title": "创建工单分支工作区",
                       "implementation": {
                         "path": "Codex Harness Runtime/src/WorkspaceIsolation/service.rs",
                         "line": 116
@@ -2806,7 +2545,7 @@
                     },
                     {
                       "summary": "WorkspaceIsolationService::get_workspace_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<Option<WorkspaceRecord>>",
-                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- 清单中的 WorkspaceRecord，或不存在\n\n## 描述\n只读 reopen；永不 recreate/overwrite。",
+                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- 清单中的 WorkspaceRecord（含 branchName 与 baselineCommit），或不存在\n\n## 描述\n只读 reopen；永不 recreate/overwrite。",
                       "isFuture": false,
                       "title": "按工单读取工作区",
                       "implementation": {
@@ -2816,7 +2555,7 @@
                     },
                     {
                       "summary": "WorkspaceIsolationService::status_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<WorkspaceStatus>",
-                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- WorkspaceStatus（含 freeze_marker_present / writes_denied）\n\n## 描述\n汇总清单状态与 PatchApplication freeze marker。",
+                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- WorkspaceStatus（含 branchName、lastLocalCommit、lastRemoteCommit、freeze_marker_present / writes_denied）\n\n## 描述\n汇总清单、Git 本地与远端同步状态及 PatchApplication freeze marker。",
                       "isFuture": false,
                       "title": "工作区状态",
                       "implementation": {
@@ -2826,7 +2565,7 @@
                     },
                     {
                       "summary": "WorkspaceIsolationService::list_workspaces(&self) -> WorkspaceIsolationResult<Vec<WorkspaceRecord>>",
-                      "descriptionMarkdown": "## 输入\n无\n\n## 输出\n- 全部清单行\n\n## 描述\n只读列表；无删除/退休。",
+                      "descriptionMarkdown": "## 输入\n无\n\n## 输出\n- 全部工单工作区清单，含 branchName 与提交状态\n\n## 描述\n只读列表；无删除/退休。",
                       "isFuture": false,
                       "title": "列出工作区",
                       "implementation": {
@@ -6412,7 +6151,7 @@
       ]
     },
     "UI ENV/src/Layout/framework/page.tsx": {
-      "sha256": "16fe2bcc44e393133090fb3496e47d6aa58cb9f45ee7a4fef15269f30fcc4808",
+      "sha256": "9120a42cd6a10f1e4e1eb36c40eb7e9f6eb13f59ef57f3e60cb8a03fdbb923e8",
       "claims": [
         {
           "owner": {
@@ -6424,16 +6163,27 @@
           "ranges": [
             [
               1,
-              12
+              1
+            ],
+            [
+              3,
+              13
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                12
+                1
               ],
-              "pseudocode": "工作台页面组装左侧 Environment/Domain 区域。"
+              "pseudocode": "导入并组装工作台页面。"
+            },
+            {
+              "range": [
+                3,
+                13
+              ],
+              "pseudocode": "读取项目列表并准备工作台初始属性。"
             }
           ]
         },
@@ -6446,24 +6196,69 @@
           },
           "ranges": [
             [
-              13,
+              14,
+              15
+            ],
+            [
+              17,
+              17
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                14,
+                15
+              ],
+              "pseudocode": "捕获项目列表请求错误。"
+            },
+            {
+              "range": [
+                17,
+                17
+              ],
+              "pseudocode": "结束页面组件。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "阅读区域",
+            "featureSummary": "客户端按 F5 强制重新加载工作台页面。"
+          },
+          "ranges": [
+            [
+              2,
+              2
+            ],
+            [
+              16,
               16
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                13,
+                2,
+                2
+              ],
+              "pseudocode": "导入全局 F5 强制刷新快捷键。"
+            },
+            {
+              "range": [
+                16,
                 16
               ],
-              "pseudocode": "挂载工作台并保留 Backend 失败后的重试恢复路径。"
+              "pseudocode": "在工作台页面全局挂载 F5 快捷键。"
             }
           ]
         }
       ]
     },
     "UI ENV/src/Layout/layout.css": {
-      "sha256": "610b89ceab029afa6ee993f5a52a061b5e5a744437502b9a82350cd1841cb220",
+      "sha256": "60f34ad9ebb3ea350f8696e4aed62a79b48bc0dcc0a2af89509034686680c803",
       "claims": [
         {
           "owner": {
@@ -6475,16 +6270,84 @@
           "ranges": [
             [
               1,
-              427
+              295
+            ],
+            [
+              376,
+              470
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                427
+                295
               ],
-              "pseudocode": "实现版本标签、历史对比和文档差异阅读样式。"
+              "pseudocode": "提供工作台与版本比较布局样式。"
+            },
+            {
+              "range": [
+                376,
+                470
+              ],
+              "pseudocode": "提供版本差异、版本选择和比较结果的布局样式。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 提供独立的纯聊天页面，与工单内容分开展示。"
+          },
+          "ranges": [
+            [
+              296,
+              329
+            ],
+            [
+              623,
+              627
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                296,
+                329
+              ],
+              "pseudocode": "定义独立聊天页、消息呈现、连接提示及聊天输入框样式。"
+            },
+            {
+              "range": [
+                623,
+                627
+              ],
+              "pseudocode": "定义服务商、模型、模型配置选择器及模型列表状态提示的布局与交互样式。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 设置页面集中展示登录、模型连接与运行环境配置状态。"
+          },
+          "ranges": [
+            [
+              330,
+              365
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                330,
+                365
+              ],
+              "pseudocode": "定义 Codex 登录、本地模型设置及 Harness 服务配置表单样式。"
             }
           ]
         },
@@ -6497,17 +6360,28 @@
           },
           "ranges": [
             [
-              428,
-              552
+              366,
+              375
+            ],
+            [
+              471,
+              622
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                428,
-                552
+                366,
+                375
               ],
-              "pseudocode": "Harness 工具栏与工作台界面样式；窗口表面呈毛玻璃质感且不模糊页面背景，支持标题栏拖动和右下角拖动缩放。"
+              "pseudocode": "定义 Harness 工作台、状态和架构视图布局。"
+            },
+            {
+              "range": [
+                471,
+                622
+              ],
+              "pseudocode": "定义工作台全局布局、导航及 Harness 浮窗相关样式。"
             }
           ]
         }
@@ -8091,63 +7965,6 @@
         }
       ]
     },
-    "Agent/src/Main Agent/alpha-workspace-flow/SKILL.md": {
-      "sha256": "6a3e1c865968f11998fc5e237d0caa9ed023aaf51d7ed66686674928d94c1984",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Main Agent.Coordination",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-flow"
-          },
-          "ranges": [
-            [
-              1,
-              110
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-testing/SKILL.md": {
-      "sha256": "3c0779017e5b8bda1f9539bbd1f081791a6702b9bc6a4c08c6ea94abfd1a8d21",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Quality",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-testing"
-          },
-          "ranges": [
-            [
-              1,
-              35
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Shared/alpha-workspace-context/SKILL.md": {
-      "sha256": "5e0549773face3e6e55f42b9207e2ee68b7522a03ee90804031a0384b59a2497",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Shared.Context",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-context"
-          },
-          "ranges": [
-            [
-              1,
-              90
-            ]
-          ]
-        }
-      ]
-    },
     "Backend ENV/src/Gateway/searchProject.ts": {
       "sha256": "9efcc168802ecf54a4635bfd0130c08b0a7bc5a2db0ce2309e9474e27031718e",
       "claims": [
@@ -8943,25 +8760,6 @@
               ],
               "pseudocode": "按 id 递归查找布局树中的 SplitDefinition。"
             }
-          ]
-        }
-      ]
-    },
-    "Agent/src/Shared/alpha-workspace-change/SKILL.md": {
-      "sha256": "486d54611615be053c78217a28ec011191794b84570d03b9ad728ff64525f96e",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Shared.Change",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-change"
-          },
-          "ranges": [
-            [
-              1,
-              90
-            ]
           ]
         }
       ]
@@ -10053,7 +9851,7 @@
       ]
     },
     "UI ENV/src/Layout/Desktop/main.cjs": {
-      "sha256": "efb8fbb09ce8eaedc7d6b4423b76c32cbb190d8e6d3a634f6107ec0d963cafef",
+      "sha256": "e2ba93caf669df63fbcd41680578e9b88d5f5bd96edcf295a747f8ddc8461bdc",
       "claims": [
         {
           "owner": {
@@ -10065,16 +9863,16 @@
           "ranges": [
             [
               1,
-              100
+              102
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                100
+                102
               ],
-              "pseudocode": "创建安全隔离的 Electron 普通窗口，加载本机工作台页面；页面加载失败时持续重试并记录错误，避免启动异常时只留下空白且不可见的窗口。"
+              "pseudocode": "创建安全隔离的 Electron 普通窗口，加载本机工作台页面；注册 F5 强制忽略缓存重载；页面加载失败时持续重试并记录错误。"
             }
           ]
         }
@@ -10171,253 +9969,6 @@
               ],
               "pseudocode": "实现 点击 Feature 或 Interface 后，详情阅读器显示所选条目的内容。 的相关视图行为与样式。"
             }
-          ]
-        }
-      ]
-    },
-    "Agent/src/Local Agent/alpha-workspace-code-refactor/SKILL.md": {
-      "sha256": "bbaccb9e67a409c23279325bdcc27ac661b8921784d72eeeeac2cb0eef167a30",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Local Agent.Implementation",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-code-refactor"
-          },
-          "ranges": [
-            [
-              1,
-              32
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-intake/SKILL.md": {
-      "sha256": "608d7bff2f929c7cc938254c2471c969048ebd8a258923a1c60d85dd46cf1373",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-intake"
-          },
-          "ranges": [
-            [
-              1,
-              30
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-reference/SKILL.md": {
-      "sha256": "44c9228ed1f5864a7ae64b0abf7701173a8814b443533228e55a2c5016ad193d",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-reference"
-          },
-          "ranges": [
-            [
-              1,
-              31
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-design/SKILL.md": {
-      "sha256": "7f88f5a735af395298908cc2ae58737596474b600b28a6b5e5ce85fc1966fadb",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-design"
-          },
-          "ranges": [
-            [
-              1,
-              35
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-validation/SKILL.md": {
-      "sha256": "ab1825a6b5068d691fdc4af32ff07bbe1d3b77d815d7abf58d8a6842fb4de2c9",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-validation"
-          },
-          "ranges": [
-            [
-              1,
-              31
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-create/SKILL.md": {
-      "sha256": "a36f9ed368a83a1dc627ac4cae963e1c7ce7a81a2a5888a582475f565c72332f",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-create"
-          },
-          "ranges": [
-            [
-              1,
-              39
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-explain/SKILL.md": {
-      "sha256": "6ab31005511b4217b04d26c4cfa411ecf33ebd03f446903c41097a1c389a9c00",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-explain"
-          },
-          "ranges": [
-            [
-              1,
-              38
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-adopt/SKILL.md": {
-      "sha256": "2c80d6eda2e535900e32ccb26aacb81c6f376de109489397baca3ab426a26c3e",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-adopt"
-          },
-          "ranges": [
-            [
-              1,
-              36
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-roadmap/SKILL.md": {
-      "sha256": "8437ebbc41d6d0e88f762a035c6238b1bf99e67db59250678d1244a4de2faaac",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-roadmap"
-          },
-          "ranges": [
-            [
-              1,
-              31
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-project-refactor/SKILL.md": {
-      "sha256": "4be47f6e9f4f0dfaa9d220e4366886f2055c43819a5d3627d3c53fc658467b10",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Execution",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-project-refactor"
-          },
-          "ranges": [
-            [
-              1,
-              31
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-implementation/SKILL.md": {
-      "sha256": "3b5afed740ad9cdd81eb9f24ef4380e45a402277fb07f205f279179d0c1dea48",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Execution",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-implementation"
-          },
-          "ranges": [
-            [
-              1,
-              34
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-review/SKILL.md": {
-      "sha256": "d0570ccdd61fabb72107dbdcf516d83a812bd4b9b62e96cf9df432c89ae41817",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Quality",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-review"
-          },
-          "ranges": [
-            [
-              1,
-              47
-            ]
-          ]
-        }
-      ]
-    },
-    "Agent/src/Sub Agent/alpha-workspace-delivery/SKILL.md": {
-      "sha256": "4911ca3f387e1c654432e783cb85bfdadb79f0a004ae697b3628b4733107ddee",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Delivery",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-delivery"
-          },
-          "ranges": [
-            [
-              1,
-              33
-            ]
           ]
         }
       ]
@@ -12859,14 +12410,14 @@
       ]
     },
     "Backend ENV/src/Gateway/harnessUiRoute.ts": {
-      "sha256": "17e51c8e4075c418f8c571ce1e231532185a77f045214537bc390187bfbbec2c",
+      "sha256": "fbaa288d78bbc375dc8adaf7445310e6fd76cf0fe3a6ad85631827ee525a081f",
       "claims": [
         {
           "owner": {
             "kind": "feature",
             "aspect": "Backend ENV.Gateway.HTTP",
             "groupTitle": "Interface",
-            "featureSummary": "GET /api/harness?project={project}&action={status|list|get}"
+            "featureSummary": "GET /api/harness?project={project}&action={status|assistant|models|local-model-test|list|get}"
           },
           "ranges": [
             [
@@ -12880,7 +12431,7 @@
                 1,
                 107
               ],
-              "pseudocode": "校验项目与共享数据目录，报告状态并读取工单摘要或详情。"
+              "pseudocode": "读取 Harness 状态、聊天服务状态、服务商模型目录或工单列表与详情。"
             }
           ]
         },
@@ -12894,16 +12445,16 @@
           "ranges": [
             [
               108,
-              127
+              168
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 108,
-                127
+                168
               ],
-              "pseudocode": "验证用户操作请求并通过同一 TicketService 处理新建、答复、解决或软撤回。"
+              "pseudocode": "执行工单用户操作、官方账号登录、本地模型连接设置，并以当前所选项目根目录作为 Codex 聊天的工作目录，按服务商、模型和配置启动聊天 SSE。"
             }
           ]
         }
@@ -12938,7 +12489,7 @@
       ]
     },
     "UI ENV/src/Layout/components/HarnessWorkspace.tsx": {
-      "sha256": "508b59364cf73dfb7756c88872e06d987154d07001b648186e0a6bfcd5b3f731",
+      "sha256": "b51e47aaeb58601b6d20d56b15f79054d40995722192740cc5af048a4e3abf81",
       "claims": [
         {
           "owner": {
@@ -12950,23 +12501,163 @@
           "ranges": [
             [
               1,
-              281
+              289
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                281
+                289
               ],
-              "pseudocode": "展示 Harness 工单工作台、运行状态和模块契约；浮窗可由标题栏移动、右下角拖动缩放。"
+              "pseudocode": "组合 Harness 聊天、工单、运行状态、模块契约和设置页面，并管理可移动浮窗。"
+            }
+          ]
+        }
+      ]
+    },
+    "UI ENV/src/Layout/components/HarnessChatPage.tsx": {
+      "sha256": "f6616f6253711b6767d07bc8dbbab44ed196c508b5016253ce6cea613397df36",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 提供独立的纯聊天页面，与工单内容分开展示。"
+          },
+          "ranges": [
+            [
+              1,
+              189
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                1,
+                189
+              ],
+              "pseudocode": "提供独立聊天页，依次选择服务商、服务商实际模型目录中的模型及模型配置；通过 SSE 发送消息并显示增量回答。"
+            }
+          ]
+        }
+      ]
+    },
+    "UI ENV/src/Layout/components/HarnessSettingsPage.tsx": {
+      "sha256": "75c657a8a4aad8fcf468f7bab662f3e9211490cb2953cb4552617532a2c1f11f",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 设置页面集中展示登录、模型连接与运行环境配置状态。"
+          },
+          "ranges": [
+            [
+              1,
+              138
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                1,
+                138
+              ],
+              "pseudocode": "启动官方 Codex OAuth 登录，连接并测试本机模型服务，管理连接状态。"
+            }
+          ]
+        }
+      ]
+    },
+    "Backend ENV/src/Gateway/harnessChatRuntime.ts": {
+      "sha256": "c9f73ea2be6155cf83fa21295e0609397f949c87625a1a188232f8793d556467",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Backend ENV.Gateway.HTTP",
+            "groupTitle": "Interface",
+            "featureSummary": "POST /api/harness?project={project}"
+          },
+          "ranges": [
+            [
+              1,
+              423
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                1,
+                423
+              ],
+              "pseudocode": "管理 Codex App Server 与本机兼容模型会话；Codex 对话以当前所选项目根目录作为工作目录，切换项目时更新后续对话工作目录；读取真实模型目录、校验模型配置并流式传递聊天结果。"
+            }
+          ]
+        }
+      ]
+    },
+    "UI ENV/src/Layout/Desktop/reloadOnF5.cjs": {
+      "sha256": "32cef6b4b3029b054e2aad932954a0c53e51969a2c6b84534ee698a4bbfc220c",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "阅读区域",
+            "featureSummary": "客户端按 F5 强制重新加载工作台页面。"
+          },
+          "ranges": [
+            [
+              1,
+              11
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                3,
+                8
+              ],
+              "pseudocode": "只在 Electron 桌面客户端收到 F5 keyDown 时阻止默认按键行为，并调用 reloadIgnoringCache 重新加载页面。"
+            }
+          ]
+        }
+      ]
+    },
+    "UI ENV/src/Layout/components/ForceRefreshShortcut.tsx": {
+      "sha256": "da0e22a6f7d7c9f73fd56204d5d41cd089fc19f269d4738fe975fcafab6699ca",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "阅读区域",
+            "featureSummary": "客户端按 F5 强制重新加载工作台页面。"
+          },
+          "ranges": [
+            [
+              1,
+              18
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                1,
+                18
+              ],
+              "pseudocode": "在工作台页面监听 F5，阻止浏览器默认行为并重新加载当前页面。"
             }
           ]
         }
       ]
     }
   },
-  "versionLabel": "Alpha 1.12.000",
+  "versionLabel": "Alpha 1.13.000",
   "demoSummaryMarkdown": " ",
   "versionHistory": {
     "agentRules": [
@@ -13161,6 +12852,20 @@
         "agentGuidance": [
           "当前项目与 App Bridge 版本为 Alpha 1.12.000；发布 tag 为 alpha-1.12.000。",
           "Harness UI 通过本机 Backend 用户 API 读取和执行用户操作；工单写操作仍遵循 Harness 用户权限边界。"
+        ]
+      },
+      {
+        "version": "Alpha 1.13.000",
+        "tag": "alpha-1.13.000",
+        "title": "Harness 对话与连接设置",
+        "changes": [
+          "在 Harness 工单工作台中增加聊天页和设置页，支持官方账号登录与本机 OpenAI 兼容模型配置。",
+          "Backend 增加流式 Harness 对话、模型目录读取、本地模型连接测试及连接管理接口。",
+          "完善桌面窗口与浏览器的快捷刷新，并移除仓库内项目专属 Agent Skill 包，改由通用 Agent 通过 MCP 读取项目资料。"
+        ],
+        "agentGuidance": [
+          "当前产品版本为 Alpha 1.13.000，发布 tag 为 alpha-1.13.000。",
+          "Harness 用户工作台通过 Backend 用户 API 管理聊天连接和工单操作；Agent 仍通过项目 MCP 获取项目资料。"
         ]
       }
     ]
@@ -17125,379 +16830,6 @@
         }
       ]
     },
-    "Agent/test/skillContracts.test.mjs": {
-      "sha256": "7fb2fa23ad56560a83d5ec5c654db0ee308c2eb47c7da4a29b70b8f4c48961c5",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-create"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-create exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  62,
-                  62
-                ]
-              ],
-              "scenario": "检查新项目创建 Skill 的输入输出与流程契约",
-              "input": "运行 Agent Skill 契约测试，读取 Sub Agent/alpha-workspace-create/SKILL.md，并检查 frontmatter name/description、Interface、Input/Output 与 Workflow。",
-              "expectedOutput": "Skill 文件存在且契约断言全部通过。",
-              "evidence": "Agent/test/skillContracts.test.mjs 第 62 行调用 assertSkillContract(\"Sub Agent\", \"alpha-workspace-create\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-adopt"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-adopt exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  63,
-                  63
-                ]
-              ],
-              "scenario": "既有代码库接管 Skill 契约完整",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-adopt/SKILL.md。",
-              "expectedOutput": "Skill 契约完整并通过断言。",
-              "evidence": "第 63 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-adopt\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Delivery",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-delivery"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-delivery exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  64,
-                  64
-                ]
-              ],
-              "scenario": "检查项目交付 Skill 的接口与交付流程契约",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-delivery/SKILL.md，并检查 published baseline、versionHistory MCP 同步与 Main 最终发布决策。",
-              "expectedOutput": "交付 Skill 契约与专属断言全部通过。",
-              "evidence": "第 64 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-delivery\")，专属断言在第 55–59 行。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-design"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-design exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  65,
-                  65
-                ]
-              ],
-              "scenario": "检查结构设计 Skill 的接口与工作流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-design/SKILL.md。",
-              "expectedOutput": "设计 Skill 契约完整并通过断言。",
-              "evidence": "第 65 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-design\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-explain"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-explain exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  66,
-                  66
-                ]
-              ],
-              "scenario": "已登记项目导读 Skill 契约完整",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-explain/SKILL.md。",
-              "expectedOutput": "导读 Skill 契约完整并通过断言。",
-              "evidence": "第 66 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-explain\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Main Agent.Coordination",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-flow"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-flow exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  67,
-                  67
-                ]
-              ],
-              "scenario": "检查阶段编排 Skill 的接口与路由规则",
-              "input": "运行契约测试，读取 Main Agent/alpha-workspace-flow/SKILL.md。",
-              "expectedOutput": "编排 Skill 契约完整并通过断言。",
-              "evidence": "第 67 行 assertSkillContract(\"Main Agent\", \"alpha-workspace-flow\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-intake"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-intake exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  68,
-                  68
-                ]
-              ],
-              "scenario": "检查需求接收 Skill 的输入输出与处理流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-intake/SKILL.md。",
-              "expectedOutput": "需求接收 Skill 契约完整并通过断言。",
-              "evidence": "第 68 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-intake\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-reference"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-reference exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  69,
-                  69
-                ]
-              ],
-              "scenario": "检查参考研究 Skill 的接口与验证流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-reference/SKILL.md。",
-              "expectedOutput": "参考研究 Skill 契约完整并通过断言。",
-              "evidence": "第 69 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-reference\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-validation"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-validation exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  70,
-                  70
-                ]
-              ],
-              "scenario": "检查文档校验 Skill 的接口与验收流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-validation/SKILL.md。",
-              "expectedOutput": "校验 Skill 契约完整并通过断言。",
-              "evidence": "第 70 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-validation\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Execution",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-implementation"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-implementation exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  71,
-                  71
-                ]
-              ],
-              "scenario": "检查功能实现 Skill 的输入输出与缺陷修复流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-implementation/SKILL.md。",
-              "expectedOutput": "实现 Skill 契约完整并通过断言。",
-              "evidence": "第 71 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-implementation\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Local Agent.Implementation",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-code-refactor"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-code-refactor preserves Feature contracts",
-              "ranges": [
-                [
-                  72,
-                  72
-                ]
-              ],
-              "scenario": "检查代码重构 Skill 保持 Feature 契约不变并正确分流",
-              "input": "运行契约测试，读取 Local Agent/alpha-workspace-code-refactor/SKILL.md，并检查 Feature 语义保持与 project-refactor 分流。",
-              "expectedOutput": "代码重构 Skill 契约与专属断言通过。",
-              "evidence": "第 72 行 assertSkillContract(\"Local Agent\", \"alpha-workspace-code-refactor\")，专属断言在第 46–49 行。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Execution",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-project-refactor"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-project-refactor maps Features before code",
-              "ranges": [
-                [
-                  73,
-                  73
-                ]
-              ],
-              "scenario": "检查项目结构重构 Skill 先映射并校验 Feature 再改代码",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-project-refactor/SKILL.md，并检查 Feature map 与先文档后代码规则。",
-              "expectedOutput": "项目重构 Skill 契约与专属断言通过。",
-              "evidence": "第 73 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-project-refactor\")，专属断言在第 50–54 行。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Quality",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-review"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-review exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  74,
-                  74
-                ]
-              ],
-              "scenario": "检查代码审查 Skill 的输入输出与审查流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-review/SKILL.md，并检查 Full-document/Full-code/Changed 三类审查章节。",
-              "expectedOutput": "审查 Skill 契约与三类审查章节断言通过。",
-              "evidence": "第 74 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-review\")，专属断言在第 39–42 行。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Quality",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-testing"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-testing exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  75,
-                  75
-                ]
-              ],
-              "scenario": "检查测试反馈 Skill 的接口与问题分流流程",
-              "input": "运行契约测试，读取 Sub Agent/alpha-workspace-testing/SKILL.md。",
-              "expectedOutput": "测试 Skill 契约完整并通过断言。",
-              "evidence": "第 75 行 assertSkillContract(\"Sub Agent\", \"alpha-workspace-testing\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Shared.Change",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-change"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-change exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  76,
-                  76
-                ]
-              ],
-              "scenario": "检查变更处理 Skill 的接口与协作流程",
-              "input": "运行契约测试，读取 Shared/alpha-workspace-change/SKILL.md。",
-              "expectedOutput": "变更 Skill 契约完整并通过断言。",
-              "evidence": "第 76 行 assertSkillContract(\"Shared\", \"alpha-workspace-change\")。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Shared.Context",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-context"
-          },
-          "tests": [
-            {
-              "name": "alpha-workspace-context exposes a complete Agent Skill contract",
-              "ranges": [
-                [
-                  77,
-                  77
-                ]
-              ],
-              "scenario": "检查项目上下文 Skill 的输入输出与读取流程",
-              "input": "运行契约测试，读取 Shared/alpha-workspace-context/SKILL.md。",
-              "expectedOutput": "上下文 Skill 契约完整并通过断言。",
-              "evidence": "第 77 行 assertSkillContract(\"Shared\", \"alpha-workspace-context\")。"
-            }
-          ]
-        }
-      ]
-    },
     "Backend ENV/test/lib/projectDocuments/readingBoundary.test.mjs": {
       "sha256": "13b6b5823093190031c8620602be3d76818761424b27296987a0a19335155740",
       "claims": [
@@ -19896,62 +19228,6 @@
         }
       ]
     },
-    "Agent/test/roadmapSkill.test.mjs": {
-      "sha256": "8f4af7804db6725623e961b0f75e7e7c68970e5c417d8eb0d55fcecd75839b98",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Sub Agent.Planning",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-roadmap"
-          },
-          "tests": [
-            {
-              "name": "项目路线图 Skill 为现有项目提供只读且有证据的优先级计划",
-              "ranges": [
-                [
-                  9,
-                  9
-                ]
-              ],
-              "scenario": "为一个已登记的 Main 项目确定下一阶段优先事项",
-              "input": "读取 Roadmap Skill 的职责与流程，输入项目当前状态和相关 Feature/验证/审查证据。",
-              "expectedOutput": "给出有排序、有文档路径和证据依据的下一步计划，包含前置条件与可验收结果；只读规划后停止修改。",
-              "evidence": "Agent/test/roadmapSkill.test.mjs 第 9–21 行读取真实 Skill 文件，断言 name、context/validation/review 协作、evidence/acceptance、read-only 与不修改 Feature。"
-            }
-          ]
-        }
-      ]
-    },
-    "Agent/test/onboardingAcceptance.test.mjs": {
-      "sha256": "bc56dc26b45b3ac3e76b13e6aee6a461cd1965e9283f7f8d3c751487ddd734fe",
-      "claims": [
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Agent.Main Agent.Coordination",
-            "groupTitle": "Interface",
-            "featureSummary": "alpha-workspace-flow"
-          },
-          "tests": [
-            {
-              "name": "新 Agent 仅依赖 Skills 与 MCP 完成项目上手和 Feature 优先路由",
-              "ranges": [
-                [
-                  27,
-                  27
-                ]
-              ],
-              "scenario": "新 Agent 不读取项目简介、源码或底层数据，依靠 Skills 和 Main MCP 说明项目启动方式、定位功能，并按 Feature 优先流程路由 UI bug。",
-              "input": "仅提供 Main Agent 的 Explain、Flow、Change、Refactor Skills 和项目 ID；询问 UI 启动方式、源码分布饼图归属、小型 UI bug 的处理流程。",
-              "expectedOutput": "返回 UI ENV 启动命令、端口、地址及依赖；定位 UI ENV.Layout.Workbench 的分布饼图 Feature；说明先确认 Feature，若行为未改变则保留为验收依据再实现和验证。",
-              "evidence": "自动化验收通过：Main MCP 的 search/environment/status 返回无警告状态；自然语言检索定位预期 Environment 与 Feature 并记录 retrievalMode；Skills 路由断言通过；验收只读取 Skills 与 MCP 数据。"
-            }
-          ]
-        }
-      ]
-    },
     "Backend ENV/test/gateway/environment-execution.test.mjs": {
       "sha256": "be39e4a626f45aa4a8ae98ebfe94793024629f7ca2bd38aec60db02264933f7f",
       "claims": [
@@ -20150,7 +19426,7 @@
       ]
     },
     "UI ENV/test/features/layout/desktopWindow.test.mjs": {
-      "sha256": "542e273bc25ced9d4dece4f105efc0604e2fb63e8578021f5f7342405281a577",
+      "sha256": "bc6818311d208bbcccedc781720daed87b95ae7e126a46f2dc57285f8065e0a5",
       "claims": [
         {
           "owner": {
@@ -20164,8 +19440,8 @@
               "name": "桌面窗口入口要求配置的 Backend 就绪",
               "ranges": [
                 [
-                  46,
-                  46
+                  50,
+                  50
                 ]
               ],
               "scenario": "桌面入口复用已就绪的 Backend 与 UI",
@@ -20177,8 +19453,8 @@
               "name": "配置的 Backend 不可用时桌面入口阻止继续启动",
               "ranges": [
                 [
-                  56,
-                  56
+                  60,
+                  60
                 ]
               ],
               "scenario": "外部 Backend 不可达时阻止打开桌面窗口",
@@ -20190,14 +19466,37 @@
               "name": "Wayland 图形会话也允许运行桌面窗口入口检查",
               "ranges": [
                 [
-                  64,
-                  64
+                  68,
+                  68
                 ]
               ],
               "scenario": "Wayland 会话下检查桌面入口依赖",
               "input": "设置 Wayland 会话变量，并提供可响应的 Backend 与 UI 服务。",
               "expectedOutput": "预检查通过并识别图形桌面会话。",
               "evidence": "检查通过退出码与图形会话提示的断言位于该测试函数中。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "阅读区域",
+            "featureSummary": "客户端按 F5 强制重新加载工作台页面。"
+          },
+          "tests": [
+            {
+              "name": "桌面客户端按 F5 忽略缓存重载页面",
+              "ranges": [
+                [
+                  77,
+                  77
+                ]
+              ],
+              "scenario": "桌面客户端按 F5 执行忽略缓存的页面刷新",
+              "input": "向 Electron webContents 派发 F5 keyDown，再派发 F6 keyDown。",
+              "expectedOutput": "F5 被拦截并只触发一次 reloadIgnoringCache；F6 不拦截也不触发刷新。",
+              "evidence": "测试检查 preventDefault 与 reloadIgnoringCache 调用次数，并确认其他按键不触发刷新。"
             }
           ]
         }
@@ -22746,6 +22045,98 @@
               "input": "将 create、list、get 三种 JSON 请求依次输入 Harness 用户端 API 子进程。",
               "expectedOutput": "每次返回成功 JSON；列表和详情均能从同一数据库读回刚创建的工单与原始问题。",
               "evidence": "Codex Harness Runtime/test/HarnessMcp/user_ui_api.rs 启动真实 harness_ui_api 二进制并断言 JSON 响应与工单字段。"
+            }
+          ]
+        }
+      ]
+    },
+    "UI ENV/test/features/layout/harness-pages.test.mjs": {
+      "sha256": "e0f8c20e205dbb86a73ab489f7569eb158b93fae192c2d87cbb2143d7f30881e",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 提供独立的纯聊天页面，与工单内容分开展示。"
+          },
+          "tests": [
+            {
+              "name": "Harness 聊天页面只显示对话，并在未连接模型时禁用发送",
+              "ranges": [
+                [
+                  48,
+                  48
+                ]
+              ],
+              "scenario": "未连接任何聊天提供方时展示纯聊天页并禁用发送。",
+              "input": "打开 Harness 聊天页；模拟 Codex 未登录、本地模型未配置。",
+              "expectedOutput": "工单内容不出现在聊天页，页面提示 Codex 尚未登录，消息输入与发送按钮均禁用。",
+              "evidence": "UI ENV/test/features/layout/harness-pages.test.mjs 的聊天用例断言纯聊天容器、未登录提示和发送控件 disabled。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "Harness",
+            "featureSummary": "Harness 设置页面集中展示登录、模型连接与运行环境配置状态。"
+          },
+          "tests": [
+            {
+              "name": "Harness 设置页可发起 Codex 登录并配置本机模型连接",
+              "ranges": [
+                [
+                  58,
+                  58
+                ]
+              ],
+              "scenario": "用户在设置页查看 Codex 登录并填写本机模型连接。",
+              "input": "打开 Harness 设置页，模拟 Codex 未登录且本地提供方未配置。",
+              "expectedOutput": "显示 Codex 登录入口、本机 API 地址、模型名称与密码式 API Key 字段。",
+              "evidence": "同一测试文件的设置页用例断言官方登录按钮、模型配置输入项及 Harness 服务状态。"
+            }
+          ]
+        }
+      ]
+    },
+    "Backend ENV/test/gateway/harness-chat-runtime.test.mjs": {
+      "sha256": "89f626dfeaffff6d55574f6cdde22af517e2d06aefda1671b87f229892445e42",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Backend ENV.Gateway.HTTP",
+            "groupTitle": "Interface",
+            "featureSummary": "POST /api/harness?project={project}"
+          },
+          "tests": [
+            {
+              "name": "Harness 正式连接 Codex App Server OAuth，并能在绑定对话中流式收取答复",
+              "ranges": [
+                [
+                  44,
+                  44
+                ]
+              ],
+              "scenario": "Codex 官方登录状态建立后，在独立聊天会话中接收增量回答。",
+              "input": "通过可控 App Server 协议桩读取未登录状态，开始 OAuth，模拟登录后发送一条聊天消息。",
+              "expectedOutput": "返回授权 URL 和设备码，状态切换为已登录，聊天流包含回答增量与完成事件，退出后变回未登录。",
+              "evidence": "Backend ENV/test/gateway/harness-chat-runtime.test.mjs 通过 JSON-RPC App Server 协议桩覆盖 initialize、account/read、account/login/start、thread/start、turn/start、turn/completed 与 logout。"
+            },
+            {
+              "name": "本地模型连接仅允许 loopback，保存密钥不回传，并保留多轮上下文",
+              "ranges": [
+                [
+                  64,
+                  64
+                ]
+              ],
+              "scenario": "用户连接 loopback OpenAI 兼容服务并连续发送两轮消息。",
+              "input": "提交远程域名配置后改用本机 mock 模型服务；配置 API Key，测试模型列表，再发送两轮消息。",
+              "expectedOutput": "远程地址被拒绝；API Key 不进入响应并在空白保存时继续保留；第二轮请求带有第一轮用户消息和模型回答。",
+              "evidence": "Backend ENV/test/gateway/harness-chat-runtime.test.mjs 启动隔离 HTTP mock，断言 Authorization、/models、/chat/completions 请求体和 SSE 输出。"
             }
           ]
         }

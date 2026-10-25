@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { EnvironmentDoc, EnvDomain, Feature } from "@/shared/bridge/appBridge";
+import { HarnessChatPage } from "@/Layout/components/HarnessChatPage";
+import { HarnessSettingsPage } from "@/Layout/components/HarnessSettingsPage";
 
-type HarnessStatus = {
+export type HarnessStatus = {
   project: string;
   environment: string;
   repositoryConfigured: boolean;
@@ -58,7 +60,7 @@ function flattenFeatures(domain: EnvDomain): Array<{ group: string; feature: Fea
 }
 
 export function HarnessWorkspace({ project, environment, onClose }: { project: string; environment?: EnvironmentDoc; onClose: () => void }) {
-  const [section, setSection] = useState<"tickets" | "runtime" | "architecture">("tickets");
+  const [section, setSection] = useState<"chat" | "tickets" | "runtime" | "architecture" | "settings">("tickets");
   const [status, setStatus] = useState<HarnessStatus | null>(null);
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -205,9 +207,11 @@ export function HarnessWorkspace({ project, environment, onClose }: { project: s
     <header className="harness-workspace__header" onPointerDown={startWindowDrag} onPointerMove={moveWindow} onPointerUp={stopWindowDrag} onPointerCancel={stopWindowDrag}>
       <div className="harness-brand"><span className="harness-brand__mark">H</span><div><strong>Harness</strong><small>Codex Harness Runtime · {project}</small></div></div>
       <nav className="harness-primary-nav" aria-label="Harness 区域">
+        <button className={section === "chat" ? "is-active" : ""} onClick={() => setSection("chat")}>聊天</button>
         <button className={section === "tickets" ? "is-active" : ""} onClick={() => setSection("tickets")}>工单工作台</button>
         <button className={section === "runtime" ? "is-active" : ""} onClick={() => setSection("runtime")}>运行状态</button>
         <button className={section === "architecture" ? "is-active" : ""} onClick={() => setSection("architecture")}>模块与契约</button>
+        <button className={section === "settings" ? "is-active" : ""} onClick={() => setSection("settings")}>设置</button>
       </nav>
       <div className="harness-workspace__actions">
         <span className={status?.ready ? "harness-connection is-ready" : "harness-connection"}><i />{status?.ready ? "已连接" : "未配置"}</span>
@@ -221,6 +225,8 @@ export function HarnessWorkspace({ project, environment, onClose }: { project: s
       <strong>Harness 数据服务尚未连接</strong>
       <span>工作台需要与 Agent STDIO MCP 共用同一个现有工单数据库。请先在 Backend ENV 配置 HARNESS_MCP_DATA_DIR，并构建 Codex Harness Runtime 的 harness_ui_api。工单操作在服务配置完成前保持禁用。</span>
     </div> : null}
+
+    {section === "chat" ? <HarnessChatPage project={project} onOpenSettings={() => setSection("settings")}/> : null}
 
     {section === "tickets" ? <div className="harness-ticket-workspace">
       <aside className="harness-ticket-sidebar">
@@ -273,6 +279,8 @@ export function HarnessWorkspace({ project, environment, onClose }: { project: s
     {section === "runtime" ? <main className="harness-overview-pane"><div className="harness-page-title"><small>运行与连接</small><h1>运行状态</h1><p>Harness MCP 由 Agent 宿主通过 STDIO 启动；工单工作台通过本机 Backend 读取同一数据目录。</p></div><div className="harness-runtime-grid">
       {[["Agent MCP 数据目录",status?.dataDirectoryConfigured,"HARNESS_MCP_DATA_DIR"],["项目仓库",status?.repositoryConfigured,"HARNESS_MCP_REPOSITORY_ROOT"],["托管 Worktree",status?.managedWorktreeConfigured,"HARNESS_MCP_MANAGED_WORKTREE_ROOT"],["Harness UI API",status?.userApiBuilt,"harness_ui_api"]].map(([label, ready, key]) => <article className="harness-runtime-card" key={String(key)}><div><span className={ready ? "harness-runtime-dot is-ready" : "harness-runtime-dot"}/><strong>{label}</strong></div><code>{String(key)}</code><small>{ready ? "已就绪" : "未配置"}</small></article>)}
       </div><section className="harness-runtime-note"><h2>连接要求</h2><p>工单 UI 与 Agent MCP 必须使用相同的 HARNESS_MCP_DATA_DIR。项目仓库、托管 worktree 和数据目录必须是独立的绝对路径；托管 worktree 与数据目录不能放在仓库内或互相嵌套。</p><p>当前连接状态：<strong>{status?.ready ? "可读取工单并执行人工审核操作" : "尚未就绪"}</strong></p></section></main> : null}
+
+    {section === "settings" ? <HarnessSettingsPage project={project} status={status}/> : null}
 
     {section === "architecture" ? <div className="harness-architecture-pane"><aside className="harness-domain-nav" aria-label="Harness Domains">{domains.map((domain) => <button type="button" key={domain.name} className={selectedDomain?.name === domain.name ? "is-active" : ""} onClick={() => setActiveDomain(domain.name)}>{domain.name}<small>{flattenFeatures(domain).length} Features</small></button>)}</aside><main className="harness-domain-content">{selectedDomain ? <><header><small>Codex Harness Runtime / Domain</small><h1>{selectedDomain.name}</h1><p>{selectedDomain.intro}</p></header><div className="harness-feature-grid">{domainFeatures.map(({ group, feature }) => <article className="harness-feature-card" key={`${group}:${feature.summary}`}><small>{group}{feature.isFuture ? " · Future" : ""}</small><h2>{feature.title || feature.summary}</h2><p>{feature.descriptionMarkdown.replace(/^#{1,6}\s+/gm, "").slice(0, 700)}</p>{feature.implementation ? <code>{feature.implementation.path}:{feature.implementation.line}</code> : null}</article>)}</div></> : <p className="harness-muted">尚未载入 Environment Domain 文档。</p>}</main></div> : null}
     <button type="button" className="harness-workspace__resize" aria-label="调整 Harness 窗口大小" onPointerDown={startWindowResize} onPointerMove={moveWindow} onPointerUp={stopWindowDrag} onPointerCancel={stopWindowDrag} />

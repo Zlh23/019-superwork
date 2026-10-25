@@ -12,7 +12,7 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.12.000');
+  assert.equal(current.version, 'Alpha 1.13.000');
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');

@@ -1,5 +1,5 @@
-/** App Bridge Alpha 1.12.000: project structure, state features, execution status, and document rendering. */
-export type AppBridgeVersion = "Alpha 1.12.000";
+/** App Bridge Alpha 1.13.000: project structure, state features, execution status, and document rendering. */
+export type AppBridgeVersion = "Alpha 1.13.000";
 export type FeatureState = {name:string;type:string;initialValue:string;persistence:string;writers:string;readers:string;lifecycle:string};
 export type Feature = {summary: string; descriptionMarkdown: string; isFuture?: boolean; title?: string; implementation?: {path:string;line:number}|null; state?:FeatureState};
 export type DesignReading = {featureGroups: Array<{title: string; features: Feature[]}>};

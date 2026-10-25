@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.12.000 App Bridge
-  version: Alpha 1.12.000
+  title: Alpha 1.13.000 App Bridge
+  version: Alpha 1.13.000
 paths:
   /api/projects:
     get:
@@ -402,7 +402,7 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.12.000
+          const: Alpha 1.13.000
         projectVersionLabel: *a1
         name: *a1
         path: *a1
