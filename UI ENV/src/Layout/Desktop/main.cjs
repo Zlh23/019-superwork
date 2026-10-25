@@ -1,3 +1,5 @@
+// Electron's desktop entry is CommonJS, so load its CommonJS API here.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { app, BrowserWindow } = require("electron");
 
 const requestedUiUrl = process.env.ALPHA_WORKSPACE_UI_URL || "http://127.0.0.1:9664/";

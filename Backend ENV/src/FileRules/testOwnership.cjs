@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 
-const TEST_FILE_RE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?|^test_.*\.py$|_test\.py$)/;
+const TEST_FILE_RE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?|^test_.*\.py$|_test\.py$|\.rs$)/;
 const TEST_CALL_RE = /\b(?:test|it|specify)\s*\(/g;
 
 function maskNonCode(source) {
@@ -161,6 +161,33 @@ function pythonTests(content) {
   return tests;
 }
 
+function rustTests(content) {
+  const tests = [];
+  const testFunction = /((?:^[ \t]*#\[(?:tokio::)?test\][ \t]*\n)+)[ \t]*(?:async[ \t]+)?fn[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?:<[^>]*>)?[ \t]*\(/gm;
+  const code = maskNonCode(content);
+  for (const match of content.matchAll(testFunction)) {
+    const attributeStart = match.index ?? 0;
+    const fnStart = attributeStart + match[1].length;
+    const fnLine = content.slice(0, fnStart).split("\n").length;
+    const bodyStart = code.indexOf("{", fnStart);
+    let sourceEnd = fnStart + match[0].length;
+    if (bodyStart >= 0) {
+      let depth = 0;
+      for (let index = bodyStart; index < code.length; index += 1) {
+        if (code[index] === "{") depth += 1;
+        else if (code[index] === "}") {
+          depth -= 1;
+          if (depth === 0) { sourceEnd = index + 1; break; }
+        }
+      }
+    }
+    const startLine = content.slice(0, attributeStart).split("\n").length;
+    const endLine = content.slice(0, sourceEnd).split("\n").length;
+    tests.push({ name: match[2], ranges: [[fnLine, fnLine]], sourceRanges: [[startLine, endLine]], source: content.slice(attributeStart, sourceEnd) });
+  }
+  return tests;
+}
+
 function testInventory(projectDir, environments = []) {
   const files = new Map();
   for (const environment of environments) {
@@ -175,8 +202,8 @@ function testInventory(projectDir, environments = []) {
       try { raw = fs.readFileSync(path.join(projectDir, ...file.split("/"))); }
       catch { continue; }
       const content = raw.toString("utf8").replace(/\r\n?/g, "\n");
-      const tests = file.endsWith(".py") ? pythonTests(content) : [];
-      if (!file.endsWith(".py")) {
+      const tests = file.endsWith(".py") ? pythonTests(content) : file.endsWith(".rs") ? rustTests(content) : [];
+      if (!file.endsWith(".py") && !file.endsWith(".rs")) {
         const code = maskNonCode(content);
         for (const match of code.matchAll(TEST_CALL_RE)) {
           const start = match.index ?? 0;
@@ -277,4 +304,4 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
   return { inventory, owners, warnings };
 }
 
-module.exports = { buildTestOwnershipIndex, testInventory, ownerIndex, ownerKey, maskNonCode, callSourceRange };
+module.exports = { buildTestOwnershipIndex, testInventory, ownerIndex, ownerKey, maskNonCode, callSourceRange, rustTests };

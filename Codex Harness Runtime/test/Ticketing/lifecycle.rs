@@ -45,6 +45,25 @@ fn seed_ready_ticket(svc: &TicketService) -> (AgentIdentity, TicketBinding, Tick
 }
 
 #[test]
+fn list_tickets_returns_summaries_for_all_created_tickets() {
+    let (_dir, svc) = open_service();
+    let first = svc
+        .create_ticket("第一个工单", "列表应包含已创建工单")
+        .unwrap();
+    let second = svc
+        .create_ticket("第二个工单", "列表应按创建时间倒序")
+        .unwrap();
+
+    let tickets = svc.list_tickets().unwrap();
+
+    assert_eq!(tickets.len(), 2);
+    assert_eq!(tickets[0].ticket_id, second.ticket_id);
+    assert_eq!(tickets[0].title, "第二个工单");
+    assert_eq!(tickets[1].ticket_id, first.ticket_id);
+    assert_eq!(tickets[1].title, "第一个工单");
+}
+
+#[test]
 fn full_lifecycle_user_resolve() {
     let (_dir, svc) = open_service();
     let (agent, binding, ticket) = seed_ready_ticket(&svc);

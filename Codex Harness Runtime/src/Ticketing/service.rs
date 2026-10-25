@@ -233,6 +233,11 @@ impl TicketService {
             .with_transaction(TicketStore::list_open_ticket_summaries)
     }
 
+    pub fn list_tickets(&self) -> TicketingResult<Vec<TicketSummary>> {
+        self.store
+            .with_transaction(TicketStore::list_ticket_summaries)
+    }
+
     /// Validate a live binding/session identity and authz epoch **without**
     /// requiring `ReviewGate::Open` or a workspace mapping.
     ///

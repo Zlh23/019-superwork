@@ -14,6 +14,10 @@ path = "lib.rs"
 name = "harness_mcp_stdio"
 path = "bin/harness_mcp_stdio.rs"
 
+[[bin]]
+name = "harness_ui_api"
+path = "bin/harness_ui_api.rs"
+
 [features]
 default = []
 # Propagates sibling test-support (isolation failpoints / freeze helpers). Never default.
@@ -51,3 +55,7 @@ required-features = ["test-support"]
 name = "startup_paths"
 path = "../../test/HarnessMcp/startup_paths.rs"
 required-features = ["test-support"]
+
+[[test]]
+name = "user_ui_api"
+path = "../../test/HarnessMcp/user_ui_api.rs"

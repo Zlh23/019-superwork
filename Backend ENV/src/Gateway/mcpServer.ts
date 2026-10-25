@@ -614,7 +614,7 @@ function storedClaimAspect(claim: SourceClaim) {
 }
 
 function createMcpServer() {
-  const server = new McpServer({ name: "alpha-workspace", version: "1.9.0-alpha" });
+  const server = new McpServer({ name: "alpha-workspace", version: "1.12.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
 

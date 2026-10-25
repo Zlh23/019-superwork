@@ -253,7 +253,9 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
         if(iface.implementation && implementationAspect) {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
           const featureClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
-            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle==='Interface' && claim.owner.featureSummary===iface.summary &&
+            claim.owner?.aspect===implementationAspect &&
+            ((claim.owner.kind==='feature' && claim.owner.groupTitle==='Interface' && claim.owner.featureSummary===iface.summary) ||
+             (claim.owner.kind==='interface' && claim.owner.signature===iface.summary)) &&
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
           if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Interface Feature 直接认领`);
         }

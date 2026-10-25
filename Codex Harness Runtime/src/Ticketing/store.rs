@@ -365,6 +365,37 @@ impl TicketStore {
         Ok(out)
     }
 
+    pub fn list_ticket_summaries(
+        tx: &Transaction<'_>,
+    ) -> TicketingResult<Vec<crate::TicketSummary>> {
+        let mut stmt = tx.prepare(
+            "SELECT ticket_id, title, status, review_gate, active_session_id
+             FROM tickets
+             ORDER BY created_at DESC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (ticket_id, title, status, gate, active_session_id) = row?;
+            out.push(crate::TicketSummary {
+                ticket_id,
+                title,
+                status: parse_status(&status)?,
+                review_gate: parse_gate(&gate)?,
+                active_session_id,
+            });
+        }
+        Ok(out)
+    }
+
     pub fn load_ticket(tx: &Transaction<'_>, ticket_id: &str) -> TicketingResult<TicketRow> {
         tx.query_row(
             "SELECT ticket_id, title, status, blocked_reason, review_epoch, review_gate,

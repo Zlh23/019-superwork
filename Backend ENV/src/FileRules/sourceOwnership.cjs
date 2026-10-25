@@ -5,7 +5,7 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
 
-const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md|py|service)$/;
+const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md|py|rs|service)$/;
 
 function isSymlink(absolute) {
   try { return fs.lstatSync(absolute).isSymbolicLink(); }

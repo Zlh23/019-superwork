@@ -96,7 +96,7 @@ test('Environment 概览只展示开发流程并保留完整启动说明', () =>
 
 test('概览仅展示开发页签并提供开发启动控制', () => {
   const mainProps = {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.11.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.12.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
     execution: {
       devStart: { script: 'cd "$ALPHA_WORKSPACE_ENVIRONMENT_DIR" && npm run dev', scriptHash: 'd'.repeat(64) },
@@ -126,7 +126,7 @@ test('开发启动控件只调用已登记的开发命令', async t => {
   let request = null;
   dom.window.addEventListener('alpha-workbench-console-request', event => { request = event.detail; });
   await act(async () => { root.render(React.createElement(EnvironmentIntro, {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.11.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.12.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
     execution: { devStart: { script: 'cd "$ALPHA_WORKSPACE_ENVIRONMENT_DIR" && npm run dev', scriptHash: 'd'.repeat(64) } },
   })); await flush(); });
@@ -302,7 +302,7 @@ test('Environment 开发服务运行状态与只读执行输出按请求结果�
   };
   await act(async () => {
     root.render(React.createElement(EnvironmentIntro, {
-      projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.11.000', overview,
+      projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.12.000', overview,
       environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
       execution: {
         devStart: { script: 'npm run dev', scriptHash: 'd'.repeat(64) },

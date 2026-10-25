@@ -27,6 +27,7 @@ import {WorkspaceLayoutProvider,WorkspaceSplit} from "@/Layout/workspace/Workspa
 import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
 import type {SourceOwner} from "@/shared/bridge/appBridge";
 import { DiagnosticsConsolePanel } from "@/Layout/components/DiagnosticsConsolePanel";
+import { HarnessWorkspace } from "@/Layout/components/HarnessWorkspace";
 type Props={initialProjects:string[];initialListError?:string};
 type CompleteTestCase=TestCase&Required<Pick<TestCase,"scenario"|"input"|"expectedOutput"|"evidence">>;
 function hasCompleteTestDetails(test:TestCase):test is CompleteTestCase{
@@ -201,6 +202,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [selectedSourceLine,setSelectedSourceLine]=useState<number|null>(null);
   const [selectedSourceOwner,setSelectedSourceOwner]=useState<SourceOwner|null>(null);
   const [readerMode,setReaderMode]=useState<"details"|"source"|"tests">("details");
+  const [harnessOpen,setHarnessOpen]=useState(false);
   const nextPreviewId=useRef(1);
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -245,6 +247,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   useContextFocus(rootRef,workspace.focus);useDocumentScrollEdges(rootRef);
   const payload=workspace.project;
   const scopedEnvironments=payload?.environments || [];
+  const harnessEnvironment=scopedEnvironments.find(item=>item.name==="Codex Harness Runtime");
   const activeHistoryProject=historyProject;
   const historicalEnvironments=activeHistoryProject?.environments || [];
   const view=comparisonFocus ? {activeName:comparisonFocus.envName,sectionId:comparisonFocus.domain || "",ifaceSig:comparisonFocus.interface || "",designTab:comparisonFocus.internalFile || ""} : workspace.documentView;
@@ -425,6 +428,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
               <div className="workbench-toolbar-project">
                 <ProjectDockBar projects={projects} selected={workspace.selected} loading={workspace.loading||refreshingProjects} listError={projectListError} onRetryBackend={()=>{void refreshProjectDirectory();}} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);void workspace.requestProjectSnapshot(name);}}/>
                 {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新读取项目目录和当前项目" title="刷新" disabled={refreshingProjects} onClick={()=>{resetComparisonState();setFeatureFocusInUrl([]);void refreshProjectDirectory();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
+                {harnessEnvironment ? <button type="button" className={`workbench-harness-button${harnessOpen?" is-active":""}`} aria-pressed={harnessOpen} onClick={()=>setHarnessOpen(value=>!value)}><span aria-hidden="true">H</span>Harness</button> : null}
               </div>
               {workspace.selected ? <div className="workbench-toolbar-version" aria-label="当前项目版本">
                 <span className="workbench-current-version">{currentVersionLabel}</span>
@@ -483,5 +487,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     </WorkspaceSplit>
     <FloatingPagePreview windows={floatingPreviews} onClose={closeFloatingPreview} onMinimize={minimizeFloatingPreview} onActivate={activateFloatingPreview}/>
     <WarningFloat warnings={[]} minimizedPreviews={minimizedPreviews} onRestore={activateFloatingPreview}/>
+    {harnessOpen&&workspace.selected&&harnessEnvironment?<HarnessWorkspace project={workspace.selected} environment={harnessEnvironment} onClose={()=>setHarnessOpen(false)}/>:null}
   </div>;
 }

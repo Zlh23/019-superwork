@@ -1,6 +1,6 @@
 {
   "name": "010-my-alpha-workspace-ui",
-  "version": "1.9.0-alpha",
+  "version": "1.12.0-alpha",
   "private": true,
   "type": "module",
   "scripts": {

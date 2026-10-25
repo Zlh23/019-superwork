@@ -7,6 +7,7 @@ import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { DELETE as deleteEnvironmentExecution, GET as getEnvironmentExecution, POST as postEnvironmentExecution, stopAllEnvironmentJobs } from "@backend/Gateway/environmentExecutionRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
 import { loadLocalEnvironment } from "@backend/Gateway/loadLocalEnvironment";
+import { getHarnessUi, postHarnessUi } from "@backend/Gateway/harnessUiRoute";
 
 loadLocalEnvironment();
 
@@ -22,6 +23,7 @@ const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project/source": { GET: serveProjectSource },
   "/api/projects": { GET: getProjects },
   "/api/environment-execution": { GET: getEnvironmentExecution, POST: postEnvironmentExecution, DELETE: deleteEnvironmentExecution },
+  "/api/harness": { GET: getHarnessUi, POST: postHarnessUi },
 };
 
 function makeRequest(incoming: IncomingMessage, controller: AbortController): Request {
@@ -182,6 +184,10 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
           await sendResponse(Response.json({ error: "环境命令只允许由本机工作台发起" }, { status: 403 }), outgoing);
           return;
         }
+      }
+      if (url.pathname === "/api/harness" && !allowsEnvironmentExecutionRequest(incoming)) {
+        await sendResponse(Response.json({ error: "Harness 工作台只允许由本机工作台发起" }, { status: 403 }), outgoing);
+        return;
       }
       await sendResponse(await handler(request), outgoing);
     } catch (error) {
