@@ -1,0 +1,34 @@
+[package]
+name = "codex-harness-workspace-isolation"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.1"
+description = "Codex Harness Runtime — WorkspaceIsolation (managed Git worktrees per ticket)"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[features]
+default = []
+# Deterministic Git helper / failpoint seams for tests only. Never enable in production.
+test-support = ["codex-harness-runtime/test-support"]
+
+[dependencies]
+codex-harness-runtime = { path = "../.." }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+
+[dev-dependencies]
+codex-harness-patch-application = { path = "../PatchApplication", features = ["test-support"] }
+tempfile = "3"
+
+[[test]]
+name = "workspace_isolation_core"
+path = "../../test/WorkspaceIsolation/core.rs"
+required-features = ["test-support"]

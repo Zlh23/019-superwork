@@ -1,0 +1,38 @@
+[package]
+name = "codex-harness-codex-runtime"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.1"
+description = "Codex Harness Runtime — CodexRuntime startup serialization and lease recovery"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[features]
+default = []
+# Propagates Ticketing/ToolHarness test failpoints. Never a default feature.
+test-support = [
+    "codex-harness-runtime/test-support",
+    "codex-harness-patch-application/test-support",
+]
+
+[dependencies]
+codex-harness-runtime = { path = "../.." }
+codex-harness-patch-application = { path = "../PatchApplication" }
+fs4 = "0.13"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+codex-harness-workspace-isolation = { path = "../WorkspaceIsolation" }
+tempfile = "3"
+
+[[test]]
+name = "startup_recovery"
+path = "../../test/CodexRuntime/startup_recovery.rs"
+required-features = ["test-support"]

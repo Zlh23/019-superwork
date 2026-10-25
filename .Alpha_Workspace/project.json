@@ -2290,6 +2290,490 @@
         "communication": "Main Agent 将最小充分上下文、Feature 契约、路径边界、停止条件与证据要求交给 Sub Agent；Sub Agent 完成主体工作并返回覆盖清单、MCP 读回、测试/审查证据和未决项。Main 收集必要的用户决策，处理跨域集成并最终验收。仅小型、边界固定且行为不变的代码重构可交 Local Agent。",
         "startup": "## 构建\nN/A — Agent Environment 不构建可执行服务，仅保存技能文档。\n\n## 安装\nN/A — Skills 随仓库检出即可供宿主 Agent 加载，无独立依赖安装步骤。\n\n## 启动\nN/A — 不运行独立进程或监听端口；由宿主 Agent 按 Main/Sub/Local 角色调用 Skill。\n\nMain 路由入口：`Agent/src/Main Agent/alpha-workspace-flow/SKILL.md`。Sub Agent 主要工作流：`Agent/src/Sub Agent/`；Local Agent 的窄范围代码重构：`Agent/src/Local Agent/`；共用上下文与 Feature-first 规则：`Agent/src/Shared/`。"
       }
+    },
+    {
+      "name": "Codex Harness Runtime",
+      "overview": {
+        "description": "运行 OpenAI Codex Agent Loop，并用工单绑定与强制 Harness 统一承载工具写入、权限决策和审计。Codex 上游源码以独立 Git 子模块固定在经验证的版本；首期仅支持官方 Codex 与用户自己的 ChatGPT/API 认证，不包含本地模型、桌面 GUI 或自治多 Agent。",
+        "dependencies": "Codex Rust workspace 作为独立 Git 子模块放在 Environment 的第三方目录，不纳入 Alpha 源码认领；固定基线为 OpenAI Codex rust-v0.164.0（commit 6aaac694803004a63c6f393d153c96d22521a6b9），子模块指向 Zlh23 自有 Fork，并保留 OpenAI upstream remote。Environment 自有 Rust 实现位于 src/，测试位于 test/。Pinned Rust toolchain 为 1.99.1；需要 Rust/Cargo、just、cargo-nextest 及上游平台依赖。首次构建前检查并安装精确工具链。",
+        "communication": "Codex app-server 由本 Environment 启动并通过本机 JSON-RPC 驱动 Agent Loop；用户消息、Agent 工具调用与执行结果都关联当前工单。工单、Agent 身份、阶段、问答和审计由本 Environment 自己持有，不依赖 Alpha Workspace MCP 工单能力。所有会产生副作用的 Codex 工具请求必须经 Harness Dispatcher；补丁通过本 Environment 的 ApplyPatches，Shell、文件系统及 MCP 工具也由 Harness 策略检查与审计。Harness 不可用、工单未绑定或策略结果未知时拒绝执行，不回退至 Codex 原生执行。Alpha Workspace MCP 仅维护本 Environment 文档、源码与测试认领。",
+        "startup": "## 首期运行方式\n- 通过 Alpha Workspace 的 Environment 阶段脚本构建并启动本 Environment；启动前核对固定的 Codex 子模块 commit 与 Rust toolchain。\n- 运行时启动 Codex app-server 并提供本地 UI/CLI 调用入口；首期先验证官方 ChatGPT OAuth 或用户配置的 API Key，不复制或输出凭据。\n- 开始任何 Agent 工作前，先创建/选择工单并绑定 Agent 身份；未绑定时工具调用拒绝。\n- 受保护工具请求必须经过 Harness 与工单审计。ApplyPatches 完成首个受控端到端测试前，不开放强制模式以外的原生写入路径。\n\n## 自举边界\n工单绑定、ApplyPatches 与 Harness 都由本 Environment 提供，不依赖现有 Alpha Workspace MCP。它们尚未形成可运行入口前，Cursor Agent 可用原生编辑完成仅限 Harness 自身的自举核心（Ticketing、PatchApplication、ToolHarness、CodexRuntime），并由 Main Agent 分阶段验收；此例外不开放任何 Agent 对目标项目的原生写入入口。新 Environment 的工单绑定与 ApplyPatches MCP 路由完成端到端验收后，所有后续源码和测试修改必须经该 Environment 的工单绑定 ApplyPatches 执行。Alpha Workspace MCP 只负责项目文档和认领，不承担 Harness 工单或代码执行。"
+      },
+      "domains": [
+        {
+          "name": "Ticketing",
+          "introMarkdown": "## 简介\n持有本 Environment 的工单、Agent 身份声明、会话绑定、原始问题及追加问题、复核定位、验收矩阵、执行计划、阶段/进展事件、用户问答和不可覆盖的工具审计历史。\n\n## 状态\nTicket 由追加事件构成；问题、定位、验收条件和计划都保留修订历史。当前 Ticket 维护单调递增的 reviewEpoch 与 reviewGate（Open/Closed）。创建后只有用户可解决或软撤回工单；AI 只能完成阶段并请求人工审核。最终验收记录必须逐项对应原始验收条件。\n\n## 边界\n公开操作：DeclareAgent、CreateTicket、BindTicket、GetExecutionContext、UpdateRefinedLocation、UpdateAcceptanceCriteria、UpdatePlan、AdvancePhase、AppendProgress、RecordToolAudit、SetAcceptanceVerification、RequestHumanReview、AskUserQuestion、AnswerUserQuestion、ResolveTicket、SoftWithdraw、AppendPostBlockerProblem、GetTicketView。\n- 身份绑定只由认证的 Runtime/用户入口建立；模型提交的 agentId/ticketId 不能作为身份或授权依据。GetExecutionContext 只读取 Runtime 保存的 SessionContext。\n- AppendPostBlockerProblem 会追加原始问题修订、递增 reviewEpoch、关闭 reviewGate，并使先前验收记录失效但保留历史。必须按序提交本 epoch 的新定位、验收条件、计划，之后才可重新开放工具执行。\n- ResolveTicket、AnswerUserQuestion、SoftWithdraw 仅用户可调用。SoftWithdraw 只改变工单状态并保留全部记录，不改写工作区文件。Agent 完成后通过 RequestHumanReview 进入等待人工审核。\n- 审计 intent 必须先持久化再执行；审计写入失败即拒绝副作用。未知执行结果不伪报成功或干净失败。",
+          "aspects": [
+            {
+              "aspect": "Core",
+              "featureGroups": [
+                {
+                  "title": "State",
+                  "features": [
+                    {
+                      "summary": "工单 reviewEpoch 单调递增，标记强制复审周期。",
+                      "descriptionMarkdown": "每次 AppendPostBlockerProblem 将 reviewEpoch +1；定位/验收/计划修订携带所属 epoch。",
+                      "isFuture": false,
+                      "state": {
+                        "name": "reviewEpoch",
+                        "type": "u64",
+                        "initialValue": "1（CreateTicket）",
+                        "persistence": "SQLite tickets.review_epoch + 修订表",
+                        "writers": "create_ticket、append_post_blocker_problem",
+                        "readers": "GetExecutionContext、GetTicketView",
+                        "lifecycle": "创建起存在；PostBlocker 递增；终态只读"
+                      }
+                    },
+                    {
+                      "summary": "reviewGate 控制副作用工具授权（Open/Closed）。",
+                      "descriptionMarkdown": "本 epoch location+criteria+plan 齐备时 Open；否则 Closed。",
+                      "isFuture": false,
+                      "state": {
+                        "name": "reviewGate",
+                        "type": "ReviewGate{Open|Closed}",
+                        "initialValue": "Closed",
+                        "persistence": "SQLite tickets.review_gate",
+                        "writers": "refresh_gate、append_post_blocker_problem",
+                        "readers": "GetExecutionContext",
+                        "lifecycle": "三阶段齐备打开；PostBlocker 关闭"
+                      }
+                    },
+                    {
+                      "summary": "TicketStatus 与 BlockedReason 表达工单生命周期。",
+                      "descriptionMarkdown": "InProgress/Blocked/Resolved/Withdrawn；Blocked 可带 HumanReview 或 AwaitingUser。",
+                      "isFuture": false,
+                      "state": {
+                        "name": "ticketStatus",
+                        "type": "TicketStatus + Option<BlockedReason>",
+                        "initialValue": "InProgress / None",
+                        "persistence": "SQLite tickets.status + blocked_reason",
+                        "writers": "生命周期 API",
+                        "readers": "GetTicketView、BindTicket",
+                        "lifecycle": "创建到终态"
+                      }
+                    },
+                    {
+                      "summary": "SessionContext 是 Runtime 认证写入的执行权威。",
+                      "descriptionMarkdown": "含 sessionId/agentId/ticketId/authzEpoch；模型参数不得立权。",
+                      "isFuture": false,
+                      "state": {
+                        "name": "sessionContext",
+                        "type": "SessionContext",
+                        "initialValue": "无（需 BindTicket）",
+                        "persistence": "SQLite sessions",
+                        "writers": "BindTicket",
+                        "readers": "GetExecutionContext",
+                        "lifecycle": "绑定建立；Resolve/SoftWithdraw 失活"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "title": "持久化与模型",
+                  "features": [
+                    {
+                      "summary": "工单数据落在可配置 data_dir 的 SQLite WAL，不写入 Alpha project.json。",
+                      "descriptionMarkdown": "TicketStore::open(data_dir) 创建 ticketing.sqlite3，启用 WAL；ticket_events 追加写入；投影与事件同事务原子更新。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "领域类型覆盖 Ticket、Actor、Binding、修订、验收、审计与执行上下文。",
+                      "descriptionMarkdown": "types.rs 定义 ActorContext、AgentIdentity、SessionContext、TicketBinding、ProblemRevision、AcceptanceCriterion、PlanStep、ToolAuditEvent、TicketView 等。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "TicketingError 枚举全部契约失败码且可观察。",
+                      "descriptionMarkdown": "含 InvalidAgent、BindDenied、NotBound、UserOnly、ContextSpoofDenied、ReviewGateClosed、AuditPersistFailed 等。",
+                      "isFuture": false
+                    }
+                  ]
+                },
+                {
+                  "title": "安全与生命周期不变量",
+                  "features": [
+                    {
+                      "summary": "模型提供的 agentId/ticketId 永不单独建立权威；SessionContext 冲突即 ContextSpoofDenied。",
+                      "descriptionMarkdown": "GetExecutionContext 只读会话表；claimed ids 缺省或必须相等。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "仅用户可 AnswerUserQuestion、ResolveTicket、SoftWithdraw；Agent 不可解决工单。",
+                      "descriptionMarkdown": "非 User 返回 UserOnly。SoftWithdraw 只改状态并保留事件，不触碰 worktree。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "AppendPostBlockerProblem 原子递增 epoch、关闭闸门、失效验收并要求按序重写三阶段。",
+                      "descriptionMarkdown": "保留历史；重写完成前 GetExecutionContext → ReviewGateClosed。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "验收矩阵必须与当前 criteria 同序同文全覆盖且证据非空。",
+                      "descriptionMarkdown": "SetAcceptanceVerification 校验；RequestHumanReview 要求全 Passed。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "RecordToolAudit 支持 Intent-before-effect；持久化失败映射为 AuditPersistFailed。",
+                      "descriptionMarkdown": "审计失败可观察；未知效果状态类型已建模，工作区冻结留给后续阶段。",
+                      "isFuture": false
+                    }
+                  ]
+                },
+                {
+                  "title": "Interface",
+                  "features": [
+                    {
+                      "summary": "TicketService::declare_agent(&self, agent_name: &str) -> TicketingResult<AgentIdentity>",
+                      "descriptionMarkdown": "# TicketService::declare_agent(&self, agent_name: &str) -> TicketingResult<AgentIdentity>\n\n## 输入\n- `agent_name` — 非空 Agent 名；仅信任 Runtime/用户入口调用\n\n## 输出\n`AgentIdentity{agent_id,name,declared_at}`；空名 → `InvalidAgent`\n\n## 描述\n在可信运行时边界声明命名 Agent，生成稳定 agent_id。",
+                      "isFuture": false,
+                      "title": "声明 Agent",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::create_ticket(&self, title: &str, description: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::create_ticket(&self, title: &str, description: &str) -> TicketingResult<TicketView>\n\n## 输入\n- `title`/`description` — 均非空\n\n## 输出\n`TicketView`：status=InProgress，reviewEpoch=1，reviewGate=Closed；不自动绑定会话\n\n## 描述\n写入可配置 data_dir 下 SQLite WAL；追加原始问题修订与 created 事件；不写入 Alpha project.json。",
+                      "isFuture": false,
+                      "title": "创建工单",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::bind_ticket(&self, ticket_id: &str, agent_id: &str, session_id: Option<&str>) -> TicketingResult<TicketBinding>",
+                      "descriptionMarkdown": "# TicketService::bind_ticket(&self, ticket_id: &str, agent_id: &str, session_id: Option<&str>) -> TicketingResult<TicketBinding>\n\n## 输入\n- 已声明 `agent_id`、可绑定工单、可选 `session_id`\n\n## 输出\n`TicketBinding`（含 authz_epoch）；Resolved/Withdrawn → BindDenied；无 Agent → NoAgent\n\n## 描述\n由认证 Runtime/用户入口写入 SessionContext，作为后续执行权威。",
+                      "isFuture": false,
+                      "title": "绑定工单会话",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::get_execution_context(&self, session: &SessionContext, claimed_ticket_id: Option<&str>, claimed_agent_id: Option<&str>) -> TicketingResult<ExecutionContext>",
+                      "descriptionMarkdown": "# TicketService::get_execution_context(&self, session: &SessionContext, claimed_ticket_id: Option<&str>, claimed_agent_id: Option<&str>) -> TicketingResult<ExecutionContext>\n\n## 输入\n- Runtime `SessionContext`；可选模型声称的 ticket/agent（须缺省或与会话一致）\n\n## 输出\n`ExecutionContext`；失败：NotBound / ContextSpoofDenied / ReviewGateClosed\n\n## 描述\n只读取 Runtime 登记的会话；模型参数永不单独立权；闸门 Closed 时拒绝工具授权。",
+                      "isFuture": false,
+                      "title": "获取执行上下文",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::update_refined_location(&self, actor: &ActorContext, ticket_id: &str, refined_description: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::update_refined_location(&self, actor: &ActorContext, ticket_id: &str, refined_description: &str) -> TicketingResult<TicketView>\n\n## 输入\n- 非空 `refined_description`\n\n## 输出\n追加 location revision；失效验收；曾 HumanReview 则回 InProgress；刷新闸门\n\n## 描述\n写入当前 reviewEpoch 定位，并清空本 epoch 的 criteria/plan 指针直至重写。",
+                      "isFuture": false,
+                      "title": "更新复核定位",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::update_acceptance_criteria(&self, actor: &ActorContext, ticket_id: &str, criteria: &[String]) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::update_acceptance_criteria(&self, actor: &ActorContext, ticket_id: &str, criteria: &[String]) -> TicketingResult<TicketView>\n\n## 输入\n- 非空 criteria 字符串列表\n\n## 输出\nCriteriaRevision；缺本 epoch location → PrerequisiteMissing\n\n## 描述\n契约顺序第二步；失效验收并刷新闸门。",
+                      "isFuture": false,
+                      "title": "更新验收条件",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::update_plan(&self, actor: &ActorContext, ticket_id: &str, steps: &[PlanStep]) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::update_plan(&self, actor: &ActorContext, ticket_id: &str, steps: &[PlanStep]) -> TicketingResult<TicketView>\n\n## 输入\n- 非空 `PlanStep{id,title}[]`\n\n## 输出\nPlanRevision；三阶段齐备后 reviewGate=Open\n\n## 描述\n契约顺序第三步；缺本 epoch criteria → PrerequisiteMissing。",
+                      "isFuture": false,
+                      "title": "更新执行计划",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::advance_phase(&self, actor: &ActorContext, ticket_id: &str, phase_id: &str, status: PhaseStatus, message: Option<&str>) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::advance_phase(&self, actor: &ActorContext, ticket_id: &str, phase_id: &str, status: PhaseStatus, message: Option<&str>) -> TicketingResult<TicketView>\n\n## 输入\n- `phase_id` 与 Started|Completed|Blocked，可选 message\n\n## 输出\n追加 StageProgress；乱序 → PhaseOrderViolation\n\n## 描述\n先前计划步骤必须已 Completed。",
+                      "isFuture": false,
+                      "title": "推进阶段",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::append_progress(&self, actor: &ActorContext, ticket_id: &str, text: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::append_progress(&self, actor: &ActorContext, ticket_id: &str, text: &str) -> TicketingResult<TicketView>\n\n## 输入\n- 非空 text 与 ActorContext\n\n## 输出\n追加不可覆盖 ProgressNote 与对应事件\n\n## 描述\n进展只追加不覆盖；用于阶段过程记录。",
+                      "isFuture": false,
+                      "title": "追加进展",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::record_tool_audit(&self, ticket_id: &str, event: ToolAuditEvent) -> TicketingResult<()>",
+                      "descriptionMarkdown": "# TicketService::record_tool_audit(&self, ticket_id: &str, event: ToolAuditEvent) -> TicketingResult<()>\n\n## 输入\n- `ToolAuditEvent`（phase 含 Intent/Result 等，可选 ToolCallState）\n\n## 输出\n`Ok` 或 `AuditPersistFailed`\n\n## 描述\nIntent-before-effect 落盘点；失败必须可观察，调用方不得继续副作用。",
+                      "isFuture": false,
+                      "title": "记录工具审计",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::set_acceptance_verification(&self, actor: &ActorContext, ticket_id: &str, rows: &[AcceptanceVerificationRow]) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::set_acceptance_verification(&self, actor: &ActorContext, ticket_id: &str, rows: &[AcceptanceVerificationRow]) -> TicketingResult<TicketView>\n\n## 输入\n- rows: `{criterion,result,evidence}[]`\n\n## 输出\n有效 AcceptanceVerificationRecord；不匹配 → VerificationInvalid\n\n## 描述\n必须与当前 criteria 同序同文全覆盖，且证据非空。",
+                      "isFuture": false,
+                      "title": "写入验收核对",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::request_human_review(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::request_human_review(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>\n\n## 输入\n- `ticket_id`\n\n## 输出\nstatus=Blocked reason=HumanReview；否则 IllegalTransition\n\n## 描述\n要求计划步骤全完成且验收全 Passed；Agent 不可 Resolve。",
+                      "isFuture": false,
+                      "title": "请求人工审核",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::ask_user_question(&self, actor: &ActorContext, ticket_id: &str, question: &str) -> TicketingResult<UserQuestion>",
+                      "descriptionMarkdown": "# TicketService::ask_user_question(&self, actor: &ActorContext, ticket_id: &str, question: &str) -> TicketingResult<UserQuestion>\n\n## 输入\n- 非空 question\n\n## 输出\nUserQuestion status=AwaitingUser；工单可 Blocked(AwaitingUser)\n\n## 描述\nAgent 不可自答；等待用户通道回答。",
+                      "isFuture": false,
+                      "title": "向用户提问",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::answer_user_question(&self, actor: &ActorContext, ticket_id: &str, question_id: &str, answer: &str) -> TicketingResult<UserQuestion>",
+                      "descriptionMarkdown": "# TicketService::answer_user_question(&self, actor: &ActorContext, ticket_id: &str, question_id: &str, answer: &str) -> TicketingResult<UserQuestion>\n\n## 输入\n- 仅 User Actor；question_id 与非空 answer\n\n## 输出\nAnswered；非用户 → UserOnly\n\n## 描述\n用户专属操作，可解除 AwaitingUser 阻塞。",
+                      "isFuture": false,
+                      "title": "用户回答问题",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::resolve_ticket(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::resolve_ticket(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>\n\n## 输入\n- 仅 User Actor 与 ticket_id\n\n## 输出\nResolved 且会话失活；Agent → UserOnly\n\n## 描述\n终态解决；保留全部事件历史。",
+                      "isFuture": false,
+                      "title": "用户解决工单",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::soft_withdraw(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::soft_withdraw(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>\n\n## 输入\n- 仅 User Actor 与 ticket_id\n\n## 输出\nWithdrawn；绑定失效；事件全留\n\n## 描述\n只改工单状态，绝不修改 worktree 内容。",
+                      "isFuture": false,
+                      "title": "用户软撤回工单",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::append_post_blocker_problem(&self, actor: &ActorContext, ticket_id: &str, problem_text: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::append_post_blocker_problem(&self, actor: &ActorContext, ticket_id: &str, problem_text: &str) -> TicketingResult<TicketView>\n\n## 输入\n- 非空 problem_text\n\n## 输出\n新 ProblemRevision、reviewEpoch+1、gate Closed、验收失效但保留历史\n\n## 描述\n原子事务；之后必须按序重写 location→criteria→plan 才可再开闸。",
+                      "isFuture": false,
+                      "title": "追加阻断后问题",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::get_ticket_view(&self, ticket_id: &str) -> TicketingResult<TicketView>",
+                      "descriptionMarkdown": "# TicketService::get_ticket_view(&self, ticket_id: &str) -> TicketingResult<TicketView>\n\n## 输入\n- `ticket_id`\n\n## 输出\n完整 TicketView（修订、验收、问答、审计、绑定）\n\n## 描述\n只读聚合投影，供 Runtime/用户检查。",
+                      "isFuture": false,
+                      "title": "读取工单视图",
+                      "implementation": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ToolHarness",
+          "introMarkdown": "## 简介\n作为 Codex 所有工具调用的强制分发入口，基于认证会话解析工单和 Agent 上下文，对每次调用执行授权、策略、隔离和审计，然后将允许的请求交给受控执行器。\n\n## 状态\n每个工具调用有 PendingIntent、Executing、Completed、Denied、CancelledKnownClean 或 UnknownFrozen 状态。每个工作区有 Ready 或 FrozenUnknown 状态。调用意图、参数摘要、身份、工单、策略版本、执行结果与证据按时间追加到 Ticketing 审计。\n\n## 边界\n公开操作：DispatchTool、CancelCall、GetPolicyVersion、ResolveUnknownCall（用户/受控恢复入口）。\n- 总闸放在 Codex ToolRegistry::dispatch_any_with_state / ToolExecutor 入口，覆盖 Core、Shell、文件系统、MCP、动态及扩展工具；app-server 或 exec-server 单独拦截不足以保证无旁路。\n- DispatchTool 从 Runtime 的 SessionContext 取得身份和绑定，忽略模型参数中的身份字段；冲突时 ContextSpoofDenied。先写入审计 Intent，失败则不得调用执行器。\n- **执行租约（当前进程内 Apply）**：`begin_apply_execution` 在 SQLite IMMEDIATE 事务中校验 live session/authz_epoch/review_epoch/ReviewGate::Open/workspace 并写入 Intent+`execution_leases`；冲突工单变更（rebind、post-blocker、闸门/映射变更等）在租约持有期间被拒绝；效果边界再校验租约；Result 提交或 Drop 释放。仅本地 mutex 不足。\n- **可信会话**：`TrustedRuntimeSession` 无公开 raw id 构造器；仅 `runtime_session_from_live_binding` 在核对 live binding 后铸造。不向模型面适配器暴露原始 TicketService。\n- 未绑定工单、reviewGate 关闭、策略不可用、策略拒绝、工作区冻结、审计不确定均 fail-closed；禁止回退至 Codex 原生执行器。\n- 超时、断连、取消或结果审计失败且副作用可能已发生时，标记 UnknownFrozen 并冻结工作区；禁止自动重试和后续写入。只有用户在检查后可恢复或隔离。\n- HTTP/MCP/Codex 公开 Apply 路由在传输层可信会话能力就绪前不可用；当前仅进程内 `dispatch_apply_patches` 适配器。",
+          "aspects": [
+            {
+              "aspect": "Core",
+              "featureGroups": [
+                {
+                  "title": "执行租约与授权",
+                  "features": [
+                    {
+                      "summary": "Apply 在 Intent 提交时获取 durable SQLite execution_leases，冲突工单变更在租约持有期间被拒绝。",
+                      "descriptionMarkdown": "`begin_apply_execution` 在 IMMEDIATE 事务中校验 live session/authz_epoch/status/review_epoch/ReviewGate::Open/workspace_hint，写入 Intent 与租约行。效果边界再 `assert_execution_lease`。仅进程内 mutex 不足。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "TrustedRuntimeSession 经 validate_live_binding 铸造：不要求 ReviewGate::Open 或 workspace mapping；Apply 仍要求闸门打开与映射。",
+                      "descriptionMarkdown": "`TicketService::validate_live_binding` 只核对 live session/epoch/非终态工单。刚 bind、闸门 Closed 时可铸造会话并 refine/criteria/plan；`dispatch_apply_patches` 仍走 get_execution_context/begin_apply_execution。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "LeaseGuard Drop：效果前尽量 CancelledKnownClean+释放；效果开始后 UnknownFrozen+freeze，仅确认冻结后才释放；SIGKILL 保留租约。",
+                      "descriptionMarkdown": "提交失败则保留租约，禁止静默清除。进程崩溃/SIGKILL 不跑 Drop；孤儿租约阻塞直到 CodexRuntime 启动调和；当前无自动清除 API，公开 HTTP/MCP Apply 在恢复路径就绪前不可用。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "Authorized/Executing 审计失败时不执行副作用；若可落盘则记录同 call_id 的 CancelledKnownClean Result，否则显式 UnresolvedAfterIntent。",
+                      "descriptionMarkdown": "不得把 PendingIntent 伪报为成功或已记录拒绝。Applied 后 Result 审计失败仍返回 Unknown+freeze。",
+                      "isFuture": false
+                    }
+                  ]
+                },
+                {
+                  "title": "Interface",
+                  "features": [
+                    {
+                      "summary": "TicketService::validate_live_binding(&self, session: &SessionContext) -> TicketingResult<TicketBinding>",
+                      "descriptionMarkdown": "## 输入\n- Runtime `SessionContext`\n\n## 输出\nlive `TicketBinding`；伪造/过期/终态失败\n\n## 描述\n不要求 ReviewGate::Open 或 workspace mapping。供铸造 TrustedRuntimeSession。",
+                      "isFuture": false,
+                      "title": "校验 live 绑定（无闸门要求）",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "ToolHarness::runtime_session_from_live_binding(&self, binding: &TicketBinding) -> ToolHarnessResult<TrustedRuntimeSession>",
+                      "descriptionMarkdown": "## 输入\n- Ticketing `bind_ticket` 返回的 live `TicketBinding`\n\n## 输出\n不透明 `TrustedRuntimeSession`\n\n## 描述\n调用 `validate_live_binding`；闸门可 Closed。",
+                      "isFuture": false,
+                      "title": "铸造受信任运行时会话",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "ToolHarness::dispatch_apply_patches(&self, runtime: &TrustedRuntimeSession, input: &PatchInput) -> ToolHarnessResult<PatchResult>",
+                      "descriptionMarkdown": "## 输入\n- 受信任会话；`PatchInput` 仅 `{ patch }`\n\n## 输出\n`PatchResult` 或租约/审计/授权错误\n\n## 描述\n要求闸门 Open 与 workspace mapping。HTTP/MCP 公开 Apply 在崩溃恢复调和就绪前不可用。",
+                      "isFuture": false,
+                      "title": "租约保护的补丁分发",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "TicketService::begin_apply_execution(&self, session: &SessionContext, call_id: &str, intent: ToolAuditEvent) -> TicketingResult<ExecutionLease>",
+                      "descriptionMarkdown": "## 输入\n- Runtime SessionContext、CallId、Intent 审计事件\n\n## 输出\n`ExecutionLease`\n\n## 描述\nIMMEDIATE 事务内原子：副作用授权校验 + 租约 + Intent。",
+                      "isFuture": false,
+                      "title": "开始补丁执行租约",
+                      "implementation": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CodexRuntime",
+          "introMarkdown": "## 简介\n封装固定上游版本 Codex 的进程、app-server JSON-RPC 会话、流式 turn、认证状态和工具入口，为已绑定工单的 Agent 对话提供运行时。\n\n## 状态\n运行时固定于 OpenAI Codex rust-v0.164.0（commit 6aaac694803004a63c6f393d153c96d22521a6b9）；上游源码作为独立 Git 子模块指向用户 Fork，并保留 OpenAI upstream。Runtime 维护进程、会话、turn 与受认证 SessionContext；Codex 官方认证存储管理凭据，Ticket 和审计不复制秘密。\n\n## 边界\n公开操作：StartRuntime、EnsureAuth、OpenSession、SubmitUserTurn、CancelTurn、Shutdown。\n- 启动前校验子模块精确 commit 和 Rust toolchain；不匹配则拒启。\n- OpenSession 必须从认证入口创建/读取 Agent 身份并绑定有效工单后生成 SessionContext；未绑定不创建可执行会话。\n- SubmitUserTurn 使用 Codex app-server JSON-RPC；在 ToolRegistry::dispatch_any_with_state / ToolExecutor 所有工具请求都转交 ToolHarness，任何路径不得直接调用原生执行器。\n- CancelTurn 向正在执行的 Harness 调用传播取消；Runtime 不拥有工单、权限策略、补丁应用或工作区生命周期。",
+          "aspects": []
+        },
+        {
+          "name": "PatchApplication",
+          "introMarkdown": "## 简介\n提供 Harness 自有 ApplyPatches 执行能力，受控地把补丁应用到当前工单隔离工作区，并返回实际触及文件、差异摘要和内容摘要证据。\n\n## 状态\n每个请求包含调用 ID、受信任会话派生的工单与工作区上下文、补丁包、目标文件、执行状态和证据。补丁不得自行指定工作区根目录。\n\n## 边界\n公开操作：ApplyPatches；可选只读 PreviewPatches。\n- 仅 ToolHarness 可调用；仅在 Intent 审计成功、Ticket 绑定与 reviewGate 有效、策略允许且 Workspace=Ready 时执行。\n- 目标根目录必须由 WorkspaceIsolation.GetWorkspaceRoot 提供；拒绝绝对路径越界、符号链接逃逸和受保护路径。\n- 先解析与冲突检查，再原子应用；冲突、拒绝或可证明未写盘的取消不得留下部分改动。\n- 如果超时/取消后无法证明原子回滚成功，返回 Unknown，不声称干净失败；ToolHarness 随即冻结工作区、禁止重试。",
+          "aspects": [
+            {
+              "aspect": "Core",
+              "featureGroups": [
+                {
+                  "title": "补丁安全执行",
+                  "features": [
+                    {
+                      "summary": "补丁应用只能写入运行时从工单绑定的 WorkspaceIsolation 上下文取得的根目录。",
+                      "descriptionMarkdown": "`ApplyPatches` 不接受模型提供的绝对工作区根目录。所有目标路径按受信任的 workspace root 解析；拒绝绝对路径、`..` 穿越、符号链接逃逸、非普通文件目标和受保护路径。任何预检失败都不得产生文件写入。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "补丁在写盘前完成完整解析、目标快照和冲突预检。",
+                      "descriptionMarkdown": "完整解析补丁包并确定每个目标文件的当前内容、预期基线和候选新内容。补丁格式错误、同一批次目标冲突、基线不匹配、文件类型不支持或任何路径不安全时，整批拒绝，不能先写部分文件。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "ApplyPatches 使用暂存与回滚，无法确认结果时冻结工作区。",
+                      "descriptionMarkdown": "所有候选文件先写入工作区内隔离暂存区并校验摘要；通过后再进入替换阶段。路径存在性探测仅将 NotFound 视为缺席，其他 I/O 错误 fail-closed。扫描将任何残留 journal/backup/staging（含孤儿 backup、staging 普通文件）视为 Unknown。prepare 永不删除既有 call 产物；仅清理本调用成功创建的空目录，AlreadyExists 竞态路径不作己方清理。本调用创建目录的清理可证明则 Rejected，不可证明则 Unknown+freeze。假设单写者隔离 worktree。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "补丁结果包含触及文件、差异摘要与前后内容摘要。",
+                      "descriptionMarkdown": "公开模型面仅 PreviewPatches；写路径为 crate 内 `apply_authorized` + `TrustedApplyAuth`（Intent 已持久化证明），无公开便捷 apply 可绕过 Intent。ToolHarness/Ticketing 接入前无公开模型写路由。",
+                      "isFuture": false
+                    }
+                  ]
+                },
+                {
+                  "title": "Interface",
+                  "features": [
+                    {
+                      "summary": "PreviewPatches(input: { patch: string }) -> PatchPreview",
+                      "descriptionMarkdown": "## 输入\n- `patch` — string，Codex 补丁格式的完整补丁文本。\n\n## 输出\n- `PatchPreview`：目标文件、变更类型、差异摘要、基线内容摘要和候选内容摘要；不写入任何文件。\n\n## 描述\n当前唯一公开操作。对补丁进行完整语法解析、目标路径安全检查与冲突预检。工作区根目录与工单上下文来自运行时，不接受调用方传入。",
+                      "isFuture": false,
+                      "title": "预览补丁",
+                      "implementation": null
+                    },
+                    {
+                      "summary": "ApplyPatches(input: { patch: string }) -> PatchResult",
+                      "descriptionMarkdown": "## 输入\n- 公开 MCP/模型 schema 仅为 `{ patch }`（`PatchInput` 拒绝未知字段）。\n- 写盘另需 crate 内 `TrustedApplyAuth`（证明 Intent 已对同一 CallId 持久化）；模型不可提供 call_id。\n\n## 输出\n- `PatchResult`：调用 ID、Applied/Rejected/Unknown、触及文件、差异与摘要证据、失败/冻结信息。\n\n## 描述\nBootstrap：无公开便捷 apply。`apply_authorized` 为 `pub(crate)`，须先由 Ticketing/ToolHarness 铸造 `TrustedApplyAuth`。待 Harness 接入后对外暴露；此前无公开模型写路由。扫描/清理/路径探测 fail-closed；prepare 不删除既有证据，部分创建失败只回滚本调用新建目录。",
+                      "isFuture": false,
+                      "title": "应用补丁",
+                      "implementation": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WorkspaceIsolation",
+          "introMarkdown": "## 简介\n为每张工单建立独立 Git worktree 和基线，验证路径边界、保护任务开始前的主工作区脏改动、冻结未知结果，并提供人工验收后的提交门禁与安全撤销。\n\n## 状态\n持有 workspaceId、ticketId、baselineCommit、worktree 根、Ready/FrozenUnknown 状态、受影响路径、子进程和变更摘要。每张工单隔离其写入，不覆盖其他工单或主工作区已有修改。\n\n## 边界\n公开操作：CreateWorkspace、GetWorkspaceRoot、AssertPathInWorkspace、SnapshotStatus、FreezeWorkspace、ResolveUnknownCall/Unfreeze（用户受控）、OpenCommitGate、SafeUndo、RetireWorkspace。\n- 目录必须在配置的受保护项目根内；工单绑定校验失败或路径逃逸即拒绝。\n- UnknownFrozen 工作区仍允许只读检查，所有写入路径拒绝；不得自动重试。\n- SafeUndo 只恢复隔离 worktree 到已记录安全基线并生成证据，不改变工单状态或审计。SoftWithdraw 属于 Ticketing，不会改写 worktree 内容。\n- 仅用户在所有验收项通过后可开放 commit gate；RetireWorkspace 是生命周期回收，不等价于撤销。",
+          "aspects": [
+            {
+              "aspect": "Core",
+              "featureGroups": [
+                {
+                  "title": "托管 worktree 与主仓保护",
+                  "features": [
+                    {
+                      "summary": "每张 live 绑定工单在配置的托管根下生成独立 detached Git worktree，目的地由校验后的 ticketId 派生，不接受模型任意路径。",
+                      "descriptionMarkdown": "CreateWorkspace 使用显式配置的 repository_root 与 baseline（默认配置的 HEAD，先 `rev-parse` 成 commit hash）。worktree 路径为 `managed_worktree_root/<ticketId>`。Git 仅通过 `Command` 参数数组调用，不用 shell 字符串。每个 Git 子进程有墙钟超时（超时 best-effort kill）；本阶段无协作式异步取消令牌。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "创建前经 TicketService live execution context 认证，要求 open reviewGate，拒绝伪造/过期身份与终态工单。",
+                      "descriptionMarkdown": "调用 `get_execution_context` 校验 live binding、session/authz_epoch 与 ReviewGate::Open。创建成功后通过 Ticketing `set_workspace_mapping` 把 worktree 根写入工单映射，使 ToolHarness 解析到隔离 worktree 而非主 checkout。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "创建前后比对主仓 HEAD 与 porcelain=v2 -z 状态；无法证明未变则 fail-closed，绝不 reset/clean 主仓。",
+                      "descriptionMarkdown": "创建前捕获 `git rev-parse HEAD` 与 `git status --porcelain=v2 -z --untracked-files=all`；`git worktree add --detach` 后重读并要求字节级一致。失败时保留诊断状态与可能已存在的目的地证据，不自动清理潜在用户数据。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。",
+                      "descriptionMarkdown": "校验绝对规范根、组件非符号链接、managed 根不得位于仓库内。重复 ticket、已占用目的地、BlockedPartial/Creating 行均拒绝 recreate。manifest 持久化 workspaceId/ticketId/baseline/roots/created_at/state；reopen 读回同一记录。",
+                      "isFuture": false
+                    },
+                    {
+                      "summary": "FrozenUnknown、BlockedPartial、Creating 或 PatchApplication freeze marker 时拒绝写入根；本阶段无 commit/SafeUndo/retire/thaw。",
+                      "descriptionMarkdown": "公开窄 API：create/get/status/list 与 get_workspace_root_for_writes。写入拒绝依赖现有 PatchApplication freeze 行为与本 Domain 状态门。不提供模型面原始 store/path 任意写 API；无公开 MCP/HTTP Apply 路由。",
+                      "isFuture": false
+                    }
+                  ]
+                },
+                {
+                  "title": "Interface",
+                  "features": [
+                    {
+                      "summary": "WorkspaceIsolationService::create_workspace(&self, session: &SessionContext, baseline_ref: Option<&str>) -> WorkspaceIsolationResult<WorkspaceRecord>",
+                      "descriptionMarkdown": "## 输入\n- `session` — 运行时认证的 SessionContext（非模型权威）\n- `baseline_ref` — 可选 Git ref；缺省用配置默认（通常 HEAD），解析为 commit hash\n\n## 输出\n- `WorkspaceRecord`：workspaceId、ticketId、baselineCommit、roots、createdAt、Ready 状态\n\n## 描述\n认证后创建托管 detached worktree，证明主仓脏状态未变，写入 SQLite 清单并 set_workspace_mapping。失败 fail-closed。",
+                      "isFuture": false,
+                      "title": "创建隔离工作区",
+                      "implementation": {
+                        "path": "Codex Harness Runtime/src/WorkspaceIsolation/service.rs",
+                        "line": 74
+                      }
+                    },
+                    {
+                      "summary": "WorkspaceIsolationService::get_workspace_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<Option<WorkspaceRecord>>",
+                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- 清单中的 WorkspaceRecord，或不存在\n\n## 描述\n只读 reopen；永不 recreate/overwrite。",
+                      "isFuture": false,
+                      "title": "按工单读取工作区",
+                      "implementation": {
+                        "path": "Codex Harness Runtime/src/WorkspaceIsolation/service.rs",
+                        "line": 271
+                      }
+                    },
+                    {
+                      "summary": "WorkspaceIsolationService::status_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<WorkspaceStatus>",
+                      "descriptionMarkdown": "## 输入\n- `ticket_id` — 工单 ID\n\n## 输出\n- WorkspaceStatus（含 freeze_marker_present / writes_denied）\n\n## 描述\n汇总清单状态与 PatchApplication freeze marker。",
+                      "isFuture": false,
+                      "title": "工作区状态",
+                      "implementation": {
+                        "path": "Codex Harness Runtime/src/WorkspaceIsolation/service.rs",
+                        "line": 288
+                      }
+                    },
+                    {
+                      "summary": "WorkspaceIsolationService::list_workspaces(&self) -> WorkspaceIsolationResult<Vec<WorkspaceRecord>>",
+                      "descriptionMarkdown": "## 输入\n无\n\n## 输出\n- 全部清单行\n\n## 描述\n只读列表；无删除/退休。",
+                      "isFuture": false,
+                      "title": "列出工作区",
+                      "implementation": {
+                        "path": "Codex Harness Runtime/src/WorkspaceIsolation/service.rs",
+                        "line": 302
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HarnessMcp",
+          "introMarkdown": "## 简介\nEnvironment 内部 Agent-facing STDIO MCP 入口：声明身份、原子 create-and-bind / 绑定已有工单、工单读写工具与 ApplyPatches。身份与工单权威来自 MCP transport session 的服务端 SessionContext，不信任工具参数中的 agentId/ticketId。\n\n## 状态\n每个 STDIO 进程持有一份 transport session（声明的 agent、live binding、TrustedRuntimeSession）。启动时从配置的 repository_root / managed_worktree_root / data_dir 打开 CodexRuntime（租约恢复）、Ticketing、WorkspaceIsolation、ToolHarness；不接受模型传入任意工作目录。\n\n## 边界\n公开工具：declare_agent、list_open_tickets、bind_ticket、create_and_bind_ticket、session_status、GetTicketView 及工单流程读写、create_workspace、apply_patches、preview_patches。\n- 禁止 AnswerUserQuestion / ResolveTicket / SoftWithdraw；禁止非原子 create_ticket。\n- 未绑定拒绝一切非身份引导工具；参数中的身份字段不能立权。\n- ApplyPatches 仅 `{patch}`，经 ToolHarness durable intent/audit，且要求 Isolation Ready + 映射一致。\n- stderr 诊断；stdout 仅 MCP framing。不依赖 Alpha Workspace MCP 执行工单。",
+          "aspects": []
+        }
+      ]
     }
   ],
   "sourceOwnership": {
@@ -9606,6 +10090,701 @@
             [
               1,
               33
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/Ticketing/error.rs": {
+      "sha256": "d8417d600a3c7dc027780e39f6c462236073c6fd66e8a5afafdb41a903856407",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "持久化与模型",
+            "featureSummary": "TicketingError 枚举全部契约失败码且可观察。"
+          },
+          "ranges": [
+            [
+              1,
+              47
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/Ticketing/types.rs": {
+      "sha256": "b14cd84652fe7f6e2a6200f26f2499ba03038d54351782e952017d2caaa5b306",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "持久化与模型",
+            "featureSummary": "领域类型覆盖 Ticket、Actor、Binding、修订、验收、审计与执行上下文。"
+          },
+          "ranges": [
+            [
+              1,
+              80
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "State",
+            "featureSummary": "SessionContext 是 Runtime 认证写入的执行权威。"
+          },
+          "ranges": [
+            [
+              81,
+              120
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "State",
+            "featureSummary": "TicketStatus 与 BlockedReason 表达工单生命周期。"
+          },
+          "ranges": [
+            [
+              121,
+              160
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "State",
+            "featureSummary": "工单 reviewEpoch 单调递增，标记强制复审周期。"
+          },
+          "ranges": [
+            [
+              161,
+              200
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "State",
+            "featureSummary": "reviewGate 控制副作用工具授权（Open/Closed）。"
+          },
+          "ranges": [
+            [
+              201,
+              240
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "安全与生命周期不变量",
+            "featureSummary": "模型提供的 agentId/ticketId 永不单独建立权威；SessionContext 冲突即 ContextSpoofDenied。"
+          },
+          "ranges": [
+            [
+              241,
+              280
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "安全与生命周期不变量",
+            "featureSummary": "RecordToolAudit 支持 Intent-before-effect；持久化失败映射为 AuditPersistFailed。"
+          },
+          "ranges": [
+            [
+              281,
+              334
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/Ticketing/store.rs": {
+      "sha256": "7944a3baa64831bded5c8764308ed548219412fa2c0c86605348c9e64b69a144",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "持久化与模型",
+            "featureSummary": "工单数据落在可配置 data_dir 的 SQLite WAL，不写入 Alpha project.json。"
+          },
+          "ranges": [
+            [
+              1,
+              1131
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/Ticketing/service.rs": {
+      "sha256": "9d937efc799e86e42f69b65bc1a0ec362719d94ece21f24b83385cfca3292a53",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "持久化与模型",
+            "featureSummary": "工单数据落在可配置 data_dir 的 SQLite WAL，不写入 Alpha project.json。"
+          },
+          "ranges": [
+            [
+              1,
+              27
+            ],
+            [
+              823,
+              828
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::declare_agent(&self, agent_name: &str) -> TicketingResult<AgentIdentity>"
+          },
+          "ranges": [
+            [
+              28,
+              45
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::create_ticket(&self, title: &str, description: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              46,
+              79
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::bind_ticket(&self, ticket_id: &str, agent_id: &str, session_id: Option<&str>) -> TicketingResult<TicketBinding>"
+          },
+          "ranges": [
+            [
+              80,
+              136
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::get_execution_context(&self, session: &SessionContext, claimed_ticket_id: Option<&str>, claimed_agent_id: Option<&str>) -> TicketingResult<ExecutionContext>"
+          },
+          "ranges": [
+            [
+              137,
+              190
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::update_refined_location(&self, actor: &ActorContext, ticket_id: &str, refined_description: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              191,
+              243
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::update_acceptance_criteria(&self, actor: &ActorContext, ticket_id: &str, criteria: &[String]) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              244,
+              306
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::update_plan(&self, actor: &ActorContext, ticket_id: &str, steps: &[PlanStep]) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              307,
+              364
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::advance_phase(&self, actor: &ActorContext, ticket_id: &str, phase_id: &str, status: PhaseStatus, message: Option<&str>) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              365,
+              423
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::append_progress(&self, actor: &ActorContext, ticket_id: &str, text: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              424,
+              460
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::record_tool_audit(&self, ticket_id: &str, event: ToolAuditEvent) -> TicketingResult<()>"
+          },
+          "ranges": [
+            [
+              461,
+              485
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::set_acceptance_verification(&self, actor: &ActorContext, ticket_id: &str, rows: &[AcceptanceVerificationRow]) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              486,
+              533
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::request_human_review(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              534,
+              600
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::ask_user_question(&self, actor: &ActorContext, ticket_id: &str, question: &str) -> TicketingResult<UserQuestion>"
+          },
+          "ranges": [
+            [
+              601,
+              642
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::answer_user_question(&self, actor: &ActorContext, ticket_id: &str, question_id: &str, answer: &str) -> TicketingResult<UserQuestion>"
+          },
+          "ranges": [
+            [
+              643,
+              689
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::resolve_ticket(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              690,
+              725
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::soft_withdraw(&self, actor: &ActorContext, ticket_id: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              726,
+              761
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::append_post_blocker_problem(&self, actor: &ActorContext, ticket_id: &str, problem_text: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              762,
+              817
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "signature": "TicketService::get_ticket_view(&self, ticket_id: &str) -> TicketingResult<TicketView>"
+          },
+          "ranges": [
+            [
+              818,
+              822
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "安全与生命周期不变量",
+            "featureSummary": "仅用户可 AnswerUserQuestion、ResolveTicket、SoftWithdraw；Agent 不可解决工单。"
+          },
+          "ranges": [
+            [
+              829,
+              837
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "安全与生命周期不变量",
+            "featureSummary": "AppendPostBlockerProblem 原子递增 epoch、关闭闸门、失效验收并要求按序重写三阶段。"
+          },
+          "ranges": [
+            [
+              838,
+              848
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "安全与生命周期不变量",
+            "featureSummary": "验收矩阵必须与当前 criteria 同序同文全覆盖且证据非空。"
+          },
+          "ranges": [
+            [
+              849,
+              871
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/Ticketing/lib.rs": {
+      "sha256": "05509009210ea252f7354abaf45854d161182e318f1128444d18dc3774b6eebf",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.Ticketing.Core",
+            "groupTitle": "持久化与模型",
+            "featureSummary": "工单数据落在可配置 data_dir 的 SQLite WAL，不写入 Alpha project.json。"
+          },
+          "ranges": [
+            [
+              1,
+              19
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/PatchApplication/lib.rs": {
+      "sha256": "f80d36cae86163a40f1c29bc132286ccbaebfe6316e5dc34dd79aa1c35fa208e",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.PatchApplication.Core",
+            "groupTitle": "补丁安全执行",
+            "featureSummary": "ApplyPatches 使用暂存与回滚，无法确认结果时冻结工作区。"
+          },
+          "ranges": [
+            [
+              1,
+              36
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/service.rs": {
+      "sha256": "e62c75788c1894de3e49e1496300f4cec34e21420d77894c51619595fca4dff8",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "每张 live 绑定工单在配置的托管根下生成独立 detached Git worktree，目的地由校验后的 ticketId 派生，不接受模型任意路径。"
+          },
+          "ranges": [
+            [
+              1,
+              73
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "signature": "WorkspaceIsolationService::create_workspace(&self, session: &SessionContext, baseline_ref: Option<&str>) -> WorkspaceIsolationResult<WorkspaceRecord>"
+          },
+          "ranges": [
+            [
+              74,
+              268
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "signature": "WorkspaceIsolationService::get_workspace_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<Option<WorkspaceRecord>>"
+          },
+          "ranges": [
+            [
+              269,
+              277
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。"
+          },
+          "ranges": [
+            [
+              278,
+              286
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "signature": "WorkspaceIsolationService::status_by_ticket(&self, ticket_id: &str) -> WorkspaceIsolationResult<WorkspaceStatus>"
+          },
+          "ranges": [
+            [
+              287,
+              293
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "FrozenUnknown、BlockedPartial、Creating 或 PatchApplication freeze marker 时拒绝写入根；本阶段无 commit/SafeUndo/retire/thaw。"
+          },
+          "ranges": [
+            [
+              294,
+              300
+            ],
+            [
+              306,
+              363
+            ]
+          ]
+        },
+        {
+          "owner": {
+            "kind": "interface",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "signature": "WorkspaceIsolationService::list_workspaces(&self) -> WorkspaceIsolationResult<Vec<WorkspaceRecord>>"
+          },
+          "ranges": [
+            [
+              301,
+              305
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/lib.rs": {
+      "sha256": "f37fb9ea90382550c7fe97cf07e3b33bd30fd9277991cf8857c6c5055e455667",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "每张 live 绑定工单在配置的托管根下生成独立 detached Git worktree，目的地由校验后的 ticketId 派生，不接受模型任意路径。"
+          },
+          "ranges": [
+            [
+              1,
+              61
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/paths.rs": {
+      "sha256": "8e61dd2626688e061b04857538dae8aac778f75c18c545d705a08f12927a5ce6",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。"
+          },
+          "ranges": [
+            [
+              1,
+              171
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/git.rs": {
+      "sha256": "4b59ea7f80cb987861e96b6969416a1414b53aab6b96c3e5007f5ef83b9f9375",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "创建前后比对主仓 HEAD 与 porcelain=v2 -z 状态；无法证明未变则 fail-closed，绝不 reset/clean 主仓。"
+          },
+          "ranges": [
+            [
+              1,
+              236
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/store.rs": {
+      "sha256": "9de6fee319897ebf84639bb12ec6646214fc5e740187727ccc437c585aee6448",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。"
+          },
+          "ranges": [
+            [
+              1,
+              203
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/types.rs": {
+      "sha256": "1c21aac9182196d99f497a170eb952c2b5545ed2a243424da4eeaa4b30e310b5",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "路径/符号链接逃逸、占用目标、重复工单与部分未知结果一律拒绝或阻塞；SQLite 清单可 reopen 且不覆盖。"
+          },
+          "ranges": [
+            [
+              1,
+              77
+            ]
+          ]
+        }
+      ]
+    },
+    "Codex Harness Runtime/src/WorkspaceIsolation/error.rs": {
+      "sha256": "436167864f8f253d502ea9c06c9049e7ee382abf6076b4b982fd817559f083b7",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Codex Harness Runtime.WorkspaceIsolation.Core",
+            "groupTitle": "托管 worktree 与主仓保护",
+            "featureSummary": "FrozenUnknown、BlockedPartial、Creating 或 PatchApplication freeze marker 时拒绝写入根；本阶段无 commit/SafeUndo/retire/thaw。"
+          },
+          "ranges": [
+            [
+              1,
+              66
             ]
           ]
         }

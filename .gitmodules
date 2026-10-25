@@ -1,0 +1,3 @@
+[submodule "Codex Harness Runtime/vendor/codex"]
+	path = Codex Harness Runtime/vendor/codex
+	url = https://github.com/Zlh23/codex.git

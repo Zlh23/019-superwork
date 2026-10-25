@@ -1,0 +1,38 @@
+[package]
+name = "codex-harness-patch-application"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.1"
+description = "Codex Harness Runtime — PatchApplication Domain (PreviewPatches / ApplyPatches)"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[features]
+default = []
+# ToolHarness + Ticketing deterministic test hooks (inject_*, barriers, panics).
+# Enables `codex-harness-runtime/test-support`. Never a default feature.
+test-support = ["codex-harness-runtime/test-support"]
+
+[dependencies]
+codex-harness-runtime = { path = "../.." }
+codex-harness-workspace-isolation = { path = "../WorkspaceIsolation" }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
+
+[[test]]
+name = "tool_harness_apply"
+path = "../../test/ToolHarness/apply_e2e.rs"
+required-features = ["test-support"]
