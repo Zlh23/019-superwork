@@ -31,19 +31,6 @@ function hasSubstantiveMarkdown(markdown) {
     .trim();
   return /[\p{L}\p{N}]/u.test(body);
 }
-const stateFeatureFields = ["name", "type", "initialValue", "persistence", "writers", "readers", "lifecycle"];
-function stateFeatureWarnings(feature, groupTitle, location) {
-  const warnings=[];
-  if(groupTitle!=="State") {
-    if(feature?.state!==undefined)warnings.push(`${location}: 错误：只有 State Feature 可以包含 state 结构化数据`);
-    return warnings;
-  }
-  const state=feature?.state;
-  const missing=stateFeatureFields.filter(field=>typeof state?.[field]!=="string"||!state[field].trim());
-  if(missing.length)warnings.push(`${location}: 错误：State Feature 缺少必填结构化字段：${missing.join("、")}`);
-  if(/^\s{0,3}#{1,6}\s+状态定义\s*$/mu.test(feature?.descriptionMarkdown||""))warnings.push(`${location}: 错误：状态定义必须保存在 state JSON 对象中，不得放在详情 Markdown`);
-  return warnings;
-}
 function isCanonicalAlphaVersion(value) {
   return typeof value === "string" && /^Alpha (?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.\d{3}$/.test(value.trim());
 }
@@ -166,7 +153,7 @@ function validateAgentSkillInterfaces(projectDir,environments) {
       const skillFile=path.join(domainRoot,entry.name,"SKILL.md");
       if(fs.existsSync(skillFile)&&fs.statSync(skillFile).isFile())skillNames.add(entry.name);
     }
-    const interfaces=new Set((domain.documents||[]).flatMap(aspect => (aspect.reading?.featureGroups||[]).filter(group=>group.title==='Interface').flatMap(group=>group.features||[]).map(feature=>feature.summary)));
+    const interfaces=new Set((domain.documents||[]).filter(aspect=>aspect.aspect!=='Domain').flatMap(aspect => (aspect.reading?.featureGroups||[]).filter(group=>group.title==='Interface').flatMap(group=>group.features||[]).map(feature=>feature.summary)));
     for(const skill of skillNames)if(!interfaces.has(skill))warnings.push(`Agent.${domain.name}.${skill}: 存在 SKILL.md，但缺少同名 Interface`);
     for(const sig of interfaces)if(!skillNames.has(sig))warnings.push(`Agent.${domain.name}.${sig}: Interface 缺少同名 Skill 文件`);
   }
@@ -193,20 +180,21 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
       const aspectNames=new Set();
       for(const aspect of domain.documents || []) {
         const aspectPath=`${env.name}.${domain.name}.${aspect.aspect}`;
+        const isDomainAspect=aspect.aspect==='Domain';
         if(aspectNames.has(aspect.aspect))warnings.push(`${aspectPath}: Aspect 名称在同一 Domain 内必须唯一`);
         aspectNames.add(aspect.aspect);
         const featureGroups=aspect.reading?.featureGroups || [];
+        const externalGroups=featureGroups.filter(group=>group.title==='外部接口');
+        if(isDomainAspect && (featureGroups.some(group=>group.title!=='外部接口') || externalGroups.length!==1))warnings.push(`${aspectPath}: 特殊 Aspect「Domain」必须只包含一个固定的「外部接口」Feature Group`);
+        if(!isDomainAspect && externalGroups.length)warnings.push(`${aspectPath}: 「外部接口」Feature Group 只能位于特殊 Aspect「Domain」中`);
         if(!featureGroups.length)warnings.push(`${aspectPath}: Aspect 必须至少包含一个 Feature Group`);
         for(const group of featureGroups) {
           if(!group.title.trim())warnings.push(`${aspectPath}: Feature Group 缺少标题`);
-          if(!group.features?.length)warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
+          if(!group.features?.length && !(isDomainAspect && group.title==='外部接口'))warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
           for(const feature of group.features || []) {
             if(!feature || typeof feature.summary !== "string" || !feature.summary.trim()) warnings.push(`${aspectPath}: Feature 缺少摘要`);
-            warnings.push(...stateFeatureWarnings(feature,group.title,`${aspectPath}/${group.title}/${feature?.summary||"（无摘要）"}`));
             if (!feature || feature.isFuture !== true) {
-              const displayName = group.title === "Interface"
-                ? (typeof feature?.title === "string" ? feature.title.trim() : "")
-                : (typeof feature?.summary === "string" ? feature.summary.trim() : "");
+              const displayName = typeof feature?.title === "string" ? feature.title.trim() : (typeof feature?.summary === "string" ? feature.summary.trim() : "");
               if (!/\p{Script=Han}/u.test(displayName)) {
                 warnings.push(`${aspectPath}: Feature 展示名称「${displayName || "（缺失）"}」不含中文字符`);
               }
@@ -220,31 +208,34 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
             }
           }
         }
-        const interfaceFeatures=featureGroups.filter(group=>group.title==='Interface').flatMap(group=>group.features||[]);
-        if(featureGroups.some(group=>group.title==='Interface') && featureGroups.filter(group=>group.title==='Interface').length>1) {
+        const interfaceGroups=featureGroups.filter(group=>group.title==='Interface');
+        const interfaceFeatures=interfaceGroups.flatMap(group=>(group.features||[]).map(feature=>({feature,groupTitle:group.title})));
+        const externalFeatures=externalGroups.flatMap(group=>(group.features||[]).map(feature=>({feature,groupTitle:group.title})));
+        const contractFeatures=[...interfaceFeatures,...externalFeatures];
+        if(interfaceGroups.length>1) {
           warnings.push(`${aspectPath}: 每个 Aspect 只能有一个固定的 Interface Feature Group`);
         }
-        for(const iface of interfaceFeatures) {
+        for(const {feature:iface,groupTitle} of contractFeatures) {
           const name=interfaceKey(iface.summary);
           {
             const title=typeof iface.title==='string'?iface.title.trim():'';
             if(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i.test(iface.summary) && !title)warnings.push(`${env.name}/${domain.name}.${iface.summary}: HTTP Interface 缺少提炼标题`);
             if(title) {
               const previous=interfaceTitles.get(title);
-              if(previous)warnings.push(`${aspectPath}: Interface 标题「${title}」与 ${previous} 重复`);
+              if(previous)warnings.push(`${aspectPath}: 接口标题「${title}」与 ${previous} 重复`);
               else interfaceTitles.set(title,aspectPath);
             }
           }
           if(owners.has(name)) {
             const previous=owners.get(name);
             warnings.push(previous===aspectPath
-              ? `${env.name}/${domain.name}.${name}: 接口在同一 Aspect 内重复声明`
+              ? `${env.name}/${domain.name}.${name}: 接口在同一 Domain 内重复声明`
               : `${env.name}/${domain.name}.${name}: 接口被多个 Aspect 认领`);
           }
           else owners.set(name,aspectPath);
         }
       }
-      for(const aspect of domain.documents||[]) for(const group of aspect.reading?.featureGroups||[]) if(group.title==='Interface') for(const iface of group.features||[]) {
+      for(const aspect of domain.documents||[]) for(const group of aspect.reading?.featureGroups||[]) if(group.title==='Interface'||(aspect.aspect==='Domain'&&group.title==='外部接口')) for(const iface of group.features||[]) {
         const location=`${env.name}/${domain.name}.${iface.summary}`;
         if(!iface.descriptionMarkdown?.trim())warnings.push(`${location}: 缺少接口详细描述`);
         warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
@@ -253,9 +244,9 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
         if(iface.implementation && implementationAspect) {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
           const featureClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
-            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle==='Interface' && claim.owner.featureSummary===iface.summary &&
+            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle===group.title && claim.owner.featureSummary===iface.summary &&
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
-          if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Interface Feature 直接认领`);
+          if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);
         }
       }
     }

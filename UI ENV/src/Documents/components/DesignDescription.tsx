@@ -8,7 +8,6 @@ import {featureContentChanged} from "@/Layout/versionComparison";
 
 type Feature={summary:string;descriptionMarkdown:string;isFuture?:boolean;title?:string};
 type FeatureGroup={title:string;features:Feature[]};
-const STATE_GROUP="State";
 type OwnerRangeMap = ProjectSnapshotDTO["sourceOwnership"];
 export type FeatureLineStat = { lineCount:number; addedLines:number; removedLines:number };
 export type FeatureLineStats = {current:Map<string,FeatureLineStat>;previous:Map<string,FeatureLineStat>;maxLineCount:number};
@@ -18,8 +17,7 @@ function claimMatchesFeature(claim:SourceClaim,aspectPath:string,groupTitle:stri
   if(!("owner" in claim))return false;
   const owner=claim.owner;
   if(owner.aspect!==aspectPath)return false;
-  if(owner.kind==="feature")return owner.groupTitle===groupTitle&&owner.featureSummary===summary;
-  return groupTitle==="Interface"&&owner.kind==="interface"&&owner.signature===summary;
+  return owner.groupTitle===groupTitle&&owner.featureSummary===summary;
 }
 function ownedLineCount(ownership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,summary:string) {
   let count=0;
@@ -128,38 +126,10 @@ function FeatureGroupCard({ group, previous, comparisonActive, lineStats, maxLin
   );
 }
 
-export function StateFeaturePane({ reading, previousReading, comparisonActive=false, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], lineStats:sharedLineStats, openFeatures=[], onOpenFeaturesChange, onSelectFeature }: { reading?:DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; aspectPath?:string; currentOwnership?:OwnerRangeMap; previousOwnership?:OwnerRangeMap; sourceDiffFiles?:SourceDiffFile[]; lineStats?:FeatureLineStats; openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(summary:string)=>void }) {
-  const current=reading?.featureGroups.find(group=>group.title===STATE_GROUP)?.features||[];
-  const previous=previousReading?.featureGroups.find(group=>group.title===STATE_GROUP)?.features||[];
-  const lineStats=sharedLineStats||buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
-  const currentByName=new Map(current.map(feature=>[feature.summary,feature]));
-  const previousByName=new Map(previous.map(feature=>[feature.summary,feature]));
-  const names=[...new Set([...currentByName.keys(),...(comparisonActive?previousByName.keys():[])])].sort();
-  const changes={
-    added:comparisonActive?[...currentByName.keys()].filter(name=>!previousByName.has(name)).length:0,
-    removed:comparisonActive?[...previousByName.keys()].filter(name=>!currentByName.has(name)).length:0,
-    modified:comparisonActive?[...currentByName.keys()].filter(name=>{const now=currentByName.get(name),old=previousByName.get(name);return !!now&&!!old&&featureContentChanged(now,old);}).length:0,
-  };
-  const count=current.length;
-  return <section className="state-feature-pane design-topic" aria-label="State Feature Group" data-entity-type="FeatureGroup" data-group-title={STATE_GROUP}>
-    <FeatureGroupHeading title={STATE_GROUP} count={count} changes={changes}/>
-    <div className="design-topic__body">
-      {names.length===0?<p className="workbench-empty">此 Aspect 尚无 State Feature</p>:null}
-      {names.map(name=>{
-        const item=currentByName.get(name),old=previousByName.get(name);
-        const featureId=getFeatureId(name),selected=openFeatures.includes(featureId);
-        const key=featureOwnerKey(STATE_GROUP,name);
-        const lineStat=item?lineStats.current.get(key):lineStats.previous.get(key);
-        return <FeatureCard key={name} feature={item} previous={old} comparisonActive={comparisonActive} lineStat={lineStat} maxLineCount={lineStats.maxLineCount} selected={selected} onSelect={value=>{onOpenFeaturesChange?.([featureId]);onSelectFeature?.(value);}}/>;
-      })}
-    </div>
-  </section>;
-}
-
-export function DesignDescription({ reading, previousReading, comparisonActive=false, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], lineStats:sharedLineStats, openFeatures, onOpenFeaturesChange, onSelectFeature, excludeGroupTitles=[] }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];lineStats?:FeatureLineStats;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void;excludeGroupTitles?:string[] }) {
+export function DesignDescription({ reading, previousReading, comparisonActive=false, aspectPath="", currentOwnership, previousOwnership, sourceDiffFiles=[], lineStats:sharedLineStats, openFeatures, onOpenFeaturesChange, onSelectFeature, excludeGroupTitles=[], includeGroupTitles }: { reading?: DesignReading; previousReading?:DesignReading; comparisonActive?:boolean; aspectPath?:string;currentOwnership?:OwnerRangeMap;previousOwnership?:OwnerRangeMap;sourceDiffFiles?:SourceDiffFile[];lineStats?:FeatureLineStats;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void;excludeGroupTitles?:string[];includeGroupTitles?:string[] }) {
   const currentGroups=new Map((reading?.featureGroups || []).map(group=>[group.title,group]));
   const previousGroups=new Map((previousReading?.featureGroups || []).map(group=>[group.title,group]));
-  const titles=[...new Set([...currentGroups.keys(),...(comparisonActive?[...previousGroups.keys()]:[])])].filter(title=>!excludeGroupTitles.includes(title));
+  const titles=[...new Set([...currentGroups.keys(),...(comparisonActive?[...previousGroups.keys()]:[])])].filter(title=>!excludeGroupTitles.includes(title)&&(!includeGroupTitles||includeGroupTitles.includes(title)));
   const lineStats=sharedLineStats||buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
   return (
     <div className="design-description">

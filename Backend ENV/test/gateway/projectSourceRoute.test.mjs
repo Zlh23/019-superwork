@@ -60,7 +60,7 @@ function setupGit(dir, files) {
     fs.writeFileSync(fullPath, content);
   }
 
-  execSync("git init", { cwd: dir });
+  execSync("git init --initial-branch=main", { cwd: dir });
   execSync('git config user.email "test@test.com"', { cwd: dir });
   execSync('git config user.name "Test"', { cwd: dir });
   execSync("git add .", { cwd: dir });

@@ -8,10 +8,12 @@ import process from "node:process";
 const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const projectDir = path.resolve(uiDir, "..");
 const backendDir = path.join(projectDir, "Backend ENV");
+const harnessDir = path.join(projectDir, "Harness ENV");
 const projectName = process.env.ALPHA_WORKSPACE_PROJECT || path.basename(projectDir);
 const nextCli = path.join(uiDir, "node_modules", "next", "dist", "bin", "next");
 const electronCli = path.join(uiDir, "node_modules", "electron", "cli.js");
 const backendCli = path.join(backendDir, "node_modules", "tsx", "dist", "cli.mjs");
+const harnessServer = path.join(harnessDir, "src", "Runtime", "server.ts");
 const defaultUiPort = Number(process.env.UI_PORT || "9664");
 const requestedUiUrl = process.env.ALPHA_WORKSPACE_UI_URL || `http://127.0.0.1:${defaultUiPort}`;
 const uiUrl = normalizeUiUrl(requestedUiUrl, defaultUiPort);
@@ -22,6 +24,10 @@ const isLocalBackendAddress = ["127.0.0.1", "localhost", "[::1]"].includes(reque
   && (requestedBackendUrl.port || "80") === "9765";
 const managesLocalBackend = isLocalBackendAddress;
 const backendUrl = managesLocalBackend ? localBackendUrl : requestedBackendUrl;
+const harnessPort = Number(process.env.ALPHA_HARNESS_PORT || "9965");
+const localHarnessUrl = new URL(`http://127.0.0.1:${harnessPort}`);
+const harnessUrl = new URL(process.env.ALPHA_HARNESS_ORIGIN || localHarnessUrl.origin);
+const managesLocalHarness = ["127.0.0.1", "localhost", "[::1]"].includes(harnessUrl.hostname) && Number(harnessUrl.port || "80") === harnessPort;
 const ownedChildren = new Set();
 let shuttingDown = false;
 
@@ -84,9 +90,15 @@ async function backendIsReady() {
   }
 }
 
+async function harnessIsReady() {
+  try { const response = await getResponse(new URL("/api/health", harnessUrl)); return response.ok; }
+  catch { return false; }
+}
+
 function assertDependencies() {
   const required = [
     ...(managesLocalBackend ? [["Backend ENV 的 tsx", backendCli, backendDir]] : []),
+    ...(managesLocalHarness ? [["Harness Runtime 源码", harnessServer, harnessDir], ["Harness Runtime 的 tsx", backendCli, backendDir]] : []),
     ["Next.js", nextCli, uiDir],
     ["Electron", electronCli, uiDir],
   ];
@@ -163,12 +175,14 @@ async function preflight() {
   assertDesktopSession();
   assertDependencies();
   const backendReady = await backendIsReady();
+  const harnessReady = await harnessIsReady();
   const uiReady = await uiIsReady();
   if (!backendReady && !managesLocalBackend) {
     throw new Error(`配置的 Backend 不可用：${backendUrl.origin}。桌面入口不会替代或启动外部 Backend。`);
   }
   console.log("[desktop] 图形桌面会话与 Backend/Electron/Next 依赖可用。");
   console.log(`[desktop] Backend：${backendReady ? "复用运行中的服务" : "桌面入口启动后按需启动"}`);
+  console.log(`[desktop] Harness Runtime：${harnessReady ? "复用运行中的服务" : "桌面入口启动后按需启动"}`);
   console.log(`[desktop] UI：${uiReady ? "复用运行中浏览器开发服务" : "将按需启动"}`);
   console.log("[desktop] 桌面入口负责其启动的 Backend、UI 与 Electron 生命周期；浏览器入口 npm run dev 保持独立。");
 }
@@ -192,11 +206,24 @@ async function run() {
     console.log(`[desktop] 复用已运行的 Backend 服务：${backendUrl.origin}`);
   }
 
+  if (!await harnessIsReady()) {
+    if (!managesLocalHarness) {
+      throw new Error(`配置的 Harness Runtime 不可用：${harnessUrl.origin}。请先启动该服务，或移除 ALPHA_HARNESS_ORIGIN 以使用本机 Runtime。`);
+    }
+    if (await portIsListening(harnessUrl)) {
+      console.log("[desktop] Harness Runtime 端口已被占用，等待现有服务就绪，不重复启动。");
+      await waitUntilReady("Harness Runtime", harnessIsReady);
+    } else {
+      const harness = spawnOwned("Harness Runtime", process.execPath, [backendCli, "watch", "src/Runtime/server.ts"], harnessDir, { ...process.env, ALPHA_HARNESS_PORT: String(harnessPort) });
+      await waitUntilReady("Harness Runtime", harnessIsReady, harness);
+    }
+  } else console.log(`[desktop] 复用 Harness Runtime：${harnessUrl.origin}`);
+
   if (!await uiIsReady()) {
     if (await portIsListening(uiUrl)) {
       console.log(`[desktop] UI 端口 ${uiPort} 已被占用，复用现有服务并由桌面窗口加载页面。`);
     } else {
-      const ui = spawnOwned("UI", process.execPath, [nextCli, "dev", "--hostname", "127.0.0.1", "--port", String(uiPort)], uiDir);
+      const ui = spawnOwned("UI", process.execPath, [nextCli, "dev", "--hostname", "127.0.0.1", "--port", String(uiPort)], uiDir, { ...process.env, ALPHA_HARNESS_ORIGIN: harnessUrl.origin });
       await waitUntilReady("UI", uiIsReady, ui);
     }
   } else {
@@ -211,6 +238,7 @@ async function run() {
       return desktopUrl.toString();
     })(),
     BACKEND_ORIGIN: backendUrl.origin,
+    ALPHA_HARNESS_ORIGIN: harnessUrl.origin,
   }, { detached: false });
   if (!desktop.pid) throw new Error("Electron 桌面窗口未能启动。");
   // Keep this supervisor alive: Electron closing must clean up only its own services.

@@ -4,7 +4,7 @@ import { compareText, compareTextLines, computeProjectSnapshotDiffs, groupDiffRo
 
 function snapshot({ name = "Workspace", version = "alpha-1.1.060", description = "Project", environments = [], ownership = {} } = {}) {
   return {
-    version: "Alpha 1.11.000",
+    version: "Alpha 1.20.000",
     projectVersionLabel: version,
     name,
     path: "010-my-alpha-workspace",
@@ -61,6 +61,19 @@ test("Feature and Interface Feature detail changes are visible with both version
   assert.equal(interfaceDetail.kind, "modified");
   assert.equal(interfaceDetail.current, "新接口说明");
   assert.equal(interfaceDetail.previous, "旧接口说明");
+});
+
+test("reserved Domain Aspect compares external interfaces under Domain without an Aspect row", () => {
+  const external = aspect({ aspect: "Domain", path: "UI ENV.Layout.Domain", groups: [group("外部接口", [feature("GET /v1/items", "当前接口说明")])] });
+  external.isDomainAspect = true;
+  const previousExternal = aspect({ aspect: "Domain", path: "UI ENV.Layout.Domain", groups: [group("外部接口", [feature("GET /v1/items", "历史接口说明")])] });
+  previousExternal.isDomainAspect = true;
+  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [external] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousExternal] })] })] });
+  const result = rows(current, previous);
+  assert.ok(!result.some(row => row.label === "Aspect · Domain"));
+  assert.ok(result.some(row => row.label === "Feature Group · 外部接口"));
+  assert.equal(result.find(row => row.key.endsWith("feature:GET /v1/items/description")).kind, "modified");
 });
 
 test("a Feature summary rename appears as a removed old Feature and added new Feature", () => {

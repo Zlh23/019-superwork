@@ -3,14 +3,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const EXPECTED_SCHEMA_VERSION = 5;
-const STATE_FEATURE_FIELDS = ["name", "type", "initialValue", "persistence", "writers", "readers", "lifecycle"];
-
-function isValidStateFeature(value) {
-  return value && typeof value === "object" && !Array.isArray(value)
-    && Object.keys(value).length === STATE_FEATURE_FIELDS.length
-    && STATE_FEATURE_FIELDS.every((field) => typeof value[field] === "string" && value[field].trim());
-}
-
 function normalizeVersionHistory(value) {
   if (value === undefined) return { agentRules: [], entries: [] };
   if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.agentRules) || !Array.isArray(value.entries)) {
@@ -115,9 +107,10 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
       if (!record || typeof record !== "object" || Array.isArray(record) ||
           typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
           !Array.isArray(record.claims) || record.claims.some((claim) => !claim ||
-            !(claim.owner && typeof claim.owner === "object" && ["feature", "interface"].includes(claim.owner.kind) && typeof claim.owner.aspect === "string" || typeof claim.aspect === "string") ||
+            !(claim.owner && typeof claim.owner === "object" && claim.owner.kind === "feature" && typeof claim.owner.aspect === "string" || typeof claim.aspect === "string") ||
             !Array.isArray(claim.ranges) || claim.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
               !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])) ||
+            (claim.segmentHashes !== undefined && (!Array.isArray(claim.segmentHashes) || claim.segmentHashes.length !== claim.ranges.length || claim.segmentHashes.some((hash) => typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)))) ||
             (claim.pseudocodeSegments !== undefined && (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.some((segment) =>
               !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !Array.isArray(segment.range) || segment.range.length !== 2 ||
               !Number.isSafeInteger(segment.range[0]) || !Number.isSafeInteger(segment.range[1])))))) {
@@ -175,22 +168,18 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
             }
             if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
-              (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") ||
-              (feature.state !== undefined && !isValidStateFeature(feature.state)) ||
-              (feature.title !== undefined && (group.title !== "Interface" || typeof feature.title !== "string" || !feature.title.trim())))) {
+              (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") || Object.hasOwn(feature, "state") ||
+              (feature.title !== undefined && (typeof feature.title !== "string" || !feature.title.trim())))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
-            if (group.title !== "Interface" && group.features.some((feature) => Object.hasOwn(feature, "implementation"))) {
-              throw new Error(`implementation 只能出现在 Interface Feature Group（${aspect.aspect}/${group.title}）`);
-            }
-            if (group.title === "Interface" && group.features.some((feature) => feature.implementation !== undefined && feature.implementation !== null &&
+            if (group.features.some((feature) => feature.implementation !== undefined && feature.implementation !== null &&
               (!feature.implementation || typeof feature.implementation !== "object" || Array.isArray(feature.implementation) ||
                 typeof feature.implementation.path !== "string" || !feature.implementation.path.trim() ||
                 feature.implementation.path.startsWith("/") || feature.implementation.path.includes("\\") || feature.implementation.path.includes("\0") ||
                 Object.keys(feature.implementation).some((key) => !["path", "line"].includes(key)) ||
                 feature.implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
                 !Number.isSafeInteger(feature.implementation.line) || feature.implementation.line < 1))) {
-              throw new Error(`Interface Feature implementation 无效（${aspect.aspect}）`);
+              throw new Error(`Feature implementation 无效（${aspect.aspect}/${group.title}）`);
             }
           }
           const featureGroups = aspect.featureGroups.map((group) => ({
@@ -207,6 +196,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
           return {
             aspect: aspect.aspect,
             path: `${env.name}.${domain.name}.${aspect.aspect}`,
+            ...(aspect.aspect === "Domain" ? { isDomainAspect: true } : {}),
             markdown,
             reading: { featureGroups },
           };

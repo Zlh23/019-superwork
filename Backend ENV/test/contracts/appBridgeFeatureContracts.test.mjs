@@ -12,7 +12,7 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.11.000');
+  assert.equal(current.version, 'Alpha 1.20.000');
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');
@@ -85,6 +85,19 @@ test('DesignReading exposes Feature Groups and Interface Features for an Aspect'
   assert.ok(document);
   assert.ok(Array.isArray(document.reading.featureGroups));
   assert.ok(document.reading.featureGroups.some(group => group.title === 'Interface' && group.features.length > 0));
+});
+
+test('Feature Group names do not change Feature or source owner shape', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const { parse } = require('yaml');
+  const spec = parse(readFileSync(new URL('../../../.Alpha_Workspace/bridge/app-bridge.openapi.yaml', import.meta.url), 'utf8'));
+  const schemas = spec.components.schemas;
+  assert.equal(Object.hasOwn(schemas, 'FeatureState'), false);
+  assert.equal(Object.hasOwn(schemas.Feature.properties, 'state'), false);
+  assert.equal(schemas.SourceOwnershipRecord.properties.claims.items.properties.owner.properties.kind.const, 'feature');
+  assert.equal(Object.hasOwn(schemas.SourceOwnershipRecord.properties.claims.items.properties.owner, 'oneOf'), false);
 });
 
 test('VersionHistoryDTO carries project rules and version entries', () => {

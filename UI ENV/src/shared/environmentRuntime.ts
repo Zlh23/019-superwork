@@ -1,9 +1,6 @@
-export type StartupInfo = { port: number; directory: string; command: string; managedByWorkbench: boolean; previewUrl?: string };
 export type WorkbenchExecutionStage = "build" | "install" | "start";
 export type WorkbenchExecutionJob = { id: string; stage: WorkbenchExecutionStage; mode?: "installed" | "dev"; status: "running" | "succeeded" | "failed" | "stopped"; output: string; startedAt: string; finishedAt?: string; exitCode?: number | null };
 export type WorkbenchConsoleSnapshot = { environmentName: string; job: WorkbenchExecutionJob | null; error?: string };
-export type FloatingPreviewTarget = { environmentName: string; previewUrl: string };
-export type FloatingPreviewWindow = FloatingPreviewTarget & { id: number; minimized: boolean };
 
 const WORKBENCH_CONSOLE_REQUEST = "alpha-workbench-console-request";
 const WORKBENCH_CONSOLE_SNAPSHOT = "alpha-workbench-console-snapshot";
@@ -42,8 +39,3 @@ export function listenForWorkbenchConsoleSnapshot(listener: (snapshot: Workbench
   window.addEventListener(WORKBENCH_CONSOLE_SNAPSHOT, handle);
   return () => window.removeEventListener(WORKBENCH_CONSOLE_SNAPSHOT, handle);
 }
-
-export const environmentStartupInfo: Record<string, StartupInfo> = {
-  "Backend ENV": { port: 9765, directory: "Backend ENV", command: "npm run dev", managedByWorkbench: true },
-  "UI ENV": { port: 9664, directory: "UI ENV", command: "npm run dev", managedByWorkbench: false, previewUrl: "http://127.0.0.1:9664/" },
-};

@@ -17,7 +17,7 @@ const history = {
 
 function snapshot() {
   return {
-    version: 'Alpha 1.11.000', projectVersionLabel: 'Alpha 1.11.000', name: projectName,
+    version: 'Alpha 1.20.000', projectVersionLabel: 'Alpha 1.20.000', name: projectName,
     summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
     errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
     projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },
@@ -27,7 +27,7 @@ function snapshot() {
         name: 'Documents', intro: '文档阅读。', documents: [{
           aspect: 'Details', path: 'UI ENV.Documents.Details', markdown: '', resolvedImplementationFiles: [],
           reading: { featureGroups: [
-            { title: 'State', features: [{ summary: '当前阅读器状态由 JSON 字段展示。', descriptionMarkdown: '读取器保留清晰的状态说明。', state: { name: 'readerMode', type: 'details | source | tests', initialValue: 'details', persistence: 'URL 参数 reader', writers: '阅读器标签按钮', readers: '工作台阅读器', lifecycle: '挂载时恢复，切换时更新。' } }] },
+            { title: 'State', features: [{ summary: '当前阅读器状态由普通 Feature 详情展示。', descriptionMarkdown: '读取器保留清晰的状态说明。\n\n## 状态定义\n- 状态名：readerMode\n- 状态类型：details | source | tests\n- 初始值：details\n- 持久化方式：URL 参数 reader\n- 写入方：阅读器标签按钮\n- 读取方：工作台阅读器\n- 生命周期：挂载时恢复，切换时更新。' }] },
             { title: 'Feature 阅读', features: [{ summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
             { title: 'Interface', features: [{ summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '## 输入\n项目名\n\n## 输出\n项目快照\n\n## 描述\n读取项目快照的完整 Interface 说明。' }] },
           ] },
@@ -122,27 +122,13 @@ test('Workbench reader renders the full selected Feature description', async t =
   assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'));
 });
 
-test('State Feature renders its structured state fields in a distinct reader panel', async t => {
+test('State group Features render their ordinary Markdown details in the reader', async t => {
   const { dom, flush } = await mountWorkbench(t);
-  const title = dom.window.document.querySelector('.state-feature-pane .feature-card__title');
+  const title = [...dom.window.document.querySelectorAll('.feature-card__title')].find(item => item.textContent.includes('当前阅读器状态由普通 Feature 详情展示。'));
   assert.ok(title);
   await act(async () => { title.click(); await flush(); });
-  const details = dom.window.document.querySelector('[data-state-feature-details="true"]');
-  assert.ok(details);
-  assert.equal(details.querySelectorAll('[data-state-field]').length, 1);
-  assert.ok(details.textContent.includes('状态名'));
-  assert.ok(details.textContent.includes('readerMode'));
-  assert.ok(details.textContent.includes('details | source | tests'));
-  assert.ok(details.textContent.includes('details'));
-  const fieldButtons = [...details.querySelectorAll('.state-feature-details__field-button')];
-  assert.ok(fieldButtons.some(button => button.textContent.includes('写入方')));
-  assert.ok(fieldButtons.some(button => button.textContent.includes('生命周期')));
-  const writers = fieldButtons.find(button => button.textContent.includes('写入方'));
-  await act(async () => { writers.click(); await flush(); });
-  assert.ok(details.textContent.includes('阅读器标签按钮'));
-  const lifecycle = fieldButtons.find(button => button.textContent.includes('生命周期'));
-  await act(async () => { lifecycle.click(); await flush(); });
-  assert.ok(details.textContent.includes('挂载时恢复，切换时更新。'));
+  assert.equal(dom.window.document.querySelector('[data-state-feature-details]'), null);
+  assert.match(dom.window.document.querySelector('.workbench-reading-panel')?.textContent || '', /状态定义/);
 });
 
 test('project details open the structured version history stored in the snapshot', async t => {

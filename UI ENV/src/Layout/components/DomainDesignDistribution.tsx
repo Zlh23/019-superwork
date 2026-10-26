@@ -69,7 +69,7 @@ export function documentsContainFutureFeature(documents: EnvDomain["documents"] 
 }
 
 export function aspectDistributionGroups(domain: EnvDomain): DistributionGroup[] {
-  return [...(domain.documents || []).map((doc) => ({
+  return [...(domain.documents || []).filter((doc) => !doc.isDomainAspect && doc.aspect !== "Domain").map((doc) => ({
     id: doc.path,
     title: doc.aspect,
     stats: uniqueStats(doc.resolvedImplementationFileStats || []),

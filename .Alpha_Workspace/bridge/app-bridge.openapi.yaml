@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.11.000 App Bridge
-  version: Alpha 1.11.000
+  title: Alpha 1.20.000 App Bridge
+  version: Alpha 1.20.000
 paths:
   /api/projects:
     get:
@@ -216,7 +216,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        一组项目 Feature。接口是 Aspect 内 title 固定为 Interface 的 Feature Group；该组内每个 Feature.summary 是完整签名，descriptionMarkdown 包含接口说明及输入输出。
+        一组项目 Feature。State 与 Interface 是固定 Feature Group 名称；组内 Feature 使用相同的数据结构，状态说明写入 descriptionMarkdown，接口签名写入 summary。
       properties:
         title: *a1
         features:
@@ -226,25 +226,6 @@ components:
       required:
         - title
         - features
-    FeatureState:
-      type: object
-      additionalProperties: false
-      properties:
-        name: *a1
-        type: *a1
-        initialValue: *a1
-        persistence: *a1
-        writers: *a1
-        readers: *a1
-        lifecycle: *a1
-      required:
-        - name
-        - type
-        - initialValue
-        - persistence
-        - writers
-        - readers
-        - lifecycle
     Feature:
       type: object
       additionalProperties: false
@@ -256,15 +237,10 @@ components:
         title:
           type: string
           minLength: 1
-          description: >-
-            Interface Feature 的用户可读用途标题；普通 Feature 不使用此字段。
-        state:
-          description: >-
-            可选的 State Feature 结构化字段；普通 Feature 与 Interface Feature 可不提供。
-          $ref: "#/components/schemas/FeatureState"
+          description: 所有 Feature Group 都可选用的用户可读标题。
         implementation:
           description: >-
-            仅 Interface Feature 使用的可选实现位置；必须指向同一接口直接认领源码范围内的行。
+            所有 Feature Group 都可选用的源码实现位置；必须指向同一 Feature 直接认领源码范围内的行。
           oneOf:
             - type: object
               additionalProperties: false
@@ -289,6 +265,9 @@ components:
         path:
           type: string
           description: Full Aspect path in Environment.Domain.Aspect form.
+        isDomainAspect:
+          type: boolean
+          description: True for the reserved Domain Aspect that holds external interfaces and is hidden from the Aspect selector and distribution.
         markdown: *a1
         reading:
           type: object
@@ -329,6 +308,21 @@ components:
                 type: string
               hashMatches:
                 type: boolean
+              changedRanges:
+                type: array
+                items:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items:
+                    type: integer
+                    minimum: 1
+              segmentHashesKnown:
+                type: boolean
+              segmentHashMatches:
+                type: array
+                items:
+                  type: boolean
             required:
               - path
               - lineCount
@@ -402,7 +396,7 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.11.000
+          const: Alpha 1.20.000
         projectVersionLabel: *a1
         name: *a1
         path: *a1
@@ -562,24 +556,15 @@ components:
             additionalProperties: false
             properties:
               owner:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    properties:
-                      kind:
-                        const: feature
-                      aspect: *a1
-                      groupTitle: *a1
-                      featureSummary: *a1
-                    required: [kind, aspect, groupTitle, featureSummary]
-                  - type: object
-                    additionalProperties: false
-                    properties:
-                      kind:
-                        const: interface
-                      aspect: *a1
-                      signature: *a1
-                    required: [kind, aspect, signature]
+                type: object
+                additionalProperties: false
+                properties:
+                  kind:
+                    const: feature
+                  aspect: *a1
+                  groupTitle: *a1
+                  featureSummary: *a1
+                required: [kind, aspect, groupTitle, featureSummary]
               aspect: *a1
               ranges:
                 type: array
@@ -590,6 +575,11 @@ components:
                   items:
                     type: integer
                     minimum: 1
+              segmentHashes:
+                type: array
+                items:
+                  type: string
+                  pattern: "^[a-f0-9]{64}$"
               pseudocodeSegments:
                 type: array
                 items:

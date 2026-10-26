@@ -52,6 +52,16 @@ test('real zero-line file still counts as an existing file', () => {
   assert.match(html, /0 行/);
 });
 
+test('the reserved Domain Aspect is excluded from the Aspect distribution', () => {
+  const externalAspect = {
+    aspect: 'Domain', path: 'UI ENV.Annotations.Domain', isDomainAspect: true,
+    resolvedImplementationFileStats: [{ path: existingPath3, lineCount: 10 }],
+  };
+  const groups = aspectDistributionGroups({ ...domain, documents: [...domain.documents, externalAspect] });
+  assert.deepEqual(groups.map(group => group.title), ['设计 A', '设计 B']);
+  assert.equal(environmentDistributionGroups([{ ...domain, documents: [...domain.documents, externalAspect] }])[0].stats.reduce((sum, item) => sum + item.lineCount, 0), 170);
+});
+
 test('Domain and Environment aggregation use real files only', () => {
   const envGroups = environmentDistributionGroups([domain]);
   const projectGroups = projectDistributionGroups([{ name: 'UI ENV', parts: { domains: [domain] } }]);

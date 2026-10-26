@@ -117,7 +117,7 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per resource', 
   assert.ok(toolNames.includes('state'), 'state tool must be exposed');
   assert.ok(toolNames.includes('status'), 'status tool must be exposed');
   assert.ok(toolNames.includes('aspect'), 'aspect tool must be exposed');
-  assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete,migrateInterfaces');
+  assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete');
   assert.equal(tools.find(tool => tool.name === 'environment').inputSchema.properties.action.enum.join(','), 'list,read,create,update,delete,configure');
   const actionBased = ['aspect', 'environment', 'domain', 'source_ownership', 'test_ownership'];
   assert.ok(tools.filter(tool => !actionBased.includes(tool.name) && tool.name !== 'version_history').every(tool => !(tool.inputSchema.properties?.action?.enum)));
@@ -292,7 +292,7 @@ test('Environment, Domain, and Aspect tools read, create, update, and cascade-de
   assert.equal(aspect.value.featureGroups[1].features[0].descriptionMarkdown, '# read\nReturns a document.');
   const search = await call(client, 'aspect', { project: project.name, action: 'search', signature: 'read()' });
   assert.deepEqual(search.value.matches.map(match => match.path), ['UI ENV.Documents.Document reading']);
-  assert.equal(search.value.matches[0].interface.descriptionMarkdown, '# read\nReturns a document.');
+  assert.equal(search.value.matches[0].feature.descriptionMarkdown, '# read\nReturns a document.');
   await call(client, 'aspect', {
     action: 'update',
     project: project.name, path: 'UI ENV.Documents.Document reading',
@@ -348,6 +348,7 @@ test('source ownership edits may leave document warnings without failing or edit
     claims: [{ owner: { kind: 'feature', aspect: 'Backend ENV.Gateway.Base Gateway', groupTitle: 'Reading', featureSummary: 'Read project data' }, ranges: [[1, 2]] }],
   });
   assert.equal(mappingCreated.value.created.lineCount, 2);
+  assert.equal(mappingCreated.value.created.claims[0].segmentHashes.length, 1);
   await call(client, 'aspect', {
     action: 'create', project: project.name, path: 'Backend ENV.Gateway.Second Aspect',
     featureGroups: [{ title: 'Other', features: [{ summary: 'Read another value', descriptionMarkdown: 'Reads a second value.' }] }],
@@ -367,6 +368,11 @@ test('source ownership edits may leave document warnings without failing or edit
   assert.deepEqual((await call(client, 'source_ownership', { action: 'read', project: project.name, path: extraPath })).value.aspects,
     ['Backend ENV.Gateway.Base Gateway', 'Backend ENV.Gateway.Second Aspect']);
   assert.equal(fs.readFileSync(path.join(project.projectDir, extraPath), 'utf8'), extraContent, 'ownership edits leave source contents untouched');
+  fs.writeFileSync(path.join(project.projectDir, extraPath), 'export const extra = true;\nexport const next = false;');
+  const changed = await call(client, 'source_ownership', { action: 'read', project: project.name, path: extraPath });
+  assert.deepEqual(changed.value.changedRanges, [[2, 2]], 'only the changed claim segment is marked stale');
+  assert.deepEqual(changed.value.segmentHashMatches, [true, false]);
+  assert.equal(changed.value.hashMatches, false);
 });
 
 test('interface search returns its Aspect path, Feature Groups, README, and claimed source', async t => {
@@ -375,7 +381,7 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   const client = await connect(origin, clients);
   const domain = project.data.environments[0].domains[0];
   domain.aspects[0].featureGroups.push({ title: 'Interface', features: [{ summary: 'compile(input)', descriptionMarkdown: '# compile(input)\nBuilds the requested output.' }] });
-  project.data.sourceOwnership['Backend ENV/src/Gateway/fixture.ts'].claims[0].owner = { kind: 'interface', aspect: 'Backend ENV.Gateway.Base Gateway', signature: 'compile(input)' };
+  project.data.sourceOwnership['Backend ENV/src/Gateway/fixture.ts'].claims[0].owner = { kind: 'feature', aspect: 'Backend ENV.Gateway.Base Gateway', groupTitle: 'Interface', featureSummary: 'compile(input)' };
   fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
 
   const found = await call(client, 'aspect', {
@@ -387,9 +393,9 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
       path: 'Backend ENV.Gateway.Base Gateway',
       aspect: 'Base Gateway',
       featureGroups: project.data.environments[0].domains[0].aspects[0].featureGroups.map(group => ({
-        ...group, features: group.features.map(feature => ({ ...feature, isFuture: feature.isFuture ?? false, ...(group.title === 'Interface' ? { implementation: null } : {}) })),
+        ...group, features: group.features.map(feature => ({ ...feature, isFuture: feature.isFuture ?? false })),
       })),
-      interface: { summary: 'compile(input)', descriptionMarkdown: '# compile(input)\nBuilds the requested output.', isFuture: false, implementation: null },
+      feature: { summary: 'compile(input)', descriptionMarkdown: '# compile(input)\nBuilds the requested output.', isFuture: false },
       sourcePaths: ['Backend ENV/src/Gateway/fixture.ts'],
     }],
   });
@@ -399,37 +405,60 @@ test('interface search returns its Aspect path, Feature Groups, README, and clai
   assert.deepEqual(missing.value.matches, []);
 });
 
-test('migrateInterfaces atomically converts schema 4 contracts and preserves direct source claims', async t => {
+test('State and Interface are group labels over the same Feature shape', async t => {
   const { origin, clients } = await startServer(t);
-  const project = makeProject(t, { source: true });
-  const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
-  const oldClaim = { owner: { kind: 'interface', aspect: 'Backend ENV.Gateway.Base Gateway', signature: 'read()' }, ranges: [[1, 1]] };
-  const data = project.data;
-  data.schemaVersion = 4;
-  data.environments[0].domains[0].aspects[0].implementedInterfaces = ['read()'];
-  data.environments[0].domains[0].interfaces = [{
-    sig: 'read()', markdown: '# read()\n\nReads a project.\n\n**Input:** none.\n\n**Output:** project.',
-    implementation: { path: sourcePath, line: 1 },
-  }];
-  data.sourceOwnership[sourcePath].claims = [oldClaim];
-  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(data, null, 2));
-
+  const project = makeProject(t);
   const client = await connect(origin, clients);
-  const migrated = await call(client, 'aspect', { project: project.name, action: 'migrateInterfaces' });
-  assert.equal(migrated.isError, undefined);
-  assert.deepEqual(migrated.value, { migratedToSchemaVersion: 5, interfaceFeatures: 1 });
-  const saved = JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8'));
-  assert.equal(saved.schemaVersion, 5);
-  assert.equal(Object.hasOwn(saved.environments[0].domains[0], 'interfaces'), false);
-  assert.equal(Object.hasOwn(saved.environments[0].domains[0].aspects[0], 'implementedInterfaces'), false);
-  const feature = saved.environments[0].domains[0].aspects[0].featureGroups.find(group => group.title === 'Interface').features[0];
-  assert.deepEqual(feature, {
-    summary: 'read()',
-    descriptionMarkdown: '# read()\n\nReads a project.\n\n**Input:** none.\n\n**Output:** project.',
-    isFuture: false,
-    implementation: { path: sourcePath, line: 1 },
+  const feature = { summary: '共享 Feature 结构。', descriptionMarkdown: '详情以普通 Markdown 保存。' };
+  const created = await call(client, 'aspect', {
+    action: 'create', project: project.name, path: 'Backend ENV.Gateway.Common Features',
+    featureGroups: [
+      { title: 'State', features: [feature] },
+      { title: 'Interface', features: [{ ...feature, summary: 'read(): string' }] },
+    ],
   });
-  assert.deepEqual(saved.sourceOwnership[sourcePath].claims, [oldClaim]);
+  assert.equal(created.isError, undefined);
+  const read = await call(client, 'aspect', { action: 'read', project: project.name, path: 'Backend ENV.Gateway.Common Features' });
+  assert.deepEqual(read.value.featureGroups, [
+    { title: 'State', features: [{ ...feature, isFuture: false }] },
+    { title: 'Interface', features: [{ ...feature, summary: 'read(): string', isFuture: false }] },
+  ]);
+  const rejected = await call(client, 'aspect', {
+    action: 'create', project: project.name, path: 'Backend ENV.Gateway.Legacy State',
+    featureGroups: [{ title: 'State', features: [{ ...feature, state: { name: 'x' } }] }],
+  });
+  assert.notEqual(rejected.isError, undefined);
+});
+
+test('Domain reserves a hidden Aspect for external interface Features', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  const client = await connect(origin, clients);
+  await call(client, 'domain', { action: 'update', project: project.name, path: 'Backend ENV.Gateway', introMarkdown: 'Gateway description' });
+  const created = await call(client, 'aspect', { action: 'list', project: project.name, path: 'Backend ENV.Gateway' });
+  assert.deepEqual(created.value.map(item => item.aspect), ['Base Gateway']);
+
+  const updated = await call(client, 'aspect', {
+    action: 'update', project: project.name, path: 'Backend ENV.Gateway.Domain',
+    featureGroups: [{ title: '外部接口', features: [{ summary: 'GET /v1/items', title: '查询条目', descriptionMarkdown: '# 查询条目\n\n**返回：** 条目列表。' }] }],
+  });
+  assert.equal(updated.isError, undefined);
+  const domain = await call(client, 'domain', { action: 'read', project: project.name, path: 'Backend ENV.Gateway' });
+  assert.deepEqual(domain.value.externalInterfaces.map(feature => feature.summary), ['GET /v1/items']);
+  assert.ok(!domain.value.aspects.some(aspect => aspect.aspect === 'Domain'));
+  const found = await call(client, 'aspect', { action: 'search', project: project.name, signature: 'GET /v1/items' });
+  assert.equal(found.value.matches[0].scope, 'external');
+  assert.equal(found.value.matches[0].path, 'Backend ENV.Gateway.Domain');
+  const search = await call(client, 'search', { project: project.name, query: '查询条目', types: ['externalInterface'] });
+  assert.ok(search.value.results.some(result => result.type === 'externalInterface' && result.path === 'Backend ENV.Gateway.Domain'));
+
+  const invalid = await call(client, 'aspect', {
+    action: 'create', project: project.name, path: 'Backend ENV.Gateway.Other',
+    featureGroups: [{ title: '外部接口', features: [] }],
+  });
+  assert.notEqual(invalid.isError, undefined);
+  const protectedDelete = await call(client, 'aspect', { action: 'delete', project: project.name, path: 'Backend ENV.Gateway.Domain' });
+  assert.notEqual(protectedDelete.isError, undefined);
 });
 
 test('deleting an Aspect with claimed source succeeds with an ownership warning and preserves source', async t => {
@@ -441,7 +470,7 @@ test('deleting an Aspect with claimed source succeeds with an ownership warning 
     project: project.name, path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(removed.isError, undefined);
-  assert.ok(removed.warnings.some(warning => /认领目标不是现存 Feature\/接口|源码必须由现存 Feature 或接口直接认领/.test(warning)));
+  assert.ok(removed.warnings.some(warning => /认领目标不是现存 Feature|源码必须由现存 Feature 直接认领/.test(warning)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
   assert.ok(fs.existsSync(path.join(project.projectDir, 'Backend ENV/src/Gateway/fixture.ts')));
 });

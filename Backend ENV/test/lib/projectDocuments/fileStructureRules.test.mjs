@@ -9,6 +9,7 @@ const require=createRequire(import.meta.url);
 const {readProject}=require('../../../src/ProjectDocuments/readProject.cjs');
 const {validateDocumentRules}=require('../../../src/FileRules/public.cjs');
 const {buildSourceOwnershipIndex,listSourceFiles}=require('../../../src/FileRules/sourceOwnership.cjs');
+const hashRange=(content,[start,end])=>createHash('sha256').update(content.replace(/\r\n?/g,'\n').split('\n').slice(start-1,end).join('\n')).digest('hex');
 
 function fixture(t,files,domains,claims={}) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'structure-'));
@@ -142,6 +143,37 @@ test('registered Environment and Domain source directories are required',t=>{
   assert.match(warnings,/Backend ENV\.Example: Domain 源码目录不存在：Backend ENV\/src\/Example/);
 });
 
+test('源码认领只对发生变化的代码段产生复核警告',t=>{
+  const file='Backend ENV/src/Example/segmented.ts';
+  const before='const stableA = 1;\nconst stableB = 2;\nconst changedA = 3;\nconst changedB = 4;';
+  const after='const stableA = 1;\nconst stableB = 2;\nconst changedA = 30;\nconst changedB = 4;';
+  const {docsDir,workspace,dir}=fixture(t,[[file,after]],[{name:'Example',aspects:[{aspect:'Ownership',featureGroups:[{title:'Behavior',features:[{summary:'Stable code',descriptionMarkdown:'Stable.'},{summary:'Mutable code',descriptionMarkdown:'Mutable.'}]}]}]}]);
+  const owner=(featureSummary)=>({owner:{kind:'feature',aspect:'Backend ENV.Example.Ownership',groupTitle:'Behavior',featureSummary},ranges:featureSummary==='Stable code'?[[1,2]]:[[3,4]]});
+  workspace.sourceOwnership[file]={sha256:createHash('sha256').update(before).digest('hex'),claims:[
+    {...owner('Stable code'),segmentHashes:[hashRange(before,[1,2])]},
+    {...owner('Mutable code'),segmentHashes:[hashRange(before,[3,4])]}
+  ]};
+  const index=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership});
+  const warning=index.warnings.join('\n');
+  assert.match(warning,/代码段第 3-4 行已变化，需复核/);
+  assert.doesNotMatch(warning,/第 1-2 行/);
+  const stats=index.owners.find(item=>item.ownerPath==='Backend ENV.Example.Ownership').document.resolvedImplementationFileStats[0];
+  assert.deepEqual(stats.changedRanges,[[3,4]]);
+  assert.deepEqual(stats.segmentHashMatches,[true,false]);
+  assert.equal(stats.hashMatches,false);
+});
+
+test('legacy whole-file drift is reported as an unlocatable one-time baseline, not as every segment changing',t=>{
+  const file='Backend ENV/src/Example/legacy.ts';
+  const before='const first = 1;\nconst second = 2;';
+  const after='const first = 1;\nconst second = 3;';
+  const {docsDir,workspace,dir}=fixture(t,[[file,after]],[{name:'Example',aspects:[{aspect:'Ownership',featureGroups:[{title:'Behavior',features:[{summary:'Code',descriptionMarkdown:'Code.'}]}]}]}]);
+  workspace.sourceOwnership[file]={sha256:createHash('sha256').update(before).digest('hex'),claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Ownership',groupTitle:'Behavior',featureSummary:'Code'},ranges:[[1,2]]}]};
+  const warnings=buildSourceOwnershipIndex(dir,workspace.environments,{docsDir,enforceDomainLayout:true,sourceOwnership:workspace.sourceOwnership}).warnings.join('\n');
+  assert.match(warnings,/旧版整文件摘要变化，需一次性复核并建立代码段基线/);
+  assert.doesNotMatch(warnings,/代码段自上次确认后已变化/);
+});
+
 test('interface inputs and outputs without a declared contract are document warnings',t=>{
   const {docsDir,workspace}=fixture(t,[],[{
     name:"Example",
@@ -254,17 +286,17 @@ test('当前源码认领缺少伪代码时警告且未来 Feature 豁免',t=>{
     [interfaceSource]:{sha256:interfaceSha256,claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Reading',groupTitle:'Interface',featureSummary:'read(): number'},ranges:[[1,1]]}]},
   });
   const initialWarnings=validateDocumentRules(docsDir,{workspace}).warnings;
-  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(source)));
-  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(interfaceSource)));
-  assert.ok(!initialWarnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')&&warning.includes(notes)));
+  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature认领的源码段缺少非空伪代码关联')&&warning.includes(source)));
+  assert.ok(initialWarnings.some(warning=>warning.includes('当前 Feature认领的源码段缺少非空伪代码关联')&&warning.includes(interfaceSource)));
+  assert.ok(!initialWarnings.some(warning=>warning.includes('当前 Feature认领的源码段缺少非空伪代码关联')&&warning.includes(notes)));
   workspace.sourceOwnership[source].claims[0].pseudocodeSegments=[{range:[1,1],pseudocode:'读取并返回当前值'}];
   workspace.sourceOwnership[interfaceSource].claims[0].pseudocodeSegments=[{range:[1,1],pseudocode:'读取并返回数值'}];
-  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')));
+  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature认领的源码段缺少非空伪代码关联')));
   workspace.sourceOwnership[source].claims[0].pseudocodeSegments=[];
   workspace.sourceOwnership[interfaceSource].claims[0].pseudocodeSegments=[];
   workspace.environments[0].parts.domains[0].documents[0].reading.featureGroups[0].features[0].isFuture=true;
   workspace.environments[0].parts.domains[0].documents[0].reading.featureGroups[1].features[0].isFuture=true;
-  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature/接口认领的源码段缺少非空伪代码关联')));
+  assert.ok(!validateDocumentRules(docsDir,{workspace}).warnings.some(warning=>warning.includes('当前 Feature认领的源码段缺少非空伪代码关联')));
 });
 
 test('every current Feature needs its own valid source claim; future Features are exempt',t=>{
@@ -282,7 +314,7 @@ test('every current Feature needs its own valid source claim; future Features ar
   }],{
     [source]:{
       sha256,
-      claims:[{owner:{kind:'interface',aspect:'Backend ENV.Example.Capabilities',signature:'read(): void'},ranges:[[1,1]]}]
+      claims:[{owner:{kind:'feature',aspect:'Backend ENV.Example.Capabilities',groupTitle:'Interface',featureSummary:'read(): void'},ranges:[[1,1]]}]
     }
   });
 
@@ -406,7 +438,7 @@ test('source claims stay within the source Environment and Domain; shared can be
   for(const [name,content] of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);}
   const docsDir=path.join(dir,'.Alpha_Workspace');fs.mkdirSync(docsDir,{recursive:true});
   const sha256=createHash('sha256').update('').digest('hex');
-  const sourceClaim={owner:{kind:'interface',aspect:'Backend ENV.Example.One',signature:'read(): void'},ranges:[]};
+  const sourceClaim={owner:{kind:'feature',aspect:'Backend ENV.Example.One',groupTitle:'Interface',featureSummary:'read(): void'},ranges:[]};
   const sourceOwnership=Object.fromEntries(files.map(([file])=>[file,{sha256,claims:[sourceClaim]}]));
   const projectJson = {
     schemaVersion: 5,

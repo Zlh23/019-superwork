@@ -9,13 +9,12 @@ export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
 export type FeatureChangeCounts = { added: number; removed: number; modified: number };
 
-type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean; state?: Record<string,string> };
+type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean };
 
 export function featureContentChanged(current: FeatureSnapshot, previous: FeatureSnapshot): boolean {
   return (current.title ?? "").trim() !== (previous.title ?? "").trim()
     || current.descriptionMarkdown.trim() !== previous.descriptionMarkdown.trim()
-    || (current.isFuture ?? false) !== (previous.isFuture ?? false)
-    || JSON.stringify(current.state ?? null) !== JSON.stringify(previous.state ?? null);
+    || (current.isFuture ?? false) !== (previous.isFuture ?? false);
 }
 
 export type TextDiffLine = {
@@ -235,8 +234,8 @@ function appendAspects(
   previous: EnvDomain | undefined,
   depth: number,
 ): void {
-  const currentAspects = keyed(current?.documents ?? [], aspect => aspect.path || aspect.aspect);
-  const previousAspects = keyed(previous?.documents ?? [], aspect => aspect.path || aspect.aspect);
+  const currentAspects = keyed((current?.documents ?? []).filter(aspect => !aspect.isDomainAspect && aspect.aspect !== "Domain"), aspect => aspect.path || aspect.aspect);
+  const previousAspects = keyed((previous?.documents ?? []).filter(aspect => !aspect.isDomainAspect && aspect.aspect !== "Domain"), aspect => aspect.path || aspect.aspect);
   const paths = [...new Set([...currentAspects.keys(), ...previousAspects.keys()])].sort();
 
   for (const aspectPath of paths) {
@@ -252,6 +251,11 @@ function appendAspects(
       previous: previousAspect?.aspect,
     });
     appendFeatureGroups(rows, section, aspectPath, currentAspect, previousAspect, depth + 1);
+  }
+  const currentDomainAspect = current?.documents?.find(aspect => aspect.isDomainAspect || aspect.aspect === "Domain");
+  const previousDomainAspect = previous?.documents?.find(aspect => aspect.isDomainAspect || aspect.aspect === "Domain");
+  if (currentDomainAspect || previousDomainAspect) {
+    appendFeatureGroups(rows, section, `${envName}.${domainName}.Domain`, currentDomainAspect, previousDomainAspect, depth + 1);
   }
 }
 

@@ -17,7 +17,7 @@ const patch = [
   '+const newValue = 2;',
 ].join('\n');
 
-function renderSource({ selectedOwner = owner, targetSourceLine = 2, ranges = [[2, 2]], hashMatches = false } = {}) {
+function renderSource({ selectedOwner = owner, targetSourceLine = 2, ranges = [[2, 2]], hashMatches = false, changedRanges, segmentHashesKnown } = {}) {
   return renderToStaticMarkup(React.createElement(SourceDiff, {
     view: 'selected',
     project: 'sample',
@@ -27,7 +27,7 @@ function renderSource({ selectedOwner = owner, targetSourceLine = 2, ranges = [[
     selectedFileId: focusToken('s', path),
     currentSourceFiles: [path],
     previousSourceFiles: [path],
-    currentFileStats: [{ path, lineCount: 2, ranges, hashMatches }],
+    currentFileStats: [{ path, lineCount: 2, ranges, hashMatches, ...(changedRanges ? { changedRanges } : {}), ...(segmentHashesKnown !== undefined ? { segmentHashesKnown } : {}) }],
     previousFileStats: [{ path, lineCount: 2, ranges }],
     sourceClaims: [{ owner, ranges }],
     selectedOwner,
@@ -46,6 +46,14 @@ test('source ownership ranges use inclusive endpoints and stale hashes are visib
   assert.ok(html.includes('source-diff-line__ownership is-claimed is-stale'));
   assert.ok(html.includes('data-source-line="1"'));
   assert.equal(html.split('source-diff-line__ownership is-claimed').length - 1, 2);
+  assert.equal(html.split('source-diff-line__ownership is-claimed is-stale').length - 1, 1);
+});
+
+test('segment hash drift marks only the changed source range stale', () => {
+  const html = renderSource({ ranges: [[1, 2]], hashMatches: false, changedRanges: [[2, 2]], segmentHashesKnown: true });
+  const lineOne = html.match(/<span class="source-diff-line[^>]*"[^>]*data-source-line="1"[\s\S]*?<\/span>/)?.[0] || '';
+  assert.ok(lineOne.includes('source-diff-line__ownership is-claimed'));
+  assert.ok(!lineOne.includes('is-stale'));
   assert.equal(html.split('source-diff-line__ownership is-claimed is-stale').length - 1, 1);
 });
 

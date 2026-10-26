@@ -16,7 +16,7 @@ const { testInventory } = require("../FileRules/testOwnership.cjs") as {
 const TAG_PATTERN = /^(?:alpha|beta)-\d+\.\d+\.\d{3}(?:-[a-zA-Z0-9][a-zA-Z0-9._-]*)?$/;
 
 function runGit(cwd: string, args: string[]): { ok: boolean; stdout: string; stderr: string } {
-  const result = spawnSync("git", args, { cwd, encoding: "utf-8", timeout: 15000 });
+  const result = spawnSync("git", args, { cwd, encoding: "utf-8", timeout: 15000, maxBuffer: 32 * 1024 * 1024 });
   return {
     ok: result.status === 0,
     stdout: (result.stdout || "").trim(),
@@ -46,10 +46,41 @@ function getProjectJsonAtTag(repoDir: string, tag: string): { ok: boolean; conte
   return { ok: result.ok, content: result.stdout };
 }
 
+function normalizeHistoricalProject(value: any) {
+  const project = structuredClone(value);
+  for (const environment of project.environments || []) for (const domain of environment.domains || []) for (const aspect of domain.aspects || []) {
+    for (const group of aspect.featureGroups || []) for (const feature of group.features || []) {
+      if (group.title !== "State" || !feature.state) continue;
+      const state = feature.state;
+      const detail = [
+        "## 状态定义",
+        `- 状态名：${state.name}`,
+        `- 状态类型：${state.type}`,
+        `- 初始值：${state.initialValue}`,
+        `- 持久化方式：${state.persistence}`,
+        `- 写入方：${state.writers}`,
+        `- 读取方：${state.readers}`,
+        `- 生命周期：${state.lifecycle}`,
+      ].join("\n");
+      const old = String(feature.descriptionMarkdown || "").replace(/\n*具体状态定义保存在独立的 state 字段中。\s*$/, "").trimEnd();
+      feature.descriptionMarkdown = `${old}${old ? "\n\n" : ""}${detail}`;
+      delete feature.state;
+    }
+  }
+  for (const record of Object.values(project.sourceOwnership || {}) as Array<any>) {
+    if (Array.isArray(record) || !Array.isArray(record?.claims)) continue;
+    for (const claim of record.claims) if (claim.owner?.kind === "interface") {
+      claim.owner = { kind: "feature", aspect: claim.owner.aspect, groupTitle: "Interface", featureSummary: claim.owner.signature };
+    }
+  }
+  return project;
+}
+
 type HistoricalAspect = {
   aspect: string;
+  isDomainAspect?: boolean;
   resolvedImplementationFiles?: string[];
-  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number; fileLineCount: number; ranges: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean }>;
+  resolvedImplementationFileStats?: Array<{ path: string; lineCount: number; fileLineCount: number; ranges: Array<[number, number]>; sha256?: string; currentSha256?: string; hashMatches?: boolean; changedRanges?: Array<[number, number]>; segmentHashesKnown?: boolean; segmentHashMatches?: boolean[] }>;
 };
 type HistoricalEnvironment = {
   name: string;
@@ -61,7 +92,7 @@ function historicalSourceFiles(
   repoDir: string,
   tag: string,
   environments: HistoricalEnvironment[],
-  ownership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>,
+  ownership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>,
 ): string[] {
   const tree = runGit(repoDir, ["ls-tree", "-r", "--name-only", `refs/tags/${tag}`]);
   if (!tree.ok) return ["无法读取该 Tag 的源码目录"];
@@ -154,14 +185,14 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.11.000";
+  version: "Alpha 1.20.000";
   projectVersionLabel: string;
   name: string;
   path: string;
   projectDoc: { path: string; markdown: string; headText: string };
   versionHistory: { agentRules: string[]; entries: Array<{ version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] }> };
   environments: unknown[];
-  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
   testOwnership: Record<string, { sha256: string; claims: Array<{ owner: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; tests: TestCaseDetail[] }> }>;
   errors: string[];
   warnings: string[];
@@ -191,7 +222,7 @@ type SourceAspectSnapshot = {
       documents?: Array<{ aspect: string }>;
     }>;
   }>;
-  sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature" | "interface"; aspect: string; groupTitle?: string; featureSummary?: string; signature?: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
   testOwnership?: Record<string, { claims?: Array<{ owner: { kind: string; aspect: string }; tests: Array<{ name: string; ranges: Array<[number, number]> }> }> }>;
 };
 
@@ -463,7 +494,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
   }
 
   try {
-    const parsed = JSON.parse(jsonResult.content);
+    const parsed = normalizeHistoricalProject(JSON.parse(jsonResult.content));
     const model = loadWorkspaceDocs("", parsed);
     const sourceWarnings = historicalSourceFiles(
       repoResult.repoDir,
@@ -479,7 +510,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.11.000",
+        version: "Alpha 1.20.000",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,

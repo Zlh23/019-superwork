@@ -9,9 +9,7 @@ import { safeProjectDir } from "@backend/Workspace/projectPath";
 import { initializeProject } from "@backend/Workspace/projectDiscovery";
 import { searchProject } from "./searchProject";
 
-type FeatureState = { name: string; type: string; initialValue: string; persistence: string; writers: string; readers: string; lifecycle: string };
-type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null; state?: FeatureState };
-type InterfaceFeature = Feature;
+type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null };
 type FeatureGroup = { title: string; features: Feature[] };
 type AspectDoc = {
   aspect: string;
@@ -22,18 +20,15 @@ type DomainDoc = {
   introMarkdown: string;
   aspects: AspectDoc[];
 };
-type LegacyInterfaceDoc = { sig: string; markdown: string; implementation?: { path: string; line: number } | null };
 type EnvironmentOverview = { description: string; dependencies: string; communication: string; startup: string };
 type EnvironmentScript = { script: string; timeoutMs?: number; readinessUrl?: string };
 type EnvironmentExecution = { build?: EnvironmentScript; install?: EnvironmentScript; start?: EnvironmentScript; versionCheck?: EnvironmentScript; devStart?: EnvironmentScript; installDirectory?: string };
 type EnvironmentDoc = { name: string; overview: EnvironmentOverview; execution?: EnvironmentExecution; domains: DomainDoc[] };
 type VersionHistoryEntry = { version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] };
 type VersionHistory = { agentRules: string[]; entries: VersionHistoryEntry[] };
-type SourceOwner =
-  | { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }
-  | { kind: "interface"; aspect: string; signature: string };
+type SourceOwner = { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string };
 type SourcePseudocodeSegment = { range: [number, number]; pseudocode: string };
-type SourceClaim = { owner: SourceOwner; ranges: Array<[number, number]>; pseudocodeSegments?: SourcePseudocodeSegment[] };
+type SourceClaim = { owner: SourceOwner; ranges: Array<[number, number]>; segmentHashes?: string[]; pseudocodeSegments?: SourcePseudocodeSegment[] };
 type SourceOwnershipRecord = { sha256: string; claims: SourceClaim[] };
 type TestOwner = { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string };
 type TestOwnershipClaim = { owner: TestOwner; tests: Array<{ name: string; ranges: Array<[number, number]>; title?: string; scenario?: string; input?: string; expectedOutput?: string; evidence?: string }> };
@@ -48,6 +43,8 @@ type ProjectDoc = {
   testOwnership?: Record<string, TestOwnershipRecord>;
   [key: string]: unknown;
 };
+const DOMAIN_ASPECT_NAME = "Domain";
+const EXTERNAL_INTERFACE_GROUP = "外部接口";
 
 const require = createRequire(import.meta.url);
 const { validateDocumentRules } = require("../FileRules/public.cjs") as {
@@ -60,18 +57,9 @@ const { loadWorkspaceDocs } = require("../ProjectDocuments/loadWorkspaceDocs.cjs
   loadWorkspaceDocs(docsDir: string, projectOverride?: unknown): unknown;
 };
 
-const interfaceImplementationSchema = z.object({
+const featureImplementationSchema = z.object({
   path: z.string().trim().min(1).refine(value => !value.startsWith("/") && !value.includes("\\") && !value.includes("\0") && value.split("/").every(segment => segment && segment !== "." && segment !== ".."), "必须是项目内 POSIX 源码路径"),
   line: z.number().int().positive(),
-}).strict();
-const featureStateSchema = z.object({
-  name: z.string().trim().min(1).describe("状态名"),
-  type: z.string().trim().min(1).describe("状态类型"),
-  initialValue: z.string().trim().min(1).describe("初始值"),
-  persistence: z.string().trim().min(1).describe("持久化方式"),
-  writers: z.string().trim().min(1).describe("写入方"),
-  readers: z.string().trim().min(1).describe("读取方"),
-  lifecycle: z.string().trim().min(1).describe("生命周期"),
 }).strict();
 const featureGroupSchema = z.object({
   title: z.string().trim(),
@@ -80,23 +68,9 @@ const featureGroupSchema = z.object({
     descriptionMarkdown: z.string().trim(),
     isFuture: z.boolean().default(false),
     title: z.string().trim().min(1).optional(),
-    implementation: interfaceImplementationSchema.nullable().optional(),
-    state: featureStateSchema.optional(),
-  }).strict().superRefine((feature, context) => {
-    if (feature.state && /^\s{0,3}#{1,6}\s+状态定义\s*$/mu.test(feature.descriptionMarkdown)) {
-      context.addIssue({ code: "custom", path: ["descriptionMarkdown"], message: "状态字段必须保存在 state 对象中，不得重复写入详情 Markdown" });
-    }
-  })),
-}).strict().superRefine((group, context) => {
-  group.features.forEach((feature, index) => {
-    if (group.title === "State" && !feature.state) {
-      context.addIssue({ code: "custom", path: ["features", index, "state"], message: "State Feature 必须完整提供 name、type、initialValue、persistence、writers、readers、lifecycle" });
-    }
-    if (group.title !== "State" && feature.state) {
-      context.addIssue({ code: "custom", path: ["features", index, "state"], message: "state 字段只允许出现在 State Feature Group" });
-    }
-  });
-});
+    implementation: featureImplementationSchema.nullable().optional(),
+  }).strict()),
+}).strict();
 const environmentOverviewSchema = z.object({
   description: z.string().optional(),
   dependencies: z.string().optional(),
@@ -133,14 +107,12 @@ const versionHistorySchema = z.object({
   agentRules: z.array(z.string()),
   entries: z.array(versionHistoryEntrySchema),
 }).strict();
-const searchTypeSchema = z.enum(["project", "environment", "domain", "aspect", "featureGroup", "feature", "interface", "source"]);
-const sourceOwnerSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("feature"), aspect: z.string().trim().min(1), groupTitle: z.string().trim().min(1), featureSummary: z.string().trim().min(1) }).strict(),
-  z.object({ kind: z.literal("interface"), aspect: z.string().trim().min(1), signature: z.string().trim().min(1) }).strict(),
-]);
+const searchTypeSchema = z.enum(["project", "environment", "domain", "aspect", "featureGroup", "feature", "interface", "externalInterface", "source"]);
+const sourceOwnerSchema = z.object({ kind: z.literal("feature"), aspect: z.string().trim().min(1), groupTitle: z.string().trim().min(1), featureSummary: z.string().trim().min(1) }).strict();
 const sourceClaimSchema = z.object({
   owner: sourceOwnerSchema,
   ranges: z.array(z.tuple([z.number().int().positive(), z.number().int().positive()])),
+  segmentHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional().describe("读取回传的代码段摘要；写入时由服务端按当前源码重算"),
   pseudocodeSegments: z.array(z.object({
     range: z.tuple([z.number().int().positive(), z.number().int().positive()]),
     pseudocode: z.string().trim().min(1),
@@ -202,69 +174,13 @@ function readProject(projectName: string): { data: ProjectDoc; filePath: string;
           features: group.features.map((feature) => ({
             ...feature,
             isFuture: feature.isFuture ?? false,
-            ...(group.title === "Interface" ? { implementation: feature.implementation ?? null } : {}),
+            ...(feature.implementation !== undefined ? { implementation: feature.implementation } : {}),
           })),
         }));
       }
     }
   }
   return { data: data as ProjectDoc, filePath, docsDir };
-}
-
-function migrateLegacyInterfaces(projectName: string) {
-  const { filePath, docsDir } = projectPaths(projectName);
-  let source: unknown;
-  try { source = JSON.parse(fs.readFileSync(filePath, "utf8")); }
-  catch (error) { throw new Error(`project.json 无法读取：${error instanceof Error ? error.message : String(error)}`); }
-  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("project.json 顶层必须是对象");
-  const data = structuredClone(source) as ProjectDoc;
-  if (data.schemaVersion !== 4) throw new Error(`仅支持把当前 schemaVersion 4 一次迁移到 5；实际为 ${data.schemaVersion}`);
-  let moved = 0;
-  for (const environment of data.environments) for (const domain of environment.domains) {
-    const legacyDomain = domain as DomainDoc & { interfaces?: LegacyInterfaceDoc[] };
-    const legacyInterfaces = legacyDomain.interfaces;
-    if (!Array.isArray(legacyInterfaces)) throw new Error(`旧版 domains[].interfaces 缺失或无效：${environment.name}.${domain.name}`);
-    const interfaceSignatures = new Set(legacyInterfaces.map((iface) => iface?.sig));
-    const aspectBySignature = new Map<string, AspectDoc[]>();
-    for (const aspect of domain.aspects) for (const signature of (aspect as AspectDoc & { implementedInterfaces?: string[] }).implementedInterfaces || []) {
-      const matches = aspectBySignature.get(signature) || [];
-      matches.push(aspect);
-      aspectBySignature.set(signature, matches);
-    }
-    for (const signature of aspectBySignature.keys()) {
-      if (!interfaceSignatures.has(signature)) throw new Error(`Aspect 认领了不存在的旧版接口，迁移已取消：${environment.name}.${domain.name}.${signature}`);
-    }
-    if (interfaceSignatures.size !== legacyInterfaces.length) throw new Error(`旧版接口签名重复，迁移已取消：${environment.name}.${domain.name}`);
-    for (const iface of legacyInterfaces) {
-      if (!iface || typeof iface.sig !== "string" || !iface.sig.trim() || typeof iface.markdown !== "string") {
-        throw new Error(`旧版接口字段无效：${environment.name}.${domain.name}`);
-      }
-      const owners = aspectBySignature.get(iface.sig) || [];
-      if (owners.length !== 1) throw new Error(`接口必须恰由一个 Aspect 认领，无法迁移：${environment.name}.${domain.name}.${iface.sig}（${owners.length} 个）`);
-      const owner = owners[0];
-      let group = owner.featureGroups.find((item) => item.title === "Interface");
-      if (!group) {
-        group = { title: "Interface", features: [] };
-        owner.featureGroups.push(group);
-      }
-      if (group.features.some((feature) => feature.summary === iface.sig)) throw new Error(`Interface Feature 已存在，拒绝重复迁移：${environment.name}.${domain.name}.${iface.sig}`);
-      group.features.push({
-        summary: iface.sig,
-        descriptionMarkdown: iface.markdown,
-        isFuture: false,
-        implementation: iface.implementation ?? null,
-      });
-      moved += 1;
-    }
-    delete legacyDomain.interfaces;
-    for (const aspect of domain.aspects) delete (aspect as AspectDoc & { implementedInterfaces?: unknown }).implementedInterfaces;
-  }
-  data.schemaVersion = 5;
-  validateCandidate(data, docsDir);
-  const current = projectPaths(projectName);
-  if (current.filePath !== filePath) throw new Error("项目路径在迁移期间发生变化");
-  writeAtomically(filePath, data);
-  return { migratedToSchemaVersion: 5, interfaceFeatures: moved };
 }
 
 function asWorkspace(data: ProjectDoc) {
@@ -446,7 +362,7 @@ async function run<T>(projectName: string, action: () => T | Promise<T>) {
 }
 
 const actionSchema = z.enum(["list", "read", "create", "update", "delete"]);
-const aspectActionSchema = z.enum(["list", "read", "search", "create", "update", "delete", "migrateInterfaces"]);
+const aspectActionSchema = z.enum(["list", "read", "search", "create", "update", "delete"]);
 const environmentActionSchema = z.enum(["list", "read", "create", "update", "delete", "configure"]);
 
 function requiredText(value: string | undefined, field: string) {
@@ -471,12 +387,70 @@ function currentSourceInfo(projectName: string, sourcePath: string) {
   return { absolute: realFile, raw, content, lineCount: content.length ? content.split("\n").length - (content.endsWith("\n") ? 1 : 0) : 0, sha256: createHash("sha256").update(raw).digest("hex") };
 }
 
-function interfaceFeatures(aspect: AspectDoc): InterfaceFeature[] {
-  return aspect.featureGroups.find((group) => group.title === "Interface")?.features as InterfaceFeature[] | undefined ?? [];
+function sourceRangeHashes(content: string, ranges: Array<[number, number]>) {
+  const lines = content.split("\n");
+  return ranges.map(([start, end]) => createHash("sha256").update(lines.slice(start - 1, end).join("\n"), "utf8").digest("hex"));
+}
+
+function sourceClaimHashStatus(record: SourceOwnershipRecord | string[] | undefined, source: ReturnType<typeof currentSourceInfo>) {
+  if (!record || Array.isArray(record)) return { changedRanges: [] as Array<[number, number]>, segmentHashMatches: [] as boolean[], hashesKnown: false, legacyFileChanged: false };
+  const changedRanges: Array<[number, number]> = [];
+  const segmentHashMatches: boolean[] = [];
+  let hashesKnown = true;
+  for (const claim of record.claims) {
+    const currentHashes = sourceRangeHashes(source.content, claim.ranges);
+    if (!claim.segmentHashes || claim.segmentHashes.length !== claim.ranges.length) {
+      hashesKnown = false;
+      continue;
+    }
+    claim.ranges.forEach((range, index) => {
+      const matches = claim.segmentHashes![index] === currentHashes[index];
+      segmentHashMatches.push(matches);
+      if (!matches) changedRanges.push(range);
+    });
+  }
+  return { changedRanges, segmentHashMatches, hashesKnown, legacyFileChanged: !hashesKnown && record.sha256 !== source.sha256 };
+}
+
+function withSourceSegmentHashes(claims: SourceClaim[], content: string): SourceClaim[] {
+  return claims.map((claim) => ({
+    ...claim,
+    segmentHashes: sourceRangeHashes(content, claim.ranges),
+  }));
+}
+
+function interfaceFeatures(aspect: AspectDoc): Feature[] {
+  return aspect.featureGroups.find((group) => group.title === "Interface")?.features ?? [];
+}
+function externalInterfaceFeatures(aspect: AspectDoc): Feature[] {
+  return aspect.aspect === DOMAIN_ASPECT_NAME
+    ? aspect.featureGroups.find((group) => group.title === EXTERNAL_INTERFACE_GROUP)?.features ?? []
+    : [];
+}
+function contractFeatures(aspect: AspectDoc): Array<{ feature: Feature; groupTitle: string }> {
+  return [
+    ...interfaceFeatures(aspect).map((feature) => ({ feature, groupTitle: "Interface" })),
+    ...externalInterfaceFeatures(aspect).map((feature) => ({ feature, groupTitle: EXTERNAL_INTERFACE_GROUP })),
+  ];
+}
+function validateAspectFeatureGroups(aspectName: string, featureGroups: FeatureGroup[]) {
+  const externalGroups = featureGroups.filter((group) => group.title === EXTERNAL_INTERFACE_GROUP);
+  if (aspectName === DOMAIN_ASPECT_NAME) {
+    if (featureGroups.some((group) => group.title !== EXTERNAL_INTERFACE_GROUP) || externalGroups.length !== 1) {
+      throw new Error("特殊 Aspect「Domain」只能包含一个固定的「外部接口」Feature Group");
+    }
+  } else if (externalGroups.length) {
+    throw new Error("「外部接口」Feature Group 只能位于特殊 Aspect「Domain」中");
+  }
+}
+function ensureDomainAspect(domain: DomainDoc) {
+  if (!domain.aspects.some((aspect) => aspect.aspect === DOMAIN_ASPECT_NAME)) {
+    domain.aspects.push({ aspect: DOMAIN_ASPECT_NAME, featureGroups: [{ title: EXTERNAL_INTERFACE_GROUP, features: [] }] });
+  }
 }
 
 function assertUniqueInterfaceSignatures(domain: DomainDoc, currentAspectPath: string, featureGroups: FeatureGroup[]) {
-  const candidate = featureGroups.find((group) => group.title === "Interface")?.features || [];
+  const candidate = featureGroups.filter((group) => group.title === "Interface" || group.title === EXTERNAL_INTERFACE_GROUP).flatMap((group) => group.features);
   const signatures = new Set<string>();
   for (const feature of candidate) {
     const signature = feature.summary.trim();
@@ -485,23 +459,18 @@ function assertUniqueInterfaceSignatures(domain: DomainDoc, currentAspectPath: s
   }
   for (const aspect of domain.aspects) {
     if (`${currentAspectPath.split(".").slice(0, 2).join(".")}.${aspect.aspect}` === currentAspectPath) continue;
-    for (const feature of interfaceFeatures(aspect)) {
+    for (const { feature } of contractFeatures(aspect)) {
       if (signatures.has(feature.summary.trim())) throw new Error(`接口签名必须在同一 Domain 内唯一：${feature.summary}`);
     }
   }
 }
 
-function assertUniqueInterfaceTitles(data: ProjectDoc, currentAspectPath: string, featureGroups: FeatureGroup[]) {
-  const candidate = featureGroups.find((group) => group.title === "Interface")?.features || [];
+function assertUniqueFeatureTitles(data: ProjectDoc, currentAspectPath: string, featureGroups: FeatureGroup[]) {
+  const candidate = featureGroups.flatMap((group) => group.features);
   const titles = new Set<string>();
   for (const feature of candidate) {
     const title = feature.title?.trim();
-    if (!title) {
-      if (/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i.test(feature.summary)) {
-        throw new Error(`HTTP Interface 必须提供提炼后的 title：${feature.summary}`);
-      }
-      continue;
-    }
+    if (!title) continue;
     if (titles.has(title)) throw new Error(`Interface 标题在项目内重复：${title}`);
     titles.add(title);
   }
@@ -510,7 +479,7 @@ function assertUniqueInterfaceTitles(data: ProjectDoc, currentAspectPath: string
       for (const aspect of domain.aspects) {
         const aspectPath = `${environment.name}.${domain.name}.${aspect.aspect}`;
         if (aspectPath === currentAspectPath) continue;
-        for (const feature of interfaceFeatures(aspect)) {
+        for (const feature of aspect.featureGroups.flatMap((group) => group.features)) {
           const title = feature.title?.trim();
           if (title && titles.has(title)) throw new Error(`Interface 标题在项目内重复：${title}`);
         }
@@ -519,14 +488,16 @@ function assertUniqueInterfaceTitles(data: ProjectDoc, currentAspectPath: string
   }
 }
 
-function validateInterfaceImplementations(projectName: string, data: ProjectDoc, features: InterfaceFeature[], aspectPath: string) {
-  for (const feature of features) {
+function validateFeatureImplementations(projectName: string, data: ProjectDoc, featureGroups: FeatureGroup[], aspectPath: string, previousGroups: FeatureGroup[] = []) {
+  for (const group of featureGroups) for (const feature of group.features) {
     if (!feature.implementation) continue;
+    const previous = previousGroups.find(item => item.title === group.title)?.features.find(item => item.summary === feature.summary);
+    if (previous && JSON.stringify(previous.implementation ?? null) === JSON.stringify(feature.implementation)) continue;
     const { lineCount } = currentSourceInfo(projectName, feature.implementation.path);
-    if (feature.implementation.line > lineCount) throw new Error(`接口实现行号超出源码范围：${feature.summary} → ${feature.implementation.path}:${feature.implementation.line}（文件共 ${lineCount} 行）`);
-    const ownsLine = claimsForInterface(data.sourceOwnership[feature.implementation.path], aspectPath, feature.summary)
+    if (feature.implementation.line > lineCount) throw new Error(`Feature 实现行号超出源码范围：${feature.summary} → ${feature.implementation.path}:${feature.implementation.line}（文件共 ${lineCount} 行）`);
+    const ownsLine = claimsForFeature(data.sourceOwnership[feature.implementation.path], aspectPath, group.title, feature.summary)
       .some(claim => claim.ranges.some(([start, end]) => feature.implementation!.line >= start && feature.implementation!.line <= end));
-    if (!ownsLine) throw new Error(`接口实现位置必须位于该接口直接认领的源码行内：${feature.summary} → ${aspectPath} / ${feature.implementation.path}:${feature.implementation.line}`);
+    if (!ownsLine) throw new Error(`Feature 实现位置必须位于该 Feature 直接认领的源码行内：${feature.summary} → ${aspectPath} / ${feature.implementation.path}:${feature.implementation.line}`);
   }
 }
 
@@ -535,7 +506,7 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
       path.posix.normalize(sourcePath) !== sourcePath || sourcePath.split("/").some((part) => !part || part === "." || part === "..")) {
     throw new Error(`源码路径无效：${sourcePath}`);
   }
-  if (!claims.length) throw new Error("源码认领至少需要一个 Feature 或接口");
+  if (!claims.length) throw new Error("源码认领至少需要一个 Feature");
   let source: ReturnType<typeof currentSourceInfo>;
   try { source = currentSourceInfo(projectName, sourcePath); }
   catch { throw new Error(`源码文件不存在、无法安全读取或路径越界：${sourcePath}`); }
@@ -551,16 +522,9 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
     const [environmentName, domainName] = splitPath(claim.owner.aspect, 3);
     const environment = findEnvironment(data, environmentName);
     const { domain, aspect } = findAspect(data, claim.owner.aspect);
-    if (claim.owner.kind === "feature") {
-      const featureOwner=claim.owner;
-      const exists = aspect.featureGroups.some((group) => group.title === featureOwner.groupTitle && group.features.some((feature) => feature.summary === featureOwner.featureSummary));
-      if (!exists) throw new Error(`源码认领的 Feature 不存在：${featureOwner.aspect} / ${featureOwner.groupTitle} / ${featureOwner.featureSummary}`);
-    } else {
-      const interfaceOwner=claim.owner;
-      if (!interfaceFeatures(aspect).some((feature) => feature.summary === interfaceOwner.signature)) {
-        throw new Error(`源码认领的接口不属于该 Aspect：${interfaceOwner.aspect} / ${interfaceOwner.signature}`);
-      }
-    }
+    const featureOwner=claim.owner;
+    const exists = aspect.featureGroups.some((group) => group.title === featureOwner.groupTitle && group.features.some((feature) => feature.summary === featureOwner.featureSummary));
+    if (!exists) throw new Error(`源码认领的 Feature 不存在：${featureOwner.aspect} / ${featureOwner.groupTitle} / ${featureOwner.featureSummary}`);
     const sourcePrefix = `${environment.name}/src/`;
     const rootPythonSource = data.environments.length === 1 && /(?:\.py|\.i3\.conf\.example|\.service)$/i.test(sourcePath) && !sourcePath.startsWith("tests/");
     if (!sourceRoot.startsWith(sourcePrefix) && !rootPythonSource) throw new Error(`源码路径不属于项目 Environment：${sourcePath}`);
@@ -575,7 +539,7 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
       const [start, end] = segment.range;
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end > lineCount ||
           !claim.ranges.some(([claimStart, claimEnd]) => start >= claimStart && end <= claimEnd)) {
-        throw new Error(`伪代码子段必须是文件范围内的闭区间，并完整位于同一 Feature/接口认领段内：${sourcePath} 第 ${start}-${end} 行`);
+        throw new Error(`伪代码子段必须是文件范围内的闭区间，并完整位于同一 Feature认领段内：${sourcePath} 第 ${start}-${end} 行`);
       }
       sortedPseudocodeRanges.push({ start, end });
     }
@@ -585,10 +549,10 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
   let expected = 1;
   for (const range of sorted) {
     if (range.start < expected) throw new Error(`源码认领行区间重叠：${sourcePath} 第 ${range.start} 行`);
-    if (range.start > expected) throw new Error(`源码存在未被 Feature 或接口认领的行：${sourcePath} 第 ${expected}-${range.start - 1} 行`);
+    if (range.start > expected) throw new Error(`源码存在未被 Feature认领的行：${sourcePath} 第 ${expected}-${range.start - 1} 行`);
     expected = range.end + 1;
   }
-  if (expected <= lineCount) throw new Error(`源码存在未被 Feature 或接口认领的行：${sourcePath} 第 ${expected}-${lineCount} 行`);
+  if (expected <= lineCount) throw new Error(`源码存在未被 Feature认领的行：${sourcePath} 第 ${expected}-${lineCount} 行`);
   if (lineCount === 0 && sorted.length !== 0) throw new Error(`零行源码不能声明行区间：${sourcePath}`);
   sortedPseudocodeRanges.sort((left, right) => left.start - right.start || left.end - right.end);
   for (let index = 1; index < sortedPseudocodeRanges.length; index += 1) {
@@ -596,7 +560,7 @@ function ownershipSource(projectName: string, data: ProjectDoc, sourcePath: stri
       throw new Error(`伪代码子段不能重叠：${sourcePath} 第 ${sortedPseudocodeRanges[index].start} 行`);
     }
   }
-  return { sha256: source.sha256, lineCount };
+  return { sha256: source.sha256, lineCount, content: source.content };
 }
 
 function claimsForAspect(record: SourceOwnershipRecord | string[] | undefined, aspectPath: string) {
@@ -604,9 +568,9 @@ function claimsForAspect(record: SourceOwnershipRecord | string[] | undefined, a
   return record?.claims.filter((claim) => claim.owner.aspect === aspectPath) || [];
 }
 
-function claimsForInterface(record: SourceOwnershipRecord | string[] | undefined, aspectPath: string, signature: string) {
+function claimsForFeature(record: SourceOwnershipRecord | string[] | undefined, aspectPath: string, groupTitle: string, summary: string) {
   if (Array.isArray(record)) return [];
-  return record?.claims.filter((claim) => claim.owner.aspect === aspectPath && (claim.owner.kind === "interface" ? claim.owner.signature === signature : claim.owner.groupTitle === "Interface" && claim.owner.featureSummary === signature)) || [];
+  return record?.claims.filter((claim) => claim.owner.aspect === aspectPath && claim.owner.groupTitle === groupTitle && claim.owner.featureSummary === summary) || [];
 }
 
 function storedClaimAspect(claim: SourceClaim) {
@@ -636,7 +600,7 @@ function createMcpServer() {
     versionHistory: versionHistorySchema.optional().describe("replace 必填的完整版本历史对象"),
   }, outputSchema: versionHistoryOutputSchema }, versionHistoryHandler);
 
-  server.registerTool("search", { description: "在项目文档中混合搜索 Environment、Domain、Aspect、Feature Group、Feature、接口和源码路径。关键词检索支持精确名称、签名和路径；本地 Embedding API 可用时同时执行语义向量检索并融合排序。返回有限结果与命中片段；命中的 Feature 附带摘要和详情，不返回整份项目文档。Embedding API 不可用时回退到关键词结果并在结果中说明检索模式和诊断。", inputSchema: {
+  server.registerTool("search", { description: "在项目文档中混合搜索 Environment、Domain、普通 Aspect、Feature Group、Feature、内部 Interface、外部接口和源码路径。保留的特殊 Aspect「Domain」不作为普通 Aspect 返回；其 Feature 会以 externalInterface 类型单独检索。关键词检索支持精确名称、签名和路径；本地 Embedding API 可用时同时执行语义向量检索并融合排序。返回有限结果与命中片段；命中的 Feature 附带摘要和详情，不返回整份项目文档。Embedding API 不可用时回退到关键词结果并在结果中说明检索模式和诊断。", inputSchema: {
     ...project,
     query: z.string().trim().min(1).max(500).describe("关键词、完整短语或自然语言片段"),
     types: z.array(searchTypeSchema).min(1).optional().describe("可选实体类型过滤；省略时搜索全部类型"),
@@ -715,7 +679,7 @@ function createMcpServer() {
     });
   }));
 
-  server.registerTool("domain", { description: "按 action 管理 Domain。所有 list/read/create/update/delete 操作全部 Environment。list 用 Environment 名称作为 path；其他操作用 Environment.Domain。update 必须传 introMarkdown；delete 会级联删除 Aspect 与接口文档。", inputSchema: {
+  server.registerTool("domain", { description: "按 action 管理 Domain。普通 Aspect 通过 aspects 返回；外部接口从特殊 Aspect「Domain」的固定 Feature Group「外部接口」读取，并通过 externalInterfaces 返回。create/update 会确保特殊 Aspect 存在。所有 list/read/create/update/delete 操作全部 Environment。list 用 Environment 名称作为 path；其他操作用 Environment.Domain。update 必须传 introMarkdown；delete 会级联删除普通 Aspect 与外部接口。", inputSchema: {
     ...project,
     action: actionSchema.describe("list、read、create、update 或 delete"),
     path: text.optional().describe("list 使用 Environment；其他操作使用 Environment.Domain"),
@@ -727,23 +691,32 @@ function createMcpServer() {
         name: domain.name,
         path: `${environment.name}.${domain.name}`,
         introMarkdown: domain.introMarkdown,
-        aspects: domain.aspects.map((aspect) => ({
+        aspects: domain.aspects.filter((aspect) => aspect.aspect !== DOMAIN_ASPECT_NAME).map((aspect) => ({
           aspect: aspect.aspect,
           path: `${environment.name}.${domain.name}.${aspect.aspect}`,
           descriptionMarkdown: aspectDescription(aspect),
         })),
+        externalInterfaces: externalInterfaceFeatures(domain.aspects.find((aspect) => aspect.aspect === DOMAIN_ASPECT_NAME) ?? { aspect: DOMAIN_ASPECT_NAME, featureGroups: [] }),
       }));
     }
     const targetPath = requiredText(args.path, "path");
     const [environmentName, name] = splitPath(targetPath, 2);
-    if (args.action === "read") return { ...findDomain(readProject(args.project).data, environmentName, name), path: targetPath };
+    if (args.action === "read") {
+      const domain = findDomain(readProject(args.project).data, environmentName, name);
+      const externalAspect = domain.aspects.find((aspect) => aspect.aspect === DOMAIN_ASPECT_NAME);
+      return { ...domain, aspects: domain.aspects.filter((aspect) => aspect.aspect !== DOMAIN_ASPECT_NAME), externalInterfaces: externalInterfaceFeatures(externalAspect ?? { aspect: DOMAIN_ASPECT_NAME, featureGroups: [] }), path: targetPath };
+    }
     if (args.action === "create") return mutate(args.project, (data) => {
       const environment = findEnvironment(data, environmentName);
-      environment.domains.push({ name, introMarkdown: args.introMarkdown ?? "", aspects: [] });
+      const domain: DomainDoc = { name, introMarkdown: args.introMarkdown ?? "", aspects: [] };
+      ensureDomainAspect(domain);
+      environment.domains.push(domain);
       return { created: targetPath };
     });
     if (args.action === "update") return mutate(args.project, (data) => {
-      findDomain(data, environmentName, name).introMarkdown = requiredString(args.introMarkdown, "introMarkdown");
+      const domain = findDomain(data, environmentName, name);
+      domain.introMarkdown = requiredString(args.introMarkdown, "introMarkdown");
+      ensureDomainAspect(domain);
       return { updated: targetPath };
     });
     return mutate(args.project, (data) => {
@@ -755,19 +728,16 @@ function createMcpServer() {
     });
   }));
 
-  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。State Feature 必须通过 state 对象提供完整的 name、type、initialValue、persistence、writers、readers、lifecycle；这些数据不写在 descriptionMarkdown。其他 Feature Group 禁止 state 字段。接口是固定 Interface Feature Group 中的 Feature 特化；summary 保存完整接口签名，title 保存项目内唯一的用户可读标题，descriptionMarkdown 保存完整说明与输入输出，implementation 可选 {path,line}。HTTP Interface 必须提供 title。search 用完整接口签名查找 Interface Feature 及其源码。migrateInterfaces 仅用于把当前全局 schemaVersion 4 一次迁移到 5，会把现存接口及其源码归属转为 Interface Feature Group，并移除旧的独立字段。", inputSchema: {
+  server.registerTool("aspect", { description: "按 action 管理 Aspect 及其 Feature Group/Feature。所有组内条目共用同一 Feature 数据结构：summary、descriptionMarkdown、isFuture，以及可选 title 和 implementation。State 与 Interface 只是固定 Feature Group 名称；每个 Domain 还包含一个隐藏的特殊 Aspect「Domain」，其中唯一的固定 Feature Group「外部接口」保存对项目外部暴露的接口。普通 Aspect 列表不返回该特殊 Aspect，Domain 工具单独返回外部接口。两类接口都校验完整契约及实现认领，源码归属统一使用 kind=feature，并通过 groupTitle 标识所属组。search 可按完整签名查找内部 Interface 与外部接口。", inputSchema: {
     ...project,
-    action: aspectActionSchema.describe("list、read、search、create、update、delete，或一次性 migrateInterfaces"),
+    action: aspectActionSchema.describe("list、read、search、create、update 或 delete"),
     path: text.optional().describe("list 使用 Environment.Domain；read/create/update/delete 使用 Environment.Domain.Aspect"),
-    signature: text.optional().describe("search 必填：Interface Feature 的完整 summary/签名"),
+    signature: text.optional().describe("search 必填：Interface 或外部接口 Feature 的完整 summary"),
     featureGroups: z.array(featureGroupSchema).optional().describe("Feature Group 列表；create 可省略，update 可用于替换"),
   }, outputSchema: stateSchema }, (args) => run(args.project, () => {
-    if (args.action === "migrateInterfaces") {
-      return migrateLegacyInterfaces(args.project);
-    }
     if (args.action === "list") {
       const [environmentName, domainName] = splitPath(requiredText(args.path, "path"), 2);
-      return findDomain(readProject(args.project).data, environmentName, domainName).aspects.map((aspect) =>
+      return findDomain(readProject(args.project).data, environmentName, domainName).aspects.filter((aspect) => aspect.aspect !== DOMAIN_ASPECT_NAME).map((aspect) =>
         aspectListItem(environmentName, domainName, aspect));
     }
     if (args.action === "search") {
@@ -775,13 +745,13 @@ function createMcpServer() {
       const requested = requiredText(args.signature, "signature");
       const matches = data.environments.flatMap((environment) => environment.domains.flatMap((domain) => {
         return domain.aspects.flatMap((item) => {
-          const feature = interfaceFeatures(item).find((candidate) => candidate.summary === requested);
-          if (!feature) return [];
+          const contract = contractFeatures(item).find(({ feature }) => feature.summary === requested);
+          if (!contract) return [];
           const path = `${environment.name}.${domain.name}.${item.aspect}`;
           const sourcePaths = Object.entries(data.sourceOwnership).filter(([, record]) =>
-            !Array.isArray(record) && record.claims.some((claim) => claim.owner.kind === "interface" && claim.owner.aspect === path && claim.owner.signature === requested),
+            !Array.isArray(record) && record.claims.some((claim) => claim.owner.kind === "feature" && claim.owner.aspect === path && claim.owner.groupTitle === contract.groupTitle && claim.owner.featureSummary === requested),
           ).map(([sourcePath]) => sourcePath);
-          return [{ path, aspect: item.aspect, featureGroups: item.featureGroups, interface: feature, sourcePaths }];
+          return [{ path, aspect: item.aspect, ...(contract.groupTitle === EXTERNAL_INTERFACE_GROUP ? { scope: "external" } : {}), featureGroups: item.featureGroups, feature: contract.feature, sourcePaths }];
         });
       }));
       return { signature: requested, matches };
@@ -794,39 +764,43 @@ function createMcpServer() {
     if (args.action === "create") return mutate(args.project, (data) => {
       const [environment, domainName, aspect] = splitPath(targetPath, 3);
       const domain = findDomain(data, environment, domainName);
+      if (aspect === DOMAIN_ASPECT_NAME && domain.aspects.some((item) => item.aspect === DOMAIN_ASPECT_NAME)) throw new Error("特殊 Aspect「Domain」已存在");
       const featureGroups = args.featureGroups ?? [];
+      validateAspectFeatureGroups(aspect, featureGroups);
       const interfaceGroups = featureGroups.filter((group) => group.title === "Interface");
       if (interfaceGroups.length > 1) throw new Error("每个 Aspect 只能有一个固定的 Interface Feature Group");
       assertUniqueInterfaceSignatures(domain, targetPath, featureGroups);
-      assertUniqueInterfaceTitles(data, targetPath, featureGroups);
-      validateInterfaceImplementations(args.project, data, (interfaceGroups[0]?.features || []) as InterfaceFeature[], targetPath);
+      assertUniqueFeatureTitles(data, targetPath, featureGroups);
+      validateFeatureImplementations(args.project, data, featureGroups, targetPath);
       domain.aspects.push({ aspect, featureGroups });
       return { created: targetPath };
     });
     if (args.action === "update") return mutate(args.project, (data) => {
       const { domain, aspect } = findAspect(data, targetPath);
       if (args.featureGroups === undefined) throw new Error("至少提供 featureGroups");
+      validateAspectFeatureGroups(aspect.aspect, args.featureGroups);
       const interfaceGroups = args.featureGroups.filter((group) => group.title === "Interface");
       if (interfaceGroups.length > 1) throw new Error("每个 Aspect 只能有一个固定的 Interface Feature Group");
       assertUniqueInterfaceSignatures(domain, targetPath, args.featureGroups);
-      assertUniqueInterfaceTitles(data, targetPath, args.featureGroups);
-      validateInterfaceImplementations(args.project, data, (interfaceGroups[0]?.features || []) as InterfaceFeature[], targetPath);
+      assertUniqueFeatureTitles(data, targetPath, args.featureGroups);
+      validateFeatureImplementations(args.project, data, args.featureGroups, targetPath, aspect.featureGroups);
       aspect.featureGroups = args.featureGroups;
       return { updated: targetPath };
     });
     if (args.action === "delete") return mutate(args.project, (data) => {
       const { domain, aspect } = findAspect(data, targetPath);
+      if (aspect.aspect === DOMAIN_ASPECT_NAME) throw new Error("特殊 Aspect「Domain」不能删除；可清空其外部接口 Feature Group");
       domain.aspects = domain.aspects.filter((item) => item !== aspect);
       return { deleted: targetPath };
     });
     throw new Error("Aspect 不支持该 action");
   }));
 
-  server.registerTool("source_ownership", { description: "按 action 管理带 SHA-256 和行区间的源码认领。每个区间必须直接认领给现存 Feature（owner:{kind:'feature',aspect,groupTitle,featureSummary}）或接口（owner:{kind:'interface',aspect,signature}）；Aspect 仅作为归属分组与统计维度，不是直接认领者。claim 可选用 pseudocodeSegments 在所属 Feature 行段内继续绑定伪代码片段；该字段不影响完整行覆盖。create/update 必须提交文件完整的 claims；区间不重叠且覆盖所有行。读取返回哈希漂移状态，只有显式 update 才确认新哈希。delete 只清理磁盘上已不存在文件的陈旧记录。", inputSchema: {
+  server.registerTool("source_ownership", { description: "按 action 管理带代码段 SHA-256 和行区间的源码认领。每个区间必须直接认领给现存 Feature；Aspect 仅作为归属分组与统计维度。create/update 必须提交文件完整的 claims；区间不重叠且覆盖所有行。后端为每个认领区间计算并保存摘要；read/list 逐段比较，未变化段不因同文件其他段变化而告警，变化段产生复核警告。读取兼容旧版整文件摘要；旧记录发生漂移且缺少段摘要时，报告需要一次性人工复核并建立段摘要。delete 只清理磁盘上已不存在文件的陈旧记录。", inputSchema: {
     ...project,
     action: actionSchema.describe("list、read、create、update 或 delete"),
     path: text.optional().describe("项目内 POSIX 源码路径；read/create/update/delete 必填"),
-    claims: z.array(sourceClaimSchema).optional().describe("create/update 必填：完整替换后的 Feature/接口直接归属与闭区间列表；owner 必须是现存 Feature 或接口，ranges 为 [startLine,endLine] 数组且不重叠并覆盖文件全部行；pseudocodeSegments 可选，格式为 [{range:[startLine,endLine],pseudocode}]，子段必须完全包含在本 claim 的一个 range 内且全文件不重叠"),
+    claims: z.array(sourceClaimSchema).optional().describe("create/update 必填：完整替换后的 Feature直接归属与闭区间列表；owner 必须是现存 Feature，ranges 为 [startLine,endLine] 数组且不重叠并覆盖文件全部行；读取返回的 segmentHashes 会被忽略并由服务端按当前代码段重算；pseudocodeSegments 可选，格式为 [{range:[startLine,endLine],pseudocode}]，子段必须完全包含在本 claim 的一个 range 内且全文件不重叠"),
   }, outputSchema: stateSchema }, (args) => run(args.project, () => {
     if (args.action === "list") {
       const data = readProject(args.project).data;
@@ -843,10 +817,12 @@ function createMcpServer() {
         if (owners.length === 0) return [];
         let currentSha256: string | null = null;
         let lineCount: number | null = null;
+        let segmentStatus = { changedRanges: [] as Array<[number, number]>, segmentHashMatches: [] as boolean[], hashesKnown: false, legacyFileChanged: false };
         try {
           const current = currentSourceInfo(args.project, sourcePath);
           currentSha256 = current.sha256;
           lineCount = current.lineCount;
+          segmentStatus = sourceClaimHashStatus(Array.isArray(record) ? undefined : record, current);
         } catch { /* validator reports absent or unreadable files in state */ }
         return [{
         path: sourcePath,
@@ -854,7 +830,10 @@ function createMcpServer() {
         claims: Array.isArray(record) ? [] : record.claims.filter((claim) => aspects.has(storedClaimAspect(claim))),
         sha256: Array.isArray(record) ? null : record.sha256,
         currentSha256,
-        hashMatches: !Array.isArray(record) && currentSha256 !== null ? record.sha256 === currentSha256 : null,
+        hashMatches: currentSha256 !== null ? (segmentStatus.legacyFileChanged ? false : segmentStatus.changedRanges.length === 0) : null,
+        segmentHashesKnown: segmentStatus.hashesKnown,
+        changedRanges: segmentStatus.changedRanges,
+        segmentHashMatches: segmentStatus.segmentHashMatches,
         lineCount,
       }];
       });
@@ -870,12 +849,14 @@ function createMcpServer() {
       });
       if (!owners?.length) throw new Error(`没有该源码认领记录：${sourcePath}`);
       let currentSha256: string | null = null, lineCount: number | null = null;
+      let segmentStatus = { changedRanges: [] as Array<[number, number]>, segmentHashMatches: [] as boolean[], hashesKnown: false, legacyFileChanged: false };
       try {
         const current = currentSourceInfo(args.project, sourcePath);
         currentSha256 = current.sha256;
         lineCount = current.lineCount;
+        segmentStatus = sourceClaimHashStatus(Array.isArray(record) ? undefined : record, current);
       } catch { /* state contains a warning for missing source files */ }
-      return { path: sourcePath, aspects: owners, claims: Array.isArray(record) ? [] : record?.claims || [], sha256: Array.isArray(record) ? null : record?.sha256, currentSha256, hashMatches: !Array.isArray(record) && currentSha256 !== null ? record?.sha256 === currentSha256 : null, lineCount };
+      return { path: sourcePath, aspects: owners, claims: Array.isArray(record) ? [] : record?.claims || [], sha256: Array.isArray(record) ? null : record?.sha256, currentSha256, hashMatches: currentSha256 !== null ? (segmentStatus.legacyFileChanged ? false : segmentStatus.changedRanges.length === 0) : null, segmentHashesKnown: segmentStatus.hashesKnown, changedRanges: segmentStatus.changedRanges, segmentHashMatches: segmentStatus.segmentHashMatches, lineCount };
     }
     if (args.action === "create") return mutate(args.project, (data) => {
       const sourcePath = requiredText(args.path, "path");
@@ -883,7 +864,7 @@ function createMcpServer() {
       if (claims === undefined) throw new Error("缺少必填参数：claims");
       const sourceInfo = ownershipSource(args.project, data, sourcePath, claims);
       if (Object.hasOwn(data.sourceOwnership, sourcePath)) throw new Error(`源码认领已存在：${sourcePath}`);
-      const record = { sha256: sourceInfo.sha256, claims };
+      const record = { sha256: sourceInfo.sha256, claims: withSourceSegmentHashes(claims, sourceInfo.content) };
       data.sourceOwnership[sourcePath] = record;
       data.schemaVersion = 5;
       return { created: { path: sourcePath, ...record, lineCount: sourceInfo.lineCount } };
@@ -894,7 +875,7 @@ function createMcpServer() {
       if (claims === undefined) throw new Error("缺少必填参数：claims");
       if (!Object.hasOwn(data.sourceOwnership, sourcePath)) throw new Error(`源码认领不存在：${sourcePath}`);
       const sourceInfo = ownershipSource(args.project, data, sourcePath, claims);
-      const record = { sha256: sourceInfo.sha256, claims };
+      const record = { sha256: sourceInfo.sha256, claims: withSourceSegmentHashes(claims, sourceInfo.content) };
       data.sourceOwnership[sourcePath] = record;
       data.schemaVersion = 5;
       return { updated: { path: sourcePath, ...record, lineCount: sourceInfo.lineCount } };
@@ -913,7 +894,7 @@ function createMcpServer() {
     });
   }));
 
-  server.registerTool("test_ownership", { description: "按 action 管理测试用例到 Feature 的直接认领和阅读卡片说明。只扫描每个 Environment 中与 src/ 并列的 test/ 目录。Interface 是 Feature 特化，owner 使用 kind='feature'、groupTitle='Interface' 和完整接口签名作为 featureSummary。测试文件使用 SHA-256；每个用例以名称和声明行段定位，scenario、input、expectedOutput、evidence 必须完整填写，卡片按示例输入、预期输出、实际测试代码、验证依据固定展示；scenario 同时作为卡片标题。当前 Feature 必须至少有一个可定位的测试，未来 Feature 可暂缺。list 会同时列出未认领用例，读取或修改都返回状态。", inputSchema: {
+  server.registerTool("test_ownership", { description: "按 action 管理测试用例到 Feature 的直接认领和阅读卡片说明。只扫描每个 Environment 中与 src/ 并列的 test/ 目录。所有组使用相同 Feature owner；Interface 组以 groupTitle='Interface' 标记，featureSummary 保存该 Feature 的 summary。测试文件使用 SHA-256；每个用例以名称和声明行段定位，scenario、input、expectedOutput、evidence 必须完整填写，卡片按示例输入、预期输出、实际测试代码、验证依据固定展示；scenario 同时作为卡片标题。当前 Feature 必须至少有一个可定位的测试，未来 Feature 可暂缺。list 会同时列出未认领用例，读取或修改都返回状态。", inputSchema: {
     ...project,
     action: actionSchema.describe("list、read、create、update 或 delete"),
     path: text.optional().describe("项目内 POSIX 测试文件路径；read/create/update/delete 必填"),

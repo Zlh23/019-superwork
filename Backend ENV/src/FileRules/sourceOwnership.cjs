@@ -116,6 +116,11 @@ function readSource(projectDir, file) {
   };
 }
 
+function hashSourceRange(content, [startLine, endLine]) {
+  const lines = content.split("\n");
+  return createHash("sha256").update(lines.slice(startLine - 1, endLine).join("\n"), "utf8").digest("hex");
+}
+
 function hasDirectory(projectDir, relativePath) {
   try { return fs.lstatSync(path.join(projectDir, relativePath)).isDirectory(); }
   catch { return false; }
@@ -154,17 +159,15 @@ function featureOwnerKey(aspect, groupTitle, featureSummary) {
 }
 
 function resolveDirectOwner(claim, ownerByPath, environments) {
-  if (!claim?.owner || !["feature", "interface"].includes(claim.owner.kind)) return null;
+  if (!claim?.owner || claim.owner.kind !== "feature") return null;
   const aspect = ownerByPath.get(claim.owner.aspect);
   if (!aspect) return null;
-  if (claim.owner.kind === "feature") {
-    const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === claim.owner.groupTitle)
-      ?.features?.find((item) => item.summary === claim.owner.featureSummary);
-    return feature ? { aspect, feature, key: JSON.stringify(claim.owner), label: `Feature「${claim.owner.featureSummary}」` } : null;
-  }
-  const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === "Interface")
-    ?.features?.find((item) => item.summary === claim.owner.signature);
-  return feature ? { aspect, feature, key: JSON.stringify(claim.owner), label: `接口「${claim.owner.signature}」` } : null;
+  const groupTitle = claim.owner.groupTitle;
+  const featureSummary = claim.owner.featureSummary;
+  const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === groupTitle)
+    ?.features?.find((item) => item.summary === featureSummary);
+  const owner = { kind: "feature", aspect: claim.owner.aspect, groupTitle, featureSummary };
+  return feature ? { aspect, feature, key: JSON.stringify(owner), label: `Feature「${featureSummary}」` } : null;
 }
 
 function readSourceOwnership(value, warnings) {
@@ -186,17 +189,19 @@ const FILE_CLAIM_WARNING_PREFIXES = [
   "源码认领尚未迁移为哈希与行区间格式",
   "源码认领记录无效",
   "源码自上次确认后已变化，请重新检查行区间认领",
+  "源码认领代码段自上次确认后已变化，请复核该段",
+  "旧版整文件源码摘要发生变化，无法定位到具体代码段",
   "源码认领中的直接归属或行区间无效",
-  "源码认领中的 Feature/接口归属或行区间无效/重复",
-  "源码必须由现存 Feature 或接口直接认领",
+  "源码认领中的 Feature 归属或行区间无效/重复",
+  "源码必须由现存 Feature直接认领",
   "源码跨 Environment 认领",
   "源码跨 Domain 认领",
   "源码认领区间必须是文件行范围内的正整数闭区间",
   "源码伪代码子段不得重叠",
-  "源码行被多个 Feature 或接口重复认领",
-  "源码存在未被 Feature 或接口认领的行",
+  "源码行被多个 Feature重复认领",
+  "源码存在未被 Feature认领的行",
   "零行源码不应包含认领区间",
-  "源码未被任何 Feature 或接口完整认领",
+  "源码未被任何 Feature完整认领",
 ];
 
 function fileClaimWarning(warning) {
@@ -211,17 +216,19 @@ function fileClaimWarning(warning) {
 
   let issue;
   if (prefix === "源码自上次确认后已变化，请重新检查行区间认领") issue = "文件哈希已变化，需复核认领行段";
-  else if (prefix === "源码行被多个 Feature 或接口重复认领") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行重复认领");
-  else if (prefix === "源码存在未被 Feature 或接口认领的行") issue = detail.slice(file.length).trim().replace(/^第 (\d+)-(\d+) 行$/, "第 $1-$2 行未认领");
+  else if (prefix === "源码认领代码段自上次确认后已变化，请复核该段") issue = detail.slice(file.length).trim().replace(/^第 (\d+)-(\d+) 行$/, "代码段第 $1-$2 行已变化，需复核");
+  else if (prefix === "旧版整文件源码摘要发生变化，无法定位到具体代码段") issue = "旧版整文件摘要变化，需一次性复核并建立代码段基线";
+  else if (prefix === "源码行被多个 Feature重复认领") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行重复认领");
+  else if (prefix === "源码存在未被 Feature认领的行") issue = detail.slice(file.length).trim().replace(/^第 (\d+)-(\d+) 行$/, "第 $1-$2 行未认领");
   else if (prefix === "源码伪代码子段不得重叠") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行伪代码关联重叠");
-  else if (prefix === "源码未被任何 Feature 或接口完整认领") issue = "文件尚未被完整认领";
+  else if (prefix === "源码未被任何 Feature完整认领") issue = "文件尚未被完整认领";
   else if (prefix === "源码认领尚未迁移为哈希与行区间格式") issue = "认领记录格式过时";
   else if (prefix === "源码认领记录无效") issue = "认领记录无效";
   else if (prefix === "源码映射目标不存在或不是受支持的源码文件") issue = "映射目标不存在或文件类型不受支持";
   else if (prefix === "源码认领中的直接归属或行区间无效") issue = "认领记录缺少有效的归属或行段";
-  else if (prefix === "源码认领中的 Feature/接口归属或行区间无效/重复") issue = "存在无效或重复的 Feature/接口认领";
+  else if (prefix === "源码认领中的 Feature 归属或行区间无效/重复") issue = "存在无效或重复的 Feature认领";
   else if (prefix === "源码认领区间必须是文件行范围内的正整数闭区间") issue = `认领行段范围或格式无效${detail.slice(file.length).trim()}`;
-  else if (prefix === "源码必须由现存 Feature 或接口直接认领") issue = `认领目标不是现存 Feature/接口${detail.slice(file.length).trim()}`;
+  else if (prefix === "源码必须由现存 Feature直接认领") issue = `认领目标不是现存 Feature${detail.slice(file.length).trim()}`;
   else if (prefix === "源码跨 Environment 认领") issue = `认领目标属于其他 Environment${detail.slice(file.length).trim()}`;
   else if (prefix === "源码跨 Domain 认领") issue = `认领目标属于其他 Domain${detail.slice(file.length).trim()}`;
   else issue = `${prefix}${detail.slice(file.length).trim()}`;
@@ -312,7 +319,9 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     }
     const data = sourceData.get(file);
     if (!data) continue;
-    if (record.sha256 !== data.sha256) warnings.push(`源码自上次确认后已变化，请重新检查行区间认领：${file}`);
+    const segmentHashesAvailable = record.claims.every((claim) => Array.isArray(claim?.segmentHashes) && claim.segmentHashes.length === claim.ranges?.length);
+    const legacyFileChanged = !segmentHashesAvailable && record.sha256 !== data.sha256;
+    if (legacyFileChanged) warnings.push(`旧版整文件源码摘要发生变化，无法定位到具体代码段：${file}`);
     const ownership = [];
     const allRanges = [];
     const allPseudocodeRanges = [];
@@ -328,11 +337,11 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       const owner = directOwner?.aspect;
       const identity = JSON.stringify(claim.owner);
       if (!ownerPath || seenOwners.has(identity)) {
-        warnings.push(`源码认领中的 Feature/接口归属或行区间无效/重复：${file}`); validClaims = false; continue;
+        warnings.push(`源码认领中的 Feature 归属或行区间无效/重复：${file}`); validClaims = false; continue;
       }
       seenOwners.add(identity);
       if (!owner) {
-        warnings.push(`源码必须由现存 Feature 或接口直接认领：${file} → ${ownerPath}`);
+        warnings.push(`源码必须由现存 Feature直接认领：${file} → ${ownerPath}`);
         validClaims = false; continue;
       }
       const environment = sourceEnvironment(file, environments);
@@ -342,23 +351,28 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       if (claim.ranges.some((range) => !validRange(range, data.lineCount))) {
         warnings.push(`源码认领区间必须是文件行范围内的正整数闭区间：${file} → ${ownerPath}`); validClaims = false; continue;
       }
+      if (claim.segmentHashes !== undefined && (!Array.isArray(claim.segmentHashes) || claim.segmentHashes.length !== claim.ranges.length || claim.segmentHashes.some((hash) => typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)))) {
+        warnings.push(`源码认领代码段摘要无效：${file} → ${ownerPath}`); validClaims = false; continue;
+      }
       if (claim.pseudocodeSegments !== undefined && (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.some((segment) =>
         !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !validRange(segment.range, data.lineCount) ||
         !claim.ranges.some(([start, end]) => segment.range[0] >= start && segment.range[1] <= end)))) {
-        warnings.push(`源码伪代码子段必须有非空内容、有效闭区间且完整位于本 Feature/接口的单个认领区间内：${file} → ${ownerPath}`); validClaims = false; continue;
+        warnings.push(`源码伪代码子段必须有非空内容、有效闭区间且完整位于本 Feature的单个认领区间内：${file} → ${ownerPath}`); validClaims = false; continue;
       }
       if (claim.ranges.length > 0 && !/\.md$/i.test(file) && directOwner?.feature?.isFuture !== true &&
           (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.length === 0)) {
-        warnings.push(`当前 Feature/接口认领的源码段缺少非空伪代码关联：${file} → ${ownerPath}`);
+        warnings.push(`当前 Feature认领的源码段缺少非空伪代码关联：${file} → ${ownerPath}`);
       }
       for (const segment of claim.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
-      if (claim.owner?.kind === "feature" && claim.ranges.length > 0) {
-        featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary));
+      if (claim.ranges.length > 0) {
+        featureKeysInFile.add(featureOwnerKey(directOwner.aspect.ownerPath, directOwner.aspect.document.reading?.featureGroups?.find(group => group.features.includes(directOwner.feature))?.title || "", directOwner.feature.summary));
       }
-      if (claim.owner?.kind === "interface" && claim.ranges.length > 0) {
-        featureKeysInFile.add(featureOwnerKey(claim.owner.aspect, "Interface", claim.owner.signature));
-      }
+      const changedRanges = claim.segmentHashes?.length === claim.ranges.length
+        ? claim.ranges.filter((range, index) => claim.segmentHashes[index] !== hashSourceRange(data.content, range))
+        : [];
+      const claimHasSegmentHashes = claim.segmentHashes?.length === claim.ranges.length;
       for (const [startLine, endLine] of claim.ranges) allRanges.push({ startLine, endLine, aspect: ownerPath });
+      for (const [startLine, endLine] of changedRanges) warnings.push(`源码认领代码段自上次确认后已变化，请复核该段：${file} 第 ${startLine}-${endLine} 行`);
       ownership.push(ownerPath);
       const statsByFile = filesByOwner.get(ownerPath);
       if (statsByFile) {
@@ -371,7 +385,11 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
           ranges,
           sha256: record.sha256,
           currentSha256: data.sha256,
-          hashMatches: record.sha256 === data.sha256,
+          hashMatches: changedRanges.length === 0 && !legacyFileChanged,
+          changedRanges: [...(previous?.changedRanges || []), ...changedRanges],
+          segmentHashesKnown: (previous?.segmentHashesKnown ?? true) && claimHasSegmentHashes,
+          segmentHashMatches: [...(previous?.segmentHashMatches || []), ...claim.ranges.map((range, index) =>
+            claim.segmentHashes?.[index] === undefined ? record.sha256 === data.sha256 : claim.segmentHashes[index] === hashSourceRange(data.content, range))],
         });
       }
     }
@@ -385,12 +403,12 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     let expectedLine = 1;
     for (const range of allRanges) {
       if (range.startLine !== expectedLine) {
-        warnings.push(range.startLine < expectedLine ? `源码行被多个 Feature 或接口重复认领：${file} 第 ${range.startLine} 行` : `源码存在未被 Feature 或接口认领的行：${file} 第 ${expectedLine}-${range.startLine - 1} 行`);
+        warnings.push(range.startLine < expectedLine ? `源码行被多个 Feature重复认领：${file} 第 ${range.startLine} 行` : `源码存在未被 Feature认领的行：${file} 第 ${expectedLine}-${range.startLine - 1} 行`);
         validClaims = false;
       }
       expectedLine = Math.max(expectedLine, range.endLine + 1);
     }
-    if (expectedLine <= data.lineCount) { warnings.push(`源码存在未被 Feature 或接口认领的行：${file} 第 ${expectedLine}-${data.lineCount} 行`); validClaims = false; }
+    if (expectedLine <= data.lineCount) { warnings.push(`源码存在未被 Feature认领的行：${file} 第 ${expectedLine}-${data.lineCount} 行`); validClaims = false; }
     if (data.lineCount === 0 && allRanges.length !== 0) { warnings.push(`零行源码不应包含认领区间：${file}`); validClaims = false; }
     if (validClaims) {
       claimsByPath.set(file, ownership);
@@ -399,7 +417,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   }
 
   for (const file of sourceFiles) {
-    if (!claimsByPath.has(file) && !Array.isArray(sourceMap[file])) warnings.push(`源码未被任何 Feature 或接口完整认领：${file}`);
+    if (!claimsByPath.has(file) && !Array.isArray(sourceMap[file])) warnings.push(`源码未被任何 Feature完整认领：${file}`);
   }
   for (const { document, ownerPath } of owners) {
     for (const group of document.reading?.featureGroups || []) {
@@ -421,4 +439,4 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   return { sourceFiles, owners, claimsByPath, warnings: groupFileClaimWarnings(warnings), sourceData };
 }
 
-module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files, readSource };
+module.exports = { buildSourceOwnershipIndex, listSourceFiles: (projectDir) => sourceInventory(projectDir).files, readSource, hashSourceRange };
