@@ -33,8 +33,8 @@ type SourcePseudocodeSegment = { range: [number, number]; pseudocode: string };
 type SourceClaim = { owner: SourceOwner; ranges: Array<[number, number]>; segmentHashes?: string[]; pseudocodeSegments?: SourcePseudocodeSegment[] };
 type SourceOwnershipRecord = { sha256: string; baselineBlob?: string; claims: SourceClaim[] };
 type TestOwner = { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string };
-type TestOwnershipClaim = { owner: TestOwner; tests: Array<{ name: string; ranges: Array<[number, number]>; title?: string; scenario?: string; input?: string; expectedOutput?: string; evidence?: string }> };
-type TestOwnershipRecord = { sha256: string; claims: TestOwnershipClaim[] };
+type TestOwnershipClaim = { owner: TestOwner; tests: Array<{ name: string; ranges: Array<[number, number]>; declarationHashes?: string[]; sourceRanges?: Array<[number, number]>; segmentHashes?: string[]; title?: string; scenario?: string; input?: string; expectedOutput?: string; evidence?: string }> };
+type TestOwnershipRecord = { sha256: string; baselineBlob?: string; claims: TestOwnershipClaim[] };
 type ProjectDoc = {
   schemaVersion: number;
   name: string;
@@ -51,8 +51,10 @@ const require = createRequire(import.meta.url);
 const { validateDocumentRules } = require("../FileRules/public.cjs") as {
   validateDocumentRules(docsDir: string, options: { workspace: unknown;  }): { errors: string[]; warnings: string[] };
 };
-const { testInventory } = require("../FileRules/testOwnership.cjs") as {
-  testInventory(projectDir: string, environments: EnvironmentDoc[]): Map<string, { path: string; sha256: string; lineCount: number; tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
+const { testInventory, createTestOwnershipRecord, buildTestOwnershipIndex } = require("../FileRules/testOwnership.cjs") as {
+  testInventory(projectDir: string, environments: EnvironmentDoc[]): Map<string, { path: string; sha256: string; lineCount: number; content: string; tests: Array<{ name: string; ranges: Array<[number, number]>; sourceRanges: Array<[number, number]>; source: string }> }>;
+  createTestOwnershipRecord(projectDir: string, file: string, actual: any, claims: TestOwnershipClaim[]): TestOwnershipRecord;
+  buildTestOwnershipIndex(projectDir: string, environments: EnvironmentDoc[], ownership: Record<string, TestOwnershipRecord>): { warnings: string[]; projectedClaims: TestOwnershipClaim[] };
 };
 const { loadWorkspaceDocs } = require("../ProjectDocuments/loadWorkspaceDocs.cjs") as {
   loadWorkspaceDocs(docsDir: string, projectOverride?: unknown): unknown;
@@ -656,7 +658,7 @@ function storedClaimAspect(claim: SourceClaim) {
 }
 
 function createMcpServer(profile: "external" | "harness" = "external", projectScope?: string) {
-  const server = new McpServer({ name: profile === "harness" ? "alpha-workspace-harness" : "alpha-workspace", version: "1.21.0-alpha" });
+  const server = new McpServer({ name: profile === "harness" ? "alpha-workspace-harness" : "alpha-workspace", version: "1.22.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
   const registrationServer = new Proxy(server, {
@@ -1051,7 +1053,7 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
     })();
   }));
 
-  registrationServer.registerTool("test_ownership", { description: "按 action 管理测试用例到 Feature 的直接认领和阅读卡片说明。只扫描每个 Environment 中与 src/ 并列的 test/ 目录。所有组使用相同 Feature owner；Interface 组以 groupTitle='Interface' 标记，featureSummary 保存该 Feature 的 summary。测试文件使用 SHA-256；每个用例以名称和声明行段定位，scenario、input、expectedOutput、evidence 必须完整填写，卡片按示例输入、预期输出、实际测试代码、验证依据固定展示；scenario 同时作为卡片标题。当前 Feature 必须至少有一个可定位的测试，未来 Feature 可暂缺。list 会同时列出未认领用例，读取或修改仅返回测试认领结果。", inputSchema: {
+  registrationServer.registerTool("test_ownership", { description: "按 action 管理测试用例到 Feature 的直接认领和阅读卡片说明。每次 create/update 以当前工作区测试文件保存 Git blob 基线，并为每个测试正文保存行段和 SHA-256；read/list 按 Git diff 投影未变测试行号，其他测试或文件前置行位移不会误标未改用例。被修改、删除、歧义映射或正文新增代码的具体用例需要复核；旧无基线记录仍按整文件摘要提示，显式更新后转为逐测试基线。只扫描每个 Environment 中与 src/ 并列的 test/ 目录。所有组使用相同 Feature owner；Interface 组以 groupTitle='Interface' 标记。scenario、input、expectedOutput、evidence 必须完整填写。当前 Feature 必须至少有一个可定位的测试，未来 Feature 可暂缺。list 会同时列出未认领用例。", inputSchema: {
     ...project,
     action: actionSchema.describe("list、read、create、update 或 delete"),
     path: text.optional().describe("项目内 POSIX 测试文件路径；read/create/update/delete 必填"),
@@ -1073,13 +1075,19 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
       const actual = inventory.get(file);
       if (!actual || !inProject(file)) throw new Error(`不存在该测试文件：${file}`);
       const record = data.testOwnership?.[file];
+      const projectionState = buildTestOwnershipIndex(projectDir, data.environments, record ? { [file]: record } : {});
+      const projected = projectionState.projectedClaims;
       const claimed = new Map<string, TestOwner>();
-      for (const claim of record?.claims || []) {
+      for (const claim of projected) {
         const ownerKey = JSON.stringify([claim.owner.aspect, claim.owner.groupTitle, claim.owner.featureSummary]);
         if (!validOwnerKeys.has(ownerKey)) continue;
         for (const test of claim.tests) claimed.set(`${test.name}\0${JSON.stringify(test.ranges)}`, claim.owner);
       }
-      return { ...actual, tests: actual.tests.map(({ source: _source, sourceRanges: _sourceRanges, ...test }) => ({ ...test, owner: claimed.get(`${test.name}\0${JSON.stringify(test.ranges)}`) || null })) , sha256: record?.sha256 || null, currentSha256: actual.sha256, hashMatches: record ? record.sha256 === actual.sha256 : null, claims: record?.claims || [] };
+      const hashMatches = record ? (record.baselineBlob
+        ? !projectionState.warnings.some((warning: string) => warning.includes(file) && /Git 基线|用例源码/.test(warning))
+        : record.sha256 === actual.sha256) : null;
+      const { content: _content, ...publicInventory } = actual;
+      return { ...publicInventory, tests: actual.tests.map(({ source: _source, sourceRanges: _sourceRanges, ...test }) => ({ ...test, owner: claimed.get(`${test.name}\0${JSON.stringify(test.ranges)}`) || null })) , sha256: record?.sha256 || null, currentSha256: actual.sha256, hashMatches, claims: record?.baselineBlob ? projected : projected.length ? projected : record?.claims || [] };
     };
     if (args.action === "list") return [...inventory.keys()].filter(inProject).sort().map(entry);
     const testPath = requiredText(args.path, "path");
@@ -1119,7 +1127,7 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
     if (actual.tests.some(test => !claimedNames.has(`${test.name}\0${JSON.stringify(test.ranges)}`))) throw new Error(`必须为该文件的所有测试用例建立 Feature 认领；尚缺：${actual.tests.filter(test => !claimedNames.has(`${test.name}\0${JSON.stringify(test.ranges)}`)).map(test => test.name).join("、")}`);
     return mutate(args.project, (next) => {
       next.testOwnership ??= {};
-      const record = { sha256: actual.sha256, claims };
+      const record = createTestOwnershipRecord(projectDir, testPath, actual, claims);
       next.testOwnership[testPath] = record;
       return { [args.action === "create" ? "created" : "updated"]: { path: testPath, ...record, lineCount: actual.lineCount } };
     });

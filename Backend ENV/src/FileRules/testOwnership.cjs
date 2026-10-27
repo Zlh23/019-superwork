@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
+const { captureSourceBaseline, projectSourceOwnership, hashRange } = require("./sourceGitBaseline.cjs");
 
 const TEST_FILE_RE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?|^test_.*\.py$|_test\.py$)/;
 const TEST_CALL_RE = /\b(?:test|it|specify)\s*\(/g;
@@ -196,6 +197,7 @@ function testInventory(projectDir, environments = []) {
         path: file,
         sha256: createHash("sha256").update(raw).digest("hex"),
         lineCount: content.length ? content.split("\n").length - (content.endsWith("\n") ? 1 : 0) : 0,
+        content,
         tests,
       });
     }
@@ -209,7 +211,12 @@ function ownerKey(owner) {
 
 function ownerIndex(environments) {
   const owners = new Map();
-  for (const environment of environments) for (const domain of environment.parts?.domains || []) for (const document of domain.documents || []) {
+  for (const environment of environments) for (const domain of environment.parts?.domains || environment.domains || []) {
+    const documents = domain.documents || (domain.aspects || []).map((aspect) => ({
+      aspect: aspect.aspect,
+      reading: { featureGroups: aspect.featureGroups || [] },
+    }));
+    for (const document of documents) {
     const aspect = `${environment.name}.${domain.name}.${document.aspect}`;
     for (const group of document.reading?.featureGroups || []) for (const feature of group.features || []) {
       if (feature?.summary) owners.set(ownerKey({ aspect, groupTitle: group.title, featureSummary: feature.summary }), {
@@ -218,14 +225,14 @@ function ownerIndex(environments) {
       });
     }
   }
-  for (const environment of environments) for (const domain of environment.parts?.domains || []) for (const feature of domain.externalInterfaces || []) {
+  }
+  for (const environment of environments) for (const domain of environment.parts?.domains || environment.domains || []) for (const feature of domain.externalInterfaces || []) {
     const aspect = `${environment.name}.${domain.name}`;
     owners.set(ownerKey({ aspect, groupTitle: "外部接口", featureSummary: feature.summary }), {
       owner: { kind: "feature", aspect, groupTitle: "外部接口", featureSummary: feature.summary },
       future: feature.isFuture === true,
     });
   }
-  return owners;
   return owners;
 }
 
@@ -241,6 +248,7 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
   const warnings = [];
   const claimedTests = new Set();
   const testedOwners = new Set();
+  const projectedClaims = new Map();
 
   for (const [file, record] of Object.entries(scopedOwnership)) {
     const actual = inventory.get(file);
@@ -248,7 +256,29 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
     if (!record || typeof record !== "object" || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) || !Array.isArray(record.claims) || !record.claims.length) {
       warnings.push(`测试认领记录无效：${file}`); continue;
     }
-    if (record.sha256 !== actual.sha256) warnings.push(`测试文件自上次确认后已变化，请重新检查测试认领：${file}`);
+    let projectedTests = new Map();
+    if (record.baselineBlob) {
+      const synthetic = { baselineBlob: record.baselineBlob, sha256: record.sha256, claims: [] };
+      const storedTests = [];
+      for (const claim of record.claims) for (const test of claim.tests || []) {
+        if (Array.isArray(test.sourceRanges) && Array.isArray(test.segmentHashes) && Array.isArray(test.declarationHashes)) {
+          const declarationIndex = synthetic.claims.length;
+          synthetic.claims.push({ owner: claim.owner, ranges: test.ranges, segmentHashes: test.declarationHashes });
+          const sourceIndex = synthetic.claims.length;
+          synthetic.claims.push({ owner: claim.owner, ranges: test.sourceRanges, segmentHashes: test.segmentHashes });
+          storedTests.push({ test, declarationIndex, sourceIndex });
+        }
+      }
+      const projected = projectSourceOwnership(projectDir, file, synthetic, actual.content);
+      if (!projected?.valid) warnings.push(`测试文件 Git 基线无法可靠读取或映射，请复核测试认领：${file}${projected?.reason ? `（${projected.reason}）` : ""}`);
+      else {
+        for (const stored of storedTests) projectedTests.set(stored.test, {
+          ranges: projected.projectedClaims[stored.declarationIndex]?.ranges || [],
+          sourceRanges: projected.projectedClaims[stored.sourceIndex]?.ranges || [],
+          hashMatches: projected.segmentHashMatches[stored.declarationIndex] === true && projected.segmentHashMatches[stored.sourceIndex] === true,
+        });
+      }
+    } else if (record.sha256 !== actual.sha256) warnings.push(`测试文件自上次确认后已变化，请重新检查测试认领：${file}`);
     const seen = new Set();
     for (const claim of record.claims) {
       const key = ownerKey(claim?.owner);
@@ -258,18 +288,26 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
       seen.add(key);
       if (!Array.isArray(claim.tests) || !claim.tests.length) { warnings.push(`测试认领没有测试用例：${file} → ${claim.owner.featureSummary}`); continue; }
       for (const test of claim.tests) {
-        const identity = `${file}\0${test?.name}\0${JSON.stringify(test?.ranges)}`;
-        const discovered = actual.tests.find((item) => item.name === test?.name && JSON.stringify(item.ranges) === JSON.stringify(test?.ranges));
+        const projection = projectedTests.get(test);
+        const mappedDeclaration = projection?.ranges?.length ? projection.ranges : test?.ranges;
+        const discovered = actual.tests.find((item) => item.name === test?.name && JSON.stringify(item.ranges) === JSON.stringify(mappedDeclaration));
         if (!discovered) { warnings.push(`认领的测试用例不存在：${file} → ${test?.name || "（无名称）"}`); continue; }
+        const identity = `${file}\0${test?.name}\0${JSON.stringify(discovered.ranges)}`;
+        if (record.baselineBlob && (!projection?.hashMatches || JSON.stringify(projection.sourceRanges) !== JSON.stringify(discovered.sourceRanges))) {
+          warnings.push(`测试用例源码自上次确认后已变化，请复核该用例：${file} → ${test.name}`);
+        }
         const missingFields = [["scenario", "场景标题"], ["input", "示例输入"], ["expectedOutput", "预期输出"], ["evidence", "验证依据"]]
           .filter(([field]) => typeof test[field] !== "string" || !test[field].trim())
           .map(([, label]) => label);
         if (missingFields.length) warnings.push(`测试用例缺少必填内容（${missingFields.join("、")}）：${file} → ${test.name}`);
         if (claimedTests.has(identity)) { warnings.push(`测试用例被多个 Feature 重复认领：${file} → ${test.name}`); continue; }
-        if (!Array.isArray(test.ranges) || test.ranges.length !== 1 || JSON.stringify(test.ranges[0]) !== JSON.stringify(discovered.ranges[0])) {
+        if (!Array.isArray(mappedDeclaration) || mappedDeclaration.length !== 1 || JSON.stringify(mappedDeclaration[0]) !== JSON.stringify(discovered.ranges[0])) {
           warnings.push(`测试用例行号与实际声明不一致：${file} → ${test.name}`); continue;
         }
         claimedTests.add(identity);
+        const projectedOwner = projectedClaims.get(key) || { owner: claim.owner, tests: [] };
+        projectedOwner.tests.push({ ...test, ranges: discovered.ranges, sourceRanges: discovered.sourceRanges });
+        projectedClaims.set(key, projectedOwner);
         testedOwners.add(key);
       }
     }
@@ -282,7 +320,25 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
   if (unclaimed.length) warnings.push(`有 ${unclaimed.length} 个测试用例尚未关联 Feature，例如：${unclaimed.slice(0, 3).join("；")}`);
   const untested = [...owners].filter(([key, owner]) => !owner.future && !testedOwners.has(key)).map(([, owner]) => `${owner.owner.aspect}「${owner.owner.featureSummary}」`);
   if (untested.length) warnings.push(`有 ${untested.length} 个当前 Feature 尚无测试认领，例如：${untested.slice(0, 3).join("；")}`);
-  return { inventory, owners, warnings };
+  return { inventory, owners, warnings, projectedClaims: [...projectedClaims.values()] };
 }
 
-module.exports = { buildTestOwnershipIndex, testInventory, ownerIndex, ownerKey, maskNonCode, callSourceRange };
+function createTestOwnershipRecord(projectDir, file, actual, claims) {
+  const baselineBlob = captureSourceBaseline(projectDir, file, Buffer.from(actual.content, "utf8"));
+  const enrichedClaims = claims.map((claim) => ({
+    ...claim,
+    tests: claim.tests.map((test) => {
+      const discovered = actual.tests.find((item) => item.name === test.name && JSON.stringify(item.ranges) === JSON.stringify(test.ranges));
+      if (!discovered) throw new Error(`测试用例不存在：${test.name}`);
+      return {
+        ...test,
+        declarationHashes: discovered.ranges.map((range) => hashRange(actual.content, range)),
+        sourceRanges: discovered.sourceRanges,
+        segmentHashes: discovered.sourceRanges.map((range) => hashRange(actual.content, range)),
+      };
+    }),
+  }));
+  return { sha256: actual.sha256, baselineBlob, claims: enrichedClaims };
+}
+
+module.exports = { buildTestOwnershipIndex, testInventory, ownerIndex, ownerKey, maskNonCode, callSourceRange, createTestOwnershipRecord };

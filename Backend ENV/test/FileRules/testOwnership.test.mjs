@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { buildTestOwnershipIndex } = require('../../src/FileRules/testOwnership.cjs');
+const { buildTestOwnershipIndex, testInventory, createTestOwnershipRecord } = require('../../src/FileRules/testOwnership.cjs');
 
 const FEATURE_OWNER = {
   kind: 'feature',
@@ -131,4 +131,42 @@ test('testInventory extracts the full test call while keeping the ownership anch
   assert.equal(actual.source, source.trimEnd());
   assert.match(actual.source, /const input = \{ name: 'Ada' \}/);
   assert.match(actual.source, /assert\.equal\(output, 'Hello Ada'\)/);
+});
+
+test('test claims follow unchanged test bodies across unrelated insertions and flag only the edited test', (t) => {
+  const { projectDir, testPath, environments } = fixture(t);
+  const { spawnSync } = require('node:child_process');
+  const initialized = spawnSync('git', ['init', '-q', projectDir], { encoding: 'utf8' });
+  assert.equal(initialized.status, 0, initialized.stderr);
+  const source = [
+    "test('first independent case', () => {",
+    '  assert.equal(1, 1);',
+    '});',
+    "test('second independent case', () => {",
+    '  assert.equal(2, 2);',
+    '});',
+  ].join('\n') + '\n';
+  fs.writeFileSync(path.join(projectDir, testPath), source);
+  const initial = testInventory(projectDir, environments).get(testPath);
+  const tests = initial.tests.map((item) => ({
+    name: item.name,
+    ranges: item.ranges,
+    scenario: `验证${item.name}。`,
+    input: '固定输入。',
+    expectedOutput: '断言通过。',
+    evidence: '测试断言。',
+  }));
+  const record = createTestOwnershipRecord(projectDir, testPath, initial, [{ owner: FEATURE_OWNER, tests }]);
+  fs.writeFileSync(path.join(projectDir, testPath), `// unrelated prefix\n${source}`);
+  let projected = buildTestOwnershipIndex(projectDir, environments, { [testPath]: record });
+  assert.doesNotMatch(projected.warnings.join('\n'), /自上次确认后已变化|用例源码自上次确认后已变化/);
+  assert.equal(projected.projectedClaims[0].tests[0].ranges[0][0], 2);
+  assert.equal(projected.projectedClaims[0].tests[1].ranges[0][0], 5);
+
+  const edited = fs.readFileSync(path.join(projectDir, testPath), 'utf8').replace('assert.equal(1, 1)', 'assert.equal(1, 3)');
+  fs.writeFileSync(path.join(projectDir, testPath), edited);
+  projected = buildTestOwnershipIndex(projectDir, environments, { [testPath]: record });
+  const warnings = projected.warnings.join('\n');
+  assert.match(warnings, /测试用例源码自上次确认后已变化，请复核该用例：Backend ENV\/test\/ownership\.behavior\.test\.mjs → first independent case/);
+  assert.doesNotMatch(warnings, /测试用例源码自上次确认后已变化，请复核该用例：Backend ENV\/test\/ownership\.behavior\.test\.mjs → second independent case/);
 });

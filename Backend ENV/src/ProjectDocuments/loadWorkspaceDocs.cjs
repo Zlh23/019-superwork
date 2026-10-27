@@ -125,13 +125,17 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     for (const [file, record] of Object.entries(testOwnership)) {
       if (!file || file.includes("\\") || file.startsWith("/") || file.split("/").some((part) => !part || part === "." || part === "..") ||
           !record || typeof record !== "object" || Array.isArray(record) || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+          (record.baselineBlob !== undefined && (typeof record.baselineBlob !== "string" || !/^[a-f0-9]{40,64}$/.test(record.baselineBlob))) ||
           !Array.isArray(record.claims) || record.claims.some((claim) => !claim || !claim.owner || claim.owner.kind !== "feature" ||
             typeof claim.owner.aspect !== "string" || typeof claim.owner.groupTitle !== "string" || typeof claim.owner.featureSummary !== "string" ||
             !Array.isArray(claim.tests) || claim.tests.some((test) => !test || typeof test.name !== "string" || !test.name.trim() ||
               (test.title !== undefined && (typeof test.title !== "string" || !test.title.trim() || test.title.length > 48 || !/[\u3400-\u9fff]/.test(test.title))) ||
               ["scenario", "input", "expectedOutput", "evidence"].some((field) => test[field] !== undefined && (typeof test[field] !== "string" || !test[field].trim())) ||
               !Array.isArray(test.ranges) || test.ranges.length === 0 || test.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
-                !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1]))))) {
+                !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])) ||
+              (test.sourceRanges !== undefined && (!Array.isArray(test.sourceRanges) || test.sourceRanges.length === 0 || test.sourceRanges.some((range) => !Array.isArray(range) || range.length !== 2 || !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])))) ||
+              (test.declarationHashes !== undefined && (!Array.isArray(test.declarationHashes) || test.declarationHashes.length !== test.ranges.length || test.declarationHashes.some((hash) => typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)))) ||
+              (test.segmentHashes !== undefined && (!Array.isArray(test.segmentHashes) || test.segmentHashes.length !== (test.sourceRanges?.length || 0) || test.segmentHashes.some((hash) => typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash))))))) {
         throw new Error(`testOwnership 项无效：${file}`);
       }
     }

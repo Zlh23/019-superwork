@@ -112,7 +112,7 @@ export function useContextController(projects:string[]) {
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.21.000" || !Array.isArray(data.environments) || !isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
+      if(data.version !== "Alpha 1.22.000" || !Array.isArray(data.environments) || !isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
       const environments=data.environments as EnvironmentDoc[];
       const targetFocus=requestedFocusId ? resolveFocusCode(environments,requestedFocusId) : saved;
       const validated=validateFocus(environments,targetFocus || firstFocus(environments));
@@ -136,7 +136,7 @@ export function useContextController(projects:string[]) {
       const data=await response.json();
       if(!response.ok)throw new Error(data.error || "读取失败");
       if(request!==generation.current||name!==selectedRef.current)return;
-      if(data.version!=="Alpha 1.21.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
+      if(data.version!=="Alpha 1.22.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
       const environments=data.environments as EnvironmentDoc[];
       const validated=validateFocus(environments,preservedFocus||firstFocus(environments));
       setProject(data);setFocus(validated);focusRef.current=validated;

@@ -22,7 +22,7 @@ const aspectMarkdownPrevious = `# ${aspectSignature}\n\n## 输入\n- \`project\`
 function snapshot(options = {}) {
   const historical = !!options.historical;
   return {
-    version: 'Alpha 1.21.000', projectVersionLabel: historical ? 'Alpha 1.8.000' : 'Alpha 1.21.000', name: projectName,
+    version: 'Alpha 1.22.000', projectVersionLabel: historical ? 'Alpha 1.8.000' : 'Alpha 1.22.000', name: projectName,
     summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
     errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
     ...(historical ? { tag: compareTag } : {}),

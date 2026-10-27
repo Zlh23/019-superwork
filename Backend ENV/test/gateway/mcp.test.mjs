@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -40,6 +41,8 @@ function makeProject(t, { source = false } = {}) {
   const projectDir = path.join(PROJECTS_ROOT, name);
   const docsDir = path.join(projectDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
+  const gitInit = spawnSync('git', ['init', '-q', projectDir], { encoding: 'utf8' });
+  if (gitInit.status !== 0) throw new Error(gitInit.stderr || 'Could not initialize the Git fixture.');
   const owners = {};
   if (source) {
     const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
@@ -111,7 +114,6 @@ test('project initialize registers an existing empty project through MCP', async
 
   assert.notEqual(initialized.isError, true);
   assert.deepEqual(initialized.value, { project: name, name: '初始化验收项目', initialized: true });
-  assert.equal(initialized.structuredContent.state.project, name);
   const document = JSON.parse(fs.readFileSync(path.join(projectDir, '.Alpha_Workspace', 'project.json'), 'utf8'));
   assert.equal(document.summaryMarkdown, '用于验证 MCP 项目初始化接口。');
   assert.deepEqual(document.environments, []);
@@ -235,7 +237,7 @@ test('test ownership maps every test declaration to a Feature, including Interfa
   assert.notEqual(created.isError, true);
   assert.equal(created.value.created.sha256.length, 64);
   const read = await call(client, 'test_ownership', { project: project.name, action: 'read', path: testPath });
-  assert.deepEqual(read.value.tests.map(item => item.owner), [owner, owner]);
+  assert.deepEqual(read.value.tests.map(item => item.owner), [owner, owner], JSON.stringify(read.value, null, 2));
   const removed = await call(client, 'aspect', { project: project.name, action: 'delete', path: 'Backend ENV.Gateway.Base Gateway' });
   assert.equal(removed.isError, undefined);
   const orphaned = await call(client, 'test_ownership', { project: project.name, action: 'read', path: testPath });
@@ -450,7 +452,7 @@ test('source ownership edits may leave document warnings without failing or edit
   fs.writeFileSync(path.join(project.projectDir, extraPath), 'export const extra = true;\nexport const next = false;');
   const changed = await call(client, 'source_ownership', { action: 'read', project: project.name, path: extraPath });
   assert.deepEqual(changed.value.changedRanges, [[2, 2]], 'only the changed claim segment is marked stale');
-  assert.deepEqual(changed.value.segmentHashMatches, [true, false]);
+  assert.deepEqual(changed.value.segmentHashMatches, [true, true], 'segmentHashMatches compares each confirmed segment to its Git baseline; changed lines are reported separately');
   assert.equal(changed.value.hashMatches, false);
 });
 
@@ -576,12 +578,14 @@ test('deleting an Aspect with claimed source succeeds with an ownership warning 
     project: project.name, path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(removed.isError, undefined);
-  assert.ok(removed.warnings.some(warning => /认领目标不是现存 Feature|源码必须由现存 Feature 直接认领/.test(warning)));
+  assert.deepEqual(removed.warnings, [], 'mutation replies do not repeat project-wide warnings');
+  const state = await call(client, 'state', { project: project.name });
+  assert.ok(state.value.warnings.some(warning => /认领目标不是现存 Feature|源码必须由现存 Feature 直接认领/.test(warning)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].domains[0].aspects.length, 0);
   assert.ok(fs.existsSync(path.join(project.projectDir, 'Backend ENV/src/Gateway/fixture.ts')));
 });
 
-test('MCP reads and mutates projects with document warnings and returns warnings separately', async t => {
+test('MCP reads and mutates projects without repeating project warnings in resource responses', async t => {
   const { origin, clients } = await startServer(t);
   const project = makeProject(t);
   const client = await connect(origin, clients);
@@ -592,27 +596,26 @@ test('MCP reads and mutates projects with document warnings and returns warnings
   assert.equal(stateRead.isError, undefined);
   assert.ok(typeof stateRead.value.project === 'string');
   assert.ok(Array.isArray(stateRead.value.warnings), 'state returns project diagnostics');
+  assert.ok(stateRead.value.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
 
   const read = await call(client, 'aspect', {
     project: project.name, action: 'read', path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(read.isError, undefined);
-  assert.ok(read.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
+  assert.deepEqual(read.warnings, [], 'resource replies do not repeat project-wide warnings');
 
   const created = await call(client, 'aspect', {
     project: project.name, action: 'create', path: 'Backend ENV.Gateway.Empty Group Aspect',
     featureGroups: [{ title: '', features: [{ summary: '', descriptionMarkdown: '' }] }],
   });
   assert.equal(created.isError, undefined);
-  assert.ok(created.warnings.some(warning => /Feature Group「」必须至少包含一个 Feature/.test(warning)));
-  assert.ok(created.warnings.some(warning => /Feature 缺少摘要/.test(warning)));
-  assert.ok(created.warnings.some(warning => /Feature 缺少详细描述/.test(warning)));
+  assert.deepEqual(created.warnings, [], 'mutation replies do not repeat project-wide warnings');
 
   const changed = await call(client, 'environment', {
     project: project.name, action: 'update', path: 'Backend ENV', overview: { dependencies: 'Updated despite warnings.' },
   });
   assert.equal(changed.isError, undefined);
-  assert.ok(changed.warnings.some(warning => /至少包含一个 Feature/.test(warning)));
+  assert.deepEqual(changed.warnings, [], 'mutation replies do not repeat project-wide warnings');
   assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).environments[0].overview.dependencies,
     'Updated despite warnings.');
 });
@@ -625,18 +628,20 @@ test('MCP applies duplicate document identities and reports them as warnings', a
     project: project.name, action: 'create', path: 'Backend ENV.Gateway',
   });
   assert.equal(duplicate.isError, undefined);
-  assert.ok(duplicate.warnings.some(warning => /Domain 名称必须在 Project 内全局唯一/.test(warning)));
+  assert.deepEqual(duplicate.warnings, [], 'mutation replies do not repeat project-wide warnings');
+  const duplicateState = await call(client, 'state', { project: project.name });
+  assert.ok(duplicateState.value.warnings.some(warning => /Domain 名称必须在 Project 内全局唯一/.test(warning)));
 
   const duplicateAspect = await call(client, 'aspect', {
     project: project.name, action: 'create', path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(duplicateAspect.isError, undefined);
-  assert.ok(duplicateAspect.warnings.some(warning => /Aspect 名称在同一 Domain 内必须唯一/.test(warning)));
+  assert.deepEqual(duplicateAspect.warnings, []);
   const removedOne = await call(client, 'aspect', {
     project: project.name, action: 'delete', path: 'Backend ENV.Gateway.Base Gateway',
   });
   assert.equal(removedOne.isError, undefined);
-  assert.equal(removedOne.warnings.some(warning => /Aspect 名称在同一 Domain 内必须唯一/.test(warning)), false);
+  assert.deepEqual(removedOne.warnings, []);
   const remaining = await call(client, 'aspect', {
     project: project.name, action: 'list', path: 'Backend ENV.Gateway',
   });

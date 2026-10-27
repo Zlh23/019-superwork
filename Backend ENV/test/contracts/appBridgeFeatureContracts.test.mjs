@@ -12,7 +12,7 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.21.000');
+  assert.equal(current.version, 'Alpha 1.22.000');
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');
@@ -62,7 +62,7 @@ test('EnvDomain exposes its name, introduction and document collection', () => {
   assert.ok(Array.isArray(domain.documents));
   assert.ok(domain.documents.some(document => document.aspect === 'MCP'));
   assert.equal(domain.documents.some(document => document.aspect === 'Domain'), false);
-  assert.equal(domain.externalInterfaces.length, 10);
+  assert.equal(domain.externalInterfaces.length, 9);
 });
 
 test('DomainDocumentFile exposes the Aspect path and Markdown document', () => {

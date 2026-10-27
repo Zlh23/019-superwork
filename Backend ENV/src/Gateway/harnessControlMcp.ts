@@ -77,10 +77,12 @@ export function createHarnessControlMcpHandler(runtimeUrl?: string) {
   const server = new McpServer({ name: "alpha-harness-control", version: "1.0.0" });
 
   server.registerTool("harness", {
-    description: "控制当前 Harness Runtime：读取本地模型和 Backend 项目工具，管理本地模型角色及其允许调用的工具，按 MCP 客户端会话选择角色、新建/切换/读取对话并发送消息。",
+    description: "控制当前 Harness Runtime：读取 Codex/本地 API 连接和模型，管理角色及其提示词；仅本地 API 角色配置 Backend 项目工具权限。按 MCP 客户端会话选择角色、新建/切换/读取对话并发送消息。",
     inputSchema: {
-      action: z.enum(["status", "models.list", "tools.list", "roles.list", "roles.create", "roles.update", "roles.delete", "roles.select", "conversations.list", "conversations.create", "conversations.select", "conversations.read", "messages.send"]),
+      action: z.enum(["status", "codex.login", "models.list", "tools.list", "roles.list", "roles.create", "roles.update", "roles.delete", "roles.select", "conversations.list", "conversations.create", "conversations.select", "conversations.read", "messages.send"]),
+      provider: z.enum(["local", "codex"]).optional(),
       model: z.string().trim().min(1).max(200).optional(),
+      configuration: z.string().max(80).optional(),
       roleId: z.string().uuid().optional(),
       roleName: z.string().trim().min(1).max(80).optional(),
       roleDescription: z.string().max(500).optional(),
@@ -95,10 +97,16 @@ export function createHarnessControlMcpHandler(runtimeUrl?: string) {
       if (args.action === "status") {
         const response = await runtimeRequest(origin, "/api/harness?action=assistant");
         const state = await response.json() as any;
-        return toolResult({ ready: true, local: { configured: !!state.local?.configured }, selection: { ...selection } });
+        return toolResult({ ready: true, codex: state.codex || { available: false, authenticated: false }, local: { configured: !!state.local?.configured }, selection: { ...selection } });
+      }
+      if (args.action === "codex.login") {
+        const response = await runtimeRequest(origin, "/api/harness", jsonBody({ action: "codex-login" }));
+        const result = await response.json() as { login?: unknown; error?: string };
+        if (result.error) throw new Error(result.error);
+        return toolResult({ login: result.login });
       }
       if (args.action === "models.list") {
-        const response = await runtimeRequest(origin, "/api/harness?action=models");
+        const response = await runtimeRequest(origin, `/api/harness?action=models&provider=${args.provider || "local"}`);
         const result = await response.json() as { models?: unknown[]; error?: string };
         if (result.error) throw new Error(result.error);
         return toolResult({ models: result.models || [] });
@@ -117,7 +125,9 @@ export function createHarnessControlMcpHandler(runtimeUrl?: string) {
       if (args.action === "roles.create" || args.action === "roles.update") {
         if (!args.model || !args.roleName || args.rolePrompt === undefined) throw new Error(`${args.action} 必须提供 model、roleName 和 rolePrompt`);
         if (args.action === "roles.update" && !args.roleId) throw new Error("roles.update 必须提供 roleId");
-        const payload = { action: "role-save", id: args.roleId, name: args.roleName, description: args.roleDescription || "", model: args.model, allowedTools: args.allowedTools || [], rolePrompt: args.rolePrompt };
+        const provider = args.provider || "local";
+        if (provider === "codex" && args.allowedTools?.length) throw new Error("Codex 角色不配置 Harness 工具权限，请省略 allowedTools");
+        const payload = { action: "role-save", id: args.roleId, name: args.roleName, description: args.roleDescription || "", provider, model: args.model, configuration: args.configuration || "", ...(provider === "local" ? { allowedTools: args.allowedTools || [] } : {}), rolePrompt: args.rolePrompt };
         const response = await runtimeRequest(origin, "/api/harness", jsonBody(payload));
         const result = await response.json() as { role?: unknown; error?: string };
         if (result.error) throw new Error(result.error);
@@ -134,7 +144,7 @@ export function createHarnessControlMcpHandler(runtimeUrl?: string) {
       if (args.action === "roles.select") {
         if (!args.roleId) throw new Error("roles.select 必须提供 roleId");
         const response = await runtimeRequest(origin, "/api/harness?action=roles");
-        const result = await response.json() as { roles?: Array<{ id?: string; name?: string; provider?: "local"; model?: string; allowedTools?: string[] }> };
+        const result = await response.json() as { roles?: Array<{ id?: string; name?: string; provider?: "local" | "codex"; model?: string; allowedTools?: string[] }> };
         const role = (result.roles || []).find(item => item.id === args.roleId);
         if (!role) throw new Error("所选角色不存在");
         selection.roleId = args.roleId;

@@ -443,12 +443,15 @@
 .harness-window__model-row > button {height:30px;padding:0 9px;border:1px solid #3a4551;border-radius:4px;background:#1b222b;color:#cbd5e1;cursor:pointer;}
 .harness-window__messages {display:flex;flex:1;min-height:0;flex-direction:column;gap:12px;overflow:auto;padding:16px 20px;}
 .harness-window__progress {color:#91a8bc;font-size:10px;}
-.harness-window__turn-process {flex:none;align-self:stretch;max-width:88%;border-top:1px solid #2c3742;border-bottom:1px solid #2c3742;color:#93a2b3;font-size:11px;}
-.harness-window__turn-process > summary {display:flex;align-items:center;gap:7px;padding:7px 2px;cursor:pointer;list-style:none;}
+.harness-window__turn-process {flex:none;align-self:stretch;max-width:100%;margin:0 0 7px;border-bottom:1px solid #2c3742;color:#93a2b3;font-size:11px;}
+.harness-window__turn-process > summary {display:flex;align-items:center;gap:7px;padding:6px 2px;cursor:pointer;list-style:none;}
 .harness-window__turn-process > summary::-webkit-details-marker {display:none;}
 .harness-window__turn-process > summary::after {content:"⌄";margin-left:auto;color:#7e8d9d;}
 .harness-window__turn-process[open] > summary::after {content:"⌃";}
 .harness-window__turn-process > summary small {color:#748496;}
+.harness-window__turn-metadata {display:flex;flex-wrap:wrap;gap:4px 12px;max-width:88%;margin-top:-8px;padding:0 4px;color:#748496;font-size:10px;line-height:1.4;}
+.harness-window__message--assistant + .harness-window__turn-metadata {align-self:flex-start;}
+.harness-window__turn-metadata span {white-space:nowrap;}
 .harness-window__turn-steps {display:grid;gap:2px;padding:0 0 6px 10px;}
 .harness-window__turn-empty {margin:0;padding:0 2px 8px;color:#748496;font-size:10px;}
 .harness-window__turn-step {min-width:0;color:#aab7c5;}

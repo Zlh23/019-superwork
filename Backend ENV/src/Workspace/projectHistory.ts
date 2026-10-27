@@ -159,7 +159,7 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.21.000";
+  version: "Alpha 1.22.000";
   projectVersionLabel: string;
   name: string;
   path: string;
@@ -486,7 +486,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.21.000",
+        version: "Alpha 1.22.000",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,

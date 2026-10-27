@@ -7,8 +7,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { formatTurnDuration, formatUsageWindow, HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
-import { activityFromPacket, buildCodexContext, buildCursorPrompt, buildHarnessUsage, codexThreadStartParams, cursorActivityFromPacket, cursorChatArgs, cursorCliFailure, cursorCommandCandidates, handleRequest, harnessProjectDataRoot, migrateConversationFiles, normalizeCursorModelId, parseCodexUsage, parseCursorModels, parseOpenAIModels, runLocalModelTurn, sanitizeUsageWindow, serializeActivityWrites, validateProviderConfig, validateRoleDraft } from '../../../../Harness ENV/src/Runtime/service.ts';
+import { HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
+import { buildCodexContext, codexThreadStartParams, handleRequest, harnessProjectDataRoot, migrateConversationFiles, parseOpenAIModels, runLocalModelTurn, validateProviderConfig, validateRoleDraft } from '../../../../Harness ENV/src/Runtime/service.ts';
 import { callHarnessMcpTool, closeHarnessMcp, listHarnessMcpTools, openHarnessMcp } from '../../../../Harness ENV/src/Runtime/backendMcpClient.ts';
 import { harnessMcpAllowsTool, HARNESS_MCP_TOOL_NAMES } from '../../../../Backend ENV/src/Harness Tools/harnessMcpPolicy.ts';
 
@@ -52,6 +52,24 @@ test('Harness roles require a named provider model and a role prompt', () => {
   });
   assert.throws(() => validateRoleDraft({ name: '无提示角色', provider: 'codex', model: 'gpt-6.1-sol', rolePrompt: '' }), /角色提示词/);
   assert.throws(() => validateRoleDraft({ name: '无模型角色', provider: 'local', model: '', rolePrompt: '有效提示' }), /绑定有效模型/);
+});
+
+test('Codex role stores prompt and model without Harness tool permissions', () => {
+  const role = validateRoleDraft({ name: 'Codex 助手', provider: 'codex', model: 'gpt-6.1-sol', configuration: 'low', rolePrompt: '始终遵循这个角色提示。', allowedTools: [] });
+  assert.deepEqual(role, { name: 'Codex 助手', description: '', provider: 'codex', model: 'gpt-6.1-sol', configuration: 'low', rolePrompt: '始终遵循这个角色提示。' });
+  assert.equal(Object.hasOwn(role, 'allowedTools'), false);
+  assert.throws(() => validateRoleDraft({ name: 'Codex 助手', provider: 'codex', model: 'gpt-6.1-sol', rolePrompt: '提示', allowedTools: ['read_source'] }), /不配置 Harness 工具权限/);
+});
+
+test('Codex conversation includes role prompt and requests its selected native CLI model', () => {
+  const context = buildCodexContext([{ role: 'user', content: '之前的消息' }, { role: 'assistant', content: '之前的回答' }], '现在的问题', '只负责解释。');
+  assert.match(context, /只负责解释/);
+  assert.match(context, /之前的消息/);
+  assert.match(context, /现在的问题/);
+  const params = codexThreadStartParams('gpt-6.1-sol', 'low');
+  assert.equal(params.model, 'gpt-6.1-sol');
+  assert.equal(params.config.model_reasoning_effort, 'low');
+  assert.equal(params.ephemeral, true);
 });
 
 test('OpenAI compatible model responses become selectable and deduplicate model IDs', () => {
@@ -117,7 +135,7 @@ test('Harness local model receives Backend tools, forwards calls, then continues
   const eventsFile = path.join(harnessProjectDataRoot(new URL('../../../../', import.meta.url).pathname), 'conversations', `${conversationId}.events.jsonl`);
   t.after(async () => { globalThis.fetch = originalFetch; await rm(eventsFile, { force: true }); });
   const deltas = [];
-  const answer = await runLocalModelTurn({ config: { baseUrl: 'http://model.test/v1' }, model: 'test-model', history: [], message: '读一下文件', rolePrompt: '先读取 Feature 契约。', conversationId, turnId: randomUUID(), signal: new AbortController().signal, emit: (event) => { if (event.type === 'delta') deltas.push(event.text); }, projectRoot: root });
+  const answer = await runLocalModelTurn({ config: { baseUrl: 'http://model.test/v1' }, model: 'test-model', history: [], message: '读一下文件', rolePrompt: '先读取 Feature 契约。', allowedTools: ['read_document'], conversationId, turnId: randomUUID(), signal: new AbortController().signal, emit: (event) => { if (event.type === 'delta') deltas.push(event.text); }, projectRoot: root });
   assert.equal(answer, '我读到了项目 Feature。');
   assert.deepEqual(deltas, ['我读到了项目 Feature。']);
   assert.deepEqual(requests[0].tools.map((tool) => tool.function.name), ['read_document']);
@@ -198,13 +216,13 @@ test('Harness settings replace the whole chat view, hide the sidebar, and separa
   assert.equal(dom.window.document.querySelector('.harness-window__sidebar'), null);
   assert.ok(dom.window.document.querySelector('[aria-label="Harness 设置分页"]'));
   assert.ok(dom.window.document.querySelector('.harness-window__role-form'));
-  assert.equal(dom.window.document.querySelector('.harness-window__settings-rows:not(.harness-window__role-list)'), null);
+  assert.ok(dom.window.document.querySelector('.harness-window__settings-tabs'));
   await selectSettingsPage(dom, '连接与用量');
-  assert.ok(dom.window.document.querySelector('.harness-window__settings-rows'));
+  assert.match(dom.window.document.querySelector('.harness-window__settings-grid').textContent, /Codex 连接/);
   assert.equal(dom.window.document.querySelector('.harness-window__role-form'), null);
   await selectSettingsPage(dom, '本地 API');
   assert.ok(dom.window.document.querySelector('input[type="url"]'));
-  assert.equal(dom.window.document.querySelector('.harness-window__settings-rows'), null);
+  assert.doesNotMatch(dom.window.document.querySelector('.harness-window__settings-grid').textContent, /Codex 连接/);
   await act(async () => { dom.window.document.querySelector('[aria-label="返回聊天"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.ok(dom.window.document.querySelector('.harness-window__sidebar'));
 });
@@ -231,7 +249,7 @@ test('Harness refreshes its conversation list when an external project event cha
 
 test('Harness displays the available provider model options', async (t) => {
   const { dom } = await mountHarness(t, (url) => {
-    if (url.searchParams.get('action') === 'models') return Response.json({ models: [{ model: 'codex-model', displayName: 'Codex 测试模型', defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '快速响应' }, { reasoningEffort: 'medium', description: '平衡' }] }] });
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [{ model: 'codex-model', displayName: 'Codex 测试模型', defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ effort: 'low', description: '快速响应' }, { effort: 'medium', description: '平衡' }] }] });
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
@@ -246,7 +264,6 @@ test('OpenAI compatible settings ask for a Base URL and API key without a defaul
   const { dom } = await mountHarness(t, (url) => {
     if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
-    if (url.searchParams.get('action') === 'usage') return Response.json({ usage: buildHarnessUsage(parseCodexUsage(null, { authenticated: false })) });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
   await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -259,7 +276,7 @@ test('OpenAI compatible settings ask for a Base URL and API key without a defaul
 
 test('Harness renders live-shaped reasoning options without React missing-key warnings', async (t) => {
   const { dom, errors } = await mountHarness(t, (url) => {
-    if (url.searchParams.get('action') === 'models') return Response.json({ models: [{ model: 'gpt-6.1-sol', displayName: 'GPT-6.1-Sol', defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: 'Fast responses' }, { reasoningEffort: 'medium', description: 'Balanced' }] }] });
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [{ model: 'gpt-6.1-sol', displayName: 'GPT-6.1-Sol', defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ effort: 'low', description: 'Fast responses' }, { effort: 'medium', description: 'Balanced' }] }] });
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
@@ -269,26 +286,40 @@ test('Harness renders live-shaped reasoning options without React missing-key wa
   assert.equal(errors.some((message) => message.includes('Each child in a list should have a unique "key" prop')), false, errors.join('\n'));
 });
 
-test('Harness tucks turn activity into a collapsed duration row with expandable action details', async (t) => {
+test('Harness nests each turn activity process inside its assistant message card', async (t) => {
+  let conversationId = '';
+  let currentTurnId = '';
+  let recordedActivities = [];
   const { dom } = await mountHarness(t, (url, init) => {
     if (init?.method === 'POST') {
-      const turnId = JSON.parse(init.body).turnId;
+      const request = JSON.parse(init.body);
+      conversationId = request.conversationId;
+      currentTurnId = request.turnId;
+      const turnId = currentTurnId;
       const packets = [
         { type: 'progress', label: 'Codex 正在整理推理摘要' },
         { type: 'activity', activity: { id: 'start', turnId, createdAt: '2026-10-27T00:00:00.000Z', kind: 'status', event: 'turn/started', details: { method: 'turn/started' } } },
+        { type: 'activity', activity: { id: 'turn-start', turnId, createdAt: '2026-10-27T00:00:00.000Z', kind: 'turn', event: '本轮开始', details: { startedAt: '2026-10-27T00:00:00.000Z', provider: 'codex', model: 'gpt-6.1-sol' } } },
         { type: 'activity', activity: { id: 'summary-1', turnId, createdAt: '2026-10-27T00:00:01.000Z', kind: 'reasoning-summary', event: 'Codex 推理摘要', text: '先比较', details: { itemId: 'reasoning-1', summaryIndex: 0 } } },
         { type: 'activity', activity: { id: 'summary-2', turnId, createdAt: '2026-10-27T00:00:01.100Z', kind: 'reasoning-summary', event: 'Codex 推理摘要', text: '两个选项。', details: { itemId: 'reasoning-1', summaryIndex: 0 } } },
         { type: 'activity', activity: { id: 'summary-final', turnId, createdAt: '2026-10-27T00:00:01.200Z', kind: 'reasoning-summary', event: 'Codex 推理摘要', details: { itemId: 'reasoning-1', summary: ['先比较两个选项。'] } } },
         { type: 'activity', activity: { id: 'command', turnId, createdAt: '2026-10-27T00:00:02.000Z', kind: 'tool', event: 'CLI 命令', details: { itemId: 'item-1', command: 'pwd', output: '/workspace' } } },
         { type: 'delta', text: '建议采用方案 A。' },
         { type: 'activity', activity: { id: 'complete', turnId, createdAt: '2026-10-27T00:00:03.000Z', kind: 'status', event: 'turn/completed', details: { method: 'turn/completed' } } },
+        { type: 'activity', activity: { id: 'turn-complete', turnId, createdAt: '2026-10-27T00:00:03.000Z', kind: 'turn', event: '本轮完成', details: { startedAt: '2026-10-27T00:00:00.000Z', completedAt: '2026-10-27T00:00:03.000Z', durationMs: 3000, usage: { inputTokens: 11, outputTokens: 7, totalTokens: 18 } } } },
         { type: 'done' },
       ];
+      recordedActivities = packets.filter((packet) => packet.type === 'activity').map((packet) => packet.activity);
       const body = packets.map((packet) => `data: ${JSON.stringify(packet)}\n\n`).join('');
       return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
     }
     if (url.searchParams.get('action') === 'models') return Response.json({ models: [{ model: 'gpt-6.1-sol', displayName: 'GPT-6.1-Sol' }] });
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'conversation') return Response.json({
+      conversation: { id: conversationId, title: '比较选项', provider: 'codex', model: 'gpt-6.1-sol', roleId: '12345678-1234-4234-8234-123456789abc' },
+      messages: [{ role: 'user', content: '比较选项', turnId: currentTurnId }, { role: 'assistant', content: '建议采用方案 A。', turnId: currentTurnId }],
+      activity: recordedActivities,
+    });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
   const textarea = dom.window.document.querySelector('textarea[aria-label="聊天消息"]');
@@ -298,7 +329,7 @@ test('Harness tucks turn activity into a collapsed duration row with expandable 
   const form = textarea.closest('form');
   await act(async () => {
     form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
   assert.match(dom.window.document.body.textContent, /先比较两个选项。/);
   assert.equal((dom.window.document.body.textContent.match(/先比较两个选项。/g) || []).length, 1);
@@ -307,7 +338,16 @@ test('Harness tucks turn activity into a collapsed duration row with expandable 
   assert.doesNotMatch(dom.window.document.body.textContent, /执行记录|流事件/);
   const process = dom.window.document.querySelector('.harness-window__turn-process');
   assert.ok(process);
+  const assistantCard = process.closest('.harness-window__message--assistant');
+  assert.ok(assistantCard);
+  assert.equal(assistantCard.open, false, 'message cards start collapsed');
+  assert.equal(dom.window.document.querySelector('.harness-window__message--user').open, false, 'user cards also start collapsed');
+  assert.match(dom.window.document.body.textContent, /Token 18（输入 11 · 输出 7）/);
+  assert.match(dom.window.document.body.textContent, /完成于/);
+  assert.equal(process.parentElement, assistantCard.querySelector('.harness-window__message-content'));
+  assert.match(assistantCard.textContent, /建议采用方案 A。/);
   assert.equal(process.open, false);
+  await act(() => { assistantCard.open = true; assistantCard.dispatchEvent(new dom.window.Event('toggle')); });
   await act(() => { process.open = true; process.dispatchEvent(new dom.window.Event('toggle')); });
   const command = [...process.querySelectorAll('.harness-window__turn-step > summary')].find((summary) => summary.textContent.includes('CLI 命令'));
   assert.ok(command);
@@ -330,7 +370,9 @@ test('Harness lets users switch to a saved chat and start a separate blank conve
   assert.match(dom.window.document.body.textContent, /历史消息内容/);
   const process = dom.window.document.querySelector('.harness-window__turn-process');
   assert.ok(process);
+  assert.equal(process.parentElement, process.closest('.harness-window__message--assistant')?.querySelector('.harness-window__message-content'));
   assert.equal(process.open, false);
+  assert.equal(process.closest('.harness-window__message--assistant').open, false);
   assert.doesNotMatch(dom.window.document.body.textContent, /执行记录|流事件/);
   await act(() => { process.open = true; process.dispatchEvent(new dom.window.Event('toggle')); });
   const command = process.querySelector('.harness-window__turn-step > summary');

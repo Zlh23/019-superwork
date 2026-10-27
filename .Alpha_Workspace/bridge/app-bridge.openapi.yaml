@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Alpha 1.21.000 App Bridge
-  version: Alpha 1.21.000
+  title: Alpha 1.22.000 App Bridge
+  version: Alpha 1.22.000
 paths:
   /api/projects:
     get:
@@ -398,7 +398,7 @@ components:
       additionalProperties: false
       properties:
         version:
-          const: Alpha 1.21.000
+          const: Alpha 1.22.000
         projectVersionLabel: *a1
         name: *a1
         path: *a1
@@ -467,6 +467,10 @@ components:
         sha256:
           type: string
           pattern: "^[a-f0-9]{64}$"
+        baselineBlob:
+          type: string
+          pattern: "^[a-f0-9]{40,64}$"
+          description: Git blob ID for the source snapshot explicitly confirmed with this ownership record.
         claims:
           type: array
           items:
@@ -517,6 +521,27 @@ components:
                             minimum: 1
                         minItems: 2
                         maxItems: 2
+                    declarationHashes:
+                      type: array
+                      items:
+                        type: string
+                        pattern: "^[a-f0-9]{64}$"
+                    sourceRanges:
+                      type: array
+                      items:
+                        type: array
+                        prefixItems:
+                          - type: integer
+                            minimum: 1
+                          - type: integer
+                            minimum: 1
+                        minItems: 2
+                        maxItems: 2
+                    segmentHashes:
+                      type: array
+                      items:
+                        type: string
+                        pattern: "^[a-f0-9]{64}$"
                   required: [name, ranges]
             required: [owner, tests]
       required: [sha256, claims]
@@ -551,6 +576,10 @@ components:
         sha256:
           type: string
           pattern: "^[a-f0-9]{64}$"
+        baselineBlob:
+          type: string
+          pattern: "^[a-f0-9]{40,64}$"
+          description: Git blob ID for the source snapshot explicitly confirmed with this ownership record.
         claims:
           type: array
           items:
