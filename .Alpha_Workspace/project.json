@@ -316,7 +316,27 @@
                         "path": "Backend ENV/src/Gateway/mcpServer.ts",
                         "line": 968
                       }
-                    },
+                    }
+                  ]
+                },
+                {
+                  "title": "MCP 客户端连接",
+                  "features": [
+                    {
+                      "summary": "Codex 与 Cursor 通过本机 Streamable HTTP 共用唯一 Backend MCP 服务。",
+                      "descriptionMarkdown": "本机 Alpha Workspace MCP 只通过 Backend 提供的 Streamable HTTP 入口 `http://127.0.0.1:9765/mcp` 暴露给 Agent。Codex 与 Cursor 使用同一个 URL 连接；多个客户端共享一个 Backend 进程，由 Backend 为各连接管理独立的 MCP session。\n\nMCP 连接配置只登记 HTTP URL，不启动或复制 MCP Server 进程。Backend 作为独立本机服务启动；客户端连接失败时提示 Backend 未启动或不可达，并允许重试。不得保留 stdio MCP 入口或按 Agent 分别启动完整工具服务。",
+                      "isFuture": false
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "aspect": "Domain",
+              "featureGroups": [
+                {
+                  "title": "外部接口",
+                  "features": [
                     {
                       "summary": "status(project, target?)",
                       "descriptionMarkdown": "# status(project, target?)\n\n## 输入\n- `project` — string，必填，项目目录名\n- `target` — McpTarget，可选，默认 main\n\n## 输出\nMCP tool result；文本载荷为 ProjectState，structuredContent.state 为 `{ project: string; target: McpTarget; warnings: string[] }`\n\n## 描述\n读取指定项目和 target 的最新结构状态。\n\n## 行为\n调用共享 `statusHandler`：读取项目、过滤当前 target 的 warnings，并以 MCP tool result 返回。",
@@ -335,6 +355,26 @@
                       "implementation": {
                         "path": "Backend ENV/src/Gateway/mcpServer.ts",
                         "line": 587
+                      }
+                    },
+                    {
+                      "summary": "project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult",
+                      "descriptionMarkdown": "# project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult\n\n## 输入\n- `project` — string，必填，projects 根目录下的单层项目目录名\n- `action` — 固定为 `initialize`\n- `name` — string，必填，Project 展示名\n- `summaryMarkdown` — string，必填，已确认的对外项目简介\n\n## 输出\n文本 payload `{ project, name, initialized }`，结构化响应另含最新 `state`\n\n## 描述\n为 projects 根目录下已存在、尚未注册的项目目录安全创建 Alpha Workspace 文档入口。\n\n## 行为\n确认目录可注册后原子创建最小 Project；返回创建结果与最新 state。",
+                      "isFuture": false,
+                      "title": "初始化既有项目",
+                      "implementation": {
+                        "path": "Backend ENV/src/Gateway/mcpServer.ts",
+                        "line": 589
+                      }
+                    },
+                    {
+                      "summary": "version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult",
+                      "descriptionMarkdown": "# version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult\n\n## 输入\n- `project` — string，必填，项目目录名\n- `action` — string，read 或 search 或 replace\n- `target` — string，仅 main，可选，默认 main\n- `version` — string，search 必填的完整版本名\n- `versionHistory` — VersionHistoryDTO，replace 必填\n\n## 输出\n含 state；read/replace 为含 versionHistory 的结果，search 为含 entry 的结果\n\n## 描述\n读取、按完整版本名精确检索或人工替换 Main 项目结构化版本历史。\n\n## 行为\nsearch 精确匹配单条 entry，无匹配则 MCP 错误；read/replace 返回完整历史；不自动生成或迁移内容。",
+                      "isFuture": false,
+                      "title": "管理版本历史",
+                      "implementation": {
+                        "path": "Backend ENV/src/Gateway/mcpServer.ts",
+                        "line": 596
                       }
                     },
                     {
@@ -388,16 +428,6 @@
                       }
                     },
                     {
-                      "summary": "version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult",
-                      "descriptionMarkdown": "# version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult\n\n## 输入\n- `project` — string，必填，项目目录名\n- `action` — string，read 或 search 或 replace\n- `target` — string，仅 main，可选，默认 main\n- `version` — string，search 必填的完整版本名\n- `versionHistory` — VersionHistoryDTO，replace 必填\n\n## 输出\n含 state；read/replace 为含 versionHistory 的结果，search 为含 entry 的结果\n\n## 描述\n读取、按完整版本名精确检索或人工替换 Main 项目结构化版本历史。\n\n## 行为\nsearch 精确匹配单条 entry，无匹配则 MCP 错误；read/replace 返回完整历史；不自动生成或迁移内容。",
-                      "isFuture": false,
-                      "title": "管理版本历史",
-                      "implementation": {
-                        "path": "Backend ENV/src/Gateway/mcpServer.ts",
-                        "line": 596
-                      }
-                    },
-                    {
                       "summary": "test_ownership(project: string, action: TestOwnershipAction, path?: string, claims?: TestCaseClaim[]): TestOwnershipResult",
                       "descriptionMarkdown": "# test_ownership(project: string, action: TestOwnershipAction, path?: string, claims?: TestCaseClaim[]): TestOwnershipResult\n\n## 输入\n- `project` — string，必填\n- `action` — list/read/create/update/delete\n- `path` — 项目内测试文件 POSIX 路径\n- `claims` — 完整 Feature 认领列表\n\n## 输出\nTestOwnershipResult（归属记录及当前 state）\n\n## 描述\n读取或维护项目测试用例的 Feature 归属。\n\n## 行为\n服务端计算测试文件 SHA-256；校验文件存在、owner 为现存 Feature、行段有效且不重叠。Interface 使用 groupTitle=Interface 和完整签名。",
                       "isFuture": false,
@@ -406,26 +436,6 @@
                         "path": "Backend ENV/src/Gateway/mcpServer.ts",
                         "line": 897
                       }
-                    },
-                    {
-                      "summary": "project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult",
-                      "descriptionMarkdown": "# project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult\n\n## 输入\n- `project` — string，必填，projects 根目录下的单层项目目录名\n- `action` — 固定为 `initialize`\n- `name` — string，必填，Project 展示名\n- `summaryMarkdown` — string，必填，已确认的对外项目简介\n\n## 输出\n文本 payload `{ project, name, initialized }`，结构化响应另含最新 `state`\n\n## 描述\n为 projects 根目录下已存在、尚未注册的项目目录安全创建 Alpha Workspace 文档入口。\n\n## 行为\n确认目录可注册后原子创建最小 Project；返回创建结果与最新 state。",
-                      "isFuture": false,
-                      "title": "初始化既有项目",
-                      "implementation": {
-                        "path": "Backend ENV/src/Gateway/mcpServer.ts",
-                        "line": 589
-                      }
-                    }
-                  ]
-                },
-                {
-                  "title": "MCP 客户端连接",
-                  "features": [
-                    {
-                      "summary": "Codex 与 Cursor 通过本机 Streamable HTTP 共用唯一 Backend MCP 服务。",
-                      "descriptionMarkdown": "本机 Alpha Workspace MCP 只通过 Backend 提供的 Streamable HTTP 入口 `http://127.0.0.1:9765/mcp` 暴露给 Agent。Codex 与 Cursor 使用同一个 URL 连接；多个客户端共享一个 Backend 进程，由 Backend 为各连接管理独立的 MCP session。\n\nMCP 连接配置只登记 HTTP URL，不启动或复制 MCP Server 进程。Backend 作为独立本机服务启动；客户端连接失败时提示 Backend 未启动或不可达，并允许重试。不得保留 stdio MCP 入口或按 Agent 分别启动完整工具服务。",
-                      "isFuture": false
                     }
                   ]
                 }
@@ -985,12 +995,12 @@
                   "features": [
                     {
                       "summary": "Feature Group 标题常态显示，不可折叠且不绘制外层卡片框。",
-                      "descriptionMarkdown": "Feature Group 标题始终显示为静态分组标题，不使用 `<details>`、折叠按钮或三角形，也不绘制外层卡片边框或背景。标题行在 State、普通 Feature Group 与 Interface 三个区域共用同一排版组件：标题靠左，计数徽章紧随标题，版本变化徽章排在计数后。普通 Feature Group 右侧显示当前组内 Feature 总数（包含 Future 占位项）；比较时再显示该组新增、移除和修改数量。计数与变化徽章不改变标题对齐方式。\n\nFeature Group 之间使用紧凑的垂直间距。\n\nState、普通 Feature Group 与 Interface 的标题及内容使用相同的左侧对齐线。普通 Feature Group 不得因嵌套在正文容器中额外缩进；正文容器的水平内边距应与 State 和 Interface 面板一致。\n\nFeature Group 标题文字使用所属 Aspect 的独立颜色；版本比较中的已移除标题仍使用删除红色。\n\nAspect 中可选 Feature 的内容区分为三个纵向区段，顺序固定：State、普通 Feature Groups、Interface。State 使用固定名称 `State` 的 Feature Group 并排在顶部；普通 Feature Groups 位于中间；固定名称 `Interface` 的 Feature Group 位于底部。State 与 Interface 各自保持独立的内容区，即使没有条目也显示固定标题与空状态提示；其他 Feature Group 不能使用这两个保留名称。分组标题保持常态显示、不可折叠，沿用本 Feature 的无卡片框样式。\n\nState、普通 Feature Groups 与 Interface 三个独立滚动区域均在右侧预留稳定的滚动条槽位，内容是否溢出不改变各区域的内容起始对齐位置。",
+                      "descriptionMarkdown": "Feature Group 标题始终显示为静态分组标题，不使用 `<details>`、折叠按钮或三角形，也不绘制外层卡片边框或背景。标题行在 State、普通 Feature Group 与 Interface 三个区域共用同一排版组件：标题靠左，计数徽章紧随标题，版本变化徽章排在计数后。普通 Feature Group 右侧显示当前组内 Feature 总数（包含 Future 占位项）；比较时再显示该组新增、移除和修改数量。计数与变化徽章不改变标题对齐方式。\n\nFeature Group 之间使用紧凑的垂直间距。\n\nState、普通 Feature Group 与 Interface 的标题及内容使用相同的左侧对齐线。普通 Feature Group 不得因嵌套在正文容器中额外缩进；正文容器的水平内边距应与 State 和 Interface 面板一致。\n\nFeature Group 标题文字使用所属 Aspect 的独立颜色；版本比较中的已移除标题仍使用删除红色。\n\nAspect 中可选 Feature 的内容区分为三个纵向区段，顺序固定：State、普通 Feature Groups、Interface。State 使用固定名称 `State` 的 Feature Group 并排在顶部；普通 Feature Groups 位于中间；固定名称 `Interface` 的 Feature Group 位于底部。State 与 Interface 各自保持独立的内容区，即使没有条目也显示固定标题与空状态提示；其他 Feature Group 不能使用这两个保留名称。分组标题保持常态显示、不可折叠，沿用本 Feature 的无卡片框样式。\n\nDomain 简介下方的「外部接口」组标题同样使用上述同一 Feature Group 标题栏组件与视觉层级，不另造折叠标题或外层卡片框；比较时同样显示组内增删改徽章。\n\nState、普通 Feature Groups 与 Interface 三个独立滚动区域均在右侧预留稳定的滚动条槽位，内容是否溢出不改变各区域的内容起始对齐位置。",
                       "isFuture": false
                     },
                     {
                       "summary": "点击任一 Feature 只切换阅读焦点，详情在阅读器显示。",
-                      "descriptionMarkdown": "State、普通 Feature 与 Interface 卡片均只切换阅读焦点，不在卡片下方展开详情。被选条目的完整说明统一显示在阅读器的“详情”视图中；State、Feature 和 Interface 共用同一阅读位置。点击 Feature 更新 URL Focus 并定位关联源码；点击 Interface 更新 Focus 并保留完整调用签名用于详情阅读器与源码归属。阅读器当前选择的“详情”或“源码”视图不因条目 Focus 改变。任何被 Focus 的State、普通 Feature 或 Interface 卡片，均以所属 Aspect 色显示额外外框。点击 State Feature、普通 Feature 或 Interface 会同步更新 URL Focus 并定位关联源码；三者使用同一 Focus 标识。\n\n当前视图中 `isFuture=true` 的 Feature 使用较大的空心圆点代替普通实心圆点，并在标题栏和阅读器的详情内容区域显示低对比度斜线纹理；`false` 或缺省仍用原圆点与普通背景。版本比较中的 `+`、`−`、`~` 变化符号继续代替圆点与未来状态样式。\n\nFuture 状态沿层级向上传递：只要某个上级可选标签（包括 Feature Group、Aspect、Domain 或 Environment）所包含的后代中至少有一个 `isFuture=true` 的 Feature，该标签的选择栏背景也显示与 Future Feature 一致的低对比度斜线纹理。该标记只提示后代存在未来占位 Feature，不改变标签选择、状态或版本比较行为。比较时，Feature 的变化符号不与项目圆点并列。点击 Feature 时同步选中该 Feature 并定位到其关联源码段。\n\nFeature 卡片标题直接使用 Feature 摘要，不额外添加“Feature”标签；Feature 详情不创建递归子卡片。\n\n标题栏直接显示该 Feature 当前源码认领的逻辑行数，按所有文件中直接认领给该项的闭区间长度求和，不重复计算 Aspect 或文件总行数。Interface 是固定 `Interface` Feature Group 中的 Feature 特化：统计时按其 `kind=interface` 认领及完整签名匹配，和普通 Feature 使用相同的行数、增删与占比规则。版本比较时两类条目均保留当前源码认领行数，并显示由当前/历史源码认领及逐文件 Git Diff 得出的新增、删除行数；每条变更行按对应快照中直接认领它的 Feature 或 Interface 归属。标题栏最右侧显示自底向上填充的窄竖条，其高度按同一 Aspect 中普通 Feature 与 Interface Feature 共同使用的行数刻度归一化，最高行数为 100%；比较时两侧快照共用一个最高值，避免量尺变化。\n\n标题栏最右侧的源码行数占比条使用当前 Aspect 的 Aspect 颜色；填充条与底槽都使用该颜色的对应明暗，不使用 Domain 颜色。\n\nFeature 标题栏不显示展开或收起三角形。",
+                      "descriptionMarkdown": "State、普通 Feature、Interface 与 Domain「外部接口」卡片均只切换阅读焦点，不在卡片下方展开详情。被选条目的完整说明统一显示在阅读器的“详情”视图中；State、Feature、Interface 与外部接口共用同一阅读位置。点击 Feature 更新 URL Focus 并定位关联源码；点击 Interface 更新 Focus 并保留完整调用签名用于详情阅读器与源码归属；点击外部接口走同一 Feature Focus/源码归属路径，但详情视图复用 Interface 结构化信息卡片。阅读器当前选择的“详情”或“源码”视图不因条目 Focus 改变。任何被 Focus 的卡片均以所属 Aspect 色显示额外外框。\n\n当前视图中 `isFuture=true` 的 Feature 使用较大的空心圆点代替普通实心圆点，并在标题栏和阅读器的详情内容区域显示低对比度斜线纹理；`false` 或缺省仍用原圆点与普通背景。版本比较中的 `+`、`−`、`~` 变化符号继续代替圆点与未来状态样式。\n\nFuture 状态沿层级向上传递：只要某个上级可选标签（包括 Feature Group、Aspect、Domain 或 Environment）所包含的后代中至少有一个 `isFuture=true` 的 Feature，该标签的选择栏背景也显示与 Future Feature 一致的低对比度斜线纹理。该标记只提示后代存在未来占位 Feature，不改变标签选择、状态或版本比较行为。比较时，Feature 的变化符号不与项目圆点并列。点击 Feature 时同步选中该 Feature 并定位到其关联源码段。\n\nFeature 卡片标题直接使用 Feature 摘要，不额外添加“Feature”标签；Feature 详情不创建递归子卡片。当 Feature 带有中文用途 `title`（Interface 与外部接口）时，共享 Feature 卡片主标题优先显示该 `title`，次级注记只显示方法名（如 HTTP 方法或可调用名），不把完整签名或输入/输出内容挤进列表卡片旁；完整签名与输入/输出仅在阅读器详情中展示。\n\n标题栏直接显示该 Feature 当前源码认领的逻辑行数，按所有文件中直接认领给该项的闭区间长度求和，不重复计算 Aspect 或文件总行数。Interface 是固定 `Interface` Feature Group 中的 Feature 特化：统计时按其 `kind=interface` 认领及完整签名匹配，和普通 Feature 使用相同的行数、增删与占比规则。版本比较时两类条目均保留当前源码认领行数，并显示由当前/历史源码认领及逐文件 Git Diff 得出的新增、删除行数；每条变更行按对应快照中直接认领它的 Feature 或 Interface 归属。标题栏最右侧显示自底向上填充的窄竖条，其高度按同一 Aspect 中普通 Feature 与 Interface Feature 共同使用的行数刻度归一化，最高行数为 100%；比较时两侧快照共用一个最高值，避免量尺变化。\n\n标题栏最右侧的源码行数占比条使用当前 Aspect 的 Aspect 颜色；填充条与底槽都使用该颜色的对应明暗，不使用 Domain 颜色。\n\nFeature 标题栏不显示展开或收起三角形。Domain 简介下的外部接口条目通过 DesignDescription 共享 Feature 卡片入口复用同一交互与统计：可键盘/鼠标选中、显示选中态与源码行数/变更统计，比较时显示增删改状态；点击后在现有阅读框读取自身结构化详情，不可只高亮卡片。Domain 特殊 Aspect 不进入普通 Aspect 分布。",
                       "isFuture": false
                     },
                     {
@@ -1000,7 +1010,7 @@
                     },
                     {
                       "summary": "每条 Feature 按整体差异显示 +、− 或 ~，只有 ~ 展示两版详情。",
-                      "descriptionMarkdown": "比较时以 Feature 词条为一个整体判定：旧版没有该 Feature、当前版存在时标记 `+` 并显示当前详情；当前版没有该 Feature、旧版存在时标记 `−` 并显示历史详情；同一 Feature 在两版都存在且详细描述或 `isFuture` 状态不同，标记 `~`；`isFuture` 缺省按 `false` 解释。展开后复用 Environment/Domain 的单栏 Git Diff 行布局显示共同文本、新增行和删除行。两版详情及状态相同则保留普通圆点，只显示一份详情。Feature 已存在但详情为空，后来补充了详情，仍属于 `~`。新增与移除 Feature 不创建缺失侧的对比栏。Feature 摘要是该词条的识别文本；摘要改名会表现为旧词条移除和新词条增加。 当 Feature 在当前版本被移除时，标题文字降低透明度并显示删除线；`−` 标记和红色左侧色条保持清晰可见。\n\n版本变化颜色统一为：`+` 使用新增绿色，`−` 使用删除红色，`~` 及其修改数量标记使用亮黄色；普通 Feature 与 Interface 共用此规则。\n\nFeature Group 标题徽章统计组内新增、移除和修改的 Feature，依次显示 `+N`、`−N`、`~N`；Environment、Domain 与 Aspect 标签徽章沿当前层级的 Feature 汇总这三类变化。零值不显示。Feature 标识不变、但标题、详细描述或 `isFuture` 状态改变时计为一个修改。Interface 是 Feature 特化，沿用相同规则。\n\nEnvironment、Domain 和 Aspect 的层级标签在有变化时，将 +N、−N、~N 徽章浮层显示在可点击标签的左上角；徽章不参与标签布局，不改变标签尺寸，零值隐藏。Feature Group 标题的变化徽章保持在标题文字后。",
+                      "descriptionMarkdown": "比较时以 Feature 词条为一个整体判定：旧版没有该 Feature、当前版存在时标记 `+` 并显示当前详情；当前版没有该 Feature、旧版存在时标记 `−` 并显示历史详情；同一 Feature 在两版都存在且详细描述或 `isFuture` 状态不同，标记 `~`；`isFuture` 缺省按 `false` 解释。展开后复用 Environment/Domain 的单栏 Git Diff 行布局显示共同文本、新增行和删除行。两版详情及状态相同则保留普通圆点，只显示一份详情。Feature 已存在但详情为空，后来补充了详情，仍属于 `~`。新增与移除 Feature 不创建缺失侧的对比栏。Feature 摘要是该词条的识别文本；摘要改名会表现为旧词条移除和新词条增加。 当 Feature 在当前版本被移除时，标题文字降低透明度并显示删除线；`−` 标记和红色左侧色条保持清晰可见。\n\n版本变化颜色统一为：`+` 使用新增绿色，`−` 使用删除红色，`~` 及其修改数量标记使用亮黄色；普通 Feature、Interface 与外部接口共用此规则。\n\nFeature Group 标题徽章统计组内新增、移除和修改的 Feature，依次显示 `+N`、`−N`、`~N`；Environment、Domain 与 Aspect 标签徽章沿当前层级的 Feature 汇总这三类变化。零值不显示。Feature 标识不变、但标题、详细描述或 `isFuture` 状态改变时计为一个修改。Interface 是 Feature 特化，沿用相同规则。\n\nEnvironment、Domain 和 Aspect 的层级标签在有变化时，将 +N、−N、~N 徽章浮层显示在可点击标签的左上角；徽章不参与标签布局，不改变标签尺寸，零值隐藏。Feature Group 标题的变化徽章保持在标题文字后。",
                       "isFuture": false
                     },
                     {
@@ -1010,7 +1020,7 @@
                     },
                     {
                       "summary": "State 与 Interface 是普通 Feature Group 名称；组内 Feature 与其他组使用相同的数据结构和阅读方式。",
-                      "descriptionMarkdown": "State 与 Interface 是固定的 Feature Group 名称，不定义独立的 Feature 类型。组内每项使用通用 Feature 字段；状态说明和接口契约写入普通 Feature 详情，身份由 Aspect 路径、Feature Group 标题与 Feature summary 共同确定。",
+                      "descriptionMarkdown": "State 与 Interface 是固定的 Feature Group 名称，不定义独立的 Feature 类型。组内每项使用通用 Feature 字段；状态说明和接口契约写入普通 Feature 详情，身份由 Aspect 路径、Feature Group 标题与 Feature summary 共同确定。Domain 特殊 Aspect 中的固定 Feature Group「外部接口」同样由普通 Feature 组成，在 Domain 简介下方通过 DesignDescription 共享 Feature 卡片渲染/交互入口（选中态、源码认领统计、版本对比增删改）；列表卡片中文 title 优先、方法注记次级，完整签名与输入/输出仅出现在阅读器中的 Interface 等价结构化详情。",
                       "isFuture": false
                     }
                   ]
@@ -1025,7 +1035,7 @@
                       "title": "Aspect 阅读面板",
                       "implementation": {
                         "path": "UI ENV/src/Documents/components/EnvironmentPanel.tsx",
-                        "line": 71
+                        "line": 91
                       }
                     }
                   ]
@@ -1195,7 +1205,7 @@
                   "features": [
                     {
                       "summary": "点击 Feature 或 Interface 后，详情阅读器显示所选条目的内容。",
-                      "descriptionMarkdown": "普通 Feature 与 Interface 卡片都只更新阅读焦点，不在卡片下方展开详情。所选条目的完整说明统一显示在阅读器的“详情”视图；普通 Feature 显示详细描述，State Feature 使用专用状态信息卡片，Interface 使用专用 Interface 信息卡片。Interface 卡片以唯一的中文用途标题作为主标题，完整真实调用签名作为次级信息；卡片内容固定分为“输入”“输出”“描述”三个专属区域，顺序固定且各自独立渲染。每个当前 Interface 的 descriptionMarkdown 必须依次包含非空的 `## 输入`、`## 输出`、`## 描述`；无输入写“无（无输入参数）”，void 输出写“无（返回类型 void）”，不得留空或写“未注明”。版本比较保留卡片结构，并在对应区域内显示差异。源码仍在相邻的“源码”视图中查看。阅读器视图是独立 Focus，切换 Feature、Interface 或文件不会更改用户选定的视图。Interface Feature 的 `title` 是唯一的中文用途标题，显示在卡片上；`summary` 保留真实可调用的接口签名，并在“详情”中显示。选中的卡片以所属 Aspect 色显示外框。Aspect 下层栏标题固定显示“Interface”，并显示该 Aspect 当前版本中非未来 Interface 的数量。 State Feature 的 state 对象会在详情阅读器中以侧边字段导航展示。侧边导航将状态名、类型、初始值合并为唯一的“状态定义”选项；选中后右侧同时展示这三项。持久化、写入方、读取方和生命周期仍作为后续独立选项，分别展示其值。默认选择“状态定义”，比较时各字段修改显示两版差异。",
+                      "descriptionMarkdown": "普通 Feature、Interface 与 Domain「外部接口」卡片都只更新阅读焦点，不在卡片下方展开详情。所选条目的完整说明统一显示在阅读器的“详情”视图；普通 Feature 显示详细描述，State Feature 使用专用状态信息卡片，Interface 与「外部接口」共用同一结构化 Interface 信息卡片（共享 renderer）。列表卡片只显示中文用途标题、方法注记（如 HTTP 方法名或可调用名）与源码行数，不把输入/输出内容挤进列表旁注记。详情卡片以中文用途标题作为主标题，完整真实调用签名作为次级信息；内容固定分为“输入”“输出”“描述”三个专属区域，顺序固定且各自独立渲染。每个当前 Interface / 外部接口的 descriptionMarkdown 必须依次包含非空的 `## 输入`、`## 输出`、`## 描述`；无输入写“无（无输入参数）”，void 输出写“无（返回类型 void）”，不得留空或写“未注明”。版本比较保留卡片结构，并在对应区域内显示差异。源码仍在相邻的“源码”视图中查看。阅读器视图是独立 Focus，切换 Feature、Interface、外部接口或文件不会更改用户选定的视图。Interface / 外部接口 Feature 的 `title` 是中文用途标题，显示在列表与详情主标题；`summary` 保留真实可调用签名，仅在详情中展示完整签名。选中的卡片以所属 Aspect 色显示外框。Aspect 下层栏标题固定显示“Interface”，并显示该 Aspect 当前版本中非未来 Interface 的数量。 State Feature 的 state 对象会在详情阅读器中以侧边字段导航展示。侧边导航将状态名、类型、初始值合并为唯一的“状态定义”选项；选中后右侧同时展示这三项。持久化、写入方、读取方和生命周期仍作为后续独立选项，分别展示其值。默认选择“状态定义”，比较时各字段修改显示两版差异。",
                       "isFuture": false
                     }
                   ]
@@ -1235,17 +1245,27 @@
                   "features": [
                     {
                       "summary": "EnvironmentPanel(props): ReactElement",
-                      "descriptionMarkdown": "# EnvironmentPanel(props): ReactElement\n\n## 输入\n- `props` — EnvironmentPanelProps，Environment 列表、比较状态、导航、Focus 回调与预览管理\n\n## 输出\nReactElement\n\n## 描述\n# EnvironmentPanel(props): ReactElement\n\n# EnvironmentPanel(props): ReactElement\n\n渲染 Environment/Domain 导航、overview 内容和对应的比较状态。",
+                      "descriptionMarkdown": "# EnvironmentPanel(props): ReactElement\n\n## 输入\n- `props` — EnvironmentPanelProps：Environment 列表、比较状态、导航、Focus 回调、预览管理，以及与 AspectPanel 共用的 Feature Focus、源码认领与 diff（`openFeatures` / `onOpenFeaturesChange` / `onSelectFeature` / `currentOwnership` / `previousOwnership` / `sourceDiffFiles`），用于 Domain 简介下外部接口 Feature 卡片\n\n## 输出\nReactElement\n\n## 描述\n渲染 Environment/Domain 导航、overview 内容与对应比较状态；Domain 简介下的「外部接口」通过 DesignDescription 共享 Feature 卡片入口渲染，传入 Domain Aspect 的 reading / previousReading、aspect path、ownership、diff 与 focus 回调。点击外部接口后由工作台阅读器复用 Interface 结构化详情 renderer，不在卡片旁展示输入/输出。",
                       "isFuture": false,
                       "title": "Environment 阅读面板",
                       "implementation": {
                         "path": "UI ENV/src/Documents/components/EnvironmentPanel.tsx",
-                        "line": 26
+                        "line": 35
+                      }
+                    },
+                    {
+                      "summary": "InterfaceFeatureDetails(props): ReactElement",
+                      "descriptionMarkdown": "# InterfaceFeatureDetails(props): ReactElement\n\n## 输入\n- `props` — InterfaceFeatureDetailsProps，含 title、previousTitle、signature、previousSignature、markdown、previousMarkdown、comparisonActive、currentLabel、previousLabel、currentPresent、previousPresent\n\n## 输出\nReactElement\n\n## 描述\n共享的 Interface / 外部接口结构化详情 renderer：主标题、完整签名，以及固定的输入、输出、描述分区；版本比较时在各分区内展示差异。布局上 header（标题+长签名）限高并可自滚动，输入/输出/描述分区保留最小可见高度，避免长签名在窄阅读栏把三区挤没。\n\n## 测试覆盖\n`workbenchDetailReader.test.mjs` 中「selecting an external interface focuses the shared Interface details reader」使用真实外部接口记录格式（`# summary` + `## 输入`/`## 输出`/`## 描述`，如「管理 Aspect」/aspect(...) 签名）覆盖 Domain「外部接口」列表卡片（中文 title + 方法注记、不含输入/输出）点击后进入阅读器 Focus，并由本组件渲染完整签名与三区非空具体内容，并覆盖版本比较下三区当前/历史差异正文的可见性。",
+                      "isFuture": false,
+                      "title": "Interface 结构化详情",
+                      "implementation": {
+                        "path": "UI ENV/src/Documents/components/InterfaceFeatureDetails.tsx",
+                        "line": 20
                       }
                     },
                     {
                       "summary": "describeFeatureChanges(added: number, removed: number): string",
-                      "descriptionMarkdown": "# describeFeatureChanges(added: number, removed: number): string\n\n## 输入\nadded: number\nremoved: number\n\n## 输出\nstring\n\n## 描述\n# describeFeatureChanges(added: number, removed: number): string\n\n# describeFeatureChanges(added: number, removed: number): string\n\n将增删数量转换为共享的可访问性徽章文字；零值不显示。",
+                      "descriptionMarkdown": "# describeFeatureChanges(added: number, removed: number): string\n\n## 输入\nadded: number\nremoved: number\n\n## 输出\nstring\n\n## 描述\n将增删数量转换为共享的可访问性徽章文字；零值不显示。",
                       "isFuture": false,
                       "title": "描述 Feature 变更",
                       "implementation": {
@@ -1255,7 +1275,7 @@
                     },
                     {
                       "summary": "ChangeBadge(props): ReactElement | null",
-                      "descriptionMarkdown": "# ChangeBadge(props): ReactElement | null\n\n## 输入\n- `props` — object，added、removed 与 className\n\n## 输出\nReactElement | null\n\n## 描述\n# ChangeBadge(props): ReactElement | null\n\n# ChangeBadge(props): ReactElement | null\n\n渲染统一的增删徽章，零增删时不显示。",
+                      "descriptionMarkdown": "# ChangeBadge(props): ReactElement | null\n\n## 输入\n- `props` — object，added、removed 与 className\n\n## 输出\nReactElement | null\n\n## 描述\n渲染统一的增删徽章，零增删时不显示。",
                       "isFuture": false,
                       "title": "变更徽标",
                       "implementation": {
@@ -1265,7 +1285,7 @@
                     },
                     {
                       "summary": "VersionHistoryControl({ history, projectName }): ReactElement",
-                      "descriptionMarkdown": "# VersionHistoryControl({ history, projectName }): ReactElement\n\n## 输入\n{ history, projectName }\n\n## 输出\nReactElement\n\n## 描述\n# VersionHistoryControl({ history, projectName }): ReactElement\n\n# VersionHistoryControl({ history, projectName }): ReactElement\n\n在项目详情位置提供版本历史入口，并在激活后显示可滚动的历史弹层。组件接收当前项目快照中的结构化 versionHistory 与项目名称，负责按钮和弹层的本地交互。",
+                      "descriptionMarkdown": "# VersionHistoryControl({ history, projectName }): ReactElement\n\n## 输入\n{ history, projectName }\n\n## 输出\nReactElement\n\n## 描述\n在项目详情位置提供版本历史入口，并在激活后显示可滚动的历史弹层。组件接收当前项目快照中的结构化 versionHistory 与项目名称，负责按钮和弹层的本地交互。",
                       "isFuture": false,
                       "title": "版本历史控件",
                       "implementation": {
@@ -1280,7 +1300,7 @@
                   "features": [
                     {
                       "summary": "Environment、Domain 与 Aspect 内容在各自的可滚动阅读面板中呈现。",
-                      "descriptionMarkdown": "Environment 简介保持普通 Markdown 正文，不使用说明卡片；其余 Environment、Domain 与 Aspect 内容在各自的可滚动阅读区域内呈现。Environment 的依赖和通信使用可展开说明卡片，其中通信按通信对象与 HTTP、MCP 等通信方法组合分组，标题格式为“通信对象：通信方法”（例如“前端：HTTP”）；Domain 简介也保持普通 Markdown 正文。\n\n依赖卡片标题使用简短摘要，展开内容保留完整条目；卡片默认收起，每张卡片独立展开和收起。通信对象与通信方法共同作为卡片标题；只有同一对象使用同一方法的端点、用途及契约才合并到该卡片的展开内容。说明卡片与可选 Feature 卡片视觉区分，不显示 Feature 圆点、Aspect 色条、Focus 外框、增删徽章或 Future 斜纹。标题和详情背景使用低对比、低饱和的近似颜色。Domain 简介区域分别显示该 Domain 下的 Feature 总数和 Interface 数量徽章。Feature 总数统计该 Domain 所有 Aspect 中全部 Feature Group 的条目，包含 State、Interface 与 Future 占位项；Interface 数量仍只统计非 Future Interface。\n\n版本比较保留依赖条目与通信方法的分类边界；修改项的行差异在展开区域内显示，新增和移除项各自呈现。Domain 简介按普通 Markdown 正文阅读器呈现差异。各内容面板仍在有限工作区内独立滚动。",
+                      "descriptionMarkdown": "Environment 简介保持普通 Markdown 正文，不使用说明卡片；其余 Environment、Domain 与 Aspect 内容在各自的可滚动阅读区域内呈现。Environment 的依赖和通信使用可展开说明卡片，其中通信按通信对象与 HTTP、MCP 等通信方法组合分组，标题格式为“通信对象：通信方法”（例如“前端：HTTP”）；Domain 简介也保持普通 Markdown 正文。\n\n依赖卡片标题使用简短摘要，展开内容保留完整条目；卡片默认收起，每张卡片独立展开和收起。通信对象与通信方法共同作为卡片标题；只有同一对象使用同一方法的端点、用途及契约才合并到该卡片的展开内容。说明卡片与可选 Feature 卡片视觉区分，不显示 Feature 圆点、Aspect 色条、Focus 外框、增删徽章或 Future 斜纹。标题和详情背景使用低对比、低饱和的近似颜色。Domain 简介区域分别显示该 Domain 下的 Feature 总数和 Interface 数量徽章。Feature 总数统计该 Domain 所有普通 Aspect 中全部 Feature Group 的条目，包含 State、Interface 与 Future 占位项；不把 Domain 特殊 Aspect（外部接口）计入该总数，也不将其加入普通 Aspect 分布。Interface 数量仍只统计非 Future Interface。\n\nDomain 简介下方的「外部接口」是 Domain 特殊 Aspect 中固定 Feature Group「外部接口」的 Feature 列表。组标题复用与普通 Feature Group 相同的标题栏组件与视觉层级：常态显示、不可折叠、不绘制外层卡片框，标题靠左、计数徽章紧随其后；比较时同样显示组内增删改徽章。组内每项必须通过 DesignDescription 共享 Feature 卡片渲染/交互入口复用（不再手写一份静态 feature-card）：鼠标/键盘可选中、显示选中态、源码认领行数与比较增删统计。列表卡片只显示中文用途 `title`、方法注记（与 Interface 列表相同规则，不展示完整签名或输入/输出）与源码行数；点击后进入现有阅读器 Focus，并由工作台复用 Interface 结构化详情 renderer 展示标题、完整签名、输入、输出与描述（含当前/历史比较）。传入 Domain Aspect 的 reading、previousReading、aspect path、ownership、diff files 与 focus callbacks；比较时即使 Domain 简介变化，仍用 previousReading 中的外部接口参与卡片对比。数量至少为 1 时显示整组；数量为 0 时隐藏整组，不显示空态。Domain 特殊 Aspect 不进入普通 Aspect 分布。\n\n版本比较保留依赖条目与通信方法的分类边界；修改项的行差异在展开区域内显示，新增和移除项各自呈现。Domain 简介按普通 Markdown 正文阅读器呈现差异。各内容面板仍在有限工作区内独立滚动。",
                       "isFuture": false
                     }
                   ]
@@ -1321,7 +1341,7 @@
                     },
                     {
                       "summary": "Aspect 阅读区接收当前与历史源码认领及 Git Diff 数据，为 Feature 卡片提供源码行数统计。",
-                      "descriptionMarkdown": "工作台将当前快照的源码认领、历史快照的源码认领及所选 Aspect 的逐文件 Git Diff 传给 Aspect 文档阅读区；由 Feature 阅读组件按 Feature owner 计算当前源码行数和版本增删行数。",
+                      "descriptionMarkdown": "工作台将当前快照的源码认领、历史快照的源码认领及所选 Aspect 的逐文件 Git Diff 传给 Aspect 文档阅读区；由 Feature 阅读组件按 Feature owner 计算当前源码行数和版本增删行数。Domain 特殊 Aspect「外部接口」同样接收这些数据以计算列表卡片源码统计。",
                       "isFuture": false
                     },
                     {
@@ -1331,7 +1351,7 @@
                     },
                     {
                       "summary": "阅读器详情视图展示所选 Feature 或 Interface 的完整内容。",
-                      "descriptionMarkdown": "阅读器提供“详情”“源码”“测试”三个页签，顺序固定为：详情、源码、测试。详情视图展示所选普通 Feature 的详细描述；State Feature 与 Interface 分别使用专用信息卡片。Interface 卡片以唯一的中文用途标题作为主标题，展示完整真实调用签名；卡片内容区按固定顺序划分“输入”“输出”“描述”三个专属区域。对应 Interface 的 descriptionMarkdown 必须依次包含非空 `## 输入`、`## 输出`、`## 描述`；无输入使用“无（无输入参数）”，void 输出使用“无（返回类型 void）”，不得空缺或使用“未注明”。历史版本比较保留三个区域，并在所属区域内显示差异。点击 Feature 或 Interface 只更新阅读焦点，不展开卡片；阅读器当前页签独立保持，不随内容焦点变化。\n\n测试视图复用同一 Feature Focus，读取当前项目该 Feature 直接认领的测试用例。\n\n测试视图中的每个关联用例以可展开卡片呈现。收起时，卡片标题是简短中文摘要；展开后显示场景说明、示例输入、预期输出和验证依据。验证依据至少包含测试文件与源码行段，并可展示对应断言；只展示实际登记或测试源码中的内容，不把预期结果伪称为已运行结果。Interface 仍遵循同一规则。\n\n测试用例卡片以原生可展开项呈现：收起标题优先使用 `test_ownership` 中的简短中文 `title`，未登记时使用当前 Feature/Interface 的中文用途标题并压缩显示；展开后显示场景、已登记的示例输入和预期输出、测试文件/声明行段及实际 `test()` 调用正文。测试正文用于查看真实样例和断言；预期输出只表示测试约定，不冒充本次运行结果。`test_ownership` 的单条用例可保存 `title`、`scenario`、`input`、`expectedOutput` 与 `evidence`。",
+                      "descriptionMarkdown": "阅读器提供“详情”“源码”“测试”三个页签，顺序固定为：详情、源码、测试。详情视图展示所选普通 Feature 的详细描述；State Feature 使用专用信息卡片；Interface 与 Domain「外部接口」复用同一结构化 Interface 信息卡片（标题、完整签名、输入、输出、描述），含当前/历史版本比较。列表侧不展示输入/输出。对应 Interface / 外部接口的 descriptionMarkdown 必须依次包含非空 `## 输入`、`## 输出`、`## 描述`；无输入使用“无（无输入参数）”，void 输出使用“无（返回类型 void）”，不得空缺或使用“未注明”。点击 Feature、Interface 或外部接口只更新阅读焦点并在阅读框读取自身内容，不在卡片下展开；阅读器当前页签独立保持，不随内容焦点变化。\n\n测试视图复用同一 Feature Focus，读取当前项目该 Feature 直接认领的测试用例。\n\n测试视图中的每个关联用例以可展开卡片呈现。收起时，卡片标题是简短中文摘要；展开后显示场景说明、示例输入、预期输出和验证依据。验证依据至少包含测试文件与源码行段，并可展示对应断言；只展示实际登记或测试源码中的内容，不把预期结果伪称为已运行结果。Interface 与外部接口仍遵循同一规则。\n\n测试用例卡片以原生可展开项呈现：收起标题优先使用 `test_ownership` 中的简短中文 `title`，未登记时使用当前 Feature/Interface 的中文用途标题并压缩显示；展开后显示场景、已登记的示例输入和预期输出、测试文件/声明行段及实际 `test()` 调用正文。测试正文用于查看真实样例和断言；预期输出只表示测试约定，不冒充本次运行结果。`test_ownership` 的单条用例可保存 `title`、`scenario`、`input`、`expectedOutput` 与 `evidence`。",
                       "isFuture": false
                     },
                     {
@@ -1341,8 +1361,12 @@
                     },
                     {
                       "summary": "项目工具栏固定为两行，首行放置项目选择与无外框刷新图标；次行左侧以纯文本显示当前版本，右侧提供历史版本下拉对比。",
-                      "descriptionMarkdown": "项目工具栏依次呈现项目选择下拉菜单、刷新按钮、Harness 聊天按钮、当前版本号和历史版本对比控件。Harness 按钮打开工作台内的非模态聊天浮窗。工具栏不包含视图切换控件。",
-                      "isFuture": false
+                      "descriptionMarkdown": "项目工具栏依次呈现项目选择下拉菜单、刷新按钮、Harness 聊天按钮、当前版本号和历史版本对比控件。单独的刷新按钮点击后执行与浏览器完整重新载入页面等价的动作（例如 `window.location.reload()`）：重新加载整页并重新执行前端的 Backend 数据请求；不负责重启 Backend 服务进程，也不只刷新当前所选项目数据或调用 `router.refresh`。Harness 按钮打开工作台内的非模态聊天浮窗。工具栏不包含视图切换控件。其他入口（如 Backend 连接失败时的重试）仍可单独重新请求项目目录与当前项目，行为不变。",
+                      "isFuture": false,
+                      "implementation": {
+                        "path": "UI ENV/src/Layout/components/DocumentWorkbench.tsx",
+                        "line": 407
+                      }
                     },
                     {
                       "summary": "工作台提供独立 Harness 聊天浮窗，可创建和切换多条对话并选择 Codex、Cursor CLI 或本地模型。",
@@ -2046,7 +2070,7 @@
                   "features": [
                     {
                       "summary": "Harness 可创建、切换并恢复多条独立聊天对话。",
-                      "descriptionMarkdown": "用户可以开始一条新对话，从会话列表切换到已保存的对话，并在服务或 UI 重启后查看历史消息。每条会话拥有独立标识、标题/更新时间及完整可见消息记录；开始新对话不会覆盖其他会话。Codex 每轮使用临时 App Server 线程，并只把可见的用户与助手消息重放为后续上下文；Cursor 对话则保存并恢复对应的 Cursor CLI 会话 ID，由 CLI 维护该会话自身的上下文；从其他提供方切换至 Cursor 时，仅把已显示的用户和助手消息交给 Cursor CLI。两种 Agent 的推理摘要、CLI/MCP 调用、工具结果及其他执行记录单独持久化，不由 Harness 回灌后续上下文。对话与执行记录保存在本机 Harness 数据目录，不写入 Alpha Workspace 项目文档或 Git。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（会话、消息、执行记录持久化及可见对话上下文重建）、`UI ENV/src/Layout/components/HarnessWindow.tsx`（会话创建、切换和执行记录）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（可见对话上下文排除执行记录、恢复已保存的执行记录）。",
+                      "descriptionMarkdown": "用户可以开始一条新对话，从会话列表切换到已保存的对话，并在服务或 UI 重启后查看历史消息。每条会话拥有独立标识、标题/更新时间及完整可见消息记录；开始新对话不会覆盖其他会话。Codex 每轮使用临时 App Server 线程，并只把可见的用户与助手消息重放为后续上下文；Cursor 对话则保存并恢复对应的 Cursor CLI 会话 ID，由 CLI 维护该会话自身的上下文；从其他提供方切换至 Cursor 时，仅把已显示的用户和助手消息交给 Cursor CLI。两种 Agent 的推理摘要、CLI/MCP 调用、工具结果及其他执行记录单独持久化，不由 Harness 回灌后续上下文。对话与执行记录默认保存在当前项目 `.Alpha_Workspace/harness/conversations/`，与项目绑定并保留在本机；该目录由 `.gitignore` 排除，避免聊天内容意外进入 Git。首次启动新目录时，Harness 将旧的全局 Harness 对话记录复制到项目目录，保留旧目录作为本地备份；冲突时停止迁移并保留两边数据。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（会话、消息、执行记录持久化及可见对话上下文重建）、`UI ENV/src/Layout/components/HarnessWindow.tsx`（会话创建、切换和执行记录）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（可见对话上下文排除执行记录、恢复已保存的执行记录）。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（项目内数据目录、首次迁移和对话/消息/活动持久化）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（默认数据路径、迁移文件与冲突时不覆盖源数据）。",
                       "isFuture": false
                     }
                   ]
@@ -2056,7 +2080,7 @@
                   "features": [
                     {
                       "summary": "Harness 支持使用 Codex 与 Cursor CLI Agent，并支持连接任意 OpenAI 兼容 API。",
-                      "descriptionMarkdown": "Codex 通过本机 Codex App Server 在项目根目录中运行，并继承当前 Codex CLI 配置中的工具、MCP、沙箱和审批设置。Cursor 通过本机 Cursor Agent CLI 的非交互流式模式在项目根目录运行，读取用户现有的 Cursor CLI 登录、模型和 MCP 配置；为使 headless Agent 能在当前工作区运行，Harness 对当前项目传入 `--trust` 和 `--force`，但不传入 `--approve-mcps`，MCP 审批仍遵循 Cursor CLI 自身配置。两种 Agent CLI 均可使用终端、MCP、文件操作等 Agent 工具。Harness 从 Cursor CLI 模型列表分别解析模型 ID 与展示名，并在请求时传递模型 ID；已保存的旧格式模型名会规范化为模型 ID。用户可在 Harness 中选择 Cursor CLI 提供的模型。\n\n本地模型设置接受任意 HTTP 或 HTTPS OpenAI 兼容 API Base URL 与可选 API Key，凭据只保存在本机且不发送到浏览器。保存连接时 Harness 从 Base URL 的 `/models` 读取模型列表；用户在每条 Harness 对话内选择当前模型，该选择随对话保存。发送消息时使用兼容 API 的 `/chat/completions` 接口。不要求在连接设置中填写默认模型。\n\n每轮对话的可见 CLI/MCP/文件操作及状态会单独持久化并显示在回答过程折叠栏中；Agent 提供的隐藏思考不进入活动记录。Harness 侧执行记录不拼接进后续上下文；Codex 只重放可见用户/助手消息，Cursor 的会话上下文由 Cursor CLI 会话自身管理。不采集或展示隐藏原始推理内容。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（Codex App Server、Cursor CLI、OpenAI 兼容 API 流程、摘要和事件日志）、`UI ENV/src/Layout/components/HarnessWindow.tsx`（提供方与对话模型选择、连接设置、过程栏和确认交互）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（CLI 配置继承、Cursor 流事件处理、模型连接与列表、上下文隔离及逐项折叠 UI）。",
+                      "descriptionMarkdown": "Codex 通过本机 Codex App Server 在项目根目录中运行，并继承当前 Codex CLI 配置中的工具、MCP、沙箱和审批设置。Cursor 通过本机 Cursor Agent CLI 的非交互流式模式在项目根目录运行，读取用户现有的 Cursor CLI 登录、模型和 MCP 配置；为使 headless Agent 能在当前工作区运行，Harness 对当前项目传入 `--trust` 和 `--force`，但不传入 `--approve-mcps`，MCP 审批仍遵循 Cursor CLI 自身配置。两种 Agent CLI 均可使用终端、MCP、文件操作等 Agent 工具。Harness 从 Cursor CLI 模型列表分别解析模型 ID 与展示名，并在请求时传递模型 ID；已保存的旧格式模型名会规范化为模型 ID。用户可在 Harness 中选择 Cursor CLI 提供的模型。\n\n本地模型设置接受任意 HTTP 或 HTTPS OpenAI 兼容 API Base URL 与可选 API Key，凭据只保存在本机且不发送到浏览器。保存连接时 Harness 从 Base URL 的 `/models` 读取模型列表；用户在每条 Harness 对话内选择当前模型，该选择随对话保存。发送消息时使用兼容 API 的 `/chat/completions` 接口。不要求在连接设置中填写默认模型。\n\n每轮对话的可见 CLI/MCP/文件操作及状态会单独持久化并显示在回答过程折叠栏中；Agent 提供的隐藏思考不进入活动记录。Harness 侧执行记录不拼接进后续上下文；Codex 只重放可见用户/助手消息，Cursor 的会话上下文由 Cursor CLI 会话自身管理。不采集或展示隐藏原始推理内容。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（Codex App Server、Cursor CLI、OpenAI 兼容 API 流程、摘要和事件日志）、`UI ENV/src/Layout/components/HarnessWindow.tsx`（提供方与对话模型选择、连接设置、过程栏和确认交互）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（CLI 配置继承、Cursor 流事件处理、模型连接与列表、上下文隔离及逐项折叠 UI）。\n\nHarness 设置在“用量”卡片中读取 Codex App Server 的 `account/rateLimits/read`，仅向 UI 返回主/次用量窗口的已用/剩余百分比、窗口时长和重置时间，不暴露账号标识、令牌或额度原始对象；未登录或协议不可用时显示不可用状态。设置打开时自动读取，并支持手动刷新。当前 Cursor Agent CLI 未提供可读取订阅用量的 CLI 接口，因此 UI 明确提示前往 Cursor Usage / Spending 面板查看，不推算或伪造剩余额度。\n\n实现证据：`Harness ENV/src/Runtime/service.ts`（Codex 用量查询、字段净化与 `/api/harness?action=usage`）、`UI ENV/src/Layout/components/HarnessWindow.tsx`（自动刷新、手动刷新及加载/错误/更新时间显示）、`UI ENV/src/Layout/layout.css`（分区卡片设置布局）。\n\n测试证据：`UI ENV/test/features/layout/harnessWindow.test.mjs`（用量字段净化与失败状态、设置用量展示/刷新、Cursor 无可查询额度提示）。",
                       "isFuture": false
                     }
                   ]
@@ -2896,9 +2920,6 @@
               334
             ]
           ],
-          "segmentHashes": [
-            "c0ed2e3210921af969d499741dccac2fef193003853d83189d45e64b26a0c219"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -2907,6 +2928,9 @@
               ],
               "pseudocode": "1-334 行实现：MCP 工具在单一项目主文档上操作。"
             }
+          ],
+          "segmentHashes": [
+            "c0ed2e3210921af969d499741dccac2fef193003853d83189d45e64b26a0c219"
           ]
         },
         {
@@ -2922,9 +2946,6 @@
               365
             ]
           ],
-          "segmentHashes": [
-            "d907be75a26220732cdab3b626a798344d2f932cfcdb10ba559b2cba0b5b8ead"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -2933,6 +2954,9 @@
               ],
               "pseudocode": "335-365 行实现：Environment、Domain 与 Aspect 使用层级 path 定位文档。"
             }
+          ],
+          "segmentHashes": [
+            "d907be75a26220732cdab3b626a798344d2f932cfcdb10ba559b2cba0b5b8ead"
           ]
         },
         {
@@ -2952,10 +2976,6 @@
               967
             ]
           ],
-          "segmentHashes": [
-            "41699e91ce837620b699ba05a1732e84d62fd12c13e223a4be03ba2b3b47b64b",
-            "1ca4f525f77a64522556dbf0588c689033917599d6ebaec011fddd29b0b52024"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -2971,13 +2991,17 @@
               ],
               "pseudocode": "964-967 行实现：所有 MCP 工具响应都附带最新项目 state。"
             }
+          ],
+          "segmentHashes": [
+            "41699e91ce837620b699ba05a1732e84d62fd12c13e223a4be03ba2b3b47b64b",
+            "1ca4f525f77a64522556dbf0588c689033917599d6ebaec011fddd29b0b52024"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "status(project, target?)"
           },
           "ranges": [
@@ -2985,9 +3009,6 @@
               585,
               586
             ]
-          ],
-          "segmentHashes": [
-            "f2c9d4b04937de1c5d0f84ec6a3595e854b0dcd19dd9d7a54e5a46ffe74b15ab"
           ],
           "pseudocodeSegments": [
             {
@@ -2997,13 +3018,16 @@
               ],
               "pseudocode": "585-586 行实现：status(project, target?)"
             }
+          ],
+          "segmentHashes": [
+            "f2c9d4b04937de1c5d0f84ec6a3595e854b0dcd19dd9d7a54e5a46ffe74b15ab"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "state(project, target?)"
           },
           "ranges": [
@@ -3011,9 +3035,6 @@
               587,
               588
             ]
-          ],
-          "segmentHashes": [
-            "fcc04200a6d9a78a845da579f08a3941153ad248e5bb6814fed2d30041fcd146"
           ],
           "pseudocodeSegments": [
             {
@@ -3023,13 +3044,16 @@
               ],
               "pseudocode": "587-588 行实现：state(project, target?)"
             }
+          ],
+          "segmentHashes": [
+            "fcc04200a6d9a78a845da579f08a3941153ad248e5bb6814fed2d30041fcd146"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult"
           },
           "ranges": [
@@ -3037,9 +3061,6 @@
               589,
               595
             ]
-          ],
-          "segmentHashes": [
-            "72fc0a1391f5a36dc5a4289dbecd967088ea959665d2a990d42d05e60a2db506"
           ],
           "pseudocodeSegments": [
             {
@@ -3049,13 +3070,16 @@
               ],
               "pseudocode": "589-595 行实现：project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult"
             }
+          ],
+          "segmentHashes": [
+            "72fc0a1391f5a36dc5a4289dbecd967088ea959665d2a990d42d05e60a2db506"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult"
           },
           "ranges": [
@@ -3063,9 +3087,6 @@
               596,
               602
             ]
-          ],
-          "segmentHashes": [
-            "a27d355748c394c8ee7695416eac1c96945a889d487f0bc93fd9ca2d29cc6138"
           ],
           "pseudocodeSegments": [
             {
@@ -3075,13 +3096,16 @@
               ],
               "pseudocode": "596-602 行实现：version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult"
             }
+          ],
+          "segmentHashes": [
+            "a27d355748c394c8ee7695416eac1c96945a889d487f0bc93fd9ca2d29cc6138"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "search(project, query, target?, types?, limit?)"
           },
           "ranges": [
@@ -3089,9 +3113,6 @@
               603,
               612
             ]
-          ],
-          "segmentHashes": [
-            "e646b05ddc9111c145e0b7d4c31757387002f2ba6b5b94b10ff14e617647a1b9"
           ],
           "pseudocodeSegments": [
             {
@@ -3101,13 +3122,16 @@
               ],
               "pseudocode": "603-612 行实现：search(project, query, target?, types?, limit?)"
             }
+          ],
+          "segmentHashes": [
+            "e646b05ddc9111c145e0b7d4c31757387002f2ba6b5b94b10ff14e617647a1b9"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "environment(project, action, target?, path?, overview?, scope?, projectName?, summaryMarkdown?, versionLabel?)"
           },
           "ranges": [
@@ -3115,9 +3139,6 @@
               613,
               681
             ]
-          ],
-          "segmentHashes": [
-            "80f7598720292123eeeb08662aafc58d9209e59bf88eba91d330a64252397875"
           ],
           "pseudocodeSegments": [
             {
@@ -3127,13 +3148,16 @@
               ],
               "pseudocode": "613-681 行实现：environment(project, action, target?, path?, overview?, scope?, projectName?, summaryMarkdown?, versionLabel?)"
             }
+          ],
+          "segmentHashes": [
+            "80f7598720292123eeeb08662aafc58d9209e59bf88eba91d330a64252397875"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "domain(project, action, target?, path?, introMarkdown?)"
           },
           "ranges": [
@@ -3141,9 +3165,6 @@
               682,
               730
             ]
-          ],
-          "segmentHashes": [
-            "9caafb38e008360e8a6188b0308be457d50f0723360ba6f5ed7f6240e9197800"
           ],
           "pseudocodeSegments": [
             {
@@ -3153,13 +3174,16 @@
               ],
               "pseudocode": "682-730 行实现：domain(project, action, target?, path?, introMarkdown?)"
             }
+          ],
+          "segmentHashes": [
+            "9caafb38e008360e8a6188b0308be457d50f0723360ba6f5ed7f6240e9197800"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "aspect(project: string, action: string, target?: string, path?: string, signature?: string, featureGroups?: FeatureGroup[]): AspectResult"
           },
           "ranges": [
@@ -3167,9 +3191,6 @@
               731,
               798
             ]
-          ],
-          "segmentHashes": [
-            "2daf1b13d8cb66b0b8cd6832d94e01d4a4d898dd6222972c405d3d4638d1a711"
           ],
           "pseudocodeSegments": [
             {
@@ -3179,13 +3200,16 @@
               ],
               "pseudocode": "731-798 行实现：aspect(project: string, action: string, target?: string, path?: string, signature?: string, featureGroups?: FeatureGroup[]): AspectResult"
             }
+          ],
+          "segmentHashes": [
+            "2daf1b13d8cb66b0b8cd6832d94e01d4a4d898dd6222972c405d3d4638d1a711"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "source_ownership(project: string, action: SourceOwnershipAction, path?: string, claims?: SourceClaim[]): SourceOwnershipResult"
           },
           "ranges": [
@@ -3193,9 +3217,6 @@
               799,
               896
             ]
-          ],
-          "segmentHashes": [
-            "7f159f29fb641c08df474a8e0408922a5865ec6a44a5bc2c37b429b4299b572e"
           ],
           "pseudocodeSegments": [
             {
@@ -3205,13 +3226,16 @@
               ],
               "pseudocode": "799-896 行实现：source_ownership(project: string, action: SourceOwnershipAction, path?: string, claims?: SourceClaim[]): SourceOwnershipResult"
             }
+          ],
+          "segmentHashes": [
+            "7f159f29fb641c08df474a8e0408922a5865ec6a44a5bc2c37b429b4299b572e"
           ]
         },
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "test_ownership(project: string, action: TestOwnershipAction, path?: string, claims?: TestCaseClaim[]): TestOwnershipResult"
           },
           "ranges": [
@@ -3219,9 +3243,6 @@
               897,
               963
             ]
-          ],
-          "segmentHashes": [
-            "157552146470a926605f7a46ab2d920081854730b8432c50f73b2b68e40530b5"
           ],
           "pseudocodeSegments": [
             {
@@ -3231,6 +3252,9 @@
               ],
               "pseudocode": "897-963 行实现：test_ownership(project: string, action: TestOwnershipAction, path?: string, claims?: TestCaseClaim[]): TestOwnershipResult"
             }
+          ],
+          "segmentHashes": [
+            "157552146470a926605f7a46ab2d920081854730b8432c50f73b2b68e40530b5"
           ]
         },
         {
@@ -3246,9 +3270,6 @@
               973
             ]
           ],
-          "segmentHashes": [
-            "5a40cb81c9db25125f6c0d8ee7f7bb57a719005d19c5339abedee9f6483c6d65"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -3257,6 +3278,9 @@
               ],
               "pseudocode": "968-973 行实现：createMcpHandler(): { transport: StreamableHTTPServerTransport; ready: Promise<void>; close: () => Promise<void> }"
             }
+          ],
+          "segmentHashes": [
+            "5a40cb81c9db25125f6c0d8ee7f7bb57a719005d19c5339abedee9f6483c6d65"
           ]
         }
       ]
@@ -3512,7 +3536,7 @@
       ]
     },
     "Backend ENV/src/Workspace/loadProject.ts": {
-      "sha256": "0beb17b35513be5eacc429b7779377f84de0cd98905bc7ff5a2524f0f5568f73",
+      "sha256": "8fe309f1e63b299624a27336c2c5394eca2c742c4ce0153377b7fb2c2db78fcc",
       "claims": [
         {
           "owner": {
@@ -3544,7 +3568,7 @@
             }
           ],
           "segmentHashes": [
-            "bcf2269681b0f6186ff73b9148342324ba4ec23819ca2fc2c65a11efb59362c6"
+            "c1cd13e680967f9961f8a388379058d29389d95856e97e237dfc2e69f46c7688"
           ]
         },
         {
@@ -4070,7 +4094,7 @@
       ]
     },
     "UI ENV/src/Context/useContextController.ts": {
-      "sha256": "a0219e909543141fc70d323860fcd32288309f7b754ce7ab727563f5f316fa01",
+      "sha256": "165d7c620b88619082eb08ab5d725d46502e9babd7f427dfdffa3f969a14652f",
       "claims": [
         {
           "owner": {
@@ -4289,7 +4313,7 @@
             }
           ],
           "segmentHashes": [
-            "dc6ec5c0f3db26ef98f81c1f31ed0577710fc05cc9371ce85c1573743c561b5c"
+            "f75d61d9d3998ff210831b0ad9ad69a5d5acabd753b1ef530996ffce880f4bc3"
           ]
         },
         {
@@ -4349,7 +4373,7 @@
       ]
     },
     "UI ENV/src/Documents/components/DesignDescription.tsx": {
-      "sha256": "1b4c65413b0ae4ad953a7d163244092370c0ab95bb25eda79e46ec50ebbc82df",
+      "sha256": "bd0a3f5778874077b2bd0e2d6c775169a02d600de0923991846bea70fe52af71",
       "claims": [
         {
           "owner": {
@@ -4361,20 +4385,20 @@
           "ranges": [
             [
               1,
-              67
+              66
             ]
-          ],
-          "segmentHashes": [
-            "2035429a10da860d7d3976a8c300b0a02281efe9e1417added6733692d4daa29"
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                67
+                66
               ],
-              "pseudocode": "1-67 行实现：每个 Feature 是一句项目功能描述，并且必须归属于一个 Feature Group。"
+              "pseudocode": "定义 Feature 行数统计与 diff 归属计算，按 Feature Group 汇总认领行。"
             }
+          ],
+          "segmentHashes": [
+            "9caebbaac032c3e547acd30d932c177dd0d5921cca0e32d42c5f9cc933a847ee"
           ]
         },
         {
@@ -4386,73 +4410,21 @@
           },
           "ranges": [
             [
-              68,
-              84
+              67,
+              85
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                68,
-                84
+                67,
+                85
               ],
-              "pseudocode": "渲染 Feature Group 标题及计数，不提供折叠容器。"
+              "pseudocode": "渲染源码行数统计条与 Feature Group 标题及计数/变化徽章，不提供折叠容器。"
             }
           ],
           "segmentHashes": [
-            "351326addc027c15500c91ce65eaaf5d0b6364efa92125f4a84ba65b9dfcd80b"
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "UI ENV.Documents.Features",
-            "groupTitle": "Feature 阅读",
-            "featureSummary": "点击任一 Feature 只切换阅读焦点，详情在阅读器显示。"
-          },
-          "ranges": [
-            [
-              93,
-              99
-            ]
-          ],
-          "pseudocodeSegments": [
-            {
-              "range": [
-                93,
-                99
-              ],
-              "pseudocode": "点击或键盘激活 Feature 时仅更新阅读焦点。"
-            }
-          ],
-          "segmentHashes": [
-            "aebe18bb7a0206b37d0bc7ef435246f8ef34b0b6c4f9d83d9a9190ab7ec4b21c"
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "UI ENV.Documents.Features",
-            "groupTitle": "Feature 阅读",
-            "featureSummary": "State 与 Interface 是普通 Feature Group 名称；组内 Feature 与其他组使用相同的数据结构和阅读方式。"
-          },
-          "ranges": [
-            [
-              100,
-              144
-            ]
-          ],
-          "segmentHashes": [
-            "0133916b4f2ce4ec7656f0031fe5cee45b223cbc10a519e125d4e63b2e0baffc"
-          ],
-          "pseudocodeSegments": [
-            {
-              "range": [
-                100,
-                144
-              ],
-              "pseudocode": "100-144 行实现：State 与 Interface 是普通 Feature Group 名称；组内 Feature 与其他组使用相同的数据结构和阅读方式。"
-            }
+            "6eddda3e3f2fff8f627b675662500ff3a167e32c901c771eae360aeae5b6322d"
           ]
         },
         {
@@ -4464,27 +4436,79 @@
           },
           "ranges": [
             [
-              85,
-              92
+              86,
+              95
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                85,
-                92
+                86,
+                95
               ],
-              "pseudocode": "计算 Feature 前后版本差异标记并渲染摘要。"
+              "pseudocode": "计算 Feature 前后版本差异标记，并解析中文 title 与方法注记字段。"
             }
           ],
           "segmentHashes": [
-            "376a7eb5fff38fc4edd644f044fc53ab21bc7cac8fbed03121e6ae3ec6f4f16d"
+            "4cc6b7195b3ec9d2bde674b495cc193feec25c196ff6b98bfda306978b046ec7"
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Documents.Features",
+            "groupTitle": "Feature 阅读",
+            "featureSummary": "点击任一 Feature 只切换阅读焦点，详情在阅读器显示。"
+          },
+          "ranges": [
+            [
+              96,
+              103
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                96,
+                103
+              ],
+              "pseudocode": "渲染可键盘/鼠标选中的 Feature 卡片标题栏：优先中文 title，次级方法注记，并显示源码统计。"
+            }
+          ],
+          "segmentHashes": [
+            "a385372210cb8c77ba9fcf573a5e4e232861caee753f045e89bc959641856036"
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Documents.Features",
+            "groupTitle": "Feature 阅读",
+            "featureSummary": "State 与 Interface 是普通 Feature Group 名称；组内 Feature 与其他组使用相同的数据结构和阅读方式。"
+          },
+          "ranges": [
+            [
+              104,
+              149
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                104,
+                149
+              ],
+              "pseudocode": "按 Feature Group 组装卡片列表；DesignDescription 按 include/exclude 复用同一 Feature 卡片入口（含外部接口）。"
+            }
+          ],
+          "segmentHashes": [
+            "232b6193f9531c1e3887b7a68929b0d89c0bae54e41b6c587c3cf2dabc017bd7"
           ]
         }
       ]
     },
     "UI ENV/src/Documents/components/EnvironmentPanel.tsx": {
-      "sha256": "6edca2429f635541b9dedcda35b7594975e631ceabdfd7e79b5b23a75668225c",
+      "sha256": "3ec7daeb3dd980a3e1d4164b0efafde43d8b982c80008dbf147edf2e65365982",
       "claims": [
         {
           "owner": {
@@ -4496,32 +4520,44 @@
           "ranges": [
             [
               1,
-              33
+              19
             ],
             [
-              36,
-              66
+              35,
+              43
+            ],
+            [
+              46,
+              76
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                33
+                19
               ],
-              "pseudocode": "导入面板依赖与数据类型；定位当前和历史 Environment/Domain，汇总 Feature 与 Interface 数量。"
+              "pseudocode": "导入面板依赖与类型；定义 EnvironmentPanel/AspectPanel 属性及外部接口组名。"
             },
             {
               "range": [
-                36,
-                66
+                35,
+                43
               ],
-              "pseudocode": "构造 Environment 与 Domain 分布导航；按当前导航渲染简介及对应 Domain 内容。"
+              "pseudocode": "定位当前和历史 Environment/Domain，并计算比较用的 Environment 集合与 Domain 颜色。"
+            },
+            {
+              "range": [
+                46,
+                76
+              ],
+              "pseudocode": "组装外部接口卡片所需 ownership/focus 属性；构造 Environment 与 Domain 分布导航（排除 Domain Aspect）；按导航渲染简介及 Domain 内容，比较时始终传入 previousReading。"
             }
           ],
           "segmentHashes": [
-            "68b77e14fba6f693433c9e2de6fa79754a68d082aa6518a3e370ef80a32ca9cc",
-            "e8b81a781e511b9b4c752546d9a6ad34a1877f565c56e61479648caecfeecdd3"
+            "b54c9ebd05695beab4068200edecb9d38a9ab366d880dca5e54f3aece9a63a62",
+            "1281ad37b62898a0bcc5357bf444dc7ebf27e3d558c5173aec22131cfdb099b2",
+            "a9150a56267d56d218fa86f4c9a3457226709485a7665925daa9f332737091df"
           ]
         },
         {
@@ -4533,21 +4569,21 @@
           },
           "ranges": [
             [
-              34,
-              35
+              44,
+              45
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                34,
-                35
+                44,
+                45
               ],
               "pseudocode": "初始化简介页签索引，并将可见索引限制在 0–3。"
             }
           ],
           "segmentHashes": [
-            "a5a25fd90b26a4ad7bf7c2379b12b62b5c1756bdf507e352de8157f094e82afb"
+            "e3ad4b08218580f9c7cf5b316edf21b51a7bc5b8a564e18c35dc75d71d37cdd8"
           ]
         },
         {
@@ -4559,21 +4595,33 @@
           },
           "ranges": [
             [
-              67,
-              69
+              20,
+              34
+            ],
+            [
+              77,
+              89
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                67,
-                69
+                20,
+                34
               ],
-              "pseudocode": "为 EnvironmentPanel 的 Domain 正文建立带当前 Environment/Domain 标识的滚动内容容器。"
+              "pseudocode": "过滤普通 Aspect；定位 Domain 特殊 Aspect；统计普通 Aspect Feature/Interface 数量与外部接口数量。"
+            },
+            {
+              "range": [
+                77,
+                89
+              ],
+              "pseudocode": "渲染 Domain 简介；外部接口为 0 时隐藏整组，否则通过 DesignDescription 共享 Feature 卡片入口复用选中/统计/对比能力。"
             }
           ],
           "segmentHashes": [
-            "3b06a08981a19be5418500e0494836de4be8bd368f47a1a77a3b9d51ffafd483"
+            "9520261c511726f33953176138a0e2d1d6cd99b42bc39e226f25d85f60fd78a4",
+            "3a784e1f4490a8f333d86ff7637b41c2fc550479817269b2a1c0935b29428484"
           ]
         },
         {
@@ -4585,26 +4633,21 @@
           },
           "ranges": [
             [
-              70,
-              120
-            ],
-            [
-              121,
-              127
+              90,
+              141
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                70,
-                120
+                90,
+                141
               ],
-              "pseudocode": "选择当前 Aspect，计算源码统计与导航组，并渲染 Feature、Interface、源码归属及分区视图。"
+              "pseudocode": "选择当前普通 Aspect，计算源码统计与导航组，并渲染 Feature、Interface、源码归属及分区视图。"
             }
           ],
           "segmentHashes": [
-            "8c032d666c29056bd901a6d7ec98b8762a3d755aa5e882e9f9493c116c0ca3ef",
-            "e2bb4181463c8c1f502089c243a3bdfafea7eaf7a672cc4fa14e7d5019c06034"
+            "e7cbaebb94f6d32e10630a3ecbcd66b93186c4b05bafc91203186f26bb6c1e2e"
           ]
         }
       ]
@@ -4881,7 +4924,7 @@
       ]
     },
     "UI ENV/src/Documents/documents.css": {
-      "sha256": "d3fcffdabf1523fb706e94713ead328433f9b022b26c3d1d4035769dcf5d7e72",
+      "sha256": "3685d1678e846d3a919de4244ab4330f79e1e82ebf376f32b7805465b7e7f0bc",
       "claims": [
         {
           "owner": {
@@ -4898,6 +4941,10 @@
             [
               166,
               238
+            ],
+            [
+              770,
+              772
             ]
           ],
           "pseudocodeSegments": [
@@ -4914,11 +4961,19 @@
                 238
               ],
               "pseudocode": "设置 Environment、Domain 与 Aspect 内容面板的布局、滚动和分区样式。"
+            },
+            {
+              "range": [
+                770,
+                772
+              ],
+              "pseudocode": "外部接口组仅保留与 Feature Group/Feature 卡片对齐的间距与标题样式，不另造折叠卡片框。"
             }
           ],
           "segmentHashes": [
             "b0c2e69b7a69b5a87a7fe4e9af257e2f5946d250f8e79ce1bcfa4d4fdca1d9a1",
-            "6748b2f7924814cce324cce7433c960619342feae781578e2fd4d774d9cf9eb5"
+            "6748b2f7924814cce324cce7433c960619342feae781578e2fd4d774d9cf9eb5",
+            "aedf715765399d3fb72d23ae8ff2978d94bf5125331ee6e20da3079b953d0460"
           ]
         },
         {
@@ -5112,10 +5167,6 @@
             [
               650,
               735
-            ],
-            [
-              747,
-              751
             ]
           ],
           "pseudocodeSegments": [
@@ -5125,18 +5176,10 @@
                 735
               ],
               "pseudocode": "设置源码比较卡片、文件状态、差异行与统计徽章样式。"
-            },
-            {
-              "range": [
-                747,
-                751
-              ],
-              "pseudocode": "设置源码比较卡片、文件状态、差异行与统计徽章样式。"
             }
           ],
           "segmentHashes": [
-            "97495517f6277f8693efdd576bcc8c6ead1521a6a2516f41610c01f733b03576",
-            "c2a02c652f1c9b73be877029e5134dd0e3dd547732cbfbdb595d8afb5971662c"
+            "97495517f6277f8693efdd576bcc8c6ead1521a6a2516f41610c01f733b03576"
           ]
         },
         {
@@ -5149,37 +5192,32 @@
           "ranges": [
             [
               742,
-              746
-            ],
-            [
-              752,
-              772
+              769
             ],
             [
               773,
-              780
+              775
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 742,
-                746
+                769
               ],
-              "pseudocode": "设置启动说明区域与 Environment 页签样式，不提供状态或命令控件。"
+              "pseudocode": "设置说明卡片与 Domain 摘要样式，视觉上区别于 Feature 卡片。"
             },
             {
               "range": [
-                752,
-                772
+                773,
+                775
               ],
-              "pseudocode": "设置启动说明区域与 Environment 页签样式，不提供状态或命令控件。"
+              "pseudocode": "窄屏下收紧说明卡片内边距。"
             }
           ],
           "segmentHashes": [
-            "e2b3937e524d5358efc72a9acc28293c822ede8b06f0405499137bec14cc36bf",
-            "ba7f03e58aab59bcf39d2a564c31f1af5f97762a518c8e1dda6ee32451d00fe4",
-            "9b014289a7df8611a025053b57186f20e3c8e73a5ef6627d6df732f18943fb10"
+            "51c86eaff09e15df6072b6075dcf3d4562e58d44de636fc6308e7bcd5aac2cf2",
+            "ac093d8567936025e6f72ae1d9d9e4163173f55e6083142263ddc6a7ee8c21c7"
           ]
         }
       ]
@@ -5227,7 +5265,7 @@
       ]
     },
     "UI ENV/src/Layout/components/DocumentWorkbench.tsx": {
-      "sha256": "98f76e6baedeb269e4c9adb922fb7344ead24b6cf45e9ded75ad47ad7c2a5015",
+      "sha256": "13f24f95e72c0fe44116fa19a76f27d748e0b54e44d93a590f23fd1aae5915d2",
       "claims": [
         {
           "owner": {
@@ -5239,20 +5277,20 @@
           "ranges": [
             [
               1,
-              183
+              143
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                183
+                143
               ],
-              "pseudocode": "组装工作台状态和选择面板，为 Domain、Aspect 与 Interface 创建连续外框。"
+              "pseudocode": "组装 Domain/Aspect/Interface 连续外框测量与多边形绘制；工作台入口包装 WorkspaceLayoutProvider。"
             }
           ],
           "segmentHashes": [
-            "009ba7b42755682b522dcbb40f4573046807cb1dc6d5cf2992eb3b6f67e5013b"
+            "d3523cbcd097d4e6f8e97fc93376d899071cdbc425c81e72ff96b1773a90ac62"
           ]
         },
         {
@@ -5264,21 +5302,21 @@
           },
           "ranges": [
             [
-              184,
-              260
+              144,
+              223
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                184,
-                260
+                144,
+                223
               ],
-              "pseudocode": "根据 URL 恢复当前阅读器页签，并在 Focus 变化时保持该页签。"
+              "pseudocode": "从 URL 恢复阅读器页签与 Feature Focus；比较与文档 Focus 切换时保持页签。"
             }
           ],
           "segmentHashes": [
-            "f50f3c5ff7fbf38c97601b62b1c4aeb0c3a5a3de79fe5420bbdb053859629bab"
+            "ba3c11d9f7c68336797f606f7e7f17da67550eb12fef914f6a220ec0dabe47da"
           ]
         },
         {
@@ -5290,21 +5328,21 @@
           },
           "ranges": [
             [
-              261,
-              360
+              224,
+              338
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                261,
-                360
+                224,
+                338
               ],
-              "pseudocode": "把当前/历史源码认领和差异数据传给 Aspect 阅读区，计算 Feature 行数统计。"
+              "pseudocode": "解析 Interface 与 Domain 外部接口 Focus；准备详情 Markdown、测试归属与源码 owner 定位。"
             }
           ],
           "segmentHashes": [
-            "0fef9b7e5e822d6e562cbe11b560ccf6f67a47ad7675f840dd9c69836e81bac7"
+            "a07004992aef385a6a069ec9a091aeed7c5aa5b8d4278d0e33e1a8f7a2c0efe9"
           ]
         },
         {
@@ -5316,21 +5354,21 @@
           },
           "ranges": [
             [
-              361,
-              419
+              339,
+              396
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                361,
-                419
+                339,
+                396
               ],
-              "pseudocode": "处理项目刷新、警告错误和项目选择；渲染项目栏、当前版本与历史版本对比控件。"
+              "pseudocode": "刷新项目目录；向 EnvironmentPanel 传入 ownership/focus；渲染工具栏项目选择、刷新与版本对比。"
             }
           ],
           "segmentHashes": [
-            "fd5cf983bd75dc4e799db7bec6cbfc8b85283db4606c0ff486370004a2c9773d"
+            "30bbd0689df18190edf3c9fbcf781e07faeea0e7de09912edbd45e93454f73f8"
           ]
         },
         {
@@ -5342,21 +5380,21 @@
           },
           "ranges": [
             [
-              420,
-              420
+              397,
+              401
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                420,
-                420
+                397,
+                401
               ],
-              "pseudocode": "读取当前或历史项目简介，并在 Environment 面板上方呈现项目详情。"
+              "pseudocode": "在 Environment 面板上方呈现当前或历史项目详情。"
             }
           ],
           "segmentHashes": [
-            "54c3e1db65b103d0ce95fd8ae300f65d9bf6157172e92e59f3659179f5713c87"
+            "03971707128648fca8a034acd2278ab56d90563f8597bddc44a714654d59142c"
           ]
         },
         {
@@ -5368,21 +5406,21 @@
           },
           "ranges": [
             [
-              421,
-              467
+              402,
+              448
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                421,
-                467
+                402,
+                448
               ],
-              "pseudocode": "装配源码树、问题面板、Interface、详情/源码/测试阅读器等工作区分区。"
+              "pseudocode": "装配源码树、诊断、Interface/外部接口结构化详情与普通 Feature Markdown 阅读器分区。"
             }
           ],
           "segmentHashes": [
-            "018379c69518f2c95c6cf2553992d9b580547bfaa24090fe048c6df057ed3212"
+            "95be3e1fe337f6c20be833fd58d9831d8f09bef17387c1e2558bb5286560a444"
           ]
         }
       ]
@@ -5551,7 +5589,7 @@
       ]
     },
     "UI ENV/src/Layout/layout.css": {
-      "sha256": "d3c0c2534e5d4c92af0aee453c72687c2403a32be83120e155f84f7c84f55ced",
+      "sha256": "4f0dc20ab90c2638ab09c0b3d9dae524ff212494803acac7b9c4c8dad2dbf375",
       "claims": [
         {
           "owner": {
@@ -5563,17 +5601,20 @@
           "ranges": [
             [
               1,
-              328
+              329
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                328
+                329
               ],
-              "pseudocode": "设置工作台面板、阅读器、问题栏和源码阅读区域的布局样式。"
+              "pseudocode": "设置工作台面板、阅读器与源码阅读区域的布局样式。"
             }
+          ],
+          "segmentHashes": [
+            "fd5da798aa766f69e275407d93c462c9d111cc5f97df296339247a136f733b81"
           ]
         },
         {
@@ -5585,18 +5626,21 @@
           },
           "ranges": [
             [
-              329,
-              402
+              330,
+              403
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                329,
-                402
+                330,
+                403
               ],
               "pseudocode": "设置 Environment、Domain 与 Aspect 的分布饼图、图例和统计展示。"
             }
+          ],
+          "segmentHashes": [
+            "12155acfcf01fc113a45df9d5bbee0a54a57212144266926a9460a1410d64095"
           ]
         },
         {
@@ -5608,18 +5652,83 @@
           },
           "ranges": [
             [
-              403,
-              477
+              404,
+              415
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
-                403,
-                477
+                404,
+                415
               ],
-              "pseudocode": "设置 Domain、Aspect 与 Interface 共用的多边形边框和层级布局。"
+              "pseudocode": "设置工作台警告角标与窄屏工具栏布局。"
             }
+          ],
+          "segmentHashes": [
+            "314b9e03f0e45c54c08872afd14eb29732aee6dd50cef1d74ec93db654b5157f"
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Layout.Workbench",
+            "groupTitle": "阅读区域",
+            "featureSummary": "工作台提供独立 Harness 聊天浮窗，可创建和切换多条对话并选择 Codex、Cursor CLI 或本地模型。"
+          },
+          "ranges": [
+            [
+              416,
+              474
+            ],
+            [
+              475,
+              500
+            ],
+            [
+              501,
+              501
+            ],
+            [
+              502,
+              502
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                416,
+                474
+              ],
+              "pseudocode": "设置 Harness 浮窗主体、对话区、过程栏与输入区样式。"
+            },
+            {
+              "range": [
+                475,
+                500
+              ],
+              "pseudocode": "设置 Harness 模型连接设置分区卡片与用量展示样式。"
+            },
+            {
+              "range": [
+                501,
+                501
+              ],
+              "pseudocode": "设置 Harness 浮窗调整大小手柄。"
+            },
+            {
+              "range": [
+                502,
+                502
+              ],
+              "pseudocode": "窄屏下调整设置网格与用量相关布局。"
+            }
+          ],
+          "segmentHashes": [
+            "2a81f1eb217a5d916c512bcc30de6a34eecd5ad02b849a7babfe96fb77e9f9c9",
+            "b876edaa7c0cca71da9f007c325b7da6bf631b05d494b0d93b90e767f16c6855",
+            "cdcc1681cd173385d6b9f54b02ac12884a65c599944bb3e63ce0e21644f19786",
+            "e5f9f5375ef9e821a7aec21223b23a731dec5663e31d21fabcaba2ba0e4963f9"
           ]
         }
       ]
@@ -5785,7 +5894,7 @@
       ]
     },
     "UI ENV/src/shared/bridge/appBridge.ts": {
-      "sha256": "9cb3fc9db5a21327328b79da3233b100e0b2a0b765921deb77baa576812d73d0",
+      "sha256": "dd2debff54057b546d50b4dc4392beb6d6f8ad2423b4b1ba95676413171a892f",
       "claims": [
         {
           "owner": {
@@ -5800,9 +5909,6 @@
               4
             ]
           ],
-          "segmentHashes": [
-            "4d36c6fc199887b69763d64ffaad1c2708322d1e8352533ad4c604fb35436a71"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5811,6 +5917,9 @@
               ],
               "pseudocode": "1-4 行实现：项目快照包含项目显示版本与源码认领映射。"
             }
+          ],
+          "segmentHashes": [
+            "3c35ef2a98215d3a79b1badf83e567dd06e23e0db6fa4c0e8c82750927324641"
           ]
         },
         {
@@ -5826,9 +5935,6 @@
               5
             ]
           ],
-          "segmentHashes": [
-            "9d1936ad01c89018c9da239c23dab17bc8ef818228b64d201ce18c55c0802633"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5837,6 +5943,9 @@
               ],
               "pseudocode": "5-5 行实现：DesignReading"
             }
+          ],
+          "segmentHashes": [
+            "9d1936ad01c89018c9da239c23dab17bc8ef818228b64d201ce18c55c0802633"
           ]
         },
         {
@@ -5852,9 +5961,6 @@
               15
             ]
           ],
-          "segmentHashes": [
-            "b93ef6cc3d6f440730ec102ef6dee9004e2292143143ccf212d6f26acc6ba4e9"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5863,6 +5969,9 @@
               ],
               "pseudocode": "6-15 行实现：项目快照分别提供 Environment 的依赖、通信和启动内容。"
             }
+          ],
+          "segmentHashes": [
+            "b93ef6cc3d6f440730ec102ef6dee9004e2292143143ccf212d6f26acc6ba4e9"
           ]
         },
         {
@@ -5878,9 +5987,6 @@
               20
             ]
           ],
-          "segmentHashes": [
-            "6c66f11100d598cbee0724fba5bedbbc9fee2ebaae695bdcef62282a95ce9840"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5889,6 +5995,9 @@
               ],
               "pseudocode": "16-20 行实现：DomainDocumentFile"
             }
+          ],
+          "segmentHashes": [
+            "6c66f11100d598cbee0724fba5bedbbc9fee2ebaae695bdcef62282a95ce9840"
           ]
         },
         {
@@ -5904,9 +6013,6 @@
               24
             ]
           ],
-          "segmentHashes": [
-            "5409a519bacaaff6717accc98fa4cd2406a9ac65eb7c86fae5054dbec2a07537"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5915,6 +6021,9 @@
               ],
               "pseudocode": "21-24 行实现：EnvDomain"
             }
+          ],
+          "segmentHashes": [
+            "5409a519bacaaff6717accc98fa4cd2406a9ac65eb7c86fae5054dbec2a07537"
           ]
         },
         {
@@ -5930,9 +6039,6 @@
               25
             ]
           ],
-          "segmentHashes": [
-            "4e77a4b128258b4201b737da66042d91e7a204d456b984b7debdb38ccf42acb5"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5941,6 +6047,9 @@
               ],
               "pseudocode": "25-25 行实现：EnvironmentOverview"
             }
+          ],
+          "segmentHashes": [
+            "4e77a4b128258b4201b737da66042d91e7a204d456b984b7debdb38ccf42acb5"
           ]
         },
         {
@@ -5956,9 +6065,6 @@
               27
             ]
           ],
-          "segmentHashes": [
-            "be20ff05db4e3a1d3da158174ade2047aa96bfe9ca607ad0c2899a2e44a65286"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5967,6 +6073,9 @@
               ],
               "pseudocode": "26-27 行实现：失败请求可以重试，错误和空项目都有明确状态。"
             }
+          ],
+          "segmentHashes": [
+            "be20ff05db4e3a1d3da158174ade2047aa96bfe9ca607ad0c2899a2e44a65286"
           ]
         },
         {
@@ -5982,9 +6091,6 @@
               31
             ]
           ],
-          "segmentHashes": [
-            "1f6fd9d4dfceecfa1ce6e2c85a18d3f601f149fba234057056b9ad3c2e143cff"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -5993,6 +6099,9 @@
               ],
               "pseudocode": "28-31 行实现：EnvironmentDoc"
             }
+          ],
+          "segmentHashes": [
+            "1f6fd9d4dfceecfa1ce6e2c85a18d3f601f149fba234057056b9ad3c2e143cff"
           ]
         },
         {
@@ -6008,9 +6117,6 @@
               33
             ]
           ],
-          "segmentHashes": [
-            "31b81a99c83273bf118ac9a950cc006d2c3c9bdd0fa4c1f45b175a55fc8921dd"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -6019,6 +6125,9 @@
               ],
               "pseudocode": "32-33 行实现：项目切换会递增请求代数，并立即清除旧项目的 Focus 和快照。"
             }
+          ],
+          "segmentHashes": [
+            "31b81a99c83273bf118ac9a950cc006d2c3c9bdd0fa4c1f45b175a55fc8921dd"
           ]
         },
         {
@@ -6034,9 +6143,6 @@
               34
             ]
           ],
-          "segmentHashes": [
-            "74ddb761ed2250166679ce234e28e6b30e47002d0506e8a4d1ec4977a5004142"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -6045,6 +6151,9 @@
               ],
               "pseudocode": "34-34 行实现：VersionHistoryDTO"
             }
+          ],
+          "segmentHashes": [
+            "74ddb761ed2250166679ce234e28e6b30e47002d0506e8a4d1ec4977a5004142"
           ]
         },
         {
@@ -6064,10 +6173,6 @@
               41
             ]
           ],
-          "segmentHashes": [
-            "6eb6a3b03bb74d528c485bbd85aa4ce9c12ce5f4f365e7b08f17a3f7f5db5f51",
-            "d68ef00da0cded86426af9359069859522bc9405893590b6bd08d062a59d2aa9"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -6083,6 +6188,10 @@
               ],
               "pseudocode": "41-41 行实现：ProjectSnapshotDTO"
             }
+          ],
+          "segmentHashes": [
+            "6eb6a3b03bb74d528c485bbd85aa4ce9c12ce5f4f365e7b08f17a3f7f5db5f51",
+            "d68ef00da0cded86426af9359069859522bc9405893590b6bd08d062a59d2aa9"
           ]
         },
         {
@@ -6098,9 +6207,6 @@
               40
             ]
           ],
-          "segmentHashes": [
-            "5ecff54938c61a228db52a1b7c3cf1cc2e67b56c159006a96271ee0e455c4a79"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -6109,6 +6215,9 @@
               ],
               "pseudocode": "40-40 行实现：HistoricalProjectSnapshotDTO"
             }
+          ],
+          "segmentHashes": [
+            "5ecff54938c61a228db52a1b7c3cf1cc2e67b56c159006a96271ee0e455c4a79"
           ]
         }
       ]
@@ -6289,7 +6398,7 @@
       ]
     },
     "Backend ENV/src/Workspace/projectHistory.ts": {
-      "sha256": "53c489a26c7d7a9a0c1a871bf77de04c05c6f7186706f5db8ee8b440353f6bdf",
+      "sha256": "2f6221cc19b028b8de125c01b26020334fc70e4f5caa0c8b4a41c3e8aef65dc4",
       "claims": [
         {
           "owner": {
@@ -6303,9 +6412,6 @@
               1,
               129
             ]
-          ],
-          "segmentHashes": [
-            "6a8fc15e1a9b12adf8bc991b7572429839bbfdcc1cf8b41f9be405835e97a6f7"
           ],
           "pseudocodeSegments": [
             {
@@ -6329,6 +6435,9 @@
               ],
               "pseudocode": "解析项目目录与 Git 仓库根，比较版本标签排序"
             }
+          ],
+          "segmentHashes": [
+            "6a8fc15e1a9b12adf8bc991b7572429839bbfdcc1cf8b41f9be405835e97a6f7"
           ]
         },
         {
@@ -6344,9 +6453,6 @@
               154
             ]
           ],
-          "segmentHashes": [
-            "19750241bf1d7bb2a86f06ead8597c40c46243d2ae621d64eb558c8e3172aa90"
-          ],
           "pseudocodeSegments": [
             {
               "range": [
@@ -6355,6 +6461,9 @@
               ],
               "pseudocode": "列出仓库 tag，过滤受支持的项目快照标签"
             }
+          ],
+          "segmentHashes": [
+            "19750241bf1d7bb2a86f06ead8597c40c46243d2ae621d64eb558c8e3172aa90"
           ]
         },
         {
@@ -6369,9 +6478,6 @@
               155,
               198
             ]
-          ],
-          "segmentHashes": [
-            "14663988c84221ed323138c64f4f271888b90ac25101e059e7ff77a306a4b060"
           ],
           "pseudocodeSegments": [
             {
@@ -6388,6 +6494,9 @@
               ],
               "pseudocode": "判断 Aspect 是否存在于快照中"
             }
+          ],
+          "segmentHashes": [
+            "620c6639e9fb380369d8904b38e2e17e1c7406c495c555cb22de637b080a071b"
           ]
         },
         {
@@ -6402,9 +6511,6 @@
               199,
               278
             ]
-          ],
-          "segmentHashes": [
-            "cd314a6ff5392badea9cf73df3b428ffe745e7b04e7895364b0ab85f1aea8ba2"
           ],
           "pseudocodeSegments": [
             {
@@ -6421,6 +6527,9 @@
               ],
               "pseudocode": "loadCurrentSource：校验归属后返回内容或错误状态"
             }
+          ],
+          "segmentHashes": [
+            "cd314a6ff5392badea9cf73df3b428ffe745e7b04e7895364b0ab85f1aea8ba2"
           ]
         },
         {
@@ -6435,9 +6544,6 @@
               279,
               422
             ]
-          ],
-          "segmentHashes": [
-            "24d6f7b24ccb820e10be6cd11e351994e3aa42fb2e526d6811a953956150df06"
           ],
           "pseudocodeSegments": [
             {
@@ -6454,6 +6560,9 @@
               ],
               "pseudocode": "loadSourceDiff：比较当前与历史 Aspect 源码差异"
             }
+          ],
+          "segmentHashes": [
+            "24d6f7b24ccb820e10be6cd11e351994e3aa42fb2e526d6811a953956150df06"
           ]
         },
         {
@@ -6468,9 +6577,6 @@
               423,
               537
             ]
-          ],
-          "segmentHashes": [
-            "7d1d453716074f60ea021f69dbd4f86433d847c3e99625c9a762c07c87ffe982"
           ],
           "pseudocodeSegments": [
             {
@@ -6487,6 +6593,9 @@
               ],
               "pseudocode": "loadProjectAtTag：在指定 tag 加载历史项目快照并附带诊断"
             }
+          ],
+          "segmentHashes": [
+            "bfc5a0f807bf28e0bf391d444984e0bfe384286ac962b26e4ef7d071c0b636ab"
           ]
         }
       ]
@@ -7127,8 +7236,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "search(project, query, target?, types?, limit?)"
           },
           "ranges": [
@@ -9353,7 +9462,7 @@
       ]
     },
     "UI ENV/src/Layout/components/HarnessWindow.tsx": {
-      "sha256": "d81510a30f491b2393c5864f9b94f5fc3667b852ba618a528b4579aa6129c681",
+      "sha256": "dc503609b1238c3ba712c59a860e91dff36f8861fb97ca51624dceb13027914b",
       "claims": [
         {
           "owner": {
@@ -9365,17 +9474,140 @@
           "ranges": [
             [
               1,
-              281
+              22
+            ],
+            [
+              23,
+              41
+            ],
+            [
+              42,
+              135
+            ],
+            [
+              136,
+              139
+            ],
+            [
+              140,
+              157
+            ],
+            [
+              158,
+              171
+            ],
+            [
+              172,
+              207
+            ],
+            [
+              208,
+              227
+            ],
+            [
+              228,
+              312
+            ],
+            [
+              313,
+              343
+            ],
+            [
+              344,
+              378
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 1,
-                281
+                22
               ],
-              "pseudocode": "呈现提供方与模型选择、对话、执行过程、模型连接设置和输入交互。"
+              "pseudocode": "导入依赖并定义对话、活动与连接相关类型。"
+            },
+            {
+              "range": [
+                23,
+                41
+              ],
+              "pseudocode": "定义用量视图类型；formatUsageWindow 将窗口时长格式化为小时/天/周等中文单位。"
+            },
+            {
+              "range": [
+                42,
+                135
+              ],
+              "pseudocode": "处理过程步骤、时长格式化及窗口状态。"
+            },
+            {
+              "range": [
+                136,
+                139
+              ],
+              "pseudocode": "保存用量、加载中、错误与刷新时间状态。"
+            },
+            {
+              "range": [
+                140,
+                157
+              ],
+              "pseudocode": "刷新对话列表与连接状态。"
+            },
+            {
+              "range": [
+                158,
+                171
+              ],
+              "pseudocode": "手动刷新 /api/harness?action=usage。"
+            },
+            {
+              "range": [
+                172,
+                207
+              ],
+              "pseudocode": "加载模型列表并处理窗口快捷键。"
+            },
+            {
+              "range": [
+                208,
+                227
+              ],
+              "pseudocode": "设置打开时自动读取用量，失败不打断设置页。"
+            },
+            {
+              "range": [
+                228,
+                312
+              ],
+              "pseudocode": "打开对话、发送消息、登录 Codex 与拖拽调整浮窗。"
+            },
+            {
+              "range": [
+                313,
+                343
+              ],
+              "pseudocode": "渲染连接设置中的用量卡片与 Cursor 无可读额度说明。"
+            },
+            {
+              "range": [
+                344,
+                378
+              ],
+              "pseudocode": "渲染本地 API 设置、聊天主区、审批与调整大小手柄。"
             }
+          ],
+          "segmentHashes": [
+            "10164a7370f68d86fb99aa7961549d35779e3b542da0aaf3e9c88b854d222234",
+            "6fa50a83548f3acfebe5670d327dbdb7e77d8e7ae325b5c87ebc67ae9a2da2a7",
+            "f9577f9c56f66a7dc645a6b7324c86788a4a4b4b6849d58a750c9fc47b046e91",
+            "66e9206aa3a62caeb71d812f84d1a185a49aae8a4dc838144882af25c9d1a12e",
+            "4b13fffff718225cf31c21756138fec0f72982a36b85821c488b0d8fab198bec",
+            "36a660bab30175bd7d73667f41d595c68ea7e0e8184bf6167614fdab953f9166",
+            "6854b6d6b96f2a5ffa49b91a49182a8c81a8fca9429f7fc58c97cc2852f90a8a",
+            "f69e4c9638708c2103bb1dfd5f744909f9a8078075721f7a580fde37c5f47f70",
+            "86680ccf85d024f5aa86bc48ca856121f7ba8c9058f279ec3951600fb4cc2126",
+            "1957b59483094f6056482605b76b84ad658a1beb4b18450aee41011e77f8717d",
+            "240cb1d2c7d79907469483fd9b546324df0460ec136c167295f97cc3b485889a"
           ]
         }
       ]
@@ -9437,7 +9669,7 @@
       ]
     },
     "Harness ENV/src/Runtime/service.ts": {
-      "sha256": "a1aeb6ce222c785175db1ed1edca2f4a697af62803befc72299db80d73facdf9",
+      "sha256": "90b9e70e1a6a007160e42bb5ac146cfb493ae75d0841733b3d38f2ab4acf4472",
       "claims": [
         {
           "owner": {
@@ -9449,50 +9681,92 @@
           "ranges": [
             [
               8,
-              16
+              17
             ],
             [
-              57,
-              92
+              20,
+              21
             ],
             [
-              438,
-              451
+              24,
+              70
             ],
             [
-              477,
-              478
+              108,
+              145
+            ],
+            [
+              492,
+              496
+            ],
+            [
+              516,
+              550
+            ],
+            [
+              593,
+              639
             ]
           ],
           "pseudocodeSegments": [
             {
               "range": [
                 8,
-                16
+                17
               ],
-              "pseudocode": "定义消息与会话类型。"
+              "pseudocode": "定义会话/消息/活动类型；解析 workspaceRoot 与项目内 harness 数据根（含旧全局数据根）。"
             },
             {
               "range": [
-                57,
-                92
+                20,
+                21
               ],
-              "pseudocode": "持久化与读取对话和活动。"
+              "pseudocode": "设置项目对话目录与旧全局对话目录路径。"
             },
             {
               "range": [
-                438,
-                451
+                24,
+                70
               ],
-              "pseudocode": "规范模型 ID 并保存本轮对话。"
+              "pseudocode": "限定消息长度；migrateConversationFiles 复制旧对话且冲突不覆盖；ensureConversationStore 首次迁移并确保目录。"
             },
             {
               "range": [
-                477,
-                478
+                108,
+                145
               ],
-              "pseudocode": "保存助手回答并更新时间。"
+              "pseudocode": "经 ensureConversationStore 读写会话元数据、消息与执行活动。"
+            },
+            {
+              "range": [
+                492,
+                496
+              ],
+              "pseudocode": "关闭 Codex 子进程并查询登录状态。"
+            },
+            {
+              "range": [
+                516,
+                550
+              ],
+              "pseudocode": "发送 Codex 轮次、串行写入活动并保存流式结果。"
+            },
+            {
+              "range": [
+                593,
+                639
+              ],
+              "pseudocode": "处理 chat：创建/切换对话、追加消息并流式返回。"
             }
+          ],
+          "segmentHashes": [
+            "0db92db6a346ac5f27a3cff1603db8ab13708cd04406a5d83bb0eba1f01b3e76",
+            "682d09a6ce63cfde25099c9fd0c5ca0f068ac72a8b71257328176f9f3e159c48",
+            "f639fb4c919893ad5f21571f3bbde2c85223c8bfd24599885040d76c8b623cfb",
+            "ec69431276ac95292ab6dbedf2b7860b7b253f4abae5c39c8a89af9f892cbd47",
+            "9034277509921225fe82a0bde0408ca20f7634765da071442ea95d0c68d2906e",
+            "68e9e3a4ad9e55e9dafc219b1996447d7a852fcbb5a72f7b6e473b4c83f1dac3",
+            "4a300b7991486da4cabf23f94ee345e0323860c94ff9f4eefe2979edcc2fe1b3"
           ]
         },
         {
@@ -9508,20 +9782,48 @@
               7
             ],
             [
-              17,
-              56
+              18,
+              19
             ],
             [
-              93,
-              437
+              22,
+              23
             ],
             [
-              452,
-              476
+              71,
+              107
             ],
             [
-              479,
-              486
+              146,
+              209
+            ],
+            [
+              210,
+              290
+            ],
+            [
+              291,
+              491
+            ],
+            [
+              497,
+              515
+            ],
+            [
+              551,
+              564
+            ],
+            [
+              565,
+              571
+            ],
+            [
+              572,
+              592
+            ],
+            [
+              640,
+              641
             ]
           ],
           "pseudocodeSegments": [
@@ -9534,38 +9836,158 @@
             },
             {
               "range": [
-                17,
-                56
+                18,
+                19
               ],
-              "pseudocode": "校验模型连接、解析 Cursor 模型及上下文。"
+              "pseudocode": "定位本机 Harness 配置目录与 settings 路径。"
             },
             {
               "range": [
-                93,
-                437
+                22,
+                23
               ],
-              "pseudocode": "处理 CLI、模型接口和 Runtime 端点。"
+              "pseudocode": "解析 Codex/Cursor CLI 可执行文件路径。"
             },
             {
               "range": [
-                452,
-                476
+                71,
+                107
               ],
-              "pseudocode": "执行所选提供方并解析流式结果。"
+              "pseudocode": "校验本地模型连接并解析 OpenAI 兼容模型列表。"
             },
             {
               "range": [
-                479,
-                486
+                146,
+                209
               ],
-              "pseudocode": "返回请求错误并结束流。"
+              "pseudocode": "构建 Codex/Cursor 上下文与通用活动辅助。"
+            },
+            {
+              "range": [
+                210,
+                290
+              ],
+              "pseudocode": "定义用量视图；净化 Codex rate-limit 窗口字段；组装 Cursor 无额度说明。"
+            },
+            {
+              "range": [
+                291,
+                491
+              ],
+              "pseudocode": "处理 Cursor CLI、Codex App Server 连接、审批与事件。"
+            },
+            {
+              "range": [
+                497,
+                515
+              ],
+              "pseudocode": "通过 account/rateLimits/read 读取 Codex 用量并列出模型/登录。"
+            },
+            {
+              "range": [
+                551,
+                564
+              ],
+              "pseudocode": "路由 Harness GET 健康与助手连接状态。"
+            },
+            {
+              "range": [
+                565,
+                571
+              ],
+              "pseudocode": "提供 /api/harness?action=usage，失败时保持不可用状态形状。"
+            },
+            {
+              "range": [
+                572,
+                592
+              ],
+              "pseudocode": "处理模型列表、本地保存/清除与 Codex 登录。"
+            },
+            {
+              "range": [
+                640,
+                641
+              ],
+              "pseudocode": "返回不支持的操作错误。"
             }
+          ],
+          "segmentHashes": [
+            "d6bb8e835c382588f20376fdd268f7cfd5359902f93c7269b68b598e8bf2a991",
+            "e3c38dab2bfc8c9792f27d17c5a43a2852d9f2d69267c5c9053c73a2af1a06f7",
+            "021347689cf1857eec4b787650002413acf7ad58efda284d1186a41c0b799e88",
+            "3d2d4396dcae61d570c6daf7ddaf69af7982dbc46535956b7b18ab05b9292584",
+            "b337d3655d7f6a989edfa24ab3b6531b2b65da2add29bcbf90f99bcbf3ab98ff",
+            "55d06c92f87081ed28613a35675de09a896edf646ba198b205e0acea5d813d9a",
+            "eba58bb074deb60eb2af8e6bf4af8a81dada59df5a4062a70b9c97b267100067",
+            "37294662646794e80a82448c786bb2b542302504836fa5acb7ad8f0c892fb3eb",
+            "16ce38d67e456649a8516c037b5916fdf17cf1621af3f396d43c3403ececd608",
+            "bafbd58c61ecae0518c9dddc5c5b09779b1442789d0f4439b900e079b20b63a2",
+            "c43fa6d29e124dd2408b187855775ff223e529d9c11684c39a20c9e9d0d5abc3",
+            "c52f809c99f9a8f052eaf4b7d25df0225bcb93c2a7ba2b40966e175940f38dcc"
+          ]
+        }
+      ]
+    },
+    "UI ENV/src/Documents/components/InterfaceFeatureDetails.tsx": {
+      "sha256": "ecefc695d06156b9a03b8a903400598ec43c76ba028f141e09393e2998b71fc7",
+      "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Documents.Details",
+            "groupTitle": "接口阅读",
+            "featureSummary": "点击 Feature 或 Interface 后，详情阅读器显示所选条目的内容。"
+          },
+          "ranges": [
+            [
+              1,
+              19
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                1,
+                19
+              ],
+              "pseudocode": "按 ## 输入/输出/描述 拆分 Interface 与外部接口详情 Markdown。"
+            }
+          ],
+          "segmentHashes": [
+            "830af9d7a5eb3d22ff8cb1d28080c2444bacaf5b3be73c31ab3b35d2018ca654"
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Documents.Details",
+            "groupTitle": "Interface",
+            "featureSummary": "InterfaceFeatureDetails(props): ReactElement"
+          },
+          "ranges": [
+            [
+              20,
+              46
+            ]
+          ],
+          "pseudocodeSegments": [
+            {
+              "range": [
+                20,
+                46
+              ],
+              "pseudocode": "渲染 Interface/外部接口结构化详情：标题、完整签名与输入/输出/描述分区，支持版本比较。"
+            }
+          ],
+          "segmentHashes": [
+            "7a23e95e839be597e9038c2ac3b124d8f5f73a7c8f91278fd53b7aa0dad4cabc"
           ]
         }
       ]
     }
   },
-  "versionLabel": "Alpha 1.20.000",
+  "versionLabel": "Alpha 1.21.000",
   "demoSummaryMarkdown": " ",
   "versionHistory": {
     "agentRules": [
@@ -9763,6 +10185,20 @@
         "agentGuidance": [
           "Alpha Workspace 项目当前状态、Feature、源码与测试认领均通过 MCP 管理；不得直接编辑项目结构文件。"
         ]
+      },
+      {
+        "version": "Alpha 1.21.000",
+        "tag": "alpha-1.21.000",
+        "title": "外部接口阅读与 Harness 对话持久化",
+        "changes": [
+          "外部接口卡片沿用 Feature 卡片样式，并在统一阅读器中展示所选接口的完整契约详情。",
+          "Harness 对话默认保存在项目 Alpha Workspace 目录，首次启动迁移旧的全局会话并保留本地备份。",
+          "App Bridge、项目快照、历史快照与 OpenAPI 契约统一更新为 Alpha 1.21.000。",
+          "更新刷新与外部接口阅读测试断言，并同步受影响的源码段和测试用例认领。"
+        ],
+        "agentGuidance": [
+          "Alpha Workspace 项目状态、Feature、源码与测试认领均通过 MCP 管理；不要直接编辑项目结构文件。"
+        ]
       }
     ]
   },
@@ -9796,8 +10232,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "project(project, action: \"initialize\", name, summaryMarkdown): ProjectInitResult"
           },
           "tests": [
@@ -9842,8 +10278,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "test_ownership(project: string, action: TestOwnershipAction, path?: string, claims?: TestCaseClaim[]): TestOwnershipResult"
           },
           "tests": [
@@ -9957,8 +10393,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "source_ownership(project: string, action: SourceOwnershipAction, path?: string, claims?: SourceClaim[]): SourceOwnershipResult"
           },
           "tests": [
@@ -9980,8 +10416,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "aspect(project: string, action: string, target?: string, path?: string, signature?: string, featureGroups?: FeatureGroup[]): AspectResult"
           },
           "tests": [
@@ -10029,8 +10465,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "state(project, target?)"
           },
           "tests": [
@@ -10042,10 +10478,10 @@
                   433
                 ]
               ],
-              "scenario": "Domain reserves a hidden Aspect for external interface Features",
-              "input": "执行“Domain reserves a hidden Aspect for external interface Features”对应的自动化用例。",
-              "expectedOutput": "测试通过，断言符合“Domain reserves a hidden Aspect for external interface Features”描述的预期。",
-              "evidence": "Backend ENV/test/gateway/mcp.test.mjs 第 433-433 行声明并执行该测试。"
+              "scenario": "Domain 为外部接口保留隐藏 Aspect",
+              "input": "创建 Domain 并检查特殊 Aspect Domain 与外部接口组。",
+              "expectedOutput": "特殊 Aspect Domain 存在且仅含外部接口 Feature Group。",
+              "evidence": "Backend ENV/test/gateway/mcp.test.mjs 第 433 行声明并执行该测试。"
             },
             {
               "name": "MCP reads and mutates projects with document warnings and returns warnings separately",
@@ -10564,7 +11000,7 @@
       ]
     },
     "UI ENV/test/layout/workbench.test.mjs": {
-      "sha256": "9cec0d2f79073226b03c0097990ea2839344fd2d7e90163026fb9b8a34e96b53",
+      "sha256": "f65c8d47be1dd23300c2702d988b3fd10efd69d19be207f3d2b0ca53cc268a25",
       "claims": [
         {
           "owner": {
@@ -10578,8 +11014,8 @@
               "name": "工作台分别呈现源码与问题面板等内容分区",
               "ranges": [
                 [
-                  17,
-                  17
+                  18,
+                  18
                 ]
               ],
               "scenario": "工作台呈现文档与源码问题分区。",
@@ -10598,17 +11034,17 @@
           },
           "tests": [
             {
-              "name": "refresh rereads the Project directory and then reloads the selected project snapshot",
+              "name": "refresh control reloads the complete frontend document",
               "ranges": [
                 [
-                  32,
-                  32
+                  33,
+                  33
                 ]
               ],
-              "scenario": "刷新重新读取项目目录并加载当前项目快照。",
-              "input": "触发工作台刷新，目录接口返回项目清单。",
-              "expectedOutput": "再次请求目录和当前项目快照并更新下拉选项。",
-              "evidence": "第 32-58 行检查刷新请求序列与缓存策略。"
+              "scenario": "刷新按钮触发整页重载，而非局部读取。",
+              "input": "工作台已载入项目后点击刷新按钮。",
+              "expectedOutput": "浏览器重新载入完整前端文档，不额外请求项目列表或快照 API。",
+              "evidence": "测试点击刷新并确认组件设置 window.location.reload()。"
             }
           ]
         },
@@ -10624,8 +11060,8 @@
               "name": "backend retry reloads the selected project after a failed snapshot request",
               "ranges": [
                 [
-                  60,
-                  60
+                  62,
+                  62
                 ]
               ],
               "scenario": "快照读取失败后可重试恢复。",
@@ -10647,8 +11083,8 @@
               "name": "layout split defaults are defined by the shared workbench tree",
               "ranges": [
                 [
-                  86,
-                  86
+                  88,
+                  88
                 ]
               ],
               "scenario": "布局分栏比例由共享工作台树定义。",
@@ -10660,8 +11096,8 @@
               "name": "saved workbench ratios restore within the supported numeric range",
               "ranges": [
                 [
-                  287,
-                  287
+                  289,
+                  289
                 ]
               ],
               "scenario": "保存的工作台比例重载时限制在支持范围。",
@@ -10683,8 +11119,8 @@
               "name": "version comparison tag selector is an inline workbench control, not a separate view",
               "ranges": [
                 [
-                  97,
-                  97
+                  99,
+                  99
                 ]
               ],
               "scenario": "版本比较选择器以内嵌工作台控件呈现。",
@@ -10706,8 +11142,8 @@
               "name": "Feature change markers do not render descriptions inline",
               "ranges": [
                 [
-                  105,
-                  105
+                  107,
+                  107
                 ]
               ],
               "scenario": "Feature 状态标记不直接展开详情。",
@@ -10719,8 +11155,8 @@
               "name": "Interface entries render as selectable Feature cards without inline detail",
               "ranges": [
                 [
-                  127,
-                  127
+                  129,
+                  129
                 ]
               ],
               "scenario": "Interface 以 Feature 卡片方式可选中。",
@@ -10732,8 +11168,8 @@
               "name": "an existing Feature with a changed description remains marked without inline details",
               "ranges": [
                 [
-                  162,
-                  162
+                  164,
+                  164
                 ]
               ],
               "scenario": "描述变化的现存 Feature 显示标记但不展开详情。",
@@ -10755,8 +11191,8 @@
               "name": "Environment and Domain text details render one unified Git-style diff with line counts",
               "ranges": [
                 [
-                  140,
-                  140
+                  142,
+                  142
                 ]
               ],
               "scenario": "文本详情以统一 Git 风格显示差异和行数。",
@@ -10768,8 +11204,8 @@
               "name": "an absent entity with empty historical content keeps its deletion status",
               "ranges": [
                 [
-                  155,
-                  155
+                  157,
+                  157
                 ]
               ],
               "scenario": "历史内容为空的缺失实体仍保留删除标记。",
@@ -10791,8 +11227,8 @@
               "name": "tag comparison stays in the original panes and lets history-only details be selected",
               "ranges": [
                 [
-                  176,
-                  176
+                  178,
+                  178
                 ]
               ],
               "scenario": "切换历史比较时原阅读器面板保持且可选历史独有项。",
@@ -10814,8 +11250,8 @@
               "name": "workbench separators keep keyboard controls and accessible bounds",
               "ranges": [
                 [
-                  264,
-                  264
+                  266,
+                  266
                 ]
               ],
               "scenario": "分隔条支持键盘操作与无障碍范围。",
@@ -10837,8 +11273,8 @@
               "name": "reader tab selection restores from URL and stays when Focus changes",
               "ranges": [
                 [
-                  304,
-                  304
+                  306,
+                  306
                 ]
               ],
               "scenario": "阅读器页签随 URL 恢复并在切换焦点时保留。",
@@ -10860,8 +11296,8 @@
               "name": "comparison tag restores from URL and loads the historical snapshot",
               "ranges": [
                 [
-                  340,
-                  340
+                  342,
+                  342
                 ]
               ],
               "scenario": "比较标签从 URL 恢复并加载历史快照。",
@@ -11527,7 +11963,7 @@
       ]
     },
     "Backend ENV/test/gateway/server.test.mjs": {
-      "sha256": "d0641d84adc396d286f42edf806c3a651dac682b46fdc58747047e2b9a17d128",
+      "sha256": "61f3b581a3b7bdd0ddd7fb2765c18dbbc271a54b803e466150f6888a2b1859e8",
       "claims": [
         {
           "owner": {
@@ -11538,7 +11974,7 @@
           },
           "tests": [
             {
-              "name": "Alpha 1.20.000 exposes only project catalog and document snapshots",
+              "name": "Alpha 1.21.000 exposes only project catalog and document snapshots",
               "ranges": [
                 [
                   15,
@@ -12758,7 +13194,7 @@
       ]
     },
     "UI ENV/test/features/context/context-focus-boundaries.test.mjs": {
-      "sha256": "6052802a589a43d4094e4bb052eadab2dbb01098242f37df866c587293206f88",
+      "sha256": "f7bc20e86976ac3277e307842f6ec29e360bf048499e1b1187eb3cb88eedfc6a",
       "claims": [
         {
           "owner": {
@@ -12832,7 +13268,7 @@
       ]
     },
     "UI ENV/test/features/context/context-unit.test.mjs": {
-      "sha256": "2f19cf20ca0832c24e2669949a325dd572dbe248efbbfe72034e7b1eb6a16b72",
+      "sha256": "ada2dd3bbb15561b5f887c30f509dec809b9ee4ab73d222e37a394aefc0e707a",
       "claims": [
         {
           "owner": {
@@ -12988,7 +13424,7 @@
       ]
     },
     "UI ENV/test/features/layout/versionComparison.test.mjs": {
-      "sha256": "7695f9308f78fe275ff3174e0a54eb24f4dace5e2bee929eb091dc70280d4553",
+      "sha256": "1f80a1614b18ce340697f116cdb1a6e9f6f8bcb3ce7bd374756f5c51d37d5c94",
       "claims": [
         {
           "owner": {
@@ -13456,8 +13892,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "status(project, target?)"
           },
           "tests": [
@@ -13479,8 +13915,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "environment(project, action, target?, path?, overview?, scope?, projectName?, summaryMarkdown?, versionLabel?)"
           },
           "tests": [
@@ -13502,8 +13938,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "domain(project, action, target?, path?, introMarkdown?)"
           },
           "tests": [
@@ -13525,8 +13961,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "search(project, query, target?, types?, limit?)"
           },
           "tests": [
@@ -13571,8 +14007,8 @@
         {
           "owner": {
             "kind": "feature",
-            "aspect": "Backend ENV.Gateway.MCP",
-            "groupTitle": "Interface",
+            "aspect": "Backend ENV.Gateway.Domain",
+            "groupTitle": "外部接口",
             "featureSummary": "version_history(project: string, action: \"read\" | \"search\" | \"replace\", target?: \"main\", version?: string, versionHistory?: VersionHistoryDTO): VersionHistoryResult"
           },
           "tests": [
@@ -14222,7 +14658,7 @@
       ]
     },
     "UI ENV/test/features/context/context-focus-uncovered.test.mjs": {
-      "sha256": "b7c1d379ac2e54ac9e24fab245b3bc2e7d2674f6285d2012e70916355fb6a1bb",
+      "sha256": "4f3a31a03c52917242b96d795fff44fc689b57a34dc2ba4d23f64a748892e18a",
       "claims": [
         {
           "owner": {
@@ -14480,7 +14916,7 @@
       ]
     },
     "Backend ENV/test/contracts/appBridgeFeatureContracts.test.mjs": {
-      "sha256": "42ff9a52a3365a706ad681019122269cd340f1925d8c1d47e4f321b456d58d07",
+      "sha256": "ef4077d9e64e1ef67fcb29cb291fde4c97f667e3bd17994b012d3e0a30bf5a7b",
       "claims": [
         {
           "owner": {
@@ -15053,7 +15489,7 @@
       ]
     },
     "UI ENV/test/features/documents/environmentOverview.test.mjs": {
-      "sha256": "b9ea648b1d1ac35c3b90798f199e6a80ecff69aec4d9f02bd3449a9b9d807cce",
+      "sha256": "700407b198582c06d5592e61703d688f3c3724f9fadaefba7d96e2af4dbffe13",
       "claims": [
         {
           "owner": {
@@ -15536,7 +15972,7 @@
       ]
     },
     "UI ENV/test/features/documents/workbenchDetailReader.test.mjs": {
-      "sha256": "37837a9f3d43fe808df37b83c32d05fb20562e13d51ca4f2e4cd78b515dfb7e2",
+      "sha256": "7bdeab5b31b0edcd70f211be7bb18752f8e93ebd49a4de738b4963f9e7752f80",
       "claims": [
         {
           "owner": {
@@ -15550,14 +15986,50 @@
               "name": "selecting a Feature or Interface displays its complete details in the reader",
               "ranges": [
                 [
-                  101,
-                  101
+                  127,
+                  127
                 ]
               ],
               "scenario": "选择 Feature 或 Interface 后阅读器展示完整详情",
               "input": "挂载含 Feature 与 Interface 的快照；依次点击 Feature 与 Interface 卡片。",
               "expectedOutput": "阅读器先显示 Feature 正文；再显示 Interface 签名、描述与输出分区。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 101–115 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 127–141 行断言。"
+            }
+          ]
+        },
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "UI ENV.Documents.Details",
+            "groupTitle": "Interface",
+            "featureSummary": "InterfaceFeatureDetails(props): ReactElement"
+          },
+          "tests": [
+            {
+              "name": "selecting an external interface focuses the shared Interface details reader",
+              "ranges": [
+                [
+                  143,
+                  143
+                ]
+              ],
+              "scenario": "真实外部接口记录格式下三区非空",
+              "input": "快照 Domain「外部接口」使用真实记录格式：title=管理 Aspect，summary=完整 aspect(...) 签名，descriptionMarkdown 以 # summary 开头并含 ## 输入/## 输出/## 描述及具体正文；点击该卡片。",
+              "expectedOutput": "列表仅中文 title+方法注记 aspect；点击后阅读器标题/完整签名可见，输入含项目目录名、输出含 AspectResult、描述含列出读取搜索，三区皆非（空）；sections 有可见 minHeight。",
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 143–175 行（不含版本比较）。"
+            },
+            {
+              "name": "version comparison keeps Interface section bodies visible for changed 管理 Aspect details",
+              "ranges": [
+                [
+                  177,
+                  177
+                ]
+              ],
+              "scenario": "版本比较时管理 Aspect 三区正文仍可见",
+              "input": "挂载含历史差异的「管理 Aspect」外部接口；选择历史 tag 后点击该卡片。",
+              "expectedOutput": "三区进入 VersionedTextDetail；输入/输出/描述含当前与历史正文；各区 .versioned-detail__content 的 flexGrow 为 0、minHeight 为 auto、overflow 为 visible，不因 flex 塌成只剩三个 section header。",
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 177–203 行断言。"
             }
           ]
         },
@@ -15573,14 +16045,14 @@
               "name": "Workbench reader renders the full selected Feature description",
               "ranges": [
                 [
-                  117,
-                  117
+                  205,
+                  205
                 ]
               ],
               "scenario": "工作台阅读器渲染所选 Feature 的完整描述",
               "input": "点击 Feature 卡片标题。",
               "expectedOutput": "详情页签选中；阅读器含完整 Feature 正文。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 117–123 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 205–211 行断言。"
             }
           ]
         },
@@ -15596,14 +16068,14 @@
               "name": "State group Features render their ordinary Markdown details in the reader",
               "ranges": [
                 [
-                  125,
-                  125
+                  213,
+                  213
                 ]
               ],
-              "scenario": "State Feature 在独立阅读面板中按字段展示",
-              "input": "点击 State Feature 卡片，再切换写入方与生命周期字段按钮。",
-              "expectedOutput": "出现 data-state-feature-details；默认展示定义字段；切换后显示对应字段值。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 125–146 行断言。"
+              "scenario": "State Feature 在阅读器中按普通 Markdown 展示状态定义",
+              "input": "点击 State Feature 卡片标题。",
+              "expectedOutput": "无 data-state-feature-details；阅读器正文匹配状态定义。",
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 213–220 行断言。"
             }
           ]
         },
@@ -15619,14 +16091,14 @@
               "name": "project details open the structured version history stored in the snapshot",
               "ranges": [
                 [
-                  134,
-                  134
+                  222,
+                  222
                 ]
               ],
               "scenario": "项目详情打开快照中的结构化版本历史",
               "input": "点击项目详情中的版本历史按钮。",
               "expectedOutput": "出现 dialog；含 alpha-1.8.000 与变更说明。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 148–159 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 222–233 行断言。"
             }
           ]
         },
@@ -15642,14 +16114,14 @@
               "name": "project introduction is rendered beneath the Environment toolbar",
               "ranges": [
                 [
-                  147,
-                  147
+                  235,
+                  235
                 ]
               ],
               "scenario": "项目简介渲染在 Environment 工具栏下方",
               "input": "挂载含 projectDoc 的工作台。",
               "expectedOutput": "工具栏之后出现项目详情，正文含简介。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 161–170 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 235–244 行断言。"
             }
           ]
         },
@@ -15665,14 +16137,14 @@
               "name": "Environment, Domain and Feature reading regions keep independent vertical scrolling",
               "ranges": [
                 [
-                  158,
-                  158
+                  246,
+                  246
                 ]
               ],
               "scenario": "Environment Domain 与 Feature 阅读区保持独立纵向滚动",
               "input": "选择 Feature 后检查各滚动容器 overflow。",
               "expectedOutput": "env-overview-scroll、env-domain-scroll、workbench-reading-details 均为 auto。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 172–180 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 246–254 行断言。"
             }
           ]
         },
@@ -15688,14 +16160,14 @@
               "name": "Domain, Aspect and source tree share one continuous polygon frame",
               "ranges": [
                 [
-                  168,
-                  168
+                  256,
+                  256
                 ]
               ],
               "scenario": "Domain Aspect 与源码树共享连续外框",
               "input": "挂载工作台并等待布局测量。",
               "expectedOutput": "存在 svg.domain-aspect-frame polygon，points 不少于 8 个。",
-              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 182–187 行断言。"
+              "evidence": "UI ENV/test/features/documents/workbenchDetailReader.test.mjs 第 256–262 行断言。"
             }
           ]
         }
@@ -16543,7 +17015,7 @@
       ]
     },
     "UI ENV/test/features/context/context-state.test.mjs": {
-      "sha256": "24d9fbb08ae50c4cb62c7c48d27341943b5e18ec5d92ef54ffdb948ab209da34",
+      "sha256": "6e98b240eeeeb91084fabf44f504566b177904ea7d9e6a8d33417931fb7d9a56",
       "claims": [
         {
           "owner": {
@@ -16653,8 +17125,57 @@
       ]
     },
     "UI ENV/test/features/layout/harnessWindow.test.mjs": {
-      "sha256": "f1adf0508b746aaa94fbb223f2d70a11ae0bfb8bd4b661b8dd88fd524bc7eef1",
+      "sha256": "b41b1dac6d65a5afcaa982a9ce0fcd9a55ce6fc78841aa56bb82c7c19a1a45b8",
       "claims": [
+        {
+          "owner": {
+            "kind": "feature",
+            "aspect": "Harness ENV.Runtime.Chat",
+            "groupTitle": "对话管理",
+            "featureSummary": "Harness 可创建、切换并恢复多条独立聊天对话。"
+          },
+          "tests": [
+            {
+              "name": "Harness conversations default to the project Alpha Workspace data directory",
+              "ranges": [
+                [
+                  12,
+                  12
+                ]
+              ],
+              "scenario": "默认对话数据目录落在项目 `.Alpha_Workspace/harness`。",
+              "input": "harnessProjectDataRoot('/project/example')",
+              "expectedOutput": "返回 path.join('/project/example', '.Alpha_Workspace', 'harness')。",
+              "evidence": "声明行 12；断言等于项目内 harness 数据根。"
+            },
+            {
+              "name": "Harness migrates existing conversation files without deleting the source or overwriting conflicts",
+              "ranges": [
+                [
+                  16,
+                  16
+                ]
+              ],
+              "scenario": "首次从旧目录复制对话文件；源保留；目标冲突时停止不覆盖。",
+              "input": "临时 legacy/conversations 写入 json/jsonl/events；migrate 到项目 conversations；再改目标 jsonl 后重跑 migrate。",
+              "expectedOutput": "首次复制条数=3且内容一致、源文件仍在；冲突时 reject /迁移冲突/ 且源 jsonl 未改。",
+              "evidence": "声明行 16；覆盖复制成功、源保留与冲突不覆盖。"
+            },
+            {
+              "name": "Harness lets users switch to a saved chat and start a separate blank conversation",
+              "ranges": [
+                [
+                  391,
+                  391
+                ]
+              ],
+              "scenario": "验证：Harness lets users switch to a saved chat and start a separate blank conversation",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 391。"
+            }
+          ]
+        },
         {
           "owner": {
             "kind": "feature",
@@ -16667,170 +17188,222 @@
               "name": "OpenAI compatible provider accepts arbitrary HTTP or HTTPS Base URLs without a configured model",
               "ranges": [
                 [
-                  9,
-                  9
+                  38,
+                  38
                 ]
               ],
-              "scenario": "验证场景：OpenAI compatible provider accepts arbitrary HTTP or HTTPS Base URLs without a configured model。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 9。"
+              "scenario": "验证：OpenAI compatible provider accepts arbitrary HTTP or HTTPS Base URLs without a configured model",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 38。"
             },
             {
               "name": "OpenAI compatible model responses become selectable and deduplicate model IDs",
               "ranges": [
                 [
-                  17,
-                  17
+                  46,
+                  46
                 ]
               ],
-              "scenario": "验证场景：OpenAI compatible model responses become selectable and deduplicate model IDs。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 17。"
+              "scenario": "验证：OpenAI compatible model responses become selectable and deduplicate model IDs",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 46。"
             },
             {
               "name": "Codex threads use the workspace and inherit CLI tool permissions without Harness overrides",
               "ranges": [
                 [
-                  25,
-                  25
+                  54,
+                  54
                 ]
               ],
-              "scenario": "验证场景：Codex threads use the workspace and inherit CLI tool permissions without Harness overrides。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 25。"
+              "scenario": "验证：Codex threads use the workspace and inherit CLI tool permissions without Harness overrides",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 54。"
             },
             {
               "name": "saved Codex context replays visible conversation only and omits activity and reasoning summaries",
               "ranges": [
                 [
-                  37,
-                  37
+                  66,
+                  66
                 ]
               ],
-              "scenario": "验证场景：saved Codex context replays visible conversation only and omits activity and reasoning summaries。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 37。"
+              "scenario": "验证：saved Codex context replays visible conversation only and omits activity and reasoning summaries",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 66。"
             },
             {
               "name": "Codex activity stores visible reasoning summaries but filters hidden reasoning content",
               "ranges": [
                 [
-                  45,
-                  45
+                  74,
+                  74
                 ]
               ],
-              "scenario": "验证场景：Codex activity stores visible reasoning summaries but filters hidden reasoning content。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 45。"
+              "scenario": "验证：Codex activity stores visible reasoning summaries but filters hidden reasoning content",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 74。"
             },
             {
               "name": "Codex activity writes are serialized in notification order",
-              "ranges": [
-                [
-                  58,
-                  58
-                ]
-              ],
-              "scenario": "验证场景：Codex activity writes are serialized in notification order。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 58。"
-            },
-            {
-              "name": "Cursor CLI enables workspace trust and Agent actions while preserving MCP approvals",
-              "ranges": [
-                [
-                  68,
-                  68
-                ]
-              ],
-              "scenario": "验证场景：Cursor CLI enables workspace trust and Agent actions while preserving MCP approvals。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 68。"
-            },
-            {
-              "name": "Cursor CLI workspace trust failure returns a useful Harness error",
-              "ranges": [
-                [
-                  82,
-                  82
-                ]
-              ],
-              "scenario": "验证场景：Cursor CLI workspace trust failure returns a useful Harness error。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 82。"
-            },
-            {
-              "name": "Cursor CLI model list and tool events are parsed while hidden thinking is excluded",
               "ranges": [
                 [
                   87,
                   87
                 ]
               ],
-              "scenario": "验证场景：Cursor CLI model list and tool events are parsed while hidden thinking is excluded。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 87。"
+              "scenario": "验证：Codex activity writes are serialized in notification order",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 87。"
             },
             {
-              "name": "Cursor CLI parses model IDs separately from labels and ignores its usage tip",
+              "name": "Cursor CLI enables workspace trust and Agent actions while preserving MCP approvals",
               "ranges": [
                 [
-                  100,
-                  100
+                  97,
+                  97
                 ]
               ],
-              "scenario": "验证场景：Cursor CLI parses model IDs separately from labels and ignores its usage tip。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 100。"
+              "scenario": "验证：Cursor CLI enables workspace trust and Agent actions while preserving MCP approvals",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 97。"
             },
             {
-              "name": "switching to Cursor CLI carries only visible messages from the previous provider",
+              "name": "Cursor CLI workspace trust failure returns a useful Harness error",
               "ranges": [
                 [
-                  107,
-                  107
+                  111,
+                  111
                 ]
               ],
-              "scenario": "验证场景：switching to Cursor CLI carries only visible messages from the previous provider。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 107。"
+              "scenario": "验证：Cursor CLI workspace trust failure returns a useful Harness error",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 111。"
             },
             {
-              "name": "Harness formats provider-reported duration for Cursor CLI turns",
+              "name": "Cursor CLI model list and tool events are parsed while hidden thinking is excluded",
               "ranges": [
                 [
                   116,
                   116
                 ]
               ],
-              "scenario": "验证场景：Harness formats provider-reported duration for Cursor CLI turns。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 116。"
+              "scenario": "验证：Cursor CLI model list and tool events are parsed while hidden thinking is excluded",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 116。"
+            },
+            {
+              "name": "Cursor CLI parses model IDs separately from labels and ignores its usage tip",
+              "ranges": [
+                [
+                  129,
+                  129
+                ]
+              ],
+              "scenario": "验证：Cursor CLI parses model IDs separately from labels and ignores its usage tip",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 129。"
+            },
+            {
+              "name": "switching to Cursor CLI carries only visible messages from the previous provider",
+              "ranges": [
+                [
+                  136,
+                  136
+                ]
+              ],
+              "scenario": "验证：switching to Cursor CLI carries only visible messages from the previous provider",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 136。"
+            },
+            {
+              "name": "Harness formats provider-reported duration for Cursor CLI turns",
+              "ranges": [
+                [
+                  145,
+                  145
+                ]
+              ],
+              "scenario": "验证：Harness formats provider-reported duration for Cursor CLI turns",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 145。"
             },
             {
               "name": "OpenAI compatible settings ask for a Base URL and API key without a default model",
               "ranges": [
                 [
-                  177,
-                  177
+                  206,
+                  206
                 ]
               ],
-              "scenario": "验证场景：OpenAI compatible settings ask for a Base URL and API key without a default model。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 177。"
+              "scenario": "验证：OpenAI compatible settings ask for a Base URL and API key without a default model",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 206。"
+            },
+            {
+              "name": "Runtime sanitizes Codex rate-limit windows and omits sensitive account fields",
+              "ranges": [
+                [
+                  220,
+                  220
+                ]
+              ],
+              "scenario": "Codex rateLimits 净化；formatUsageWindow 显示 5 小时/1 周。",
+              "input": "parseCodexUsage+formatUsageWindow",
+              "expectedOutput": "无敏感字段；文案含 5 小时与 1 周。",
+              "evidence": "声明行 220。"
+            },
+            {
+              "name": "Runtime usage failures stay unavailable without breaking settings status shape",
+              "ranges": [
+                [
+                  251,
+                  251
+                ]
+              ],
+              "scenario": "用量失败仍返回 unavailable 形状。",
+              "input": "空/undefined/offline parseCodexUsage",
+              "expectedOutput": "三次 unavailable。",
+              "evidence": "声明行 251。"
+            },
+            {
+              "name": "Harness settings show Codex usage cards and Cursor CLI no-quota note",
+              "ranges": [
+                [
+                  262,
+                  262
+                ]
+              ],
+              "scenario": "设置展示 Codex 用量与 Cursor 无可读额度。",
+              "input": "mountHarness+刷新用量",
+              "expectedOutput": "卡片与 Cursor 说明可见。",
+              "evidence": "声明行 262。"
+            },
+            {
+              "name": "Harness settings keep working when usage fetch fails",
+              "ranges": [
+                [
+                  298,
+                  298
+                ]
+              ],
+              "scenario": "用量失败时设置页仍可用。",
+              "input": "usage 503 打开设置",
+              "expectedOutput": "错误提示且表单仍在。",
+              "evidence": "声明行 298。"
             }
           ]
         },
@@ -16846,89 +17419,66 @@
               "name": "Harness no-model options have unique keys and render without a React key warning",
               "ranges": [
                 [
-                  147,
-                  147
+                  176,
+                  176
                 ]
               ],
-              "scenario": "验证场景：Harness no-model options have unique keys and render without a React key warning。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 147。"
+              "scenario": "验证：Harness no-model options have unique keys and render without a React key warning",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 176。"
             },
             {
               "name": "Harness displays the available provider model options",
               "ranges": [
                 [
-                  164,
-                  164
+                  193,
+                  193
                 ]
               ],
-              "scenario": "验证场景：Harness displays the available provider model options。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 164。"
+              "scenario": "验证：Harness displays the available provider model options",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 193。"
             },
             {
               "name": "Harness exposes Cursor CLI as a provider and shows its available models",
               "ranges": [
                 [
-                  190,
-                  190
+                  313,
+                  313
                 ]
               ],
-              "scenario": "验证场景：Harness exposes Cursor CLI as a provider and shows its available models。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 190。"
+              "scenario": "验证：Harness exposes Cursor CLI as a provider and shows its available models",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 313。"
             },
             {
               "name": "Harness renders live-shaped reasoning options without React missing-key warnings",
               "ranges": [
                 [
-                  209,
-                  209
+                  332,
+                  332
                 ]
               ],
-              "scenario": "验证场景：Harness renders live-shaped reasoning options without React missing-key warnings。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 209。"
+              "scenario": "验证：Harness renders live-shaped reasoning options without React missing-key warnings",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 332。"
             },
             {
               "name": "Harness tucks turn activity into a collapsed duration row with expandable action details",
               "ranges": [
                 [
-                  220,
-                  220
+                  343,
+                  343
                 ]
               ],
-              "scenario": "验证场景：Harness tucks turn activity into a collapsed duration row with expandable action details。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 220。"
-            }
-          ]
-        },
-        {
-          "owner": {
-            "kind": "feature",
-            "aspect": "Harness ENV.Runtime.Chat",
-            "groupTitle": "对话管理",
-            "featureSummary": "Harness 可创建、切换并恢复多条独立聊天对话。"
-          },
-          "tests": [
-            {
-              "name": "Harness lets users switch to a saved chat and start a separate blank conversation",
-              "ranges": [
-                [
-                  268,
-                  268
-                ]
-              ],
-              "scenario": "验证场景：Harness lets users switch to a saved chat and start a separate blank conversation。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 268。"
+              "scenario": "验证：Harness tucks turn activity into a collapsed duration row with expandable action details",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 343。"
             }
           ]
         },
@@ -16944,14 +17494,14 @@
               "name": "Harness exposes a local health endpoint and a non-modal chat window",
               "ranges": [
                 [
-                  294,
-                  294
+                  417,
+                  417
                 ]
               ],
-              "scenario": "验证场景：Harness exposes a local health endpoint and a non-modal chat window。",
-              "input": "执行该测试用例。",
-              "expectedOutput": "相关断言通过。",
-              "evidence": "在 UI/Runtime Harness 中检查该场景，声明行 294。"
+              "scenario": "验证：Harness exposes a local health endpoint and a non-modal chat window",
+              "input": "执行该测试。",
+              "expectedOutput": "断言通过。",
+              "evidence": "声明行 417。"
             }
           ]
         }

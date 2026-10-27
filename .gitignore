@@ -25,6 +25,7 @@
 # misc
 .DS_Store
 *.pem
+/.Alpha_Workspace/harness/
 
 # debug
 npm-debug.log*

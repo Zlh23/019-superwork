@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFile, chmod, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { appendFile, chmod, copyFile, mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,14 +9,65 @@ type Message = { role: "user" | "assistant"; content: string; turnId?: string; p
 type StoredConversation = { id: string; title: string; provider: "codex" | "cursor" | "local"; model: string; cursorSessionId?: string; createdAt: string; updatedAt: string };
 type ProviderConfig = { baseUrl: string; apiKey?: string };
 type ConversationActivity = { id: string; createdAt: string; turnId?: string; kind: string; event: string; text?: string; bytes?: number; utf8Hex?: string; details?: Record<string, unknown> };
-const dataRoot = path.resolve(process.env.ALPHA_HARNESS_DATA_DIR || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "alpha-workspace", "harness"));
+const workspaceRoot = path.resolve(process.env.ALPHA_WORKSPACE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."));
+export function harnessProjectDataRoot(projectRoot: string) {
+  return path.resolve(process.env.ALPHA_HARNESS_PROJECT_DATA_DIR || path.join(projectRoot, ".Alpha_Workspace", "harness"));
+}
+const dataRoot = harnessProjectDataRoot(workspaceRoot);
+const legacyDataRoot = path.resolve(process.env.ALPHA_HARNESS_DATA_DIR || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "alpha-workspace", "harness"));
 const configRoot = path.resolve(process.env.ALPHA_HARNESS_CONFIG_DIR || path.join(os.homedir(), ".config", "alpha-workspace", "harness"));
 const settingsPath = path.join(configRoot, "settings.json");
 const conversationsPath = path.join(dataRoot, "conversations");
-const workspaceRoot = path.resolve(process.env.ALPHA_WORKSPACE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."));
+const legacyConversationsPath = path.join(legacyDataRoot, "conversations");
 const codexBinary = process.env.ALPHA_HARNESS_CODEX_BIN || (process.platform === "linux" ? "/usr/lib/chatgpt/resources/codex" : "codex");
 const cursorBinary = process.env.ALPHA_HARNESS_CURSOR_BIN || "";
 const MAX_MESSAGE_LENGTH = 40_000;
+let conversationStoreReady: Promise<void> | null = null;
+
+export async function migrateConversationFiles(sourceDirectory: string, targetDirectory: string) {
+  const source = path.resolve(sourceDirectory);
+  const target = path.resolve(targetDirectory);
+  if (source === target) return 0;
+  let files: string[];
+  try { files = (await readdir(source)).filter((name) => /^[0-9a-f-]{36}\.(?:json|jsonl|events\.jsonl)$/i.test(name)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0; throw error; }
+  await mkdir(target, { recursive: true, mode: 0o700 });
+  const missing: string[] = [];
+  for (const name of files) {
+    const sourcePath = path.join(source, name);
+    const targetPath = path.join(target, name);
+    try {
+      const [sourceValue, targetValue] = await Promise.all([readFile(sourcePath), readFile(targetPath)]);
+      if (!sourceValue.equals(targetValue)) throw new Error(`聊天记录迁移冲突：目标目录已有不同内容的 ${name}，原数据未覆盖`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") missing.push(name);
+      else throw error;
+    }
+  }
+  for (const name of missing) {
+    const temporaryPath = path.join(target, `${name}.${randomUUID()}.tmp`);
+    try {
+      await copyFile(path.join(source, name), temporaryPath);
+      await chmod(temporaryPath, 0o600);
+      await rename(temporaryPath, path.join(target, name));
+    } catch (error) {
+      await unlink(temporaryPath).catch(() => undefined);
+      throw error;
+    }
+  }
+  return missing.length;
+}
+
+async function ensureConversationStore() {
+  if (!conversationStoreReady) {
+    conversationStoreReady = (async () => {
+      await mkdir(dataRoot, { recursive: true, mode: 0o700 });
+      await migrateConversationFiles(legacyConversationsPath, conversationsPath);
+      await mkdir(conversationsPath, { recursive: true, mode: 0o700 });
+    })();
+  }
+  await conversationStoreReady;
+}
 
 async function readSettings(): Promise<ProviderConfig | null> {
   try { return JSON.parse(await readFile(settingsPath, "utf8")).localProvider || null; }
@@ -55,7 +106,7 @@ export function parseOpenAIModels(value: unknown) {
   return [...new Set(names.map((name) => name.trim()))].map((name) => ({ model: name, displayName: name }));
 }
 async function readConversations(): Promise<StoredConversation[]> {
-  await mkdir(conversationsPath, { recursive: true, mode: 0o700 });
+  await ensureConversationStore();
   const files = await readdir(conversationsPath);
   const records = await Promise.all(files.filter((name) => name.endsWith(".json")).map(async (name) => {
     try { return JSON.parse(await readFile(path.join(conversationsPath, name), "utf8")) as StoredConversation; } catch { return null; }
@@ -63,7 +114,7 @@ async function readConversations(): Promise<StoredConversation[]> {
   return records.filter((item): item is StoredConversation => !!item).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 async function writeConversation(value: StoredConversation) {
-  await mkdir(conversationsPath, { recursive: true, mode: 0o700 });
+  await ensureConversationStore();
   const target = path.join(conversationsPath, `${value.id}.json`);
   const temp = `${target}.${randomUUID()}.tmp`;
   await writeFile(temp, JSON.stringify(value, null, 2) + "\n", { mode: 0o600, flag: "wx" });
@@ -71,21 +122,23 @@ async function writeConversation(value: StoredConversation) {
   await chmod(target, 0o600);
 }
 async function readMessages(id: string): Promise<Message[]> {
+  await ensureConversationStore();
   const file = path.join(conversationsPath, `${id}.jsonl`);
   try { return (await readFile(file, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as Message); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
 }
 async function appendMessage(id: string, message: Message) {
-  await mkdir(conversationsPath, { recursive: true, mode: 0o700 });
+  await ensureConversationStore();
   await appendFile(path.join(conversationsPath, `${id}.jsonl`), `${JSON.stringify(message)}\n`, { mode: 0o600 });
 }
 async function readActivity(id: string): Promise<ConversationActivity[]> {
+  await ensureConversationStore();
   const file = path.join(conversationsPath, `${id}.events.jsonl`);
   try { return (await readFile(file, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as ConversationActivity); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
 }
 async function appendActivity(id: string, activity: Omit<ConversationActivity, "id" | "createdAt">) {
-  await mkdir(conversationsPath, { recursive: true, mode: 0o700 });
+  await ensureConversationStore();
   const record: ConversationActivity = { id: randomUUID(), createdAt: new Date().toISOString(), ...activity };
   await appendFile(path.join(conversationsPath, `${id}.events.jsonl`), `${JSON.stringify(record)}\n`, { mode: 0o600 });
   return record;
@@ -152,6 +205,88 @@ export function serializeActivityWrites<T>(write: (value: T) => Promise<void>) {
     queue = next;
     return next;
   };
+}
+
+export type UsageWindowView = {
+  usedPercent: number | null;
+  remainingPercent: number | null;
+  windowDurationMins: number | null;
+  resetsAt: string | null;
+};
+
+export type CodexUsageView = {
+  status: "available" | "unavailable";
+  reason?: string;
+  primary: UsageWindowView | null;
+  secondary: UsageWindowView | null;
+};
+
+export type CursorUsageView = {
+  status: "unavailable";
+  reason: string;
+};
+
+export type HarnessUsageView = {
+  codex: CodexUsageView;
+  cursor: CursorUsageView;
+};
+
+const CURSOR_USAGE_UNAVAILABLE: CursorUsageView = {
+  status: "unavailable",
+  reason: "Cursor CLI 暂不提供可读取额度；请到 Cursor 的 Usage / Spending 面板查看。",
+};
+
+function asFiniteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function sanitizeUsageWindow(value: unknown): UsageWindowView | null {
+  if (!value || typeof value !== "object") return null;
+  const window = value as Record<string, unknown>;
+  const usedPercent = asFiniteNumber(window.usedPercent);
+  const windowDurationMins = asFiniteNumber(window.windowDurationMins);
+  const resetsRaw = asFiniteNumber(window.resetsAt);
+  let resetsAt: string | null = null;
+  if (resetsRaw !== null) {
+    const millis = resetsRaw > 1e12 ? resetsRaw : resetsRaw * 1000;
+    const date = new Date(millis);
+    if (!Number.isNaN(date.getTime())) resetsAt = date.toISOString();
+  }
+  return {
+    usedPercent,
+    remainingPercent: usedPercent === null ? null : Math.max(0, Math.min(100, 100 - usedPercent)),
+    windowDurationMins,
+    resetsAt,
+  };
+}
+
+export function parseCodexUsage(result: unknown, options: { authenticated?: boolean; available?: boolean } = {}): CodexUsageView {
+  if (options.available === false) {
+    return { status: "unavailable", reason: "Codex App Server 不可用", primary: null, secondary: null };
+  }
+  if (options.authenticated === false) {
+    return { status: "unavailable", reason: "Codex 未登录", primary: null, secondary: null };
+  }
+  if (!result || typeof result !== "object") {
+    return { status: "unavailable", reason: "Codex 用量协议不可用或返回无效", primary: null, secondary: null };
+  }
+  const payload = result as Record<string, unknown>;
+  const rateLimits = payload.rateLimits && typeof payload.rateLimits === "object"
+    ? payload.rateLimits as Record<string, unknown>
+    : null;
+  if (!rateLimits) {
+    return { status: "unavailable", reason: "Codex 未返回用量窗口", primary: null, secondary: null };
+  }
+  const primary = sanitizeUsageWindow(rateLimits.primary);
+  const secondary = sanitizeUsageWindow(rateLimits.secondary);
+  if (!primary && !secondary) {
+    return { status: "unavailable", reason: "Codex 用量窗口为空", primary: null, secondary: null };
+  }
+  return { status: "available", primary, secondary };
+}
+
+export function buildHarnessUsage(codex: CodexUsageView): HarnessUsageView {
+  return { codex, cursor: CURSOR_USAGE_UNAVAILABLE };
 }
 
 export function cursorCommandCandidates() {
@@ -359,6 +494,19 @@ class CodexServer {
     try { await this.start(); const account = await this.rpc("account/read", { refreshToken: false }); return { available: true, authenticated: !!account.account }; }
     catch { return { available: false, authenticated: false }; }
   }
+  async usage(): Promise<CodexUsageView> {
+    let status: { available: boolean; authenticated: boolean };
+    try { status = await this.status(); }
+    catch { return parseCodexUsage(null, { available: false }); }
+    if (!status.available) return parseCodexUsage(null, { available: false });
+    if (!status.authenticated) return parseCodexUsage(null, { authenticated: false });
+    try {
+      const result = await this.rpc("account/rateLimits/read", { excludeResetCreditDetails: true });
+      return parseCodexUsage(result, { available: true, authenticated: true });
+    } catch {
+      return parseCodexUsage(null, { available: true, authenticated: true });
+    }
+  }
   async models() {
     await this.start();
     const result = await this.rpc("model/list", {});
@@ -413,6 +561,13 @@ export async function handleRequest(method: string, url: URL, rawBody: string) {
     if (action === "assistant") {
       const config = await readSettings();
       return json({ codex: await codex.status(), cursor: await cursor.status(), local: { configured: !!config, config: config ? { baseUrl: config.baseUrl } : null } });
+    }
+    if (action === "usage") {
+      try {
+        return json({ usage: buildHarnessUsage(await codex.usage()) });
+      } catch {
+        return json({ usage: buildHarnessUsage(parseCodexUsage(null, { available: false })) });
+      }
     }
     if (action === "models") {
       if (url.searchParams.get("provider") === "codex") return json({ models: await codex.models() });

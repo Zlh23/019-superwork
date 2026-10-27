@@ -20,7 +20,25 @@ type ApprovalParams = {
 };
 type ApprovalRequest = { requestId: string; method: string; params: ApprovalParams; canAccept: boolean };
 type ProviderConfig = { baseUrl: string; apiKey?: string };
-type ApiResponse = { error?: string; conversations?: Conversation[]; conversation?: Conversation; messages?: Message[]; activity?: ConversationActivity[]; models?: Model[]; login?: { authUrl?: string; verificationUrl?: string; userCode?: string }; codex?: { available: boolean; authenticated: boolean }; cursor?: { available: boolean; authenticated: boolean }; local?: { configured: boolean; config?: { baseUrl: string } | null } };
+type UsageWindowView = { usedPercent: number | null; remainingPercent: number | null; windowDurationMins: number | null; resetsAt: string | null };
+type CodexUsageView = { status: "available" | "unavailable"; reason?: string; primary: UsageWindowView | null; secondary: UsageWindowView | null };
+type CursorUsageView = { status: "unavailable"; reason: string };
+type HarnessUsageView = { codex: CodexUsageView; cursor: CursorUsageView };
+type ApiResponse = { error?: string; conversations?: Conversation[]; conversation?: Conversation; messages?: Message[]; activity?: ConversationActivity[]; models?: Model[]; login?: { authUrl?: string; verificationUrl?: string; userCode?: string }; codex?: { available: boolean; authenticated: boolean }; cursor?: { available: boolean; authenticated: boolean }; local?: { configured: boolean; config?: { baseUrl: string } | null }; usage?: HarnessUsageView };
+
+export function formatUsageWindow(window: UsageWindowView | null, label: string) {
+  if (!window) return `${label}：暂无数据`;
+  const used = window.usedPercent === null ? "—" : `${Math.round(window.usedPercent)}%`;
+  const remaining = window.remainingPercent === null ? "—" : `${Math.round(window.remainingPercent)}%`;
+  const minutes = window.windowDurationMins;
+  const duration = minutes === null ? "—"
+    : minutes % 10080 === 0 ? `${minutes / 10080} 周`
+      : minutes % 1440 === 0 ? `${minutes / 1440} 天`
+        : minutes % 60 === 0 ? `${minutes / 60} 小时`
+          : `${minutes} 分钟`;
+  const resets = window.resetsAt ? new Date(window.resetsAt).toLocaleString("zh-CN", { hour12: false }) : "—";
+  return `${label}：已用 ${used} · 剩余 ${remaining} · 窗口 ${duration} · 重置 ${resets}`;
+}
 
 export function processStepsForTurn(records: ConversationActivity[]) {
   const steps = new Map<string, ConversationActivity>();
@@ -115,6 +133,10 @@ export function HarnessWindow({ onClose }: { onClose: () => void }) {
   const [loginInfo, setLoginInfo] = useState<{ url: string; code?: string } | null>(null);
   const [localConfig, setLocalConfig] = useState<ProviderConfig>({ baseUrl: "http://127.0.0.1:11434/v1" });
   const [localConfigured, setLocalConfigured] = useState(false);
+  const [usage, setUsage] = useState<HarnessUsageView | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState("");
+  const [usageRefreshedAt, setUsageRefreshedAt] = useState<string | null>(null);
   const [windowPosition, setWindowPosition] = useState<{ left: number; top: number } | null>(null);
   const [windowSize, setWindowSize] = useState<{ width: number; height: number } | null>(null);
   const windowRef = useRef<HTMLDivElement>(null);
@@ -133,6 +155,20 @@ export function HarnessWindow({ onClose }: { onClose: () => void }) {
   const refreshStatus = useCallback(async () => {
     applyStatus(await api("/api/harness?action=assistant"));
   }, [applyStatus]);
+  const refreshUsage = useCallback(async () => {
+    setUsageLoading(true);
+    setUsageError("");
+    try {
+      const value = await api("/api/harness?action=usage");
+      if (!value.usage) throw new Error("Harness 未返回用量");
+      setUsage(value.usage);
+      setUsageRefreshedAt(new Date().toISOString());
+    } catch (failure) {
+      setUsageError(failure instanceof Error ? failure.message : "读取用量失败");
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
   const applyModels = useCallback((result: ApiResponse) => {
     const items = result.models || [];
     setModels(items);
@@ -169,6 +205,26 @@ export function HarnessWindow({ onClose }: { onClose: () => void }) {
     return () => { cancelled = true; };
   }, [provider, applyModels]);
   useEffect(() => { const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [onClose]);
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let cancelled = false;
+    void (async () => {
+      setUsageLoading(true);
+      setUsageError("");
+      try {
+        const value = await api("/api/harness?action=usage");
+        if (cancelled) return;
+        if (!value.usage) throw new Error("Harness 未返回用量");
+        setUsage(value.usage);
+        setUsageRefreshedAt(new Date().toISOString());
+      } catch (failure) {
+        if (!cancelled) setUsageError(failure instanceof Error ? failure.message : "读取用量失败");
+      } finally {
+        if (!cancelled) setUsageLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [settingsOpen]);
 
   const openConversation = async (id: string) => {
     try {
@@ -254,7 +310,48 @@ export function HarnessWindow({ onClose }: { onClose: () => void }) {
       <div className="harness-window__body">
         <aside className="harness-window__sidebar"><button type="button" className="harness-window__new" onClick={newConversation}>＋ 新对话</button><div className="harness-window__conversations">{conversations.map((item) => <button type="button" key={item.id} className={item.id === activeId ? "is-active" : ""} onClick={() => void openConversation(item.id)}><strong>{item.title || "新对话"}</strong><small>{new Date(item.updatedAt).toLocaleString("zh-CN", { hour12: false })}</small></button>)}</div></aside>
         <main className="harness-window__chat">
-          {settingsOpen ? <section className="harness-window__settings"><h2>模型连接</h2><p>Codex 使用本机 Codex 登录；Cursor CLI 沿用已安装 CLI 的登录、模型、MCP 与工具权限。未登录时请在终端运行 <code>agent login</code>。如果 CLI 不在 PATH 中，可设置 <code>ALPHA_HARNESS_CURSOR_BIN</code> 指向可执行文件。OpenAI 兼容服务设置只保存在本机；输入 API Base URL 与 API Key 后，保存以读取模型列表，再在每条对话中选择模型。</p><button type="button" onClick={() => void loginCodex()}>{codexStatus ? "Codex 已连接" : "登录 Codex"}</button>{loginInfo ? <p>登录地址：<a href={loginInfo.url} target="_blank" rel="noreferrer">{loginInfo.url}</a>{loginInfo.code ? `；验证码：${loginInfo.code}` : ""}</p> : null}<p>Cursor CLI：{!cursorStatus.available ? "未找到 CLI" : cursorStatus.authenticated ? "已连接" : "未登录"}</p><button type="button" onClick={() => void refreshStatus()}>刷新连接状态</button><form onSubmit={(event) => void saveLocal(event)}><label>OpenAI 兼容 API Base URL<input type="url" value={localConfig.baseUrl} onChange={(event) => setLocalConfig((current) => ({ ...current, baseUrl: event.target.value }))} placeholder="https://api.example.com/v1" required /></label><label>API Key（可选）<input type="password" value={localConfig.apiKey || ""} onChange={(event) => setLocalConfig((current) => ({ ...current, apiKey: event.target.value }))} autoComplete="new-password" /></label><button type="submit">保存并读取模型列表</button></form>{localConfigured ? <small>服务已连接；请在对话的模型下拉列表中选择模型。</small> : null}</section> : <>
+          {settingsOpen ? <section className="harness-window__settings" aria-label="模型连接设置">
+            <header className="harness-window__settings-header"><h2>模型连接</h2><p>连接状态、用量与本地 API 分区展示；现有登录、刷新与保存操作保持不变。</p></header>
+            <div className="harness-window__settings-grid">
+              <article className="harness-window__settings-card">
+                <div className="harness-window__settings-card-head"><h3>连接状态</h3><button type="button" onClick={() => void refreshStatus()}>刷新连接</button></div>
+                <div className="harness-window__settings-rows">
+                  <div><span>Codex</span><strong>{codexStatus ? "已连接" : "未登录"}</strong><button type="button" onClick={() => void loginCodex()}>{codexStatus ? "重新登录" : "登录 Codex"}</button></div>
+                  <div><span>Cursor CLI</span><strong>{!cursorStatus.available ? "未找到 CLI" : cursorStatus.authenticated ? "已连接" : "未登录"}</strong><small>{!cursorStatus.available ? <>可设 <code>ALPHA_HARNESS_CURSOR_BIN</code></> : cursorStatus.authenticated ? "沿用本机 CLI" : <>终端运行 <code>agent login</code></>}</small></div>
+                </div>
+                {loginInfo ? <p className="harness-window__settings-login">登录地址：<a href={loginInfo.url} target="_blank" rel="noreferrer">{loginInfo.url}</a>{loginInfo.code ? `；验证码：${loginInfo.code}` : ""}</p> : null}
+              </article>
+              <article className="harness-window__settings-card">
+                <div className="harness-window__settings-card-head">
+                  <h3>用量</h3>
+                  <button type="button" disabled={usageLoading} onClick={() => void refreshUsage()}>{usageLoading ? "刷新中…" : "刷新用量"}</button>
+                </div>
+                {usageLoading && !usage ? <p className="harness-window__settings-muted" role="status">正在读取用量…</p> : null}
+                {usageError ? <p className="harness-window__settings-error" role="alert">用量读取失败：{usageError}</p> : null}
+                {usage ? <>
+                  <div className="harness-window__settings-usage">
+                    <p><strong>Codex</strong>{usage.codex.status === "available" ? "可用" : "不可用"}</p>
+                    {usage.codex.status === "unavailable" ? <small>{usage.codex.reason || "用量不可用"}</small> : <>
+                      <small>{formatUsageWindow(usage.codex.primary, "主窗口")}</small>
+                      <small>{formatUsageWindow(usage.codex.secondary, "次窗口")}</small>
+                    </>}
+                    <p><strong>Cursor CLI</strong>不可读额度</p>
+                    <small>{usage.cursor.reason}</small>
+                  </div>
+                  {usageRefreshedAt ? <small className="harness-window__settings-muted">最近刷新：{new Date(usageRefreshedAt).toLocaleString("zh-CN", { hour12: false })}</small> : null}
+                </> : null}
+              </article>
+              <article className="harness-window__settings-card harness-window__settings-card--wide">
+                <div className="harness-window__settings-card-head"><h3>本地 API</h3>{localConfigured ? <span className="harness-window__settings-badge">已连接</span> : <span className="harness-window__settings-badge">未配置</span>}</div>
+                <p className="harness-window__settings-muted">OpenAI 兼容 Base URL 与可选 API Key 仅保存在本机；保存后读取模型列表，再在对话中选择模型。</p>
+                <form onSubmit={(event) => void saveLocal(event)}>
+                  <label>OpenAI 兼容 API Base URL<input type="url" value={localConfig.baseUrl} onChange={(event) => setLocalConfig((current) => ({ ...current, baseUrl: event.target.value }))} placeholder="https://api.example.com/v1" required /></label>
+                  <label>API Key（可选）<input type="password" value={localConfig.apiKey || ""} onChange={(event) => setLocalConfig((current) => ({ ...current, apiKey: event.target.value }))} autoComplete="new-password" /></label>
+                  <button type="submit">保存并读取模型列表</button>
+                </form>
+              </article>
+            </div>
+          </section> : <>
             <div className="harness-window__model-row"><label>模型来源<select value={provider} onChange={(event) => setProvider(event.target.value as Provider)}><option value="codex">Codex</option><option value="cursor">Cursor CLI</option><option value="local">本地模型</option></select></label><label>模型<select value={model} onChange={(event) => setModel(event.target.value)}>{modelSelectOptions(models, provider)}</select></label>{provider === "codex" && models.find((item) => item.model === model)?.supportedReasoningEfforts?.length ? <label>推理<select value={configuration} onChange={(event) => setConfiguration(event.target.value)}>{models.find((item) => item.model === model)?.supportedReasoningEfforts?.map((item) => <option key={item.reasoningEffort} value={item.reasoningEffort}>{item.reasoningEffort}</option>)}</select></label> : null}<button type="button" aria-label="刷新模型" onClick={() => void refreshModels(provider)}>↻</button></div>
             <div className="harness-window__messages">{messages.length ? messages.map((item, index) => {
               const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant")?.turnId;

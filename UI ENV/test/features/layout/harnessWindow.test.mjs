@@ -3,8 +3,37 @@ import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
-import { formatTurnDuration, HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
-import { activityFromPacket, buildCodexContext, buildCursorPrompt, codexThreadStartParams, cursorActivityFromPacket, cursorChatArgs, cursorCliFailure, cursorCommandCandidates, handleRequest, normalizeCursorModelId, parseCursorModels, parseOpenAIModels, serializeActivityWrites, validateProviderConfig } from '../../../../Harness ENV/src/Runtime/service.ts';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { formatTurnDuration, formatUsageWindow, HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
+import { activityFromPacket, buildCodexContext, buildCursorPrompt, buildHarnessUsage, codexThreadStartParams, cursorActivityFromPacket, cursorChatArgs, cursorCliFailure, cursorCommandCandidates, handleRequest, harnessProjectDataRoot, migrateConversationFiles, normalizeCursorModelId, parseCodexUsage, parseCursorModels, parseOpenAIModels, sanitizeUsageWindow, serializeActivityWrites, validateProviderConfig } from '../../../../Harness ENV/src/Runtime/service.ts';
+
+test('Harness conversations default to the project Alpha Workspace data directory', () => {
+  assert.equal(harnessProjectDataRoot('/project/example'), path.join('/project/example', '.Alpha_Workspace', 'harness'));
+});
+
+test('Harness migrates existing conversation files without deleting the source or overwriting conflicts', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'alpha-harness-migration-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = path.join(root, 'legacy', 'conversations');
+  const target = path.join(root, 'project', '.Alpha_Workspace', 'harness', 'conversations');
+  await mkdir(source, { recursive: true });
+  const id = '12345678-1234-4234-8234-123456789abc';
+  const records = new Map([
+    [`${id}.json`, '{"id":"12345678-1234-4234-8234-123456789abc"}\n'],
+    [`${id}.jsonl`, '{"role":"user","content":"保留对话"}\n'],
+    [`${id}.events.jsonl`, '{"kind":"tool","event":"记录活动"}\n'],
+  ]);
+  for (const [name, content] of records) await writeFile(path.join(source, name), content, { mode: 0o600 });
+  assert.equal(await migrateConversationFiles(source, target), records.size);
+  assert.deepEqual(new Set(await readdir(target)), new Set(records.keys()));
+  for (const [name, content] of records) assert.equal(await readFile(path.join(target, name), 'utf8'), content);
+  assert.equal(await readdir(source).then((files) => files.length), records.size);
+  await writeFile(path.join(target, `${id}.jsonl`), 'conflicting target\n');
+  await assert.rejects(migrateConversationFiles(source, target), /迁移冲突/);
+  assert.equal(await readFile(path.join(source, `${id}.jsonl`), 'utf8'), records.get(`${id}.jsonl`));
+});
 
 test('OpenAI compatible provider accepts arbitrary HTTP or HTTPS Base URLs without a configured model', () => {
   assert.deepEqual(validateProviderConfig({ baseUrl: 'https://api.example.com/v1/', apiKey: 'secret' }), { baseUrl: 'https://api.example.com/v1', apiKey: 'secret' });
@@ -178,13 +207,107 @@ test('OpenAI compatible settings ask for a Base URL and API key without a defaul
   const { dom } = await mountHarness(t, (url) => {
     if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'usage') return Response.json({ usage: buildHarnessUsage(parseCodexUsage(null, { authenticated: false })) });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
-  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); });
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.ok(dom.window.document.querySelector('input[type="url"]'));
   assert.ok(dom.window.document.querySelector('input[type="password"]'));
   assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
   assert.equal([...dom.window.document.querySelectorAll('label')].some((label) => /默认模型/.test(label.textContent || '')), false);
+});
+
+test('Runtime sanitizes Codex rate-limit windows and omits sensitive account fields', () => {
+  const parsed = parseCodexUsage({
+    accountId: 'acct_secret',
+    rateLimitUpsell: { offer: 'secret' },
+    rateLimits: {
+      primary: { usedPercent: 37.4, windowDurationMins: 300, resetsAt: 1_767_225_600 },
+      secondary: { usedPercent: 12, windowDurationMins: 10080, resetsAt: 1_767_312_000 },
+      credits: { balance: 99 },
+      limitId: 'codex',
+    },
+  }, { available: true, authenticated: true });
+  assert.equal(parsed.status, 'available');
+  assert.deepEqual(parsed.primary, {
+    usedPercent: 37.4,
+    remainingPercent: 62.6,
+    windowDurationMins: 300,
+    resetsAt: new Date(1_767_225_600 * 1000).toISOString(),
+  });
+  assert.equal(parsed.secondary?.remainingPercent, 88);
+  assert.doesNotMatch(JSON.stringify(parsed), /acct_secret|rateLimitUpsell|credits|limitId/);
+  const unavailable = parseCodexUsage(null, { authenticated: false });
+  assert.equal(unavailable.status, 'unavailable');
+  assert.match(unavailable.reason || '', /未登录/);
+  assert.equal(sanitizeUsageWindow(null), null);
+  const harness = buildHarnessUsage(unavailable);
+  assert.equal(harness.cursor.status, 'unavailable');
+  assert.match(harness.cursor.reason, /Usage|Spending|暂不提供/);
+  assert.match(formatUsageWindow(parsed.primary, '主窗口'), /已用 37%|剩余 63%|窗口 5 小时/);
+  assert.match(formatUsageWindow(parsed.secondary, '次窗口'), /窗口 1 周/);
+});
+
+test('Runtime usage failures stay unavailable without breaking settings status shape', async () => {
+  const failed = parseCodexUsage({ rateLimits: {} }, { available: true, authenticated: true });
+  assert.equal(failed.status, 'unavailable');
+  assert.match(failed.reason || '', /窗口为空|不可用/);
+  const protocolMissing = parseCodexUsage(undefined, { available: true, authenticated: true });
+  assert.equal(protocolMissing.status, 'unavailable');
+  const offline = parseCodexUsage(null, { available: false });
+  assert.equal(offline.status, 'unavailable');
+  assert.match(offline.reason || '', /不可用/);
+});
+
+test('Harness settings show Codex usage cards and Cursor CLI no-quota note', async (t) => {
+  let usageCalls = 0;
+  const usagePayload = buildHarnessUsage(parseCodexUsage({
+    rateLimits: {
+      primary: { usedPercent: 20, windowDurationMins: 300, resetsAt: 1_767_225_600 },
+      secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: 1_767_312_000 },
+    },
+  }, { authenticated: true }));
+  const { dom } = await mountHarness(t, (url) => {
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'usage') {
+      usageCalls += 1;
+      return Response.json({ usage: usagePayload });
+    }
+    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: true }, local: { configured: false } });
+  });
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.ok(usageCalls >= 1);
+  assert.ok(dom.window.document.querySelector('.harness-window__settings-grid'));
+  assert.match(dom.window.document.body.textContent, /连接状态/);
+  assert.match(dom.window.document.body.textContent, /主窗口：已用 20%/);
+  assert.match(dom.window.document.body.textContent, /次窗口：已用 5%/);
+  assert.match(dom.window.document.body.textContent, /Cursor CLI 暂不提供可读取额度/);
+  assert.match(dom.window.document.body.textContent, /Usage \/ Spending/);
+  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('刷新用量')));
+  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('刷新连接')));
+  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
+  await act(async () => {
+    [...dom.window.document.querySelectorAll('button')].find((button) => button.textContent.includes('刷新用量')).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.ok(usageCalls >= 2);
+  assert.match(dom.window.document.body.textContent, /最近刷新/);
+});
+
+test('Harness settings keep working when usage fetch fails', async (t) => {
+  const { dom } = await mountHarness(t, (url) => {
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'usage') return Response.json({ error: '用量服务暂不可用' }, { status: 503 });
+    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: false }, local: { configured: false } });
+  });
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.match(dom.window.document.body.textContent, /用量读取失败/);
+  assert.match(dom.window.document.body.textContent, /连接状态/);
+  assert.ok(dom.window.document.querySelector('input[type="url"]'));
+  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => /登录 Codex|重新登录/.test(button.textContent || '')));
+  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
 });
 
 test('Harness exposes Cursor CLI as a provider and shows its available models', async (t) => {

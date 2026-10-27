@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useState,type CSSProperties} from "react";
-import type {EnvironmentDoc,EnvDomain,Feature} from "@/shared/bridge/appBridge";
+import type {DesignReading,EnvironmentDoc,EnvDomain,Feature} from "@/shared/bridge/appBridge";
 import type {DocumentNavigation} from "@/Context/documentNavigation";
 import type {FocusInput} from "@/Context/model";
 import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
@@ -11,22 +11,28 @@ import {DesignDistribution,aspectDistributionGroups,computeItems,documentsContai
 import {buildFeatureLineStats,DesignDescription} from "./DesignDescription";
 import {countFeatureChanges} from "@/Layout/versionComparison";
 import {InterfaceFeaturePane} from "./InterfaceFeaturePane";
-import {MarkdownView} from "@/Documents/components/MarkdownView";
 import type {FeatureFocus} from "@/Context/featureFocus";
 import type {ProjectSnapshotDTO} from "@/shared/bridge/appBridge";
-type EnvironmentPanelProps={projectName:string;environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void};
+const EXTERNAL_INTERFACE_GROUP="外部接口";
+type EnvironmentPanelProps={projectName:string;environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;currentVersionLabel?:string;previousVersionLabel?:string;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>};
 type AspectPanelProps={environments:EnvironmentDoc[];previousEnvironments?:EnvironmentDoc[];comparisonActive?:boolean;view:DocumentNavigation;onDocsFocus:(target:FocusInput)=>void;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;onSelectInterface?:(aspect:string,feature:Feature,isCurrent:boolean)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>;part?:"all"|"selector"|"content"|"interfaces"|"polygonHeading"};
 const EMPTY_ENVIRONMENTS:EnvironmentDoc[]=[];
+function ordinaryDocuments(domain:EnvDomain|undefined) {
+  return (domain?.documents||[]).filter(document=>!document.isDomainAspect&&document.aspect!=="Domain");
+}
+function domainAspectDocument(domain:EnvDomain|undefined) {
+  return domain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain");
+}
 function domainInterfaceCount(domain:EnvDomain|undefined):number {
-  return (domain?.documents||[]).reduce((count,document)=>count+(document.reading?.featureGroups.find(group=>group.title==="Interface")?.features.filter(feature=>!feature.isFuture).length||0),0);
+  return ordinaryDocuments(domain).reduce((count,document)=>count+(document.reading?.featureGroups.find(group=>group.title==="Interface")?.features.filter(feature=>!feature.isFuture).length||0),0);
 }
 function domainFeatureCount(domain:EnvDomain|undefined):number {
-  return (domain?.documents||[]).reduce((count,document)=>count+(document.reading?.featureGroups.reduce((groupCount,group)=>groupCount+group.features.length,0)||0),0);
+  return ordinaryDocuments(domain).reduce((count,document)=>count+(document.reading?.featureGroups.reduce((groupCount,group)=>groupCount+group.features.length,0)||0),0);
 }
-function externalInterfaceFeatures(domain:EnvDomain|undefined):Feature[] {
-  return domain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain")?.reading?.featureGroups.find(group=>group.title==="外部接口")?.features||[];
+function externalInterfaceCount(reading:DesignReading|undefined):number {
+  return reading?.featureGroups.find(group=>group.title===EXTERNAL_INTERFACE_GROUP)?.features.length||0;
 }
-export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus}:EnvironmentPanelProps) {
+export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,currentVersionLabel="当前版本",previousVersionLabel="历史版本",view,onDocsFocus,openFeatures,onOpenFeaturesChange,onSelectFeature,currentOwnership,previousOwnership,sourceDiffFiles}:EnvironmentPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
   const domain=env?.parts.domains.find(item=>item.name===view.sectionId);
   const previousEnv=previousEnvironments.find(item=>item.name===view.activeName);
@@ -37,12 +43,13 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
   const colors=useMemo(()=>colorsForDomains(comparisonEnvironments.flatMap(item=>item.parts.domains.map(domain=>domain.name))),[comparisonEnvironments]);
   const [introTab,setIntroTab]=useState(0);
   const visibleIntroTab=Math.min(introTab,3);
+  const externalProps={comparisonActive,openFeatures,onOpenFeaturesChange,onSelectFeature,currentOwnership,previousOwnership,sourceDiffFiles,onDocsFocus};
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
     <DesignDistribution label="Environment" groups={projectDistributionGroups(comparisonEnvironments).map(group=>{
       const current=environments.find(item=>item.name===group.id),previous=previousEnvironments.find(item=>item.name===group.id);
-      const featureChanges=comparisonActive?countFeatureChanges(current?.parts.domains.flatMap(item=>item.documents||[])||[],previous?.parts.domains.flatMap(item=>item.documents||[])||[]):undefined;
+      const featureChanges=comparisonActive?countFeatureChanges(current?.parts.domains.flatMap(item=>ordinaryDocuments(item))||[],previous?.parts.domains.flatMap(item=>ordinaryDocuments(item))||[]):undefined;
       const currentStats=current?projectDistributionGroups([current])[0]?.stats||[]:[];
-      return {...group,stats:currentStats,title:displayEnvName(group.title),envName:group.id,featureChanges,containsFutureFeature:documentsContainFutureFeature(current?.parts.domains.flatMap(item=>item.documents||[])||[])};
+      return {...group,stats:currentStats,title:displayEnvName(group.title),envName:group.id,featureChanges,containsFutureFeature:documentsContainFutureFeature(current?.parts.domains.flatMap(item=>ordinaryDocuments(item))||[])};
     })} activeId={view.activeName} onChange={envName=>onDocsFocus({envName})}/>
     {activeEnv ?
       <div className="doc-tabbed-panel panel-content-grid is-document env-body" style={{"--domain-accent":colors[activeDomain?.name || ""]} as CSSProperties}>
@@ -52,15 +59,15 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
             <DesignDistribution label="Domain" groups={environmentDistributionGroups(comparisonActive?[...new Map([...(env?.parts.domains||[]),...(previousEnv?.parts.domains||[])].map(item=>[item.name,item])).values()]:env?.parts.domains||[]).map(group=>{
               const currentDomain=env?.parts.domains.find(item=>item.name===group.id);
               const prior=previousEnv?.parts.domains.find(item=>item.name===group.id);
-              const featureChanges=comparisonActive?countFeatureChanges(currentDomain?.documents||[],prior?.documents||[]):undefined;
+              const featureChanges=comparisonActive?countFeatureChanges(ordinaryDocuments(currentDomain),ordinaryDocuments(prior)):undefined;
               const currentStats=currentDomain?environmentDistributionGroups([currentDomain])[0]?.stats||[]:[];
-              return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges,containsFutureFeature:documentsContainFutureFeature(currentDomain?.documents)};
+              return {...group,stats:currentStats,color:colors[group.id],envName:activeEnv.name,domain:group.id,featureChanges,containsFutureFeature:documentsContainFutureFeature(ordinaryDocuments(currentDomain))};
             })} activeId={view.sectionId} onChange={name=>onDocsFocus({envName:activeEnv.name,domain:name})}/>
             <div className="doc-tabbed-panel env-domain-scroll">{activeDomain ? (comparisonActive
                 ? domain && previousDomain && domain.intro.trim()===previousDomain.intro.trim()
-                ? <DomainSection envName={env!.name} domain={domain} featureCount={domainFeatureCount(domain)} interfaceCount={domainInterfaceCount(domain)} externalInterfaces={externalInterfaceFeatures(domain)}/>
-                : <div className="domain-section"><div className="domain-overview-scroll"><DomainOverview markdown={domain?.intro ?? null} previousMarkdown={previousDomain?.intro ?? null} comparison featureCount={domainFeatureCount(domain||previousDomain)} interfaceCount={domainInterfaceCount(domain||previousDomain)} currentPresent={!!domain} previousPresent={!!previousDomain} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel}/><ExternalInterfacesSection features={externalInterfaceFeatures(domain)}/></div></div>
-              : domain ? <DomainSection envName={activeEnv.name} domain={domain} featureCount={domainFeatureCount(domain)} interfaceCount={domainInterfaceCount(domain)} externalInterfaces={externalInterfaceFeatures(domain)}/> : null) : null}</div>
+                ? <DomainSection envName={env!.name} domain={domain} previousDomain={previousDomain} featureCount={domainFeatureCount(domain)} interfaceCount={domainInterfaceCount(domain)} {...externalProps}/>
+                : <div className="domain-section"><div className="domain-overview-scroll"><DomainOverview markdown={domain?.intro ?? null} previousMarkdown={previousDomain?.intro ?? null} comparison featureCount={domainFeatureCount(domain||previousDomain)} interfaceCount={domainInterfaceCount(domain||previousDomain)} currentPresent={!!domain} previousPresent={!!previousDomain} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel}/><ExternalInterfacesSection envName={activeEnv.name} domainName={activeDomain.name} reading={domainAspectDocument(domain)?.reading} previousReading={domainAspectDocument(previousDomain)?.reading} aspectPath={(domainAspectDocument(domain)||domainAspectDocument(previousDomain))?.path||""} {...externalProps}/></div></div>
+              : domain ? <DomainSection envName={activeEnv.name} domain={domain} featureCount={domainFeatureCount(domain)} interfaceCount={domainInterfaceCount(domain)} {...externalProps}/> : null) : null}</div>
           </div>
         </WorkspaceSplit>
       </div>
@@ -68,11 +75,18 @@ export function EnvironmentPanel({environments,previousEnvironments=EMPTY_ENVIRO
      : null}
   </div>;
 }
-function DomainSection({envName,domain,featureCount,interfaceCount,externalInterfaces}:{envName:string;domain:EnvDomain;featureCount:number;interfaceCount:number;externalInterfaces:Feature[]}) {
-  return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro} featureCount={featureCount} interfaceCount={interfaceCount}/><ExternalInterfacesSection features={externalInterfaces}/></div></div>;
+function DomainSection({envName,domain,previousDomain,featureCount,interfaceCount,comparisonActive=false,openFeatures,onOpenFeaturesChange,onSelectFeature,currentOwnership,previousOwnership,sourceDiffFiles,onDocsFocus}:{envName:string;domain:EnvDomain;previousDomain?:EnvDomain;featureCount:number;interfaceCount:number;comparisonActive?:boolean;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>;onDocsFocus:(target:FocusInput)=>void}) {
+  const currentAspect=domainAspectDocument(domain);
+  const previousAspect=domainAspectDocument(previousDomain);
+  return <div className="domain-section" data-env={envName} data-domain={domain.name}><div className="domain-overview-scroll"><DomainOverview markdown={domain.intro} featureCount={featureCount} interfaceCount={interfaceCount}/><ExternalInterfacesSection envName={envName} domainName={domain.name} reading={currentAspect?.reading} previousReading={previousAspect?.reading} comparisonActive={comparisonActive} aspectPath={(currentAspect||previousAspect)?.path||""} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelectFeature={onSelectFeature} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} onDocsFocus={onDocsFocus}/></div></div>;
 }
-function ExternalInterfacesSection({features}:{features:Feature[]}) {
-  return <section className="domain-external-interfaces" aria-label="外部接口"><details open><summary>外部接口 <span>{features.length}</span></summary><div className="domain-external-interfaces__list">{features.length?features.map((feature,index)=><details className="domain-external-interfaces__item" key={`${feature.summary}:${index}`}><summary>{feature.title||feature.summary}</summary><div className="domain-external-interfaces__detail"><code>{feature.summary}</code><MarkdownView markdown={feature.descriptionMarkdown}/></div></details>):<p className="overview-section-empty">暂无外部接口</p>}</div></details></section>;
+function ExternalInterfacesSection({envName,domainName,reading,previousReading,comparisonActive=false,aspectPath,openFeatures,onOpenFeaturesChange,onSelectFeature,currentOwnership,previousOwnership,sourceDiffFiles,onDocsFocus}:{envName:string;domainName:string;reading?:DesignReading;previousReading?:DesignReading;comparisonActive?:boolean;aspectPath:string;openFeatures?:FeatureFocus[];onOpenFeaturesChange?:(features:FeatureFocus[])=>void;onSelectFeature?:(aspect:string,groupTitle:string,summary:string)=>void;currentOwnership?:ProjectSnapshotDTO["sourceOwnership"];previousOwnership?:ProjectSnapshotDTO["sourceOwnership"];sourceDiffFiles?:Array<{path:string;patch:string;binary?:boolean}>;onDocsFocus:(target:FocusInput)=>void}) {
+  const currentCount=externalInterfaceCount(reading);
+  const previousCount=externalInterfaceCount(previousReading);
+  if(!currentCount&&!(comparisonActive&&previousCount))return null;
+  return <div className="domain-external-interfaces" aria-label={EXTERNAL_INTERFACE_GROUP}>
+    <DesignDescription reading={reading} previousReading={previousReading} comparisonActive={comparisonActive} aspectPath={aspectPath} currentOwnership={currentOwnership} previousOwnership={previousOwnership} sourceDiffFiles={sourceDiffFiles} openFeatures={openFeatures} onOpenFeaturesChange={onOpenFeaturesChange} onSelectFeature={(groupTitle,summary)=>{onDocsFocus({envName,domain:domainName});onSelectFeature?.(aspectPath,groupTitle,summary);}} includeGroupTitles={[EXTERNAL_INTERFACE_GROUP]}/>
+  </div>;
 }
 export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENTS,comparisonActive=false,view,onDocsFocus,openFeatures,onOpenFeaturesChange,onSelectFeature,onSelectInterface,currentOwnership,previousOwnership,sourceDiffFiles,part="all"}:AspectPanelProps) {
   const env=environments.find(item=>item.name===view.activeName);
@@ -80,7 +94,7 @@ export function AspectPanel({environments,previousEnvironments=EMPTY_ENVIRONMENT
   const previousEnv=previousEnvironments.find(item=>item.name===view.activeName);
   const previousDomain=previousEnv?.parts.domains.find(item=>item.name===view.sectionId);
   const activeEnv=env||previousEnv,activeDomain=domain||previousDomain;
-  const docs=(domain?.documents||[]).filter(document=>!document.isDomainAspect&&document.aspect!=="Domain"),previousDocs=(previousDomain?.documents||[]).filter(document=>!document.isDomainAspect&&document.aspect!=="Domain");
+  const docs=ordinaryDocuments(domain),previousDocs=ordinaryDocuments(previousDomain);
   const selectedPath=view.designTab.replace(/^__document__:/,"");
   const aspect=selectedPath?docs.find(doc=>doc.path===selectedPath):docs[0];
   const previousAspect=selectedPath?previousDocs.find(doc=>doc.path===selectedPath):previousDocs.find(doc=>doc.path===aspect?.path) || previousDocs[0];

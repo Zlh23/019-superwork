@@ -92,7 +92,7 @@ test('Environment 概览保留启动说明并使用启动页签', () => {
 
 test('Environment 启动页只展示说明，不读取已登记启动命令', () => {
   const mainProps = {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.20.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.21.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
   };
   const development = renderToStaticMarkup(React.createElement(EnvironmentIntro, mainProps));
@@ -116,7 +116,7 @@ test('切换到启动页签不轮询 Environment 状态或运行命令', async t
   let fetchCount = 0;
   globalThis.fetch = async () => { fetchCount += 1; return Response.json({ status: 'running' }); };
   await act(async () => { root.render(React.createElement(EnvironmentIntro, {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.20.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.21.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
   })); await flush(); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
@@ -175,7 +175,7 @@ test('Environment 面板展示当前简介与接口数量', () => {
   assert.ok(html.includes('Domain 负责文档读取。'));
   assert.ok(html.includes('aria-label="2 个 Interface"'));
   assert.ok(html.includes('aria-label="外部接口"'));
-  assert.ok(html.includes('GET /v1/items'));
+  assert.ok(html.includes('GET'));
   assert.ok(html.includes('查询条目'));
 });
 

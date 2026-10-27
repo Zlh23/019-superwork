@@ -5,6 +5,7 @@ import { MarkdownView } from "./MarkdownView";
 import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
 import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
 import {featureContentChanged} from "@/Layout/versionComparison";
+import {interfaceMethodName} from "@/Documents/interfaceMethodName";
 
 type Feature={summary:string;descriptionMarkdown:string;isFuture?:boolean;title?:string};
 type FeatureGroup={title:string;features:Feature[]};
@@ -86,12 +87,16 @@ function FeatureCard({ feature, previous, comparisonActive, lineStat, maxLineCou
   const marker=!comparisonActive?"":feature && previous
     ? (feature.summary===previous.summary && !featureContentChanged(feature,previous)?"":"~")
     : feature ? "+" : previous ? "−" : "";
-  const summary=feature?.summary || previous?.summary || "";
-  const isFuture=(feature??previous)?.isFuture===true;
+  const chosen=feature??previous;
+  const summary=chosen?.summary || "";
+  const methodName=interfaceMethodName(summary);
+  const conciseTitle=chosen?.title?.trim() || summary;
+  const showMethod=!!chosen?.title?.trim()&&methodName!==conciseTitle;
+  const isFuture=chosen?.isFuture===true;
   return (
     <section className={`feature-card${isFuture?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={!!selected} data-focused={!!selected}>
       <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={!!selected} onClick={()=>onSelect?.(summary)} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect?.(summary);}}}>
-        {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span>:null}<MarkdownView markdown={summary} /><FeatureSourceStats stat={lineStat} maxLineCount={maxLineCount} comparisonActive={comparisonActive}/>
+        {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span>:null}<MarkdownView className={showMethod?"interface-feature__title":undefined} markdown={conciseTitle}/>{showMethod?<span className="interface-feature__method" aria-label="接口名">{methodName}</span>:null}<FeatureSourceStats stat={lineStat} maxLineCount={maxLineCount} comparisonActive={comparisonActive}/>
       </div>
     </section>
   );

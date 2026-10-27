@@ -10,16 +10,22 @@ import { DocumentWorkbench } from '../../../src/Layout/components/DocumentWorkbe
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../');
 const projectName = '010-my-alpha-workspace';
+const compareTag = 'alpha-1.8.000';
 const history = {
   agentRules: ['历史 Feature 应按当前测试归属规则人工复核。'],
-  entries: [{ version: 'Alpha 1.8', tag: 'alpha-1.8.000', title: '测试归属', changes: ['Feature 可关联测试用例。'], agentGuidance: ['补齐测试映射。'] }],
+  entries: [{ version: 'Alpha 1.8', tag: compareTag, title: '测试归属', changes: ['Feature 可关联测试用例。'], agentGuidance: ['补齐测试映射。'] }],
 };
+const aspectSignature = 'aspect(project: string, action: string, target?: string, path?: string, signature?: string, featureGroups?: FeatureGroup[]): AspectResult';
+const aspectMarkdownCurrent = `# ${aspectSignature}\n\n## 输入\n- \`project\` — string，必填，项目目录名\n- \`action\` — string，list/read/search/create/update/delete\n- \`target\` — string，可选，默认 main\n- \`path\` — string，可选；list 用 Environment.Domain，其余用 Environment.Domain.Aspect\n- \`signature\` — string，search 时必填的完整 Interface 签名\n- \`featureGroups\` — FeatureGroup[]，可选\n\n## 输出\nAspectResult（含操作结果与最新 state）\n\n## 描述\n列出、读取、搜索、创建、更新或删除 Aspect 及其 Feature Group/Feature；接口位于固定 Interface Feature Group。`;
+const aspectMarkdownPrevious = `# ${aspectSignature}\n\n## 输入\n- \`project\` — string，旧版参数说明\n\n## 输出\n旧版 AspectResult\n\n## 描述\n旧版 Aspect 管理说明。`;
 
-function snapshot() {
+function snapshot(options = {}) {
+  const historical = !!options.historical;
   return {
-    version: 'Alpha 1.20.000', projectVersionLabel: 'Alpha 1.20.000', name: projectName,
+    version: 'Alpha 1.21.000', projectVersionLabel: historical ? 'Alpha 1.8.000' : 'Alpha 1.21.000', name: projectName,
     summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
     errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
+    ...(historical ? { tag: compareTag } : {}),
     projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },
     environments: [{
       name: 'UI ENV', overview: { description: '前端用途。', dependencies: '', communication: '', startup: '' },
@@ -31,13 +37,23 @@ function snapshot() {
             { title: 'Feature 阅读', features: [{ summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
             { title: 'Interface', features: [{ summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '## 输入\n项目名\n\n## 输出\n项目快照\n\n## 描述\n读取项目快照的完整 Interface 说明。' }] },
           ] },
+        }, {
+          aspect: 'Domain', path: 'UI ENV.Documents.Domain', isDomainAspect: true, markdown: '', resolvedImplementationFiles: [],
+          reading: { featureGroups: [
+            { title: '外部接口', features: [{
+              summary: aspectSignature,
+              title: '管理 Aspect',
+              descriptionMarkdown: historical ? aspectMarkdownPrevious : aspectMarkdownCurrent,
+            }] },
+          ] },
         }],
       }] },
     }],
   };
 }
 
-async function mountWorkbench(t) {
+async function mountWorkbench(t, options = {}) {
+  const withComparison = !!options.withComparison;
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', { url: `http://localhost/?project=${projectName}` });
   const saved = {
     window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage,
@@ -76,9 +92,13 @@ async function mountWorkbench(t) {
   const style = dom.window.document.createElement('style');
   style.textContent = styles;
   dom.window.document.head.append(style);
-  globalThis.fetch = async input => new URL(String(input), 'http://localhost/').pathname === '/api/project'
-    ? Response.json(snapshot())
-    : Response.json({ tags: [] });
+  globalThis.fetch = async input => {
+    const url = new URL(String(input), 'http://localhost/');
+    if (url.pathname === '/api/project') return Response.json(snapshot());
+    if (url.pathname === '/api/project/tags') return Response.json({ tags: withComparison ? [compareTag] : [] });
+    if (url.pathname === '/api/project/compare') return Response.json(snapshot({ historical: true }));
+    return Response.json({ tags: [] });
+  };
   const root = createRoot(dom.window.document.getElementById('root'));
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   t.after(async () => {
@@ -95,6 +115,12 @@ async function mountWorkbench(t) {
   });
   await act(async () => { root.render(React.createElement(DocumentWorkbench, { initialProjects: [projectName] })); await flush(); });
   await act(async () => { await flush(); });
+  if (withComparison) {
+    const selector = dom.window.document.querySelector('.version-comparison-tag-select select');
+    assert.ok(selector, '历史版本选择器应出现');
+    await act(async () => { selector.value = compareTag; selector.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await flush(); });
+    await act(async () => { await flush(); await flush(); });
+  }
   return { dom, flush };
 }
 
@@ -112,6 +138,68 @@ test('selecting a Feature or Interface displays its complete details in the read
   assert.ok(reader.textContent.includes('读取项目快照的完整 Interface 说明。'));
   assert.ok(reader.textContent.includes('项目快照'));
   assert.ok(reader.querySelector('[aria-label="输出"]'));
+});
+
+test('selecting an external interface focuses the shared Interface details reader', async t => {
+  const { dom, flush } = await mountWorkbench(t);
+  const externalSection = dom.window.document.querySelector('.domain-external-interfaces');
+  assert.ok(externalSection, 'Domain 外部接口组应可见');
+  const card = [...externalSection.querySelectorAll('.feature-card')].find(item => item.textContent.includes('管理 Aspect'));
+  assert.ok(card);
+  const cardText = card.textContent || '';
+  assert.match(cardText, /管理 Aspect/);
+  assert.ok(card.querySelector('.interface-feature__method')?.textContent === 'aspect', '列表次级注记应为方法名 aspect');
+  assert.doesNotMatch(cardText, /输入|输出|项目目录名|AspectResult|列出、读取、搜索/);
+  assert.doesNotMatch(cardText, /featureGroups\?: FeatureGroup\[\]/);
+  await act(async () => { card.querySelector('.feature-card__title').click(); await flush(); });
+  assert.equal(card.getAttribute('data-selected'), 'true');
+  assert.equal(card.getAttribute('data-focused'), 'true');
+  const reader = dom.window.document.querySelector('.workbench-reading-panel');
+  assert.ok(reader);
+  const details = reader.querySelector('.interface-feature-details');
+  assert.ok(details);
+  assert.equal(details.querySelector('h2')?.textContent, '管理 Aspect');
+  assert.match(details.querySelector('.interface-feature-details__signature')?.textContent || '', /aspect\(project: string, action: string/);
+  const input = reader.querySelector('[aria-label="输入"]');
+  const output = reader.querySelector('[aria-label="输出"]');
+  const description = reader.querySelector('[aria-label="描述"]');
+  assert.ok(input?.textContent.includes('项目目录名'), `输入区应有具体参数说明，实际：${input?.textContent}`);
+  assert.ok(output?.textContent.includes('AspectResult'), `输出区应有返回类型，实际：${output?.textContent}`);
+  assert.ok(description?.textContent.includes('列出、读取、搜索'), `描述区应有行为说明，实际：${description?.textContent}`);
+  assert.doesNotMatch(input?.textContent || '', /（空）/);
+  assert.doesNotMatch(output?.textContent || '', /（空）/);
+  assert.doesNotMatch(description?.textContent || '', /（空）/);
+  const sections = reader.querySelector('.interface-feature-details__sections');
+  assert.ok(sections);
+  assert.ok(Number.parseFloat(dom.window.getComputedStyle(sections).minHeight) > 0, '输入/输出/描述分区须保留可见最小高度，避免长签名挤没内容');
+});
+
+test('version comparison keeps Interface section bodies visible for changed 管理 Aspect details', async t => {
+  const { dom, flush } = await mountWorkbench(t, { withComparison: true });
+  const externalSection = dom.window.document.querySelector('.domain-external-interfaces');
+  assert.ok(externalSection);
+  const card = [...externalSection.querySelectorAll('.feature-card')].find(item => item.textContent.includes('管理 Aspect'));
+  assert.ok(card);
+  await act(async () => { card.querySelector('.feature-card__title').click(); await flush(); });
+  const reader = dom.window.document.querySelector('.workbench-reading-panel');
+  const details = reader.querySelector('.interface-feature-details');
+  assert.ok(details);
+  assert.equal(details.querySelectorAll('.versioned-detail--text-diff').length, 3, '三区内容有差异时应各自进入 VersionedTextDetail');
+  const input = reader.querySelector('[aria-label="输入"]');
+  const output = reader.querySelector('[aria-label="输出"]');
+  const description = reader.querySelector('[aria-label="描述"]');
+  assert.ok(input?.textContent.includes('项目目录名'), `输入区应有当前正文，实际：${input?.textContent}`);
+  assert.ok(input?.textContent.includes('旧版参数说明'), '输入区应同时保留历史正文');
+  assert.ok(output?.textContent.includes('AspectResult'), `输出区应有当前正文，实际：${output?.textContent}`);
+  assert.ok(description?.textContent.includes('列出、读取、搜索'), `描述区应有当前正文，实际：${description?.textContent}`);
+  for (const section of [input, output, description]) {
+    const content = section.querySelector('.versioned-detail__content');
+    assert.ok(content, '差异分区须渲染 versioned-detail 正文容器');
+    const style = dom.window.getComputedStyle(content);
+    assert.equal(style.flexGrow, '0', '分区内 diff 正文不得 flex:1 塌成 0 高度，否则只剩三个 section header');
+    assert.equal(style.minHeight, 'auto');
+    assert.equal(style.overflow, 'visible');
+  }
 });
 
 test('Workbench reader renders the full selected Feature description', async t => {

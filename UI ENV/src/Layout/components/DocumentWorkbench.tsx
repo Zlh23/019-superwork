@@ -6,6 +6,7 @@ import {useContextFocus} from "@/Context/useContextFocus";
 import {useDocumentScrollEdges} from "@/Documents/useDocumentScrollEdges";
 import {EnvironmentPanel,AspectPanel} from "@/Documents/components/EnvironmentPanel";
 import {MarkdownView} from "@/Documents/components/MarkdownView";
+import {InterfaceFeatureDetails} from "@/Documents/components/InterfaceFeatureDetails";
 import {getFeatureId,readFeatureFocus,writeFeatureFocus,type FeatureFocus} from "@/Context/featureFocus";
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
@@ -23,6 +24,7 @@ import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
 import type {SourceOwner} from "@/shared/bridge/appBridge";
 import { DiagnosticsConsolePanel } from "@/Layout/components/DiagnosticsConsolePanel";
 import { HarnessWindow } from "@/Layout/components/HarnessWindow";
+const EXTERNAL_INTERFACE_GROUP="外部接口";
 type Props={initialProjects:string[];initialListError?:string};
 type CompleteTestCase=TestCase&Required<Pick<TestCase,"scenario"|"input"|"expectedOutput"|"evidence">>;
 function hasCompleteTestDetails(test:TestCase):test is CompleteTestCase{
@@ -33,46 +35,6 @@ function hasCompleteTestDetails(test:TestCase):test is CompleteTestCase{
 }
 function isBackendUnavailableError(error:string){
   return /Backend 服务暂不可用|fetch failed|failed to fetch|ECONNREFUSED|ECONNRESET/i.test(error);
-}
-function splitInterfaceDetailMarkdown(markdown:string,signature:string){
-  const sections:{input:string;output:string;description:string}={input:"",output:"",description:""};
-  let active:keyof typeof sections|""="";
-  for(const line of markdown.split(/\r?\n/)){
-    const heading=line.match(/^##\s+(输入|输出|描述)\s*#*\s*$/u);
-    if(heading){active=heading[1]==="输入"?"input":heading[1]==="输出"?"output":"description";continue;}
-    const duplicateSignatureHeading=line.match(/^#{1,6}\s+(.+?)\s*#*\s*$/u)?.[1]?.replace(/`/gu,"").trim();
-    if(active==="description"&&duplicateSignatureHeading===signature.trim())continue;
-    if(active)sections[active]+=(sections[active]?"\n":"")+line;
-  }
-  for(const key of Object.keys(sections) as Array<keyof typeof sections>)sections[key]=sections[key].trim();
-  return sections;
-}
-function InterfaceFeatureDetails({title,previousTitle,signature,previousSignature,markdown,previousMarkdown,comparisonActive,currentLabel,previousLabel,currentPresent,previousPresent}:{title?:string;previousTitle?:string;signature:string;previousSignature?:string;markdown:string;previousMarkdown?:string;comparisonActive:boolean;currentLabel:string;previousLabel:string;currentPresent:boolean;previousPresent:boolean}){
-  const visibleTitle=title||previousTitle||"Interface 详情";
-  const visibleSignature=signature||previousSignature||"";
-  const titleChanged=comparisonActive&&!!title&&!!previousTitle&&title!==previousTitle;
-  const signatureChanged=comparisonActive&&!!signature&&!!previousSignature&&signature!==previousSignature;
-  const currentSections=splitInterfaceDetailMarkdown(markdown,signature);
-  const previousSections=splitInterfaceDetailMarkdown(previousMarkdown||"",previousSignature||signature);
-  const fields:[keyof typeof currentSections,string][]=[["input","输入"],["output","输出"],["description","描述"]];
-  return <section className="interface-feature-details" aria-label="Interface 信息">
-    <header className="interface-feature-details__header">
-      {titleChanged?<div className="interface-feature-details__title is-changed"><del>{previousTitle}</del><h2>{title}</h2></div>:<h2>{visibleTitle}</h2>}
-      {signatureChanged?<div className="interface-feature-details__signature is-changed"><del>{previousSignature}</del><code>{signature}</code></div>:visibleSignature?<code className="interface-feature-details__signature">{visibleSignature}</code>:null}
-    </header>
-    <div className="interface-feature-details__sections">
-      {fields.map(([key,label])=>{
-        const current=currentSections[key],previous=previousSections[key];
-        const changed=comparisonActive&&current!==previous;
-        return <section className="interface-feature-details__section" key={key} aria-label={label}>
-          <h3>{label}</h3>
-          {changed
-            ? <VersionedTextDetail currentLabel={currentLabel} previousLabel={previousLabel} currentText={current||null} previousText={previous||null} currentPresent={currentPresent} previousPresent={previousPresent} entityName="Interface" showHeader={false}/>
-            : <MarkdownView className="interface-feature-details__markdown" markdown={current||previous||""}/>}
-        </section>;
-      })}
-    </div>
-  </section>;
 }
 function DomainAspectFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
   const [frame, setFrame] = useState<{ points: string; color: string; headingTop: number; headingBottom: number; headingRight: number } | null>(null);
@@ -285,23 +247,30 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const findInterfaceFeature=(reading?:DesignReading):Feature|undefined=>reading?.featureGroups.find(group=>group.title==="Interface")?.features.find(feature=>feature.summary===readerInterfaceSignature);
   const currentReaderInterface=findInterfaceFeature(aspect?.reading);
   const previousReaderInterface=findInterfaceFeature(previousAspect?.reading);
-  const featureOwner=selectedSourceOwner?.kind==="feature"&&selectedSourceOwner.aspect===activeAspectPath?selectedSourceOwner:undefined;
-  const findFocusedFeature=(reading?:DesignReading):Feature|undefined=>{
+  const domainAspectDoc=activeDomain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain");
+  const previousDomainAspectDoc=previousDomain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain");
+  const domainAspectPath=domainAspectDoc?.path||previousDomainAspectDoc?.path||"";
+  const featureOwner=selectedSourceOwner?.kind==="feature"&&(selectedSourceOwner.aspect===activeAspectPath||!!domainAspectPath&&selectedSourceOwner.aspect===domainAspectPath)?selectedSourceOwner:undefined;
+  const findFocusedFeatureEntry=(reading?:DesignReading):{feature:Feature;groupTitle:string}|undefined=>{
     if(!reading||readerInterfaceSignature)return undefined;
     for(const group of reading.featureGroups){
       const match=group.features.find(feature=>featureOwner?group.title===featureOwner.groupTitle&&feature.summary===featureOwner.featureSummary:getFeatureId(feature.summary)===openFeatures[0]);
-      if(match)return match;
+      if(match)return {feature:match,groupTitle:group.title};
     }
     return undefined;
   };
-  const currentReaderFeature=findFocusedFeature(aspect?.reading);
-  const previousReaderFeature=findFocusedFeature(previousAspect?.reading);
+  const currentFocusedEntry=findFocusedFeatureEntry(aspect?.reading)||findFocusedFeatureEntry(domainAspectDoc?.reading);
+  const previousFocusedEntry=findFocusedFeatureEntry(previousAspect?.reading)||findFocusedFeatureEntry(previousDomainAspectDoc?.reading);
+  const currentReaderFeature=currentFocusedEntry?.feature;
+  const previousReaderFeature=previousFocusedEntry?.feature;
+  const focusedFeatureGroupTitle=featureOwner?.groupTitle||currentFocusedEntry?.groupTitle||previousFocusedEntry?.groupTitle||"";
+  const isExternalInterfaceDetail=focusedFeatureGroupTitle===EXTERNAL_INTERFACE_GROUP;
   const readerTestOwner:TestOwner|undefined=readerInterfaceSignature&&activeAspectPath
     ?{kind:"feature",aspect:activeAspectPath,groupTitle:"Interface",featureSummary:readerInterfaceSignature}
     :featureOwner
       ?{kind:"feature",aspect:featureOwner.aspect,groupTitle:featureOwner.groupTitle,featureSummary:featureOwner.featureSummary}
-      :currentReaderFeature&&activeAspectPath
-        ?{kind:"feature",aspect:activeAspectPath,groupTitle:aspect?.reading?.featureGroups.find(group=>group.features.includes(currentReaderFeature))?.title||"",featureSummary:currentReaderFeature.summary}
+      :currentReaderFeature&&(isExternalInterfaceDetail?domainAspectPath||activeAspectPath:activeAspectPath)
+        ?{kind:"feature",aspect:isExternalInterfaceDetail?domainAspectPath||activeAspectPath:activeAspectPath,groupTitle:focusedFeatureGroupTitle||aspect?.reading?.featureGroups.find(group=>group.features.includes(currentReaderFeature))?.title||"",featureSummary:currentReaderFeature.summary}
         :undefined;
   const focusedTests=readerTestOwner?Object.entries(payload?.testOwnership||{}).flatMap(([path,record])=>record.claims.filter(claim=>claim.owner.kind==="feature"&&claim.owner.aspect===readerTestOwner.aspect&&claim.owner.groupTitle===readerTestOwner.groupTitle&&claim.owner.featureSummary===readerTestOwner.featureSummary).flatMap(claim=>claim.tests.map(test=>({path,...test,sha256:record.sha256})))):[];
   const completeFocusedTests:Array<TestCase&Required<Pick<TestCase,"scenario"|"input"|"expectedOutput"|"evidence">>&{path:string;sha256:string}>=focusedTests.flatMap(test=>{
@@ -317,13 +286,23 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   };
   const currentInterfaceMarkdown=featureMarkdown(currentReaderInterface);
   const previousInterfaceMarkdown=featureMarkdown(previousReaderInterface);
-  const currentFeatureMarkdown=featureMarkdown(currentReaderFeature);
-  const previousFeatureMarkdown=featureMarkdown(previousReaderFeature);
-  const featureStatusChanged=!!currentReaderFeature&&!!previousReaderFeature&&(currentReaderFeature.isFuture??false)!==(previousReaderFeature.isFuture??false);
+  const currentExternalInterfaceMarkdown=featureMarkdown(isExternalInterfaceDetail?currentReaderFeature:undefined);
+  const previousExternalInterfaceMarkdown=featureMarkdown(isExternalInterfaceDetail?previousReaderFeature:undefined);
+  const currentFeatureMarkdown=featureMarkdown(isExternalInterfaceDetail?undefined:currentReaderFeature);
+  const previousFeatureMarkdown=featureMarkdown(isExternalInterfaceDetail?undefined:previousReaderFeature);
+  const featureStatusChanged=!!currentReaderFeature&&!!previousReaderFeature&&!isExternalInterfaceDetail&&(currentReaderFeature.isFuture??false)!==(previousReaderFeature.isFuture??false);
   const readerSourceFiles=[...new Set([...currentSourceFiles,...previousSourceFiles])];
   const readerFileStats=[...(aspect?.resolvedImplementationFileStats||[]),...(previousAspect?.resolvedImplementationFileStats||[]).filter(item=>!aspect?.resolvedImplementationFileStats?.some(current=>current.path===item.path))];
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||previousSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
-  const readerFocusLabel=selectedSourceOwner?(selectedSourceOwner.groupTitle==="Interface"?(currentReaderInterface?.title||interfaceMethodName(selectedSourceOwner.featureSummary)):selectedSourceOwner.featureSummary):view.ifaceSig?(currentReaderInterface?.title||interfaceMethodName(view.ifaceSig)):currentReaderFeature?.summary||previousReaderFeature?.summary||selectedSourcePath||"";
+  const readerFocusLabel=selectedSourceOwner
+    ?(selectedSourceOwner.groupTitle==="Interface"||selectedSourceOwner.groupTitle===EXTERNAL_INTERFACE_GROUP
+      ?((selectedSourceOwner.groupTitle==="Interface"?currentReaderInterface?.title:currentReaderFeature?.title)||interfaceMethodName(selectedSourceOwner.featureSummary))
+      :selectedSourceOwner.featureSummary)
+    :view.ifaceSig
+      ?(currentReaderInterface?.title||interfaceMethodName(view.ifaceSig))
+      :isExternalInterfaceDetail
+        ?(currentReaderFeature?.title||previousReaderFeature?.title||interfaceMethodName(currentReaderFeature?.summary||previousReaderFeature?.summary||""))
+        :currentReaderFeature?.summary||previousReaderFeature?.summary||selectedSourcePath||"";
   const sourceOwnershipRecord=selectedSourcePath?(payload?.sourceOwnership[selectedSourcePath]??activeHistoryProject?.sourceOwnership[selectedSourcePath]):undefined;
   const selectedSourceClaims=Array.isArray(sourceOwnershipRecord)?[]:sourceOwnershipRecord?.claims||[];
   const selectSourceFile=(sourcePath:string|null,line?:number|null,owner:SourceOwner|null=null)=>{setSelectedSourceOwner(owner);const id=sourcePath?focusToken("s",sourcePath):"";
@@ -389,7 +368,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   },[refreshingProjects,selectedProject,requestProjectSnapshot,resetComparisonState,setFeatureFocusInUrl]);
   const environmentContent=scopedEnvironments.length===0&&historicalEnvironments.length===0
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus}/></main>;
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath:string,groupTitle:string,summary:string)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}}/></main>;
   const currentProjectSummaryPresent=!!payload?.projectDoc.headText;
   const previousProjectSummaryPresent=!!activeHistoryProject?.projectDoc.headText;
   const currentProjectSummary=payload?.projectDoc.markdown ?? "";
@@ -404,7 +383,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
             <div className="workbench-toolbar-row workbench-toolbar-row--primary">
               <div className="workbench-toolbar-project">
                 <ProjectDockBar projects={projects} selected={workspace.selected} loading={workspace.loading||refreshingProjects} listError={projectListError} onRetryBackend={()=>{void refreshProjectDirectory();}} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);void workspace.requestProjectSnapshot(name);}}/>
-                {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新读取项目目录和当前项目" title="刷新" disabled={refreshingProjects} onClick={()=>{resetComparisonState();setFeatureFocusInUrl([]);void refreshProjectDirectory();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
+                {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新载入前端页面" title="刷新" onClick={()=>{window.location.reload();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
                 {workspace.selected ? <button type="button" className="workbench-harness-button" aria-label="打开 Harness 聊天" onClick={()=>setHarnessOpen(true)}><span aria-hidden="true">H</span>Harness</button> : null}
               </div>
               {workspace.selected ? <div className="workbench-toolbar-version" aria-label="当前项目版本">
@@ -449,6 +428,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                   : readerMode==="details"
                   ? readerInterfaceSignature
                     ? !currentReaderInterface&&!previousReaderInterface?<p className="workbench-empty">找不到所选 Interface</p>:<InterfaceFeatureDetails title={currentReaderInterface?.title} previousTitle={previousReaderInterface?.title} signature={currentReaderInterface?.summary||readerInterfaceSignature} previousSignature={previousReaderInterface?.summary} markdown={currentInterfaceMarkdown} previousMarkdown={previousInterfaceMarkdown} comparisonActive={!!activeHistoryProject} currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentPresent={!!currentReaderInterface} previousPresent={!!previousReaderInterface}/>
+                    : isExternalInterfaceDetail
+                      ? !currentReaderFeature&&!previousReaderFeature?<p className="workbench-empty">找不到所选外部接口</p>:<InterfaceFeatureDetails title={currentReaderFeature?.title} previousTitle={previousReaderFeature?.title} signature={currentReaderFeature?.summary||previousReaderFeature?.summary||""} previousSignature={previousReaderFeature?.summary} markdown={currentExternalInterfaceMarkdown} previousMarkdown={previousExternalInterfaceMarkdown} comparisonActive={!!activeHistoryProject} currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentPresent={!!currentReaderFeature} previousPresent={!!previousReaderFeature}/>
                     : currentReaderFeature||previousReaderFeature
                       ? <>{activeHistoryProject&&featureStatusChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentReaderFeature?.isFuture===true?"未来占位":"当前 Feature"} previousText={previousReaderFeature?.isFuture===true?"未来占位":"当前 Feature"} currentPresent={!!currentReaderFeature} previousPresent={!!previousReaderFeature} entityName="Feature" showHeader={false}/>:null}{activeHistoryProject&&currentReaderFeature&&previousReaderFeature&&currentFeatureMarkdown!==previousFeatureMarkdown?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentFeatureMarkdown||null} previousText={previousFeatureMarkdown||null} currentPresent previousPresent entityName="Feature" showHeader={false}/>:<MarkdownView className="workbench-reading-details" markdown={currentFeatureMarkdown||previousFeatureMarkdown}/>}</>
                       : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
