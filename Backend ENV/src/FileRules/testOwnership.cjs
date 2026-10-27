@@ -218,6 +218,14 @@ function ownerIndex(environments) {
       });
     }
   }
+  for (const environment of environments) for (const domain of environment.parts?.domains || []) for (const feature of domain.externalInterfaces || []) {
+    const aspect = `${environment.name}.${domain.name}`;
+    owners.set(ownerKey({ aspect, groupTitle: "外部接口", featureSummary: feature.summary }), {
+      owner: { kind: "feature", aspect, groupTitle: "外部接口", featureSummary: feature.summary },
+      future: feature.isFuture === true,
+    });
+  }
+  return owners;
   return owners;
 }
 

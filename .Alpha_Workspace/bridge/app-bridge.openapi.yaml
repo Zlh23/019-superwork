@@ -265,9 +265,6 @@ components:
         path:
           type: string
           description: Full Aspect path in Environment.Domain.Aspect form.
-        isDomainAspect:
-          type: boolean
-          description: True for the reserved Domain Aspect that holds external interfaces and is hidden from the Aspect selector and distribution.
         markdown: *a1
         reading:
           type: object
@@ -343,10 +340,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Aspect"
+        externalInterfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/Feature"
       required:
         - name
         - intro
         - documents
+        - externalInterfaces
     Environment:
       type: object
       additionalProperties: false

@@ -156,11 +156,7 @@ test('Environment 面板展示当前简介与接口数量', () => {
             { summary: 'future()', descriptionMarkdown: 'future interface', isFuture: true },
           ] }] },
         },
-        {
-          aspect: 'Domain', path: 'Backend ENV.Gateway.Domain', isDomainAspect: true, markdown: 'external',
-          reading: { featureGroups: [{ title: '外部接口', features: [{ summary: 'GET /v1/items', title: '查询条目', descriptionMarkdown: '查询并返回条目。' }] }] },
-        },
-      ],
+      ], externalInterfaces: [{ summary: 'GET /v1/items', title: '查询条目', descriptionMarkdown: '查询并返回条目。' }],
     }] },
   }];
   const panel = React.createElement(EnvironmentPanel, {

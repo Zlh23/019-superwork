@@ -22,7 +22,7 @@ function fixture(t,files,domains,claims={}) {
 
   // Write project.json in new format
   const projectJson = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: "Example",
     summaryMarkdown: "Example project",
     versionLabel: "Alpha 1.0.000",
@@ -80,7 +80,7 @@ test('Domain names are globally unique',t=>{
   fs.mkdirSync(docsDir,{recursive:true});
 
   const projectJson = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: "Example",
     summaryMarkdown: "Example",
     sourceOwnership: {},
@@ -203,7 +203,7 @@ test('Agent Skill files and Alpha Workspace Interfaces must have matching names'
   for(const skill of ['alpha-existing','alpha-missing']){
     const skillFile=path.join(skillRoot,skill,'SKILL.md');fs.mkdirSync(path.dirname(skillFile),{recursive:true});fs.writeFileSync(skillFile,`# ${skill}`);
   }
-  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion: 5,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
+  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion: 6,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
     name:'Agent',overview:{description:'Agent skills',dependencies:'none',communication:'MCP',startup:'none'},domains:[{
       name:'Main Agent',introMarkdown:'',aspects:[{aspect:'Planning',featureGroups:[{title:'Skills',features:[{summary:'Sync Skills',descriptionMarkdown:'Keep Skill and Interface names aligned.'}]},{title:'Interface',features:[{summary:'alpha-existing',descriptionMarkdown:'**Input:** request.\n\n**Output:** result.'},{summary:'alpha-stale',descriptionMarkdown:'**Output:** stale.'}]}]}]
     }]
@@ -441,7 +441,7 @@ test('source claims stay within the source Environment and Domain; shared can be
   const sourceClaim={owner:{kind:'feature',aspect:'Backend ENV.Example.One',groupTitle:'Interface',featureSummary:'read(): void'},ranges:[]};
   const sourceOwnership=Object.fromEntries(files.map(([file])=>[file,{sha256,claims:[sourceClaim]}]));
   const projectJson = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: "Example",
     summaryMarkdown: "",
     sourceOwnership,

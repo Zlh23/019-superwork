@@ -5,6 +5,7 @@ import type { HistoricalProjectSnapshotDTO } from "@/shared/bridge/appBridge";
 
 type Props = {
   projectId: string;
+  refreshKey?: number;
   currentVersionLabel: string;
   showCurrentVersion?: boolean;
   showClose?: boolean;
@@ -16,7 +17,7 @@ type Props = {
 };
 
 /** Tag selection lives in the Environment toolbar; data is rendered by the normal workbench panes. */
-export function VersionComparison({ projectId, currentVersionLabel, showCurrentVersion = true, showClose = true, initialTag = "", onSelectedTagChange, onHistoryLoadingChange, onClose, onHistoryProjectChange }: Props) {
+export function VersionComparison({ projectId, refreshKey = 0, currentVersionLabel, showCurrentVersion = true, showClose = true, initialTag = "", onSelectedTagChange, onHistoryLoadingChange, onClose, onHistoryProjectChange }: Props) {
   const [selectedTag, setSelectedTag] = useState(initialTag);
   const [tags, setTags] = useState<string[]>([]);
   const [loadingTags, setLoadingTags] = useState(true);
@@ -39,7 +40,7 @@ export function VersionComparison({ projectId, currentVersionLabel, showCurrentV
       })
       .finally(() => { if (request === tagGeneration.current) setLoadingTags(false); });
     return () => { controller.abort(); tagGeneration.current += 1; historyGeneration.current += 1; };
-  }, [projectId]);
+  }, [projectId, refreshKey]);
 
   useEffect(() => {
     if (!selectedTag) {
@@ -63,7 +64,7 @@ export function VersionComparison({ projectId, currentVersionLabel, showCurrentV
       })
       .finally(() => { if (request === historyGeneration.current) onHistoryLoadingChange?.(false); });
     return () => controller.abort();
-  }, [projectId, selectedTag, onHistoryProjectChange, onHistoryLoadingChange]);
+  }, [projectId, selectedTag, refreshKey, onHistoryProjectChange, onHistoryLoadingChange]);
 
   const onTagChange=(event:React.ChangeEvent<HTMLSelectElement>)=>{
     const tag=event.target.value;

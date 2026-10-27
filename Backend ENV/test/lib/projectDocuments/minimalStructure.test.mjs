@@ -18,7 +18,7 @@ function fixture(t, projectJson) {
 }
 
 const baseJson = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   name: "Example",
   summaryMarkdown: "Example",
   sourceOwnership: {},

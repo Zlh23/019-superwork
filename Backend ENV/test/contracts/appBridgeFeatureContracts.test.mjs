@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../src/Workspace/loadProject.ts';
-import { listProjectTags, loadProjectAtTag } from '../../src/Workspace/projectHistory.ts';
+import { listProjectTags } from '../../src/Workspace/projectHistory.ts';
 
 const projectName = '010-my-alpha-workspace';
 const snapshot = () => {
@@ -20,15 +20,10 @@ test('ProjectSnapshotDTO contains the current project snapshot and ownership ind
   assert.ok(current.testOwnership && typeof current.testOwnership === 'object');
 });
 
-test('HistoricalProjectSnapshotDTO preserves the snapshot fields and identifies its tag', () => {
+test('pre-migration Alpha tags are excluded from version comparison', () => {
   const catalog = listProjectTags(projectName);
   assert.equal(catalog.status, 200, catalog.body?.error);
-  assert.ok(catalog.body.tags.length > 0);
-  const historical = loadProjectAtTag(projectName, catalog.body.tags[0]);
-  assert.equal(historical.status, 200, historical.body?.error);
-  assert.equal(historical.body.tag, catalog.body.tags[0]);
-  assert.ok(Array.isArray(historical.body.environments));
-  assert.ok(historical.body.projectDoc);
+  assert.deepEqual(catalog.body.tags, []);
 });
 
 test('EnvironmentDoc carries its overview and child Domains', () => {
@@ -66,6 +61,8 @@ test('EnvDomain exposes its name, introduction and document collection', () => {
   assert.equal(typeof domain.intro, 'string');
   assert.ok(Array.isArray(domain.documents));
   assert.ok(domain.documents.some(document => document.aspect === 'MCP'));
+  assert.equal(domain.documents.some(document => document.aspect === 'Domain'), false);
+  assert.equal(domain.externalInterfaces.length, 10);
 });
 
 test('DomainDocumentFile exposes the Aspect path and Markdown document', () => {

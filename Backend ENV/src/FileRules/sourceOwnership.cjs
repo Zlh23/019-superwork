@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { readDocumentFile } = require("../shared/documentFiles.cjs");
+const { projectSourceOwnership } = require("./sourceGitBaseline.cjs");
 
 const SOURCE_FILE_RE = /\.(?:[cm]?[jt]sx?|css|md|py|service)$/;
 
@@ -146,7 +147,10 @@ function validateSourceDirectories(projectDir, environments) {
 
 function ownerRecords(environments) {
   return environments.flatMap((environment) => (environment.parts?.domains || []).flatMap((domain) =>
-    (domain.documents || []).map((document) => ({ environment, domain, document, ownerPath: `${environment.name}.${domain.name}.${document.aspect}` })),
+    [
+      ...(domain.documents || []).map((document) => ({ environment, domain, document, ownerPath: `${environment.name}.${domain.name}.${document.aspect}` })),
+      ...((domain.externalInterfaces?.length) ? [{ environment, domain, document: { aspect: "外部接口", reading: { featureGroups: [{ title: "外部接口", features: domain.externalInterfaces }] } }, ownerPath: `${environment.name}.${domain.name}` }] : []),
+    ],
   ));
 }
 
@@ -190,6 +194,9 @@ const FILE_CLAIM_WARNING_PREFIXES = [
   "源码认领记录无效",
   "源码自上次确认后已变化，请重新检查行区间认领",
   "源码认领代码段自上次确认后已变化，请复核该段",
+  "Git 基线行映射需要复核",
+  "已认领源码行在工作区中已删除",
+  "源码认领 Git 行映射存在歧义",
   "旧版整文件源码摘要发生变化，无法定位到具体代码段",
   "源码认领中的直接归属或行区间无效",
   "源码认领中的 Feature 归属或行区间无效/重复",
@@ -210,12 +217,15 @@ function fileClaimWarning(warning) {
   const prefix = warning.slice(0, separator);
   if (!FILE_CLAIM_WARNING_PREFIXES.includes(prefix)) return null;
   const detail = warning.slice(separator + 1);
-  const end = detail.search(/(?: → | 属于 | 第 \d|（)/);
+  const end = detail.search(/(?: → | 属于 | 第 \d| 共 \d+ 行|（)/);
   const file = (end < 0 ? detail : detail.slice(0, end)).trim();
   if (!file) return null;
 
   let issue;
   if (prefix === "源码自上次确认后已变化，请重新检查行区间认领") issue = "文件哈希已变化，需复核认领行段";
+  else if (prefix === "Git 基线行映射需要复核") issue = detail.slice(file.length).trim() || "Git 基线映射无效，需复核认领";
+  else if (prefix === "已认领源码行在工作区中已删除") issue = detail.slice(file.length).trim() || "已认领源码行已删除，需复核";
+  else if (prefix === "源码认领 Git 行映射存在歧义") issue = detail.slice(file.length).trim() || "Git 无法唯一映射认领行，需复核";
   else if (prefix === "源码认领代码段自上次确认后已变化，请复核该段") issue = detail.slice(file.length).trim().replace(/^第 (\d+)-(\d+) 行$/, "代码段第 $1-$2 行已变化，需复核");
   else if (prefix === "旧版整文件源码摘要发生变化，无法定位到具体代码段") issue = "旧版整文件摘要变化，需一次性复核并建立代码段基线";
   else if (prefix === "源码行被多个 Feature重复认领") issue = detail.slice(file.length).trim().replace(/^第 (\d+) 行$/, "第 $1 行重复认领");
@@ -313,22 +323,32 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       warnings.push(`源码认领尚未迁移为哈希与行区间格式：${file}`);
       continue;
     }
-    if (!record || typeof record !== "object" || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) || !Array.isArray(record.claims) || record.claims.length === 0) {
+    if (!record || typeof record !== "object" || typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+        (record.baselineBlob !== undefined && (typeof record.baselineBlob !== "string" || !/^[a-f0-9]{40,64}$/.test(record.baselineBlob))) ||
+        !Array.isArray(record.claims) || record.claims.length === 0) {
       warnings.push(`源码认领记录无效：${file}`);
       continue;
     }
     const data = sourceData.get(file);
     if (!data) continue;
     const segmentHashesAvailable = record.claims.every((claim) => Array.isArray(claim?.segmentHashes) && claim.segmentHashes.length === claim.ranges?.length);
-    const legacyFileChanged = !segmentHashesAvailable && record.sha256 !== data.sha256;
+    const gitProjection = record.baselineBlob ? projectSourceOwnership(projectDir, file, record, data.content) : null;
+    const gitProjectionValid = gitProjection?.valid === true;
+    const legacyFileChanged = !gitProjection && !segmentHashesAvailable && record.sha256 !== data.sha256;
     if (legacyFileChanged) warnings.push(`旧版整文件源码摘要发生变化，无法定位到具体代码段：${file}`);
+    if (record.baselineBlob && !gitProjectionValid) warnings.push(`Git 基线行映射需要复核：${file}（${gitProjection?.reason || "基线不可用"}）`);
+    if (gitProjectionValid) {
+      for (const [startLine, endLine] of gitProjection.pendingRanges) warnings.push(`Git 基线行映射需要复核：${file} 第 ${startLine}-${endLine} 行新增或无法映射`);
+      if (gitProjection.deletedClaimLines > 0) warnings.push(`已认领源码行在工作区中已删除：${file} 共 ${gitProjection.deletedClaimLines} 行`);
+      if (gitProjection.ambiguousClaimLines > 0) warnings.push(`源码认领 Git 行映射存在歧义：${file} 共 ${gitProjection.ambiguousClaimLines} 行`);
+    }
     const ownership = [];
     const allRanges = [];
     const allPseudocodeRanges = [];
     const seenOwners = new Set();
     const featureKeysInFile = new Set();
     let validClaims = true;
-    for (const claim of record.claims) {
+    for (const [claimIndex, claim] of record.claims.entries()) {
       if (!claim || !Array.isArray(claim.ranges)) {
         warnings.push(`源码认领中的直接归属或行区间无效：${file}`); validClaims = false; continue;
       }
@@ -344,52 +364,55 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
         warnings.push(`源码必须由现存 Feature直接认领：${file} → ${ownerPath}`);
         validClaims = false; continue;
       }
+      const projectedClaim = gitProjectionValid ? gitProjection.projectedClaims[claimIndex] : claim;
+      const rangesForCurrent = projectedClaim?.ranges || [];
       const environment = sourceEnvironment(file, environments);
       if (environment !== owner.environment.name) { warnings.push(`源码跨 Environment 认领：${file} → ${ownerPath}`); validClaims = false; continue; }
       const domain = sourceDomain(file, environments);
       if (domain && domain !== owner.domain.name && domain !== "shared") { warnings.push(`源码跨 Domain 认领：${file} 属于 ${domain}，不能由 ${ownerPath} 认领`); validClaims = false; continue; }
-      if (claim.ranges.some((range) => !validRange(range, data.lineCount))) {
+      const baselineLineCount = gitProjectionValid ? gitProjection.baselineLineCount : data.lineCount;
+      if (claim.ranges.some((range) => !validRange(range, baselineLineCount))) {
         warnings.push(`源码认领区间必须是文件行范围内的正整数闭区间：${file} → ${ownerPath}`); validClaims = false; continue;
       }
       if (claim.segmentHashes !== undefined && (!Array.isArray(claim.segmentHashes) || claim.segmentHashes.length !== claim.ranges.length || claim.segmentHashes.some((hash) => typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)))) {
         warnings.push(`源码认领代码段摘要无效：${file} → ${ownerPath}`); validClaims = false; continue;
       }
       if (claim.pseudocodeSegments !== undefined && (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.some((segment) =>
-        !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !validRange(segment.range, data.lineCount) ||
+        !segment || typeof segment.pseudocode !== "string" || !segment.pseudocode.trim() || !validRange(segment.range, baselineLineCount) ||
         !claim.ranges.some(([start, end]) => segment.range[0] >= start && segment.range[1] <= end)))) {
         warnings.push(`源码伪代码子段必须有非空内容、有效闭区间且完整位于本 Feature的单个认领区间内：${file} → ${ownerPath}`); validClaims = false; continue;
       }
-      if (claim.ranges.length > 0 && !/\.md$/i.test(file) && directOwner?.feature?.isFuture !== true &&
+      if (rangesForCurrent.length > 0 && !/\.md$/i.test(file) && directOwner?.feature?.isFuture !== true &&
           (!Array.isArray(claim.pseudocodeSegments) || claim.pseudocodeSegments.length === 0)) {
         warnings.push(`当前 Feature认领的源码段缺少非空伪代码关联：${file} → ${ownerPath}`);
       }
-      for (const segment of claim.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
-      if (claim.ranges.length > 0) {
+      for (const segment of projectedClaim?.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
+      if (rangesForCurrent.length > 0) {
         featureKeysInFile.add(featureOwnerKey(directOwner.aspect.ownerPath, directOwner.aspect.document.reading?.featureGroups?.find(group => group.features.includes(directOwner.feature))?.title || "", directOwner.feature.summary));
       }
       const changedRanges = claim.segmentHashes?.length === claim.ranges.length
-        ? claim.ranges.filter((range, index) => claim.segmentHashes[index] !== hashSourceRange(data.content, range))
+        ? gitProjectionValid ? gitProjection.pendingRanges : claim.ranges.filter((range, index) => claim.segmentHashes[index] !== hashSourceRange(data.content, range))
         : [];
       const claimHasSegmentHashes = claim.segmentHashes?.length === claim.ranges.length;
-      for (const [startLine, endLine] of claim.ranges) allRanges.push({ startLine, endLine, aspect: ownerPath });
-      for (const [startLine, endLine] of changedRanges) warnings.push(`源码认领代码段自上次确认后已变化，请复核该段：${file} 第 ${startLine}-${endLine} 行`);
+      for (const [startLine, endLine] of rangesForCurrent) allRanges.push({ startLine, endLine, aspect: ownerPath });
+      if (!gitProjectionValid) for (const [startLine, endLine] of changedRanges) warnings.push(`源码认领代码段自上次确认后已变化，请复核该段：${file} 第 ${startLine}-${endLine} 行`);
       ownership.push(ownerPath);
       const statsByFile = filesByOwner.get(ownerPath);
       if (statsByFile) {
         const previous = statsByFile.get(file);
-        const ranges = [...(previous?.ranges || []), ...claim.ranges.map(([start, end]) => [start, end])];
+        const ranges = [...(previous?.ranges || []), ...rangesForCurrent.map(([start, end]) => [start, end])];
         statsByFile.set(file, {
           path: file,
-          lineCount: (previous?.lineCount || 0) + claim.ranges.reduce((sum, [start, end]) => sum + end - start + 1, 0),
+          lineCount: (previous?.lineCount || 0) + rangesForCurrent.reduce((sum, [start, end]) => sum + end - start + 1, 0),
           fileLineCount: data.lineCount,
           ranges,
           sha256: record.sha256,
           currentSha256: data.sha256,
-          hashMatches: changedRanges.length === 0 && !legacyFileChanged,
+          hashMatches: gitProjectionValid ? gitProjection.pendingRanges.length === 0 && gitProjection.deletedClaimLines === 0 && gitProjection.ambiguousClaimLines === 0 && gitProjection.baselineHashesMatch : changedRanges.length === 0 && !legacyFileChanged,
           changedRanges: [...(previous?.changedRanges || []), ...changedRanges],
-          segmentHashesKnown: (previous?.segmentHashesKnown ?? true) && claimHasSegmentHashes,
-          segmentHashMatches: [...(previous?.segmentHashMatches || []), ...claim.ranges.map((range, index) =>
-            claim.segmentHashes?.[index] === undefined ? record.sha256 === data.sha256 : claim.segmentHashes[index] === hashSourceRange(data.content, range))],
+          segmentHashesKnown: (previous?.segmentHashesKnown ?? true) && (gitProjectionValid ? gitProjection.hashesKnown : claimHasSegmentHashes),
+          segmentHashMatches: [...(previous?.segmentHashMatches || []), ...(gitProjectionValid ? gitProjection.segmentHashMatches : claim.ranges.map((range, index) =>
+            claim.segmentHashes?.[index] === undefined ? record.sha256 === data.sha256 : claim.segmentHashes[index] === hashSourceRange(data.content, range)))],
         });
       }
     }

@@ -234,8 +234,8 @@ function appendAspects(
   previous: EnvDomain | undefined,
   depth: number,
 ): void {
-  const currentAspects = keyed((current?.documents ?? []).filter(aspect => !aspect.isDomainAspect && aspect.aspect !== "Domain"), aspect => aspect.path || aspect.aspect);
-  const previousAspects = keyed((previous?.documents ?? []).filter(aspect => !aspect.isDomainAspect && aspect.aspect !== "Domain"), aspect => aspect.path || aspect.aspect);
+  const currentAspects = keyed(current?.documents ?? [], aspect => aspect.path || aspect.aspect);
+  const previousAspects = keyed(previous?.documents ?? [], aspect => aspect.path || aspect.aspect);
   const paths = [...new Set([...currentAspects.keys(), ...previousAspects.keys()])].sort();
 
   for (const aspectPath of paths) {
@@ -252,10 +252,11 @@ function appendAspects(
     });
     appendFeatureGroups(rows, section, aspectPath, currentAspect, previousAspect, depth + 1);
   }
-  const currentDomainAspect = current?.documents?.find(aspect => aspect.isDomainAspect || aspect.aspect === "Domain");
-  const previousDomainAspect = previous?.documents?.find(aspect => aspect.isDomainAspect || aspect.aspect === "Domain");
-  if (currentDomainAspect || previousDomainAspect) {
-    appendFeatureGroups(rows, section, `${envName}.${domainName}.Domain`, currentDomainAspect, previousDomainAspect, depth + 1);
+  if ((current?.externalInterfaces?.length ?? 0) || (previous?.externalInterfaces?.length ?? 0)) {
+    const path = `${envName}.${domainName}`;
+    const currentDomainAspect = current?.externalInterfaces?.length ? { aspect: "外部接口", path, markdown: "", reading: { featureGroups: [{ title: "外部接口", features: current.externalInterfaces }] } } : undefined;
+    const previousDomainAspect = previous?.externalInterfaces?.length ? { aspect: "外部接口", path, markdown: "", reading: { featureGroups: [{ title: "外部接口", features: previous.externalInterfaces }] } } : undefined;
+    appendFeatureGroups(rows, section, path, currentDomainAspect, previousDomainAspect, depth + 1);
   }
 }
 

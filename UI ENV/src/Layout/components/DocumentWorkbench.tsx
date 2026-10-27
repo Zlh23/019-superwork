@@ -232,7 +232,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const domainNames=[...scopedEnvironments,...historicalEnvironments].flatMap(item=>item.parts.domains.map(entry=>entry.name));
   const domainAccent=activeDomain?colorsForDomains(domainNames)[activeDomain.name]:undefined;
   const domainColors=colorsForDomains(domainNames);
-  const sourceAspectDisplay=Object.fromEntries([...(payload?.environments||[]),...historicalEnvironments].flatMap(environment=>environment.parts.domains.flatMap(sourceDomain=>{const aspectColors=colorsForAspects((sourceDomain.documents||[]).map(document=>document.aspect));return (sourceDomain.documents||[]).map(document=>[document.path,{domain:sourceDomain.name,aspect:document.aspect,color:domainColors[sourceDomain.name]||"var(--color-domain-fallback)",aspectColor:aspectColors[document.aspect]}]);})));
+  const sourceAspectDisplay=Object.fromEntries([...(payload?.environments||[]),...historicalEnvironments].flatMap(environment=>environment.parts.domains.flatMap(sourceDomain=>{const aspectColors=colorsForAspects((sourceDomain.documents||[]).map(document=>document.aspect));return [...(sourceDomain.documents||[]).map(document=>[document.path,{domain:sourceDomain.name,aspect:document.aspect,color:domainColors[sourceDomain.name]||"var(--color-domain-fallback)",aspectColor:aspectColors[document.aspect]}] as const),...((sourceDomain.externalInterfaces?.length)?[[`${environment.name}.${sourceDomain.name}`,{domain:sourceDomain.name,aspect:"外部接口",color:domainColors[sourceDomain.name]||"var(--color-domain-fallback)",aspectColor:"var(--color-accent)"}] as const]:[])];})));
   const currentVersionLabel=payload?.projectVersionLabel || "当前版本";
   const previousVersionLabel=activeHistoryProject?.tag || "历史版本";
   const currentSourceFiles=aspect?.resolvedImplementationFiles || [];
@@ -242,17 +242,18 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const interfaceTitlePairs=[...historicalEnvironments,...(payload?.environments||[])].flatMap(environment=>environment.parts.domains.flatMap(sourceDomain=>(sourceDomain.documents||[]).flatMap(document=>{
     const features=document.reading?.featureGroups.find(group=>group.title==="Interface")?.features||[];
     return features.map(feature=>[JSON.stringify([document.path,feature.summary]),feature.title||interfaceMethodName(feature.summary)] as const);
-  })));
+  }).concat((sourceDomain.externalInterfaces||[]).map(feature=>[JSON.stringify([`${environment.name}.${sourceDomain.name}`,feature.summary]),feature.title||interfaceMethodName(feature.summary)] as const))));
   const interfaceTitles=Object.fromEntries(interfaceTitlePairs);
   const findInterfaceFeature=(reading?:DesignReading):Feature|undefined=>reading?.featureGroups.find(group=>group.title==="Interface")?.features.find(feature=>feature.summary===readerInterfaceSignature);
   const currentReaderInterface=findInterfaceFeature(aspect?.reading);
   const previousReaderInterface=findInterfaceFeature(previousAspect?.reading);
-  const domainAspectDoc=activeDomain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain");
-  const previousDomainAspectDoc=previousDomain?.documents?.find(document=>document.isDomainAspect||document.aspect==="Domain");
-  const domainAspectPath=domainAspectDoc?.path||previousDomainAspectDoc?.path||"";
+  const domainAspectDoc=activeDomain?.externalInterfaces?.length?{reading:{featureGroups:[{title:EXTERNAL_INTERFACE_GROUP,features:activeDomain.externalInterfaces}]}}:undefined;
+  const previousDomainAspectDoc=previousDomain?.externalInterfaces?.length?{reading:{featureGroups:[{title:EXTERNAL_INTERFACE_GROUP,features:previousDomain.externalInterfaces}]}}:undefined;
+  const domainAspectPath=activeEnv&&activeDomain?`${activeEnv.name}.${activeDomain.name}`:"";
   const featureOwner=selectedSourceOwner?.kind==="feature"&&(selectedSourceOwner.aspect===activeAspectPath||!!domainAspectPath&&selectedSourceOwner.aspect===domainAspectPath)?selectedSourceOwner:undefined;
   const findFocusedFeatureEntry=(reading?:DesignReading):{feature:Feature;groupTitle:string}|undefined=>{
-    if(!reading||readerInterfaceSignature)return undefined;
+    if(!reading)return undefined;
+    if(readerInterfaceSignature){const external=reading.featureGroups.find(group=>group.title===EXTERNAL_INTERFACE_GROUP)?.features.find(feature=>feature.summary===readerInterfaceSignature);if(external)return {feature:external,groupTitle:EXTERNAL_INTERFACE_GROUP};return undefined;}
     for(const group of reading.featureGroups){
       const match=group.features.find(feature=>featureOwner?group.title===featureOwner.groupTitle&&feature.summary===featureOwner.featureSummary:getFeatureId(feature.summary)===openFeatures[0]);
       if(match)return {feature:match,groupTitle:group.title};
@@ -265,7 +266,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const previousReaderFeature=previousFocusedEntry?.feature;
   const focusedFeatureGroupTitle=featureOwner?.groupTitle||currentFocusedEntry?.groupTitle||previousFocusedEntry?.groupTitle||"";
   const isExternalInterfaceDetail=focusedFeatureGroupTitle===EXTERNAL_INTERFACE_GROUP;
-  const readerTestOwner:TestOwner|undefined=readerInterfaceSignature&&activeAspectPath
+  const readerTestOwner:TestOwner|undefined=readerInterfaceSignature&&!isExternalInterfaceDetail&&activeAspectPath
     ?{kind:"feature",aspect:activeAspectPath,groupTitle:"Interface",featureSummary:readerInterfaceSignature}
     :featureOwner
       ?{kind:"feature",aspect:featureOwner.aspect,groupTitle:featureOwner.groupTitle,featureSummary:featureOwner.featureSummary}
@@ -332,7 +333,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     const file=sourceOwnerFiles[index];
     if(file)selectSourceFile(file.path,file.line,selectedSourceOwner);
   };
-  const mainSourceDiffState=useSourceDiffState({project:workspace.selected,tag:activeHistoryProject?.tag||"",aspect:activeAspectPath,enabled:!!activeHistoryProject&&!!activeAspectPath});
+  const mainSourceDiffState=useSourceDiffState({project:workspace.selected,tag:activeHistoryProject?.tag||"",aspect:activeAspectPath,enabled:!!activeHistoryProject&&!!activeAspectPath,refreshKey:workspace.liveRevision});
   const comparisonSourceDiffState=activeHistoryProject?mainSourceDiffState:undefined;
   const activeWarnings=payload?.warnings||[];
   const activeErrors=payload?.errors||[];
@@ -366,6 +367,25 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       setRefreshingProjects(false);
     }
   },[refreshingProjects,selectedProject,requestProjectSnapshot,resetComparisonState,setFeatureFocusInUrl]);
+  const refreshProjectCatalog=useCallback(async()=>{
+    try{
+      const response=await fetch("/api/projects",{cache:"no-store"});
+      const data=await response.json() as {projects?:unknown;error?:string};
+      if(!response.ok)throw new Error(data.error||"项目目录读取失败");
+      if(!Array.isArray(data.projects)||data.projects.some(name=>typeof name!=="string"))throw new Error("项目目录响应格式无效");
+      const nextProjects=data.projects as string[];
+      setProjects(nextProjects);setProjectListError("");
+      if(selectedProject&&!nextProjects.includes(selectedProject)){
+        resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);setSelectedSourceOwner(null);
+        await requestProjectSnapshot("");
+      }
+    }catch(error){setProjectListError(error instanceof Error?error.message:"项目目录读取失败");}
+  },[selectedProject,resetComparisonState,setFeatureFocusInUrl,requestProjectSnapshot]);
+  useEffect(()=>{
+    const onCatalogChanged=()=>{void refreshProjectCatalog();};
+    window.addEventListener("alpha-workspace:catalog-changed",onCatalogChanged);
+    return ()=>window.removeEventListener("alpha-workspace:catalog-changed",onCatalogChanged);
+  },[refreshProjectCatalog]);
   const environmentContent=scopedEnvironments.length===0&&historicalEnvironments.length===0
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
     : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath:string,groupTitle:string,summary:string)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}}/></main>;
@@ -390,7 +410,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                 <span className="workbench-current-version">{currentVersionLabel}</span>
                 {comparisonLoading ? <span role="status" className="version-comparison-loading">读取中…</span> : null}
               </div> : null}
-              {workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : null}
+              {workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} refreshKey={workspace.liveRevision} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : null}
             </div>
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{isBackendUnavailableError(workspace.error)?<button type="button" className="workbench-backend-retry" disabled={refreshingProjects||workspace.loading} onClick={()=>{void refreshProjectDirectory();}}>{refreshingProjects?"正在重试…":"重新尝试连接后端"}</button>:null}</p> : null}
@@ -434,8 +454,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                       ? <>{activeHistoryProject&&featureStatusChanged?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentReaderFeature?.isFuture===true?"未来占位":"当前 Feature"} previousText={previousReaderFeature?.isFuture===true?"未来占位":"当前 Feature"} currentPresent={!!currentReaderFeature} previousPresent={!!previousReaderFeature} entityName="Feature" showHeader={false}/>:null}{activeHistoryProject&&currentReaderFeature&&previousReaderFeature&&currentFeatureMarkdown!==previousFeatureMarkdown?<VersionedTextDetail currentLabel={currentVersionLabel} previousLabel={previousVersionLabel} currentText={currentFeatureMarkdown||null} previousText={previousFeatureMarkdown||null} currentPresent previousPresent entityName="Feature" showHeader={false}/>:<MarkdownView className="workbench-reading-details" markdown={currentFeatureMarkdown||previousFeatureMarkdown}/>}</>
                       : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
                   : comparisonSourceDiffState
-                    ? <SourceDiff state={comparisonSourceDiffState} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} previousSourceFiles={previousSourceFiles} previousFileStats={previousAspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
-                    : <SourceDiff state={EMPTY_SOURCE_READER_STATE} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
+                    ? <SourceDiff state={comparisonSourceDiffState} refreshKey={workspace.liveRevision} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} previousSourceFiles={previousSourceFiles} previousFileStats={previousAspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
+                    : <SourceDiff state={EMPTY_SOURCE_READER_STATE} refreshKey={workspace.liveRevision} view="selected" currentSourceFiles={currentSourceFiles} currentFileStats={aspect?.resolvedImplementationFileStats||[]} sourceClaims={selectedSourceClaims} aspectDisplay={sourceAspectDisplay} interfaceTitles={interfaceTitles} selectedFileId={selectedSourceId} sourceProject={workspace.selected} aspectPath={activeAspectPath} readCurrentSource targetSourceLine={selectedSourceLine} selectedOwner={selectedSourceOwner} ownerFiles={sourceOwnerFiles} activeOwnerFileIndex={selectedSourceFileIndex} onOwnerFileChange={selectSourceOwnerFile}/>
                 }
               </div>
             </section>
@@ -443,6 +463,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         </section>
       </WorkspaceSplit>
     </WorkspaceSplit>
-    {harnessOpen ? <HarnessWindow onClose={()=>setHarnessOpen(false)}/> : null}
+    {harnessOpen ? <HarnessWindow projectName={workspace.selected} onClose={()=>setHarnessOpen(false)}/> : null}
   </div>;
 }

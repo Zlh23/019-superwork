@@ -9,13 +9,13 @@ const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const projectRoot = path.resolve(backendRoot, "..");
 const readJson = (file) => JSON.parse(readFileSync(path.join(projectRoot, file), "utf8"));
 
-test("UI and Backend keep independent npm projects; the repository root has no npm project", () => {
+test("UI and Backend keep independent npm projects; root scripts do not become a third npm project", () => {
   const backend = readJson("Backend ENV/package.json");
   const ui = readJson("UI ENV/package.json");
 
   assert.equal(existsSync(path.join(projectRoot, "package.json")), false);
   assert.equal(existsSync(path.join(projectRoot, "package-lock.json")), false);
-  assert.equal(existsSync(path.join(projectRoot, "scripts")), false);
+  assert.equal(existsSync(path.join(projectRoot, "scripts/package.json")), false);
   assert.equal(backend.dependencies?.next, undefined);
   assert.equal(backend.dependencies?.react, undefined);
   assert.equal(ui.dependencies?.next, "16.3.5");

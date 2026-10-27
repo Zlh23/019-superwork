@@ -180,7 +180,8 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
       const aspectNames=new Set();
       for(const aspect of domain.documents || []) {
         const aspectPath=`${env.name}.${domain.name}.${aspect.aspect}`;
-        const isDomainAspect=aspect.aspect==='Domain';
+        const isDomainAspect=false;
+        if(aspect.aspect==='Domain')warnings.push(`${aspectPath}: 已移除特殊 Domain Aspect，请将外部接口迁移到 Domain.externalInterfaces`);
         if(aspectNames.has(aspect.aspect))warnings.push(`${aspectPath}: Aspect 名称在同一 Domain 内必须唯一`);
         aspectNames.add(aspect.aspect);
         const featureGroups=aspect.reading?.featureGroups || [];
@@ -235,7 +236,15 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
           else owners.set(name,aspectPath);
         }
       }
-      for(const aspect of domain.documents||[]) for(const group of aspect.reading?.featureGroups||[]) if(group.title==='Interface'||(aspect.aspect==='Domain'&&group.title==='外部接口')) for(const iface of group.features||[]) {
+      const externalPath=`${env.name}.${domain.name}`;
+      for(const iface of domain.externalInterfaces||[]) {
+        const name=interfaceKey(iface.summary);
+        if(owners.has(name))warnings.push(`${env.name}/${domain.name}.${name}: 接口在同一 Domain 内重复声明`);
+        else owners.set(name,externalPath);
+        const title=typeof iface.title==='string'?iface.title.trim():'';
+        if(title){const previous=interfaceTitles.get(title);if(previous)warnings.push(`${externalPath}: 接口标题「${title}」与 ${previous} 重复`);else interfaceTitles.set(title,externalPath);}
+      }
+      for(const aspect of domain.documents||[]) for(const group of aspect.reading?.featureGroups||[]) if(group.title==='Interface') for(const iface of group.features||[]) {
         const location=`${env.name}/${domain.name}.${iface.summary}`;
         if(!iface.descriptionMarkdown?.trim())warnings.push(`${location}: 缺少接口详细描述`);
         warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
@@ -248,6 +257,13 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
           if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);
         }
+      }
+      for(const iface of domain.externalInterfaces||[]) {
+        const location=`${env.name}/${domain.name}.${iface.summary}`;
+        if(!iface.descriptionMarkdown?.trim())warnings.push(`${location}: 缺少接口详细描述`);
+        warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
+        if(!owners.has(interfaceKey(iface.summary)))warnings.push(`${location}: 接口缺少实现 Feature`);
+        if(iface.implementation){const record=workspace.sourceOwnership?.[iface.implementation.path];const featureClaim=record&&!Array.isArray(record)&&record.claims?.find(claim=>claim.owner?.kind==='feature'&&claim.owner.aspect===externalPath&&claim.owner.groupTitle==='外部接口'&&claim.owner.featureSummary===iface.summary&&claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);}
       }
     }
   }

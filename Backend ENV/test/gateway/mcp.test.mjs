@@ -28,6 +28,13 @@ async function connect(origin, clients) {
   return client;
 }
 
+async function connectHarness(origin, clients, project) {
+  const client = new Client({ name: 'backend-harness-tests', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/harness-mcp?project=${encodeURIComponent(project)}`)));
+  clients.add(client);
+  return client;
+}
+
 function makeProject(t, { source = false } = {}) {
   const name = `mcp-fixture-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const projectDir = path.join(PROJECTS_ROOT, name);
@@ -48,7 +55,7 @@ function makeProject(t, { source = false } = {}) {
     };
   }
   const data = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name,
     summaryMarkdown: name,
     sourceOwnership: owners,
@@ -58,6 +65,7 @@ function makeProject(t, { source = false } = {}) {
       domains: [{
         name: 'Gateway',
         introMarkdown: 'Gateway description',
+        externalInterfaces: [],
         aspects: [{
           aspect: 'Base Gateway',
           featureGroups: [{ title: 'Reading', features: [{ summary: 'Read project data', descriptionMarkdown: 'Return the selected project snapshot.', isFuture: false }] }],
@@ -115,7 +123,7 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per resource', 
   const { tools } = await client.listTools();
   const toolNames = tools.map(tool => tool.name).sort();
   assert.ok(toolNames.includes('state'), 'state tool must be exposed');
-  assert.ok(toolNames.includes('status'), 'status tool must be exposed');
+  assert.ok(!toolNames.includes('status'), 'duplicate status alias must not be exposed');
   assert.ok(toolNames.includes('aspect'), 'aspect tool must be exposed');
   assert.equal(tools.find(tool => tool.name === 'aspect').inputSchema.properties.action.enum.join(','), 'list,read,search,create,update,delete');
   assert.equal(tools.find(tool => tool.name === 'environment').inputSchema.properties.action.enum.join(','), 'list,read,create,update,delete,configure');
@@ -129,9 +137,80 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per resource', 
   assert.ok(['environment', 'domain', 'title'].every(field => !(field in aspectFields)));
 });
 
+test('Harness Backend MCP exposes only project reading and ownership tools', async t => {
+  const { origin, clients } = await startServer(t);
+  const fixture = makeProject(t);
+  const client = await connectHarness(origin, clients, fixture.name);
+  const { tools } = await client.listTools();
+  const toolNames = tools.map(tool => tool.name).sort();
+  assert.deepEqual(toolNames, ['read_document', 'read_source', 'search', 'source_ownership', 'state', 'test_ownership']);
+  assert.ok(!toolNames.includes('project'));
+  assert.ok(!toolNames.includes('version_history'));
+  const wrongProject = await client.callTool({ name: 'state', arguments: { project: 'another-project' } });
+  assert.equal(wrongProject.isError, true);
+  assert.match(wrongProject.content[0].text, /只允许访问项目/);
+});
+
+test('Harness read_document returns project documentation without version history', async t => {
+  const { origin, clients } = await startServer(t);
+  const { name } = makeProject(t);
+  const client = await connectHarness(origin, clients, name);
+  const read = await call(client, 'read_document', { project: name });
+  assert.equal(read.isError, undefined);
+  assert.equal(read.value.name, name);
+  assert.equal('versionHistory' in read.value, false);
+});
+
+test('Harness read_source returns bounded file contents and excludes private paths', async t => {
+  const { origin, clients } = await startServer(t);
+  const { name } = makeProject(t, { source: true });
+  const client = await connectHarness(origin, clients, name);
+  const source = await call(client, 'read_source', { project: name, path: 'Backend ENV/src/Gateway/fixture.ts', startLine: 1, endLine: 1 });
+  assert.equal(source.value.content, '1: export const fixture = true;');
+  const secretRead = await client.callTool({ name: 'read_source', arguments: { project: name, path: '.Alpha_Workspace/project.json' } });
+  assert.equal(secretRead.isError, true);
+});
+
+test('Harness state reads the current project diagnostics through the internal MCP interface', async t => {
+  const { origin, clients } = await startServer(t);
+  const { name } = makeProject(t);
+  const client = await connectHarness(origin, clients, name);
+  const result = await call(client, 'state', { project: name });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.project, name);
+  assert.ok(Array.isArray(result.value.warnings));
+});
+
+test('Harness test_ownership creates a direct Feature claim for a project test case', async t => {
+  const { origin, clients } = await startServer(t);
+  const { name, projectDir } = makeProject(t);
+  const testPath = 'Backend ENV/test/gateway/fixture.test.mjs';
+  fs.mkdirSync(path.dirname(path.join(projectDir, testPath)), { recursive: true });
+  fs.writeFileSync(path.join(projectDir, testPath), "import test from 'node:test';\ntest('reads project data', () => {});\n");
+  const client = await connectHarness(origin, clients, name);
+  const result = await call(client, 'test_ownership', {
+    project: name,
+    action: 'create',
+    path: testPath,
+    claims: [{
+      owner: { kind: 'feature', aspect: 'Backend ENV.Gateway.Base Gateway', groupTitle: 'Reading', featureSummary: 'Read project data' },
+      tests: [{
+        name: 'reads project data',
+        ranges: [[2, 2]],
+        scenario: 'Harness 为项目测试建立直接 Feature 认领。',
+        input: '提交临时测试文件及其 Feature 归属。',
+        expectedOutput: '测试声明被保存并关联到 Read project data。',
+        evidence: '读取 test_ownership 的 create 结果并检查新认领。',
+      }],
+    }],
+  });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.created.claims[0].tests[0].name, 'reads project data');
+});
+
 test('test ownership maps every test declaration to a Feature, including Interface Features', async t => {
   const { origin, clients } = await startServer(t);
-  const project = makeProject(t);
+  const project = makeProject(t, { source: true });
   const testPath = 'Backend ENV/test/gateway/project.test.mjs';
   const content = "/* 😀 */\nimport test from 'node:test';\n// 😀 test('comment text is not a test', () => {});\ntest('reads project data', () => {});\ntest('reports project errors', () => {});\n";
   fs.mkdirSync(path.dirname(path.join(project.projectDir, testPath)), { recursive: true });
@@ -375,6 +454,28 @@ test('source ownership edits may leave document warnings without failing or edit
   assert.equal(changed.value.hashMatches, false);
 });
 
+test('source ownership can remove an orphaned claim for a missing source file', async t => {
+  const { origin, clients } = await startServer(t);
+  const project = makeProject(t);
+  const stalePath = 'Harness ENV/src/Local Tools/localTools.ts';
+  project.data.sourceOwnership[stalePath] = {
+    sha256: 'orphaned',
+    claims: [{
+      owner: { kind: 'feature', aspect: 'Harness ENV.Local Tools.Tools', groupTitle: '本地模型工具', featureSummary: 'orphaned feature' },
+      ranges: [[1, 2]],
+      segmentHashes: ['orphaned'],
+    }],
+  };
+  fs.writeFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), JSON.stringify(project.data, null, 2));
+  const client = await connect(origin, clients);
+
+  const deleted = await call(client, 'source_ownership', { action: 'delete', project: project.name, path: stalePath });
+  assert.equal(deleted.isError, undefined, JSON.stringify(deleted));
+  assert.ok(deleted.value, JSON.stringify(deleted));
+  assert.deepEqual(deleted.value.deleted, { path: stalePath }, JSON.stringify(deleted));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(project.projectDir, '.Alpha_Workspace/project.json'), 'utf8')).sourceOwnership[stalePath], undefined);
+});
+
 test('interface search returns its Aspect path, Feature Groups, README, and claimed source', async t => {
   const { origin, clients } = await startServer(t);
   const project = makeProject(t, { source: true });
@@ -430,17 +531,17 @@ test('State and Interface are group labels over the same Feature shape', async t
   assert.notEqual(rejected.isError, undefined);
 });
 
-test('Domain reserves a hidden Aspect for external interface Features', async t => {
+test('Domain stores external interface Features directly and searches them at the Domain path', async t => {
   const { origin, clients } = await startServer(t);
-  const project = makeProject(t);
+  const project = makeProject(t, { source: true });
   const client = await connect(origin, clients);
   await call(client, 'domain', { action: 'update', project: project.name, path: 'Backend ENV.Gateway', introMarkdown: 'Gateway description' });
   const created = await call(client, 'aspect', { action: 'list', project: project.name, path: 'Backend ENV.Gateway' });
   assert.deepEqual(created.value.map(item => item.aspect), ['Base Gateway']);
 
-  const updated = await call(client, 'aspect', {
-    action: 'update', project: project.name, path: 'Backend ENV.Gateway.Domain',
-    featureGroups: [{ title: '外部接口', features: [{ summary: 'GET /v1/items', title: '查询条目', descriptionMarkdown: '# 查询条目\n\n**返回：** 条目列表。' }] }],
+  const updated = await call(client, 'domain', {
+    action: 'update', project: project.name, path: 'Backend ENV.Gateway', introMarkdown: 'Gateway description',
+    externalInterfaces: [{ summary: 'GET /v1/items', title: '查询条目', descriptionMarkdown: '# 查询条目\n\n**返回：** 条目列表。' }],
   });
   assert.equal(updated.isError, undefined);
   const domain = await call(client, 'domain', { action: 'read', project: project.name, path: 'Backend ENV.Gateway' });
@@ -448,17 +549,22 @@ test('Domain reserves a hidden Aspect for external interface Features', async t 
   assert.ok(!domain.value.aspects.some(aspect => aspect.aspect === 'Domain'));
   const found = await call(client, 'aspect', { action: 'search', project: project.name, signature: 'GET /v1/items' });
   assert.equal(found.value.matches[0].scope, 'external');
-  assert.equal(found.value.matches[0].path, 'Backend ENV.Gateway.Domain');
+  assert.equal(found.value.matches[0].path, 'Backend ENV.Gateway');
+  const ownership = await call(client, 'source_ownership', { action: 'update', project: project.name, path: 'Backend ENV/src/Gateway/fixture.ts', claims: [{ owner: { kind: 'feature', aspect: 'Backend ENV.Gateway', groupTitle: '外部接口', featureSummary: 'GET /v1/items' }, ranges: [[1, 1]], pseudocodeSegments: [{ range: [1, 1], pseudocode: 'Expose the listed items endpoint.' }] }] });
+  assert.equal(ownership.isError, undefined, ownership.content?.map(item => item.text).join("\n"));
+  const ownerRead = await call(client, 'source_ownership', { action: 'read', project: project.name, path: 'Backend ENV/src/Gateway/fixture.ts' });
+  assert.equal(ownerRead.value.claims[0].owner.aspect, 'Backend ENV.Gateway');
+  assert.equal(ownerRead.value.claims[0].owner.groupTitle, '外部接口');
   const search = await call(client, 'search', { project: project.name, query: '查询条目', types: ['externalInterface'] });
-  assert.ok(search.value.results.some(result => result.type === 'externalInterface' && result.path === 'Backend ENV.Gateway.Domain'));
+  assert.ok(search.value.results.some(result => result.type === 'externalInterface' && result.path === 'Backend ENV.Gateway'));
 
   const invalid = await call(client, 'aspect', {
     action: 'create', project: project.name, path: 'Backend ENV.Gateway.Other',
     featureGroups: [{ title: '外部接口', features: [] }],
   });
   assert.notEqual(invalid.isError, undefined);
-  const protectedDelete = await call(client, 'aspect', { action: 'delete', project: project.name, path: 'Backend ENV.Gateway.Domain' });
-  assert.notEqual(protectedDelete.isError, undefined);
+  const reservedAspect = await call(client, 'aspect', { action: 'create', project: project.name, path: 'Backend ENV.Gateway.Domain', featureGroups: [] });
+  assert.notEqual(reservedAspect.isError, undefined);
 });
 
 test('deleting an Aspect with claimed source succeeds with an ownership warning and preserves source', async t => {
@@ -484,13 +590,8 @@ test('MCP reads and mutates projects with document warnings and returns warnings
 
   const stateRead = await call(client, 'state', { project: project.name });
   assert.equal(stateRead.isError, undefined);
-  assert.ok(typeof stateRead.value.project === 'string' && stateRead.value.project === project.name);
-  assert.ok(Array.isArray(stateRead.value.warnings), 'state returns warnings array');
-
-  const statusRead = await call(client, 'status', { project: project.name });
-  assert.equal(statusRead.isError, undefined);
-  assert.ok(typeof statusRead.value.project === 'string');
-  assert.ok(Array.isArray(statusRead.value.warnings), 'status remains compatible');
+  assert.ok(typeof stateRead.value.project === 'string');
+  assert.ok(Array.isArray(stateRead.value.warnings), 'state returns project diagnostics');
 
   const read = await call(client, 'aspect', {
     project: project.name, action: 'read', path: 'Backend ENV.Gateway.Base Gateway',

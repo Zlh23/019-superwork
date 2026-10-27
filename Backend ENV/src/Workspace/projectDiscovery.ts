@@ -52,7 +52,7 @@ export function initializeProject(project: string, name: string, summaryMarkdown
   }
 
   const document = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: displayName,
     summaryMarkdown: summary,
     environments: [],

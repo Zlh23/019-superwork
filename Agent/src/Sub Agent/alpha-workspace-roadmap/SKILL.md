@@ -17,7 +17,7 @@ description: Read a selected project's current Alpha Workspace state and evidenc
 
 ## Workflow
 
-2. Call `alpha-workspace-context`, then use MCP `status` and `search` to locate current Features, their Interfaces, and warnings. Read only relevant Environment, Domain, Aspect, Feature, Interface, source-ownership, and test-ownership records. Do not dump the whole project by default.
+2. Call `alpha-workspace-context`, then use MCP `state` and `search` to locate current Features, their Interfaces, and warnings. Read only relevant Environment, Domain, Aspect, Feature, Interface, source-ownership, and test-ownership records. Do not dump the whole project by default.
 3. Call `alpha-workspace-validation` for structural or synchronization warnings and `alpha-workspace-review` when code/document quality evidence is needed. Use `alpha-workspace-explain` for a user question about current purpose or usage. Reuse their evidence instead of repeating broad scans.
 4. Distinguish current Features from `isFuture=true` placeholders. Do not rank a future placeholder as a current defect or implementation priority unless the user explicitly asks to activate it.
 5. Rank only evidence-backed candidate work. Put correctness, security, data integrity, broken core workflows, and release-blocking warnings ahead of maintainability or optional enhancements. Avoid a second item when one bounded prerequisite resolves several findings.

@@ -80,7 +80,7 @@ function createTestProject(name, ownership, includeAspect = true) {
   }] : [];
 
   const project = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: name,
     versionLabel: "test",
     summaryMarkdown: "Test project",

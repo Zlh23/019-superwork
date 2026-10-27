@@ -20,8 +20,8 @@ function environment({ name = "UI ENV", intro = "UI", domains = [] } = {}) {
   return { name, file: ".Alpha_Workspace/project.json", markdown: intro, overview: { description: "", dependencies: "", communication: "", startup: "" }, parts: { intro, domains } };
 }
 
-function domain({ name = "Layout", intro = "Layout", documents = [] } = {}) {
-  return { name, intro, documents };
+function domain({ name = "Layout", intro = "Layout", documents = [], externalInterfaces = [] } = {}) {
+  return { name, intro, documents, externalInterfaces };
 }
 
 function aspect({ aspect: name = "Workbench", path = "UI ENV.Layout.Workbench", groups = [] } = {}) {
@@ -63,13 +63,9 @@ test("Feature and Interface Feature detail changes are visible with both version
   assert.equal(interfaceDetail.previous, "旧接口说明");
 });
 
-test("reserved Domain Aspect compares external interfaces under Domain without an Aspect row", () => {
-  const external = aspect({ aspect: "Domain", path: "UI ENV.Layout.Domain", groups: [group("外部接口", [feature("GET /v1/items", "当前接口说明")])] });
-  external.isDomainAspect = true;
-  const previousExternal = aspect({ aspect: "Domain", path: "UI ENV.Layout.Domain", groups: [group("外部接口", [feature("GET /v1/items", "历史接口说明")])] });
-  previousExternal.isDomainAspect = true;
-  const current = snapshot({ environments: [environment({ domains: [domain({ documents: [external] })] })] });
-  const previous = snapshot({ environments: [environment({ domains: [domain({ documents: [previousExternal] })] })] });
+test("Domain direct external interfaces compare without creating a synthetic Aspect row", () => {
+  const current = snapshot({ environments: [environment({ domains: [domain({ externalInterfaces: [feature("GET /v1/items", "当前接口说明")] })] })] });
+  const previous = snapshot({ environments: [environment({ domains: [domain({ externalInterfaces: [feature("GET /v1/items", "历史接口说明")] })] })] });
   const result = rows(current, previous);
   assert.ok(!result.some(row => row.label === "Aspect · Domain"));
   assert.ok(result.some(row => row.label === "Feature Group · 外部接口"));

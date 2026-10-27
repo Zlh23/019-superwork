@@ -186,8 +186,8 @@ export function parseDiffLines(patch: string) {
   });
 }
 
-export function useSourceDiffState({ project, tag, aspect, enabled }: { project: string; tag: string; aspect: string; enabled: boolean }) {
-  const requestKey = enabled && project && tag && aspect ? `${project}\0${tag}\0${aspect}` : "";
+export function useSourceDiffState({ project, tag, aspect, enabled, refreshKey = 0 }: { project: string; tag: string; aspect: string; enabled: boolean; refreshKey?: number }) {
+  const requestKey = enabled && project && tag && aspect ? `${project}\0${tag}\0${aspect}\0${refreshKey}` : "";
   const [savedState, setSavedState] = useState<{ key: string; state: SourceDiffState }>({ key: "", state: { files: [], aspectStatus: "unchanged", addedLines: 0, removedLines: 0, error: "", loading: true } });
 
   useEffect(() => {
@@ -213,14 +213,14 @@ export function useSourceDiffState({ project, tag, aspect, enabled }: { project:
         if (!controller.signal.aborted) setSavedState({ key: requestKey, state: { files: [], aspectStatus: "unchanged", addedLines: 0, removedLines: 0, error: error instanceof Error ? error.message : "源码差异读取失败", loading: false } });
       });
     return () => controller.abort();
-  }, [project, tag, aspect, requestKey]);
+  }, [project, tag, aspect, requestKey, refreshKey]);
 
   if (!requestKey) return EMPTY_SOURCE_DIFF_STATE;
   return savedState.key === requestKey ? savedState.state : { ...EMPTY_SOURCE_DIFF_STATE, loading: true };
 }
 
 type OwnerFile={path:string;line:number;aspect:string};
-export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], previousFileStats = [], sourceClaims = [], aspectDisplay = {}, emptyMessage = "暂无已认领源码", selectedFileId = "", onFileSelect, view = "tree", sourceProject = "", aspectPath = "", readCurrentSource = false, targetSourceLine, selectedOwner, ownerFiles=[], activeOwnerFileIndex=-1, onOwnerFileChange }: { state: SourceDiffState; currentSourceFiles?: string[]; currentFileStats?: SourceFileStat[]; previousSourceFiles?: string[]; previousFileStats?: SourceFileStat[]; sourceClaims?: Array<SourceClaim | { aspect: string; ranges: Array<[number, number]> }>; aspectDisplay?: Record<string, { domain: string; aspect: string; color: string; aspectColor?:string }>; interfaceTitles?:Record<string,string>; emptyMessage?: string; selectedFileId?: string; onFileSelect?: (path: string | null) => void; view?: "tree" | "selected"; sourceProject?: string; aspectPath?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; selectedOwner?:SourceOwner|null; ownerFiles?:OwnerFile[]; activeOwnerFileIndex?:number; onOwnerFileChange?:(index:number)=>void }) {
+export function SourceDiff({ state, refreshKey = 0, currentSourceFiles = [], currentFileStats = [], previousSourceFiles = [], previousFileStats = [], sourceClaims = [], aspectDisplay = {}, emptyMessage = "暂无已认领源码", selectedFileId = "", onFileSelect, view = "tree", sourceProject = "", aspectPath = "", readCurrentSource = false, targetSourceLine, selectedOwner, ownerFiles=[], activeOwnerFileIndex=-1, onOwnerFileChange }: { state: SourceDiffState; refreshKey?: number; currentSourceFiles?: string[]; currentFileStats?: SourceFileStat[]; previousSourceFiles?: string[]; previousFileStats?: SourceFileStat[]; sourceClaims?: Array<SourceClaim | { aspect: string; ranges: Array<[number, number]> }>; aspectDisplay?: Record<string, { domain: string; aspect: string; color: string; aspectColor?:string }>; interfaceTitles?:Record<string,string>; emptyMessage?: string; selectedFileId?: string; onFileSelect?: (path: string | null) => void; view?: "tree" | "selected"; sourceProject?: string; aspectPath?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; selectedOwner?:SourceOwner|null; ownerFiles?:OwnerFile[]; activeOwnerFileIndex?:number; onOwnerFileChange?:(index:number)=>void }) {
   const [sourceBody, setSourceBody] = useState<{ key: string; content: string; error: string }>({ key: "", content: "", error: "" });
   const [expandedSourceRangesState, setExpandedSourceRangesState] = useState<{ key: string; ranges: Record<string, boolean> }>({ key: "", ranges: {} });
   const currentLineCounts = new Map(currentFileStats.map(item => [item.path, item.lineCount]));
@@ -252,7 +252,7 @@ export function SourceDiff({ state, currentSourceFiles = [], currentFileStats = 
   const diffSource = parsedDiffLines.map(line => line.kind === "hunk" ? "" : line.source).join("\n");
   const diffHighlight = useSourceHighlight(diffSource, selectedFilePath || "", !!selectedDiff && !selectedDiff.binary);
   const shouldReadSource = view === "selected" && readCurrentSource && !!sourceProject && !!aspectPath && !!selectedFilePath && currentSourceFiles.includes(selectedFilePath) && !selectedDiff;
-  const sourceReadKey = shouldReadSource ? `${sourceProject}\0${aspectPath}\0${selectedFilePath}` : "";
+  const sourceReadKey = shouldReadSource ? `${sourceProject}\0${aspectPath}\0${selectedFilePath}\0${refreshKey}` : "";
   const expandedSourceRanges = expandedSourceRangesState.key === sourceReadKey ? expandedSourceRangesState.ranges : {};
   const sourceBodyIsCurrent = sourceBody.key === sourceReadKey;
   const sourceHighlight = useSourceHighlight(sourceBody.content, selectedFilePath || "", sourceBodyIsCurrent && !sourceBody.error);

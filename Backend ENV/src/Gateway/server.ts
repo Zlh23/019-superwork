@@ -3,19 +3,23 @@ import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { GET as getProject, serveProjectTags, serveProjectCompare, serveProjectSource, serveProjectSourceDiff } from "@backend/Gateway/projectRoute";
+import { serveProjectEvents } from "@backend/Gateway/projectEvents";
 import { GET as getProjects } from "@backend/Gateway/projectsRoute";
 import { DELETE as deleteEnvironmentExecution, GET as getEnvironmentExecution, POST as postEnvironmentExecution, stopAllEnvironmentJobs } from "@backend/Gateway/environmentExecutionRoute";
 import { createMcpHandler } from "@backend/Gateway/mcpServer";
+import { createHarnessControlMcpHandler } from "@backend/Gateway/harnessControlMcp";
 import { loadLocalEnvironment } from "@backend/Gateway/loadLocalEnvironment";
+import { safeProjectDir } from "@backend/Workspace/projectPath";
 
 loadLocalEnvironment();
 
 type Route = (request: Request) => Response | Promise<Response>;
 type McpHandler = ReturnType<typeof createMcpHandler>;
-type McpSession = { handler: McpHandler; lastActivityAt: number };
+type McpSession = { handler: McpHandler; lastActivityAt: number; profile: "external" | "harness" | "control"; projectScope?: string };
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
+  "/api/project/events": { GET: serveProjectEvents },
   "/api/project/tags": { GET: serveProjectTags },
   "/api/project/compare": { GET: serveProjectCompare },
   "/api/project/source-diff": { GET: serveProjectSourceDiff },
@@ -98,7 +102,7 @@ function allowsMcpRequest(incoming: IncomingMessage): boolean {
   }
 }
 
-export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number } = {}) {
+export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number; harnessRuntimeUrl?: string } = {}) {
   const idleTimeoutMs = options.mcpSessionIdleTimeoutMs ?? 30 * 60 * 1000;
   if (!Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) throw new RangeError("MCP session idle timeout must be a positive finite number");
   const sweepIntervalMs = Math.min(idleTimeoutMs, 60_000);
@@ -119,7 +123,13 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
   const backend = createServer(async (incoming, outgoing) => {
     // MCP Streamable HTTP endpoint
     const requestUrl = new URL(incoming.url || "/", "http://127.0.0.1");
-    if (requestUrl.pathname === "/mcp") {
+    if (["/mcp", "/harness-mcp", "/harness-control-mcp"].includes(requestUrl.pathname)) {
+      const profile = requestUrl.pathname === "/harness-mcp" ? "harness" : requestUrl.pathname === "/harness-control-mcp" ? "control" : "external";
+      const projectScope = profile === "harness" ? requestUrl.searchParams.get("project") || "" : undefined;
+      if (profile === "harness" && !safeProjectDir(projectScope || "")) {
+        await sendResponse(Response.json({ error: "Harness MCP 必须绑定有效的项目目录名" }, { status: 400 }), outgoing);
+        return;
+      }
       if (!allowsMcpRequest(incoming)) {
         await sendResponse(Response.json({ error: "MCP 仅允许来自本机的请求" }, { status: 403 }), outgoing);
         return;
@@ -131,7 +141,7 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
       const sessionId = incoming.headers["mcp-session-id"];
       if (typeof sessionId === "string") {
         const session = mcpSessions.get(sessionId);
-        if (!session) {
+        if (!session || session.profile !== profile || session.projectScope !== projectScope) {
           await sendResponse(Response.json({ error: "MCP session 不存在或已过期" }, { status: 404 }), outgoing);
           return;
         }
@@ -142,7 +152,9 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
 
       // Each initialize request needs its own transport. Sharing one transport
       // makes the second Agent receive “Server already initialized”.
-      const handler = createMcpHandler();
+      const handler = profile === "control"
+        ? createHarnessControlMcpHandler(options.harnessRuntimeUrl || process.env.ALPHA_HARNESS_RUNTIME_URL)
+        : createMcpHandler(profile, projectScope);
       try {
         await handler.ready;
         await handler.transport.handleRequest(incoming, outgoing);
@@ -151,7 +163,7 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number 
           void handler.close();
           return;
         }
-        mcpSessions.set(createdSessionId, { handler, lastActivityAt: now });
+        mcpSessions.set(createdSessionId, { handler, lastActivityAt: now, profile, projectScope });
         handler.transport.onclose = () => { mcpSessions.delete(createdSessionId); };
       } catch (error) {
         void handler.close();

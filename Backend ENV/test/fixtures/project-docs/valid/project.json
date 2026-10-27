@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "name": "Alpha 1.1",
   "versionLabel": "Alpha 1.8",
   "summaryMarkdown": "Alpha 1.8 project documentation.",
@@ -7,7 +7,11 @@
   "environments": [
     {
       "name": "Backend ENV",
-      "overview": { "dependencies": "Backend dependencies.", "communication": "Backend communication.", "startup": "Backend startup." },
+      "overview": {
+        "dependencies": "Backend dependencies.",
+        "communication": "Backend communication.",
+        "startup": "Backend startup."
+      },
       "domains": [
         {
           "name": "Workspace",
@@ -18,23 +22,28 @@
               "featureGroups": [
                 {
                   "title": "Project discovery",
-                  "features": [{
-                    "summary": "List available projects",
-                    "descriptionMarkdown": "The catalog contains only folders with a readable project JSON entry."
-                  }]
+                  "features": [
+                    {
+                      "summary": "List available projects",
+                      "descriptionMarkdown": "The catalog contains only folders with a readable project JSON entry."
+                    }
+                  ]
                 },
                 {
                   "title": "Interface",
-                  "features": [{
-                    "summary": "loadProject(name)",
-                    "descriptionMarkdown": "# loadProject(name)\nLoads a project by name.",
-                    "isFuture": false,
-                    "implementation": null
-                  }]
+                  "features": [
+                    {
+                      "summary": "loadProject(name)",
+                      "descriptionMarkdown": "# loadProject(name)\nLoads a project by name.",
+                      "isFuture": false,
+                      "implementation": null
+                    }
+                  ]
                 }
               ]
             }
-          ]
+          ],
+          "externalInterfaces": []
         }
       ]
     }

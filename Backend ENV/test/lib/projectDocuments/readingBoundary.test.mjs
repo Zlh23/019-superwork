@@ -24,7 +24,7 @@ function writeTempProject(t, projectJson) {
 
 function baseProject(overrides = {}) {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: 'Reading Boundary',
     summaryMarkdown: 'Boundary fixture.',
     sourceOwnership: {},

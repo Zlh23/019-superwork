@@ -72,8 +72,8 @@ test("新 Agent 仅依赖 Skills 与 MCP 完成项目上手和 Feature 优先路
     return mcpPayload(result);
   }
 
-  const status = await callTool("status", {});
-  assert.deepEqual(status.warnings, [], "当前 Main 项目没有警告");
+  const state = await callTool("state", {});
+  assert.deepEqual(state.warnings, [], "当前 Main 项目没有警告");
 
   // These are the only local files the rehearsal may inspect: callable Skills.
   // It deliberately never opens README, source files, or .Alpha_Workspace data.
@@ -128,7 +128,7 @@ test("新 Agent 仅依赖 Skills 与 MCP 完成项目上手和 Feature 优先路
     startupRetrievalMode: startupSearch.retrievalMode,
     featurePath: featureHit.path,
     featureRetrievalMode: featureSearch.retrievalMode,
-    warnings: status.warnings,
+    warnings: state.warnings,
     inspectedInputs: "Main Skills + MCP only; no README, source, or backing project data",
   }));
 });

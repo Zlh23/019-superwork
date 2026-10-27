@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const EXPECTED_SCHEMA_VERSION = 5;
+const EXPECTED_SCHEMA_VERSION = 6;
 function normalizeVersionHistory(value) {
   if (value === undefined) return { agentRules: [], entries: [] };
   if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.agentRules) || !Array.isArray(value.entries)) {
@@ -106,6 +106,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
       }
       if (!record || typeof record !== "object" || Array.isArray(record) ||
           typeof record.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+          (record.baselineBlob !== undefined && (typeof record.baselineBlob !== "string" || !/^[a-f0-9]{40,64}$/.test(record.baselineBlob))) ||
           !Array.isArray(record.claims) || record.claims.some((claim) => !claim ||
             !(claim.owner && typeof claim.owner === "object" && claim.owner.kind === "feature" && typeof claim.owner.aspect === "string" || typeof claim.aspect === "string") ||
             !Array.isArray(claim.ranges) || claim.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
@@ -156,10 +157,13 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         if (!domain || typeof domain.name !== "string" || !domain.name.trim()) throw new Error("domains[] 缺少 name");
         if (typeof domain.introMarkdown !== "string") throw new Error(`domains[].introMarkdown 无效（${domain.name}）`);
         if (!Array.isArray(domain.aspects)) throw new Error(`domains[].aspects 不是数组（${domain.name}）`);
+        if (domain.externalInterfaces !== undefined && (!Array.isArray(domain.externalInterfaces) || domain.externalInterfaces.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" || (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") || Object.hasOwn(feature, "state") || (feature.title !== undefined && (typeof feature.title !== "string" || !feature.title.trim()))))) throw new Error(`domains[].externalInterfaces 无效（${domain.name}）`);
+        if ((domain.externalInterfaces || []).some((feature) => feature.implementation !== undefined && feature.implementation !== null && (!feature.implementation || typeof feature.implementation !== "object" || Array.isArray(feature.implementation) || typeof feature.implementation.path !== "string" || !feature.implementation.path.trim() || feature.implementation.path.startsWith("/") || feature.implementation.path.includes("\\") || feature.implementation.path.includes("\0") || Object.keys(feature.implementation).some((key) => !["path", "line"].includes(key)) || feature.implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") || !Number.isSafeInteger(feature.implementation.line) || feature.implementation.line < 1))) throw new Error(`domains[].externalInterfaces implementation 无效（${domain.name}）`);
         if (Object.hasOwn(domain, "interfaces")) throw new Error(`domains[].interfaces 已移除；接口必须位于 Interface Feature Group（${domain.name}）`);
 
         const documents = domain.aspects.map((aspect) => {
           if (!aspect || typeof aspect.aspect !== "string" || !aspect.aspect.trim()) throw new Error("aspects[] 缺少 aspect");
+          if (aspect.aspect === "Domain") throw new Error(`Domain 已不是 Aspect；请把外部接口迁移到 domains[].externalInterfaces（${domain.name}）`);
           if (Object.hasOwn(aspect, "id") || Object.hasOwn(aspect, "title")) throw new Error(`aspects[] 不再接受 id/title，请使用 aspect（${aspect.aspect}）`);
           if (!Array.isArray(aspect.featureGroups)) throw new Error(`aspects[].featureGroups 不是数组（${aspect.aspect}）`);
           if (Object.hasOwn(aspect, "implementedInterfaces")) throw new Error(`aspects[].implementedInterfaces 已移除；接口必须位于 Interface Feature Group（${aspect.aspect}）`);
@@ -196,7 +200,6 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
           return {
             aspect: aspect.aspect,
             path: `${env.name}.${domain.name}.${aspect.aspect}`,
-            ...(aspect.aspect === "Domain" ? { isDomainAspect: true } : {}),
             markdown,
             reading: { featureGroups },
           };
@@ -204,6 +207,7 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         return {
           name: domain.name,
           intro: domain.introMarkdown || "",
+          externalInterfaces: (domain.externalInterfaces || []).map((feature) => ({ ...feature, isFuture: feature.isFuture ?? false })),
           documents,
         };
       });

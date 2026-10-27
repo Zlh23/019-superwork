@@ -89,12 +89,20 @@ async function mountController(t, projects, url = 'http://localhost/') {
     document: globalThis.document,
     localStorage: globalThis.localStorage,
     fetch: globalThis.fetch,
+    EventSource: globalThis.EventSource,
     act: globalThis.IS_REACT_ACT_ENVIRONMENT,
   };
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   globalThis.localStorage = dom.window.localStorage;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const eventSources = [];
+  globalThis.EventSource = class {
+    constructor(url) { this.url = url; this.listeners = new Map(); eventSources.push(this); }
+    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    close() { this.closed = true; }
+    emit(type, value) { this.listeners.get(type)?.({ data: JSON.stringify(value) }); }
+  };
   const inFlightRequests = new Map();
   globalThis.fetch = requestUrl => new Promise(resolve => {
     inFlightRequests.set(new URL(requestUrl, 'http://localhost').searchParams.get('name'), resolve);
@@ -113,9 +121,10 @@ async function mountController(t, projects, url = 'http://localhost/') {
     globalThis.document = saved.document;
     globalThis.localStorage = saved.localStorage;
     globalThis.fetch = saved.fetch;
+    globalThis.EventSource = saved.EventSource;
     globalThis.IS_REACT_ACT_ENVIRONMENT = saved.act;
   });
-  return { get controller() { return controller; }, inFlightRequests, dom };
+  return { get controller() { return controller; }, inFlightRequests, eventSources, dom };
 }
 
 async function loadProject(harness, name, payload) {
@@ -151,6 +160,30 @@ test('Focus persists per project across environments without view switching', as
   assert.equal(harness.controller.focus.interface, 'otherOnly()');
   assert.equal(readPersistedFocus('isolated')?.envName, 'Other ENV');
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('view'), null);
+});
+
+test('project events refresh the visible snapshot while preserving the current focus', async t => {
+  const harness = await mountController(t, ['live-project']);
+  const project = makeProjectWithMultipleEnvironments('live-project');
+  await loadProject(harness, 'live-project', project);
+  await act(() => harness.controller.setDocsFocus({ envName: 'UI ENV', domain: 'Context', internalFile: '__document__:UI ENV.Context.Focus', interface: 'secondInterface()' }));
+  const focusBefore = harness.controller.focus;
+  const events = [];
+  harness.dom.window.addEventListener('alpha-workspace:project-changed', event => events.push(event.detail));
+  const revisionBefore = harness.controller.liveRevision;
+  project.projectVersionLabel = 'Live update';
+  await act(async () => {
+    harness.eventSources.at(-1).emit('project-changed', { type: 'project-changed', project: 'live-project', revision: 12, paths: ['.Alpha_Workspace/project.json'] });
+    await Promise.resolve();
+  });
+  await act(async () => {
+    harness.inFlightRequests.get('live-project')(Response.json(project));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  assert.equal(harness.controller.liveRevision, revisionBefore + 1);
+  assert.equal(harness.controller.project.projectVersionLabel, 'Live update');
+  assert.deepEqual(harness.controller.focus, focusBefore);
+  assert.equal(events.length, 1);
 });
 
 test('compact focus and source tokens round-trip interface and file selection without exposing names', async t => {
@@ -209,6 +242,26 @@ test('selecting an Aspect without an interface defaults to its first Interface F
     interface: 'missingInterface()',
   }));
   assert.equal(harness.controller.focus.interface, 'firstInterface()');
+});
+
+test('selecting a Domain skips its hidden special Domain Aspect and opens the first regular Aspect', async t => {
+  const project = makeProjectWithMultipleEnvironments('domain-default-aspect');
+  project.environments[0].parts.domains.push({
+    name: 'Harness Tools',
+    intro: '',
+    documents: [
+      { aspect: 'Domain', path: 'UI ENV.Harness Tools.Domain', isDomainAspect: true, markdown: '', reading: { featureGroups: [] } },
+      { aspect: 'Local MCP', path: 'UI ENV.Harness Tools.Local MCP', markdown: '', reading: { featureGroups: [] } },
+    ],
+  });
+  const harness = await mountController(t, ['domain-default-aspect']);
+  await loadProject(harness, 'domain-default-aspect', project);
+
+  await act(() => harness.controller.setDocsFocus({ envName: 'UI ENV', domain: 'Harness Tools' }));
+
+  assert.equal(harness.controller.focus.domain, 'Harness Tools');
+  assert.equal(harness.controller.focus.internalFile, '__document__:UI ENV.Harness Tools.Local MCP');
+  assert.equal(harness.controller.documentView.designTab, '__document__:UI ENV.Harness Tools.Local MCP');
 });
 
 test('FocusInput carries env and optional domain, aspect, and interface into Focus updates', async t => {

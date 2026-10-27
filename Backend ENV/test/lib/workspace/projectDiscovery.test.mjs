@@ -18,7 +18,7 @@ test("initializeProject creates a minimal workspace record for an existing empty
 
   assert.deepEqual(result, { project: name, name: "初始化项目", initialized: true });
   const document = JSON.parse(fs.readFileSync(path.join(projectDir, ".Alpha_Workspace", "project.json"), "utf8"));
-  assert.equal(document.schemaVersion, 5);
+  assert.equal(document.schemaVersion, 6);
   assert.equal(document.name, "初始化项目");
   assert.equal(document.summaryMarkdown, "项目对外简介。");
   assert.deepEqual(document.environments, []);

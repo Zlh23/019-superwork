@@ -10,5 +10,6 @@ export function resolveDocumentNavigation(environments:EnvironmentDoc[],focus:Wo
  const domain=env?.parts.domains.find(item=>item.name===focus?.domain) || env?.parts.domains[0];
  const same=env?.name===focus?.envName && domain?.name===focus?.domain;
  const iface=same && focus?.interface ? domain?.documents?.find(item=>`__document__:${item.path}`===focus.internalFile)?.reading?.featureGroups.find(group=>group.title==="Interface")?.features.find(item=>interfaceSignature(item.summary)===interfaceSignature(focus.interface || "")) : null;
- return {activeName:env?.name || "",sectionId:domain?.name || "",ifaceSig:iface?.summary || "",designTab:same ? focus?.internalFile || "" : ""};
+ const external=same&&focus?.interface?domain?.externalInterfaces?.find(item=>interfaceSignature(item.summary)===interfaceSignature(focus.interface||"")):null;
+ return {activeName:env?.name || "",sectionId:domain?.name || "",ifaceSig:iface?.summary || external?.summary || "",designTab:same ? focus?.internalFile || "" : ""};
 }

@@ -47,33 +47,7 @@ function getProjectJsonAtTag(repoDir: string, tag: string): { ok: boolean; conte
 }
 
 function normalizeHistoricalProject(value: any) {
-  const project = structuredClone(value);
-  for (const environment of project.environments || []) for (const domain of environment.domains || []) for (const aspect of domain.aspects || []) {
-    for (const group of aspect.featureGroups || []) for (const feature of group.features || []) {
-      if (group.title !== "State" || !feature.state) continue;
-      const state = feature.state;
-      const detail = [
-        "## 状态定义",
-        `- 状态名：${state.name}`,
-        `- 状态类型：${state.type}`,
-        `- 初始值：${state.initialValue}`,
-        `- 持久化方式：${state.persistence}`,
-        `- 写入方：${state.writers}`,
-        `- 读取方：${state.readers}`,
-        `- 生命周期：${state.lifecycle}`,
-      ].join("\n");
-      const old = String(feature.descriptionMarkdown || "").replace(/\n*具体状态定义保存在独立的 state 字段中。\s*$/, "").trimEnd();
-      feature.descriptionMarkdown = `${old}${old ? "\n\n" : ""}${detail}`;
-      delete feature.state;
-    }
-  }
-  for (const record of Object.values(project.sourceOwnership || {}) as Array<any>) {
-    if (Array.isArray(record) || !Array.isArray(record?.claims)) continue;
-    for (const claim of record.claims) if (claim.owner?.kind === "interface") {
-      claim.owner = { kind: "feature", aspect: claim.owner.aspect, groupTitle: "Interface", featureSummary: claim.owner.signature };
-    }
-  }
-  return project;
+  return structuredClone(value);
 }
 
 type HistoricalAspect = {
@@ -215,11 +189,12 @@ export type SourceFileResult = { status: number; body: SourceFileBody | TagsErro
 type SourceAspectSnapshot = {
   environments?: Array<{
     name: string;
-    parts?: { domains?: Array<{ name: string; aspects?: Array<{ aspect: string }>; documents?: Array<{ aspect: string }> }> };
+    parts?: { domains?: Array<{ name: string; externalInterfaces?: unknown[]; aspects?: Array<{ aspect: string }>; documents?: Array<{ aspect: string }> }> };
     domains?: Array<{
       name: string;
       aspects?: Array<{ aspect: string }>;
       documents?: Array<{ aspect: string }>;
+      externalInterfaces?: unknown[];
     }>;
   }>;
   sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
@@ -231,6 +206,7 @@ function aspectExists(snapshot: SourceAspectSnapshot, aspectPath: string): boole
   for (const env of environments) {
     const domains = env.parts?.domains || env.domains || [];
     for (const domain of domains) {
+      if (`${env.name}.${domain.name}` === aspectPath && (domain.externalInterfaces?.length ?? 0) > 0) return true;
       const aspects = domain.aspects || domain.documents || [];
       for (const aspect of aspects) {
         if (`${env.name}.${domain.name}.${aspect.aspect}` === aspectPath) return true;

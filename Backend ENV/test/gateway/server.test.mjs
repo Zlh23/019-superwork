@@ -121,7 +121,7 @@ test('client cancels response body before completion and server continues', asyn
   const docsDir = path.join(tmpDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
-    schemaVersion: 5,
+    schemaVersion: 6,
     name: tmpName,
     summaryMarkdown: 'Large Project\n\n' + 'x'.repeat(2 * 1024 * 1024),
     sourceOwnership: {},

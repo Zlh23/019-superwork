@@ -37,15 +37,10 @@ function snapshot(options = {}) {
             { title: 'Feature 阅读', features: [{ summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
             { title: 'Interface', features: [{ summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '## 输入\n项目名\n\n## 输出\n项目快照\n\n## 描述\n读取项目快照的完整 Interface 说明。' }] },
           ] },
-        }, {
-          aspect: 'Domain', path: 'UI ENV.Documents.Domain', isDomainAspect: true, markdown: '', resolvedImplementationFiles: [],
-          reading: { featureGroups: [
-            { title: '外部接口', features: [{
-              summary: aspectSignature,
-              title: '管理 Aspect',
-              descriptionMarkdown: historical ? aspectMarkdownPrevious : aspectMarkdownCurrent,
-            }] },
-          ] },
+        }], externalInterfaces: [{
+          summary: aspectSignature,
+          title: '管理 Aspect',
+          descriptionMarkdown: historical ? aspectMarkdownPrevious : aspectMarkdownCurrent,
         }],
       }] },
     }],

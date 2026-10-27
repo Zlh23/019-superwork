@@ -16,7 +16,7 @@ function fixture(t, aspects, sourceClaims) {
   const docsDir=path.join(dir,'.Alpha_Workspace');
   fs.mkdirSync(docsDir,{recursive:true});
   const projectJson={
-    schemaVersion: 5,
+    schemaVersion: 6,
     name:"Example",
     summaryMarkdown:"Example",
     sourceOwnership:sourceClaims||{},

@@ -26,7 +26,7 @@ function createProject(t, { semantic = false } = {}) {
   const docsDir = path.join(projectDir, '.Alpha_Workspace');
   fs.mkdirSync(docsDir, { recursive: true });
   fs.writeFileSync(path.join(docsDir, 'project.json'), JSON.stringify({
-    schemaVersion: 5,
+    schemaVersion: 6,
     name,
     summaryMarkdown: 'Tool contract test project.',
     sourceOwnership: {},
@@ -55,10 +55,10 @@ async function call(client, name, arguments_) {
   return { ...response, value: !response.isError && response.content?.[0]?.type === 'text' ? JSON.parse(response.content[0].text) : null };
 }
 
-test('status returns project-wide state diagnostics', async (t) => {
+test('state returns project-wide state diagnostics', async (t) => {
   const project = createProject(t);
   const { client } = await connect(t, project);
-  const result = await call(client, 'status', { project: project.name });
+  const result = await call(client, 'state', { project: project.name });
   assert.equal(result.isError, undefined);
   assert.ok(Array.isArray(result.value.warnings));
   assert.equal(Object.hasOwn(result.value, 'target'), false);

@@ -18,7 +18,7 @@ description: Explain how a selected, registered Alpha Workspace project is used 
 ## Workflow
 
 1. If `project` or `target` is missing, ask which registered project and scope the user means. Never infer them from this Skill's host.
-2. Call the target project's MCP `status` and `search` first. Use `alpha-workspace-context` for model interpretation; do not read every Feature or source file by default.
+2. Call the target project's MCP `state` and `search` first. Use `alpha-workspace-context` for model interpretation; do not read every Feature or source file by default.
 3. Read only the Project summary, relevant Environment overview fields (`description`, `dependencies`, `communication`, `startup`), and Features/Interfaces selected by the question.
 4. For “what is this project / how do I use it?”, summarize its external purpose, prerequisites, exact startup commands, access address, and the main user workflow. Distinguish facts in MCP records from reasonable inferences and state when the records omit a step.
 6. Return relevant MCP paths and `state.warnings`. This Skill never writes project records, source, or configuration.

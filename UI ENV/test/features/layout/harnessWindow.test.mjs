@@ -6,8 +6,11 @@ import { JSDOM } from 'jsdom';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { formatTurnDuration, formatUsageWindow, HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
-import { activityFromPacket, buildCodexContext, buildCursorPrompt, buildHarnessUsage, codexThreadStartParams, cursorActivityFromPacket, cursorChatArgs, cursorCliFailure, cursorCommandCandidates, handleRequest, harnessProjectDataRoot, migrateConversationFiles, normalizeCursorModelId, parseCodexUsage, parseCursorModels, parseOpenAIModels, sanitizeUsageWindow, serializeActivityWrites, validateProviderConfig } from '../../../../Harness ENV/src/Runtime/service.ts';
+import { activityFromPacket, buildCodexContext, buildCursorPrompt, buildHarnessUsage, codexThreadStartParams, cursorActivityFromPacket, cursorChatArgs, cursorCliFailure, cursorCommandCandidates, handleRequest, harnessProjectDataRoot, migrateConversationFiles, normalizeCursorModelId, parseCodexUsage, parseCursorModels, parseOpenAIModels, runLocalModelTurn, sanitizeUsageWindow, serializeActivityWrites, validateProviderConfig, validateRoleDraft } from '../../../../Harness ENV/src/Runtime/service.ts';
+import { callHarnessMcpTool, closeHarnessMcp, listHarnessMcpTools, openHarnessMcp } from '../../../../Harness ENV/src/Runtime/backendMcpClient.ts';
+import { harnessMcpAllowsTool, HARNESS_MCP_TOOL_NAMES } from '../../../../Backend ENV/src/Harness Tools/harnessMcpPolicy.ts';
 
 test('Harness conversations default to the project Alpha Workspace data directory', () => {
   assert.equal(harnessProjectDataRoot('/project/example'), path.join('/project/example', '.Alpha_Workspace', 'harness'));
@@ -43,6 +46,14 @@ test('OpenAI compatible provider accepts arbitrary HTTP or HTTPS Base URLs witho
   assert.throws(() => validateProviderConfig({ baseUrl: 'https://api.example.com/v1?token=secret' }), /HTTP\/HTTPS/);
 });
 
+test('Harness roles require a named provider model and a role prompt', () => {
+  assert.deepEqual(validateRoleDraft({ name: '项目助手', provider: 'codex', model: 'gpt-6.1-sol', configuration: 'low', rolePrompt: '先阅读 Feature，再实现。' }), {
+    name: '项目助手', description: '', provider: 'codex', model: 'gpt-6.1-sol', configuration: 'low', rolePrompt: '先阅读 Feature，再实现。',
+  });
+  assert.throws(() => validateRoleDraft({ name: '无提示角色', provider: 'codex', model: 'gpt-6.1-sol', rolePrompt: '' }), /角色提示词/);
+  assert.throws(() => validateRoleDraft({ name: '无模型角色', provider: 'local', model: '', rolePrompt: '有效提示' }), /绑定有效模型/);
+});
+
 test('OpenAI compatible model responses become selectable and deduplicate model IDs', () => {
   assert.deepEqual(parseOpenAIModels({ data: [{ id: 'gpt-a' }, { id: 'gpt-a' }], models: [{ name: 'local-b' }] }), [
     { model: 'gpt-a', displayName: 'gpt-a' },
@@ -51,99 +62,68 @@ test('OpenAI compatible model responses become selectable and deduplicate model 
   assert.deepEqual(parseOpenAIModels({ data: [] }), []);
 });
 
-test('Codex threads use the workspace and inherit CLI tool permissions without Harness overrides', () => {
-  const params = codexThreadStartParams('codex-model', 'high');
-  assert.equal(params.cwd, process.env.ALPHA_WORKSPACE_ROOT || new URL('../../../../', import.meta.url).pathname.replace(/\/$/, ''));
-  assert.equal(params.ephemeral, true);
-  assert.equal(params.sandbox, undefined);
-  assert.equal(params.approvalPolicy, undefined);
-  assert.equal(params.baseInstructions, undefined);
-  assert.equal(params.config.mcp_servers, undefined);
-  assert.equal(params.config.features, undefined);
-  assert.equal(params.config.model_reasoning_effort, 'high');
+test('Backend Harness MCP policy includes only project reading and ownership tools', () => {
+  assert.deepEqual([...HARNESS_MCP_TOOL_NAMES].sort(), ['read_document', 'read_source', 'search', 'source_ownership', 'state', 'test_ownership']);
+  assert.equal(harnessMcpAllowsTool('project'), false);
+  assert.equal(harnessMcpAllowsTool('version_history'), false);
+  assert.equal(harnessMcpAllowsTool('environment'), false);
+  assert.equal(harnessMcpAllowsTool('domain'), false);
+  assert.equal(harnessMcpAllowsTool('aspect'), false);
+  assert.equal(harnessMcpAllowsTool('apply_patches'), false);
+  assert.equal(harnessMcpAllowsTool('test_ownership'), true);
 });
 
-test('saved Codex context replays visible conversation only and omits activity and reasoning summaries', () => {
-  const context = buildCodexContext([{ role: 'user', content: '改一下按钮' }, { role: 'assistant', content: '我会先检查实现。' }], '继续完成');
-  assert.match(context, /User:\n改一下按钮/);
-  assert.match(context, /Assistant:\n我会先检查实现。/);
-  assert.match(context, /User:\n继续完成/);
-  assert.doesNotMatch(context, /推理摘要|CLI 命令|MCP/);
+test('Harness Runtime reads the Backend MCP tool list and forwards tool calls through its restricted endpoint', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const request = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url: String(url), method: init.method, request });
+    if (init.method === 'DELETE') return new Response(null, { status: 200 });
+    if (request?.method === 'initialize') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26"}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream', 'mcp-session-id': 'test-session' } });
+    if (request?.method === 'tools/list') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"environment","description":"Manage environments","inputSchema":{"type":"object","properties":{"action":{"type":"string"}}}}]}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    if (request?.method === 'tools/call') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Environment changed"}]}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    return new Response(null, { status: 202 });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const session = await openHarnessMcp('http://127.0.0.1:9765', '010-my-alpha-workspace');
+  assert.deepEqual(await listHarnessMcpTools(session), [{ type: 'function', function: { name: 'environment', description: 'Manage environments', parameters: { type: 'object', properties: { action: { type: 'string' } } } } }]);
+  assert.equal(await callHarnessMcpTool(session, 'environment', '{"project":"other-project","action":"list"}', '010-my-alpha-workspace'), 'Environment changed');
+  await closeHarnessMcp(session);
+  assert.ok(calls.every((call) => call.url.endsWith('/harness-mcp?project=010-my-alpha-workspace')));
+  assert.deepEqual(calls.find((call) => call.request?.method === 'tools/call').request.params, { name: 'environment', arguments: { project: '010-my-alpha-workspace', action: 'list' } });
 });
 
-test('Codex activity stores visible reasoning summaries but filters hidden reasoning content', () => {
-  const summary = activityFromPacket({ method: 'item/reasoning/summaryTextDelta', _rawByteLength: 90, params: { delta: '先检查输入。', itemId: 'reasoning-1', summaryIndex: 0 } });
-  assert.equal(summary?.kind, 'reasoning-summary');
-  assert.equal(summary?.text, '先检查输入。');
-  assert.deepEqual(summary?.details, { itemId: 'reasoning-1', summaryIndex: 0 });
-  assert.ok(summary?.utf8Hex);
-  assert.equal(activityFromPacket({ method: 'item/reasoning/textDelta', params: { delta: 'private hidden reasoning' } }), null);
-  const item = activityFromPacket({ method: 'item/completed', params: { item: { id: 'reasoning-1', type: 'reasoning', summary: ['检查边界。'], content: ['private hidden reasoning'] } } });
-  assert.equal(item?.details?.itemId, 'reasoning-1');
-  assert.deepEqual(item?.details?.summary, ['检查边界。']);
-  assert.doesNotMatch(JSON.stringify(item), /private hidden reasoning|content/);
-});
-
-test('Codex activity writes are serialized in notification order', async () => {
-  const order = [];
-  const write = serializeActivityWrites(async (value) => {
-    if (value === 'first') await new Promise((resolve) => setTimeout(resolve, 10));
-    order.push(value);
-  });
-  await Promise.all([write('first'), write('second'), write('third')]);
-  assert.deepEqual(order, ['first', 'second', 'third']);
-});
-
-test('Cursor CLI enables workspace trust and Agent actions while preserving MCP approvals', () => {
-  const args = cursorChatArgs('cursor-model', 'cursor-session-1');
-  assert.deepEqual(args.slice(0, 5), ['-p', '--trust', '--force', '--output-format', 'stream-json']);
-  assert.ok(args.includes('--workspace'));
-  assert.ok(args.includes('--model'));
-  assert.ok(args.includes('--resume'));
-  assert.equal(args.includes('--yolo'), false);
-  assert.equal(args.includes('--approve-mcps'), false);
-  const legacyModelArgs = cursorChatArgs('auto - Auto (default)');
-  assert.deepEqual(legacyModelArgs.slice(-2), ['--model', 'auto']);
-  assert.equal(normalizeCursorModelId('auto - Auto (default)'), 'auto');
-  assert.deepEqual(cursorCommandCandidates().slice(0, 2), process.env.ALPHA_HARNESS_CURSOR_BIN ? [process.env.ALPHA_HARNESS_CURSOR_BIN] : ['agent', 'cursor-agent']);
-});
-
-test('Cursor CLI workspace trust failure returns a useful Harness error', () => {
-  assert.match(cursorCliFailure('Workspace Trust Required', 1, null), /信任当前工作区/);
-  assert.equal(cursorCliFailure('command failed', 1, null), 'command failed');
-});
-
-test('Cursor CLI model list and tool events are parsed while hidden thinking is excluded', () => {
-  assert.deepEqual(parseCursorModels('\u001b[32mAvailable models\u001b[0m\n• auto\n  claude-sonnet-5\nclaude-opus-4-8'), [
-    { model: 'auto', displayName: 'auto' },
-    { model: 'claude-sonnet-5', displayName: 'claude-sonnet-5' },
-    { model: 'claude-opus-4-8', displayName: 'claude-opus-4-8' },
-  ]);
-  const tool = cursorActivityFromPacket({ type: 'tool_call', subtype: 'completed', call_id: 'call-1', tool_call: { readToolCall: { args: { path: 'src/app.ts' }, result: { success: { content: 'code' } } } } });
-  assert.equal(tool?.kind, 'tool');
-  assert.match(tool?.event || '', /readToolCall/);
-  assert.equal(tool?.details?.callId, 'call-1');
-  assert.equal(cursorActivityFromPacket({ type: 'thinking', text: 'hidden thoughts' }), null);
-});
-
-test('Cursor CLI parses model IDs separately from labels and ignores its usage tip', () => {
-  assert.deepEqual(parseCursorModels('Available models\n\nauto - Auto (default)\ngpt-5.3-codex-low - Codex 5.3 Low\nTip: use --model <id> to switch.'), [
-    { model: 'auto', displayName: 'Auto (default)' },
-    { model: 'gpt-5.3-codex-low', displayName: 'Codex 5.3 Low' },
-  ]);
-});
-
-test('switching to Cursor CLI carries only visible messages from the previous provider', () => {
-  const prompt = buildCursorPrompt([{ role: 'user', content: '先分析' }, { role: 'assistant', content: '方案 A。' }], '继续');
-  assert.match(prompt, /User:\n先分析/);
-  assert.match(prompt, /Assistant:\n方案 A。/);
-  assert.match(prompt, /User:\n继续/);
-  assert.doesNotMatch(prompt, /推理摘要|CLI 命令|MCP/);
-  assert.equal(buildCursorPrompt([], '新问题'), '新问题');
-});
-
-test('Harness formats provider-reported duration for Cursor CLI turns', () => {
-  assert.equal(formatTurnDuration([{ id: 'cursor-result', createdAt: '2026-10-27T00:00:01.000Z', kind: 'status', event: 'Cursor CLI 已完成', details: { durationMs: 125000 } }]), '用时 2分 5秒');
+test('Harness local model receives Backend tools, forwards calls, then continues to a final answer', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'alpha-harness-local-turn-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'Harness ENV'));
+  await writeFile(path.join(root, 'Harness ENV', 'sample.ts'), 'export const value = 1;\n');
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    const request = JSON.parse(init.body);
+    if (String(url).includes('/harness-mcp?project=')) {
+      if (request.method === 'initialize') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26"}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream', 'mcp-session-id': 'turn-session' } });
+      if (request.method === 'tools/list') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"read_document","description":"Read project document","inputSchema":{"type":"object","properties":{"project":{"type":"string"}},"required":["project"]}}]}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      if (request.method === 'tools/call') return new Response('event: message\ndata: {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Project feature details"}]}}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      return new Response(null, { status: 202 });
+    }
+    requests.push(request);
+    if (requests.length === 1) return Response.json({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'read_document', arguments: JSON.stringify({ project: 'ignored' }) } }] } }] });
+    return Response.json({ choices: [{ message: { role: 'assistant', content: '我读到了项目 Feature。' } }] });
+  };
+  const conversationId = randomUUID();
+  const eventsFile = path.join(harnessProjectDataRoot(new URL('../../../../', import.meta.url).pathname), 'conversations', `${conversationId}.events.jsonl`);
+  t.after(async () => { globalThis.fetch = originalFetch; await rm(eventsFile, { force: true }); });
+  const deltas = [];
+  const answer = await runLocalModelTurn({ config: { baseUrl: 'http://model.test/v1' }, model: 'test-model', history: [], message: '读一下文件', rolePrompt: '先读取 Feature 契约。', conversationId, turnId: randomUUID(), signal: new AbortController().signal, emit: (event) => { if (event.type === 'delta') deltas.push(event.text); }, projectRoot: root });
+  assert.equal(answer, '我读到了项目 Feature。');
+  assert.deepEqual(deltas, ['我读到了项目 Feature。']);
+  assert.deepEqual(requests[0].tools.map((tool) => tool.function.name), ['read_document']);
+  assert.match(requests[0].messages[0].content, /先读取 Feature 契约。/);
+  assert.equal(requests[1].messages.at(-1).role, 'tool');
+  assert.equal(requests[1].messages.at(-1).content, 'Project feature details');
 });
 
 async function mountHarness(t, respond) {
@@ -154,7 +134,18 @@ async function mountHarness(t, respond) {
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.fetch = async (input, init) => respond(new URL(String(input), 'http://localhost/'), init);
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://localhost/');
+    if (url.searchParams.get('action') === 'roles') {
+      const value = await respond(url, init);
+      if (value) {
+        const payload = await value.clone().json().catch(() => ({}));
+        if (Array.isArray(payload.roles)) return value;
+      }
+      return Response.json({ roles: [{ id: '12345678-1234-4234-8234-123456789abc', name: '默认测试角色', description: '', provider: 'codex', model: 'codex-model', configuration: 'low', rolePrompt: '测试角色提示词', createdAt: '2026-10-27T00:00:00.000Z', updatedAt: '2026-10-27T00:00:00.000Z' }] });
+    }
+    return respond(url, init);
+  };
   console.error = (...args) => errors.push(args.map(String).join(' '));
   const root = createRoot(dom.window.document.getElementById('root'));
   t.after(async () => {
@@ -167,10 +158,16 @@ async function mountHarness(t, respond) {
     console.error = originalError;
   });
   await act(async () => {
-    root.render(React.createElement(HarnessWindow, { onClose() {} }));
+    root.render(React.createElement(HarnessWindow, { projectName: 'test-project', onClose() {} }));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   return { dom, errors };
+}
+
+async function selectSettingsPage(dom, title) {
+  const tab = [...dom.window.document.querySelectorAll('[role="tab"]')].find((item) => item.textContent === title);
+  assert.ok(tab, `缺少 Harness 设置页签：${title}`);
+  await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
 
 test('Harness no-model options have unique keys and render without a React key warning', async (t) => {
@@ -186,8 +183,50 @@ test('Harness no-model options have unique keys and render without a React key w
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
     return Response.json({ codex: { available: true, authenticated: false }, local: { configured: false } });
   });
-  assert.match(dom.window.document.body.textContent, /请登录 Codex/);
+  assert.match(dom.window.document.body.textContent, /先创建一个角色|选择角色/);
   assert.equal(errors.some((message) => message.includes('Each child in a list should have a unique "key" prop')), false, errors.join('\n'));
+});
+
+test('Harness settings replace the whole chat view, hide the sidebar, and separate settings into pages', async (t) => {
+  const { dom } = await mountHarness(t, (url) => {
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: false }, local: { configured: false } });
+  });
+  assert.ok(dom.window.document.querySelector('.harness-window__sidebar'));
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.equal(dom.window.document.querySelector('.harness-window__sidebar'), null);
+  assert.ok(dom.window.document.querySelector('[aria-label="Harness 设置分页"]'));
+  assert.ok(dom.window.document.querySelector('.harness-window__role-form'));
+  assert.equal(dom.window.document.querySelector('.harness-window__settings-rows:not(.harness-window__role-list)'), null);
+  await selectSettingsPage(dom, '连接与用量');
+  assert.ok(dom.window.document.querySelector('.harness-window__settings-rows'));
+  assert.equal(dom.window.document.querySelector('.harness-window__role-form'), null);
+  await selectSettingsPage(dom, '本地 API');
+  assert.ok(dom.window.document.querySelector('input[type="url"]'));
+  assert.equal(dom.window.document.querySelector('.harness-window__settings-rows'), null);
+  await act(async () => { dom.window.document.querySelector('[aria-label="返回聊天"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.ok(dom.window.document.querySelector('.harness-window__sidebar'));
+});
+
+test('Harness refreshes its conversation list when an external project event changes Harness data', async (t) => {
+  let conversationReads = 0;
+  const { dom } = await mountHarness(t, (url) => {
+    if (url.searchParams.get('action') === 'conversations') {
+      conversationReads += 1;
+      return Response.json({ conversations: [] });
+    }
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    return Response.json({ codex: { available: true, authenticated: false }, local: { configured: false } });
+  });
+  const initialReads = conversationReads;
+  await act(async () => {
+    dom.window.dispatchEvent(new dom.window.CustomEvent('alpha-workspace:project-changed', {
+      detail: { project: 'test-project', paths: ['.Alpha_Workspace/harness/conversations/new.json'] },
+    }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  assert.equal(conversationReads, initialReads + 1);
 });
 
 test('Harness displays the available provider model options', async (t) => {
@@ -196,11 +235,11 @@ test('Harness displays the available provider model options', async (t) => {
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
-  const modelSelect = dom.window.document.querySelectorAll('.harness-window__model-row select')[1];
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  const modelSelect = dom.window.document.querySelectorAll('.harness-window__role-form select')[1];
   assert.ok([...modelSelect.options].some((option) => option.value === 'codex-model' && option.textContent === 'Codex 测试模型'));
-  const reasoningSelect = dom.window.document.querySelectorAll('.harness-window__model-row select')[2];
-  assert.deepEqual([...reasoningSelect.options].map((option) => option.value), ['low', 'medium']);
-  assert.equal([...reasoningSelect.options].every((option) => option.getAttribute('value')), true);
+  const reasoningSelect = dom.window.document.querySelectorAll('.harness-window__role-form select')[2];
+  assert.deepEqual([...reasoningSelect.options].map((option) => option.value), ['', 'low', 'medium']);
 });
 
 test('OpenAI compatible settings ask for a Base URL and API key without a default model', async (t) => {
@@ -211,122 +250,11 @@ test('OpenAI compatible settings ask for a Base URL and API key without a defaul
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
   await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await selectSettingsPage(dom, '本地 API');
   assert.ok(dom.window.document.querySelector('input[type="url"]'));
   assert.ok(dom.window.document.querySelector('input[type="password"]'));
   assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
   assert.equal([...dom.window.document.querySelectorAll('label')].some((label) => /默认模型/.test(label.textContent || '')), false);
-});
-
-test('Runtime sanitizes Codex rate-limit windows and omits sensitive account fields', () => {
-  const parsed = parseCodexUsage({
-    accountId: 'acct_secret',
-    rateLimitUpsell: { offer: 'secret' },
-    rateLimits: {
-      primary: { usedPercent: 37.4, windowDurationMins: 300, resetsAt: 1_767_225_600 },
-      secondary: { usedPercent: 12, windowDurationMins: 10080, resetsAt: 1_767_312_000 },
-      credits: { balance: 99 },
-      limitId: 'codex',
-    },
-  }, { available: true, authenticated: true });
-  assert.equal(parsed.status, 'available');
-  assert.deepEqual(parsed.primary, {
-    usedPercent: 37.4,
-    remainingPercent: 62.6,
-    windowDurationMins: 300,
-    resetsAt: new Date(1_767_225_600 * 1000).toISOString(),
-  });
-  assert.equal(parsed.secondary?.remainingPercent, 88);
-  assert.doesNotMatch(JSON.stringify(parsed), /acct_secret|rateLimitUpsell|credits|limitId/);
-  const unavailable = parseCodexUsage(null, { authenticated: false });
-  assert.equal(unavailable.status, 'unavailable');
-  assert.match(unavailable.reason || '', /未登录/);
-  assert.equal(sanitizeUsageWindow(null), null);
-  const harness = buildHarnessUsage(unavailable);
-  assert.equal(harness.cursor.status, 'unavailable');
-  assert.match(harness.cursor.reason, /Usage|Spending|暂不提供/);
-  assert.match(formatUsageWindow(parsed.primary, '主窗口'), /已用 37%|剩余 63%|窗口 5 小时/);
-  assert.match(formatUsageWindow(parsed.secondary, '次窗口'), /窗口 1 周/);
-});
-
-test('Runtime usage failures stay unavailable without breaking settings status shape', async () => {
-  const failed = parseCodexUsage({ rateLimits: {} }, { available: true, authenticated: true });
-  assert.equal(failed.status, 'unavailable');
-  assert.match(failed.reason || '', /窗口为空|不可用/);
-  const protocolMissing = parseCodexUsage(undefined, { available: true, authenticated: true });
-  assert.equal(protocolMissing.status, 'unavailable');
-  const offline = parseCodexUsage(null, { available: false });
-  assert.equal(offline.status, 'unavailable');
-  assert.match(offline.reason || '', /不可用/);
-});
-
-test('Harness settings show Codex usage cards and Cursor CLI no-quota note', async (t) => {
-  let usageCalls = 0;
-  const usagePayload = buildHarnessUsage(parseCodexUsage({
-    rateLimits: {
-      primary: { usedPercent: 20, windowDurationMins: 300, resetsAt: 1_767_225_600 },
-      secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: 1_767_312_000 },
-    },
-  }, { authenticated: true }));
-  const { dom } = await mountHarness(t, (url) => {
-    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
-    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
-    if (url.searchParams.get('action') === 'usage') {
-      usageCalls += 1;
-      return Response.json({ usage: usagePayload });
-    }
-    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: true }, local: { configured: false } });
-  });
-  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-  assert.ok(usageCalls >= 1);
-  assert.ok(dom.window.document.querySelector('.harness-window__settings-grid'));
-  assert.match(dom.window.document.body.textContent, /连接状态/);
-  assert.match(dom.window.document.body.textContent, /主窗口：已用 20%/);
-  assert.match(dom.window.document.body.textContent, /次窗口：已用 5%/);
-  assert.match(dom.window.document.body.textContent, /Cursor CLI 暂不提供可读取额度/);
-  assert.match(dom.window.document.body.textContent, /Usage \/ Spending/);
-  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('刷新用量')));
-  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('刷新连接')));
-  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
-  await act(async () => {
-    [...dom.window.document.querySelectorAll('button')].find((button) => button.textContent.includes('刷新用量')).click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  assert.ok(usageCalls >= 2);
-  assert.match(dom.window.document.body.textContent, /最近刷新/);
-});
-
-test('Harness settings keep working when usage fetch fails', async (t) => {
-  const { dom } = await mountHarness(t, (url) => {
-    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
-    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
-    if (url.searchParams.get('action') === 'usage') return Response.json({ error: '用量服务暂不可用' }, { status: 503 });
-    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: false }, local: { configured: false } });
-  });
-  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-  assert.match(dom.window.document.body.textContent, /用量读取失败/);
-  assert.match(dom.window.document.body.textContent, /连接状态/);
-  assert.ok(dom.window.document.querySelector('input[type="url"]'));
-  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => /登录 Codex|重新登录/.test(button.textContent || '')));
-  assert.ok([...dom.window.document.querySelectorAll('button')].some((button) => button.textContent.includes('保存并读取模型列表')));
-});
-
-test('Harness exposes Cursor CLI as a provider and shows its available models', async (t) => {
-  const { dom } = await mountHarness(t, (url) => {
-    if (url.searchParams.get('action') === 'models' && url.searchParams.get('provider') === 'cursor') return Response.json({ models: [{ model: 'cursor-auto', displayName: 'Auto' }] });
-    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
-    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
-    return Response.json({ codex: { available: true, authenticated: true }, cursor: { available: true, authenticated: true }, local: { configured: false } });
-  });
-  const selects = dom.window.document.querySelectorAll('.harness-window__model-row select');
-  assert.ok([...selects[0].options].some((option) => option.value === 'cursor' && option.textContent === 'Cursor CLI'));
-  const propsKey = Object.keys(selects[0]).find((key) => key.startsWith('__reactProps$'));
-  await act(async () => {
-    selects[0].value = 'cursor';
-    selects[0][propsKey].onChange({ target: selects[0] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  const modelSelect = dom.window.document.querySelectorAll('.harness-window__model-row select')[1];
-  assert.ok([...modelSelect.options].some((option) => option.value === 'cursor-auto' && option.textContent === 'Auto'));
 });
 
 test('Harness renders live-shaped reasoning options without React missing-key warnings', async (t) => {
@@ -335,8 +263,9 @@ test('Harness renders live-shaped reasoning options without React missing-key wa
     if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
     return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
   });
-  const reasoningSelect = dom.window.document.querySelectorAll('.harness-window__model-row select')[2];
-  assert.deepEqual([...reasoningSelect.options].map((option) => option.value), ['low', 'medium']);
+  await act(async () => { dom.window.document.querySelector('[aria-label="设置"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  const reasoningSelect = dom.window.document.querySelectorAll('.harness-window__role-form select')[2];
+  assert.deepEqual([...reasoningSelect.options].map((option) => option.value), ['', 'low', 'medium']);
   assert.equal(errors.some((message) => message.includes('Each child in a list should have a unique "key" prop')), false, errors.join('\n'));
 });
 

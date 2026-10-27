@@ -8,6 +8,7 @@ const result = spawnSync(process.execPath, [
   "--import",
   path.join(environmentRoot, "node_modules/tsx/dist/loader.mjs"),
   "--test",
+  "--test-concurrency=2",
   "UI ENV/test/**/*.test.mjs",
 ], {
   cwd: projectRoot,

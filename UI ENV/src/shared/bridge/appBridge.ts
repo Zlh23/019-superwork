@@ -11,13 +11,14 @@ export type TestCase = {name:string;ranges:Array<[number,number]>;title?:string;
 export type TestOwnershipClaim = {owner:TestOwner;tests:TestCase[]};
 export type TestOwnershipRecord = {sha256:string;claims:TestOwnershipClaim[]};
 export type DomainDocumentFile = {
-  aspect:string;path:string;markdown:string;reading?:DesignReading;isDomainAspect?:boolean;
+  aspect:string;path:string;markdown:string;reading?:DesignReading;
   resolvedImplementationFiles?:string[];
   resolvedImplementationFileStats?:Array<{path:string;lineCount:number;fileLineCount:number;ranges:Array<[number,number]>;sha256?:string;currentSha256?:string;hashMatches?:boolean;changedRanges?:Array<[number,number]>;segmentHashesKnown?:boolean;segmentHashMatches?:boolean[]}>;
 };
 export type EnvDomain = {
   name:string;intro:string;
   documents?:DomainDocumentFile[];
+  externalInterfaces?:Feature[];
 };
 export type EnvironmentOverview = {description:string;dependencies:string;communication:string;startup:string};
 export type EnvironmentScript = {script:string;scriptHash?:string;timeoutMs?:number;readinessUrl?:string};

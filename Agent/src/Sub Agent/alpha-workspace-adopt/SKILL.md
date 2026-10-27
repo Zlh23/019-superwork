@@ -24,7 +24,7 @@ description: Assess and onboard an existing codebase into Alpha Workspace by gro
 5. If the repository is not registered, check that its existing directory is a direct child of the configured projects root. After confirmation, call Alpha Workspace MCP `project` with `action="initialize"`, the directory name, confirmed display name, and confirmed summary. This creates only the minimal Project record; it does not invent Environments, Features, or ownership.
 6. If MCP reports an existing registration, read and extend it instead of reinitializing. Never edit `.Alpha_Workspace/project.json` directly. If the repository is outside the configured projects root, report that current MCP boundary; do not copy it or widen server access implicitly.
 7. Through MCP, add the confirmed Environment overview and Domain/Aspect/Feature/Interface records. Link only existing source and test files. Every source file claim must use a server-computed SHA-256 and complete, non-overlapping, positive line ranges owned directly by a current Feature or Interface. Link tests only when the test identity and its code range can be verified.
-8. Validate with MCP `status`; resolve warnings supported by evidence. Do not invent behavior or ownership merely to force a clean status. Return any unresolved warning with the evidence needed to close it.
+8. Validate with MCP `state`; resolve warnings supported by evidence. Do not invent behavior or ownership merely to force a clean state. Return any unresolved warning with the evidence needed to close it.
 
 ## Boundaries
 
