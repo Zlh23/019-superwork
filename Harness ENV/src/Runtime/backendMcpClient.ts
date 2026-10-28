@@ -56,6 +56,28 @@ export async function openHarnessMcp(backendUrl: string | undefined, project: st
   return session;
 }
 
+export async function openHarnessAspectReviewMcp(backendUrl: string | undefined, token: string, signal?: AbortSignal) {
+  const endpoint = `${(backendUrl || "http://127.0.0.1:9765").replace(/\/$/, "")}/harness-aspect-review-mcp`;
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` };
+  const response = await fetch(endpoint, {
+    method: "POST", headers,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "harness-aspect-review", version: "1" } } }),
+    signal: signal || AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  const sessionId = response.headers.get("mcp-session-id");
+  const body = await response.text();
+  if (!response.ok || !sessionId) throw new Error(`Aspect Review MCP 初始化失败（HTTP ${response.status}）`);
+  rpcResult(body);
+  const session = { endpoint, headers, sessionId };
+  const notification = await fetch(endpoint, {
+    method: "POST", headers: { ...headers, "mcp-session-id": sessionId },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    signal: signal || AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!notification.ok) throw new Error("Aspect Review MCP 初始化通知失败");
+  return session;
+}
+
 export async function listHarnessMcpTools(session: HarnessMcpSession) {
   const result = await rpc(session, 2, "tools/list") as { tools?: Array<{ name: string; description?: string; inputSchema?: JsonObject }> };
   if (!Array.isArray(result?.tools)) throw new Error("Backend Harness MCP 没有返回工具清单");
@@ -73,6 +95,13 @@ export async function callHarnessMcpTool(session: HarnessMcpSession, name: strin
   const content = result?.content?.map(item => item.text).filter((item): item is string => typeof item === "string") || [];
   if (result?.isError) throw new Error(content.join("\n") || `Backend 工具 ${name} 执行失败`);
   return content.join("\n") || JSON.stringify(result);
+}
+
+export async function callHarnessAspectReviewMcpTool(session: HarnessMcpSession, aspectPath: string, result: string) {
+  const response = await rpc(session, 3, "tools/call", { name: "aspect_review_append", arguments: { aspectPath, result } }) as { isError?: boolean; content?: Array<{ text?: string }> };
+  const content = response?.content?.map(item => item.text).filter((item): item is string => typeof item === "string") || [];
+  if (response?.isError) throw new Error(content.join("\n") || "Aspect Review MCP 写入报告失败");
+  return content.join("\n") || JSON.stringify(response);
 }
 
 export async function closeHarnessMcp(session: HarnessMcpSession) {

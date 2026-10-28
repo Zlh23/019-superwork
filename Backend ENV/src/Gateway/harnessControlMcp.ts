@@ -26,6 +26,25 @@ async function runtimeRequest(origin: string, pathname: string, init?: RequestIn
   return response;
 }
 
+async function runtimeTicketTurn(origin: string, action: "ticket-start" | "ticket-send", ticketId: string, message?: string) {
+  const response = await runtimeRequest(origin, "/api/harness", {
+    ...jsonBody({ action, ticketId, ...(message ? { message } : {}) }),
+    signal: AbortSignal.timeout(10 * 60_000),
+  });
+  const result = await readEvents(response);
+  const ticketResponse = await runtimeRequest(origin, `/api/harness?action=ticket&id=${encodeURIComponent(ticketId)}`);
+  const ticketResult = await ticketResponse.json() as { ticket?: unknown; transcript?: { conversation?: unknown; messages?: unknown[]; activity?: unknown[] } | null };
+  const transcript = ticketResult.transcript;
+  const messages = transcript?.messages || [];
+  const finalAssistantMessage = [...messages].reverse().find((item) => item && typeof item === "object" && (item as { role?: unknown }).role === "assistant") as { content?: unknown } | undefined;
+  return {
+    ticket: ticketResult.ticket,
+    conversationId: (transcript?.conversation as { id?: string } | undefined)?.id || (result.conversation as { id?: string } | undefined)?.id,
+    conversation: transcript || { conversation: result.conversation, messages: [], activity: result.activity },
+    answer: typeof finalAssistantMessage?.content === "string" ? finalAssistantMessage.content : result.answer,
+  };
+}
+
 function jsonBody(value: unknown) {
   return { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) };
 }
@@ -75,6 +94,57 @@ export function createHarnessControlMcpHandler(runtimeUrl?: string) {
   const origin = runtimeOrigin(runtimeUrl);
   const selection: Selection = {};
   const server = new McpServer({ name: "alpha-harness-control", version: "1.0.0" });
+
+  server.registerTool("ticket", {
+    description: "显式创建、列出、读取或批准 Harness 工单。可创建普通 task，或专用 version_release（标题固定为「更新版本」，Agent 负责更新版本记录、验证、提交、推送 GitHub main 和创建 tag）。创建不会启动工单；工单 Agent 通过专用内部 MCP 提交审核，只有外部调用方可以批准待审核工单。开始和继续对话分别使用 ticket_start、ticket_continue 工具。",
+    inputSchema: {
+      action: z.enum(["create", "list", "read", "approve"]),
+      type: z.enum(["task", "version_release"]).optional(),
+      ticketId: z.string().uuid().optional(),
+      title: z.string().trim().min(1).max(120).optional(),
+      requirement: z.string().trim().min(1).max(40_000).optional(),
+    },
+  }, async (args) => {
+    try {
+      if (args.action === "create") {
+        const type = args.type || "task";
+        if (type === "task" && (!args.title || !args.requirement)) throw new Error("普通工单 create 必须提供 title 和 requirement");
+        if (type === "version_release" && args.title && args.title !== "更新版本") throw new Error("版本更新工单标题固定为「更新版本」");
+        const response = await runtimeRequest(origin, "/api/harness", jsonBody({ action: "ticket-create", type, ...(args.title ? { title: args.title } : {}), ...(args.requirement ? { requirement: args.requirement } : {}) }));
+        return toolResult(await response.json());
+      }
+      if (args.action === "list") {
+        const response = await runtimeRequest(origin, "/api/harness?action=tickets");
+        return toolResult(await response.json());
+      }
+      if (!args.ticketId) throw new Error(`${args.action} 必须提供 ticketId`);
+      if (args.action === "read") {
+        const response = await runtimeRequest(origin, `/api/harness?action=ticket&id=${encodeURIComponent(args.ticketId)}`);
+        return toolResult(await response.json());
+      }
+      if (args.action === "approve") {
+        const response = await runtimeRequest(origin, "/api/harness", jsonBody({ action: "ticket-approve", ticketId: args.ticketId }));
+        return toolResult(await response.json());
+      }
+      throw new Error("不支持的工单操作");
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("ticket_start", {
+    description: "显式开始一个排队工单，并同步等待 CodeX 工单执行者完整结束本轮对话。工具返回完整工单对话记录、最终回复、活动记录和最新工单字段；Agent 回复完成前此调用不会返回。",
+    inputSchema: { ticketId: z.string().uuid() },
+  }, async ({ ticketId }) => {
+    try { return toolResult(await runtimeTicketTurn(origin, "ticket-start", ticketId)); }
+    catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("ticket_continue", {
+    description: "向执行中的工单执行者继续发送一条消息，并同步等待其完整结束本轮对话。待审核或已通过工单不可继续。工具返回更新后的完整工单对话记录、最终回复、活动记录和最新工单字段；Agent 回复完成前此调用不会返回。",
+    inputSchema: { ticketId: z.string().uuid(), message: z.string().trim().min(1).max(40_000) },
+  }, async ({ ticketId, message }) => {
+    try { return toolResult(await runtimeTicketTurn(origin, "ticket-send", ticketId, message)); }
+    catch (error) { return toolError(error); }
+  });
 
   server.registerTool("harness", {
     description: "控制当前 Harness Runtime：读取 Codex/本地 API 连接和模型，管理角色及其提示词；仅本地 API 角色配置 Backend 项目工具权限。按 MCP 客户端会话选择角色、新建/切换/读取对话并发送消息。",

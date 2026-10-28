@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProject } from '../../src/Workspace/loadProject.ts';
-import { listProjectTags } from '../../src/Workspace/projectHistory.ts';
+import { listProjectTags, loadProjectAtTag } from '../../src/Workspace/projectHistory.ts';
 
 const projectName = '010-my-alpha-workspace';
 const snapshot = () => {
@@ -12,7 +12,8 @@ const snapshot = () => {
 
 test('ProjectSnapshotDTO contains the current project snapshot and ownership indexes', () => {
   const current = snapshot();
-  assert.equal(current.version, 'Alpha 1.22.000');
+  assert.match(current.version, /^Alpha \d+\.\d+\.\d{3}$/);
+  assert.equal(current.projectVersionLabel, current.version);
   assert.equal(typeof current.projectVersionLabel, 'string');
   assert.ok(Array.isArray(current.environments));
   assert.ok(current.projectDoc && typeof current.projectDoc.markdown === 'string');
@@ -23,7 +24,9 @@ test('ProjectSnapshotDTO contains the current project snapshot and ownership ind
 test('pre-migration Alpha tags are excluded from version comparison', () => {
   const catalog = listProjectTags(projectName);
   assert.equal(catalog.status, 200, catalog.body?.error);
-  assert.deepEqual(catalog.body.tags, []);
+  assert.equal(catalog.body.tags.includes('alpha-1.0.000'), false);
+  assert.ok(catalog.body.tags.length > 0);
+  for (const tag of catalog.body.tags) assert.equal(loadProjectAtTag(projectName, tag).status, 200, `${tag} must use the current schema`);
 });
 
 test('EnvironmentDoc carries its overview and child Domains', () => {
@@ -62,7 +65,7 @@ test('EnvDomain exposes its name, introduction and document collection', () => {
   assert.ok(Array.isArray(domain.documents));
   assert.ok(domain.documents.some(document => document.aspect === 'MCP'));
   assert.equal(domain.documents.some(document => document.aspect === 'Domain'), false);
-  assert.equal(domain.externalInterfaces.length, 9);
+  assert.equal(domain.externalInterfaces.length, 12);
 });
 
 test('DomainDocumentFile exposes the Aspect path and Markdown document', () => {

@@ -96,7 +96,7 @@ test('Harness control MCP manages roles and conversations per client and sends t
 
   const client = await connectControl(origin, clients);
   const tools = await client.listTools();
-  assert.deepEqual(tools.tools.map(tool => tool.name), ['harness']);
+  assert.deepEqual(tools.tools.map(tool => tool.name), ['ticket', 'ticket_start', 'ticket_continue', 'harness']);
   assert.equal((await call(client, { action: 'status' })).value.local.configured, true);
   assert.deepEqual((await call(client, { action: 'models.list', provider: 'local' })).value.models, [{ model: 'test-local', displayName: 'Test local' }]);
   assert.deepEqual((await call(client, { action: 'roles.list' })).value.roles, roles);

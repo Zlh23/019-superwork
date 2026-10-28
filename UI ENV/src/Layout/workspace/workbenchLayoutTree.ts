@@ -82,16 +82,54 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
   ],
 };
 
-export function findSplitDefinition(id: string, node: SplitDefinition = WORKBENCH_LAYOUT_TREE): SplitDefinition | undefined {
+/** Additional resizable views rendered outside the main workbench pane tree. */
+export const AUXILIARY_LAYOUT_SPLITS: SplitDefinition[] = [
+  {
+    id: "harnessTickets",
+    axis: "horizontal",
+    sizes: [0.25, 0.75],
+    minSizes: [160, 400],
+    cascade: false,
+    labels: ["工单目录", "工单详情"],
+    children: [
+      { region: "ticketDirectory" },
+      {
+        id: "harnessTicketDetails",
+        axis: "horizontal",
+        sizes: [0.3, 0.33, 0.37],
+        minSizes: [180, 200, 240],
+        cascade: false,
+        labels: ["需求与验收标准", "执行计划", "工单对话"],
+        children: [
+          { region: "ticketRequirements" },
+          { region: "ticketPlan" },
+          { region: "ticketConversation" },
+        ],
+      },
+    ],
+  },
+];
+
+function findInTree(id: string, node: SplitDefinition): SplitDefinition | undefined {
   if (node.id === id) return node;
   for (const child of node.children) {
     if ("id" in child) {
-      const found = findSplitDefinition(id, child);
+      const found = findInTree(id, child);
       if (found) return found;
-    } else if(child.layout) {
-      const found = findSplitDefinition(id, child.layout);
-      if(found)return found;
+    } else if (child.layout) {
+      const found = findInTree(id, child.layout);
+      if (found) return found;
     }
+  }
+  return undefined;
+}
+
+export function findSplitDefinition(id: string, node: SplitDefinition = WORKBENCH_LAYOUT_TREE): SplitDefinition | undefined {
+  const found = findInTree(id, node);
+  if (found || node !== WORKBENCH_LAYOUT_TREE) return found;
+  for (const auxiliary of AUXILIARY_LAYOUT_SPLITS) {
+    const auxiliaryFound = findInTree(id, auxiliary);
+    if (auxiliaryFound) return auxiliaryFound;
   }
   return undefined;
 }

@@ -1,4 +1,4 @@
-import {DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE} from "./workspace/workbenchLayoutTree";
+import {AUXILIARY_LAYOUT_SPLITS,DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE} from "./workspace/workbenchLayoutTree";
 
 export {DIVIDER_SIZE_PX};
 export type PersistedLayoutState = { splits: Record<string, number[]> };
@@ -12,6 +12,7 @@ function defaults(): PersistedLayoutState {
     node.children.forEach(child => { if ("id" in child) visit(child); else if(child.layout)visit(child.layout); });
   };
   visit(WORKBENCH_LAYOUT_TREE);
+  AUXILIARY_LAYOUT_SPLITS.forEach(visit);
   return { splits };
 }
 

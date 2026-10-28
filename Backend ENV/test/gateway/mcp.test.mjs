@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { createServer as createHttpServer } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createBackendServer } from '../../src/Gateway/server.ts';
@@ -32,6 +33,24 @@ async function connect(origin, clients) {
 async function connectHarness(origin, clients, project) {
   const client = new Client({ name: 'backend-harness-tests', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/harness-mcp?project=${encodeURIComponent(project)}`)));
+  clients.add(client);
+  return client;
+}
+
+async function connectTicketAgentProject(origin, clients, token) {
+  const client = new Client({ name: 'ticket-agent-project-tests', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/harness-ticket-agent-project-mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${token}` } },
+  }));
+  clients.add(client);
+  return client;
+}
+
+async function connectTicketAgentReleaseProject(origin, clients, token) {
+  const client = new Client({ name: 'ticket-agent-release-project-tests', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/harness-ticket-agent-release-project-mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${token}` } },
+  }));
   clients.add(client);
   return client;
 }
@@ -88,6 +107,34 @@ async function call(client, name, args) {
     value: !result.isError && result.content?.[0]?.type === 'text' ? JSON.parse(result.content[0].text) : null,
     warnings: result.content?.slice(1).filter(item => item.type === 'text').map(item => item.text) || [],
   };
+}
+
+async function startTicketAgentProjectServer(t, fixtureName, token = 'a'.repeat(64), ticketType = 'task') {
+  const runtime = createHttpServer((request, response) => {
+    if (request.method !== 'POST' || request.url !== '/api/harness' || request.headers['x-harness-ticket-agent-token'] !== token) {
+      response.writeHead(403).end(JSON.stringify({ error: 'forbidden' }));
+      return;
+    }
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
+    request.on('end', () => {
+      if (JSON.parse(body).action !== 'ticket-agent-project') {
+        response.writeHead(400).end(JSON.stringify({ error: 'invalid action' }));
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ project: fixtureName, ticketType }));
+    });
+  });
+  await new Promise(resolve => runtime.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => runtime.close(resolve)));
+  const app = createBackendServer({ harnessRuntimeUrl: `http://127.0.0.1:${runtime.address().port}` });
+  const clients = new Set();
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await Promise.all([...clients].map(client => client.close()));
+    await new Promise(resolve => app.close(resolve));
+  });
+  return { origin: `http://127.0.0.1:${app.address().port}`, clients, token };
 }
 
 test('keeps existing read-only project routes available', async t => {
@@ -151,6 +198,290 @@ test('Harness Backend MCP exposes only project reading and ownership tools', asy
   const wrongProject = await client.callTool({ name: 'state', arguments: { project: 'another-project' } });
   assert.equal(wrongProject.isError, true);
   assert.match(wrongProject.content[0].text, /只允许访问项目/);
+});
+
+test('Ticket Agent project MCP exposes isolated source and bounded check tools', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const { tools } = await client.listTools();
+  const names = tools.map(tool => tool.name);
+  assert.ok(names.includes('ticket_project_write_source'));
+  assert.ok(names.includes('ticket_project_run_check'));
+  assert.ok(tools.every(tool => !('project' in tool.inputSchema.properties)));
+  assert.deepEqual(Object.keys(tools.find(tool => tool.name === 'ticket_project_write_source').inputSchema.properties).sort(), ['content', 'expectedSha256', 'path']);
+  assert.deepEqual(Object.keys(tools.find(tool => tool.name === 'ticket_project_run_check').inputSchema.properties).sort(), ['environment', 'kind', 'testPath']);
+});
+
+test('Ticket Agent project MCP exposes only scoped project tools and hides project selection', async t => {
+  const fixture = makeProject(t);
+  const externalInterface = { summary: 'External API', descriptionMarkdown: 'Ticket Agent can maintain Domain interfaces.', isFuture: true };
+  fixture.data.environments[0].domains[0].externalInterfaces = [externalInterface];
+  fs.writeFileSync(path.join(fixture.projectDir, '.Alpha_Workspace', 'project.json'), JSON.stringify(fixture.data, null, 2));
+  const token = 'a'.repeat(64);
+  const runtime = createHttpServer((request, response) => {
+    if (request.method !== 'POST' || request.url !== '/api/harness' || request.headers['x-harness-ticket-agent-token'] !== token) {
+      response.writeHead(403).end(JSON.stringify({ error: 'forbidden' }));
+      return;
+    }
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
+    request.on('end', () => {
+      if (JSON.parse(body).action !== 'ticket-agent-project') {
+        response.writeHead(400).end(JSON.stringify({ error: 'invalid action' }));
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ project: fixture.name }));
+    });
+  });
+  await new Promise(resolve => runtime.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => runtime.close(resolve)));
+  const app = createBackendServer({ harnessRuntimeUrl: `http://127.0.0.1:${runtime.address().port}` });
+  const clients = new Set();
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await Promise.all([...clients].map(client => client.close()));
+    await new Promise(resolve => app.close(resolve));
+  });
+  const origin = `http://127.0.0.1:${app.address().port}`;
+  const unauthenticated = await fetch(`${origin}/harness-ticket-agent-project-mcp`);
+  assert.equal(unauthenticated.status, 401);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const { tools } = await client.listTools();
+  const names = tools.map(tool => tool.name).sort();
+  assert.deepEqual(names, [
+    'ticket_project_aspect', 'ticket_project_domain', 'ticket_project_read_document', 'ticket_project_read_source', 'ticket_project_run_check',
+    'ticket_project_search', 'ticket_project_source_ownership', 'ticket_project_state', 'ticket_project_test_ownership', 'ticket_project_write_source',
+  ]);
+  assert.ok(tools.every(tool => !('project' in tool.inputSchema.properties)));
+  for (const name of ['ticket_project_source_ownership', 'ticket_project_test_ownership']) {
+    const schema = JSON.stringify(tools.find(tool => tool.name === name).inputSchema);
+    assert.ok(!schema.includes('prefixItems'), `${name} must use Codex-compatible object ranges instead of tuple schemas`);
+    assert.match(schema, /"start"/);
+    assert.match(schema, /"end"/);
+  }
+  assert.deepEqual(tools.find(tool => tool.name === 'ticket_project_aspect').inputSchema.properties.action.enum, ['read', 'update']);
+  const domainTool = tools.find(tool => tool.name === 'ticket_project_domain');
+  assert.deepEqual(domainTool.inputSchema.properties.action.enum, ['read', 'update']);
+  assert.deepEqual(Object.keys(domainTool.inputSchema.properties).sort(), ['action', 'externalInterfaces', 'path']);
+  const domainRead = await call(client, 'ticket_project_domain', { action: 'read', path: 'Backend ENV.Gateway' });
+  assert.equal(domainRead.isError, undefined);
+  assert.deepEqual(domainRead.value.externalInterfaces, [externalInterface]);
+  const updatedInterface = { ...externalInterface, descriptionMarkdown: 'Updated through the ticket scoped Domain MCP.' };
+  const domainUpdate = await call(client, 'ticket_project_domain', { action: 'update', path: 'Backend ENV.Gateway', externalInterfaces: [updatedInterface] });
+  assert.equal(domainUpdate.isError, undefined);
+  const domainReadBack = await call(client, 'ticket_project_domain', { action: 'read', path: 'Backend ENV.Gateway' });
+  assert.equal(domainReadBack.isError, undefined);
+  assert.deepEqual(domainReadBack.value.externalInterfaces, [updatedInterface]);
+  const forbiddenDomainCreate = await call(client, 'ticket_project_domain', { action: 'create', path: 'Backend ENV.NewDomain' });
+  assert.ok(forbiddenDomainCreate.isError);
+  const state = await call(client, 'ticket_project_state', {});
+  assert.equal(state.isError, undefined);
+  assert.equal(state.value.project, fixture.name);
+});
+
+test('version release tickets receive version MCP tools while ordinary tickets do not', async t => {
+  const { name } = makeProject(t);
+  const release = await startTicketAgentProjectServer(t, name, 'b'.repeat(64), 'version_release');
+  const releaseClient = await connectTicketAgentReleaseProject(release.origin, release.clients, release.token);
+  const releaseTools = (await releaseClient.listTools()).tools;
+  const releaseNames = releaseTools.map(tool => tool.name).sort();
+  assert.ok(releaseNames.includes('ticket_project_version_history'));
+  assert.ok(releaseNames.includes('ticket_project_release_metadata'));
+  assert.ok(releaseTools.every(tool => !('project' in tool.inputSchema.properties)));
+
+  const history = await call(releaseClient, 'ticket_project_version_history', { action: 'read' });
+  assert.equal(history.isError, undefined);
+  assert.deepEqual(history.value, { agentRules: [], entries: [] });
+  const metadata = await call(releaseClient, 'ticket_project_release_metadata', { action: 'read' });
+  assert.equal(metadata.isError, undefined);
+  assert.deepEqual(metadata.value, { versionLabel: '' });
+  const savedLabel = await call(releaseClient, 'ticket_project_release_metadata', { action: 'update', versionLabel: 'Alpha 1.23.001' });
+  assert.equal(savedLabel.isError, undefined);
+  assert.deepEqual(savedLabel.value, { versionLabel: 'Alpha 1.23.001' });
+  const savedHistory = await call(releaseClient, 'ticket_project_version_history', { action: 'replace', versionHistory: {
+    agentRules: [], entries: [{ version: 'Alpha 1.23.001', title: 'Alpha 1.23.001', changes: ['发布版本更新工单功能。'], agentGuidance: [], tag: 'Alpha 1.23.001' }],
+  } });
+  assert.equal(savedHistory.isError, undefined);
+  assert.equal(savedHistory.value.entries[0].version, 'Alpha 1.23.001');
+
+  const ordinary = await startTicketAgentProjectServer(t, name, 'c'.repeat(64), 'task');
+  const deniedRelease = await fetch(`${ordinary.origin}/harness-ticket-agent-release-project-mcp`, {
+    headers: { authorization: `Bearer ${ordinary.token}` },
+  });
+  assert.equal(deniedRelease.status, 403, 'ordinary ticket credentials cannot open the release-only route');
+
+  const ordinaryClient = await connectTicketAgentProject(ordinary.origin, ordinary.clients, ordinary.token);
+  const ordinaryTools = (await ordinaryClient.listTools()).tools.map(tool => tool.name);
+  assert.ok(!ordinaryTools.includes('ticket_project_version_history'));
+  assert.ok(!ordinaryTools.includes('ticket_project_release_metadata'));
+});
+
+test('version release project MCP updates only the bound project version label', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name, 'd'.repeat(64), 'version_release');
+  const client = await connectTicketAgentReleaseProject(origin, clients, token);
+  const updated = await call(client, 'ticket_project_release_metadata', { action: 'update', versionLabel: 'Alpha 1.23.002' });
+  assert.equal(updated.isError, undefined);
+  assert.deepEqual(updated.value, { versionLabel: 'Alpha 1.23.002' });
+  const read = await call(client, 'ticket_project_release_metadata', { action: 'read' });
+  assert.equal(read.value.versionLabel, 'Alpha 1.23.002');
+});
+
+test('Ticket Agent project MCP state reports only the session-bound project', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const state = await call(client, 'ticket_project_state', {});
+  assert.equal(state.isError, undefined);
+  assert.equal(state.value.project, name);
+  assert.ok(Array.isArray(state.value.warnings));
+});
+
+test('Ticket Agent project MCP search is bound to the authenticated project', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_search', { query: 'Gateway description', types: ['domain'], limit: 5 });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.results[0].path, 'Backend ENV.Gateway');
+});
+
+test('Ticket Agent project MCP reads the bound project document without version history', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_read_document', {});
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.name, name);
+  assert.equal('versionHistory' in result.value, false);
+});
+
+test('Ticket Agent project MCP reads a bounded source range and returns its hash', async t => {
+  const { name } = makeProject(t, { source: true });
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_read_source', { path: 'Backend ENV/src/Gateway/fixture.ts', startLine: 1, endLine: 1 });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.content, '1: export const fixture = true;');
+  assert.equal(result.value.sha256, createHash('sha256').update('export const fixture = true;\n').digest('hex'));
+});
+
+test('Ticket Agent project MCP can update an existing Aspect Feature contract', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const read = await call(client, 'ticket_project_aspect', { action: 'read', path: 'Backend ENV.Gateway.Base Gateway' });
+  assert.equal(read.isError, undefined);
+  const featureGroups = read.value.featureGroups.map(group => ({
+    ...group,
+    features: group.features.map(feature => ({ ...feature, descriptionMarkdown: 'Updated by the scoped ticket project MCP.' })),
+  }));
+  const updated = await call(client, 'ticket_project_aspect', { action: 'update', path: 'Backend ENV.Gateway.Base Gateway', featureGroups });
+  assert.deepEqual(updated.value, { updated: 'Backend ENV.Gateway.Base Gateway' });
+});
+
+test('Ticket Agent project MCP reads the bound project source ownership records', async t => {
+  const { name } = makeProject(t, { source: true });
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_source_ownership', { action: 'read', path: 'Backend ENV/src/Gateway/fixture.ts' });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.path, 'Backend ENV/src/Gateway/fixture.ts');
+  assert.equal(result.value.claims[0].owner.featureSummary, 'Read project data');
+});
+
+test('Ticket Agent project MCP lists test ownership for the bound project', async t => {
+  const { name } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_test_ownership', { action: 'list' });
+  assert.equal(result.isError, undefined);
+  assert.ok(Array.isArray(result.value));
+});
+
+test('Ticket Agent ownership MCP accepts object ranges for source and test claims', async t => {
+  const fixture = makeProject(t, { source: true });
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, fixture.name);
+  const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
+  const owner = { kind: 'feature', aspect: 'Backend ENV.Gateway.Base Gateway', groupTitle: 'Reading', featureSummary: 'Read project data' };
+  const client = await connectTicketAgentProject(origin, clients, token);
+
+  const source = await call(client, 'ticket_project_source_ownership', {
+    action: 'update',
+    path: sourcePath,
+    claims: [{ owner, ranges: [{ start: 1, end: 1 }] }],
+  });
+  assert.equal(source.isError, undefined);
+  assert.equal(source.value.updated.path, sourcePath);
+  assert.equal(source.value.verification.verified, true);
+
+  const testPath = 'Backend ENV/test/fixture.test.mjs';
+  fs.mkdirSync(path.dirname(path.join(fixture.projectDir, testPath)), { recursive: true });
+  fs.writeFileSync(path.join(fixture.projectDir, testPath), 'import test from "node:test";\ntest("fixture ownership", () => {});\n');
+  const testOwnership = await call(client, 'ticket_project_test_ownership', {
+    action: 'create',
+    path: testPath,
+    claims: [{ owner, tests: [{
+      name: 'fixture ownership',
+      ranges: [{ start: 2, end: 2 }],
+      scenario: '执行固定工单认领场景',
+      input: '读取当前项目测试认领。',
+      expectedOutput: '测试用例关联到指定 Feature。',
+      evidence: '回读 MCP 返回的 Feature owner 与测试用例行段。',
+    }] }],
+  });
+  assert.equal(testOwnership.isError, undefined);
+  assert.equal(testOwnership.value.created.path, testPath);
+  const testReadback = await call(client, 'ticket_project_test_ownership', { action: 'read', path: testPath });
+  assert.equal(testReadback.value.hashMatches, true);
+  assert.equal(testReadback.value.tests[0].owner.featureSummary, owner.featureSummary);
+});
+
+test('Ticket Agent project MCP can update a read source file with a current hash', async t => {
+  const { name, projectDir } = makeProject(t);
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const sourcePath = 'Backend ENV/src/Gateway/fixture.ts';
+  fs.mkdirSync(path.dirname(path.join(projectDir, sourcePath)), { recursive: true });
+  fs.writeFileSync(path.join(projectDir, sourcePath), 'export const before = true;\n');
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const read = await call(client, 'ticket_project_read_source', { path: sourcePath });
+  assert.equal(read.value.sha256, createHash('sha256').update('export const before = true;\n').digest('hex'));
+  const updated = await call(client, 'ticket_project_write_source', {
+    path: sourcePath,
+    content: 'export const after = true;\n',
+    expectedSha256: read.value.sha256,
+  });
+  assert.equal(updated.isError, undefined);
+  assert.equal(fs.readFileSync(path.join(projectDir, sourcePath), 'utf8'), 'export const after = true;\n');
+  const stale = await client.callTool({ name: 'ticket_project_write_source', arguments: {
+    path: sourcePath, content: 'export const stale = true;\n', expectedSha256: read.value.sha256,
+  } });
+  assert.equal(stale.isError, true);
+  const forbidden = await client.callTool({ name: 'ticket_project_write_source', arguments: {
+    path: 'README.md', content: 'not allowed',
+  } });
+  assert.equal(forbidden.isError, true);
+});
+
+test('Ticket Agent project MCP runs one bounded Environment test through the fixed checker', async t => {
+  const { name, projectDir } = makeProject(t);
+  const environmentDir = path.join(projectDir, 'Backend ENV');
+  const testPath = 'Backend ENV/test/gateway/checker.test.mjs';
+  fs.mkdirSync(path.dirname(path.join(projectDir, testPath)), { recursive: true });
+  fs.writeFileSync(path.join(environmentDir, 'package.json'), JSON.stringify({ name: 'mcp-fixture', type: 'module' }));
+  fs.writeFileSync(path.join(projectDir, testPath), "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('bounded checker runs the selected test', () => assert.equal(2 + 2, 4));\n");
+  const { origin, clients, token } = await startTicketAgentProjectServer(t, name);
+  const client = await connectTicketAgentProject(origin, clients, token);
+  const result = await call(client, 'ticket_project_run_check', { environment: 'Backend ENV', kind: 'test', testPath });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.value.exitCode, 0);
+  assert.equal(result.value.timedOut, false);
+  assert.match(result.value.output, /bounded checker runs the selected test/);
+  const outside = await client.callTool({ name: 'ticket_project_run_check', arguments: {
+    environment: 'Backend ENV', kind: 'test', testPath: 'Backend ENV/test-other/checker.test.mjs',
+  } });
+  assert.equal(outside.isError, true);
 });
 
 test('Harness read_document returns project documentation without version history', async t => {

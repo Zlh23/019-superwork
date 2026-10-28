@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -9,6 +10,7 @@ import { safeProjectDir } from "@backend/Workspace/projectPath";
 import { initializeProject } from "@backend/Workspace/projectDiscovery";
 import { searchProject } from "./searchProject";
 import { harnessMcpAllowsTool } from "@backend/Harness Tools/harnessMcpPolicy";
+import { ticketAgentProjectMcpTarget } from "@backend/Harness Ticket Agent/projectMcpPolicy";
 
 type Feature = { summary: string; descriptionMarkdown: string; isFuture: boolean; title?: string; implementation?: { path: string; line: number } | null };
 type FeatureGroup = { title: string; features: Feature[] };
@@ -141,6 +143,46 @@ const testOwnershipClaimSchema = z.object({
   owner: testOwnerSchema,
   tests: z.array(testCaseSchema).min(1),
 }).strict();
+// Codex App Server does not reliably bind MCP tools whose JSON Schema contains
+// tuple/prefixItems. Keep the external MCP contract unchanged, but expose
+// ordinary objects for line ranges to the isolated Ticket Agent profile.
+const ticketLineRangeSchema = z.object({
+  start: z.number().int().positive().describe("闭区间起始行"),
+  end: z.number().int().positive().describe("闭区间结束行"),
+}).strict();
+const ticketSourceClaimSchema = z.object({
+  owner: sourceOwnerSchema,
+  ranges: z.array(ticketLineRangeSchema),
+  segmentHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional(),
+  pseudocodeSegments: z.array(z.object({ range: ticketLineRangeSchema, pseudocode: z.string().trim().min(1) }).strict()).optional(),
+}).strict();
+const ticketTestCaseSchema = z.object({
+  name: z.string().trim().min(1),
+  ranges: z.array(ticketLineRangeSchema).min(1),
+  scenario: z.string().trim().min(1).max(2000),
+  input: z.string().trim().min(1).max(4000),
+  expectedOutput: z.string().trim().min(1).max(4000),
+  evidence: z.string().trim().min(1).max(2000),
+}).strict();
+const ticketTestOwnershipClaimSchema = z.object({
+  owner: testOwnerSchema,
+  tests: z.array(ticketTestCaseSchema).min(1),
+}).strict();
+
+function ticketOwnershipClaimsToTuples(name: string, claims: any[] | undefined) {
+  if (!claims) return claims;
+  const rangesToTuples = (ranges: Array<{ start: number; end: number }>) => ranges.map(({ start, end }) => [start, end] as [number, number]);
+  if (name === "source_ownership") return claims.map((claim) => ({
+    ...claim,
+    ranges: rangesToTuples(claim.ranges),
+    pseudocodeSegments: claim.pseudocodeSegments?.map((segment: any) => ({ ...segment, range: [segment.range.start, segment.range.end] as [number, number] })),
+  }));
+  if (name === "test_ownership") return claims.map((claim) => ({
+    ...claim,
+    tests: claim.tests.map((item: any) => ({ ...item, ranges: rangesToTuples(item.ranges) })),
+  }));
+  return claims;
+}
 
 function environmentOverview(environment: EnvironmentDoc): EnvironmentOverview {
   return { description: environment.overview.description ?? "", dependencies: environment.overview.dependencies, communication: environment.overview.communication, startup: environment.overview.startup };
@@ -199,6 +241,142 @@ function resolveHarnessProjectTextFile(projectName: string, relativePath: string
   try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { throw new Error("文件不是有效的 UTF-8 文本"); }
   return { relativePath, content };
+}
+
+const ticketAgentWritableExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss", ".html", ".json"]);
+const ticketAgentBlockedDirectories = new Set([".Alpha_Workspace", ".git", ".next", ".turbo", "build", "coverage", "dist", "node_modules"]);
+
+function resolveTicketAgentWritableFile(projectName: string, relativePath: string, allowMissing = false) {
+  if (!relativePath || relativePath.includes("\\") || relativePath.includes("\0") || relativePath.startsWith("/")) {
+    throw new Error("path 必须是项目内 POSIX 源码或测试文件路径");
+  }
+  const parts = relativePath.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || ticketAgentBlockedDirectories.has(part) || harnessFileBlockedNames.test(part))) {
+    throw new Error("项目文件路径包含禁止访问的目录或凭证文件");
+  }
+  if (!ticketAgentWritableExtensions.has(path.extname(relativePath).toLowerCase())) throw new Error("只允许修改受支持的源码、样式、HTML 或测试配置文件");
+  const projectDir = safeProjectDir(projectName);
+  if (!projectDir || !fs.existsSync(projectDir) || fs.lstatSync(projectDir).isSymbolicLink()) throw new Error(`项目不存在或项目名无效：${projectName}`);
+  const { data } = readProject(projectName);
+  const allowed = data.environments.some(environment => relativePath.startsWith(`${environment.name}/src/`) || relativePath.startsWith(`${environment.name}/test/`));
+  if (!allowed) throw new Error("工单 Agent 仅可写入 Environment 的 src/ 与 test/ 目录");
+  const absolute = path.resolve(projectDir, ...parts);
+  const root = path.resolve(projectDir);
+  if (!absolute.startsWith(`${root}${path.sep}`)) throw new Error("path 越出项目目录");
+  let cursor = root;
+  for (const part of parts.slice(0, -1)) {
+    cursor = path.join(cursor, part);
+    let info: fs.Stats;
+    try { info = fs.lstatSync(cursor); }
+    catch { throw new Error("源码父目录必须已存在"); }
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("不允许通过符号链接或非目录访问项目文件");
+  }
+  let existing: fs.Stats | null = null;
+  try { existing = fs.lstatSync(absolute); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT" || !allowMissing) throw new Error("目标文件不存在或无法安全访问"); }
+  if (existing && (existing.isSymbolicLink() || !existing.isFile() || existing.size > 250_000)) throw new Error("目标必须是小于 250 KB 的普通文件，且不能是符号链接");
+  return { absolute, existing };
+}
+
+function writeTicketAgentProjectFile(projectName: string, relativePath: string, content: string, expectedSha256?: string) {
+  const target = resolveTicketAgentWritableFile(projectName, relativePath, true);
+  if (Buffer.byteLength(content, "utf8") > 250_000 || content.includes("\0")) throw new Error("写入内容不能超过 250 KB 或包含 NUL 字符");
+  const current = target.existing ? fs.readFileSync(target.absolute) : null;
+  if (current?.includes(0)) throw new Error("不允许覆盖二进制文件");
+  if (current) {
+    if (!expectedSha256 || !/^[a-f0-9]{64}$/i.test(expectedSha256)) throw new Error("覆盖现有文件必须提供 read_source 返回的 expectedSha256");
+    const actual = createHash("sha256").update(current).digest("hex");
+    if (actual !== expectedSha256.toLowerCase()) throw new Error("文件在读取后已变化；请重新读取并基于最新内容修改");
+  } else if (expectedSha256) throw new Error("新文件不得提供 expectedSha256");
+  const tempPath = path.join(path.dirname(target.absolute), `.ticket-agent-${randomUUID()}.tmp`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(tempPath, "wx", target.existing ? fs.statSync(target.absolute).mode & 0o777 : 0o644);
+    fs.writeFileSync(fd, content, "utf8");
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    // Re-check the destination after creating the temporary file to avoid replacing a symlink.
+    const latest = resolveTicketAgentWritableFile(projectName, relativePath, true);
+    if (Boolean(latest.existing) !== Boolean(target.existing)) throw new Error("目标文件在写入期间发生变化；请重新读取后重试");
+    if (latest.existing) {
+      const latestHash = createHash("sha256").update(fs.readFileSync(latest.absolute)).digest("hex");
+      if (latestHash !== expectedSha256?.toLowerCase()) throw new Error("文件在写入期间发生变化；请重新读取后重试");
+    }
+    fs.renameSync(tempPath, target.absolute);
+  } catch (error) {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(tempPath, { force: true });
+    throw error;
+  }
+  const bytes = fs.readFileSync(target.absolute);
+  return { path: relativePath, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length };
+}
+
+async function runTicketAgentProjectCheck(projectName: string, environmentName: string, kind: "typecheck" | "test", testPath?: string) {
+  const { data } = readProject(projectName);
+  if (!data.environments.some(environment => environment.name === environmentName)) throw new Error(`Environment 不存在：${environmentName}`);
+  const projectDir = safeProjectDir(projectName)!;
+  const environmentDir = path.join(projectDir, environmentName);
+  const packagePath = path.join(environmentDir, "package.json");
+  if (!fs.existsSync(packagePath) || fs.lstatSync(packagePath).isSymbolicLink()) throw new Error("该 Environment 没有可用的本地 package.json 检查入口");
+  let command: string;
+  let args: string[];
+  let timeoutMs: number;
+  if (kind === "typecheck") {
+    if (testPath) throw new Error("typecheck 不接受 testPath");
+    const tsc = path.join(environmentDir, "node_modules", "typescript", "bin", "tsc");
+    if (!fs.existsSync(tsc)) throw new Error("Environment 未安装本地 TypeScript，不能运行类型检查");
+    command = `${process.execPath} --max-old-space-size=768 node_modules/typescript/bin/tsc --noEmit`;
+    args = ["--max-old-space-size=768", tsc, "--noEmit"];
+    timeoutMs = 90_000;
+  } else {
+    if (!testPath || !testPath.startsWith(`${environmentName}/test/`) || !/\.test\.(?:mjs|cjs|js|ts|tsx)$/.test(testPath)) throw new Error("test 必须指定 Environment/test/ 下的单个 *.test 文件");
+    const resolved = resolveTicketAgentWritableFile(projectName, testPath, false);
+    if (!resolved.existing) throw new Error("测试文件不存在");
+    const relativeTestPath = path.posix.relative(environmentName, testPath);
+    const needsTsx = /\.tsx?$/.test(testPath);
+    command = `${process.execPath} --max-old-space-size=512 --test${needsTsx ? " --import tsx" : ""} ${relativeTestPath}`;
+    args = ["--max-old-space-size=512", "--test", ...(needsTsx ? ["--import", "tsx"] : []), relativeTestPath];
+    timeoutMs = 60_000;
+  }
+  return new Promise<{ command: string; cwd: string; exitCode: number | null; signal: string | null; timedOut: boolean; outputLimitExceeded: boolean; output: string }>((resolve, reject) => {
+    const child = spawn(process.execPath, args, {
+      cwd: environmentDir,
+      env: { PATH: process.env.PATH || "", HOME: process.env.HOME || "", TMPDIR: process.env.TMPDIR || "/tmp", CI: "1" },
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    let outputBytes = 0;
+    let timedOut = false;
+    let outputLimitExceeded = false;
+    let settled = false;
+    const terminate = () => {
+      if (child.pid && process.platform !== "win32") { try { process.kill(-child.pid, "SIGTERM"); } catch { /* process exited */ } }
+      else child.kill("SIGTERM");
+      const forceKill = setTimeout(() => {
+        if (child.pid && process.platform !== "win32") { try { process.kill(-child.pid, "SIGKILL"); } catch { /* process exited */ } }
+        else child.kill("SIGKILL");
+      }, 1500);
+      forceKill.unref();
+    };
+    const append = (chunk: Buffer) => {
+      outputBytes += chunk.length;
+      if (outputBytes > 200_000 && !outputLimitExceeded) { outputLimitExceeded = true; terminate(); }
+      if (output.length < 50_000) output += chunk.toString("utf8").slice(0, 50_000 - output.length);
+    };
+    child.stdout.on("data", append);
+    child.stderr.on("data", append);
+    const timeout = setTimeout(() => { timedOut = true; terminate(); }, timeoutMs);
+    child.once("error", error => { if (!settled) { settled = true; clearTimeout(timeout); reject(error); } });
+    child.once("close", (exitCode, signal) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve({ command, cwd: environmentName, exitCode, signal, timedOut, outputLimitExceeded, output });
+    });
+  });
 }
 
 function readProject(projectName: string): { data: ProjectDoc; filePath: string; docsDir: string } {
@@ -657,21 +835,74 @@ function storedClaimAspect(claim: SourceClaim) {
   return claim.owner.aspect;
 }
 
-function createMcpServer(profile: "external" | "harness" = "external", projectScope?: string) {
-  const server = new McpServer({ name: profile === "harness" ? "alpha-workspace-harness" : "alpha-workspace", version: "1.22.0-alpha" });
+type McpProfile = "external" | "harness" | "ticket-agent-project" | "ticket-agent-release-project";
+function createMcpServer(profile: McpProfile = "external", projectScope?: string) {
+  const isTicketAgentProject = profile === "ticket-agent-project" || profile === "ticket-agent-release-project";
+  const isTicketAgentRelease = profile === "ticket-agent-release-project";
+  const serverName = profile === "harness" ? "alpha-workspace-harness" : isTicketAgentProject ? `alpha-workspace-harness-${profile}` : "alpha-workspace";
+  const server = new McpServer({ name: serverName, version: "1.22.0-alpha" });
   const text = z.string();
   const project = { project: text.describe("项目目录名") };
   const registrationServer = new Proxy(server, {
     get(target, property) {
       if (property === "registerTool") return (name: string, ...args: unknown[]) => {
-        if (profile === "external" || harnessMcpAllowsTool(name)) {
-          if (profile === "harness" && projectScope && typeof args.at(-1) === "function") {
-            const handler = args.at(-1) as (toolArgs: { project?: string }, ...rest: unknown[]) => unknown;
-            args[args.length - 1] = (toolArgs: { project?: string }, ...rest: unknown[]) => toolArgs?.project === projectScope
-              ? handler(toolArgs, ...rest)
-              : errorResult(new Error(`Harness MCP 会话只允许访问项目：${projectScope}`));
+        const ticketAlias = isTicketAgentProject ? ticketAgentProjectMcpTarget(name, isTicketAgentRelease) : undefined;
+        if (profile === "external" || (profile === "harness" && harnessMcpAllowsTool(name)) || ticketAlias) {
+          if ((profile === "harness" || isTicketAgentProject) && projectScope && typeof args.at(-1) === "function") {
+            const metadata = args[0] as { description?: string; inputSchema?: Record<string, unknown> };
+            if (isTicketAgentProject && metadata?.inputSchema) {
+              const { project: _project, ...scopedSchema } = metadata.inputSchema;
+              if (name === "aspect" && scopedSchema.action) scopedSchema.action = z.enum(["read", "update"]).describe("只允许读取或更新现有 Aspect Feature");
+              if (name === "domain") {
+                args[0] = {
+                  ...metadata,
+                  description: "工单执行者专用项目 MCP。读取或更新现有 Domain 直属的外部接口 Feature；不允许创建/删除 Domain，也不修改 Domain 描述或普通 Aspect。更新时完整替换 externalInterfaces。",
+                  inputSchema: {
+                    action: z.enum(["read", "update"]).describe("读取 Domain，或更新其外部接口列表"),
+                    path: text.describe("Environment.Domain 路径"),
+                    externalInterfaces: z.array(featureGroupSchema.shape.features.element).optional().describe("update 必填：完整的 Domain 外部接口 Feature 列表"),
+                  },
+                };
+              }
+              const ticketOwnershipSchema = name === "source_ownership"
+                ? { action: actionSchema.describe("list、read、create、update 或 delete"), path: text.optional(), claims: z.array(ticketSourceClaimSchema).optional() }
+                : name === "test_ownership"
+                  ? { action: actionSchema.describe("list、read、create、update 或 delete"), path: text.optional(), claims: z.array(ticketTestOwnershipClaimSchema).optional() }
+                  : null;
+              if (name === "domain") {
+                // Keep the Domain MCP's deliberately narrow read/update schema above.
+              } else if (ticketOwnershipSchema) {
+                const kind = name === "source_ownership" ? "源码" : "测试";
+                args[0] = {
+                  ...metadata,
+                  description: `工单执行者专用项目 MCP。管理${kind}认领；所有闭区间行段参数均使用 {start,end} 对象，服务端会转换为项目认领格式。`,
+                  inputSchema: ticketOwnershipSchema,
+                };
+              } else {
+                args[0] = { ...metadata, description: `工单执行者专用项目 MCP。${metadata.description || ""}`, inputSchema: scopedSchema };
+              }
+            }
+            const handler = args.at(-1) as (toolArgs: { project?: string; action?: string; path?: string; externalInterfaces?: Feature[]; claims?: any[]; [key: string]: any }, ...rest: unknown[]) => unknown;
+            args[args.length - 1] = (toolArgs: { project?: string; action?: string; path?: string; externalInterfaces?: Feature[]; claims?: any[]; [key: string]: any }, ...rest: unknown[]) => {
+              if (profile === "harness" && toolArgs?.project !== projectScope) return errorResult(new Error(`Harness MCP 会话只允许访问项目：${projectScope}`));
+              if (isTicketAgentProject && name === "aspect" && toolArgs?.action !== "read" && toolArgs?.action !== "update") return errorResult(new Error("Harness Ticket Agent MCP 的 Aspect 工具只允许 read 或 update"));
+              if (isTicketAgentProject && name === "domain") {
+                if (toolArgs?.action !== "read" && toolArgs?.action !== "update") return errorResult(new Error("Harness Ticket Agent MCP 的 Domain 工具只允许 read 或 update"));
+                if (toolArgs.action === "update") {
+                  if (!Array.isArray(toolArgs.externalInterfaces)) return errorResult(new Error("更新 Domain 外部接口时必须提供完整的 externalInterfaces 列表"));
+                  try {
+                    const [environmentName, domainName] = splitPath(requiredText(toolArgs.path, "path"), 2);
+                    const currentDomain = findDomain(readProject(projectScope).data, environmentName, domainName);
+                    return handler({ ...toolArgs, introMarkdown: currentDomain.introMarkdown, project: projectScope }, ...rest);
+                  } catch (error) {
+                    return errorResult(error);
+                  }
+                }
+              }
+              return handler({ ...toolArgs, ...(isTicketAgentProject && (name === "source_ownership" || name === "test_ownership") ? { claims: ticketOwnershipClaimsToTuples(name, toolArgs.claims) } : {}), project: projectScope }, ...rest);
+            };
           }
-          return (target.registerTool as (...toolArgs: unknown[]) => unknown)(name, ...args);
+          return (target.registerTool as (...toolArgs: unknown[]) => unknown)(ticketAlias || name, ...args);
         }
         return undefined;
       };
@@ -682,7 +913,7 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
 
   registrationServer.registerTool("state", { description: "读取项目状态；成功响应总是通过结构化字段一并返回当前 state。", inputSchema: project, outputSchema: stateSchema }, statusHandler);
 
-  if (profile === "harness") {
+  if (profile === "harness" || isTicketAgentProject) {
     registrationServer.registerTool("read_document", { description: "读取当前项目的 Alpha Workspace 文档，不包含版本历史。", inputSchema: {
       ...project,
     } }, (args) => run(() => {
@@ -702,8 +933,23 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
       const start = args.startLine ?? 1;
       const end = Math.min(args.endLine ?? lines.length, lines.length);
       if (start > end) throw new Error("startLine 必须小于或等于 endLine");
-      return { path: sourcePath, startLine: start, endLine: end, totalLines: lines.length, content: lines.slice(start - 1, end).map((line, index) => `${start + index}: ${line}`).join("\n") };
+      return { path: sourcePath, sha256: createHash("sha256").update(content).digest("hex"), startLine: start, endLine: end, totalLines: lines.length, content: lines.slice(start - 1, end).map((line, index) => `${start + index}: ${line}`).join("\n") };
     }));
+  }
+
+  if (isTicketAgentProject) {
+    registrationServer.registerTool("write_source", { description: "工单执行者专用源码写入工具。仅允许已登记 Environment 下的 src/ 与 test/ 目录，覆盖前必须先完整 read_source 并传回其 sha256；新建文件无需 sha256。限制单文件 250 KB，拒绝元数据、依赖目录、凭证和符号链接。", inputSchema: {
+      ...project,
+      path: z.string().min(1).describe("项目根目录下 Environment/src/ 或 Environment/test/ 中的 POSIX 路径"),
+      content: z.string().max(250_000).describe("完整文件内容，最多 250 KB"),
+      expectedSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional().describe("覆盖现有文件时必填：最近一次 read_source 返回的完整文件 sha256；新建文件省略"),
+    } }, (args) => run(() => writeTicketAgentProjectFile(args.project, args.path, args.content, args.expectedSha256)));
+    registrationServer.registerTool("run_check", { description: "工单执行者专用验证工具。只运行固定的本地 TypeScript 类型检查，或一个 Environment/test/ 下的单个 *.test 文件。类型检查内存上限 768 MB、超时 90 秒；单测内存上限 512 MB、超时 60 秒；输出上限 200 KB。不会执行 package scripts 或任意命令。", inputSchema: {
+      ...project,
+      environment: z.string().min(1).describe("已登记 Environment 名称"),
+      kind: z.enum(["typecheck", "test"]).describe("运行本地 TypeScript tsc --noEmit，或单个指定测试文件"),
+      testPath: z.string().optional().describe("kind=test 时必填：Environment/test/ 下的单个 *.test 文件路径；typecheck 时省略"),
+    } }, (args) => run(() => runTicketAgentProjectCheck(args.project, args.environment, args.kind, args.testPath)));
   }
 
   registrationServer.registerTool("project", { description: "为 projects 根目录下已存在且尚未登记的项目初始化 Alpha Workspace 文档入口。仅 action=initialize；拒绝路径穿越、符号链接、已有注册或非空冲突文档目录，不扫描源码、不生成 Environment/Feature。成功响应仅返回初始化结果。", inputSchema: {
@@ -719,6 +965,21 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
     version: z.string().optional().describe("search 必填：完整版本名，例如 Alpha 1.5；首尾空格会被忽略"),
     versionHistory: versionHistorySchema.optional().describe("replace 必填的完整版本历史对象"),
   } }, versionHistoryHandler);
+
+  if (isTicketAgentRelease) {
+    registrationServer.registerTool("release_metadata", { description: "仅用于版本更新工单：读取或更新项目工具栏中的 Alpha versionLabel。不得通过此工具修改 Alpha 主/次版本线；版本号和 tag 必须与 version_history 及 Git tag 相符。", inputSchema: {
+      ...project,
+      action: z.enum(["read", "update"]),
+      versionLabel: z.string().trim().min(1).max(80).optional(),
+    } }, (args) => run(() => {
+      if (args.action === "read") return { versionLabel: readProject(args.project).data.versionLabel || "" };
+      const versionLabel = requiredText(args.versionLabel, "versionLabel").trim();
+      return mutate(args.project, (data) => {
+        data.versionLabel = versionLabel;
+        return { versionLabel };
+      });
+    }));
+  }
 
   registrationServer.registerTool("search", { description: "在项目文档中混合搜索 Environment、Domain、普通 Aspect、Feature Group、Feature、内部 Interface、外部接口和源码路径。保留的特殊 Aspect「Domain」不作为普通 Aspect 返回；其 Feature 会以 externalInterface 类型单独检索。关键词检索支持精确名称、签名和路径；本地 Embedding API 可用时同时执行语义向量检索并融合排序。返回有限结果与命中片段；命中的 Feature 附带摘要和详情，不返回整份项目文档。Embedding API 不可用时回退到关键词结果并在结果中说明检索模式和诊断。", inputSchema: {
     ...project,
@@ -1136,7 +1397,7 @@ function createMcpServer(profile: "external" | "harness" = "external", projectSc
   return server;
 }
 
-export function createMcpHandler(profile: "external" | "harness" = "external", projectScope?: string) {
+export function createMcpHandler(profile: McpProfile = "external", projectScope?: string) {
   const server = createMcpServer(profile, projectScope);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID() });
   const ready = server.connect(transport);

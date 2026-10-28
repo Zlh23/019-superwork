@@ -202,6 +202,25 @@ test('workspace reading position restores from URL focus token over localStorage
   assert.equal(new URL(harness.dom.window.location.href).searchParams.get('focus'), focusId);
 });
 
+test('Focus prefers the current storage key and migrates the old key once', async t => {
+  const harness = await mountController(t, ['focus-migration']);
+  const oldKey = 'my-ai-workspace:alpha-1.4_main:focus-migration';
+  const currentKey = 'my-ai-workspace:alpha-1.4:focus-migration';
+  const oldFocus = { envName: 'Old ENV', domain: 'OldDomain' };
+  const currentFocus = { envName: 'Current ENV', domain: 'CurrentDomain' };
+
+  harness.dom.window.localStorage.setItem(oldKey, JSON.stringify(oldFocus));
+  harness.dom.window.localStorage.setItem(currentKey, JSON.stringify(currentFocus));
+  assert.equal(readPersistedFocus('focus-migration')?.envName, 'Current ENV');
+  assert.equal(harness.dom.window.localStorage.getItem(oldKey), null);
+
+  harness.dom.window.localStorage.removeItem(currentKey);
+  harness.dom.window.localStorage.setItem(oldKey, JSON.stringify(oldFocus));
+  assert.equal(readPersistedFocus('focus-migration')?.envName, 'Old ENV');
+  assert.equal(JSON.parse(harness.dom.window.localStorage.getItem(currentKey)).envName, 'Old ENV');
+  assert.equal(harness.dom.window.localStorage.getItem(oldKey), null);
+});
+
 test('项目上下文控制器公开项目快照、阅读位置和重试操作', async t => {
   const harness = await mountController(t, ['contract']);
   const controller = harness.controller;

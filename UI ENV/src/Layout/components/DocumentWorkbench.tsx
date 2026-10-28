@@ -148,6 +148,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const requestProjectSnapshot=workspace.requestProjectSnapshot;
   const [projects,setProjects]=useState(initialProjects);
   const [harnessOpen,setHarnessOpen]=useState(false);
+  const [ticketOpenRequest,setTicketOpenRequest]=useState<{ticketId:string;nonce:number}|null>(null);
   const [projectListError,setProjectListError]=useState(initialListError);
   const [refreshingProjects,setRefreshingProjects]=useState(false);
   const [openFeatures,setOpenFeatures]=useState<FeatureFocus[]>([]);
@@ -160,6 +161,40 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [selectedSourceOwner,setSelectedSourceOwner]=useState<SourceOwner|null>(null);
   const [readerMode,setReaderMode]=useState<"details"|"source"|"tests">("details");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
+  const ticketOpenSequence=useRef(0);
+  useEffect(()=>{
+    const project=workspace.selected;
+    if(!project)return;
+    let cancelled=false;
+    let refreshQueue=Promise.resolve();
+    const knownStatuses=new Map<string,string>();
+    const refreshTickets=async(paths:string[])=>{
+      try{
+        const response=await fetch("/api/harness?action=tickets",{cache:"no-store"});
+        if(!response.ok)return;
+        const value=await response.json() as {tickets?:Array<{id:string;status:string}>};
+        if(cancelled)return;
+        const tickets=value.tickets||[];
+        const changedTicketId=paths.map(item=>item.match(/\.Alpha_Workspace\/harness\/tickets\/([0-9a-f-]{36})\.json$/i)?.[1]).find(Boolean);
+        const newlyActive=tickets.find(ticket=>ticket.status==="active"&&knownStatuses.get(ticket.id)!=="active"&&(!changedTicketId||ticket.id===changedTicketId));
+        knownStatuses.clear();
+        for(const ticket of tickets)knownStatuses.set(ticket.id,ticket.status);
+        if(newlyActive){
+          setTicketOpenRequest({ticketId:newlyActive.id,nonce:++ticketOpenSequence.current});
+          setHarnessOpen(true);
+        }
+      }catch{/* A temporary Runtime restart is recovered on the next project event. */}
+    };
+    const onProjectChanged=(event:Event)=>{
+      const detail=(event as CustomEvent<{project?:string;paths?:string[]}>).detail;
+      if(detail?.project!==project||!detail.paths?.some(item=>item===".Alpha_Workspace/harness"||item.startsWith(".Alpha_Workspace/harness/")))return;
+      const paths=detail.paths;
+      refreshQueue=refreshQueue.then(()=>refreshTickets(paths));
+    };
+    window.addEventListener("alpha-workspace:project-changed",onProjectChanged);
+    void refreshTickets([]);
+    return()=>{cancelled=true;window.removeEventListener("alpha-workspace:project-changed",onProjectChanged);};
+  },[workspace.selected]);
   useEffect(()=>{
     const tag=new URL(window.location.href).searchParams.get("compareTag") || "";
     const url=new URL(window.location.href);
@@ -404,7 +439,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
               <div className="workbench-toolbar-project">
                 <ProjectDockBar projects={projects} selected={workspace.selected} loading={workspace.loading||refreshingProjects} listError={projectListError} onRetryBackend={()=>{void refreshProjectDirectory();}} onSelect={name=>{resetComparisonState();setFeatureFocusInUrl([]);setSelectedSourceId("");setSelectedSourceLine(null);const url=new URL(window.location.href);url.searchParams.delete("iface");url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);void workspace.requestProjectSnapshot(name);}}/>
                 {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新载入前端页面" title="刷新" onClick={()=>{window.location.reload();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.7-2.4L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.7 2.4L4 12"/></svg></button> : null}
-                {workspace.selected ? <button type="button" className="workbench-harness-button" aria-label="打开 Harness 聊天" onClick={()=>setHarnessOpen(true)}><span aria-hidden="true">H</span>Harness</button> : null}
+                {workspace.selected ? <button type="button" className="workbench-harness-button" aria-label="打开 Harness 聊天" onClick={()=>{setTicketOpenRequest(null);setHarnessOpen(true);}}><span aria-hidden="true">H</span>Harness</button> : null}
               </div>
               {workspace.selected ? <div className="workbench-toolbar-version" aria-label="当前项目版本">
                 <span className="workbench-current-version">{currentVersionLabel}</span>
@@ -463,6 +498,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         </section>
       </WorkspaceSplit>
     </WorkspaceSplit>
-    {harnessOpen ? <HarnessWindow projectName={workspace.selected} onClose={()=>setHarnessOpen(false)}/> : null}
+    {harnessOpen ? <HarnessWindow projectName={workspace.selected} ticketOpenRequest={ticketOpenRequest} onClose={()=>{setTicketOpenRequest(null);setHarnessOpen(false);}}/> : null}
   </div>;
 }

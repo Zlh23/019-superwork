@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { HarnessWindow, modelSelectOptions } from '../../../src/Layout/components/HarnessWindow.tsx';
-import { buildCodexContext, codexThreadStartParams, handleRequest, harnessProjectDataRoot, migrateConversationFiles, parseOpenAIModels, runLocalModelTurn, validateProviderConfig, validateRoleDraft } from '../../../../Harness ENV/src/Runtime/service.ts';
+import { WorkspaceLayoutProvider } from '../../../src/Layout/workspace/WorkspaceLayout.tsx';
+import { ASPECT_REVIEW_MESSAGE_TEMPLATE, ASPECT_REVIEW_ROLE_PROMPT, aspectReviewMcpApprovalResult, buildAspectReviewMcpOverrides, buildCodexContext, buildTicketAgentMcpOverrides, buildTicketAgentRolePrompt, codexThreadStartParams, createFixedTicketExecutionPlan, enforceFixedTicketExecutionPlan, handleRequest, harnessProjectDataRoot, migrateConversationFiles, parseOpenAIModels, runLocalModelTurn, ticketAgentMcpApprovalResult, ticketPlanReadyForReview, ticketStartConflict, validateProviderConfig, validateRoleDraft, validateTicketAgentUpdate } from '../../../../Harness ENV/src/Runtime/service.ts';
 import { callHarnessMcpTool, closeHarnessMcp, listHarnessMcpTools, openHarnessMcp } from '../../../../Harness ENV/src/Runtime/backendMcpClient.ts';
 import { harnessMcpAllowsTool, HARNESS_MCP_TOOL_NAMES } from '../../../../Backend ENV/src/Harness Tools/harnessMcpPolicy.ts';
 
@@ -70,6 +71,39 @@ test('Codex conversation includes role prompt and requests its selected native C
   assert.equal(params.model, 'gpt-6.1-sol');
   assert.equal(params.config.model_reasoning_effort, 'low');
   assert.equal(params.ephemeral, true);
+});
+
+test('Ticket start permits only one active ticket and does not treat queued tickets as active', () => {
+  const active = { id: '11111111-1111-4111-8111-111111111111', status: 'active' };
+  const queued = { id: '22222222-2222-4222-8222-222222222222', status: 'queued' };
+  assert.match(ticketStartConflict([active, queued], queued.id), /已有工单正在执行或等待审核/);
+  assert.equal(ticketStartConflict([{ ...active, status: 'closed' }, queued], queued.id), null);
+  assert.equal(ticketStartConflict([{ ...queued, status: 'active' }], queued.id), '工单已经开始');
+  assert.equal(ticketStartConflict([], queued.id), '工单不存在');
+});
+
+test('Ticket execution plans keep document reading, analysis and final code/test ownership steps fixed and ordered', () => {
+  const initial = createFixedTicketExecutionPlan();
+  assert.deepEqual(initial.map(({ id, title, status }) => ({ id, title, status })), [
+    { id: 'read-related-documents', title: '阅读工单相关文档', status: 'pending' },
+    { id: 'analyze-requirement', title: '分析需求与实现方案', status: 'pending' },
+    { id: 'sync-code-and-test-ownership', title: '完成代码与测试认领', status: 'pending' },
+  ]);
+  assert.deepEqual(enforceFixedTicketExecutionPlan([]).map((step) => step.id), initial.map((step) => step.id), 'an omitted plan is populated with fixed steps');
+  const readDone = { ...initial[0], status: 'completed' };
+  const analyze = { ...initial[1], status: 'completed' };
+  const finish = { ...initial[2], status: 'pending' };
+  assert.throws(() => enforceFixedTicketExecutionPlan([{ ...initial[1], status: 'in_progress' }]), /完成「阅读工单相关文档」/);
+  assert.throws(() => enforceFixedTicketExecutionPlan([readDone, { ...analyze, status: 'in_progress' }, { id: 'code', title: '修改代码', status: 'in_progress' }]), /最多只能有一个进行中的步骤/);
+  assert.throws(() => enforceFixedTicketExecutionPlan([readDone, { ...analyze, status: 'pending' }, { id: 'code', title: '修改代码', status: 'in_progress' }, finish]), /完成「分析需求与实现方案」/);
+  assert.throws(() => enforceFixedTicketExecutionPlan([{ ...initial[0], title: '其他步骤', status: 'pending' }]), /固定步骤.*不可修改/);
+  const plan = enforceFixedTicketExecutionPlan([readDone, analyze, { id: 'code', title: '修改代码和测试', status: 'completed' }, { ...finish, status: 'completed' }]);
+  assert.deepEqual(plan.map((step) => step.id), ['read-related-documents', 'analyze-requirement', 'code', 'sync-code-and-test-ownership']);
+  assert.equal(ticketPlanReadyForReview(plan), true);
+  assert.deepEqual(enforceFixedTicketExecutionPlan([{ id: 'code', title: '中间步骤', status: 'pending' }, finish]).map((step) => step.id), ['read-related-documents', 'analyze-requirement', 'code', 'sync-code-and-test-ownership'], 'fixed steps retain canonical positions regardless of incoming plan order');
+  assert.equal(ticketPlanReadyForReview(enforceFixedTicketExecutionPlan([readDone, analyze, { id: 'code', title: '修改代码和测试', status: 'in_progress' } ])), false);
+  assert.match(buildTicketAgentRolePrompt('工单角色提示词'), /先用工单项目 MCP 读取项目状态和与需求相关的全部 Alpha Workspace 文档/);
+  assert.match(buildTicketAgentRolePrompt('工单角色提示词'), /源码认领和测试认领/);
 });
 
 test('OpenAI compatible model responses become selectable and deduplicate model IDs', () => {
@@ -144,7 +178,7 @@ test('Harness local model receives Backend tools, forwards calls, then continues
   assert.equal(requests[1].messages.at(-1).content, 'Project feature details');
 });
 
-async function mountHarness(t, respond) {
+async function mountHarness(t, respond, harnessProps = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
   const saved = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch, act: globalThis.IS_REACT_ACT_ENVIRONMENT };
   const originalError = console.error;
@@ -176,7 +210,9 @@ async function mountHarness(t, respond) {
     console.error = originalError;
   });
   await act(async () => {
-    root.render(React.createElement(HarnessWindow, { projectName: 'test-project', onClose() {} }));
+    root.render(React.createElement(WorkspaceLayoutProvider, null,
+      React.createElement(HarnessWindow, { projectName: 'test-project', onClose() {}, ...harnessProps }),
+    ));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   return { dom, errors };
@@ -225,6 +261,157 @@ test('Harness settings replace the whole chat view, hide the sidebar, and separa
   assert.doesNotMatch(dom.window.document.querySelector('.harness-window__settings-grid').textContent, /Codex 连接/);
   await act(async () => { dom.window.document.querySelector('[aria-label="返回聊天"]').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.ok(dom.window.document.querySelector('.harness-window__sidebar'));
+});
+
+test('Harness ticket view is read-only and displays the selected ticket transcript', async (t) => {
+  const ticket = { id: '33333333-3333-4333-8333-333333333333', serialNumber: 7, title: '修复登录问题', requirement: '请调查并修复登录报错。', acceptanceCriteria: ['登录成功后跳转到主页。', '密码错误时展示明确提示。'], executionPlan: [{ id: 'inspect', title: '检查登录错误路径', status: 'completed' }, { id: 'fix', title: '修复并验证登录流程', status: 'in_progress' }], status: 'active', conversationId: '44444444-4444-4444-8444-444444444444', createdAt: '2026-10-27T00:00:00.000Z', updatedAt: '2026-10-27T00:01:00.000Z' };
+  let currentTicket = ticket;
+  let ticketReads = 0;
+  const { dom } = await mountHarness(t, (url) => {
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'tickets') return Response.json({ tickets: [currentTicket] });
+    if (url.searchParams.get('action') === 'ticket') {
+      ticketReads += 1;
+      return Response.json({ ticket: currentTicket, transcript: { messages: [{ role: 'user', content: currentTicket.requirement }, { role: 'assistant', content: '我会先检查登录流程和错误日志。' }], activity: [
+        { id: 'turn-start', createdAt: '2026-10-27T00:01:00.000Z', event: '本轮开始', details: { startedAt: '2026-10-27T00:01:00.000Z' } },
+        { id: 'tool-1', createdAt: '2026-10-27T00:01:05.000Z', kind: 'tool', event: '读取项目文件', details: { itemId: 'read-1', path: 'src/login.ts', content: '登录处理函数' } },
+        { id: 'turn-end', createdAt: '2026-10-27T00:01:10.000Z', event: '本轮完成', details: { completedAt: '2026-10-27T00:01:10.000Z', usage: { totalTokens: 25, inputTokens: 20, outputTokens: 5 } } },
+      ] } });
+    }
+    return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
+  }, { ticketOpenRequest: { ticketId: ticket.id, nonce: 1 } });
+  assert.ok(dom.window.document.querySelector('.harness-tickets'));
+  const ticketList = dom.window.document.querySelector('.harness-tickets__list[aria-label="项目工单列表"]');
+  assert.ok(ticketList);
+  assert.match(ticketList.textContent, /修复登录问题/);
+  assert.match(ticketList.textContent, /执行中/);
+  assert.equal(ticketList.querySelector('button[aria-current="true"] strong').textContent, '#000007 · 修复登录问题');
+  assert.equal(dom.window.document.querySelector('.harness-tickets__detail > header button').textContent, '返回聊天');
+  const columns = dom.window.document.querySelectorAll('.harness-tickets__columns > .harness-tickets__column');
+  assert.equal(columns.length, 3);
+  assert.match(columns[0].textContent, /请调查并修复登录报错/);
+  assert.match(columns[0].textContent, /验收标准/);
+  assert.match(columns[0].textContent, /密码错误时展示明确提示/);
+  assert.match(columns[1].textContent, /执行计划/);
+  assert.match(columns[1].textContent, /当前步骤/);
+  assert.match(columns[1].textContent, /1\/2 步完成/);
+  assert.match(columns[1].textContent, /检查登录错误路径/);
+  const planSteps = [...columns[1].querySelectorAll('.harness-tickets__plan-step')];
+  assert.equal(planSteps.length, 2);
+  assert.ok(planSteps.every(step => step.open === false), 'each plan step starts collapsed');
+  assert.equal(planSteps[1].querySelector('summary').textContent.includes('当前步骤'), true);
+  await act(() => { planSteps[0].open = true; planSteps[0].dispatchEvent(new dom.window.Event('toggle')); });
+  assert.match(planSteps[0].textContent, /此步骤暂无补充说明/);
+  assert.match(columns[2].textContent, /我会先检查登录流程和错误日志/);
+  const ticketAssistant = columns[2].querySelector('.harness-tickets__chat-message.harness-window__message--assistant');
+  assert.ok(ticketAssistant);
+  assert.equal(ticketAssistant.open, false, 'ticket assistant messages use the collapsed Harness Chat card');
+  const ticketProcess = ticketAssistant.querySelector('.harness-window__turn-process');
+  assert.ok(ticketProcess);
+  assert.equal(ticketProcess.parentElement, ticketAssistant.querySelector('.harness-window__message-content'));
+  assert.match(columns[2].textContent, /Token 25（输入 20 · 输出 5）/);
+  await act(() => { ticketAssistant.open = true; ticketAssistant.dispatchEvent(new dom.window.Event('toggle')); });
+  await act(() => { ticketProcess.open = true; ticketProcess.dispatchEvent(new dom.window.Event('toggle')); });
+  assert.match(ticketProcess.textContent, /读取项目文件/);
+  const ticketTool = ticketProcess.querySelector('.harness-window__turn-step');
+  assert.ok(ticketTool);
+  assert.equal(ticketTool.open, false, 'each recorded tool action is independently collapsible');
+  assert.equal(columns[0].getAttribute('aria-label'), '工单需求和验收标准');
+  assert.equal(columns[1].getAttribute('aria-label'), '执行计划');
+  assert.equal(columns[2].getAttribute('aria-label'), '工单对话');
+  assert.equal([...dom.window.document.querySelectorAll('.harness-tickets button:not([role="tab"])')].some((button) => /开始|发送|关闭/.test(button.textContent)), false);
+  const readsBeforeTicketEvent = ticketReads;
+  currentTicket = { ...ticket, status: 'approved', executionPlan: ticket.executionPlan.map((step) => ({ ...step, status: 'completed' })) };
+  await act(async () => {
+    dom.window.dispatchEvent(new dom.window.CustomEvent('alpha-workspace:project-changed', {
+      detail: { project: 'test-project', paths: [`.Alpha_Workspace/harness/tickets/${ticket.id}.json`] },
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(ticketReads, readsBeforeTicketEvent + 1);
+  assert.match(dom.window.document.querySelector('.harness-tickets__detail > header').textContent, /已通过/);
+  assert.match(dom.window.document.querySelector('[aria-label="执行计划"]').textContent, /2\/2 步完成/);
+  const readsBeforeConversationEvent = ticketReads;
+  await act(async () => {
+    dom.window.dispatchEvent(new dom.window.CustomEvent('alpha-workspace:project-changed', {
+      detail: { project: 'test-project', paths: ['.Alpha_Workspace/harness/conversations/44444444-4444-4444-8444-444444444444.jsonl'] },
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(ticketReads, readsBeforeConversationEvent + 1);
+});
+
+test('Harness ticket view surfaces and resolves Codex approval requests from the ticket activity log', async (t) => {
+  const ticket = { id: '55555555-5555-4555-8555-555555555555', title: '审批透传检查', requirement: '检查工单审批。', acceptanceCriteria: [], executionPlan: [], status: 'active', conversationId: '66666666-6666-4666-8666-666666666666', createdAt: '2026-10-28T00:00:00.000Z', updatedAt: '2026-10-28T00:00:00.000Z' };
+  const approval = { id: 'approval-activity', createdAt: '2026-10-28T00:00:01.000Z', event: 'Codex 请求操作确认', details: { requestId: '42', method: 'item/commandExecution/requestApproval', params: { command: 'npm run typecheck', cwd: '/project' }, canAccept: true } };
+  const decisions = [];
+  const { dom } = await mountHarness(t, (url, init) => {
+    if (init?.method === 'POST') {
+      const body = JSON.parse(init.body);
+      if (body.action === 'approval') { decisions.push(body); return Response.json({ resolved: true }); }
+    }
+    if (url.searchParams.get('action') === 'models') return Response.json({ models: [] });
+    if (url.searchParams.get('action') === 'conversations') return Response.json({ conversations: [] });
+    if (url.searchParams.get('action') === 'tickets') return Response.json({ tickets: [ticket] });
+    if (url.searchParams.get('action') === 'ticket') return Response.json({ ticket, transcript: {
+      messages: [{ role: 'user', content: ticket.requirement }],
+      activity: decisions.length ? [approval, { id: 'resolved', createdAt: '2026-10-28T00:00:02.000Z', event: '用户已允许', details: { requestId: '42' } }] : [approval],
+    } });
+    return Response.json({ codex: { available: true, authenticated: true }, local: { configured: false } });
+  }, { ticketOpenRequest: { ticketId: ticket.id, nonce: 1 } });
+  assert.match(dom.window.document.querySelector('[aria-label="工单对话"]').textContent, /工单 Agent 请求操作确认/);
+  assert.match(dom.window.document.querySelector('[aria-label="工单对话"]').textContent, /npm run typecheck/);
+  await act(async () => { [...dom.window.document.querySelectorAll('[aria-label="工单对话"] button')].find((button) => button.textContent === '允许').click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.deepEqual(decisions, [{ action: 'approval', requestId: '42', decision: 'accept', answer: '' }]);
+  assert.equal(dom.window.document.querySelector('.harness-window__approval'), null);
+});
+
+test('Ticket Agent updates only acceptance criteria and valid progress steps; ticket MCP overrides isolate its toolset', () => {
+  assert.deepEqual(validateTicketAgentUpdate({ acceptanceCriteria: ['验收一'], executionPlan: [{ id: 'a', title: '检查', status: 'in_progress' }] }), {
+    acceptanceCriteria: ['验收一'], executionPlan: [{ id: 'a', title: '检查', status: 'in_progress' }],
+  });
+  assert.throws(() => validateTicketAgentUpdate({ requirement: '改写需求' }), /只允许更新验收标准和执行计划/);
+  assert.throws(() => validateTicketAgentUpdate({ executionPlan: [{ id: 'a', title: 'A', status: 'in_progress' }, { id: 'b', title: 'B', status: 'in_progress' }] }), /最多只能有一个进行中的步骤/);
+  const overrides = buildTicketAgentMcpOverrides({
+    externalControl: { url: 'http://127.0.0.1:9765/harness-control-mcp' },
+    alphaWorkspace: { url: 'http://127.0.0.1:9765/mcp' },
+    remoteMcp: { url: 'https://example.invalid/mcp' },
+  }, { otherPlugin: { enabled: true } }, 'http://127.0.0.1:9765/harness-ticket-agent-mcp', 'a'.repeat(64));
+  assert.equal(overrides['mcp_servers.externalControl.enabled'], false);
+  assert.equal(overrides['mcp_servers.remoteMcp.enabled'], false);
+  assert.equal(overrides['mcp_servers.alphaWorkspace.enabled'], false);
+  assert.equal(overrides['plugins.otherPlugin.enabled'], false);
+  assert.deepEqual(overrides['mcp_servers.harness-ticket-agent'].enabled_tools, ['ticket_context', 'ticket_update', 'ticket_submit_review']);
+  assert.equal(overrides['mcp_servers.harness-ticket-agent'].default_tools_approval_mode, 'approve');
+  assert.equal(overrides['mcp_servers.harness-ticket-agent-project'].url, 'http://127.0.0.1:9765/harness-ticket-agent-project-mcp');
+  assert.deepEqual(overrides['mcp_servers.harness-ticket-agent-project'].enabled_tools, [
+    'ticket_project_state', 'ticket_project_search', 'ticket_project_read_document', 'ticket_project_read_source',
+    'ticket_project_write_source', 'ticket_project_run_check', 'ticket_project_aspect',
+    'ticket_project_domain',
+    'ticket_project_source_ownership', 'ticket_project_test_ownership',
+  ]);
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-ticket-agent', message: 'Allow the harness-ticket-agent MCP server to run tool "ticket_update"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }).tool, 'ticket_update');
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-ticket-agent-project', message: 'Allow the harness-ticket-agent-project MCP server to run tool "ticket_project_read_source"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }).tool, 'ticket_project_read_source');
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-ticket-agent-project', message: 'Allow the harness-ticket-agent-project MCP server to run tool "ticket_project_write_source"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }).tool, 'ticket_project_write_source');
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-ticket-agent-project', message: 'Allow the harness-ticket-agent-project MCP server to run tool "ticket_project_run_check"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }).tool, 'ticket_project_run_check');
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-ticket-agent-project', message: 'Allow the harness-ticket-agent-project MCP server to run tool "environment"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }), null);
+  assert.equal(ticketAgentMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'other-server', message: 'Allow the other MCP server to run tool "ticket_update"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }), null);
+  assert.equal(codexThreadStartParams('gpt-6.1-sol', 'medium', overrides).config['mcp_servers.externalControl.enabled'], false);
+});
+
+test('Aspect 审查使用单变量提示词、只读 Codex 线程和唯一报告 MCP 工具', () => {
+  assert.equal((ASPECT_REVIEW_MESSAGE_TEMPLATE.match(/\{\{ASPECT_CONTEXT\}\}/g) || []).length, 1);
+  assert.match(ASPECT_REVIEW_ROLE_PROMPT, /只读/);
+  assert.match(ASPECT_REVIEW_ROLE_PROMPT, /aspect_review_append/);
+  const overrides = buildAspectReviewMcpOverrides({ inherited: { enabled: true } }, { 'plugin@test': { enabled: true } }, 'http://127.0.0.1:9765/harness-aspect-review-mcp', 'a'.repeat(64));
+  assert.equal(overrides['mcp_servers.inherited.enabled'], false);
+  assert.equal(overrides['plugins.plugin@test.enabled'], false);
+  assert.deepEqual(overrides['mcp_servers.harness-aspect-review'].enabled_tools, ['aspect_review_append']);
+  assert.equal(codexThreadStartParams('gpt-test', '', overrides, 'read-only').sandbox, 'read-only');
+  assert.equal(codexThreadStartParams('gpt-test').sandbox, undefined);
+  assert.equal(aspectReviewMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-aspect-review', message: 'Allow the harness-aspect-review MCP server to run tool "aspect_review_append"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }).result.action, 'accept');
+  assert.equal(aspectReviewMcpApprovalResult({ method: 'mcpServer/elicitation/request', params: { serverName: 'harness-aspect-review', message: 'Allow the harness-aspect-review MCP server to run tool "write_source"?', _meta: { codex_approval_kind: 'mcp_tool_call' } } }), null);
 });
 
 test('Harness refreshes its conversation list when an external project event changes Harness data', async (t) => {

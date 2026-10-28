@@ -11,15 +11,31 @@ function isFocusShape(value:unknown):value is Omit<WorkspaceFocus,"rev"> {
 
 export function readPersistedFocus(project:string):WorkspaceFocus|null {
   try {
-    const primary=JSON.parse(localStorage.getItem(legacyMainKey(project)) || "null");
-    if(isFocusShape(primary))return {...primary,rev:0};
-    const legacy=JSON.parse(localStorage.getItem(focusKey(project)) || "null");
-    return isFocusShape(legacy) ? {...legacy,rev:0} : null;
+    const key=focusKey(project);
+    const parse=(storageKey:string) => {
+      const raw=localStorage.getItem(storageKey);
+      if(!raw)return null;
+      try{return JSON.parse(raw) as unknown;}catch{return null;}
+    };
+    const current=parse(key);
+    if(isFocusShape(current)) {
+      try{localStorage.removeItem(legacyMainKey(project));}catch{/* Storage cleanup is optional. */}
+      return {...current,rev:0};
+    }
+    const old=parse(legacyMainKey(project));
+    if(!isFocusShape(old)) {
+      try{localStorage.removeItem(legacyMainKey(project));}catch{/* Storage cleanup is optional. */}
+      return null;
+    }
+    try{localStorage.setItem(key,JSON.stringify(old));}catch{/* The in-memory value is still usable. */}
+    try{localStorage.removeItem(legacyMainKey(project));}catch{/* Storage cleanup is optional. */}
+    return {...old,rev:0};
   } catch {return null;}
 }
 
 export function writePersistedFocus(project:string,focus:WorkspaceFocus|null) {
   try {
     localStorage.setItem(focusKey(project),JSON.stringify(focus));
+    localStorage.removeItem(legacyMainKey(project));
   } catch { /* Storage is optional. */ }
 }

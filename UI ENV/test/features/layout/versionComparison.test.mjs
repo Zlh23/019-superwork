@@ -159,3 +159,19 @@ test("text line comparison aligns shared lines and reports replacement, addition
   assert.equal(result.lines[1].previousText, "修改前的描述");
   assert.equal(compareTextLines("same\n", "same").counts.added, 0);
 });
+
+test("large text comparisons keep exact line alignment beyond the table threshold", () => {
+  const previous = Array.from({ length: 700 }, (_, index) => `line-${index}`);
+  const current = previous.filter((_, index) => index !== 150);
+  current[399] = "changed-400";
+  current.splice(549, 0, "inserted-550");
+
+  const result = compareTextLines(current.join("\n"), previous.join("\n"));
+  assert.deepEqual(result.counts, { added: 1, removed: 1, modified: 1 });
+  assert.equal(result.lines.find(line => line.previousText === "line-150")?.kind, "removed");
+  assert.equal(result.lines.find(line => line.currentText === "inserted-550")?.kind, "added");
+  const replacement = result.lines.find(line => line.currentText === "changed-400");
+  assert.equal(replacement?.kind, "modified");
+  assert.equal(replacement?.previousText, "line-400");
+  assert.equal(result.lines.find(line => line.currentText === "line-401")?.previousText, "line-401");
+});

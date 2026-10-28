@@ -27,6 +27,90 @@ export type TextDiffLine = {
 
 export type TextDiffCounts = { added: number; removed: number; modified: number };
 
+function appendLargeDiff(
+  previous: string[], current: string[],
+  previousStart: number, previousEnd: number,
+  currentStart: number, currentEnd: number,
+  ops: Array<{ kind: "context" | "added" | "removed"; currentIndex?: number; previousIndex?: number }>,
+): void {
+  let prefix = 0;
+  while (previousStart + prefix < previousEnd && currentStart + prefix < currentEnd && previous[previousStart + prefix] === current[currentStart + prefix]) {
+    ops.push({ kind: "context", previousIndex: previousStart + prefix, currentIndex: currentStart + prefix });
+    prefix++;
+  }
+  previousStart += prefix;
+  currentStart += prefix;
+
+  let suffix = 0;
+  while (previousEnd - suffix > previousStart && currentEnd - suffix > currentStart && previous[previousEnd - suffix - 1] === current[currentEnd - suffix - 1]) suffix++;
+  const previousLength = previousEnd - previousStart - suffix;
+  const currentLength = currentEnd - currentStart - suffix;
+  if (!previousLength) {
+    for (let index = currentStart; index < currentEnd - suffix; index++) ops.push({ kind: "added", currentIndex: index });
+  } else if (!currentLength) {
+    for (let index = previousStart; index < previousEnd - suffix; index++) ops.push({ kind: "removed", previousIndex: index });
+  } else if (previousLength === 1 && currentLength === 1) {
+    ops.push({ kind: "removed", previousIndex: previousStart }, { kind: "added", currentIndex: currentStart });
+  } else {
+    const middlePreviousEnd = previousEnd - suffix;
+    const middleCurrentEnd = currentEnd - suffix;
+    if (previousLength === 1) {
+      const match = current.indexOf(previous[previousStart], currentStart);
+      if (match >= 0 && match < middleCurrentEnd) {
+        for (let index = currentStart; index < match; index++) ops.push({ kind: "added", currentIndex: index });
+        ops.push({ kind: "context", previousIndex: previousStart, currentIndex: match });
+        for (let index = match + 1; index < middleCurrentEnd; index++) ops.push({ kind: "added", currentIndex: index });
+      } else {
+        ops.push({ kind: "removed", previousIndex: previousStart });
+        for (let index = currentStart; index < middleCurrentEnd; index++) ops.push({ kind: "added", currentIndex: index });
+      }
+    } else if (currentLength === 1) {
+      const match = previous.indexOf(current[currentStart], previousStart);
+      if (match >= 0 && match < middlePreviousEnd) {
+        for (let index = previousStart; index < match; index++) ops.push({ kind: "removed", previousIndex: index });
+        ops.push({ kind: "context", previousIndex: match, currentIndex: currentStart });
+        for (let index = match + 1; index < middlePreviousEnd; index++) ops.push({ kind: "removed", previousIndex: index });
+      } else {
+        for (let index = previousStart; index < middlePreviousEnd; index++) ops.push({ kind: "removed", previousIndex: index });
+        ops.push({ kind: "added", currentIndex: currentStart });
+      }
+    } else {
+      const previousMiddle = previousStart + Math.floor(previousLength / 2);
+      const left = lcsPrefixLengths(previous, previousStart, previousMiddle, current, currentStart, middleCurrentEnd, false);
+      const right = lcsPrefixLengths(previous, previousMiddle, middlePreviousEnd, current, currentStart, middleCurrentEnd, true);
+      const middleCurrentLength = middleCurrentEnd - currentStart;
+      let split = 0, best = -1;
+      for (let index = 0; index <= middleCurrentLength; index++) {
+        const score = left[index] + right[middleCurrentLength - index];
+        if (score > best) { best = score; split = index; }
+      }
+      const currentMiddle = currentStart + split;
+      appendLargeDiff(previous, current, previousStart, previousMiddle, currentStart, currentMiddle, ops);
+      appendLargeDiff(previous, current, previousMiddle, middlePreviousEnd, currentMiddle, middleCurrentEnd, ops);
+    }
+  }
+  for (let index = suffix; index > 0; index--) {
+    ops.push({ kind: "context", previousIndex: previousEnd - index, currentIndex: currentEnd - index });
+  }
+}
+
+function lcsPrefixLengths(previous: string[], previousStart: number, previousEnd: number, current: string[], currentStart: number, currentEnd: number, reverse: boolean): Uint32Array {
+  const currentLength = currentEnd - currentStart;
+  const previousLength = previousEnd - previousStart;
+  const row = new Uint32Array(currentLength + 1);
+  for (let previousOffset = 0; previousOffset < previousLength; previousOffset++) {
+    const previousLine = previous[reverse ? previousEnd - previousOffset - 1 : previousStart + previousOffset];
+    let diagonal = 0;
+    for (let currentOffset = 1; currentOffset <= currentLength; currentOffset++) {
+      const oldValue = row[currentOffset];
+      const currentLine = current[reverse ? currentEnd - currentOffset : currentStart + currentOffset - 1];
+      row[currentOffset] = previousLine === currentLine ? diagonal + 1 : Math.max(row[currentOffset], row[currentOffset - 1]);
+      diagonal = oldValue;
+    }
+  }
+  return row;
+}
+
 /** Align two Markdown text bodies as a split Git-style line diff. */
 export function compareTextLines(current: string | null, previous: string | null): { lines: TextDiffLine[]; counts: TextDiffCounts } {
   const split = (value: string | null) => {
@@ -41,16 +125,10 @@ export function compareTextLines(current: string | null, previous: string | null
   const m = currentLines.length;
   const ops: Array<{ kind: "context" | "added" | "removed"; currentIndex?: number; previousIndex?: number }> = [];
 
-  // Keep the comparison bounded for unusually large descriptions.
+  // Use the compact dynamic-programming table for small inputs and a
+  // linear-memory Hirschberg alignment for large inputs so line alignment stays exact.
   if ((n + 1) * (m + 1) > 400_000) {
-    let prefix = 0;
-    while (prefix < n && prefix < m && previousLines[prefix] === currentLines[prefix]) prefix++;
-    let suffix = 0;
-    while (suffix < n - prefix && suffix < m - prefix && previousLines[n - 1 - suffix] === currentLines[m - 1 - suffix]) suffix++;
-    for (let index = 0; index < prefix; index++) ops.push({ kind: "context", currentIndex: index, previousIndex: index });
-    for (let index = prefix; index < n - suffix; index++) ops.push({ kind: "removed", previousIndex: index });
-    for (let index = prefix; index < m - suffix; index++) ops.push({ kind: "added", currentIndex: index });
-    for (let index = suffix; index > 0; index--) ops.push({ kind: "context", currentIndex: m - index, previousIndex: n - index });
+    appendLargeDiff(previousLines, currentLines, 0, n, 0, m, ops);
   } else {
     const width = m + 1;
     const table = new Uint32Array((n + 1) * width);

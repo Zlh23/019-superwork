@@ -13,8 +13,13 @@ const server = createServer(async (request: IncomingMessage, response: ServerRes
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(Buffer.from(chunk));
   const body = Buffer.concat(chunks).toString("utf8");
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (Array.isArray(value)) value.forEach((entry) => headers.append(name, entry));
+    else if (value != null) headers.set(name, value);
+  }
   try {
-    const result = await handleRequest(request.method || "GET", new URL(request.url || "/", "http://127.0.0.1"), body);
+    const result = await handleRequest(request.method || "GET", new URL(request.url || "/", "http://127.0.0.1"), body, headers);
     response.writeHead(result.status, Object.fromEntries(result.headers.entries()));
     if (!result.body) { response.end(); return; }
     for await (const chunk of result.body) response.write(chunk);

@@ -7,7 +7,7 @@ const projectRoot = path.resolve(environmentRoot, "..");
 const child = spawn(process.execPath, [
   "--max-old-space-size=512",
   "--import",
-  path.join(environmentRoot, "node_modules/tsx/dist/loader.mjs"),
+  import.meta.resolve("tsx"),
   "--test",
   "--test-concurrency=1",
   "--test-timeout=10000",

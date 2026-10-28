@@ -2,7 +2,7 @@
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from "react";
 import {ResizeDivider} from "@/Layout/components/ResizeDivider";
 import {readPersistedLayout,writePersistedLayout} from "@/Layout/layoutSettings";
-import {DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE,type SplitDefinition} from "./workbenchLayoutTree";
+import {AUXILIARY_LAYOUT_SPLITS,DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE,type SplitDefinition} from "./workbenchLayoutTree";
 
 type SplitMap = Record<string, number[]>;
 type LayoutContextValue = {splits: SplitMap; resize:(id:string,index:number,targetRatio:number,extent:number)=>void};
@@ -11,6 +11,7 @@ const LayoutContext = createContext<LayoutContextValue | null>(null);
 function defaultSplits(node:SplitDefinition = WORKBENCH_LAYOUT_TREE):SplitMap {
   const result:SplitMap = {[node.id]:[...node.sizes]};
   node.children.forEach(child=>{if("id" in child)Object.assign(result,defaultSplits(child));else if(child.layout)Object.assign(result,defaultSplits(child.layout));});
+  if(node===WORKBENCH_LAYOUT_TREE)AUXILIARY_LAYOUT_SPLITS.forEach(split=>Object.assign(result,defaultSplits(split)));
   return result;
 }
 
