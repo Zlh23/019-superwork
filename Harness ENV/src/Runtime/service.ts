@@ -402,6 +402,16 @@ async function readActivity(id: string): Promise<ConversationActivity[]> {
   try { return (await readFile(file, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as ConversationActivity); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
 }
+async function readActivityRecord(conversationId: string, activityId: string): Promise<ConversationActivity | null> {
+  await ensureConversationStore();
+  const file = path.join(conversationsPath, `${conversationId}.events.jsonl`);
+  try {
+    const line = (await readFile(file, "utf8")).split("\n").find((entry) => entry.includes(`\"id\":\"${activityId}\"`));
+    if (!line) return null;
+    const record = JSON.parse(line) as ConversationActivity;
+    return record.id === activityId ? record : null;
+  } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+}
 async function appendActivity(id: string, activity: Omit<ConversationActivity, "id" | "createdAt">) {
   await ensureConversationStore();
   const record: ConversationActivity = { id: randomUUID(), createdAt: new Date().toISOString(), ...activity };
@@ -746,13 +756,31 @@ export async function submitTicketReview(token: string) {
   });
 }
 
-async function ticketConversation(ticket: HarnessTicket) {
+function summarizeTicketActivity(records: ConversationActivity[]) {
+  const compactFields = ["method", "itemId", "callId", "requestId", "server", "tool", "status", "startedAt", "completedAt", "durationMs", "usage", "toolNames"];
+  return records.map((record) => {
+    const details = record.details || {};
+    const isApproval = record.event === "Codex 请求操作确认";
+    const compactDetails = Object.fromEntries(compactFields.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]));
+    return {
+      id: record.id,
+      createdAt: record.createdAt,
+      turnId: record.turnId,
+      kind: record.kind,
+      event: record.event,
+      ...(record.kind === "reasoning-summary" && record.text ? { text: record.text.slice(0, 500) } : {}),
+      details: isApproval ? details : compactDetails,
+    };
+  });
+}
+
+async function ticketConversation(ticket: HarnessTicket, activityMode: "full" | "summary" = "full") {
   if (!ticket.conversationId) return null;
   const conversations = await readConversations();
   const conversation = conversations.find((item) => item.id === ticket.conversationId) || null;
   if (!conversation) return null;
   const [messages, activity] = await Promise.all([readMessages(conversation.id), readActivity(conversation.id)]);
-  return { conversation, messages, activity };
+  return { conversation, messages, activity: activityMode === "summary" ? summarizeTicketActivity(activity) : activity };
 }
 function normalizeTokenUsage(value: any) {
   if (!value || typeof value !== "object") return null;
@@ -882,7 +910,7 @@ export async function runLocalModelTurn(input: { config: ProviderConfig; model: 
   const messages: any[] = [
     { role: "system", content: input.aspectReviewToken
       ? `你是 Alpha Workspace Aspect 审查员。本轮只能使用收到的 aspect_review_append 报告工具；该工具只追加本次审查报告，不能修改项目。不得调用或臆造其他工具。必须在回复前把完整发现写入报告。${input.rolePrompt ? `\n\n角色提示词：\n${input.rolePrompt}` : ""}`
-      : `你是 Alpha Workspace Harness 的本地模型。当前项目目录名是 ${project}。当前角色被允许使用的项目工具：${toolNames.length ? toolNames.join("、") : "无"}。只有收到的工具定义可用，不能调用其他项目工具。调用项目工具前先读取相关 Feature，修改代码后同步实际受影响的源码认领和测试认领。项目初始化、版本历史和任意 shell 不属于此 Harness 工具域。不要声称未执行的操作已完成。${input.rolePrompt ? `\n\n角色提示词（仅首次对话注入）：\n${input.rolePrompt}` : ""}` },
+      : `你是 Alpha Workspace Harness 的本地模型。当前项目目录名是 ${project}。当前角色被允许使用的项目工具：${toolNames.length ? toolNames.join("、") : "无"}。只有收到的工具定义可用，不能调用其他项目工具。调用项目工具前先读取相关 Feature，修改代码后同步实际受影响的源码认领和测试认领。遵守每个工具的参数和项目范围限制。不要声称未执行的操作已完成。${input.rolePrompt ? `\n\n角色提示词（仅首次对话注入）：\n${input.rolePrompt}` : ""}` },
     ...input.history.map((item) => ({ role: item.role, content: item.content })),
     { role: "user", content: input.message },
   ];
@@ -1330,7 +1358,17 @@ export async function handleRequest(method: string, url: URL, rawBody: string, r
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "工单 ID 无效" }, 400);
       const ticket = (await readTickets()).find((item) => item.id === id);
       if (!ticket) return json({ error: "工单不存在" }, 404);
-      return json({ ticket, transcript: await ticketConversation(ticket) });
+      const activityMode = url.searchParams.get("activity") === "summary" ? "summary" : "full";
+      return json({ ticket, transcript: await ticketConversation(ticket, activityMode) });
+    }
+    if (action === "ticket-activity-record") {
+      const ticketId = url.searchParams.get("id") || "";
+      const activityId = url.searchParams.get("activityId") || "";
+      if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !/^[0-9a-f-]{36}$/i.test(activityId)) return json({ error: "工单或活动记录 ID 无效" }, 400);
+      const ticket = (await readTickets()).find((item) => item.id === ticketId);
+      if (!ticket) return json({ error: "工单不存在" }, 404);
+      const activity = ticket.conversationId ? await readActivityRecord(ticket.conversationId, activityId) : null;
+      return activity ? json({ activity }) : json({ error: "工单活动记录不存在" }, 404);
     }
     if (action === "conversation") { const id = url.searchParams.get("id") || ""; if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "对话 ID 无效" }, 400); const [conversation, messages, activity] = await Promise.all([(await readConversations()).find((item) => item.id === id), readMessages(id), readActivity(id)]); return conversation ? json({ conversation, messages, activity }) : json({ error: "对话不存在" }, 404); }
     return json({ conversations: await readConversations() });

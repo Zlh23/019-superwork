@@ -11,7 +11,6 @@ import { HarnessWindow, modelSelectOptions } from '../../../src/Layout/component
 import { WorkspaceLayoutProvider } from '../../../src/Layout/workspace/WorkspaceLayout.tsx';
 import { ASPECT_REVIEW_MESSAGE_TEMPLATE, ASPECT_REVIEW_ROLE_PROMPT, aspectReviewMcpApprovalResult, buildAspectReviewMcpOverrides, buildCodexContext, buildTicketAgentMcpOverrides, buildTicketAgentRolePrompt, codexThreadStartParams, createFixedTicketExecutionPlan, enforceFixedTicketExecutionPlan, handleRequest, harnessProjectDataRoot, migrateConversationFiles, parseOpenAIModels, runLocalModelTurn, ticketAgentMcpApprovalResult, ticketPlanReadyForReview, ticketStartConflict, validateProviderConfig, validateRoleDraft, validateTicketAgentUpdate } from '../../../../Harness ENV/src/Runtime/service.ts';
 import { callHarnessMcpTool, closeHarnessMcp, listHarnessMcpTools, openHarnessMcp } from '../../../../Harness ENV/src/Runtime/backendMcpClient.ts';
-import { harnessMcpAllowsTool, HARNESS_MCP_TOOL_NAMES } from '../../../../Backend ENV/src/Harness Tools/harnessMcpPolicy.ts';
 
 test('Harness conversations default to the project Alpha Workspace data directory', () => {
   assert.equal(harnessProjectDataRoot('/project/example'), path.join('/project/example', '.Alpha_Workspace', 'harness'));
@@ -114,18 +113,7 @@ test('OpenAI compatible model responses become selectable and deduplicate model 
   assert.deepEqual(parseOpenAIModels({ data: [] }), []);
 });
 
-test('Backend Harness MCP policy includes only project reading and ownership tools', () => {
-  assert.deepEqual([...HARNESS_MCP_TOOL_NAMES].sort(), ['read_document', 'read_source', 'search', 'source_ownership', 'state', 'test_ownership']);
-  assert.equal(harnessMcpAllowsTool('project'), false);
-  assert.equal(harnessMcpAllowsTool('version_history'), false);
-  assert.equal(harnessMcpAllowsTool('environment'), false);
-  assert.equal(harnessMcpAllowsTool('domain'), false);
-  assert.equal(harnessMcpAllowsTool('aspect'), false);
-  assert.equal(harnessMcpAllowsTool('apply_patches'), false);
-  assert.equal(harnessMcpAllowsTool('test_ownership'), true);
-});
-
-test('Harness Runtime reads the Backend MCP tool list and forwards tool calls through its restricted endpoint', async (t) => {
+test('Harness Runtime reads the Backend MCP tool list and forwards role-authorized calls', async (t) => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {

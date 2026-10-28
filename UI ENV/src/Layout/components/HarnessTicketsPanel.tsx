@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
 import { WorkspaceSplit } from "@/Layout/workspace/WorkspaceLayout";
 
@@ -10,7 +10,7 @@ type Ticket = { id: string; serialNumber: number; title: string; requirement: st
 type CodexApproval = { requestId: string; method: string; params: Record<string, any>; canAccept: boolean };
 type ConversationActivity = { id: string; createdAt: string; turnId?: string; kind?: string; event: string; text?: string; details?: Record<string, any> };
 type Transcript = { messages: Array<{ role: "user" | "assistant"; content: string; turnId?: string; provider?: string }>; activity?: ConversationActivity[] } | null;
-type TicketResult = { error?: string; tickets?: Ticket[]; ticket?: Ticket; transcript?: Transcript };
+type TicketResult = { error?: string; tickets?: Ticket[]; ticket?: Ticket; transcript?: Transcript; activity?: ConversationActivity };
 
 const statusLabels: Record<TicketStatus, string> = { queued: "未开始", active: "执行中", review: "待审核", approved: "已通过" };
 const ticketStatuses: TicketStatus[] = ["queued", "active", "review", "approved"];
@@ -56,6 +56,10 @@ function messageTurns(messages: NonNullable<Transcript>["messages"]) {
   });
 }
 
+function ticketUrl(id: string) {
+  return `/api/harness?action=ticket&id=${encodeURIComponent(id)}&activity=summary`;
+}
+
 function formatCompletedAt(value: unknown) {
   if (typeof value !== "string" || !value) return "尚未完成";
   const date = new Date(value);
@@ -89,8 +93,14 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
   const [busy, setBusy] = useState(false);
   const [approvalBusy, setApprovalBusy] = useState("");
   const [approvalAnswers, setApprovalAnswers] = useState<Record<string, string>>({});
+  const [loadedActivity, setLoadedActivity] = useState<Record<string, ConversationActivity>>({});
+  const [loadingActivity, setLoadingActivity] = useState<Record<string, boolean>>({});
+  const [expandedMessages, setExpandedMessages] = useState<Set<string>>(new Set());
+  const [expandedProcessTurns, setExpandedProcessTurns] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const selectedIdRef = useRef(selectedId);
+  const refreshTimer = useRef<number | null>(null);
+  const pendingRefresh = useRef<{ selectedTicketId?: string; listChanged: boolean; conversationChanged: boolean }>({ listChanged: false, conversationChanged: false });
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
 
   const load = useCallback(async (preferredId = selectedIdRef.current) => {
@@ -103,7 +113,7 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
       const targetId = items.some((item) => item.id === preferredId) ? preferredId : items[0]?.id || "";
       setSelectedId(targetId);
       if (!targetId) { setSelected(null); setTranscript(null); return; }
-      const detail = await request(`/api/harness?action=ticket&id=${encodeURIComponent(targetId)}`);
+      const detail = await request(ticketUrl(targetId));
       setSelected(detail.ticket || null);
       setTranscript(detail.transcript || null);
     } catch (failure) {
@@ -111,32 +121,54 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
     } finally { setBusy(false); }
   }, []);
 
+  const refreshTicketList = useCallback(async () => {
+    try {
+      const result = await request("/api/harness?action=tickets");
+      setTickets(result.tickets || []);
+    } catch { /* A later ticket event can retry the list read. */ }
+  }, []);
+
   useEffect(() => { void Promise.resolve().then(() => load(initialTicketId)); }, [initialTicketId, load]);
+  const refreshSelectedTicket = useCallback(async (id = selectedIdRef.current) => {
+    if (!id) return;
+    try {
+      const detail = await request(ticketUrl(id));
+      if (selectedIdRef.current !== id) return;
+      setSelected(detail.ticket || null);
+      setTranscript(detail.transcript || null);
+    } catch { /* A later project event can retry the read. */ }
+  }, []);
+
   useEffect(() => {
     const onProjectChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ project?: string; paths?: string[] }>).detail;
       if (detail?.project !== projectName) return;
       const ticketId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/tickets\/([0-9a-f-]{36})\.json$/i)?.[1]).find(Boolean);
-      const conversationChanged = detail.paths?.some((item) => item.startsWith(".Alpha_Workspace/harness/conversations/"));
-      if (ticketId) void load(ticketId);
-      else if (conversationChanged || detail.paths?.some((item) => item === ".Alpha_Workspace/harness/tickets")) void load();
+      const changedConversationId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|events\.jsonl)$/i)?.[1]).find(Boolean);
+      const selectedConversationId = selected?.conversationId;
+      if (!ticketId && (!changedConversationId || changedConversationId !== selectedConversationId) && !detail.paths?.includes(".Alpha_Workspace/harness/tickets")) return;
+      pendingRefresh.current = {
+        selectedTicketId: ticketId === selectedIdRef.current ? ticketId : pendingRefresh.current.selectedTicketId,
+        listChanged: pendingRefresh.current.listChanged || !!ticketId || !!detail.paths?.includes(".Alpha_Workspace/harness/tickets"),
+        conversationChanged: pendingRefresh.current.conversationChanged || changedConversationId === selectedConversationId,
+      };
+      if (refreshTimer.current !== null) return;
+      refreshTimer.current = window.setTimeout(() => {
+        refreshTimer.current = null;
+        const pending = pendingRefresh.current;
+        pendingRefresh.current = { listChanged: false, conversationChanged: false };
+        if (pending.selectedTicketId) void load(pending.selectedTicketId);
+        else if (pending.listChanged) void refreshTicketList();
+        else if (pending.conversationChanged) void refreshSelectedTicket();
+      }, 250);
     };
     window.addEventListener("alpha-workspace:project-changed", onProjectChanged);
-    return () => window.removeEventListener("alpha-workspace:project-changed", onProjectChanged);
-  }, [load, projectName]);
-
-  useEffect(() => {
-    if (!selected || selected.status !== "active") return;
-    let cancelled = false;
-    const timer = window.setInterval(() => {
-      void request(`/api/harness?action=ticket&id=${encodeURIComponent(selected.id)}`).then((detail) => {
-        if (cancelled) return;
-        setSelected(detail.ticket || null);
-        setTranscript(detail.transcript || null);
-      }).catch(() => undefined);
-    }, 1500);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [selected?.id, selected?.status]);
+    return () => {
+      window.removeEventListener("alpha-workspace:project-changed", onProjectChanged);
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+    };
+  }, [load, projectName, refreshSelectedTicket, refreshTicketList, selected?.conversationId]);
 
   // Reveal externally selected tickets and follow their lifecycle without changing it.
   useEffect(() => {
@@ -154,7 +186,11 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
     setBusy(true);
     setError("");
     try {
-      const detail = await request(`/api/harness?action=ticket&id=${encodeURIComponent(id)}`);
+      setLoadedActivity({});
+      setLoadingActivity({});
+      setExpandedMessages(new Set());
+      setExpandedProcessTurns(new Set());
+      const detail = await request(ticketUrl(id));
       setSelected(detail.ticket || null);
       setTranscript(detail.transcript || null);
     } catch (failure) {
@@ -162,12 +198,38 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
     } finally { setBusy(false); }
   };
 
-  const pendingApprovals = (transcript?.activity || [])
-    .filter((item) => item.event === "Codex 请求操作确认" && item.details?.requestId)
-    .filter((item) => !(transcript?.activity || []).some((resolved) =>
-      (resolved.event === "用户已允许" || resolved.event === "用户已拒绝") && resolved.details?.requestId === item.details?.requestId,
-    ))
-    .map((item) => item.details as CodexApproval);
+  const activity = transcript?.activity || [];
+  const messages = useMemo(() => messageTurns(transcript?.messages || []), [transcript?.messages]);
+  const lastAssistantTurn = [...messages].reverse().find((message) => message.role === "assistant")?.turnId;
+  const activityByTurn = useMemo(() => {
+    const grouped = new Map<string, ConversationActivity[]>();
+    for (const record of activity) {
+      const turnId = record.turnId || lastAssistantTurn;
+      if (!turnId) continue;
+      const group = grouped.get(turnId) || [];
+      group.push(record);
+      grouped.set(turnId, group);
+    }
+    return grouped;
+  }, [activity, lastAssistantTurn]);
+  const stepsByTurn = useMemo(() => new Map([...activityByTurn].map(([turnId, records]) => [turnId, processStepsForTurn(records)])), [activityByTurn]);
+  const pendingApprovals = useMemo(() => {
+    const resolved = new Set(activity.filter((item) => item.event === "用户已允许" || item.event === "用户已拒绝").map((item) => item.details?.requestId).filter(Boolean));
+    return activity.filter((item) => item.event === "Codex 请求操作确认" && item.details?.requestId && !resolved.has(item.details.requestId)).map((item) => item.details as CodexApproval);
+  }, [activity]);
+
+  const loadActivityRecord = async (activityId: string) => {
+    if (!selectedIdRef.current || loadedActivity[activityId] || loadingActivity[activityId]) return;
+    setLoadingActivity((current) => ({ ...current, [activityId]: true }));
+    try {
+      const result = await request(`/api/harness?action=ticket-activity-record&id=${encodeURIComponent(selectedIdRef.current)}&activityId=${encodeURIComponent(activityId)}`);
+      if (result.activity) setLoadedActivity((current) => ({ ...current, [activityId]: result.activity! }));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "无法读取工单活动详情");
+    } finally {
+      setLoadingActivity((current) => ({ ...current, [activityId]: false }));
+    }
+  };
 
   const resolveApproval = async (approval: CodexApproval, decision: "accept" | "decline") => {
     if (approvalBusy) return;
@@ -181,7 +243,7 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "处理 Codex 确认请求失败");
-      const detail = await request(`/api/harness?action=ticket&id=${encodeURIComponent(selectedIdRef.current)}`);
+      const detail = await request(ticketUrl(selectedIdRef.current));
       setSelected(detail.ticket || null);
       setTranscript(detail.transcript || null);
     } catch (failure) {
@@ -251,28 +313,38 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
             <details><summary>请求详情</summary><pre>{JSON.stringify({ method: approval.method, params: approval.params }, null, 2)}</pre></details>
             <div>{approval.canAccept ? <button type="button" disabled={!!approvalBusy} onClick={() => void resolveApproval(approval, "accept")}>{approvalBusy === approval.requestId ? "处理中…" : "允许"}</button> : <small>此类确认需在 Codex 客户端处理。</small>}<button type="button" disabled={!!approvalBusy} onClick={() => void resolveApproval(approval, "decline")}>拒绝</button></div>
           </article>) : null}
-          {transcript?.messages.length ? (() => {
-            const messages = messageTurns(transcript.messages);
-            const lastAssistantTurn = [...messages].reverse().find((message) => message.role === "assistant")?.turnId;
-            return messages.map((message, index) => {
-              const turnRecords = message.role === "assistant"
-                ? (transcript.activity || []).filter((record) => record.turnId === message.turnId || (!record.turnId && message.turnId === lastAssistantTurn))
-                : [];
-              const steps = processStepsForTurn(turnRecords);
+          {messages.length ? messages.map((message, index) => {
+              const turnRecords = message.role === "assistant" ? activityByTurn.get(message.turnId) || [] : [];
+              const steps = message.role === "assistant" ? stepsByTurn.get(message.turnId) || [] : [];
               const completedTurn = turnRecords.find((record) => record.event === "本轮完成" || record.event === "本轮失败" || record.details?.method === "turn/completed");
               const turnDetails = completedTurn?.details || {};
               const preview = message.content.replace(/\s+/g, " ").trim() || "空消息";
+              const messageKey = `${selected.id}:${message.turnId}:${message.role}:${index}`;
               return <Fragment key={`${selected.id}:${message.turnId}:${message.role}:${index}`}>
-                <details className={`harness-window__message harness-tickets__chat-message harness-window__message--${message.role}`}>
+                <details className={`harness-window__message harness-tickets__chat-message harness-window__message--${message.role}`} onToggle={(event) => setExpandedMessages((current) => {
+                  const next = new Set(current);
+                  if (event.currentTarget.open) next.add(messageKey); else next.delete(messageKey);
+                  return next;
+                })}>
                   <summary className="harness-window__message-summary">
                     <small>{message.role === "user" ? "外部 Agent" : "工单执行者"}</small>
                     <span className="harness-window__message-preview">{preview}</span>
                   </summary>
-                  <div className="harness-window__message-content">
+                  {expandedMessages.has(messageKey) ? <div className="harness-window__message-content">
                     {message.role === "assistant" ? <>
-                      <details className="harness-window__turn-process">
+                      <details className="harness-window__turn-process" onToggle={(event) => setExpandedProcessTurns((current) => {
+                        const next = new Set(current);
+                        if (event.currentTarget.open) next.add(message.turnId); else next.delete(message.turnId);
+                        return next;
+                      })}>
                         <summary><span>{formatTurnDuration(turnRecords) || "查看过程"}</span><small>{steps.length ? `${steps.length} 个步骤` : "本轮没有可显示的工具活动"}</small></summary>
-                        {steps.length ? <div className="harness-window__turn-steps">{steps.map((step) => <details key={step.id} className="harness-window__turn-step"><summary>{step.event}</summary>{step.text ? <p>{step.text}</p> : null}{step.details && Object.keys(step.details).length ? <pre>{JSON.stringify(step.details, null, 2)}</pre> : null}</details>)}</div> : <p className="harness-window__turn-empty">本轮没有记录到工具调用。</p>}
+                        {expandedProcessTurns.has(message.turnId) ? steps.length ? <div className="harness-window__turn-steps">{steps.map((step) => {
+                          const fullRecord = loadedActivity[step.id];
+                          return <details key={step.id} className="harness-window__turn-step" onToggle={(event) => { if (event.currentTarget.open) void loadActivityRecord(step.id); }}>
+                            <summary>{step.event}</summary>
+                            {loadingActivity[step.id] ? <p>正在读取完整记录…</p> : fullRecord ? <>{fullRecord.text ? <p>{fullRecord.text}</p> : null}{fullRecord.details && Object.keys(fullRecord.details).length ? <pre>{JSON.stringify(fullRecord.details, null, 2)}</pre> : null}</> : <p>展开此步骤后读取完整工具调用与结果。</p>}
+                          </details>;
+                        })}</div> : <p className="harness-window__turn-empty">本轮没有记录到工具调用。</p> : null}
                       </details>
                       <MarkdownView className="harness-window__message-markdown" markdown={message.content} />
                       <div className="harness-window__turn-metadata" aria-label="本轮运行信息">
@@ -281,11 +353,10 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
                         <span>Token {formatTokenUsage(turnDetails.usage)}</span>
                       </div>
                     </> : <MarkdownView className="harness-window__message-markdown" markdown={message.content} />}
-                  </div>
+                  </div> : null}
                 </details>
               </Fragment>;
-            });
-          })() : <p className="harness-tickets__empty">{selected.status === "queued" ? "工单尚未开始。开始操作由外部 MCP 显式调用。" : selected.status === "review" ? "工单等待外部 Agent 审核。" : "该工单还没有对话记录。"}</p>}
+            }) : <p className="harness-tickets__empty">{selected.status === "queued" ? "工单尚未开始。开始操作由外部 MCP 显式调用。" : selected.status === "review" ? "工单等待外部 Agent 审核。" : "该工单还没有对话记录。"}</p>}
         </section>
       </WorkspaceSplit> : <div className="harness-tickets__empty">选择一张工单查看详情。</div>}
     </main>

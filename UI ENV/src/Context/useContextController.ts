@@ -171,8 +171,11 @@ export function useContextController(projects:string[]) {
         return;
       }
       if(event.type!=="snapshot"&&event.type!=="project-changed")return;
-      setLiveRevision(current=>current+1);
       window.dispatchEvent(new window.CustomEvent("alpha-workspace:project-changed",{detail:event}));
+      const paths=event.paths||[];
+      const harnessOnly=paths.length>0&&paths.every(item=>item===".Alpha_Workspace/harness"||item.startsWith(".Alpha_Workspace/harness/"));
+      if(harnessOnly)return;
+      setLiveRevision(current=>current+1);
       void refreshProjectSnapshot(name);
     };
     stream.addEventListener("snapshot",handle);

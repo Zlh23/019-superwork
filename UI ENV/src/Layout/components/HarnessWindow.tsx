@@ -137,8 +137,7 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
   const [clockTick, setClockTick] = useState(0);
   const [error, setError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [ticketsOpen, setTicketsOpen] = useState(false);
-  const [aspectReviewOpen, setAspectReviewOpen] = useState(false);
+  const [activeModule, setActiveModule] = useState<"chat" | "tickets" | "review">("chat");
   const [settingsPage, setSettingsPage] = useState<"roles" | "connections" | "local-api">("roles");
   const [localConfig, setLocalConfig] = useState<ProviderConfig>({ baseUrl: "http://127.0.0.1:11434/v1" });
   const [localConfigured, setLocalConfigured] = useState(false);
@@ -152,7 +151,7 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
   const drag = useRef<{ id: number; x: number; y: number; left: number; top: number; width: number; height: number; resize: boolean } | null>(null);
 
   useEffect(() => {
-    if (ticketOpenRequest) { setTicketsOpen(true); setAspectReviewOpen(false); }
+    if (ticketOpenRequest) { setSettingsOpen(false); setActiveModule("tickets"); }
   }, [ticketOpenRequest]);
 
   useEffect(() => {
@@ -245,32 +244,30 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
     return () => window.clearTimeout(timer);
   }, [refreshProjectTools]);
   useEffect(() => {
-    let refreshQueued = false;
     const onProjectChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ project?: string; paths?: string[] }>).detail;
-      if (detail?.project !== projectName || !detail.paths?.some((item) => item === ".Alpha_Workspace/harness" || item.startsWith(".Alpha_Workspace/harness/")) || refreshQueued) return;
-      refreshQueued = true;
-      window.setTimeout(() => { refreshQueued = false; }, 150);
-      void refreshConversations().then((items) => {
-        if (activeId && !busy) {
-          void api(`/api/harness?action=conversation&id=${encodeURIComponent(activeId)}`)
-            .then((value) => {
-              setMessages(restoreMessageTurns(value.messages || []));
-              setActivity(value.activity || []);
-              if (value.conversation?.roleId) setSelectedRoleId(value.conversation.roleId);
-            })
-            .catch(() => {});
-        } else if (!activeId && !busy && items.length) {
-          const changedId = detail?.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|jsonl)$/i)?.[1]).find(Boolean);
+      if (activeModule !== "chat" || detail?.project !== projectName) return;
+      const changedId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|jsonl)$/i)?.[1]).find(Boolean);
+      if (!changedId && !detail.paths?.includes("*")) return;
+      if (activeId && changedId && changedId !== activeId) return;
+      if (activeId && !busy) {
+        void api(`/api/harness?action=conversation&id=${encodeURIComponent(activeId)}`)
+          .then((value) => {
+            setMessages(restoreMessageTurns(value.messages || []));
+            setActivity(value.activity || []);
+            if (value.conversation?.roleId) setSelectedRoleId(value.conversation.roleId);
+          })
+          .catch(() => {});
+      } else if (!activeId && !busy) {
+        void refreshConversations().then((items) => {
           const latest = (changedId && items.find((item) => item.id === changedId)) || items.find((item) => item.activeTurnId);
           if (latest) void openConversationRef.current(latest.id);
-        }
-      }).catch(() => {});
-      void refreshRoles().catch(() => {});
+        }).catch(() => {});
+      }
     };
     window.addEventListener("alpha-workspace:project-changed", onProjectChanged);
     return () => window.removeEventListener("alpha-workspace:project-changed", onProjectChanged);
-  }, [projectName, activeId, busy, refreshConversations, refreshRoles]);
+  }, [projectName, activeModule, activeId, busy, refreshConversations]);
   useEffect(() => {
     let cancelled = false;
     void api(`/api/harness?action=models&provider=${roleProvider}`)
@@ -389,6 +386,7 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
   };
   const stopMove = (event: PointerEvent<HTMLElement>) => { if (drag.current?.id === event.pointerId) drag.current = null; };
   const activeConversation = conversations.find((item) => item.id === activeId);
+  const activeModuleLabel = activeModule === "tickets" ? "工单" : activeModule === "review" ? "审查" : "聊天";
   const visibleMessages = activeConversation?.activeTurnId && !messages.some((item) => item.role === "assistant" && item.turnId === activeConversation.activeTurnId)
     ? [...messages, { role: "assistant" as const, content: "", turnId: activeConversation.activeTurnId }]
     : messages;
@@ -399,14 +397,20 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
     <section ref={windowRef} className="harness-window" role="dialog" aria-modal="false" aria-label="Harness 聊天" style={{ ...(windowPosition ? { left: windowPosition.left, top: windowPosition.top, transform: "none" } : {}), ...(windowSize ? { width: windowSize.width, height: windowSize.height } : {}) }}>
       <header className="harness-window__header" onPointerDown={(event) => startMove(event)} onPointerMove={move} onPointerUp={stopMove} onPointerCancel={stopMove}>
         <div className="harness-window__brand"><span>H</span><strong>Harness Chat</strong><small>独立聊天环境</small></div>
-        <div className="harness-window__header-actions">{!settingsOpen ? <><button type="button" className="harness-window__ticket-button" aria-label={ticketsOpen ? "返回聊天" : "工单"} title={ticketsOpen ? "返回聊天" : "工单"} onClick={() => { setTicketsOpen((value) => !value); setAspectReviewOpen(false); }}>{ticketsOpen ? "聊天" : "工单"}</button><button type="button" className="harness-window__ticket-button" aria-label={aspectReviewOpen ? "返回聊天" : "Aspect 审查"} title={aspectReviewOpen ? "返回聊天" : "Aspect 审查"} onClick={() => { setAspectReviewOpen((value) => !value); setTicketsOpen(false); }}>{aspectReviewOpen ? "聊天" : "Aspect 审查"}</button></> : null}<button type="button" aria-label={settingsOpen ? "返回聊天" : "设置"} title={settingsOpen ? "返回聊天" : "设置"} onClick={() => { setSettingsOpen((value) => !value); setTicketsOpen(false); setAspectReviewOpen(false); setSettingsPage("roles"); }}>{settingsOpen ? "←" : "⚙"}</button><button type="button" aria-label="关闭 Harness" title="关闭" onClick={onClose}>×</button></div>
+        <div className="harness-window__header-actions"><button type="button" aria-label={settingsOpen ? `返回${activeModuleLabel}` : "设置"} title={settingsOpen ? `返回${activeModuleLabel}` : "设置"} onClick={() => { setSettingsOpen((value) => !value); setSettingsPage("roles"); }}>{settingsOpen ? "←" : "⚙"}</button><button type="button" aria-label="关闭 Harness" title="关闭" onClick={onClose}>×</button></div>
       </header>
+      {!settingsOpen ? <nav className="harness-window__module-tabs" role="tablist" aria-label="Harness 模块">
+        <button type="button" role="tab" id="harness-module-tab-chat" aria-selected={activeModule === "chat"} aria-controls="harness-module-panel-chat" onClick={() => setActiveModule("chat")}>聊天</button>
+        <button type="button" role="tab" id="harness-module-tab-tickets" aria-selected={activeModule === "tickets"} aria-controls="harness-module-panel-tickets" onClick={() => setActiveModule("tickets")}>工单</button>
+        <button type="button" role="tab" id="harness-module-tab-review" aria-selected={activeModule === "review"} aria-controls="harness-module-panel-review" onClick={() => setActiveModule("review")}>审查</button>
+      </nav> : null}
       <div className={`harness-window__body${settingsOpen ? " harness-window__body--settings" : ""}`}>
-        {!settingsOpen && aspectReviewOpen ? <HarnessAspectReviewPanel /> : !settingsOpen && ticketsOpen ? <HarnessTicketsPanel projectName={projectName} initialTicketId={ticketOpenRequest?.ticketId || ""} onClose={() => setTicketsOpen(false)} /> : <>
+        <section className="harness-window__module-panel harness-window__module-panel--chat" id="harness-module-panel-chat" role="tabpanel" aria-labelledby="harness-module-tab-chat" hidden={!settingsOpen && activeModule !== "chat"}>
+        {settingsOpen || activeModule === "chat" ? <>
         {!settingsOpen ? <aside className="harness-window__sidebar"><button type="button" className="harness-window__new" onClick={newConversation}>＋ 新对话</button><div className="harness-window__conversations">{conversations.map((item) => <button type="button" key={item.id} className={item.id === activeId ? "is-active" : ""} onClick={() => void openConversation(item.id)}><strong>{item.title || "新对话"}</strong><small>{item.activeTurnId ? "正在生成…" : new Date(item.updatedAt).toLocaleString("zh-CN", { hour12: false })}</small></button>)}</div></aside> : null}
         <main className="harness-window__chat">
           {settingsOpen ? <section className="harness-window__settings" aria-label="角色与模型设置">
-            <header className="harness-window__settings-header"><div><h2>Harness 设置</h2><p>角色预设与模型连接分开管理；聊天侧栏在设置期间隐藏。</p></div><button type="button" className="harness-window__settings-back" onClick={() => setSettingsOpen(false)}>返回聊天</button></header>
+            <header className="harness-window__settings-header"><div><h2>Harness 设置</h2><p>角色预设与模型连接分开管理；当前模块在设置期间隐藏。</p></div><button type="button" className="harness-window__settings-back" onClick={() => setSettingsOpen(false)}>返回{activeModuleLabel}</button></header>
             <nav className="harness-window__settings-tabs" role="tablist" aria-label="Harness 设置分页">
               <button type="button" role="tab" id="harness-settings-tab-roles" aria-selected={settingsPage === "roles"} aria-controls="harness-settings-panel" onClick={() => setSettingsPage("roles")}>角色预设</button>
               <button type="button" role="tab" id="harness-settings-tab-connections" aria-selected={settingsPage === "connections"} aria-controls="harness-settings-panel" onClick={() => setSettingsPage("connections")}>连接与用量</button>
@@ -521,7 +525,14 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
           {approvalRequest ? <section className="harness-window__approval" role="alert"><strong>Codex 请求操作确认</strong>{approvalRequest.params.reason ? <p>{approvalRequest.params.reason}</p> : null}{approvalRequest.params.message ? <p>{approvalRequest.params.message}</p> : null}{approvalRequest.params.command ? <><pre>{approvalRequest.params.command}</pre><small>工作目录：{approvalRequest.params.cwd || "未提供"}</small></> : null}{approvalRequest.params.grantRoot ? <p>请求写入权限：{approvalRequest.params.grantRoot}</p> : null}{approvalRequest.params.questions?.length ? <><p>{approvalRequest.params.questions.map((question) => [question.header, question.question].filter(Boolean).join("：")).join("\n")}</p><textarea aria-label="Codex 请求的补充信息" value={approvalAnswer} onChange={(event) => setApprovalAnswer(event.target.value)} /></> : null}{approvalRequest.method === "mcpServer/elicitation/request" ? <><p>MCP 请求的字段：{JSON.stringify(approvalRequest.params.requestedSchema || {})}</p><textarea aria-label="MCP 交互响应 JSON" value={approvalAnswer || "{}"} onChange={(event) => setApprovalAnswer(event.target.value)} /></> : null}<details><summary>请求详情</summary><pre>{JSON.stringify({ method: approvalRequest.method, params: approvalRequest.params }, null, 2)}</pre></details><div>{approvalRequest.canAccept ? <button type="button" disabled={approvalBusy} onClick={() => void resolveApproval("accept")}>允许</button> : <small>此类交互目前不能在 Harness 中填写，请在 Codex 客户端处理。</small>}<button type="button" disabled={approvalBusy} onClick={() => void resolveApproval("decline")}>拒绝</button></div></section> : null}
           {error ? <p className="harness-window__error" role="alert">{error}</p> : null}
         </main>
-        </>}
+        </> : null}
+        </section>
+        <section className="harness-window__module-panel" id="harness-module-panel-tickets" role="tabpanel" aria-labelledby="harness-module-tab-tickets" hidden={settingsOpen || activeModule !== "tickets"}>
+          {!settingsOpen && activeModule === "tickets" ? <HarnessTicketsPanel projectName={projectName} initialTicketId={ticketOpenRequest?.ticketId || ""} onClose={() => setActiveModule("chat")} /> : null}
+        </section>
+        <section className="harness-window__module-panel" id="harness-module-panel-review" role="tabpanel" aria-labelledby="harness-module-tab-review" hidden={settingsOpen || activeModule !== "review"}>
+          {!settingsOpen && activeModule === "review" ? <HarnessAspectReviewPanel /> : null}
+        </section>
       </div>
       <button type="button" className="harness-window__resize" aria-label="调整 Harness 浮窗大小" onPointerDown={(event) => startMove(event, true)} onPointerMove={move} onPointerUp={stopMove} onPointerCancel={stopMove} />
     </section>

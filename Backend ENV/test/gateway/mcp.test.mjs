@@ -186,15 +186,17 @@ test('MCP uses Streamable HTTP and exposes one action-based tool per resource', 
   assert.ok(['environment', 'domain', 'title'].every(field => !(field in aspectFields)));
 });
 
-test('Harness Backend MCP exposes only project reading and ownership tools', async t => {
+test('Harness Backend MCP exposes the Backend tool catalog while remaining project-scoped', async t => {
   const { origin, clients } = await startServer(t);
   const fixture = makeProject(t);
   const client = await connectHarness(origin, clients, fixture.name);
+  const externalClient = await connect(origin, clients);
   const { tools } = await client.listTools();
+  const { tools: externalTools } = await externalClient.listTools();
   const toolNames = tools.map(tool => tool.name).sort();
-  assert.deepEqual(toolNames, ['read_document', 'read_source', 'search', 'source_ownership', 'state', 'test_ownership']);
-  assert.ok(!toolNames.includes('project'));
-  assert.ok(!toolNames.includes('version_history'));
+  assert.deepEqual(toolNames, [...externalTools.map(tool => tool.name), 'read_document', 'read_source'].sort());
+  assert.ok(toolNames.includes('project'));
+  assert.ok(toolNames.includes('version_history'));
   const wrongProject = await client.callTool({ name: 'state', arguments: { project: 'another-project' } });
   assert.equal(wrongProject.isError, true);
   assert.match(wrongProject.content[0].text, /只允许访问项目/);

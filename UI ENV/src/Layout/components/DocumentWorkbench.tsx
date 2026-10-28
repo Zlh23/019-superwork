@@ -187,7 +187,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     };
     const onProjectChanged=(event:Event)=>{
       const detail=(event as CustomEvent<{project?:string;paths?:string[]}>).detail;
-      if(detail?.project!==project||!detail.paths?.some(item=>item===".Alpha_Workspace/harness"||item.startsWith(".Alpha_Workspace/harness/")))return;
+      if(detail?.project!==project||!detail.paths?.some(item=>item===".Alpha_Workspace/harness/tickets"||/\.Alpha_Workspace\/harness\/tickets\/[0-9a-f-]{36}\.json$/i.test(item)))return;
       const paths=detail.paths;
       refreshQueue=refreshQueue.then(()=>refreshTickets(paths));
     };
