@@ -37,6 +37,8 @@ export type ProjectSnapshotDTO = {
   versionHistory:VersionHistoryDTO;
   sourceOwnership:Record<string,{sha256:string;claims:Array<SourceClaim>}>;
   testOwnership:Record<string,TestOwnershipRecord>;
+  /** Environments whose full documents and ownership have been fetched on demand. */
+  loadedEnvironments?:string[];
 };
 export type HistoricalProjectSnapshotDTO = ProjectSnapshotDTO & {tag:string};
 export type ProjectTagCatalogDTO = {tags:string[]};

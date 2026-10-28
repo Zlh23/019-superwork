@@ -76,6 +76,17 @@ function isUnifiedDiagnostics(data:ProjectSnapshotDTO):boolean {
   return Array.isArray(data.errors) && Array.isArray(data.warnings);
 }
 
+function mergeEnvironmentOwnership<T extends {claims?:Array<{owner?:{aspect?:string}}>}>(current:Record<string,T>,incoming:Record<string,T>,environment:string):Record<string,T> {
+  const prefix=`${environment}.`;
+  const next={...current};
+  for(const [path,record] of Object.entries(current)){
+    if(!(record.claims||[]).some(claim=>claim.owner?.aspect?.startsWith(prefix)))continue;
+    const remaining=(record.claims||[]).filter(claim=>!claim.owner?.aspect?.startsWith(prefix));
+    if(remaining.length)next[path]={...record,claims:remaining};else delete next[path];
+  }
+  return {...next,...incoming};
+}
+
 export function useContextController(projects:string[]) {
   const [selected,setSelected]=useState("");
   const [loading,setLoading]=useState(false);
@@ -83,11 +94,54 @@ export function useContextController(projects:string[]) {
   const [error,setError]=useState("");
   const [focus,setFocus]=useState<WorkspaceFocus|null>(null);
   const [liveRevision,setLiveRevision]=useState(0);
+  const [tagRevision,setTagRevision]=useState(0);
+  const [loadingEnvironment,setLoadingEnvironment]=useState("");
+  const [loadedEnvironments,setLoadedEnvironments]=useState<Set<string>>(new Set());
   const generation=useRef(0);
+  const environmentRequests=useRef(new Map<string,Promise<ProjectSnapshotDTO|null>>());
+  const projectRef=useRef<ProjectSnapshotDTO|null>(null);
+  const projectRefreshTimer=useRef<number|null>(null);
+  const pendingProjectPaths=useRef(new Set<string>());
+  const pendingSnapshotRefresh=useRef(false);
   const focusRef=useRef<WorkspaceFocus|null>(null);
   const selectedRef=useRef("");
 
-  useEffect(()=>()=>{generation.current+=1;focusRef.current=null;selectedRef.current="";},[]);
+  const loadEnvironmentDetails=useCallback(async(name:string,environmentName:string)=>{
+    if(!name||!environmentName)return null;
+    const key=`${name}:${environmentName}`;
+    const pending=environmentRequests.current.get(key);
+    if(pending)return pending;
+    const request=(async()=>{
+      try {
+        const response=await fetch(`/api/project?${new URLSearchParams({name,view:"environment",environment:environmentName})}`,{cache:"no-store"});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Environment 详情读取失败");
+        if(name!==selectedRef.current||!Array.isArray(data.environments)||data.environments[0]?.name!==environmentName)return null;
+        setProject(current=>{
+          if(!current||current.name!==name)return current;
+          const nextEnvironments=current.environments.map(item=>item.name===environmentName?data.environments[0]:item);
+          return {...current,environments:nextEnvironments,sourceOwnership:mergeEnvironmentOwnership(current.sourceOwnership,data.sourceOwnership,environmentName),testOwnership:mergeEnvironmentOwnership(current.testOwnership,data.testOwnership,environmentName),loadedEnvironments:[...new Set([...(current.loadedEnvironments||[]),environmentName])]};
+        });
+        setLoadedEnvironments(current=>new Set(current).add(environmentName));
+        return data as ProjectSnapshotDTO;
+      } finally {
+        environmentRequests.current.delete(key);
+      }
+    })();
+    environmentRequests.current.set(key,request);
+    return request;
+  },[]);
+
+  const loadCatalog=useCallback(async(name:string)=>{
+    const response=await fetch(`/api/project?${new URLSearchParams({name,view:"catalog"})}`,{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"读取失败");
+    if(data.version!=="Alpha 1.22.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
+    return data as ProjectSnapshotDTO;
+  },[]);
+
+  useEffect(()=>{projectRef.current=project;},[project]);
+  useEffect(()=>()=>{generation.current+=1;focusRef.current=null;selectedRef.current="";if(projectRefreshTimer.current!==null)window.clearTimeout(projectRefreshTimer.current);},[]);
 
   const requestProjectSnapshot=useCallback(async(name:string)=>{
     const request=++generation.current;
@@ -99,7 +153,7 @@ export function useContextController(projects:string[]) {
     setSelected(name);
     setFocus(null);
     focusRef.current=null;
-    setLoading(Boolean(name));
+    setLoading(Boolean(name));setLoadingEnvironment("");setLoadedEnvironments(new Set());environmentRequests.current.clear();
     setError("");
     setProject(null);
     if(name)url.searchParams.set("project",name);else url.searchParams.delete("project");
@@ -108,47 +162,49 @@ export function useContextController(projects:string[]) {
     window.history.replaceState(null,"",url.pathname+url.search);
     if(!name){setLoading(false);return;}
     try {
-      const response=await fetch(`/api/project?${new URLSearchParams({name})}`,{cache:"no-store"});
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error || "读取失败");
+      const data=await loadCatalog(name);
       if(request !== generation.current)return;
-      if(data.version !== "Alpha 1.22.000" || !Array.isArray(data.environments) || !isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
       const environments=data.environments as EnvironmentDoc[];
       const targetFocus=requestedFocusId ? resolveFocusCode(environments,requestedFocusId) : saved;
       const validated=validateFocus(environments,targetFocus || firstFocus(environments));
       setProject(data);setFocus(validated);focusRef.current=validated;
+      if(validated?.envName){setLoadingEnvironment(validated.envName);await loadEnvironmentDetails(name,validated.envName);if(request!==generation.current)return;setLoadedEnvironments(new Set([validated.envName]));setLoadingEnvironment("");}
       const currentUrl=new URL(window.location.href);
       currentUrl.searchParams.delete("view");
       writeFocusToUrl(currentUrl,validated);
       window.history.replaceState(null,"",currentUrl.pathname+currentUrl.search);
       writePersistedFocus(name,validated);
     } catch(err) {
+      setLoadingEnvironment("");
       if(request === generation.current){setError(err instanceof Error ? err.message : "读取失败");setFocus(null);focusRef.current=null;}
     } finally {if(request === generation.current)setLoading(false);}
-  },[]);
+  },[loadCatalog,loadEnvironmentDetails]);
 
   const refreshProjectSnapshot=useCallback(async(name=selectedRef.current)=>{
     if(!name||name!==selectedRef.current)return;
     const request=++generation.current;
     const preservedFocus=focusRef.current;
     try {
-      const response=await fetch(`/api/project?${new URLSearchParams({name})}`,{cache:"no-store"});
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error || "读取失败");
+      const data=await loadCatalog(name);
       if(request!==generation.current||name!==selectedRef.current)return;
-      if(data.version!=="Alpha 1.22.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
       const environments=data.environments as EnvironmentDoc[];
       const validated=validateFocus(environments,preservedFocus||firstFocus(environments));
-      setProject(data);setFocus(validated);focusRef.current=validated;
+      const currentProject=projectRef.current;
+      const loaded=new Set(currentProject?.loadedEnvironments||[]);
+      const preservedDetails=currentProject?.name===name?currentProject.environments.filter(item=>loaded.has(item.name)):[];
+      const catalogWithDetails={...data,environments:data.environments.map(item=>preservedDetails.find(detail=>detail.name===item.name)||item),sourceOwnership:currentProject?.name===name?currentProject.sourceOwnership:{},testOwnership:currentProject?.name===name?currentProject.testOwnership:{},loadedEnvironments:[...loaded]};
+      setProject(catalogWithDetails);setFocus(validated);focusRef.current=validated;
+      if(validated?.envName){setLoadingEnvironment(validated.envName);await loadEnvironmentDetails(name,validated.envName);if(request!==generation.current||name!==selectedRef.current)return;setLoadingEnvironment("");}
       const url=new URL(window.location.href);
       writeFocusToUrl(url,validated);
       window.history.replaceState(null,"",url.pathname+url.search);
       if(validated)writePersistedFocus(name,validated);
       setError("");
     } catch(err) {
+      setLoadingEnvironment("");
       if(request===generation.current&&name===selectedRef.current)setError(err instanceof Error?err.message:"读取失败");
     }
-  },[]);
+  },[loadCatalog,loadEnvironmentDetails]);
 
   useEffect(()=>{
     const requested=new URLSearchParams(window.location.search).get("project");
@@ -172,17 +228,29 @@ export function useContextController(projects:string[]) {
       }
       if(event.type!=="snapshot"&&event.type!=="project-changed")return;
       window.dispatchEvent(new window.CustomEvent("alpha-workspace:project-changed",{detail:event}));
+      if(event.type==="snapshot")pendingSnapshotRefresh.current=true;
       const paths=event.paths||[];
       const harnessOnly=paths.length>0&&paths.every(item=>item===".Alpha_Workspace/harness"||item.startsWith(".Alpha_Workspace/harness/"));
       if(harnessOnly)return;
-      setLiveRevision(current=>current+1);
-      void refreshProjectSnapshot(name);
+      paths.forEach(item=>pendingProjectPaths.current.add(item));
+      if(projectRefreshTimer.current!==null)window.clearTimeout(projectRefreshTimer.current);
+      projectRefreshTimer.current=window.setTimeout(()=>{
+        projectRefreshTimer.current=null;
+        const changedPaths=[...pendingProjectPaths.current];
+        pendingProjectPaths.current.clear();
+        const fullRefresh=pendingSnapshotRefresh.current;
+        pendingSnapshotRefresh.current=false;
+        setLiveRevision(current=>current+1);
+        if(changedPaths.some(item=>item===".git/refs/tags"||item.startsWith(".git/refs/tags/")||item===".git/packed-refs"))setTagRevision(current=>current+1);
+        if(fullRefresh||changedPaths.some(item=>item.startsWith(".Alpha_Workspace/")||item==="*"))void refreshProjectSnapshot(name);
+        else if(focusRef.current?.envName)void loadEnvironmentDetails(name,focusRef.current.envName);
+      },120);
     };
     stream.addEventListener("snapshot",handle);
     stream.addEventListener("project-changed",handle);
     stream.addEventListener("catalog-changed",handle);
     return ()=>stream.close();
-  },[project?.name,selected,refreshProjectSnapshot]);
+  },[project?.name,selected,refreshProjectSnapshot,loadEnvironmentDetails]);
 
   const setDocsFocus=useCallback((target:FocusInput)=>{
     const env=project?.environments.find(item=>item.name===target.envName);
@@ -195,6 +263,7 @@ export function useContextController(projects:string[]) {
       rev:(focusRef.current?.rev || 0)+1,
     })!;
     focusRef.current=next;setFocus(next);
+    if(!(projectRef.current?.loadedEnvironments||[]).includes(next.envName)){setLoadingEnvironment(next.envName);void loadEnvironmentDetails(selectedRef.current,next.envName).catch(error=>setError(error instanceof Error?error.message:"Environment 详情读取失败")).finally(()=>setLoadingEnvironment(current=>current===next.envName?"":current));}
     if(selectedRef.current) {
       writePersistedFocus(selectedRef.current,next);
       const url=new URL(window.location.href);
@@ -203,10 +272,10 @@ export function useContextController(projects:string[]) {
       writeFocusToUrl(url,next);
       window.history.replaceState(null,"",url.pathname+url.search);
     }
-  },[project]);
+  },[project,loadEnvironmentDetails]);
 
   const documentView=useMemo(()=>resolveDocumentNavigation(project?.environments || [],focus),[project,focus]);
 
-  return {selected,loading,project,error,focus,documentView,setDocsFocus,requestProjectSnapshot,refreshProjectSnapshot,liveRevision};
+  return {selected,loading,loadingEnvironment,loadedEnvironments,project,error,focus,documentView,setDocsFocus,requestProjectSnapshot,refreshProjectSnapshot,liveRevision,tagRevision};
 }
 export type ContextController=ReturnType<typeof useContextController>;

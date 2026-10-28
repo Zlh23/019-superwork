@@ -1,9 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
-import { HarnessTicketsPanel } from "./HarnessTicketsPanel";
-import { HarnessAspectReviewPanel } from "./HarnessAspectReviewPanel";
+import { useProjectEventListener } from "@/Context/useProjectEvents";
+const HarnessTicketsPanel=dynamic(()=>import("./HarnessTicketsPanel").then(module=>module.HarnessTicketsPanel),{loading:()=> <div className="harness-module-loading">正在加载工单…</div>});
+const HarnessAspectReviewPanel=dynamic(()=>import("./HarnessAspectReviewPanel").then(module=>module.HarnessAspectReviewPanel),{loading:()=> <div className="harness-module-loading">正在加载审查…</div>});
 
 type Model = { model: string; displayName: string; description?: string; defaultReasoningEffort?: string; supportedReasoningEfforts?: Array<{ effort: string; description?: string }> };
 type HarnessRole = { id: string; name: string; description: string; provider: "local" | "codex"; model: string; configuration?: string; allowedTools?: string[]; rolePrompt: string; createdAt: string; updatedAt: string };
@@ -240,34 +242,30 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
     return () => { cancelled = true; };
   }, [applyStatus]);
   useEffect(() => {
+    if (!settingsOpen) return;
     const timer = window.setTimeout(() => { void refreshProjectTools(); }, 0);
     return () => window.clearTimeout(timer);
-  }, [refreshProjectTools]);
-  useEffect(() => {
-    const onProjectChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ project?: string; paths?: string[] }>).detail;
-      if (activeModule !== "chat" || detail?.project !== projectName) return;
-      const changedId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|jsonl)$/i)?.[1]).find(Boolean);
-      if (!changedId && !detail.paths?.includes("*")) return;
-      if (activeId && changedId && changedId !== activeId) return;
-      if (activeId && !busy) {
-        void api(`/api/harness?action=conversation&id=${encodeURIComponent(activeId)}`)
-          .then((value) => {
-            setMessages(restoreMessageTurns(value.messages || []));
-            setActivity(value.activity || []);
-            if (value.conversation?.roleId) setSelectedRoleId(value.conversation.roleId);
-          })
-          .catch(() => {});
-      } else if (!activeId && !busy) {
-        void refreshConversations().then((items) => {
-          const latest = (changedId && items.find((item) => item.id === changedId)) || items.find((item) => item.activeTurnId);
-          if (latest) void openConversationRef.current(latest.id);
-        }).catch(() => {});
-      }
-    };
-    window.addEventListener("alpha-workspace:project-changed", onProjectChanged);
-    return () => window.removeEventListener("alpha-workspace:project-changed", onProjectChanged);
-  }, [projectName, activeModule, activeId, busy, refreshConversations]);
+  }, [settingsOpen, refreshProjectTools]);
+  useProjectEventListener(projectName, detail => {
+    if (activeModule !== "chat") return;
+    const changedId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|jsonl)$/i)?.[1]).find(Boolean);
+    if (!changedId && !detail.paths?.includes("*")) return;
+    if (activeId && changedId && changedId !== activeId) return;
+    if (activeId && !busy) {
+      void api(`/api/harness?action=conversation&id=${encodeURIComponent(activeId)}`)
+        .then((value) => {
+          setMessages(restoreMessageTurns(value.messages || []));
+          setActivity(value.activity || []);
+          if (value.conversation?.roleId) setSelectedRoleId(value.conversation.roleId);
+        })
+        .catch(() => {});
+    } else if (!activeId && !busy) {
+      void refreshConversations().then((items) => {
+        const latest = (changedId && items.find((item) => item.id === changedId)) || items.find((item) => item.activeTurnId);
+        if (latest) void openConversationRef.current(latest.id);
+      }).catch(() => {});
+    }
+  });
   useEffect(() => {
     let cancelled = false;
     void api(`/api/harness?action=models&provider=${roleProvider}`)
@@ -531,7 +529,7 @@ export function HarnessWindow({ onClose, projectName, ticketOpenRequest }: { onC
           {!settingsOpen && activeModule === "tickets" ? <HarnessTicketsPanel projectName={projectName} initialTicketId={ticketOpenRequest?.ticketId || ""} onClose={() => setActiveModule("chat")} /> : null}
         </section>
         <section className="harness-window__module-panel" id="harness-module-panel-review" role="tabpanel" aria-labelledby="harness-module-tab-review" hidden={settingsOpen || activeModule !== "review"}>
-          {!settingsOpen && activeModule === "review" ? <HarnessAspectReviewPanel /> : null}
+          {!settingsOpen && activeModule === "review" ? <HarnessAspectReviewPanel projectName={projectName} /> : null}
         </section>
       </div>
       <button type="button" className="harness-window__resize" aria-label="调整 Harness 浮窗大小" onPointerDown={(event) => startMove(event, true)} onPointerMove={move} onPointerUp={stopMove} onPointerCancel={stopMove} />

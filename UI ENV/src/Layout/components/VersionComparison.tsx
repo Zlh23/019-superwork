@@ -64,7 +64,7 @@ export function VersionComparison({ projectId, refreshKey = 0, currentVersionLab
       })
       .finally(() => { if (request === historyGeneration.current) onHistoryLoadingChange?.(false); });
     return () => controller.abort();
-  }, [projectId, selectedTag, refreshKey, onHistoryProjectChange, onHistoryLoadingChange]);
+  }, [projectId, selectedTag, onHistoryProjectChange, onHistoryLoadingChange]);
 
   const onTagChange=(event:React.ChangeEvent<HTMLSelectElement>)=>{
     const tag=event.target.value;

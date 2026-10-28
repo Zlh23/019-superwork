@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
 import { WorkspaceSplit } from "@/Layout/workspace/WorkspaceLayout";
+import { useProjectEventListener } from "@/Context/useProjectEvents";
 
 type TicketStatus = "queued" | "active" | "review" | "approved";
 type TicketPlanStep = { id: string; title: string; status: "pending" | "in_progress" | "completed" | "blocked"; detail?: string };
@@ -139,36 +140,27 @@ export function HarnessTicketsPanel({ projectName, initialTicketId = "", onClose
     } catch { /* A later project event can retry the read. */ }
   }, []);
 
-  useEffect(() => {
-    const onProjectChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ project?: string; paths?: string[] }>).detail;
-      if (detail?.project !== projectName) return;
-      const ticketId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/tickets\/([0-9a-f-]{36})\.json$/i)?.[1]).find(Boolean);
-      const changedConversationId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|events\.jsonl)$/i)?.[1]).find(Boolean);
-      const selectedConversationId = selected?.conversationId;
-      if (!ticketId && (!changedConversationId || changedConversationId !== selectedConversationId) && !detail.paths?.includes(".Alpha_Workspace/harness/tickets")) return;
-      pendingRefresh.current = {
-        selectedTicketId: ticketId === selectedIdRef.current ? ticketId : pendingRefresh.current.selectedTicketId,
-        listChanged: pendingRefresh.current.listChanged || !!ticketId || !!detail.paths?.includes(".Alpha_Workspace/harness/tickets"),
-        conversationChanged: pendingRefresh.current.conversationChanged || changedConversationId === selectedConversationId,
-      };
-      if (refreshTimer.current !== null) return;
-      refreshTimer.current = window.setTimeout(() => {
-        refreshTimer.current = null;
-        const pending = pendingRefresh.current;
-        pendingRefresh.current = { listChanged: false, conversationChanged: false };
-        if (pending.selectedTicketId) void load(pending.selectedTicketId);
-        else if (pending.listChanged) void refreshTicketList();
-        else if (pending.conversationChanged) void refreshSelectedTicket();
-      }, 250);
+  useProjectEventListener(projectName, detail => {
+    const ticketId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/tickets\/([0-9a-f-]{36})\.json$/i)?.[1]).find(Boolean);
+    const changedConversationId = detail.paths?.map((item) => item.match(/\.Alpha_Workspace\/harness\/conversations\/([0-9a-f-]{36})\.(?:json|events\.jsonl)$/i)?.[1]).find(Boolean);
+    const selectedConversationId = selected?.conversationId;
+    if (!ticketId && (!changedConversationId || changedConversationId !== selectedConversationId) && !detail.paths?.includes(".Alpha_Workspace/harness/tickets")) return;
+    pendingRefresh.current = {
+      selectedTicketId: ticketId === selectedIdRef.current ? ticketId : pendingRefresh.current.selectedTicketId,
+      listChanged: pendingRefresh.current.listChanged || !!ticketId || !!detail.paths?.includes(".Alpha_Workspace/harness/tickets"),
+      conversationChanged: pendingRefresh.current.conversationChanged || changedConversationId === selectedConversationId,
     };
-    window.addEventListener("alpha-workspace:project-changed", onProjectChanged);
-    return () => {
-      window.removeEventListener("alpha-workspace:project-changed", onProjectChanged);
-      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
+    if (refreshTimer.current !== null) return;
+    refreshTimer.current = window.setTimeout(() => {
       refreshTimer.current = null;
-    };
-  }, [load, projectName, refreshSelectedTicket, refreshTicketList, selected?.conversationId]);
+      const pending = pendingRefresh.current;
+      pendingRefresh.current = { listChanged: false, conversationChanged: false };
+      if (pending.selectedTicketId) void load(pending.selectedTicketId);
+      else if (pending.listChanged) void refreshTicketList();
+      else if (pending.conversationChanged) void refreshSelectedTicket();
+    }, 250);
+  });
+  useEffect(() => () => { if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current); }, []);
 
   // Reveal externally selected tickets and follow their lifecycle without changing it.
   useEffect(() => {

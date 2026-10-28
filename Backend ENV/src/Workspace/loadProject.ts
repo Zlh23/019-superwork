@@ -8,15 +8,16 @@ const { readProject } = require("../ProjectDocuments/readProject.cjs");
 const { validateDocumentRules } = require("../FileRules/public.cjs");
 const { withDocumentFiles } = require("../shared/documentFiles.cjs");
 export type ProjectResult = {status:number;body:Record<string,unknown>};
-export function loadProject(name:string):ProjectResult {
+export type ProjectLoadOptions = {scope?:"catalog"|"environment";environment?:string};
+export function loadProject(name:string,options:ProjectLoadOptions={}):ProjectResult {
   return withDocumentFiles(()=>{
     const dir=safeProjectDir(name);
     if(!dir)return {status:400,body:{error:"非法项目名"}};
     const docsDir=path.join(dir,".Alpha_Workspace");
     if(!fs.existsSync(path.join(docsDir,"project.json")))return {status:404,body:{error:"没有 .Alpha_Workspace/project.json"}};
     try {
-      const model=readProject(docsDir);
-      const diagnostics=validateDocumentRules(docsDir,{workspace:model});
+      const model=readProject(docsDir,options);
+      const diagnostics=options.scope==="catalog"?{errors:[],warnings:[]}:validateDocumentRules(docsDir,{workspace:model});
       // Source and test ownership validation enriches the loaded document model
       // with resolved file lists and line statistics.
       const responseModel=structuredClone(model);

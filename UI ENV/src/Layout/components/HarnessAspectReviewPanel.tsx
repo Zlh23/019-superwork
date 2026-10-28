@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MarkdownView } from "@/Documents/components/MarkdownView";
+import { useProjectEventListener } from "@/Context/useProjectEvents";
 
 type ReviewAspect = { path: string; environment: string; domain: string; aspect: string; featureCount: number };
 type ReviewRole = { id: string; name: string; provider: "local" | "codex"; model: string };
@@ -26,7 +27,7 @@ async function postJson<T>(body: unknown): Promise<T> {
   return result;
 }
 
-export function HarnessAspectReviewPanel() {
+export function HarnessAspectReviewPanel({ projectName }: { projectName: string }) {
   const [aspects, setAspects] = useState<ReviewAspect[]>([]);
   const [roles, setRoles] = useState<ReviewRole[]>([]);
   const [reviewerRoleName, setReviewerRoleName] = useState("Aspect 审查员");
@@ -41,34 +42,41 @@ export function HarnessAspectReviewPanel() {
   const reviewerRole = useMemo(() => roles.find((role) => role.name === reviewerRoleName) || null, [roles, reviewerRoleName]);
   const activeRun = reports.find((report) => report.status === "running" || report.status === "queued");
 
-  const refresh = useCallback(async () => {
-    const [catalog, reportList] = await Promise.all([
-      getJson<{ aspects: ReviewAspect[]; roles: ReviewRole[]; reviewerRoleName: string }>("/api/harness?action=aspect-review-catalog"),
-      getJson<{ reports: ReviewRun[] }>("/api/harness?action=aspect-reviews"),
-    ]);
+  const refreshCatalog = useCallback(async () => {
+    const catalog = await getJson<{ aspects: ReviewAspect[]; roles: ReviewRole[]; reviewerRoleName: string }>("/api/harness?action=aspect-review-catalog");
     setAspects(catalog.aspects);
     setRoles(catalog.roles);
     setReviewerRoleName(catalog.reviewerRoleName);
-    setReports(reportList.reports);
     if (!sourceRoleId && catalog.roles.length) setSourceRoleId(catalog.roles[0].id);
+  }, [sourceRoleId]);
+
+  const refreshReports = useCallback(async () => {
+    const reportList = await getJson<{ reports: ReviewRun[] }>("/api/harness?action=aspect-reviews");
+    setReports(reportList.reports);
     const nextSelected = selectedReportId || reportList.reports.find((report) => report.status === "running" || report.status === "queued")?.id || reportList.reports[0]?.id || "";
     if (nextSelected) {
       setSelectedReportId(nextSelected);
       const response = await getJson<{ report: ReviewRun }>(`/api/harness?action=aspect-review&id=${encodeURIComponent(nextSelected)}`);
       setDetail(response.report);
     } else setDetail(null);
-  }, [selectedReportId, sourceRoleId]);
+  }, [selectedReportId]);
 
-  useEffect(() => { void refresh().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason))); }, [refresh]);
+  useEffect(() => { void Promise.all([refreshCatalog(), refreshReports()]).catch((reason) => setError(reason instanceof Error ? reason.message : String(reason))); }, [refreshCatalog, refreshReports]);
+  useProjectEventListener(projectName, changed => {
+    if (changed.paths?.some(path => path.includes(".Alpha_Workspace/harness/aspect-reviews"))) {
+      void refreshReports().catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+    }
+  });
   useEffect(() => {
-    const timer = window.setInterval(() => { void refresh().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason))); }, activeRun ? 1200 : 6000);
+    if (!activeRun) return;
+    const timer = window.setInterval(() => { void refreshReports().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason))); }, 5000);
     return () => window.clearInterval(timer);
-  }, [activeRun, refresh]);
+  }, [activeRun, refreshReports]);
 
   const createRole = async () => {
     if (!sourceRoleId) return;
     setBusy(true); setError("");
-    try { await postJson({ action: "aspect-review-role-create", sourceRoleId }); await refresh(); }
+    try { await postJson({ action: "aspect-review-role-create", sourceRoleId }); await refreshCatalog(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
   };
@@ -79,7 +87,7 @@ export function HarnessAspectReviewPanel() {
       const response = await postJson<{ report: ReviewRun }>({ action: "aspect-review-start", aspectPaths: selected });
       setSelectedReportId(response.report.id);
       setDetail(response.report);
-      await refresh();
+      await refreshReports();
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
   };

@@ -78,8 +78,8 @@ function readJson(docsDir, filename) {
   }
 }
 
-function loadWorkspaceDocs(docsDir, projectOverride) {
-    const projectJson = projectOverride === undefined ? readJson(docsDir, "project.json") : projectOverride;
+function loadWorkspaceDocs(docsDir, projectOverride, options = {}) {
+    let projectJson = projectOverride === undefined ? readJson(docsDir, "project.json") : projectOverride;
     if (!projectJson || typeof projectJson !== "object" || Array.isArray(projectJson)) {
       throw new Error("project.json 顶层必须为对象");
     }
@@ -94,6 +94,72 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
     if (typeof projectJson.summaryMarkdown !== "string") throw new Error("project.json 缺少 summaryMarkdown");
     if (projectJson.versionLabel !== undefined && typeof projectJson.versionLabel !== "string") throw new Error("project.json versionLabel 无效");
     if (!Array.isArray(projectJson.environments)) throw new Error("project.json 缺少 environments 数组");
+    if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
+      throw new Error("project.json 缺少 sourceOwnership 对象");
+    }
+    if (projectJson.testOwnership !== undefined && (!projectJson.testOwnership || typeof projectJson.testOwnership !== "object" || Array.isArray(projectJson.testOwnership))) {
+      throw new Error("project.json testOwnership 必须为对象");
+    }
+    const catalogSourceOwnership = options.scope === "catalog" ? projectJson.sourceOwnership : undefined;
+    const catalogOwnershipSummary = {};
+    if (catalogSourceOwnership) {
+      for (const [file, record] of Object.entries(catalogSourceOwnership)) {
+        if (!record || typeof record !== "object" || !Array.isArray(record.claims)) continue;
+        catalogOwnershipSummary[file] = {
+          sha256: typeof record.sha256 === "string" ? record.sha256 : "",
+          claims: record.claims.filter((claim) => claim?.owner?.kind === "feature" && typeof claim.owner.aspect === "string" &&
+            typeof claim.owner.groupTitle === "string" && typeof claim.owner.featureSummary === "string" && Array.isArray(claim.ranges))
+            .map((claim) => ({ owner: { ...claim.owner }, ranges: claim.ranges.map((range) => Array.isArray(range) ? [...range] : range) })),
+        };
+      }
+    }
+    const catalogStatsByAspect = new Map();
+    const catalogStatsByFeature = new Map();
+    if (catalogSourceOwnership) {
+      for (const [file, record] of Object.entries(catalogSourceOwnership)) {
+        if (!record || typeof record !== "object" || !Array.isArray(record.claims)) continue;
+        for (const claim of record.claims) {
+          const owner = claim?.owner;
+          if (owner?.kind !== "feature" || typeof owner.aspect !== "string" || typeof owner.groupTitle !== "string" || typeof owner.featureSummary !== "string") continue;
+          const ranges = Array.isArray(claim.ranges) ? claim.ranges : [];
+          const lineCount = ranges.reduce((total, [start, end]) => total + (Number.isSafeInteger(start) && Number.isSafeInteger(end) && end >= start ? end - start + 1 : 0), 0);
+          const add = (index, key) => {
+            const files = index.get(key) || new Map();
+            const previous = files.get(file) || { path: file, lineCount: 0, ranges: [] };
+            files.set(file, { path: file, lineCount: previous.lineCount + lineCount, ranges: [...previous.ranges, ...ranges] });
+            index.set(key, files);
+          };
+          add(catalogStatsByAspect, owner.aspect);
+          add(catalogStatsByFeature, JSON.stringify([owner.aspect, owner.groupTitle, owner.featureSummary]));
+        }
+      }
+    }
+    if (options.scope === "catalog") {
+      projectJson = { ...projectJson, sourceOwnership: catalogOwnershipSummary, testOwnership: {} };
+    } else if (options.scope === "environment") {
+      const environmentName = options.environment;
+      if (typeof environmentName !== "string" || !environmentName.trim()) throw new Error("缺少有效的 Environment 名称");
+      const environment = projectJson.environments.find((item) => item?.name === environmentName);
+      if (!environment) throw new Error("Environment 不存在");
+      const prefix = environmentName + ".";
+      const belongsToEnvironment = (owner) => {
+        const aspect = typeof owner === "string" ? owner : owner?.aspect;
+        return typeof aspect === "string" && aspect.startsWith(prefix);
+      };
+      const sourceOwnership = {};
+      for (const [file, record] of Object.entries(projectJson.sourceOwnership || {})) {
+        const claims = Array.isArray(record) ? record.filter(belongsToEnvironment) : (record?.claims || []).filter((claim) => belongsToEnvironment(claim.owner || claim));
+        if (claims.length) sourceOwnership[file] = Array.isArray(record) ? claims : { ...record, claims };
+      }
+      const testOwnership = {};
+      for (const [file, record] of Object.entries(projectJson.testOwnership || {})) {
+        const claims = (record?.claims || []).filter((claim) => belongsToEnvironment(claim.owner));
+        if (claims.length) testOwnership[file] = { ...record, claims };
+      }
+      projectJson = { ...projectJson, environments: [environment], sourceOwnership, testOwnership };
+    } else if (options.scope !== undefined) {
+      throw new Error("不支持的项目文档加载范围");
+    }
     if (!projectJson.sourceOwnership || typeof projectJson.sourceOwnership !== "object" || Array.isArray(projectJson.sourceOwnership)) {
       throw new Error("project.json 缺少 sourceOwnership 对象");
     }
@@ -161,10 +227,15 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
         if (!domain || typeof domain.name !== "string" || !domain.name.trim()) throw new Error("domains[] 缺少 name");
         if (typeof domain.introMarkdown !== "string") throw new Error(`domains[].introMarkdown 无效（${domain.name}）`);
         if (!Array.isArray(domain.aspects)) throw new Error(`domains[].aspects 不是数组（${domain.name}）`);
-        if (domain.externalInterfaces !== undefined && (!Array.isArray(domain.externalInterfaces) || domain.externalInterfaces.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" || (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") || Object.hasOwn(feature, "state") || (feature.title !== undefined && (typeof feature.title !== "string" || !feature.title.trim()))))) throw new Error(`domains[].externalInterfaces 无效（${domain.name}）`);
+        if (domain.externalInterfaces !== undefined && (!Array.isArray(domain.externalInterfaces) || domain.externalInterfaces.some((feature) => !feature || typeof feature.summary !== "string" || (options.scope !== "catalog" && typeof feature.descriptionMarkdown !== "string") || (options.scope !== "catalog" && feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") || (options.scope !== "catalog" && Object.hasOwn(feature, "state")) || (feature.title !== undefined && (typeof feature.title !== "string" || !feature.title.trim()))))) throw new Error(`domains[].externalInterfaces 无效（${domain.name}）`);
         if ((domain.externalInterfaces || []).some((feature) => feature.implementation !== undefined && feature.implementation !== null && (!feature.implementation || typeof feature.implementation !== "object" || Array.isArray(feature.implementation) || typeof feature.implementation.path !== "string" || !feature.implementation.path.trim() || feature.implementation.path.startsWith("/") || feature.implementation.path.includes("\\") || feature.implementation.path.includes("\0") || Object.keys(feature.implementation).some((key) => !["path", "line"].includes(key)) || feature.implementation.path.split("/").some((segment) => !segment || segment === "." || segment === "..") || !Number.isSafeInteger(feature.implementation.line) || feature.implementation.line < 1))) throw new Error(`domains[].externalInterfaces implementation 无效（${domain.name}）`);
         if (Object.hasOwn(domain, "interfaces")) throw new Error(`domains[].interfaces 已移除；接口必须位于 Interface Feature Group（${domain.name}）`);
 
+        const catalogStats = (aspectPath, groupTitle, summary) => {
+          const index = groupTitle === undefined ? catalogStatsByAspect : catalogStatsByFeature;
+          const key = groupTitle === undefined ? aspectPath : JSON.stringify([aspectPath, groupTitle, summary]);
+          return [...(index.get(key)?.values() || [])];
+        };
         const documents = domain.aspects.map((aspect) => {
           if (!aspect || typeof aspect.aspect !== "string" || !aspect.aspect.trim()) throw new Error("aspects[] 缺少 aspect");
           if (aspect.aspect === "Domain") throw new Error(`Domain 已不是 Aspect；请把外部接口迁移到 domains[].externalInterfaces（${domain.name}）`);
@@ -175,12 +246,12 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
             if (!group || typeof group.title !== "string" || !Array.isArray(group.features)) {
               throw new Error(`Feature Group 无效（${aspect.aspect}）`);
             }
-            if (group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
+            if (options.scope !== "catalog" && group.features.some((feature) => !feature || typeof feature.summary !== "string" || typeof feature.descriptionMarkdown !== "string" ||
               (feature.isFuture !== undefined && typeof feature.isFuture !== "boolean") || Object.hasOwn(feature, "state") ||
               (feature.title !== undefined && (typeof feature.title !== "string" || !feature.title.trim())))) {
               throw new Error(`Feature 字段类型无效（${aspect.aspect}/${group.title}）`);
             }
-            if (group.features.some((feature) => feature.implementation !== undefined && feature.implementation !== null &&
+            if (options.scope !== "catalog" && group.features.some((feature) => feature.implementation !== undefined && feature.implementation !== null &&
               (!feature.implementation || typeof feature.implementation !== "object" || Array.isArray(feature.implementation) ||
                 typeof feature.implementation.path !== "string" || !feature.implementation.path.trim() ||
                 feature.implementation.path.startsWith("/") || feature.implementation.path.includes("\\") || feature.implementation.path.includes("\0") ||
@@ -190,11 +261,16 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
               throw new Error(`Feature implementation 无效（${aspect.aspect}/${group.title}）`);
             }
           }
-          const featureGroups = aspect.featureGroups.map((group) => ({
-            ...group,
-            features: group.features.map((feature) => ({ ...feature, isFuture: feature.isFuture ?? false })),
-          }));
-          const markdown = [
+          const aspectPath = `${env.name}.${domain.name}.${aspect.aspect}`;
+          const featureGroups = aspect.featureGroups
+            .map((group) => ({
+              title: group.title,
+              features: group.features.map((feature) => options.scope === "catalog"
+                ? { summary: feature.summary, descriptionMarkdown: "", isFuture: feature.isFuture ?? false,
+                    ...(feature.title === undefined ? {} : { title: feature.title }) }
+                : { ...feature, isFuture: feature.isFuture ?? false }),
+            }));
+          const markdown = options.scope === "catalog" ? "" : [
             `# ${aspect.aspect}`,
             ...featureGroups.flatMap((group) => [
               `\n## ${group.title}`,
@@ -203,15 +279,20 @@ function loadWorkspaceDocs(docsDir, projectOverride) {
           ].join("\n");
           return {
             aspect: aspect.aspect,
-            path: `${env.name}.${domain.name}.${aspect.aspect}`,
+            path: aspectPath,
             markdown,
             reading: { featureGroups },
+            ...(options.scope === "catalog" ? { resolvedImplementationFiles: catalogStats(aspectPath).map((item) => item.path), resolvedImplementationFileStats: catalogStats(aspectPath) } : {}),
           };
         });
+        const externalAspectPath = `${env.name}.${domain.name}`;
         return {
           name: domain.name,
-          intro: domain.introMarkdown || "",
-          externalInterfaces: (domain.externalInterfaces || []).map((feature) => ({ ...feature, isFuture: feature.isFuture ?? false })),
+          intro: options.scope === "catalog" ? "" : domain.introMarkdown || "",
+          externalInterfaces: (domain.externalInterfaces || []).map((feature) => options.scope === "catalog"
+            ? { summary: feature.summary, descriptionMarkdown: "", isFuture: feature.isFuture ?? false,
+                ...(feature.title === undefined ? {} : { title: feature.title }) }
+            : { ...feature, isFuture: feature.isFuture ?? false }),
           documents,
         };
       });

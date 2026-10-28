@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { listenForWorkbenchConsoleRequest, publishWorkbenchConsoleSnapshot, type WorkbenchExecutionJob } from "@/shared/environmentRuntime";
+import { useProjectEventListener } from "@/Context/useProjectEvents";
 
 function withoutOutput(job: WorkbenchExecutionJob): WorkbenchExecutionJob {
   return { ...job, output: "" };
@@ -16,6 +17,9 @@ export function DiagnosticsConsolePanel({ project, activeEnvironment, errors, wa
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const summaryRef = useRef<HTMLElement>(null);
   const [problemsOpen,setProblemsOpen]=useState(false);
+  const [diagnostics,setDiagnostics]=useState<{project:string;errors:string[];warnings:string[]}|null>(null);
+  const [diagnosticsLoading,setDiagnosticsLoading]=useState(false);
+  const [diagnosticsError,setDiagnosticsError]=useState("");
   const [popoverPosition,setPopoverPosition]=useState({top:0,right:0});
   const [environmentSelection, setEnvironmentSelection] = useState({
     sourceEnvironment: activeEnvironment,
@@ -25,6 +29,26 @@ export function DiagnosticsConsolePanel({ project, activeEnvironment, errors, wa
     setEnvironmentSelection({ sourceEnvironment: activeEnvironment, selectedEnvironment: activeEnvironment });
   }
   const environmentName = environmentSelection.selectedEnvironment || activeEnvironment;
+  const currentDiagnostics=diagnostics?.project===project?diagnostics:{project,errors,warnings};
+  const count=diagnostics?.project===project?diagnostics.errors.length+diagnostics.warnings.length:null;
+  const loadDiagnostics=useCallback(async()=>{
+    if(!project)return;
+    setDiagnosticsLoading(true);setDiagnosticsError("");
+    try{
+      const response=await fetch(`/api/project?${new URLSearchParams({name:project,view:"diagnostics"})}`,{cache:"no-store"});
+      const data=await response.json() as {errors?:string[];warnings?:string[];error?:string};
+      if(!response.ok)throw new Error(data.error||"读取项目问题失败");
+      setDiagnostics({project,errors:data.errors||[],warnings:data.warnings||[]});
+    }catch(error){setDiagnosticsError(error instanceof Error?error.message:"读取项目问题失败");}
+    finally{setDiagnosticsLoading(false);}
+  },[project]);
+  useEffect(()=>{if(problemsOpen&&diagnostics?.project!==project)void loadDiagnostics();},[diagnostics?.project,loadDiagnostics,problemsOpen,project]);
+  useProjectEventListener(project,changed=>{
+    if(changed.paths?.includes("*")||changed.paths?.some(path=>!path.startsWith(".Alpha_Workspace/harness/"))){
+      setDiagnostics(null);
+      if(problemsOpen)void loadDiagnostics();
+    }
+  });
   const updateJobs = useCallback((update: (current: WorkbenchExecutionJob[]) => WorkbenchExecutionJob[]) => {
     jobsRef.current = update(jobsRef.current).slice(-32).map(withoutOutput);
   }, []);
@@ -102,7 +126,6 @@ export function DiagnosticsConsolePanel({ project, activeEnvironment, errors, wa
     }
   }), [activeEnvironment, project, upsertJob]);
 
-  const count=errors.length+warnings.length;
   useLayoutEffect(()=>{
     if(!problemsOpen)return;
     const updatePosition=()=>{
@@ -127,13 +150,13 @@ export function DiagnosticsConsolePanel({ project, activeEnvironment, errors, wa
   },[problemsOpen]);
   const popover=problemsOpen&&typeof document!=="undefined"?createPortal(
     <div id="workbench-diagnostics-content" className="workbench-problems-popover" style={{top:popoverPosition.top,right:popoverPosition.right}} role="region" aria-label="问题详情">
-      {!errors.length && !warnings.length ? <p className="workbench-diagnostics-empty">无警告，无报错</p> : <ul>
-        {errors.map((error, index) => <li className="workbench-diagnostic-error" key={`error:${index}`}><span>错误</span>{error}</li>)}
-        {warnings.map((warning, index) => <li className="workbench-diagnostic-warning" key={`warning:${index}`}><span>警告</span>{warning}</li>)}
+      {diagnosticsLoading ? <p className="workbench-diagnostics-empty">正在读取问题详情…</p> : diagnosticsError ? <p className="workbench-diagnostics-empty" role="alert">{diagnosticsError}</p> : !currentDiagnostics.errors.length && !currentDiagnostics.warnings.length ? <p className="workbench-diagnostics-empty">无警告，无报错</p> : <ul>
+        {currentDiagnostics.errors.map((error, index) => <li className="workbench-diagnostic-error" key={`error:${index}`}><span>错误</span>{error}</li>)}
+        {currentDiagnostics.warnings.map((warning, index) => <li className="workbench-diagnostic-warning" key={`warning:${index}`}><span>警告</span>{warning}</li>)}
       </ul>}
     </div>,document.body):null;
   return <details ref={detailsRef} className="workbench-problems-disclosure" onToggle={event=>setProblemsOpen(event.currentTarget.open)}>
-    <summary ref={summaryRef} aria-label={`问题，共 ${count} 条`} aria-controls="workbench-diagnostics-content"><span>问题</span><span className="workbench-diagnostics-count">{count}</span></summary>
+    <summary ref={summaryRef} aria-label={count===null?"展开查看项目问题":`问题，共 ${count} 条`} aria-controls="workbench-diagnostics-content"><span>问题</span><span className="workbench-diagnostics-count">{count===null?"…":count}</span></summary>
     {popover}
   </details>;
 }

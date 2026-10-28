@@ -477,6 +477,26 @@ async function readTickets(): Promise<HarnessTicket[]> {
   return withTicketMutation(async () => ensureTicketSerialNumbers(await readTicketsRaw()));
 }
 
+async function readTicketById(id: string): Promise<HarnessTicket | null> {
+  await ensureConversationStore();
+  try {
+    const ticket = JSON.parse(await readFile(path.join(ticketsPath, `${id}.json`), "utf8")) as HarnessTicket;
+    return {
+      ...ticket,
+      type: ticket.type === "version_release" ? "version_release" : "task",
+      acceptanceCriteria: Array.isArray(ticket.acceptanceCriteria) ? ticket.acceptanceCriteria : [],
+      executionPlan: Array.isArray(ticket.executionPlan) ? ticket.executionPlan : [],
+    };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function ticketListSummary(ticket: HarnessTicket) {
+  return { id: ticket.id, serialNumber: ticket.serialNumber, type: ticket.type || "task", title: ticket.title, status: ticket.status, createdAt: ticket.createdAt, updatedAt: ticket.updatedAt };
+}
+
 async function writeTicket(value: HarnessTicket) {
   await ensureConversationStore();
   const target = path.join(ticketsPath, `${value.id}.json`);
@@ -518,6 +538,19 @@ async function listAspectReviews() {
     }
   }
   return reports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function aspectReviewListSummary(report: AspectReviewRun) {
+  return {
+    id: report.id,
+    title: report.title,
+    status: report.status,
+    currentIndex: report.currentIndex,
+    createdAt: report.createdAt,
+    completedAt: report.completedAt,
+    roleSnapshot: report.roleSnapshot,
+    items: report.items.map(({ aspectPath, status, startedAt, completedAt }) => ({ aspectPath, status, startedAt, completedAt })),
+  };
 }
 
 async function appendAspectReviewResult(token: string, aspectPath: string, result: string) {
@@ -1345,18 +1378,18 @@ export async function handleRequest(method: string, url: URL, rawBody: string, r
     if (action === "tools") return json({ tools: (await projectToolCatalog()).map((tool) => ({ name: tool.function.name, description: tool.function.description })) });
     if (action === "roles") return json({ roles: await readRoles() });
     if (action === "aspect-review-catalog") return json({ aspects: await readAspectCatalog(), roles: await readRoles(), reviewerRoleName: ASPECT_REVIEW_ROLE_NAME });
-    if (action === "aspect-reviews") return json({ reports: await listAspectReviews() });
+    if (action === "aspect-reviews") return json({ reports: (await listAspectReviews()).map(aspectReviewListSummary) });
     if (action === "aspect-review") {
       const id = url.searchParams.get("id") || "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Aspect 审查报告 ID 无效" }, 400);
       const report = await readAspectReview(id);
       return report ? json({ report }) : json({ error: "Aspect 审查报告不存在" }, 404);
     }
-    if (action === "tickets") return json({ tickets: await readTickets() });
+    if (action === "tickets") return json({ tickets: (await readTickets()).map(ticketListSummary) });
     if (action === "ticket") {
       const id = url.searchParams.get("id") || "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "工单 ID 无效" }, 400);
-      const ticket = (await readTickets()).find((item) => item.id === id);
+      const ticket = await readTicketById(id);
       if (!ticket) return json({ error: "工单不存在" }, 404);
       const activityMode = url.searchParams.get("activity") === "summary" ? "summary" : "full";
       return json({ ticket, transcript: await ticketConversation(ticket, activityMode) });
@@ -1365,7 +1398,7 @@ export async function handleRequest(method: string, url: URL, rawBody: string, r
       const ticketId = url.searchParams.get("id") || "";
       const activityId = url.searchParams.get("activityId") || "";
       if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !/^[0-9a-f-]{36}$/i.test(activityId)) return json({ error: "工单或活动记录 ID 无效" }, 400);
-      const ticket = (await readTickets()).find((item) => item.id === ticketId);
+      const ticket = await readTicketById(ticketId);
       if (!ticket) return json({ error: "工单不存在" }, 404);
       const activity = ticket.conversationId ? await readActivityRecord(ticket.conversationId, activityId) : null;
       return activity ? json({ activity }) : json({ error: "工单活动记录不存在" }, 404);

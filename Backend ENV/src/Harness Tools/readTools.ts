@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
 type ToolServer = Pick<McpServer, "registerTool">;
 
 type HarnessReadToolDependencies = {
   projectSchema: { project: z.ZodString };
-  run: (operation: () => unknown) => Promise<unknown>;
+  run: <T>(operation: () => T | Promise<T>) => Promise<CallToolResult>;
   readProject: (project: string) => { data: any };
   requiredText: (value: any, name: string) => string;
   resolveHarnessProjectTextFile: (project: string, path: string) => { content: string };

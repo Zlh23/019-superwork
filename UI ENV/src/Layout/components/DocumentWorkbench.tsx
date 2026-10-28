@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from "react";
 import {useContextController} from "@/Context/useContextController";
 import type {FocusInput} from "@/Context/model";
@@ -10,7 +11,6 @@ import {InterfaceFeatureDetails} from "@/Documents/components/InterfaceFeatureDe
 import {getFeatureId,readFeatureFocus,writeFeatureFocus,type FeatureFocus} from "@/Context/featureFocus";
 import {buildSourceTree,SourceTree} from "@/Documents/components/SourceTree";
 import {ProjectDockBar} from "@/Context/ProjectDockBar";
-import {VersionComparison} from "@/Layout/components/VersionComparison";
 import {VersionedTextDetail} from "@/Layout/components/VersionedTextDetail";
 import {VersionHistoryControl} from "@/Documents/components/VersionHistoryControl";
 import {TestCaseCard} from "@/Layout/components/TestCaseCard";
@@ -23,7 +23,8 @@ import {WorkspaceLayoutProvider,WorkspaceSplit} from "@/Layout/workspace/Workspa
 import {colorsForAspects,colorsForDomains} from "@/shared/domainColors";
 import type {SourceOwner} from "@/shared/bridge/appBridge";
 import { DiagnosticsConsolePanel } from "@/Layout/components/DiagnosticsConsolePanel";
-import { HarnessWindow } from "@/Layout/components/HarnessWindow";
+const VersionComparison=dynamic(()=>import("@/Layout/components/VersionComparison").then(module=>module.VersionComparison),{loading:()=> <div className="workbench-loading">正在加载版本对比…</div>});
+const HarnessWindow=dynamic(()=>import("@/Layout/components/HarnessWindow").then(module=>module.HarnessWindow),{loading:()=> <div className="harness-window-loading">正在打开 Harness…</div>});
 const EXTERNAL_INTERFACE_GROUP="外部接口";
 type Props={initialProjects:string[];initialListError?:string};
 type CompleteTestCase=TestCase&Required<Pick<TestCase,"scenario"|"input"|"expectedOutput"|"evidence">>;
@@ -316,9 +317,11 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const incompleteFocusedTestCount=focusedTests.length-completeFocusedTests.length;
   const featureMarkdown=(feature:Feature|undefined)=>{
     if(!feature)return "";
-    const lines=feature.descriptionMarkdown.replace(/\r\n?/g,"\n").split("\n");
+    const description=typeof feature.descriptionMarkdown==="string"?feature.descriptionMarkdown:"";
+    const summary=typeof feature.summary==="string"?feature.summary.trim():"";
+    const lines=description.replace(/\r\n?/g,"\n").split("\n");
     const heading=lines[0]?.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/)?.[1]?.replace(/`/g,"").trim();
-    return heading===feature.summary.trim()?lines.slice(1).join("\n").trimStart():feature.descriptionMarkdown;
+    return heading===summary?lines.slice(1).join("\n").trimStart():description;
   };
   const currentInterfaceMarkdown=featureMarkdown(currentReaderInterface);
   const previousInterfaceMarkdown=featureMarkdown(previousReaderInterface);
@@ -423,7 +426,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   },[refreshProjectCatalog]);
   const environmentContent=scopedEnvironments.length===0&&historicalEnvironments.length===0
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath:string,groupTitle:string,summary:string)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}}/></main>;
+    : <main className="workbench-panel docs-workspace">{workspace.loadingEnvironment?<p className="workbench-loading" role="status">正在补全 {workspace.loadingEnvironment} 的 Feature 与源码详情；当前目录和认领统计仍可浏览。</p>:null}<EnvironmentPanel projectName={workspace.selected} environments={scopedEnvironments} previousEnvironments={historicalEnvironments} comparisonActive={!!activeHistoryProject&&(payload?.loadedEnvironments||[]).includes(view.activeName)} currentVersionLabel={currentVersionLabel} previousVersionLabel={previousVersionLabel} view={view} onDocsFocus={onDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={setFeatureFocusInUrl} currentOwnership={payload?.sourceOwnership} previousOwnership={activeHistoryProject?.sourceOwnership} sourceDiffFiles={comparisonSourceDiffState?.files} onSelectFeature={(aspectPath:string,groupTitle:string,summary:string)=>{selectSourceOwner({kind:"feature",aspect:aspectPath,groupTitle,featureSummary:summary});}}/></main>;
   const currentProjectSummaryPresent=!!payload?.projectDoc.headText;
   const previousProjectSummaryPresent=!!activeHistoryProject?.projectDoc.headText;
   const currentProjectSummary=payload?.projectDoc.markdown ?? "";
@@ -445,7 +448,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                 <span className="workbench-current-version">{currentVersionLabel}</span>
                 {comparisonLoading ? <span role="status" className="version-comparison-loading">读取中…</span> : null}
               </div> : null}
-              {workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} refreshKey={workspace.liveRevision} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : null}
+              {workspace.selected ? <VersionComparison key={workspace.selected} projectId={workspace.selected} refreshKey={workspace.tagRevision} currentVersionLabel={currentVersionLabel} showCurrentVersion={false} showClose={false} initialTag={comparisonTag} onSelectedTagChange={setComparisonTagInUrl} onHistoryLoadingChange={setComparisonLoading} onClose={resetComparisonState} onHistoryProjectChange={handleHistoryProjectChange}/> : null}
             </div>
           </header>
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{isBackendUnavailableError(workspace.error)?<button type="button" className="workbench-backend-retry" disabled={refreshingProjects||workspace.loading} onClick={()=>{void refreshProjectDirectory();}}>{refreshingProjects?"正在重试…":"重新尝试连接后端"}</button>:null}</p> : null}

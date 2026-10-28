@@ -68,7 +68,7 @@ function projectWatchRoots(project: string, root: string): Array<{ absolute: str
   const docs = path.join(root, ".Alpha_Workspace");
   if (watchableDirectory(docs, root)) roots.push({ absolute: docs, label: ".Alpha_Workspace", recursive: true });
 
-  const snapshot = loadProject(project);
+  const snapshot = loadProject(project, { scope: "catalog" });
   const environments = snapshot.status === 200 && Array.isArray((snapshot.body as any).environments)
     ? (snapshot.body as any).environments as Array<{ name?: unknown }>
     : [];
