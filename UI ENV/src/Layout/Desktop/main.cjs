@@ -11,11 +11,11 @@ const uiUrl = parsedUiUrl.toString();
 const uiOrigin = parsedUiUrl.origin;
 const windowWidth = 960;
 const windowHeight = 720;
-const windowTitle = "My Alpha Workspace";
+const windowTitle = "010-my-alpha-workspace";
 let workbenchWindow;
 let loadRetryCount = 0;
 
-app.setName("My Alpha Workspace");
+app.setName("010-my-alpha-workspace");
 
 // Enable Chromium automation only when explicitly requested. Keep it on loopback;
 // a default open DevTools port would let any local process control this window.

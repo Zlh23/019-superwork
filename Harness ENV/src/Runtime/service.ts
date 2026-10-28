@@ -314,7 +314,7 @@ async function validateRoleModel(model: string, provider: "local" | "codex") {
   if (!selected) throw new Error(provider === "codex" ? "所选模型不在 Codex 当前模型列表中" : "所选模型不在本地 API 当前模型列表中");
 }
 async function projectToolCatalog() {
-  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_URL, path.basename(workspaceRoot));
+  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_INTERNAL_MCP_URL, path.basename(workspaceRoot));
   try { return await listHarnessMcpTools(session); }
   finally { await closeHarnessMcp(session); }
 }
@@ -324,7 +324,7 @@ function parseToolJson(value: string, toolName: string): any {
 }
 async function readAspectCatalog() {
   const project = path.basename(workspaceRoot);
-  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_URL, project);
+  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_INTERNAL_MCP_URL, project);
   try {
     const document = parseToolJson(await callHarnessMcpTool(session, "read_document", "{}", project), "read_document");
     return (document.environments || []).flatMap((environment: any) => (environment.domains || []).flatMap((domain: any) => (domain.aspects || []).map((aspect: any) => ({
@@ -338,7 +338,7 @@ async function readAspectCatalog() {
 }
 const MAX_ASPECT_CONTEXT_CHARS = 240_000;
 async function buildAspectContext(project: string, aspectPath: string, signal: AbortSignal) {
-  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_URL, project, signal);
+  const session = await openHarnessMcp(process.env.ALPHA_BACKEND_INTERNAL_MCP_URL, project, signal);
   try {
     const available = new Set((await listHarnessMcpTools(session)).map((tool) => tool.function.name));
     for (const name of ["read_document", "read_source", "source_ownership"]) {
@@ -1210,7 +1210,7 @@ class CodexAppServer {
       const config = configured?.config?.additional || configured?.additional || {};
       const configuredServers = config.mcp_servers && typeof config.mcp_servers === "object" ? config.mcp_servers : {};
       const configuredPlugins = config.plugins && typeof config.plugins === "object" ? config.plugins : {};
-      const backend = (process.env.ALPHA_BACKEND_URL || "http://127.0.0.1:9765").replace(/\/$/, "");
+      const backend = (process.env.ALPHA_BACKEND_INTERNAL_MCP_URL || "http://127.0.0.1:28765").replace(/\/$/, "");
       ticketAgentConfig = input.aspectReviewToken
         ? buildAspectReviewMcpOverrides(configuredServers, configuredPlugins, `${backend}/harness-aspect-review-mcp`, input.aspectReviewToken)
         : buildTicketAgentMcpOverrides(configuredServers, configuredPlugins, `${backend}/harness-ticket-agent-mcp`, input.ticketAgentToken!, input.ticketType === "version_release");
@@ -1695,7 +1695,7 @@ export async function handleRequest(method: string, url: URL, rawBody: string, r
             answer = await codex.send({ conversationId: id, turnId, history: oldMessages, message, rolePrompt: role.rolePrompt || "", model, effort: role.configuration, ...(ticketAgentToken ? { ticketAgentToken, ticketType } : {}), ...(aspectReviewToken ? { aspectReviewToken } : {}), signal: aborter.signal, emit });
           } else {
             const config = await readSettings(); if (!config) throw new Error("请先配置本地模型");
-            answer = await runLocalModelTurn({ config, model, history: oldMessages, message, rolePrompt: initialRolePrompt, allowedTools: aspectReviewToken ? [] : role.allowedTools || [], ...(aspectReviewToken ? { aspectReviewToken } : {}), conversationId: id, turnId, signal: aborter.signal, emit, projectRoot: workspaceRoot, backendUrl: process.env.ALPHA_BACKEND_URL });
+            answer = await runLocalModelTurn({ config, model, history: oldMessages, message, rolePrompt: initialRolePrompt, allowedTools: aspectReviewToken ? [] : role.allowedTools || [], ...(aspectReviewToken ? { aspectReviewToken } : {}), conversationId: id, turnId, signal: aborter.signal, emit, projectRoot: workspaceRoot, backendUrl: process.env.ALPHA_BACKEND_INTERNAL_MCP_URL });
           }
           await appendMessage(id, { role: "assistant", content: answer, turnId, provider });
           conversation!.rolePromptApplied = !!role || conversation!.rolePromptApplied;

@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "My Alpha Workspace",
+  title: "010-my-alpha-workspace",
   description: "Environment、Domain、Aspect、Feature、源码与接口的最小工作台",
 };
 

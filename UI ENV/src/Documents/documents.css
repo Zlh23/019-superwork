@@ -14,10 +14,45 @@
 }
 
 .docs-workspace {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+
+.workbench-loading-overlay {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, calc(100% - 24px));
+  padding: 7px 10px;
+  border: 1px solid #46505e;
+  border-radius: 5px;
+  background: color-mix(in srgb, #171c23 94%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 24%);
+  color: #cbd5e1;
+  font-size: var(--font-caption);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.workbench-loading-overlay__spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #586575;
+  border-top-color: var(--color-focus, #8bb8ff);
+  border-radius: 50%;
+  animation: workbench-loading-spin 0.8s linear infinite;
+}
+
+@keyframes workbench-loading-spin {
+  to { transform: rotate(360deg); }
 }
 
 .env-panel {

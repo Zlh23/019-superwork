@@ -18,6 +18,10 @@ loadLocalEnvironment();
 type Route = (request: Request) => Response | Promise<Response>;
 type McpHandler = ReturnType<typeof createMcpHandler>;
 type McpSession = { handler: McpHandler | ReturnType<typeof createHarnessControlMcpHandler> | ReturnType<typeof createHarnessTicketAgentMcpHandler> | ReturnType<typeof createHarnessAspectReviewMcpHandler>; lastActivityAt: number; profile: "external" | "harness" | "control" | "ticket-agent" | "ticket-agent-project" | "ticket-agent-release-project" | "aspect-review"; projectScope?: string; capabilityToken?: string };
+type McpListener = "combined" | "external" | "harness-internal" | "none";
+const MCP_PATHS = ["/mcp", "/harness-mcp", "/harness-control-mcp", "/harness-ticket-agent-mcp", "/harness-ticket-agent-project-mcp", "/harness-ticket-agent-release-project-mcp", "/harness-aspect-review-mcp"] as const;
+const EXTERNAL_MCP_PATHS = new Set(["/mcp", "/harness-control-mcp"]);
+const INTERNAL_MCP_PATHS = new Set(["/harness-mcp", "/harness-ticket-agent-mcp", "/harness-ticket-agent-project-mcp", "/harness-ticket-agent-release-project-mcp", "/harness-aspect-review-mcp"]);
 
 const routes: Record<string, Partial<Record<string, Route>>> = {
   "/api/project": { GET: getProject },
@@ -134,7 +138,8 @@ async function resolveAspectReviewProject(runtimeUrl: string, capabilityToken: s
   return result.project;
 }
 
-export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number; harnessRuntimeUrl?: string } = {}) {
+export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number; harnessRuntimeUrl?: string; mcpListener?: McpListener } = {}) {
+  const mcpListener = options.mcpListener ?? "combined";
   const idleTimeoutMs = options.mcpSessionIdleTimeoutMs ?? 30 * 60 * 1000;
   if (!Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) throw new RangeError("MCP session idle timeout must be a positive finite number");
   const sweepIntervalMs = Math.min(idleTimeoutMs, 60_000);
@@ -155,7 +160,12 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number;
   const backend = createServer(async (incoming, outgoing) => {
     // MCP Streamable HTTP endpoint
     const requestUrl = new URL(incoming.url || "/", "http://127.0.0.1");
-    if (["/mcp", "/harness-mcp", "/harness-control-mcp", "/harness-ticket-agent-mcp", "/harness-ticket-agent-project-mcp", "/harness-ticket-agent-release-project-mcp", "/harness-aspect-review-mcp"].includes(requestUrl.pathname)) {
+    if ((MCP_PATHS as readonly string[]).includes(requestUrl.pathname)) {
+      const allowed = mcpListener === "combined" || mcpListener === "external" && EXTERNAL_MCP_PATHS.has(requestUrl.pathname) || mcpListener === "harness-internal" && INTERNAL_MCP_PATHS.has(requestUrl.pathname);
+      if (!allowed) {
+        await sendResponse(Response.json({ error: "该 MCP 入口不属于此监听端口" }, { status: 404 }), outgoing);
+        return;
+      }
       const profile = requestUrl.pathname === "/harness-mcp" ? "harness" : requestUrl.pathname === "/harness-control-mcp" ? "control" : requestUrl.pathname === "/harness-ticket-agent-mcp" ? "ticket-agent" : requestUrl.pathname === "/harness-ticket-agent-project-mcp" ? "ticket-agent-project" : requestUrl.pathname === "/harness-ticket-agent-release-project-mcp" ? "ticket-agent-release-project" : requestUrl.pathname === "/harness-aspect-review-mcp" ? "aspect-review" : "external";
       let projectScope = profile === "harness" ? requestUrl.searchParams.get("project") || "" : undefined;
       const authorization = incoming.headers.authorization || "";
@@ -280,9 +290,35 @@ export function createBackendServer(options: { mcpSessionIdleTimeoutMs?: number;
 }
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
-  const server = createBackendServer();
-  server.listen(9765, "127.0.0.1", () => console.log("Backend ENV listening on http://127.0.0.1:9765"));
-  const stop = () => server.close(() => process.exit(0));
+  const listeners = [
+    { server: createBackendServer({ mcpListener: "none" }), port: 9765, label: "HTTP API" },
+    { server: createBackendServer({ mcpListener: "external" }), port: 18765, label: "External MCP" },
+    { server: createBackendServer({ mcpListener: "harness-internal" }), port: 28765, label: "Harness internal MCP" },
+  ];
+  let stopping = false;
+  const closeAll = () => Promise.all(listeners.map(({ server }) => new Promise<void>((resolveClose) => {
+    if (!server.listening) { resolveClose(); return; }
+    server.close(() => resolveClose());
+  })));
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    void closeAll().then(() => process.exit(0));
+  };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
+  Promise.all(listeners.map(({ server, port, label }) => new Promise<void>((resolveListen, rejectListen) => {
+    const onError = (error: Error) => rejectListen(new Error(`${label} 无法监听 127.0.0.1:${port}：${error.message}`));
+    server.once("error", onError);
+    server.listen(port, "127.0.0.1", () => {
+      server.off("error", onError);
+      console.log(`${label} listening on http://127.0.0.1:${port}`);
+      resolveListen();
+    });
+  }))).catch(async (error) => {
+    console.error(error instanceof Error ? error.message : error);
+    stopping = true;
+    await closeAll();
+    process.exitCode = 1;
+  });
 }

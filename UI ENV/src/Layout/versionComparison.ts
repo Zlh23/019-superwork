@@ -9,10 +9,11 @@ export type DiffKind = "added" | "removed" | "modified" | "unchanged";
 
 export type FeatureChangeCounts = { added: number; removed: number; modified: number };
 
-type FeatureSnapshot = { summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean };
+type FeatureSnapshot = { id: string; summary: string; title?: string; descriptionMarkdown: string; isFuture?: boolean };
 
 export function featureContentChanged(current: FeatureSnapshot, previous: FeatureSnapshot): boolean {
-  return (current.title ?? "").trim() !== (previous.title ?? "").trim()
+  return current.summary.trim() !== previous.summary.trim()
+    || (current.title ?? "").trim() !== (previous.title ?? "").trim()
     || current.descriptionMarkdown.trim() !== previous.descriptionMarkdown.trim()
     || (current.isFuture ?? false) !== (previous.isFuture ?? false);
 }
@@ -182,7 +183,7 @@ export function compareTextLines(current: string | null, previous: string | null
 export function countFeatureChanges(current: DomainDocumentFile[], previous: DomainDocumentFile[]): FeatureChangeCounts {
   const featureMap = (documents: DomainDocumentFile[]) => new Map(documents.flatMap(document =>
     (document.reading?.featureGroups ?? []).flatMap(group =>
-      group.features.map(feature => [`${document.path}\u0000${group.title}\u0000${feature.summary}`, feature] as const),
+      group.features.map(feature => [`${document.path}\u0000${group.title}\u0000${feature.id}`, feature] as const),
     ),
   ));
   const currentFeatures = featureMap(current);
@@ -265,8 +266,8 @@ function appendFeatureGroups(
       previous: previousGroup?.title,
     });
 
-    const currentFeatures = keyed(currentGroup?.features ?? [], feature => feature.summary);
-    const previousFeatures = keyed(previousGroup?.features ?? [], feature => feature.summary);
+    const currentFeatures = keyed(currentGroup?.features ?? [], feature => feature.id);
+    const previousFeatures = keyed(previousGroup?.features ?? [], feature => feature.id);
     const summaries = [...new Set([...currentFeatures.keys(), ...previousFeatures.keys()])].sort();
     for (const summary of summaries) {
       const currentFeature = currentFeatures.get(summary);

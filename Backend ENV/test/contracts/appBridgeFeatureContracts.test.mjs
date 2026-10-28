@@ -45,7 +45,7 @@ test('EnvironmentOverview provides description, dependencies, communication and 
     assert.equal(typeof environment.overview[field], 'string', `${field} must be present as text`);
     assert.ok(environment.overview[field].trim().length > 0, `${field} must be documented`);
   }
-  assert.deepEqual(environment.parts.overview, environment.overview);
+  assert.equal(Object.hasOwn(environment.parts, 'overview'), false);
 });
 
 test('project snapshots expose every Environment overview section to the reader', () => {
@@ -53,7 +53,7 @@ test('project snapshots expose every Environment overview section to the reader'
   const environment = current.environments.find(item => item.name === 'Backend ENV');
   assert.ok(environment);
   for (const section of ['description', 'dependencies', 'communication', 'startup']) {
-    assert.equal(environment.parts.overview[section], environment.overview[section]);
+    assert.equal(Object.hasOwn(environment.parts, section), false);
   }
 });
 

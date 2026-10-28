@@ -140,25 +140,6 @@ function interfaceContractWarnings(iface,location) {
   if(!hasSignatureOutput&&!explicitOutput&&!skillOutput&&!(routeEndpoint&&knownRoutes.has(routeEndpoint)))warnings.push(`${location}: 接口输出未注明`);
   return warnings;
 }
-function validateAgentSkillInterfaces(projectDir,environments) {
-  const agentEnvironment=environments.find(environment=>environment.name==="Agent");
-  if(!agentEnvironment)return [];
-  const sourceRoot=path.join(projectDir,"Agent","src");
-  if(!fs.existsSync(sourceRoot))return ["Agent Environment: Agent/src 不存在，无法核对 Skill 与 Interface"];
-  const warnings=[];
-  for(const domain of agentEnvironment.parts?.domains||[]) {
-    const domainRoot=path.join(sourceRoot,domain.name),skillNames=new Set();
-    if(fs.existsSync(domainRoot))for(const entry of fs.readdirSync(domainRoot,{withFileTypes:true})) {
-      if(!entry.isDirectory())continue;
-      const skillFile=path.join(domainRoot,entry.name,"SKILL.md");
-      if(fs.existsSync(skillFile)&&fs.statSync(skillFile).isFile())skillNames.add(entry.name);
-    }
-    const interfaces=new Set((domain.documents||[]).filter(aspect=>aspect.aspect!=='Domain').flatMap(aspect => (aspect.reading?.featureGroups||[]).filter(group=>group.title==='Interface').flatMap(group=>group.features||[]).map(feature=>feature.summary)));
-    for(const skill of skillNames)if(!interfaces.has(skill))warnings.push(`Agent.${domain.name}.${skill}: 存在 SKILL.md，但缺少同名 Interface`);
-    for(const sig of interfaces)if(!skillNames.has(sig))warnings.push(`Agent.${domain.name}.${sig}: Interface 缺少同名 Skill 文件`);
-  }
-  return warnings;
-}
 /** @param {string} docsDir @param {{workspace: any, ownership?: any, sourceOptions?: {includeSharedRoot?: boolean}}} options */
 function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}) {
   if(!workspace || !Array.isArray(workspace.environments))throw new Error("缺少项目文档模型");
@@ -167,10 +148,9 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
   const testIndex=buildTestOwnershipIndex(path.dirname(fs.realpathSync(docsDir)),workspace.environments,workspace.testOwnership);
   warnings.push(...testIndex.warnings);
   const interfaceTitles=new Map();
-  warnings.push(...validateAgentSkillInterfaces(path.dirname(fs.realpathSync(docsDir)),workspace.environments));
   for(const env of workspace.environments) {
     if(env.error)warnings.push(`${env.name}: ${env.error}`);
-    const overview=env.parts?.overview;
+    const overview=env.overview;
     if(typeof overview?.description!=="string" || !overview.description.trim())warnings.push(`${env.name}: Environment overview.description 为空`);
     for(const key of ["dependencies","communication","startup"]) {
       if(typeof overview?.[key]!=="string" || !overview[key].trim())warnings.push(`${env.name}: Environment overview.${key} 为空`);
@@ -180,18 +160,16 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
       const aspectNames=new Set();
       for(const aspect of domain.documents || []) {
         const aspectPath=`${env.name}.${domain.name}.${aspect.aspect}`;
-        const isDomainAspect=false;
-        if(aspect.aspect==='Domain')warnings.push(`${aspectPath}: 已移除特殊 Domain Aspect，请将外部接口迁移到 Domain.externalInterfaces`);
+        if(aspect.aspect==='Domain')warnings.push(`${aspectPath}: Aspect 名称 Domain 已保留给 Domain 层级概念，请为该 Aspect 选择其他名称`);
         if(aspectNames.has(aspect.aspect))warnings.push(`${aspectPath}: Aspect 名称在同一 Domain 内必须唯一`);
         aspectNames.add(aspect.aspect);
         const featureGroups=aspect.reading?.featureGroups || [];
         const externalGroups=featureGroups.filter(group=>group.title==='外部接口');
-        if(isDomainAspect && (featureGroups.some(group=>group.title!=='外部接口') || externalGroups.length!==1))warnings.push(`${aspectPath}: 特殊 Aspect「Domain」必须只包含一个固定的「外部接口」Feature Group`);
-        if(!isDomainAspect && externalGroups.length)warnings.push(`${aspectPath}: 「外部接口」Feature Group 只能位于特殊 Aspect「Domain」中`);
+        if(externalGroups.length)warnings.push(`${aspectPath}: 「外部接口」Feature 必须直属 Domain.externalInterfaces，不能放在 Aspect Feature Group 中`);
         if(!featureGroups.length)warnings.push(`${aspectPath}: Aspect 必须至少包含一个 Feature Group`);
         for(const group of featureGroups) {
           if(!group.title.trim())warnings.push(`${aspectPath}: Feature Group 缺少标题`);
-          if(!group.features?.length && !(isDomainAspect && group.title==='外部接口'))warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
+          if(!group.features?.length)warnings.push(`${aspectPath}: Feature Group「${group.title}」必须至少包含一个 Feature`);
           for(const feature of group.features || []) {
             if(!feature || typeof feature.summary !== "string" || !feature.summary.trim()) warnings.push(`${aspectPath}: Feature 缺少摘要`);
             if (!feature || feature.isFuture !== true) {
@@ -211,8 +189,7 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
         }
         const interfaceGroups=featureGroups.filter(group=>group.title==='Interface');
         const interfaceFeatures=interfaceGroups.flatMap(group=>(group.features||[]).map(feature=>({feature,groupTitle:group.title})));
-        const externalFeatures=externalGroups.flatMap(group=>(group.features||[]).map(feature=>({feature,groupTitle:group.title})));
-        const contractFeatures=[...interfaceFeatures,...externalFeatures];
+        const contractFeatures=interfaceFeatures;
         if(interfaceGroups.length>1) {
           warnings.push(`${aspectPath}: 每个 Aspect 只能有一个固定的 Interface Feature Group`);
         }
@@ -253,7 +230,7 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
         if(iface.implementation && implementationAspect) {
           const record=workspace.sourceOwnership?.[iface.implementation.path];
           const featureClaim=record && !Array.isArray(record) && record.claims?.find(claim=>
-            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle===group.title && claim.owner.featureSummary===iface.summary &&
+            claim.owner?.kind==='feature' && claim.owner.aspect===implementationAspect && claim.owner.groupTitle===group.title && claim.owner.featureId===iface.id &&
             claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));
           if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);
         }
@@ -263,10 +240,10 @@ function validateDocumentRules(docsDir,{workspace,ownership,sourceOptions={}}={}
         if(!iface.descriptionMarkdown?.trim())warnings.push(`${location}: 缺少接口详细描述`);
         warnings.push(...interfaceContractWarnings({sig:iface.summary,markdown:iface.descriptionMarkdown},location));
         if(!owners.has(interfaceKey(iface.summary)))warnings.push(`${location}: 接口缺少实现 Feature`);
-        if(iface.implementation){const record=workspace.sourceOwnership?.[iface.implementation.path];const featureClaim=record&&!Array.isArray(record)&&record.claims?.find(claim=>claim.owner?.kind==='feature'&&claim.owner.aspect===externalPath&&claim.owner.groupTitle==='外部接口'&&claim.owner.featureSummary===iface.summary&&claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);}
+        if(iface.implementation){const record=workspace.sourceOwnership?.[iface.implementation.path];const featureClaim=record&&!Array.isArray(record)&&record.claims?.find(claim=>claim.owner?.kind==='feature'&&claim.owner.aspect===externalPath&&claim.owner.groupTitle==='外部接口'&&claim.owner.featureId===iface.id&&claim.ranges?.some(([start,end])=>iface.implementation.line>=start&&iface.implementation.line<=end));if(!featureClaim)warnings.push(`${location}: 实现源码行必须由对应的 Feature 直接认领`);}
       }
     }
   }
   return {ok:true,errors:[],warnings:[...new Set(warnings)]};
 }
-module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames,interfaceContractWarnings,validateAgentSkillInterfaces};
+module.exports={prepareSourceOwnership,validateDocumentRules,validateGlobalDomainNames,interfaceContractWarnings};

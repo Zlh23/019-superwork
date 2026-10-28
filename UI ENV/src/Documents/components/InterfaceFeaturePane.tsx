@@ -1,6 +1,6 @@
 "use client";
 
-import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
+import type {FeatureFocus} from "@/Context/featureFocus";
 import type {Feature,DesignReading} from "@/shared/bridge/appBridge";
 import {MarkdownView} from "./MarkdownView";
 import {interfaceMethodName} from "@/Documents/interfaceMethodName";
@@ -25,8 +25,8 @@ export function InterfaceFeaturePane({reading,previousReading,comparisonActive=f
   const previous=groupFor(previousReading)?.features||[];
   const lineStats=sharedLineStats||buildFeatureLineStats(reading,previousReading,comparisonActive,aspectPath,currentOwnership,previousOwnership,sourceDiffFiles);
   const interfaceCount=current.length;
-  const currentByName=new Map(current.map(feature=>[feature.summary,feature]));
-  const previousByName=new Map(previous.map(feature=>[feature.summary,feature]));
+  const currentByName=new Map(current.map(feature=>[feature.id,feature]));
+  const previousByName=new Map(previous.map(feature=>[feature.id,feature]));
   const names=[...new Set([...currentByName.keys(),...(comparisonActive?previousByName.keys():[])])];
   const interfaceChanges={added:0,removed:0,modified:0};
   if(comparisonActive)for(const name of names){const status=statusFor(currentByName.get(name),previousByName.get(name));if(status)interfaceChanges[status]++;}
@@ -35,19 +35,19 @@ export function InterfaceFeaturePane({reading,previousReading,comparisonActive=f
   if(!names.length)return <section className="interface-feature-pane design-topic" aria-label="Interface"><div className="design-topic__body"><p className="workbench-empty">此 Aspect 尚无 Interface</p></div></section>;
   return <section className="interface-feature-pane design-topic" aria-label="Interface Feature Group" data-entity-type="FeatureGroup" data-group-title={INTERFACE_GROUP}>
     <div className="design-topic__body">
-      {names.map(name=>{
-        const item=currentByName.get(name),old=previousByName.get(name),chosen=item||old;
+      {names.map(id=>{
+        const item=currentByName.get(id),old=previousByName.get(id),chosen=item||old;
         if(!chosen)return null;
-        const methodName=interfaceMethodName(name);
+        const methodName=interfaceMethodName(chosen.summary);
         const conciseTitle=chosen.title?.trim()||methodName;
         const status=comparisonActive?statusFor(item,old):undefined;
         const marker=status==="added"?"+":status==="removed"?"−":status==="modified"?"~":"";
         const future=chosen.isFuture===true;
-        const featureId=getFeatureId(name),isFocused=openFeatures.includes(featureId);
-        const statKey=featureOwnerKey(INTERFACE_GROUP,name);
+        const featureId=chosen.id,isFocused=openFeatures.includes(featureId);
+        const statKey=featureOwnerKey(INTERFACE_GROUP,featureId);
         const lineStat=item?lineStats.current.get(statKey):lineStats.previous.get(statKey);
         const select=()=>{onOpenFeaturesChange?.([featureId]);onSelect?.(chosen,!!item);};
-        return <section key={name} className={`feature-card${future?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={isFocused} data-focused={isFocused}>
+        return <section key={id} className={`feature-card${future?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={isFocused} data-focused={isFocused}>
           <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={isFocused} onClick={select} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();select();}}}>
             {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":" diff-modified"}`} aria-hidden="true">{marker}</span>:null}<MarkdownView className="interface-feature__title" markdown={conciseTitle}/>{chosen.title?.trim()&&methodName!==conciseTitle?<span className="interface-feature__method" aria-label="接口名">{methodName}</span>:null}<FeatureSourceStats stat={lineStat} maxLineCount={lineStats.maxLineCount} comparisonActive={comparisonActive}/>
           </div>

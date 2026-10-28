@@ -22,7 +22,7 @@ export function listProjects(): ProjectCatalog {
 export type ProjectInitResult = { project: string; name: string; initialized: true };
 
 /** Register an existing project directory by atomically creating its minimal Alpha Workspace entry. */
-export function initializeProject(project: string, name: string, summaryMarkdown: string): ProjectInitResult {
+export function initializeProject(project: string, summaryMarkdown: string): ProjectInitResult {
   if (!project || project === "." || project === ".." || project.startsWith(".") || project !== path.basename(project)) {
     throw new Error("项目名必须是 projects 根目录下的非隐藏单层目录名");
   }
@@ -34,9 +34,7 @@ export function initializeProject(project: string, name: string, summaryMarkdown
   const realProject = fs.realpathSync(projectDir);
   if (realProject !== path.join(root, project)) throw new Error("项目路径必须直接位于 projects 根目录下");
 
-  const displayName = String(name ?? "").trim();
   const summary = String(summaryMarkdown ?? "").trim();
-  if (!displayName) throw new Error("name 不能为空");
   if (!summary) throw new Error("summaryMarkdown 不能为空；请先确认项目对外简介");
 
   const docsDir = path.join(projectDir, ".Alpha_Workspace");
@@ -53,7 +51,7 @@ export function initializeProject(project: string, name: string, summaryMarkdown
 
   const document = {
     schemaVersion: 6,
-    name: displayName,
+    name: project,
     summaryMarkdown: summary,
     environments: [],
     sourceOwnership: {},
@@ -74,7 +72,7 @@ export function initializeProject(project: string, name: string, summaryMarkdown
     fs.linkSync(temporaryPath, filePath);
     fs.unlinkSync(temporaryPath);
     temporaryCreated = false;
-    return { project, name: displayName, initialized: true };
+    return { project, name: project, initialized: true };
   } catch (error) {
     if (temporaryCreated) fs.rmSync(temporaryPath, { force: true });
     if (createdDocsDir) fs.rmdirSync(docsDir);

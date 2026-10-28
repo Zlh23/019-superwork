@@ -329,7 +329,7 @@ type SearchProject = {
       }>;
     }>;
   }>;
-  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureId: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
 };
 
 const normalize = (value: string) => value.normalize("NFKC").toLowerCase();

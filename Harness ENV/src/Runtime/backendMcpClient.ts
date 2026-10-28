@@ -35,7 +35,7 @@ async function rpc(session: HarnessMcpSession, id: number, method: string, param
 }
 
 export async function openHarnessMcp(backendUrl: string | undefined, project: string, signal?: AbortSignal) {
-  const endpoint = `${(backendUrl || "http://127.0.0.1:9765").replace(/\/$/, "")}/harness-mcp?project=${encodeURIComponent(project)}`;
+  const endpoint = `${(backendUrl || "http://127.0.0.1:28765").replace(/\/$/, "")}/harness-mcp?project=${encodeURIComponent(project)}`;
   const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
   const response = await fetch(endpoint, {
     method: "POST", headers,
@@ -57,7 +57,7 @@ export async function openHarnessMcp(backendUrl: string | undefined, project: st
 }
 
 export async function openHarnessAspectReviewMcp(backendUrl: string | undefined, token: string, signal?: AbortSignal) {
-  const endpoint = `${(backendUrl || "http://127.0.0.1:9765").replace(/\/$/, "")}/harness-aspect-review-mcp`;
+  const endpoint = `${(backendUrl || "http://127.0.0.1:28765").replace(/\/$/, "")}/harness-aspect-review-mcp`;
   const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` };
   const response = await fetch(endpoint, {
     method: "POST", headers,

@@ -66,7 +66,7 @@ function historicalSourceFiles(
   repoDir: string,
   tag: string,
   environments: HistoricalEnvironment[],
-  ownership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>,
+  ownership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureId: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>,
 ): string[] {
   const tree = runGit(repoDir, ["ls-tree", "-r", "--name-only", `refs/tags/${tag}`]);
   if (!tree.ok) return ["无法读取该 Tag 的源码目录"];
@@ -159,15 +159,15 @@ export function listProjectTags(name: string): TagsResult {
 
 export interface HistoryBody {
   tag: string;
-  version: "Alpha 1.22.000";
+  version: "Alpha 1.24.000";
   projectVersionLabel: string;
   name: string;
   path: string;
-  projectDoc: { path: string; markdown: string; headText: string };
+  projectDoc: { path: string; markdown: string };
   versionHistory: { agentRules: string[]; entries: Array<{ version: string; tag?: string; title: string; changes: string[]; agentGuidance: string[] }> };
   environments: unknown[];
-  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
-  testOwnership: Record<string, { sha256: string; claims: Array<{ owner: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; tests: TestCaseDetail[] }> }>;
+  sourceOwnership: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureId: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  testOwnership: Record<string, { sha256: string; claims: Array<{ owner: { kind: "feature"; aspect: string; groupTitle: string; featureId: string }; tests: TestCaseDetail[] }> }>;
   errors: string[];
   warnings: string[];
 }
@@ -197,7 +197,7 @@ type SourceAspectSnapshot = {
       externalInterfaces?: unknown[];
     }>;
   }>;
-  sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureSummary: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
+  sourceOwnership?: Record<string, { sha256: string; claims: Array<{ owner?: { kind: "feature"; aspect: string; groupTitle: string; featureId: string }; aspect?: string; ranges: Array<[number, number]> }> } | string[]>;
   testOwnership?: Record<string, { claims?: Array<{ owner: { kind: string; aspect: string }; tests: Array<{ name: string; ranges: Array<[number, number]> }> }> }>;
 };
 
@@ -486,7 +486,7 @@ export function loadProjectAtTag(name: string, tag: string): HistoryResult {
       status: 200,
       body: {
         tag,
-        version: "Alpha 1.22.000",
+        version: "Alpha 1.24.000",
         projectVersionLabel: typeof parsed.versionLabel === "string" ? parsed.versionLabel.trim() : "",
         name: model.name,
         path: dirResult.dir,

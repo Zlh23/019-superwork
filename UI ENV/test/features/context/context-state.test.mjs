@@ -8,8 +8,8 @@ import { readPersistedFocus, writePersistedFocus } from '../../../src/Context/pe
 
 function makeProject(name) {
   return {
-    version: 'Alpha 1.22.000',
-    projectVersionLabel: 'Alpha 1.22.000',
+    version: 'Alpha 1.24.000',
+    projectVersionLabel: 'Alpha 1.24.000',
     name,
     path: '',
     errors: [],

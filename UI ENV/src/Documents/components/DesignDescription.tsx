@@ -2,39 +2,37 @@
 
 import type { DesignReading, ProjectSnapshotDTO, SourceClaim } from "@/shared/bridge/appBridge";
 import { MarkdownView } from "./MarkdownView";
-import {getFeatureId,type FeatureFocus} from "@/Context/featureFocus";
+import type {FeatureFocus} from "@/Context/featureFocus";
 import {ChangeBadge,describeFeatureChanges} from "./ChangeBadge";
 import {featureContentChanged} from "@/Layout/versionComparison";
 import {interfaceMethodName} from "@/Documents/interfaceMethodName";
 
-type Feature={summary:string;descriptionMarkdown:string;isFuture?:boolean;title?:string};
+type Feature={id:string;summary:string;descriptionMarkdown:string;isFuture?:boolean;title?:string};
 type FeatureGroup={title:string;features:Feature[]};
 type OwnerRangeMap = ProjectSnapshotDTO["sourceOwnership"];
 export type FeatureLineStat = { lineCount:number; addedLines:number; removedLines:number };
 export type FeatureLineStats = {current:Map<string,FeatureLineStat>;previous:Map<string,FeatureLineStat>;maxLineCount:number};
 type SourceDiffFile = { path:string; patch:string; binary?:boolean };
-export const featureOwnerKey=(groupTitle:string,summary:string)=>JSON.stringify([groupTitle,summary]);
-function claimMatchesFeature(claim:SourceClaim,aspectPath:string,groupTitle:string,summary:string) {
+export const featureOwnerKey=(_groupTitle:string,featureId:string)=>featureId;
+function claimMatchesFeature(claim:SourceClaim,aspectPath:string,groupTitle:string,featureId:string) {
   if(!("owner" in claim))return false;
-  const owner=claim.owner;
-  if(owner.aspect!==aspectPath)return false;
-  return owner.groupTitle===groupTitle&&owner.featureSummary===summary;
+  return claim.owner.featureId===featureId;
 }
-function ownedLineCount(ownership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,summary:string) {
+function ownedLineCount(ownership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,featureId:string) {
   let count=0;
   for(const record of Object.values(ownership||{})) {
     if(Array.isArray(record))continue;
-    for(const claim of record.claims)if(claimMatchesFeature(claim,aspectPath,groupTitle,summary))
+    for(const claim of record.claims)if(claimMatchesFeature(claim,aspectPath,groupTitle,featureId))
       count+=claim.ranges.reduce((total,[start,end])=>total+end-start+1,0);
   }
   return count;
 }
-function lineIsOwned(ownership:OwnerRangeMap|undefined,path:string,line:number,aspectPath:string,groupTitle:string,summary:string) {
+function lineIsOwned(ownership:OwnerRangeMap|undefined,path:string,line:number,aspectPath:string,groupTitle:string,featureId:string) {
   const record=ownership?.[path];
   if(!record||Array.isArray(record))return false;
-  return record.claims.some(claim=>claimMatchesFeature(claim,aspectPath,groupTitle,summary)&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
+  return record.claims.some(claim=>claimMatchesFeature(claim,aspectPath,groupTitle,featureId)&&claim.ranges.some(([start,end])=>line>=start&&line<=end));
 }
-function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,summary:string) {
+function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,aspectPath:string,groupTitle:string,featureId:string) {
   let addedLines=0,removedLines=0;
   for(const file of files) {
     if(file.binary)continue;
@@ -43,8 +41,8 @@ function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap
       const hunk=line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
       if(hunk){oldLine=Number(hunk[1]);newLine=Number(hunk[2]);inHunk=true;continue;}
       if(!inHunk||line.startsWith("diff --git ")||line.startsWith("--- ")||line.startsWith("+++ "))continue;
-      if(line.startsWith("+")) {if(lineIsOwned(currentOwnership,file.path,newLine,aspectPath,groupTitle,summary))addedLines+=1;newLine+=1;}
-      else if(line.startsWith("-")) {if(lineIsOwned(previousOwnership,file.path,oldLine,aspectPath,groupTitle,summary))removedLines+=1;oldLine+=1;}
+      if(line.startsWith("+")) {if(lineIsOwned(currentOwnership,file.path,newLine,aspectPath,groupTitle,featureId))addedLines+=1;newLine+=1;}
+      else if(line.startsWith("-")) {if(lineIsOwned(previousOwnership,file.path,oldLine,aspectPath,groupTitle,featureId))removedLines+=1;oldLine+=1;}
       else if(line.startsWith(" ")) {oldLine+=1;newLine+=1;}
     }
   }
@@ -52,10 +50,12 @@ function featureDiffCounts(files:SourceDiffFile[],currentOwnership:OwnerRangeMap
 }
 export function buildFeatureLineStats(reading:DesignReading|undefined,previousReading:DesignReading|undefined,comparisonActive:boolean,aspectPath:string,currentOwnership:OwnerRangeMap|undefined,previousOwnership:OwnerRangeMap|undefined,diffFiles:SourceDiffFile[]):FeatureLineStats {
   const current=new Map<string,FeatureLineStat>(),previous=new Map<string,FeatureLineStat>();
-  for(const group of reading?.featureGroups||[])for(const feature of group.features)current.set(featureOwnerKey(group.title,feature.summary),{lineCount:ownedLineCount(currentOwnership,aspectPath,group.title,feature.summary),addedLines:0,removedLines:0});
-  for(const group of previousReading?.featureGroups||[])for(const feature of group.features)previous.set(featureOwnerKey(group.title,feature.summary),{lineCount:ownedLineCount(previousOwnership,aspectPath,group.title,feature.summary),addedLines:0,removedLines:0});
+  const ownerByFeatureId=new Map<string,[string,string]>();
+  for(const group of reading?.featureGroups||[])for(const feature of group.features){current.set(featureOwnerKey(group.title,feature.id),{lineCount:ownedLineCount(currentOwnership,aspectPath,group.title,feature.id),addedLines:0,removedLines:0});ownerByFeatureId.set(featureOwnerKey(group.title,feature.id),[group.title,feature.id]);}
+  for(const group of previousReading?.featureGroups||[])for(const feature of group.features){previous.set(featureOwnerKey(group.title,feature.id),{lineCount:ownedLineCount(previousOwnership,aspectPath,group.title,feature.id),addedLines:0,removedLines:0});ownerByFeatureId.set(featureOwnerKey(group.title,feature.id),[group.title,feature.id]);}
   if(comparisonActive)for(const key of new Set([...current.keys(),...previous.keys()])) {
-    const pair=JSON.parse(key) as [string,string];
+    const pair=ownerByFeatureId.get(key);
+    if(!pair)continue;
     const changes=featureDiffCounts(diffFiles,currentOwnership,previousOwnership,aspectPath,pair[0],pair[1]);
     if(current.has(key)){current.get(key)!.addedLines=changes.addedLines;current.get(key)!.removedLines=changes.removedLines;}
     if(previous.has(key))previous.get(key)!.removedLines=changes.removedLines;
@@ -83,7 +83,7 @@ export function FeatureGroupHeading({title,count,changes,removed=false}:{title:s
     {hasChanges?<ChangeBadge added={changes!.added} removed={changes!.removed} modified={changes!.modified} className="distribution-navigation__changes feature-group__changes"/>:null}
   </div>;
 }
-function FeatureCard({ feature, previous, comparisonActive, lineStat, maxLineCount, selected, onSelect }: { feature?: Feature; previous?: Feature; comparisonActive:boolean; lineStat?:FeatureLineStat; maxLineCount:number; selected?:boolean; onSelect?:(summary:string)=>void }) {
+function FeatureCard({ feature, previous, comparisonActive, lineStat, maxLineCount, selected, onSelect }: { feature?: Feature; previous?: Feature; comparisonActive:boolean; lineStat?:FeatureLineStat; maxLineCount:number; selected?:boolean; onSelect?:(id:string)=>void }) {
   const marker=!comparisonActive?"":feature && previous
     ? (feature.summary===previous.summary && !featureContentChanged(feature,previous)?"":"~")
     : feature ? "+" : previous ? "−" : "";
@@ -95,7 +95,7 @@ function FeatureCard({ feature, previous, comparisonActive, lineStat, maxLineCou
   const isFuture=chosen?.isFuture===true;
   return (
     <section className={`feature-card${isFuture?" is-future":""}${marker?" has-version-change":""}${marker==="+"?" is-version-added":marker==="−"?" is-version-removed":""}`} data-entity-type="Feature" data-selected={!!selected} data-focused={!!selected}>
-      <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={!!selected} onClick={()=>onSelect?.(summary)} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onSelect?.(summary);}}}>
+      <div className="feature-card__title" role="button" tabIndex={0} aria-pressed={!!selected} onClick={()=>chosen?.id&&onSelect?.(chosen.id)} onKeyDown={event=>{if(event.repeat)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();chosen?.id&&onSelect?.(chosen.id);}}}>
         {marker?<span className={`version-change-marker${marker==="+"?" diff-added":marker==="−"?" diff-removed":marker==="~"?" diff-modified":""}`} aria-hidden="true">{marker}</span>:null}<MarkdownView className={showMethod?"interface-feature__title":undefined} markdown={conciseTitle}/>{showMethod?<span className="interface-feature__method" aria-label="接口名">{methodName}</span>:null}<FeatureSourceStats stat={lineStat} maxLineCount={maxLineCount} comparisonActive={comparisonActive}/>
       </div>
     </section>
@@ -104,27 +104,26 @@ function FeatureCard({ feature, previous, comparisonActive, lineStat, maxLineCou
 
 function FeatureGroupCard({ group, previous, comparisonActive, lineStats, maxLineCount, openFeatures, onOpenFeaturesChange, onSelectFeature }: { group: FeatureGroup; previous?:FeatureGroup; comparisonActive:boolean; lineStats:FeatureLineStats;maxLineCount:number;openFeatures?:FeatureFocus[]; onOpenFeaturesChange?:(features:FeatureFocus[])=>void; onSelectFeature?:(groupTitle:string,summary:string)=>void }) {
   const removed=comparisonActive&&!group.features.length&&!!previous?.features.length;
-  const currentFeatures=new Map(group.features.map(feature=>[feature.summary,feature]));
-  const previousFeatures=new Map((previous?.features || []).map(feature=>[feature.summary,feature]));
+  const currentFeatures=new Map(group.features.map(feature=>[feature.id,feature]));
+  const previousFeatures=new Map((previous?.features || []).map(feature=>[feature.id,feature]));
   const features=[...new Set([...currentFeatures.keys(),...(comparisonActive?[...previousFeatures.keys()]:[])])].sort();
   const featureChanges=comparisonActive?{
-    added:[...currentFeatures.keys()].filter(summary=>!previousFeatures.has(summary)).length,
-    removed:[...previousFeatures.keys()].filter(summary=>!currentFeatures.has(summary)).length,
-    modified:[...currentFeatures.keys()].filter(summary=>{const old=previousFeatures.get(summary),now=currentFeatures.get(summary);return !!old&&!!now&&featureContentChanged(now,old);}).length,
+    added:[...currentFeatures.keys()].filter(id=>!previousFeatures.has(id)).length,
+    removed:[...previousFeatures.keys()].filter(id=>!currentFeatures.has(id)).length,
+    modified:[...currentFeatures.keys()].filter(id=>{const old=previousFeatures.get(id),now=currentFeatures.get(id);return !!old&&!!now&&featureContentChanged(now,old);}).length,
   }:undefined;
   const count=group.features.length;
   return (
     <section className={`design-topic${removed?" is-removed":""}`} data-entity-type="FeatureGroup">
       <FeatureGroupHeading title={group.title} count={count} changes={featureChanges} removed={removed}/>
       <div className="design-topic__body">
-        {features.map(summary => {
-          const currentFeature=currentFeatures.get(summary),previousFeature=previousFeatures.get(summary);
-          const featureId=getFeatureId(summary);
+        {features.map(featureId => {
+          const currentFeature=currentFeatures.get(featureId),previousFeature=previousFeatures.get(featureId);
           const isOpen=openFeatures?.includes(featureId);
           const select=onOpenFeaturesChange&&openFeatures ? ()=>onOpenFeaturesChange([featureId]) : undefined;
-          const key=featureOwnerKey(group.title,summary);
+          const key=featureOwnerKey(group.title,featureId);
           const lineStat=currentFeature?lineStats.current.get(key):lineStats.previous.get(key);
-          return <FeatureCard key={summary} feature={currentFeature} previous={previousFeature} comparisonActive={comparisonActive} lineStat={lineStat} maxLineCount={maxLineCount} selected={isOpen} onSelect={value=>{select?.();onSelectFeature?.(group.title,value);}}/>;
+          return <FeatureCard key={featureId} feature={currentFeature} previous={previousFeature} comparisonActive={comparisonActive} lineStat={lineStat} maxLineCount={maxLineCount} selected={isOpen} onSelect={()=>{select?.();onSelectFeature?.(group.title,featureId);}}/>;
         }) }
       </div>
     </section>

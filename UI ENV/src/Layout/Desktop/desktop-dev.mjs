@@ -255,7 +255,7 @@ try {
   console.error(`[desktop] 启动失败：${message}`);
   if (process.platform === "linux") {
     try {
-      const notifier = spawn("notify-send", ["-u", "critical", "My Alpha Workspace 启动失败", `${error.message}\n日志：${process.env.XDG_STATE_HOME || path.join(process.env.HOME || "~", ".local/state")}/my-alpha-workspace/desktop.log`], { stdio: "ignore", detached: true });
+      const notifier = spawn("notify-send", ["-u", "critical", "010-my-alpha-workspace 启动失败", `${error.message}\n日志：${process.env.XDG_STATE_HOME || path.join(process.env.HOME || "~", ".local/state")}/my-alpha-workspace/desktop.log`], { stdio: "ignore", detached: true });
       notifier.unref();
     } catch {
       // Persistent launcher logs remain available if desktop notifications are unavailable.

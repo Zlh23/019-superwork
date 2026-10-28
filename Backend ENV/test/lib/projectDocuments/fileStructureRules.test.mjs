@@ -195,25 +195,6 @@ test('interface inputs and outputs without a declared contract are document warn
   assert.doesNotMatch(warnings,/GET \/api\/projects.*接口输出未注明/);
 });
 
-test('Agent Skill files and Alpha Workspace Interfaces must have matching names',t=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'agent-skill-contract-'));
-  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-  const docsDir=path.join(dir,'.Alpha_Workspace');fs.mkdirSync(docsDir,{recursive:true});
-  const skillRoot=path.join(dir,'Agent/src/Main Agent');
-  for(const skill of ['alpha-existing','alpha-missing']){
-    const skillFile=path.join(skillRoot,skill,'SKILL.md');fs.mkdirSync(path.dirname(skillFile),{recursive:true});fs.writeFileSync(skillFile,`# ${skill}`);
-  }
-  fs.writeFileSync(path.join(docsDir,'project.json'),JSON.stringify({schemaVersion: 6,name:'Agent test',summaryMarkdown:'test',sourceOwnership:{},environments:[{
-    name:'Agent',overview:{description:'Agent skills',dependencies:'none',communication:'MCP',startup:'none'},domains:[{
-      name:'Main Agent',introMarkdown:'',aspects:[{aspect:'Planning',featureGroups:[{title:'Skills',features:[{summary:'Sync Skills',descriptionMarkdown:'Keep Skill and Interface names aligned.'}]},{title:'Interface',features:[{summary:'alpha-existing',descriptionMarkdown:'**Input:** request.\n\n**Output:** result.'},{summary:'alpha-stale',descriptionMarkdown:'**Output:** stale.'}]}]}]
-    }]
-  }]}));
-  const workspace=readProject(docsDir),warnings=validateDocumentRules(docsDir,{workspace}).warnings.join('\n');
-  assert.match(warnings,/Agent\.Main Agent\.alpha-missing: 存在 SKILL\.md，但缺少同名 Interface/);
-  assert.match(warnings,/Agent\.Main Agent\.alpha-stale: Interface 缺少同名 Skill 文件/);
-  assert.doesNotMatch(warnings,/Agent\.Main Agent\.alpha-existing/);
-});
-
 test('every Feature Group must contain at least one project Feature',t=>{
   const {docsDir,workspace}=fixture(t,[],[
     {

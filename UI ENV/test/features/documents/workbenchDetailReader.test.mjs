@@ -21,40 +21,72 @@ const aspectMarkdownPrevious = `# ${aspectSignature}\n\n## 输入\n- \`project\`
 
 function snapshot(options = {}) {
   const historical = !!options.historical;
-  return {
-    version: 'Alpha 1.22.000', projectVersionLabel: historical ? 'Alpha 1.8.000' : 'Alpha 1.22.000', name: projectName,
-    summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
-    errors: [], warnings: [], sourceOwnership: {}, testOwnership: {},
-    ...(historical ? { tag: compareTag } : {}),
-    projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },
-    environments: [{
+  const catalog = !!options.catalog;
+  const environments = [{
       name: 'UI ENV', overview: { description: '前端用途。', dependencies: '', communication: '', startup: '' },
       parts: { intro: '前端用途。', domains: [{
         name: 'Documents', intro: '文档阅读。', documents: [{
           aspect: 'Details', path: 'UI ENV.Documents.Details', markdown: '', resolvedImplementationFiles: [],
           reading: { featureGroups: [
-            { title: 'State', features: [{ summary: '当前阅读器状态由普通 Feature 详情展示。', descriptionMarkdown: '读取器保留清晰的状态说明。\n\n## 状态定义\n- 状态名：readerMode\n- 状态类型：details | source | tests\n- 初始值：details\n- 持久化方式：URL 参数 reader\n- 写入方：阅读器标签按钮\n- 读取方：工作台阅读器\n- 生命周期：挂载时恢复，切换时更新。' }] },
-            { title: 'Feature 阅读', features: [{ summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
-            { title: 'Interface', features: [{ summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '## 输入\n项目名\n\n## 输出\n项目快照\n\n## 描述\n读取项目快照的完整 Interface 说明。' }] },
+            { title: 'State', features: [{ id: 'd8a4e47b-3a0c-4d8e-9b9b-4bf879d9f001', summary: '当前阅读器状态由普通 Feature 详情展示。', descriptionMarkdown: '读取器保留清晰的状态说明。\n\n## 状态定义\n- 状态名：readerMode\n- 状态类型：details | source | tests\n- 初始值：details\n- 持久化方式：URL 参数 reader\n- 写入方：阅读器标签按钮\n- 读取方：工作台阅读器\n- 生命周期：挂载时恢复，切换时更新。' }] },
+            { title: 'Feature 阅读', features: [{ id: 'd8a4e47b-3a0c-4d8e-9b9b-4bf879d9f002', summary: '阅读器选择 Feature', descriptionMarkdown: '这里是完整的 Feature 详情正文。' }] },
+            { title: 'Interface', features: [{ id: 'd8a4e47b-3a0c-4d8e-9b9b-4bf879d9f003', summary: 'readProject(name: string): ProjectSnapshot', title: '读取项目快照', descriptionMarkdown: '## 输入\n项目名\n\n## 输出\n项目快照\n\n## 描述\n读取项目快照的完整 Interface 说明。' }] },
           ] },
         }], externalInterfaces: [{
-          summary: aspectSignature,
+          id: 'd8a4e47b-3a0c-4d8e-9b9b-4bf879d9f004', summary: aspectSignature,
           title: '管理 Aspect',
           descriptionMarkdown: historical ? aspectMarkdownPrevious : aspectMarkdownCurrent,
         }],
       }] },
-    }],
+    }];
+  if (catalog) {
+    for (const environment of environments) {
+      for (const domain of environment.parts.domains) {
+        domain.intro = '';
+        domain.documents = domain.documents.map(document => ({
+          ...document,
+          markdown: '',
+          reading: { featureGroups: document.reading.featureGroups.map(group => ({
+            title: group.title,
+            features: group.features.map(feature => ({ ...feature, descriptionMarkdown: '' })),
+          })) },
+        }));
+        domain.externalInterfaces = domain.externalInterfaces.map(feature => ({ ...feature, descriptionMarkdown: '' }));
+      }
+    }
+  }
+  return {
+    version: 'Alpha 1.24.000', projectVersionLabel: historical ? 'Alpha 1.8.000' : 'Alpha 1.24.000', name: '010-my-alpha-workspace',
+    summaryMarkdown: 'Workspace 项目对外简介。', versionHistory: history,
+    errors: [], warnings: [], sourceOwnership: {}, testOwnership: catalog ? {} : {
+      'UI ENV/test/reader.test.mjs': { sha256: 'a'.repeat(64), claims: [{
+        owner: { kind: 'feature', aspect: 'UI ENV.Documents.Details', groupTitle: 'Feature 阅读', featureId: 'd8a4e47b-3a0c-4d8e-9b9b-4bf879d9f002' },
+        tests: [{ name: 'selected feature stays focused', ranges: [[1, 2]], scenario: '普通 Feature 的测试可见', input: 'feature', expectedOutput: '详情和测试匹配所选 Feature', evidence: '测试认领绑定持久 Feature ID。' }],
+      }] },
+    },
+    ...(historical ? { tag: compareTag } : {}),
+    projectDoc: { path: 'README', markdown: 'Workspace 项目对外简介。', headText: 'Workspace 项目对外简介。' },
+    environments,
   };
 }
 
 async function mountWorkbench(t, options = {}) {
   const withComparison = !!options.withComparison;
-  const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', { url: `http://localhost/?project=${projectName}` });
+  const initialReader = options.initialReader ? `&reader=${options.initialReader}` : '';
+  const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', { url: `http://localhost/?project=${projectName}${initialReader}` });
+  const eventSources = [];
+  class TestEventSource {
+    constructor(url) { this.url = String(url); this.listeners = new Map(); eventSources.push(this); }
+    addEventListener(type, listener) { this.listeners.set(type, [...(this.listeners.get(type) || []), listener]); }
+    close() {}
+    emit(type, data) { for (const listener of this.listeners.get(type) || []) listener({ data: JSON.stringify(data) }); }
+  }
   const saved = {
     window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage,
     fetch: globalThis.fetch, Element: globalThis.Element, HTMLElement: globalThis.HTMLElement,
     MutationObserver: globalThis.MutationObserver, ResizeObserver: globalThis.ResizeObserver,
     Event: globalThis.Event, CustomEvent: globalThis.CustomEvent,
+    EventSource: globalThis.EventSource,
     getComputedStyle: globalThis.getComputedStyle, requestAnimationFrame: globalThis.requestAnimationFrame,
     cancelAnimationFrame: globalThis.cancelAnimationFrame, act: globalThis.IS_REACT_ACT_ENVIRONMENT,
   };
@@ -65,6 +97,7 @@ async function mountWorkbench(t, options = {}) {
   globalThis.HTMLElement = dom.window.HTMLElement;
   globalThis.Event = dom.window.Event;
   globalThis.CustomEvent = dom.window.CustomEvent;
+  globalThis.EventSource = TestEventSource;
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
     const classes = this.classList;
     const rects = [
@@ -89,7 +122,7 @@ async function mountWorkbench(t, options = {}) {
   dom.window.document.head.append(style);
   globalThis.fetch = async input => {
     const url = new URL(String(input), 'http://localhost/');
-    if (url.pathname === '/api/project') return Response.json(snapshot());
+    if (url.pathname === '/api/project') return Response.json(snapshot({ catalog: url.searchParams.get('view') === 'catalog' }));
     if (url.pathname === '/api/project/tags') return Response.json({ tags: withComparison ? [compareTag] : [] });
     if (url.pathname === '/api/project/compare') return Response.json(snapshot({ historical: true }));
     return Response.json({ tags: [] });
@@ -103,6 +136,7 @@ async function mountWorkbench(t, options = {}) {
       window: saved.window, document: saved.document, localStorage: saved.localStorage, fetch: saved.fetch,
       Element: saved.Element, HTMLElement: saved.HTMLElement, MutationObserver: saved.MutationObserver,
       Event: saved.Event, CustomEvent: saved.CustomEvent,
+      EventSource: saved.EventSource,
       ResizeObserver: saved.ResizeObserver, getComputedStyle: saved.getComputedStyle,
       requestAnimationFrame: saved.requestAnimationFrame, cancelAnimationFrame: saved.cancelAnimationFrame,
       IS_REACT_ACT_ENVIRONMENT: saved.act,
@@ -116,7 +150,7 @@ async function mountWorkbench(t, options = {}) {
     await act(async () => { selector.value = compareTag; selector.dispatchEvent(new dom.window.Event('change', { bubbles: true })); await flush(); });
     await act(async () => { await flush(); await flush(); });
   }
-  return { dom, flush };
+  return { dom, flush, eventSources };
 }
 
 test('selecting a Feature or Interface displays its complete details in the reader', async t => {
@@ -125,9 +159,14 @@ test('selecting a Feature or Interface displays its complete details in the read
   assert.ok(card);
   await act(async () => { card.querySelector('.feature-card__title').click(); await flush(); });
   assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'));
+  await act(async () => { dom.window.document.querySelector('#workbench-reading-tab-tests').click(); await flush(); });
+  const tests = dom.window.document.querySelector('.workbench-reading-panel');
+  assert.ok(tests.textContent.includes('普通 Feature 的测试可见'), '测试页应按所选 Feature ID 过滤认领');
+  assert.ok(tests.textContent.includes('详情和测试匹配所选 Feature'));
   assert.equal(card.querySelector('.feature-card__body'), null);
   const interfaceCard = dom.window.document.querySelector('.interface-feature-pane .feature-card__title');
   await act(async () => { interfaceCard.click(); await flush(); });
+  await act(async () => { dom.window.document.querySelector('#workbench-reading-tab-details').click(); await flush(); });
   const reader = dom.window.document.querySelector('.workbench-reading-panel');
   assert.ok(reader.textContent.includes('readProject(name: string): ProjectSnapshot'));
   assert.ok(reader.textContent.includes('读取项目快照的完整 Interface 说明。'));
@@ -203,6 +242,32 @@ test('Workbench reader renders the full selected Feature description', async t =
   await act(async () => { title.click(); await flush(); });
   assert.equal(dom.window.document.querySelector('#workbench-reading-tab-details').getAttribute('aria-selected'), 'true');
   assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'));
+});
+
+test('selecting a Feature switches from the persisted tests tab to its details', async t => {
+  const { dom, flush } = await mountWorkbench(t, { initialReader: 'tests' });
+  assert.equal(dom.window.document.querySelector('#workbench-reading-tab-tests').getAttribute('aria-selected'), 'true');
+  const title = [...dom.window.document.querySelectorAll('.feature-card__title')].find(item => item.textContent.includes('阅读器选择 Feature'));
+  assert.ok(title);
+  await act(async () => { title.click(); await flush(); });
+  assert.equal(dom.window.document.querySelector('#workbench-reading-tab-details').getAttribute('aria-selected'), 'true');
+  assert.equal(new URL(dom.window.location.href).searchParams.get('reader'), 'details');
+  assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'));
+});
+
+test('project events use the directory identifier when the snapshot name is display text', async t => {
+  const { dom, eventSources, flush } = await mountWorkbench(t);
+  assert.equal(eventSources.length, 1, '应为已选择项目建立实时事件连接');
+  assert.equal(new URL(eventSources[0].url, 'http://localhost').searchParams.get('name'), projectName);
+  const feature = [...dom.window.document.querySelectorAll('.feature-card__title')].find(item => item.textContent.includes('阅读器选择 Feature'));
+  assert.ok(feature);
+  await act(async () => { feature.click(); await flush(); });
+  await act(async () => {
+    eventSources[0].emit('snapshot', { project: projectName, paths: ['.Alpha_Workspace/project.json'] });
+    await new Promise(resolve => setTimeout(resolve, 160));
+    await flush();
+  });
+  assert.ok(dom.window.document.querySelector('.workbench-reading-panel').textContent.includes('这里是完整的 Feature 详情正文。'), '目录快照事件刷新后所选 Feature 详情仍应保留');
 });
 
 test('State group Features render their ordinary Markdown details in the reader', async t => {

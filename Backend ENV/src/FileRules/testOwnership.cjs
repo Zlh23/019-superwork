@@ -206,7 +206,7 @@ function testInventory(projectDir, environments = []) {
 }
 
 function ownerKey(owner) {
-  return JSON.stringify([owner?.aspect, owner?.groupTitle, owner?.featureSummary]);
+  return owner?.featureId || "";
 }
 
 function ownerIndex(environments) {
@@ -219,8 +219,9 @@ function ownerIndex(environments) {
     for (const document of documents) {
     const aspect = `${environment.name}.${domain.name}.${document.aspect}`;
     for (const group of document.reading?.featureGroups || []) for (const feature of group.features || []) {
-      if (feature?.summary) owners.set(ownerKey({ aspect, groupTitle: group.title, featureSummary: feature.summary }), {
-        owner: { kind: "feature", aspect, groupTitle: group.title, featureSummary: feature.summary },
+      if (feature?.id) owners.set(ownerKey({ featureId: feature.id }), {
+        owner: { kind: "feature", aspect, groupTitle: group.title, featureId: feature.id },
+        summary: feature.summary,
         future: feature.isFuture === true,
       });
     }
@@ -228,8 +229,9 @@ function ownerIndex(environments) {
   }
   for (const environment of environments) for (const domain of environment.parts?.domains || environment.domains || []) for (const feature of domain.externalInterfaces || []) {
     const aspect = `${environment.name}.${domain.name}`;
-    owners.set(ownerKey({ aspect, groupTitle: "外部接口", featureSummary: feature.summary }), {
-      owner: { kind: "feature", aspect, groupTitle: "外部接口", featureSummary: feature.summary },
+    owners.set(ownerKey({ featureId: feature.id }), {
+      owner: { kind: "feature", aspect, groupTitle: "外部接口", featureId: feature.id },
+      summary: feature.summary,
       future: feature.isFuture === true,
     });
   }
@@ -286,7 +288,7 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
       if (!owner || claim?.owner?.kind !== "feature") { warnings.push(`测试必须由现存 Feature 直接认领：${file}`); continue; }
       if (seen.has(key)) { warnings.push(`同一测试文件对同一 Feature 存在重复认领：${file}`); continue; }
       seen.add(key);
-      if (!Array.isArray(claim.tests) || !claim.tests.length) { warnings.push(`测试认领没有测试用例：${file} → ${claim.owner.featureSummary}`); continue; }
+      if (!Array.isArray(claim.tests) || !claim.tests.length) { warnings.push(`测试认领没有测试用例：${file} → ${owner.summary}`); continue; }
       for (const test of claim.tests) {
         const projection = projectedTests.get(test);
         const mappedDeclaration = projection?.ranges?.length ? projection.ranges : test?.ranges;
@@ -318,7 +320,7 @@ function buildTestOwnershipIndex(projectDir, environments, ownership = {}) {
     if (!claimedTests.has(`${file}\0${test.name}\0${JSON.stringify(test.ranges)}`)) unclaimed.push(`${file} → ${test.name}`);
   }
   if (unclaimed.length) warnings.push(`有 ${unclaimed.length} 个测试用例尚未关联 Feature，例如：${unclaimed.slice(0, 3).join("；")}`);
-  const untested = [...owners].filter(([key, owner]) => !owner.future && !testedOwners.has(key)).map(([, owner]) => `${owner.owner.aspect}「${owner.owner.featureSummary}」`);
+  const untested = [...owners].filter(([key, owner]) => !owner.future && !testedOwners.has(key)).map(([, owner]) => `${owner.owner.aspect}「${owner.summary}」`);
   if (untested.length) warnings.push(`有 ${untested.length} 个当前 Feature 尚无测试认领，例如：${untested.slice(0, 3).join("；")}`);
   return { inventory, owners, warnings, projectedClaims: [...projectedClaims.values()] };
 }

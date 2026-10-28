@@ -12,8 +12,8 @@ import { focusToken } from '../../../src/Context/focusToken.ts';
 
 function makeProjectWithMultipleEnvironments(name) {
   return {
-    version: 'Alpha 1.22.000',
-    projectVersionLabel: 'Alpha 1.22.000',
+    version: 'Alpha 1.24.000',
+    projectVersionLabel: 'Alpha 1.24.000',
     name,
     path: '',
     errors: [],

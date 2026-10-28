@@ -92,7 +92,7 @@ test('Environment 概览保留启动说明并使用启动页签', () => {
 
 test('Environment 启动页只展示说明，不读取已登记启动命令', () => {
   const mainProps = {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.22.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.24.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
   };
   const development = renderToStaticMarkup(React.createElement(EnvironmentIntro, mainProps));
@@ -116,7 +116,7 @@ test('切换到启动页签不轮询 Environment 状态或运行命令', async t
   let fetchCount = 0;
   globalThis.fetch = async () => { fetchCount += 1; return Response.json({ status: 'running' }); };
   await act(async () => { root.render(React.createElement(EnvironmentIntro, {
-    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.22.000', overview,
+    projectName: '010-my-alpha-workspace', currentVersionLabel: 'Alpha 1.24.000', overview,
     environmentName: 'Backend ENV', activeTab: 3, onActiveTabChange: () => {}, floatingPreviewCount: 0, onOpenFloatingPreview: () => {},
   })); await flush(); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
@@ -146,7 +146,7 @@ test('版本比较只展示两版启动说明', () => {
 test('Environment 面板展示当前简介与接口数量', () => {
   const environments = [{
     name: 'Backend ENV', file: 'env.json', overview,
-    parts: { overview, domains: [{
+    parts: { domains: [{
       name: 'Gateway', intro: 'Domain 负责文档读取。', documents: [
         {
           aspect: 'MCP', path: 'Backend ENV.Gateway.MCP', markdown: 'MCP contract',
@@ -201,7 +201,7 @@ test('Environment 面板切换简介和依赖页签', async t => {
     name: 'Backend ENV',
     file: 'env.json',
     overview: { ...overview, description: '后端服务简介。', dependencies: '运行时依赖 Node.js。' },
-    parts: { overview, domains: [] },
+    parts: { domains: [] },
   }];
   const panel = React.createElement(EnvironmentPanel, {
     environments,

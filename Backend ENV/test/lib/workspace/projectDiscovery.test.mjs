@@ -14,7 +14,7 @@ test("initializeProject creates a minimal workspace record for an existing empty
   fs.mkdirSync(projectDir);
   t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
 
-  const result = initializeProject(name, " 初始化项目 ", " 项目对外简介。 ");
+  const result = initializeProject(name, " 项目对外简介。 ");
 
   assert.deepEqual(result, { project: name, name: "初始化项目", initialized: true });
   const document = JSON.parse(fs.readFileSync(path.join(projectDir, ".Alpha_Workspace", "project.json"), "utf8"));
@@ -34,6 +34,6 @@ test("initializeProject refuses to overwrite a non-empty workspace directory", (
   fs.writeFileSync(path.join(docsDir, "preserve.txt"), "keep");
   t.after(() => fs.rmSync(projectDir, { recursive: true, force: true }));
 
-  assert.throws(() => initializeProject(name, "Conflict", "Do not overwrite."), /非空/);
+  assert.throws(() => initializeProject(name, "Do not overwrite."), /非空/);
   assert.equal(fs.readFileSync(path.join(docsDir, "preserve.txt"), "utf8"), "keep");
 });

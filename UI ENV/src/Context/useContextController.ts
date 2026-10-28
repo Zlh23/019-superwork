@@ -118,7 +118,10 @@ export function useContextController(projects:string[]) {
         if(!response.ok)throw new Error(data.error||"Environment 详情读取失败");
         if(name!==selectedRef.current||!Array.isArray(data.environments)||data.environments[0]?.name!==environmentName)return null;
         setProject(current=>{
-          if(!current||current.name!==name)return current;
+          // `name` here is the project directory identifier from the URL,
+          // while ProjectSnapshotDTO.name is the human-readable display name.
+          // Guard with the selected identifier instead of comparing the two.
+          if(!current||selectedRef.current!==name)return current;
           const nextEnvironments=current.environments.map(item=>item.name===environmentName?data.environments[0]:item);
           return {...current,environments:nextEnvironments,sourceOwnership:mergeEnvironmentOwnership(current.sourceOwnership,data.sourceOwnership,environmentName),testOwnership:mergeEnvironmentOwnership(current.testOwnership,data.testOwnership,environmentName),loadedEnvironments:[...new Set([...(current.loadedEnvironments||[]),environmentName])]};
         });
@@ -136,7 +139,7 @@ export function useContextController(projects:string[]) {
     const response=await fetch(`/api/project?${new URLSearchParams({name,view:"catalog"})}`,{cache:"no-store"});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"读取失败");
-    if(data.version!=="Alpha 1.22.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
+    if(data.version!=="Alpha 1.24.000"||!Array.isArray(data.environments)||!isUnifiedDiagnostics(data))throw new Error("项目数据版本不匹配或缺少统一诊断字段，请更新 Backend");
     return data as ProjectSnapshotDTO;
   },[]);
 
@@ -190,9 +193,10 @@ export function useContextController(projects:string[]) {
       const environments=data.environments as EnvironmentDoc[];
       const validated=validateFocus(environments,preservedFocus||firstFocus(environments));
       const currentProject=projectRef.current;
-      const loaded=new Set(currentProject?.loadedEnvironments||[]);
-      const preservedDetails=currentProject?.name===name?currentProject.environments.filter(item=>loaded.has(item.name)):[];
-      const catalogWithDetails={...data,environments:data.environments.map(item=>preservedDetails.find(detail=>detail.name===item.name)||item),sourceOwnership:currentProject?.name===name?currentProject.sourceOwnership:{},testOwnership:currentProject?.name===name?currentProject.testOwnership:{},loadedEnvironments:[...loaded]};
+      const sameSelectedProject=selectedRef.current===name;
+      const loaded=new Set(sameSelectedProject?currentProject?.loadedEnvironments||[]:[]);
+      const preservedDetails=sameSelectedProject?currentProject?.environments.filter(item=>loaded.has(item.name))||[]:[];
+      const catalogWithDetails={...data,environments:data.environments.map(item=>sameSelectedProject?preservedDetails.find(detail=>detail.name===item.name)||item:item),sourceOwnership:sameSelectedProject?currentProject?.sourceOwnership||{}:{},testOwnership:sameSelectedProject?currentProject?.testOwnership||{}:{},loadedEnvironments:[...loaded]};
       setProject(catalogWithDetails);setFocus(validated);focusRef.current=validated;
       if(validated?.envName){setLoadingEnvironment(validated.envName);await loadEnvironmentDetails(name,validated.envName);if(request!==generation.current||name!==selectedRef.current)return;setLoadingEnvironment("");}
       const url=new URL(window.location.href);
@@ -214,8 +218,10 @@ export function useContextController(projects:string[]) {
   },[projects,requestProjectSnapshot]);
 
   useEffect(()=>{
-    const name=project?.name;
-    if(!name||name!==selected||typeof EventSource==="undefined")return;
+    // ProjectSnapshotDTO.name is display metadata. All project API routes use
+    // the selected directory identifier, so events must do the same.
+    const name=selected;
+    if(!name||typeof EventSource==="undefined")return;
     const stream=new EventSource(`/api/project/events?${new URLSearchParams({name})}`);
     const handle=(raw:Event)=>{
       let event:{type?:string;project?:string;revision?:number;paths?:string[]};
@@ -250,7 +256,7 @@ export function useContextController(projects:string[]) {
     stream.addEventListener("project-changed",handle);
     stream.addEventListener("catalog-changed",handle);
     return ()=>stream.close();
-  },[project?.name,selected,refreshProjectSnapshot,loadEnvironmentDetails]);
+  },[selected,refreshProjectSnapshot,loadEnvironmentDetails]);
 
   const setDocsFocus=useCallback((target:FocusInput)=>{
     const env=project?.environments.find(item=>item.name===target.envName);

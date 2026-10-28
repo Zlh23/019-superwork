@@ -158,20 +158,17 @@ function ownerAspectPath(claim) {
   return claim?.owner?.aspect || claim?.aspect || "";
 }
 
-function featureOwnerKey(aspect, groupTitle, featureSummary) {
-  return JSON.stringify([aspect, groupTitle, featureSummary]);
+function featureOwnerKey(_aspect, _groupTitle, featureId) {
+  return featureId;
 }
 
-function resolveDirectOwner(claim, ownerByPath, environments) {
+function resolveDirectOwner(claim, ownerById) {
   if (!claim?.owner || claim.owner.kind !== "feature") return null;
-  const aspect = ownerByPath.get(claim.owner.aspect);
-  if (!aspect) return null;
-  const groupTitle = claim.owner.groupTitle;
-  const featureSummary = claim.owner.featureSummary;
-  const feature = aspect.document.reading?.featureGroups?.find((group) => group.title === groupTitle)
-    ?.features?.find((item) => item.summary === featureSummary);
-  const owner = { kind: "feature", aspect: claim.owner.aspect, groupTitle, featureSummary };
-  return feature ? { aspect, feature, key: JSON.stringify(owner), label: `Feature「${featureSummary}」` } : null;
+  const entry = ownerById.get(claim.owner.featureId);
+  if (!entry) return null;
+  const { aspect, groupTitle, feature } = entry;
+  const owner = { kind: "feature", featureId: claim.owner.featureId };
+  return { aspect, groupTitle, feature, key: JSON.stringify(owner), label: `Feature「${feature.summary}」` };
 }
 
 function readSourceOwnership(value, warnings) {
@@ -271,6 +268,10 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
   const sourceMap = readSourceOwnership(options.sourceOwnership, warnings);
   const owners = ownerRecords(environments);
   const ownerByPath = new Map(owners.map((record) => [record.ownerPath, record]));
+  const ownerById = new Map();
+  for (const aspect of owners) for (const group of aspect.document.reading?.featureGroups || []) for (const feature of group.features || []) {
+    if (feature?.id) ownerById.set(feature.id, { aspect, groupTitle: group.title, feature });
+  }
   const claimsByPath = new Map();
   const sourceSet = new Set(sourceFiles);
   const sourceData = new Map();
@@ -352,10 +353,10 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       if (!claim || !Array.isArray(claim.ranges)) {
         warnings.push(`源码认领中的直接归属或行区间无效：${file}`); validClaims = false; continue;
       }
-      const ownerPath = ownerAspectPath(claim);
-      const directOwner = resolveDirectOwner(claim, ownerByPath, environments);
+      const directOwner = resolveDirectOwner(claim, ownerById);
       const owner = directOwner?.aspect;
-      const identity = JSON.stringify(claim.owner);
+      const ownerPath = directOwner?.aspect.ownerPath || ownerAspectPath(claim);
+      const identity = claim.owner?.featureId || "";
       if (!ownerPath || seenOwners.has(identity)) {
         warnings.push(`源码认领中的 Feature 归属或行区间无效/重复：${file}`); validClaims = false; continue;
       }
@@ -388,7 +389,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
       }
       for (const segment of projectedClaim?.pseudocodeSegments || []) allPseudocodeRanges.push({ startLine: segment.range[0], endLine: segment.range[1] });
       if (rangesForCurrent.length > 0) {
-        featureKeysInFile.add(featureOwnerKey(directOwner.aspect.ownerPath, directOwner.aspect.document.reading?.featureGroups?.find(group => group.features.includes(directOwner.feature))?.title || "", directOwner.feature.summary));
+        featureKeysInFile.add(featureOwnerKey(directOwner.aspect.ownerPath, directOwner.groupTitle, directOwner.feature.id));
       }
       const changedRanges = claim.segmentHashes?.length === claim.ranges.length
         ? gitProjectionValid ? gitProjection.pendingRanges : claim.ranges.filter((range, index) => claim.segmentHashes[index] !== hashSourceRange(data.content, range))
@@ -446,7 +447,7 @@ function buildSourceOwnershipIndex(projectDir, environments, options = {}) {
     for (const group of document.reading?.featureGroups || []) {
       for (const feature of group.features || []) {
         if (feature?.isFuture === true) continue;
-        const key = featureOwnerKey(ownerPath, group.title, feature?.summary);
+        const key = featureOwnerKey(ownerPath, group.title, feature?.id);
         if (!claimedFeatureKeys.has(key)) {
           warnings.push(`${ownerPath}: 当前 Feature「${feature?.summary || "（无摘要）"}」没有对应的源码行段`);
         }

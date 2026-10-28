@@ -28,7 +28,7 @@ export function loadProject(name:string,options:ProjectLoadOptions={}):ProjectRe
           if (configured && typeof configured.script === "string") configured.scriptHash = createHash("sha256").update(configured.script, "utf8").digest("hex");
         }
       }
-      return {status:200,body:{version:"Alpha 1.22.000",name,path:dir,...responseModel,sourceOwnership:model.sourceOwnership,testOwnership:model.testOwnership||{},errors:diagnostics.errors,warnings:diagnostics.warnings}};
+      return {status:200,body:{version:"Alpha 1.24.000",name,path:dir,...responseModel,sourceOwnership:model.sourceOwnership,testOwnership:model.testOwnership||{},errors:diagnostics.errors,warnings:diagnostics.warnings}};
     } catch(error) {return {status:422,body:{error:error instanceof Error ? error.message : "项目读取失败"}};}
   });
 }
