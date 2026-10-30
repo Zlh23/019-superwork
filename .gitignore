@@ -2,8 +2,8 @@
 
 # dependencies
 /Backend ENV/node_modules
-/UI ENV/node_modules
-/UI ENV/test-results
+/Core/node_modules
+/Core/test-results
 /.pnp
 .pnp.*
 .yarn/*
@@ -42,3 +42,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/Core/.next-layout-check

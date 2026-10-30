@@ -1,0 +1,58 @@
+{
+  "id": "superwork-skills",
+  "environmentId": "agent",
+  "name": "SuperworkSkills",
+  "intro": "维护供 Agent 使用的 Superwork 项目工作与审查 Skill。该 Domain 把项目文档结构、源码边界、关系建模、静态诊断局限和 MCP 读写约定整理为可加载的操作指南。",
+  "data": [],
+  "features": [
+    {
+      "id": "superwork-project-workflow",
+      "title": "Superwork 项目协作工作流",
+      "sections": [
+        {
+          "title": "项目理解与源码定位",
+          "contentMarkdown": "引导 Agent 先读取项目索引，再按稳定 ID 读取相关 Environment/Domain 与实体文档，之后核对真实实现。说明 Project、Environment、Domain、Data、Feature 与 Interface 的职责，要求源码按 `<Environment>/src/<Domain>/` 存放并从实际代码核实行为。"
+        },
+        {
+          "title": "关系与接口建模",
+          "contentMarkdown": "要求 Agent 不虚构 Domain、调用方、方法或路径。Domain 内的实现细节和自调用记录为 Feature；跨 Domain 或外部调用必须引用真实 Interface，并在项目图中登记定义 Domain 与真实调用方。"
+        },
+        {
+          "title": "MCP 文档维护",
+          "contentMarkdown": "使用本机 Streamable HTTP MCP 的 `list_projects`、`read_project_map`、`read_entity` 和 `apply_project_patch`。索引与单实体读取提供 revision；写入时用 `expectedRevisions` 并按稳定 ID 提交 `set_field`、`upsert_entity` 或 `remove_entity`。Interface 新增/替换时同时提交定义 Domain 与调用方，Core 同步项目图绑定；删除时同步移除绑定。相关变更放在一次补丁中，冲突后重新读取并合并，写入后重新读取索引并处理诊断。工具不接受任意路径或整份 JSON。"
+        },
+        {
+          "title": "Skill 源码",
+          "contentMarkdown": "完整、可直接提供给 Agent 加载的 Skill 保存在 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。该文件给出具体读取顺序、文档规则、接口关系约束、安全写入流程和完成检查。"
+        }
+      ]
+    },
+    {
+      "id": "superwork-project-maintenance-review",
+      "title": "项目维护与关系审查",
+      "sections": [
+        {
+          "title": "审查目标",
+          "contentMarkdown": "当源码变更、图关系可疑或需要评估项目文档是否准确时，Agent 同时检查完整 Superwork 快照和真实实现。静态校验无警告不代表语义完整；源码中可能存在未记录的 Feature、未声明的跨 Domain Interface，也可能有文档中的过期关系。"
+        },
+        {
+          "title": "Feature 与 Interface 对照",
+          "contentMarkdown": "逐个核对 Domain 源码目录、Feature 行为覆盖、Interface 定义方、实际调用点、调用方和输入输出合同。区分同一 Domain 的内部实现细节（写入 Feature）与跨 Domain/外部调用（写入 Interface 和项目图）。对回调要沿着类型声明、调用位置和行为实现追踪，不能仅凭组件所在目录判断归属。"
+        },
+        {
+          "title": "关系图与循环依赖",
+          "contentMarkdown": "根据每个项目图 Interface 的 definitionDomainId 与 callers 建立调用关系，逐边用源码验证方向和稳定 ID。发现循环时列出组成循环的 Interface 并检查真实调用；双向跨 Domain 合同可以形成真实循环，但 UI 回调、状态通知、请求响应的两端不能误判为彼此依赖。不得为消除图上的循环而机械删边。"
+        },
+        {
+          "title": "静态诊断的边界",
+          "contentMarkdown": "读取项目快照的错误和警告，并继续进行语义审查。服务器可校验文档结构、ID、引用、接口合同和源码路径，但不能独立判断 Feature 是否准确描述行为、回调是否归属正确、调用方是否真实，或图上的循环是否反映真实架构。审查报告应包含文档位置、源码文件/符号/调用点、影响和具体修正建议。"
+        },
+        {
+          "title": "Skill 源码",
+          "contentMarkdown": "可直接加载的完整维护审查指南保存在 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。它规定了审查流程、关系循环核实方法、问题分类、证据格式和 MCP 文档更新步骤。"
+        }
+      ]
+    }
+  ],
+  "interfaces": []
+}

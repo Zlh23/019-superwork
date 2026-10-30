@@ -1,0 +1,254 @@
+{
+  "id": "project-data",
+  "environmentId": "core",
+  "name": "ProjectData",
+  "intro": "负责本地项目数据能力：发现项目、读取并校验完整 Superwork 文档快照、维护文件变更订阅、读取源码清单与选中文件正文，并通过本机 MCP 原子更新项目文档。它向 WorkspaceLayout 提供项目列表、加载状态、快照和刷新操作；不负责图表与详情呈现。",
+  "data": [
+    {
+      "id": "local-project-catalog",
+      "title": "项目目录数据",
+      "subtitle": "SuperworkProject",
+      "fields": [
+        {
+          "name": "project",
+          "type": "SuperworkProject",
+          "required": true,
+          "description": "项目名称、说明、启动说明与项目图。"
+        },
+        {
+          "name": "environments",
+          "type": "SuperworkEnvironment[]",
+          "required": true,
+          "description": "项目中的全部 Environment 与 Domain 文档，在同一项目快照请求中加载。"
+        },
+        {
+          "name": "rootWarnings",
+          "type": "string[]",
+          "required": true,
+          "description": "项目根目录结构、Domain 源码目录或读取过程发现的问题。"
+        },
+        {
+          "name": "rootErrors",
+          "type": "string[]",
+          "required": true,
+          "description": "Interface 输入/输出/描述合同不完整等可恢复文档错误。"
+        }
+      ],
+      "descriptionMarkdown": "本地读取层校验 schema、层级引用、项目图关系和源码路径边界后，向 UI 返回工作台快照。源码清单由各 Environment 的 `src/<Domain>/` 目录扫描得出；源码正文不放进快照，而由源码接口在选择文件后读取。"
+    }
+  ],
+  "features": [
+    {
+      "id": "local-superwork-loader",
+      "title": "本地 Superwork 文档读取",
+      "sections": [
+        {
+          "title": "读取范围",
+          "contentMarkdown": "项目选择器扫描配置根目录的直接子目录，并以目录名作为项目 ID。选中项目后读取 `.Superwork/project.json`、所有已引用的 Environment JSON，以及这些 Environment 下的全部 Domain JSON，形成完整文档快照。"
+        },
+        {
+          "title": "结构校验",
+          "contentMarkdown": "校验 schema 版本、必填字段类型、Environment/Domain 归属、实体 ID 唯一，以及项目图 Interface 与 Domain 定义和调用方的关联。 Interface 的输入、输出、描述必须各有一个非空 Markdown 区块；输入/输出可以明确写“无参数”或“无返回值”，但空白区块、缺少区块或重复区块是错误。"
+        },
+        {
+          "title": "当前限制",
+          "contentMarkdown": "项目根目录异常、Domain 源码目录异常、项目图引用缺失或不一致会作为警告返回；Interface 合同字段不完整作为错误返回。 这类诊断不会阻止可解析项目的其他内容显示。项目根目录由 `SUPERWORK_PROJECTS_ROOT` 指定；未设置时按 Core 的运行目录解析到 `/home/zlh/projects`。"
+        }
+      ]
+    },
+    {
+      "id": "local-project-discovery",
+      "title": "本地项目发现",
+      "sections": [
+        {
+          "title": "项目目录清单",
+          "contentMarkdown": "工作台入口通过本 Domain 的目录能力读取项目列表。它只扫描配置根目录的直接子目录，以各项目的 `.Superwork/project.json` 识别项目并读取显示名称；不递归搜索，也不把任意文件夹作为项目。"
+        },
+        {
+          "title": "选择后的加载",
+          "contentMarkdown": "用户选中项目后，ProjectData 一次读取项目说明、图关系和全部 Environment/Domain 文档，并管理项目选择、加载/错误状态与快照刷新。WorkspaceLayout 消费这些状态并组合阅读器。源码正文仍由源码读取 Feature 在选中文件后获取。"
+        }
+      ]
+    },
+    {
+      "id": "local-source-reading",
+      "title": "项目源码读取",
+      "sections": [
+        {
+          "title": "源码目录",
+          "contentMarkdown": "每个 Domain 的源码清单从 `<Environment>/src/<Domain>/` 递归扫描，清单包含相对路径与行数。文件正文由源码 API 在选择文件后读取；隐藏文件和符号链接不进入清单。"
+        },
+        {
+          "title": "路径约束",
+          "contentMarkdown": "源码 API 只允许读取当前项目快照登记在 Domain 清单中的相对路径；拒绝绝对路径、父目录跳转、盘符形式以及 `.Superwork` 和 `.git` 路径。解析后的真实路径必须留在项目根目录内。"
+        },
+        {
+          "title": "现状差异",
+          "contentMarkdown": "Core 的业务源码按 `src/<Domain>/` 存放。Next.js 的 `app/api` 只提供 HTTP 路由入口；本地项目发现、文档校验、源码清单与正文读取、文件监听逻辑位于 `src/ProjectData/`。"
+        },
+        {
+          "title": "文件读取入口",
+          "contentMarkdown": "工作台在用户选择源码文件后，通过内部读取入口 `GET /api/project/source?name=...&path=...` 获取正文。该请求属于 ProjectData 的本地源码读取 Feature，不是 Domain Interface。"
+        }
+      ]
+    },
+    {
+      "id": "local-project-events",
+      "title": "本地文件变更通知",
+      "sections": [
+        {
+          "title": "事件传递",
+          "contentMarkdown": "项目事件 API 使用 Server-Sent Events 发送初始修订号和变更修订号；UI 收到事件后重新请求当前项目的完整文档快照。"
+        },
+        {
+          "title": "监听范围",
+          "contentMarkdown": "监听项目根目录、`.Superwork`、Environment/Domain 文档目录，以及各 Environment 目录中的非隐藏子目录；短时间内的重复事件会合并，并每 20 秒发送 keep-alive。客户端断开时会关闭 watcher 和定时器。"
+        },
+        {
+          "title": "运行边界",
+          "contentMarkdown": "读取逻辑与监听器运行在 Next.js Node.js 进程内，没有独立 Backend、数据库或 Harness 服务。"
+        },
+        {
+          "title": "事件入口",
+          "contentMarkdown": "工作台通过 `GET /api/project/events?name=...` 接收本地变更事件。该入口是 ProjectExplorer 内部的事件通知 Feature，不单独建模为 Domain Interface。"
+        }
+      ]
+    },
+    {
+      "id": "local-document-diagnostics",
+      "title": "文档错误与警告诊断",
+      "sections": [
+        {
+          "title": "错误",
+          "contentMarkdown": "错误表示文档内容不完整或无法可信地表达合同。每个 Interface 必须恰有一个非空的 `## 输入`、`## 输出` 和 `## 描述` 区块；区块缺失、重复或正文为空会作为错误显示在工具栏诊断面板。输入/输出没有实际参数或结果时，明确写“无参数”或“无返回值”是有效内容。无效 JSON/schema、必填字段类型错误、Feature 少于两个详情区块、实体 ID 重复或项目层级矛盾会使快照读取失败，并作为运行错误显示。"
+        },
+        {
+          "title": "警告",
+          "contentMarkdown": "警告表示项目仍可展示，但结构或关系需要修正：项目图 Interface 没有匹配到定义、定义归属错误、缺少调用方、调用方重复或引用无效，调用方没有且仅有一个合法 Domain/外部 Environment；Domain Interface 未被项目图声明；外部 Environment 未连接 Interface；有源码文件的 Domain 完全没有 Feature 文档；项目根目录项不符合 Environment 文件夹与 Agent Markdown 规则；Domain 源码目录缺失、为空或无法读取。"
+        },
+        {
+          "title": "不产生诊断的合法情况",
+          "contentMarkdown": "Data 或 Interface 数组为空本身不报错，因为某个 Domain 可以确实没有该类实体；输入/输出明确说明为空是完整合同；同一 Domain 内的实现细节和自调用通过 Feature 描述，不作为跨 Domain Interface 或图关系；只有一个 Environment 且没有跨 Environment 通信也不报错。源码行数不会直接决定 Feature 数量，但有源码的 Domain 若一个 Feature 都没有会警告文档覆盖缺失；除此之外不按行数机械设数量阈值，应按独立的用户可见行为和架构职责拆分 Feature，避免把多个能力合并成笼统条目。"
+        },
+        {
+          "title": "显示与恢复",
+          "contentMarkdown": "错误和警告都显示在工具栏的诊断面板，并使用不同级别标记。Interface 合同缺失等可恢复文档问题不会阻止工作台加载；无法解析的项目 JSON、必填结构错误、项目层级矛盾会使项目快照读取失败；源码清单中的路径越界会被拒绝，并在目录扫描或源码读取对应的诊断位置报告。刷新项目快照后重新计算诊断。"
+        },
+        {
+          "title": "接口命名",
+          "contentMarkdown": "Interface 主标题使用简短、稳定、可引用的契约名称；副标题保留源码中的实际方法名或 HTTP 方法与路由。标题不把多个不同操作合并成一句功能介绍，方法名必须能在实现或调用点中核对。"
+        }
+      ]
+    },
+    {
+      "id": "local-superwork-writer",
+      "title": "本地 Superwork 文档写入",
+      "sections": [
+        {
+          "title": "写入权威",
+          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 刷新与 MCP 工具调用共用同一套解析、schema/引用校验与持久化逻辑，禁止旁路另造 JSON 模型。"
+        },
+        {
+          "title": "并发与修订",
+          "contentMarkdown": "所有补丁都要求提供本次涉及的现有文档 expectedRevisions。Core 在项目级串行区内核对 revision，按稳定 ID 修改字段或实体，校验结果并原子提交。新增 Domain 会同时更新 Environment 清单和项目图；删除 Domain 前必须清空实体并解除 Interface 引用。Interface 新增/替换时必须同时提供定义 Domain 与调用方，Core 同步项目图绑定；删除 Interface 时同步删除绑定。revision 冲突时先重新读取目标实体或项目索引，合并后重试。"
+        },
+        {
+          "title": "边界",
+          "contentMarkdown": "只允许写入 `.Superwork/project.json`、`environments/<id>.json`、`domains/<id>.json`；拒绝任意路径与源码修改。落盘使用临时文件加 rename。"
+        }
+      ]
+    },
+    {
+      "id": "project-workspace-state",
+      "title": "项目工作区状态",
+      "sections": [
+        {
+          "title": "完整快照",
+          "contentMarkdown": "项目选择后一次读取项目详情及全部 Environment、Domain 文档；源码正文仍在选择文件后读取。"
+        },
+        {
+          "title": "项目状态",
+          "contentMarkdown": "本 Domain 管理项目目录、当前选择、完整快照、加载与错误状态，并提供切换项目、刷新目录和刷新当前快照的操作给 WorkspaceLayout 组合入口。请求代次阻止旧项目响应覆盖当前选择。"
+        },
+        {
+          "title": "变更同步",
+          "contentMarkdown": "订阅项目 SSE 变更并合并短时间内的重复事件，再刷新当前完整快照；目录变化时同步重读项目目录。"
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "superwork-mcp-api",
+      "title": "Superwork 文档 MCP",
+      "subtitle": "POST /api/mcp",
+      "descriptionMarkdown": "## 描述\nCore 本机的 Streamable HTTP MCP 服务，为 Codex、Cursor 等 Agent 提供项目发现、文档索引与实体读取，以及按稳定 ID 更新项目字段、Domain、Data、Feature 和 Interface 的补丁入口。文档 JSON 保留在 Core 内；每次写入先核对文档 revision，再校验关系和诊断并原子提交。Interface 定义与项目图绑定同步维护。",
+      "operations": [
+        {
+          "name": "list_projects",
+          "input": "{}",
+          "output": "Project[]",
+          "description": "列出可读取项目的目录 ID 与显示名称。",
+          "inputExample": "{}",
+          "outputExample": "[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]"
+        },
+        {
+          "name": "read_project_map",
+          "input": "{ projectKey }",
+          "output": "ProjectMap",
+          "description": "读取项目结构、Interface 绑定、文档版本与诊断。",
+          "inputExample": "{\"projectKey\":\"019-superwork\"}",
+          "outputExample": "{\"environments\":[\"Core\",\"Agent\"],\"diagnostics\":{\"errors\":[],\"warnings\":[]}}"
+        },
+        {
+          "name": "read_entity",
+          "input": "{ projectKey, target }",
+          "output": "{ entity, revision }",
+          "description": "按稳定 ID 读取单个实体及其所在文档版本。",
+          "inputExample": "{\"projectKey\":\"019-superwork\",\"target\":{\"kind\":\"interface\",\"domainId\":\"project-data\",\"id\":\"superwork-mcp-api\"}}",
+          "outputExample": "{\"revision\":\"a1b2c3\",\"entity\":{\"id\":\"superwork-mcp-api\",\"title\":\"Superwork 文档 MCP\"}}"
+        },
+        {
+          "name": "apply_project_patch",
+          "input": "{ projectKey, expectedRevisions, changes }",
+          "output": "{ applied, revisions, diagnostics }",
+          "description": "按 ID 原子更新字段或实体，也可管理项目外调用方、维护没有对应 Interface 的回调关系、新增或删除空 Domain。跨 Environment 调用必须绑定真实调用 Domain；只有 Environment 外部的调用方才登记为 externalEnvironmentId。",
+          "inputExample": "{\"projectKey\":\"019-superwork\",\"expectedRevisions\":[{\"kind\":\"project\",\"id\":\"project\",\"revision\":\"a1b2c3\"},{\"kind\":\"domain\",\"id\":\"project-data\",\"revision\":\"d4e5f6\"}],\"changes\":[{\"op\":\"upsert_entity\",\"domainId\":\"project-data\",\"entityKind\":\"interface\",\"entity\":{\"id\":\"superwork-mcp-api\",\"title\":\"Superwork 文档 MCP\"},\"interfaceBinding\":{\"definitionDomainId\":\"project-data\",\"callers\":[{\"domainId\":\"superwork-skills\"}]}}] }",
+          "outputExample": "{\"applied\":[{\"op\":\"add_domain\",\"domainId\":\"project-data\"}],\"diagnostics\":{\"errors\":[],\"warnings\":[]}}"
+        }
+      ]
+    },
+    {
+      "id": "local-project-list",
+      "title": "本地项目目录列表",
+      "subtitle": "listLocalProjects",
+      "descriptionMarkdown": "## 描述\n扫描配置的项目根目录，返回含有效 Superwork 文档的项目目录。",
+      "operations": [
+        {
+          "name": "listLocalProjects",
+          "input": "{ root? }",
+          "output": "ProjectOption[]",
+          "description": "root 可覆盖默认项目根目录；无效目录会跳过。",
+          "inputExample": "{\"root\":\"/work\"}",
+          "outputExample": "[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]"
+        }
+      ]
+    },
+    {
+      "id": "project-workspace-session",
+      "title": "项目工作区状态",
+      "subtitle": "useProjectWorkspace",
+      "descriptionMarkdown": "## 描述\n向工作台提供项目列表、当前文档快照、加载状态和刷新操作；内部负责加载、SSE 订阅与更新后刷新。",
+      "operations": [
+        {
+          "name": "useProjectWorkspace",
+          "input": "{ projects }",
+          "output": "WorkspaceState",
+          "description": "提供项目选择、快照读取、目录刷新与加载状态。",
+          "inputExample": "{\"projects\":[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]}",
+          "outputExample": "{\"selected\":\"019-superwork\",\"loading\":false,\"error\":null}"
+        }
+      ]
+    }
+  ]
+}

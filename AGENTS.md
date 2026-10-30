@@ -1,7 +1,7 @@
-# Alpha Workspace access rule
+# Superwork 文档访问规则
 
-Never open, read, parse, or edit `.Alpha_Workspace/project.json` directly. First use the `alpha-workspace-context` Skill, then use the registered Alpha Workspace MCP tools to search, read, or update project documents and ownership records. If the MCP is unavailable, stop project-document operations and report the blocker; do not fall back to the backing JSON. JSON has no comment syntax, so this automatically loaded instruction file is the valid place for this rule.
+不要直接手改或绕过校验去写 `.Superwork/**/*.json`。先启动 Core（`npm --prefix Core run dev`），再通过本机 MCP Streamable HTTP 端点 `http://127.0.0.1:9664/api/mcp` 使用工具读取或更新项目文档。
 
-# Source ownership warning rule
+可用工具：`list_projects`、`read_project_map`、`read_entity`、`apply_project_patch`。先读索引和目标实体，再携带对应 `expectedRevisions` 按稳定 ID 提交字段或实体补丁；Interface 定义与项目图绑定由 Core 同步。不要传整份 JSON、任意文件路径或源码内容。MCP 不可用时停止文档写入并报告阻塞，不要改源码路径冒充文档更新。
 
-源码或测试认领警告是需要复核并同步认领的提示，不代表操作失败，也不是停止修改的理由。收到用户的代码修改请求后，继续完成获准的修改；随后通过 Alpha Workspace MCP 重新读取受影响文件的认领，复核并更新行段与哈希，直到相关认领警告消除。只有实际的权限、数据安全或工具故障才构成阻塞。
+JSON 没有注释语法，因此本自动加载说明文件是放置该规则的合适位置。

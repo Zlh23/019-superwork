@@ -1,0 +1,185 @@
+{
+  "id": "project-explorer",
+  "environmentId": "core",
+  "name": "ProjectExplorer",
+  "intro": "负责项目与 Environment/Domain 的关系图、文档详情、源码树和源码阅读器。WorkspaceLayout 使用 ProjectExplorer 的聚合“组件接口”，每个组件在接口表格中作为独立操作行；组件可接收调用方注册的回调并在交互时触发，因此该接口关系以双向箭头表示。项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
+  "data": [],
+  "features": [
+    {
+      "id": "project-environment-diagrams",
+      "title": "项目与 Environment 图结构",
+      "sections": [
+        {
+          "title": "节点粒度",
+          "contentMarkdown": "项目图以 Environment 为节点；Environment 图以 Domain 为最小节点。项目图只描述 Environment 之间的通信，Environment 图只描述本 Environment 内的 Domain 与其边界通信。"
+        },
+        {
+          "title": "接口与外部通信",
+          "contentMarkdown": "Environment 图中，当前 Environment 内部调用的 Interface 节点位于其定义 Domain 内；被其他项目内 Environment 的 Domain 调用的 Interface 则以六边形通信标签显示在定义 Environment 框外，并直接连接到定义 Domain，不再重复显示为 Domain 内部 Interface 节点。调用方必须记录真实的 Domain ID；只有项目外的调用方才使用 projectGraph.externalEnvironments。项目图和 Environment 图均从项目图中显式声明的 Interface 关系生成。"
+        },
+        {
+          "title": "选择与呈现",
+          "contentMarkdown": "图中的节点和通信标签使用稳定 ID；图不重复显示 Environment/Domain 类型副标题，通信连线只使用 Interface 的主标题。"
+        }
+      ]
+    },
+    {
+      "id": "domain-project-explorer",
+      "title": "Domain 文档阅读",
+      "sections": [
+        {
+          "title": "实体分类",
+          "contentMarkdown": "Domain 内容区分为 Data、Feature 和 Interface。Data 与 Feature 在左右分栏中显示，Interface 在右侧独立列表中显示；点击任一实体后，阅读器显示对应详情。"
+        },
+        {
+          "title": "详情结构",
+          "contentMarkdown": "Data 详情展示字段表和 Markdown 描述；Feature 由多个可展开的标题/正文卡片组成；Interface 详情按输入、输出、描述展示，并在顶部显示接口签名。"
+        },
+        {
+          "title": "Markdown",
+          "contentMarkdown": "项目、Environment、Domain 和实体说明支持 Markdown 渲染。Feature 的每个区块分别渲染 Markdown。"
+        }
+      ]
+    },
+    {
+      "id": "source-tree-reader",
+      "title": "源码树与阅读器",
+      "sections": [
+        {
+          "title": "源码树",
+          "contentMarkdown": "按 `<Environment>/src/<Domain>/` 的实际目录结构显示文件和行数。点击文件会切换阅读器到源码，并标记当前选择。"
+        },
+        {
+          "title": "源码展示",
+          "contentMarkdown": "源码正文在选择文件后由本地源码 API 获取；阅读器提供语法高亮、行号和焦点行定位。文档快照只包含源码清单，不携带文件正文。"
+        },
+        {
+          "title": "选择反馈",
+          "contentMarkdown": "选中的源码文件在树中显示外框；项目、文档实体和源码焦点通过 URL 与本地焦点状态恢复。"
+        }
+      ]
+    },
+    {
+      "id": "relationship-based-graph-layout",
+      "title": "关系驱动的图布局",
+      "sections": [
+        {
+          "title": "空间测量",
+          "contentMarkdown": "布局依据当前可用显示区域和实际节点/标签尺寸计算；外层 Environment 框也计入图的总边界，避免只布局内容节点后再缩放整图。"
+        },
+        {
+          "title": "布局算法",
+          "contentMarkdown": "项目图使用 ELK layered。Environment 图把 Environment 外框、全部 Domain 节点与外部六边形通信节点作为一个 ELK 复合图共同布局；Domain 位置细化后收紧外框，再依据最终外框重新排列六边形节点，并在同一坐标系内重算整条通信路线。布局依据关系和当前显示区域计算，不预设节点坐标。"
+        },
+        {
+          "title": "连线与标签",
+          "contentMarkdown": "Domain 关系线使用正交折线绕开其他 Domain 及 Domain 内的 Interface 卡片；外部通信线在整体图上从节点中心确定路径，再把起止点裁到六边形和 Domain 的实际边缘。箭头按路径方向终止，Domain 的端口标记与箭头实际落点对齐。"
+        }
+      ]
+    },
+    {
+      "id": "workspace-layout-integration",
+      "title": "工作台组件组合与回调协作",
+      "sections": [
+        {
+          "title": "组件契约",
+          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。"
+        },
+        {
+          "title": "组件回调契约",
+          "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记一条 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。"
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "project-explorer-component-api",
+      "title": "组件接口",
+      "subtitle": "组件 API",
+      "descriptionMarkdown": "## 描述\nWorkspaceLayout 使用的 ProjectExplorer 聚合组件契约。每一行对应一个组件及其 props、渲染结果与示例。组件接收调用方注册的回调并在交互时触发，因此项目图中该 Interface 与调用 Domain 之间使用双向箭头表示完整契约。",
+      "operations": [
+        {
+          "name": "EnvironmentPanel(props)",
+          "input": "{ projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; view: DocumentNavigation; onDocsFocus(target: FocusInput): void }",
+          "output": "ReactElement",
+          "description": "呈现 Environment 选择、关系图与简介；选择环境或图节点时通过 onDocsFocus 导航。",
+          "inputExample": "<EnvironmentPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} />",
+          "outputExample": "<div className=\"env-panel\"><EnvironmentSelector /><EnvironmentDiagram /></div>"
+        },
+        {
+          "name": "DomainPanel(props)",
+          "input": "{ projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; view: DocumentNavigation; onDocsFocus(target: FocusInput): void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (items: FeatureFocus[]) => void; onSelectFeature?: (domainId, kind, feature) => void; onSelectInterface?: (domainId, feature) => void; part?: PanelPart }",
+          "output": "ReactElement",
+          "description": "呈现当前 Domain 的简介、Data、Feature 与 Interface 列表；文档导航、展开项及实体选择由调用方回调控制。",
+          "inputExample": "<DomainPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={saveOpenFeatures} onSelectFeature={showFeature} onSelectInterface={showInterface} part=\"content\" />",
+          "outputExample": "<section className=\"domain-panel\"><DomainOverview /><DataList /><FeatureList /><InterfaceList /></section>"
+        },
+        {
+          "name": "MarkdownView(props)",
+          "input": "{ markdown: string; className?: string }",
+          "output": "ReactElement",
+          "description": "将 Markdown 渲染为阅读样式的富文本，支持 GFM 表格、列表与任务清单。",
+          "inputExample": "<MarkdownView markdown=\"## 标题\\n\\n- 条目\" className=\"project-description\" />",
+          "outputExample": "<div className=\"markdown-content project-description\"><h2>标题</h2><ul><li>条目</li></ul></div>"
+        },
+        {
+          "name": "ProjectGraphView(props)",
+          "input": "{ graph: ProjectGraph; environmentId?: string; onSelectEnvironment?: (name: string) => void; onSelectDomain?: (id: string) => void; onSelectInterface?: (id: string) => void }",
+          "output": "ReactElement",
+          "description": "渲染项目关系图或指定 Environment 图；图节点交互回调将选择交给调用方。",
+          "inputExample": "<ProjectGraphView graph={graph} environmentId=\"core\" onSelectDomain={openDomain} onSelectInterface={openInterface} />",
+          "outputExample": "<svg aria-label=\"Core Environment 图\"><EnvironmentFrame /><DomainNodes /><InterfaceNodes /><RelationshipEdges /></svg>"
+        },
+        {
+          "name": "InterfaceFeatureDetails(props)",
+          "input": "{ feature: SuperworkInterface }",
+          "output": "ReactElement",
+          "description": "呈现 Interface 简介和“名称、输入、输出”操作表格；悬停操作名称时以浮动提示显示详情，输入与输出也以浮动提示显示示例，列宽可拖动调整。",
+          "inputExample": "<InterfaceFeatureDetails feature={selectedInterface} />",
+          "outputExample": "<section><Description /><table><thead><tr><th>名称</th><th>输入</th><th>输出</th></tr></thead><tbody><tr><td><Title title=\"operation detail tooltip\" /></td><td><Input title=\"input example tooltip\" /></td><td><Output title=\"output example tooltip\" /></td></tr></tbody></table></section>"
+        },
+        {
+          "name": "DataDetails(props)",
+          "input": "{ data: SuperworkData }",
+          "output": "ReactElement",
+          "description": "呈现 Data 标题、字段表格和 Markdown 说明。",
+          "inputExample": "<DataDetails data={selectedData} />",
+          "outputExample": "<section aria-label=\"Data 详情\"><header><h2>GridPosition</h2></header><table><tbody><tr><th>row</th><td>number</td><td>是</td><td>行索引</td></tr></tbody></table><MarkdownDescription /></section>"
+        },
+        {
+          "name": "FeatureDetails(props)",
+          "input": "{ feature: SuperworkFeature }",
+          "output": "ReactElement",
+          "description": "将 Feature 的限制分节渲染为可独立展开的标题与 Markdown 内容。",
+          "inputExample": "<FeatureDetails feature={selectedFeature} />",
+          "outputExample": "<div className=\"feature-details\"><details><summary>输入边界</summary><MarkdownContent /></details></div>"
+        },
+        {
+          "name": "SourceTree(props)",
+          "input": "{ node: SourceTreeNode; maxLines?: number; selectedPath?: string | null; onFileSelect?: (path: string) => void }",
+          "output": "ReactElement",
+          "description": "递归展示源码目录与文件、行数和选中状态；用户选择文件时调用 onFileSelect。",
+          "inputExample": "<SourceTree node={tree} maxLines={120} selectedPath=\"Core/src/ProjectExplorer/ProjectGraphView.tsx\" onFileSelect={selectSource} />",
+          "outputExample": "<details open><summary>ProjectExplorer</summary><button>ProjectGraphView.tsx · 530 行</button></details>"
+        },
+        {
+          "name": "ProjectDockBar(props)",
+          "input": "{ projects: LocalProjectOption[]; selected: string; loading: boolean; listError?: string; onRefreshProjects(): void; onSelect(id: string): void }",
+          "output": "ReactElement",
+          "description": "展示项目选择、加载与错误状态；刷新或选择项目时调用对应回调。",
+          "inputExample": "<ProjectDockBar projects={projects} selected=\"019-superwork\" loading={false} onRefreshProjects={refresh} onSelect={selectProject} />",
+          "outputExample": "<div role=\"group\" aria-label=\"选择项目\"><button aria-haspopup=\"listbox\">019 Superwork</button></div>"
+        },
+        {
+          "name": "SourceReader(props)",
+          "input": "{ refreshKey?: number; currentSourceFiles?: string[]; selectedFilePath?: string; sourceProject?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; onDiagnosticError?: (message: string) => void }",
+          "output": "ReactElement",
+          "description": "选中文件后按需读取源码，提供语法高亮并定位指定行；读取失败时通过 onDiagnosticError 报告。",
+          "inputExample": "<SourceReader currentSourceFiles={files} selectedFilePath=\"Core/src/ProjectExplorer/ProjectGraphView.tsx\" sourceProject=\"019-superwork\" readCurrentSource targetSourceLine={42} onDiagnosticError={setError} />",
+          "outputExample": "<div className=\"source-reader\"><header><h3>Core/src/ProjectExplorer/ProjectGraphView.tsx</h3></header><pre><code><span data-source-line=\"42\">…</span></code></pre></div>"
+        }
+      ]
+    }
+  ]
+}

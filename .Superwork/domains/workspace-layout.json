@@ -1,0 +1,195 @@
+{
+  "id": "workspace-layout",
+  "environmentId": "core",
+  "name": "WorkspaceLayout",
+  "intro": "作为工作台组合入口，管理分栏结构、已保存比例和文档焦点导航；消费 ProjectData 提供的项目列表、文档快照、加载状态与刷新操作，并组合 ProjectExplorer 的图表、详情和源码视图。",
+  "data": [
+    {
+      "id": "workbench-layout-tree",
+      "title": "工作台布局树",
+      "subtitle": "SplitDefinition",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "分隔区域的稳定布局键。"
+        },
+        {
+          "name": "axis",
+          "type": "horizontal | vertical",
+          "required": true,
+          "description": "分隔方向。"
+        },
+        {
+          "name": "sizes",
+          "type": "number[]",
+          "required": true,
+          "description": "子区域的初始比例。"
+        },
+        {
+          "name": "minSizes",
+          "type": "number[]",
+          "required": true,
+          "description": "子区域最小尺寸约束。"
+        },
+        {
+          "name": "cascade",
+          "type": "boolean",
+          "required": true,
+          "description": "拖动时是否允许相邻区域受约束后继续向远端传递挤压。"
+        },
+        {
+          "name": "children",
+          "type": "LayoutNode[]",
+          "required": true,
+          "description": "嵌套分隔区域或具名内容区域。"
+        },
+        {
+          "name": "labels",
+          "type": "string[]",
+          "required": true,
+          "description": "用于无障碍名称和分隔区域标识的子区域标签。"
+        }
+      ],
+      "descriptionMarkdown": "工作区由 `WORKBENCH_LAYOUT_TREE` 声明为嵌套分隔树。每个分隔节点持有方向、初始比例、最小尺寸、级联行为、标签和子区域；比例按分隔节点 ID 保存到浏览器 localStorage，未知旧键会被忽略。"
+    },
+    {
+      "id": "workspace-focus-state",
+      "title": "工作区焦点",
+      "subtitle": "WorkspaceFocus",
+      "fields": [
+        {
+          "name": "envName",
+          "type": "string",
+          "required": true,
+          "description": "当前选中的 Environment 名称。"
+        },
+        {
+          "name": "domain",
+          "type": "string",
+          "required": false,
+          "description": "当前选中的 Domain 名称。"
+        },
+        {
+          "name": "interface",
+          "type": "string",
+          "required": false,
+          "description": "当前选中的 Interface 稳定 ID。"
+        }
+      ],
+      "descriptionMarkdown": "此焦点对象只负责项目内的 Environment、Domain 与 Interface 导航，并按项目保存到浏览器 localStorage。Feature 选择、源码文件/行号和阅读器模式由 DocumentWorkbench 分别通过 URL 参数及组件状态管理。"
+    }
+  ],
+  "features": [
+    {
+      "id": "multi-column-workbench",
+      "title": "多栏工作台结构",
+      "sections": [
+        {
+          "title": "区域树",
+          "contentMarkdown": "布局树声明项目/Environment、Domain 内容、Interface/源码树、详情/源码阅读器的嵌套关系。项目选择、刷新和警告组成的工具栏位于源码树栏顶部，与“源码文件”标题及树内容共用同一布局区域。"
+        },
+        {
+          "title": "内容边界",
+          "contentMarkdown": "区域树将文档阅读、Domain 多边形外框、Interface 列表和源码浏览器组合成可调整的工作台；每个区域由稳定 ID 标识，以便布局比例恢复。WorkspaceLayout 从 ProjectExplorer 获取项目快照与目录状态，并把当前导航索引交给 WorkspaceContext；项目读取和焦点解析不由布局树承担。"
+        },
+        {
+          "title": "布局配置",
+          "contentMarkdown": "初始比例、分隔轴、子区域、名称和最小尺寸约束集中声明在 `WORKBENCH_LAYOUT_TREE`，工作台按此树生成内容区域。共享 UI 层负责通用分栏渲染和拖动行为。"
+        }
+      ]
+    },
+    {
+      "id": "electron-desktop-shell",
+      "title": "Electron 桌面入口",
+      "sections": [
+        {
+          "title": "启动方式",
+          "contentMarkdown": "`desktop:dev` 检查 Linux 图形桌面与依赖，复用或启动 Next.js UI，再启动 Electron 窗口。UI 与 Electron 运行在本机；项目数据由 Core 的 Node.js API 提供。"
+        },
+        {
+          "title": "生命周期",
+          "contentMarkdown": "桌面启动器只记录并停止自己启动的 UI/Electron 进程；复用已有 UI 服务时不会关闭它。Electron 限制窗口导航到同源本地 UI，禁用新窗口和 webview，并在 UI 页面加载失败时有限重试。"
+        },
+        {
+          "title": "当前身份残留",
+          "contentMarkdown": "桌面入口和安装器使用 019 Superwork 的名称与图标；开发 URL 可通过 `SUPERWORK_UI_URL` 指定，默认项目目录可通过 `SUPERWORK_PROJECT` 指定。"
+        }
+      ]
+    },
+    {
+      "id": "cascading-resize-dividers",
+      "title": "级联拖动分隔条",
+      "sections": [
+        {
+          "title": "尺寸约束",
+          "contentMarkdown": "每根分隔条按所在布局节点的轴向和子区域最小尺寸计算可拖动范围，拖动后仍保持区域总尺寸不变。"
+        },
+        {
+          "title": "级联挤压",
+          "contentMarkdown": "分隔节点可启用级联挤压：先调整相邻区域；相邻区域达到最小尺寸后，继续从更远的相邻区域传递尺寸变化。各节点独立配置该行为。"
+        },
+        {
+          "title": "交互反馈",
+          "contentMarkdown": "分隔条 hover 和拖动状态使用对应视觉反馈；内容区域紧贴分隔线，不留下额外间距。"
+        }
+      ]
+    },
+    {
+      "id": "workbench-toolbar-diagnostics",
+      "title": "工具栏与诊断面板",
+      "sections": [
+        {
+          "title": "工具栏位置",
+          "contentMarkdown": "项目选择、刷新和警告计数放在源码文件区域顶部的现有工具栏行；下方显示源码文件标题与源码树，不在 Interface 内容区上方另建分区。"
+        },
+        {
+          "title": "诊断展开",
+          "contentMarkdown": "工具栏的警告入口汇总读取错误、文档错误和结构警告。展开后以错误/警告级别列出具体原因；无诊断时显示空状态。"
+        },
+        {
+          "title": "项目切换",
+          "contentMarkdown": "项目目录、当前选择和项目数据加载状态由 ProjectExplorer 提供；WorkspaceLayout 组合选择回调、刷新操作与诊断展示。"
+        }
+      ]
+    },
+    {
+      "id": "workspace-focus-navigation",
+      "title": "焦点 URL 导航",
+      "sections": [
+        {
+          "title": "导航状态",
+          "contentMarkdown": "只管理 Environment、Domain 和 Interface 的文档焦点，包括 URL 编码、浏览器恢复、按项目持久化与目标有效性校验。项目目录、项目快照、加载状态和 SSE 由 ProjectData 管理。"
+        },
+        {
+          "title": "焦点解析",
+          "contentMarkdown": "根据当前项目标识与完整 Environment/Domain/Interface 导航索引恢复焦点；切换项目或父级时清除无效的下级焦点，并将不存在的目标回退到有效层级。"
+        },
+        {
+          "title": "浏览器历史",
+          "contentMarkdown": "选择文档位置时更新 URL，并将最近有效的焦点按项目写入本地存储；首次进入时优先恢复 URL 焦点，再恢复项目保存值。"
+        }
+      ]
+    },
+    {
+      "id": "project-focus-persistence",
+      "title": "项目焦点持久化",
+      "sections": [
+        {
+          "title": "按项目保存",
+          "contentMarkdown": "将每个项目最近有效的 Environment、Domain 与 Interface 焦点保存在浏览器本地存储，项目切换时互不覆盖。"
+        },
+        {
+          "title": "快照重校验",
+          "contentMarkdown": "WorkspaceLayout 收到 ProjectData 提供的新快照后，将当前焦点对照新的 Environment/Domain/Interface 索引重新校验；目标仍存在则保留，不存在则回退到有效层级。"
+        },
+        {
+          "title": "状态边界",
+          "contentMarkdown": "本 Feature 只保存与校验文档导航焦点，不读取项目文档、不订阅项目事件，也不持有项目加载状态。"
+        }
+      ]
+    }
+  ],
+  "interfaces": []
+}

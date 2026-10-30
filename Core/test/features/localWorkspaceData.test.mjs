@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { loadSuperworkProject, readProjectSource } from "../../src/ProjectData/localWorkspaceData.ts";
+
+const snakeRoot = path.resolve(process.cwd(), "../../Test Snake");
+
+async function copyTestProject() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "test-snake-data-"));
+  await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true })));
+  return root;
+}
+
+test("本地工作区从 Test Snake 描述文件和源码生成页面数据", async () => {
+  const catalog = await loadSuperworkProject({ root: snakeRoot, projectName: "Test Snake" });
+  assert.equal(catalog.project.name, "Test Snake");
+  assert.equal(catalog.environments.length, 2);
+  const frontend = await loadSuperworkProject({ root: snakeRoot, projectName: "Test Snake", environmentName: "Frontend" });
+  const domain = frontend.environments[0].domains[0];
+  assert.equal(domain.name, "SnakeGameUI");
+  assert.ok(domain.features.some(feature => feature.id === "snake-ui-canvas"));
+  assert.ok(domain.data.some(item => item.id === "snake-ui-game-snapshot" && item.fields.length > 0));
+  assert.ok(domain.interfaces.some(item => item.id === "snake-ui-http-sse"));
+  const sourcePath = "Frontend/src/SnakeGameUI/app.js";
+  const source = await readProjectSource({ root: snakeRoot, projectName: "Test Snake", path: sourcePath });
+  assert.equal(source, await readFile(path.join(snakeRoot, sourcePath), "utf8"));
+  assert.ok(domain.sourceInventory.some(item => item.path === sourcePath && item.lineCount === source.split(/\r\n?|\n/).length));
+});
+
+test("缺少 Domain JSON 时明确拒绝返回部分数据", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await rm(path.join(root, ".Superwork/domains/snake-game-ui.json"));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" }), /缺少数据文件.*snake-game-ui/);
+});
+
+test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const domainPath = path.join(root, ".Superwork/domains/snake-game-ui.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  domain.features[0].id = domain.data[0].id;
+  await writeFile(domainPath, JSON.stringify(domain));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" }), /ID 必须在 Domain 内唯一/);
+});
+
+test("源码路径越界或指向根目录外的符号链接时拒绝读取", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "../../etc/passwd" }), /不在任何 Environment\/src\/<Domain> 文件夹中/);
+  await symlink("/etc/passwd", path.join(root, "Frontend/src/SnakeGameUI/escape.mjs"));
+  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /不在任何 Environment\/src\/<Domain> 文件夹中/);
+});
