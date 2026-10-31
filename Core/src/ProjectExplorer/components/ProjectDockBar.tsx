@@ -7,7 +7,6 @@ type Props = {
   selected: string;
   loading: boolean;
   listError?: string;
-  onRefreshProjects: () => void;
   onSelect: (name: string) => void;
 };
 
@@ -17,7 +16,6 @@ export function ProjectDockBar({
   selected,
   loading,
   listError = "",
-  onRefreshProjects,
   onSelect,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -72,8 +70,7 @@ export function ProjectDockBar({
         </div> : null}
       </div>
       {loading ? <span className="project-dock-status" role="status">加载中…</span> : null}
-      {listError ? <span className="project-dock-error" role="alert">{listError}</span> : null}
-      {listError ? <button type="button" className="project-dock-retry" disabled={loading} onClick={onRefreshProjects}>{loading ? "正在重读…" : "重新读取项目数据"}</button> : null}
+      {listError ? <span className="project-dock-error" role="alert">{listError} · 正在自动重试</span> : null}
     </div>
   );
 }

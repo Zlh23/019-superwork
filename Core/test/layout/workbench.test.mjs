@@ -29,16 +29,15 @@ test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
  assert.equal((html.match(/role="separator"/g)||[]).length,4);
 });
-test('refresh control reloads the complete frontend document',async t=>{
+test('workbench toolbar does not expose a page refresh control',async t=>{
  const virtualConsole=new VirtualConsole();
  virtualConsole.on('jsdomError',()=>{});
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample',virtualConsole});
- const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,EventSource:globalThis.EventSource,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
- const requests=[];
  const snapshot=projectSnapshot;
- globalThis.fetch=async(input,init)=>{
-  const url=new URL(String(input),'http://localhost/');requests.push({path:url.pathname,cache:init?.cache});
+ globalThis.fetch=async input=>{
+  const url=new URL(String(input),'http://localhost/');
   if(url.pathname==='/api/projects')return Response.json({projects:['sample','020']});
   if(url.pathname==='/api/project')return Response.json(snapshot);
   return Response.json({});
@@ -48,18 +47,14 @@ test('refresh control reloads the complete frontend document',async t=>{
  t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(async()=>{root.render(React.createElement(DocumentWorkbench,{initialProjects:[{id:'sample',name:'sample'}]}));await flush();});
  await act(async()=>{await flush();});
- assert.ok(dom.window.document.querySelector('.workbench-refresh'));
+ assert.equal(dom.window.document.querySelector('.workbench-refresh'),null);
  const toolbarProject=dom.window.document.querySelector('.workbench-toolbar-project');
- assert.deepEqual([...toolbarProject.children].map(element=>element.className),['project-dock-inline','workbench-refresh']);
- await act(async()=>{dom.window.document.querySelector('.workbench-refresh').click();await flush();await flush();});
- assert.equal(dom.window.document.querySelector('.workbench-refresh')?.getAttribute('aria-label'),'重新载入前端页面');
- assert.equal(requests.filter(request=>request.path==='/api/projects').length,0);
- assert.equal(requests.filter(request=>request.path==='/api/project').length,1);
- assert.match(fs.readFileSync(new URL('../../src/WorkspaceLayout/components/DocumentWorkbench.tsx',import.meta.url),'utf8'),/window\.location\.reload\(\)/,'refresh should reload the complete frontend document');
+ assert.deepEqual([...toolbarProject.children].map(element=>element.className),['project-dock-inline','workbench-live-status']);
+ assert.doesNotMatch(fs.readFileSync(new URL('../../src/WorkspaceLayout/components/DocumentWorkbench.tsx',import.meta.url),'utf8'),/window\.location\.reload\(\)/);
 });
-test('backend retry reloads the selected project after a failed snapshot request',async t=>{
+test('project stream reconnect automatically retries a failed project snapshot',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample'});
- const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,EventSource:globalThis.EventSource,Element:globalThis.Element,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.Element=dom.window.Element;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=callback=>setTimeout(()=>callback(0),0);globalThis.cancelAnimationFrame=clearTimeout;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
  let projectRequests=0,projectListRequests=0;
  const snapshot=projectSnapshot;
@@ -75,13 +70,18 @@ test('backend retry reloads the selected project after a failed snapshot request
  };
  const root=createRoot(dom.window.document.getElementById('root'));
  const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
- t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
+ const eventSources=[];
+ globalThis.EventSource=class{constructor(url){this.url=url;this.listeners=new Map();eventSources.push(this);}addEventListener(type,listener){this.listeners.set(type,listener);}close(){}emit(type,value){this.listeners.get(type)?.({data:JSON.stringify(value)});}};
+ t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.EventSource=saved.EventSource;globalThis.Element=saved.Element;globalThis.HTMLElement=saved.HTMLElement;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(async()=>{root.render(React.createElement(DocumentWorkbench,{initialProjects:[{id:'sample',name:'sample'}]}));await flush();await flush();});
- assert.ok(dom.window.document.querySelector('.workbench-project-retry'));
- await act(async()=>{dom.window.document.querySelector('.workbench-project-retry').click();await flush();await flush();});
+ assert.match(dom.window.document.querySelector('.workbench-error')?.textContent||'',/自动重试/);
+ assert.equal(dom.window.document.querySelector('.workbench-project-retry'),null);
+ const projectStream=eventSources.find(source=>source.url.includes('name=sample'));
+ assert.ok(projectStream);
+ await act(async()=>{projectStream.emit('snapshot',{type:'snapshot',project:'sample'});projectStream.emit('snapshot',{type:'snapshot',project:'sample'});await new Promise(resolve=>setTimeout(resolve,150));await flush();});
  assert.equal(projectListRequests,1);
  assert.equal(projectRequests,2);
- assert.equal(dom.window.document.querySelector('.workbench-project-retry'),null);
+ assert.equal(dom.window.document.querySelector('.workbench-error'),null);
 });
 test('layout split defaults are defined by the shared workbench tree',()=>{
  assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.324,.676]);

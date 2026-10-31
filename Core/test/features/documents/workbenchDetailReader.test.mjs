@@ -122,6 +122,7 @@ test("Reader mode toggles between details and selected source", async t => {
 
 test("Project events connect using the selected directory identifier", async t => {
   const { eventSources } = await mountWorkbench(t);
-  assert.equal(eventSources.length, 1);
-  assert.match(eventSources[0].url, /\/api\/project\/events\?name=sample/);
+  assert.equal(eventSources.length, 2);
+  assert.ok(eventSources.some(source => /\/api\/project\/events\?name=sample/.test(source.url)));
+  assert.ok(eventSources.some(source => /\/api\/project\/events\?catalog=1/.test(source.url)));
 });

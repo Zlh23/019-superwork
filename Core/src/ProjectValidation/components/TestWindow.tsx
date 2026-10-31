@@ -52,9 +52,9 @@ function formatTime(value: string) {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
 }
 
-type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; onClose: () => void };
+type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; testRunsRevision: number; onClose: () => void };
 export function TestWindow(props: TestWindowProps) {
-  const { projectKey, projectId, projectName, environments, domains, onClose } = props;
+  const { projectKey, projectId, projectName, environments, domains, testRunsRevision, onClose } = props;
   const [runs, setRuns] = useState<TestRunSummary[]>([]);
   const [activeReport, setActiveReport] = useState<TestRunReport | null>(null);
   const [selectedRunId, setSelectedRunId] = useState("");
@@ -63,9 +63,11 @@ export function TestWindow(props: TestWindowProps) {
   const [caseFilter, setCaseFilter] = useState<"all" | "failed" | "untested" | "passed">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  const [detailRetryAttempt, setDetailRetryAttempt] = useState(0);
   const windowRef = useRef<HTMLElement>(null);
   const refresh = useCallback(async () => {
     try {
@@ -74,11 +76,22 @@ export function TestWindow(props: TestWindowProps) {
       if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
       setRuns(result.runs || []);
       setError("");
+      setRetryAttempt(0);
       setDetailRefreshKey(key => key + 1);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); setRetryAttempt(attempt => attempt + 1); }
     finally { setLoading(false); }
   }, [projectKey]);
   const activeRunId = runs.find(run => run.runId === selectedRunId)?.runId || runs[0]?.runId || "";
+  useEffect(() => {
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh, testRunsRevision]);
+  useEffect(() => {
+    if (!error) return;
+    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(retryAttempt, 5));
+    const timer = window.setTimeout(() => void refresh(), delay);
+    return () => window.clearTimeout(timer);
+  }, [error, refresh, retryAttempt]);
   useEffect(() => {
     if (!activeRunId) return;
     const controller = new AbortController();
@@ -90,7 +103,9 @@ export function TestWindow(props: TestWindowProps) {
         const result = await response.json() as TestRunReport & { error?: string };
         if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
         setActiveReport(result);
-      } catch (reason) { if (!controller.signal.aborted) setDetailError(reason instanceof Error ? reason.message : String(reason)); }
+        setDetailError("");
+        setDetailRetryAttempt(0);
+      } catch (reason) { if (!controller.signal.aborted) { setDetailError(reason instanceof Error ? reason.message : String(reason)); setDetailRetryAttempt(attempt => attempt + 1); } }
       finally { if (!controller.signal.aborted) setDetailLoading(false); }
     };
     void load();
@@ -98,13 +113,18 @@ export function TestWindow(props: TestWindowProps) {
   }, [activeRunId, projectKey, detailRefreshKey]);
 
   useEffect(() => {
+    if (!detailError || !activeRunId) return;
+    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(detailRetryAttempt, 5));
+    const timer = window.setTimeout(() => setDetailRefreshKey(key => key + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [activeRunId, detailError, detailRetryAttempt]);
+
+  useEffect(() => {
     windowRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKeyDown);
-    const initialRefresh = window.setTimeout(() => void refresh(), 0);
-    const timer = window.setInterval(() => void refresh(), 5000);
-    return () => { window.removeEventListener("keydown", onKeyDown); window.clearTimeout(initialRefresh); window.clearInterval(timer); };
-  }, [onClose, refresh]);
+    return () => { window.removeEventListener("keydown", onKeyDown); };
+  }, [onClose]);
 
   const activeRun = runs.find(run => run.runId === activeRunId) || runs[0] || null;
   const visibleReport = activeReport?.runId === activeRunId ? activeReport : null;
@@ -167,7 +187,6 @@ export function TestWindow(props: TestWindowProps) {
           <div className={styles.headerTitle}><h2 id="project-test-title">测试</h2><span className={styles.project}>{projectName}</span></div>
           <div className={styles.headerActions}>
             {activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
-            <button type="button" className={styles.refresh} onClick={() => { setLoading(true); void refresh(); }}>刷新</button>
             <button type="button" className={styles.close} onClick={onClose} aria-label="关闭测试" title="关闭">×</button>
           </div>
         </header>
@@ -182,13 +201,13 @@ export function TestWindow(props: TestWindowProps) {
         <WorkspaceSplitProvider definitions={TEST_COLUMNS} readPersistedLayout={readTestLayout} writePersistedLayout={writeTestLayout}>
           <WorkspaceSplit id={TEST_COLUMNS.id} className={styles.content} style={{ "--domain-accent": "#8290a0" } as CSSProperties}>
             <nav className={styles.runList} aria-label="运行">
-              <header className={styles.panelHeader}><h3>运行</h3><button type="button" onClick={() => { setLoading(true); void refresh(); }} aria-label="刷新运行列表">↻</button></header>
+              <header className={styles.panelHeader}><h3>运行</h3><span aria-live="polite">{loading ? "读取中…" : ""}</span></header>
               {loading && !runs.length ? <p className={styles.empty}>读取中…</p> : null}
               {!loading && !runs.length ? <p className={styles.empty}>{error ? `读取失败：${error}` : "无运行记录"}</p> : null}
               {runs.map(run => <button key={run.runId} type="button" className={`${styles.runItem} ${activeRun?.runId === run.runId ? styles.runItemSelected : ""}`} onClick={() => { setSelectedRunId(run.runId); setSelectedTestId(""); }}>
                 <span className={styles.runItemTop}><StateBadge state={run.state} /><small>{shortSha(run.commit)}</small></span><span className={styles.runScope} title={scopeTitle(run.scope, targetLabels, projectName)}>{scopeTitle(run.scope, targetLabels, projectName)}</span><strong>{run.caseCount} 项</strong><time>{formatTime(run.startedAt)}</time>
               </button>)}
-              {error && runs.length ? <p className={styles.inlineError}>{error}</p> : null}
+              {error && runs.length ? <p className={styles.inlineError}>{error} · 正在自动重试</p> : null}
             </nav>
             <section className={styles.caseList} aria-label="测试项">
               <header className={styles.panelHeader}><h3>测试项</h3><span>{filteredCases.length}{filteredCases.length !== sortedCases.length ? ` / ${sortedCases.length}` : ""}</span></header>
@@ -206,14 +225,14 @@ export function TestWindow(props: TestWindowProps) {
               {activeCase ? <>
                 <header className={styles.detailHeader}><div><span className={styles.detailEyebrow}>{activeCase.file || "未知文件"} · {activeCase.testId}</span><h3>{activeCase.title}</h3></div><StateBadge state={testCaseState(activeCase)} /></header>
                 <div className={styles.detailBody}>
-              {detailError ? <p className={styles.detailRefreshError}>{detailError} <button type="button" onClick={() => setDetailRefreshKey(key => key + 1)}>重试</button></p> : null}
+              {detailError ? <p className={styles.detailRefreshError}>{detailError} · 正在自动重试</p> : null}
                   <section className={styles.detailSection}><h4>关联目标</h4>{activeCase.targetIds.length ? <div className={styles.targetList}>{activeCase.targetIds.map(id => <code key={id}>{targetLabels.get(id) || id}</code>)}</div> : <p className={styles.muted}>未关联目标</p>}</section>
                   <section className={styles.detailSection}><h4>预期结果</h4><pre className={styles.expectation}>{activeCase.expectedOutput}</pre></section>
                   <section className={styles.detailSection}><h4>实际结果</h4><pre className={styles.actualOutput}>{activeCase.actualOutput}</pre></section>
                   {activeCase.requiresReview ? <section className={styles.reviewBox}><h4>语义审查 · {activeCase.review.state === "pending" ? "待审查" : activeCase.review.state}</h4>{activeCase.review.rationale ? <p>{activeCase.review.rationale}</p> : null}{activeCase.review.evidence ? <pre>{activeCase.review.evidence}</pre> : null}</section> : null}
                   <section className={styles.detailSection}><h4>诊断与输出</h4><div className={styles.rawEvents}>{activeCase.events.filter(event => event.type !== "test:result").length ? activeCase.events.filter(event => event.type !== "test:result").map((event, index) => <article key={`${event.type}-${index}`}><span>{event.type}</span>{event.message ? <pre>{event.message}</pre> : null}{event.error ? <pre>{JSON.stringify(event.error, null, 2)}</pre> : null}</article>) : <article><span>运行证据</span><pre>{activeCase.actualOutput}</pre></article>}</div></section>
                 </div>
-              </> : <div className={styles.detailEmpty}><strong>{activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && sortedCases.length ? "无匹配项" : "无测试项") : "选择一次运行"}</strong>{activeRun && detailError ? <button type="button" onClick={() => setDetailRefreshKey(key => key + 1)}>重试</button> : null}</div>}
+              </> : <div className={styles.detailEmpty}><strong>{activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && sortedCases.length ? "无匹配项" : "无测试项") : "选择一次运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}
             </main>
           </WorkspaceSplit>
         </WorkspaceSplitProvider>

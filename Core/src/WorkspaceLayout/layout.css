@@ -57,20 +57,13 @@
 .project-graph__callback-label text {fill:#c1cad5;font-size:10px;paint-order:stroke;stroke:#151a21;stroke-width:5px;stroke-linejoin:round;}
 .workbench-toolbar strong {font-size: var(--font-subtitle);font-weight:600;letter-spacing:.03em;white-space:nowrap;}
 .workbench-toolbar .workbench-project-version {margin-left:auto;}
-.workbench-refresh {display:inline-flex;flex:0 0 auto;width:26px;height:26px;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:transparent;color:#cbd5e1;cursor:pointer;box-shadow:none;}
-.workbench-refresh svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-.workbench-refresh:hover:not(:disabled) {background:transparent;color:#fff;box-shadow:none;}
-.workbench-refresh:focus-visible {outline:2px solid #94a3b8;outline-offset:2px;box-shadow:none;}
-.workbench-refresh:disabled {opacity:.45;cursor:wait;}
+.workbench-live-status {overflow:hidden;color:#d3a966;font-size:var(--font-caption);text-overflow:ellipsis;white-space:nowrap;}
 .workbench-view-toggle {display:flex;flex:0 0 auto;gap:4px;margin-left:auto;}
 .workbench-view-btn {position:relative;padding:4px 10px;border:1px solid #343c46;border-radius:4px;background:#151a21;cursor:pointer;color:#cbd5e1;}
 .workbench-view-btn:hover {background:#202832;}
 .workbench-view-btn.is-active {background:#2a4a5a;border-color:#5a9ec5;color:#d7efff;}
 .workbench-diagnostic-error {color:var(--color-error);}
 .workbench-error {margin:8px 12px 0;color:var(--color-error);font-size: var(--font-body);}
-.workbench-project-retry {margin-left:10px;padding:3px 8px;border:1px solid color-mix(in srgb,var(--color-error) 58%,transparent);border-radius:4px;background:#151a21;color:var(--color-error);font-size:var(--font-caption);cursor:pointer;}
-.workbench-project-retry:hover:not(:disabled) {background:#202832;}
-.workbench-project-retry:disabled {opacity:.65;cursor:wait;}
 .workspace-split {display:grid;box-sizing:border-box;min-height:0;min-width:0;width:100%;overflow:hidden;}
 .workbench-split {position:relative;flex:1 1 0;}
 .workbench-selection-page {position:relative;}

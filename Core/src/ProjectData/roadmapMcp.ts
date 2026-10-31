@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { applyProjectRoadmapPatch, listGitHubLaunchVersions, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap } from "@/ProjectPlanning/planService";
+import { applyProjectRoadmapPatch, listGitHubLaunchVersions, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap } from "@/ProjectData/roadmapService";
 
 function result(value: unknown, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }], isError };
@@ -11,7 +11,7 @@ function errorResult(error: unknown) {
   return result({ error: error instanceof Error ? error.message : String(error), code: "INTERNAL_ERROR" }, true);
 }
 
-export function registerProjectPlanningMcpTools(server: McpServer): void {
+export function registerProjectRoadmapMcpTools(server: McpServer): void {
   server.registerTool(
     "list_project_launch_versions",
     {
@@ -53,7 +53,7 @@ export function registerProjectPlanningMcpTools(server: McpServer): void {
     "read_project_roadmap",
     {
       title: "读取 Roadmap",
-      description: "读取项目 .Superwork/roadmap.json v3 结构。Roadmap 包含项目定位和带稳定 id、标题、详情、planned/in_progress/completed 状态的项目级任务；Launch Plan 含不超过 12 个字符的 summary 与当前或已发布版本的执行内容。文件不存在时返回带 schemaVersion 的空结构。",
+      description: "读取项目 .Superwork/roadmap.json v3 结构。Roadmap 包含项目定位和带稳定 id、标题、详情、planned/in_progress/completed 状态的项目级任务；Launch Plan 含不超过 12 个字符的 summary、当前版本功能更新、前序已发布版本遗留问题的修复、执行步骤与验证证据。debugAndFixes 只记录从前序版本带入的问题，不记录本版本实施过程中临时发现并解决的调试问题。文件不存在时返回带 schemaVersion 的空结构。",
       inputSchema: z.object({ projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork") }),
     },
     async ({ projectKey }) => {
@@ -69,7 +69,7 @@ export function registerProjectPlanningMcpTools(server: McpServer): void {
     "apply_project_roadmap_patch",
     {
       title: "修改 Roadmap",
-      description: "用 JSON Patch 的 add、replace、remove 操作更新 .Superwork/roadmap.json。path 使用 JSON Pointer，例如 /roadmap/purpose、/roadmap/tasks/-、/roadmap/tasks/0/status、/launchPlans/current/summary、/launchPlans/current/steps/0/completed；最多 50 项，服务端按项目串行应用，无需 revision。Roadmap 任务结构为 {id, title, details, status}，status 只能是 planned、in_progress、completed；Launch Plan 的 summary 必须在 12 个字符以内，执行事项结构为 {text, completed}。",
+      description: "用 JSON Patch 的 add、replace、remove 操作更新 .Superwork/roadmap.json。path 使用 JSON Pointer，例如 /roadmap/purpose、/roadmap/tasks/-、/roadmap/tasks/0/status、/launchPlans/current/summary、/launchPlans/current/steps/0/completed；最多 50 项，服务端按项目串行应用，无需 revision。Roadmap 任务结构为 {id, title, details, status}，status 只能是 planned、in_progress、completed；Launch Plan 的 summary 必须在 12 个字符以内，执行事项结构为 {text, completed}。featureUpdates 记录本版本功能更新；debugAndFixes 仅记录修复前序已发布版本遗留的问题，不记录本版本开发中临时发现并解决的调试问题；steps 记录本版本执行步骤。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         patches: z.array(z.discriminatedUnion("op", [

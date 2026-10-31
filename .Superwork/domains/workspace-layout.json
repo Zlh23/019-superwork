@@ -2,7 +2,7 @@
   "id": "workspace-layout",
   "environmentId": "core",
   "name": "WorkspaceLayout",
-  "intro": "作为工作台组合入口，管理分栏结构、已保存比例和文档焦点导航；消费 ProjectData 提供的项目列表、文档快照、加载状态与刷新操作，并组合 ProjectExplorer 的图表、详情和源码视图。",
+  "intro": "作为工作台组合入口，管理分栏结构、已保存比例、文档焦点导航和 Roadmap 窗口；消费 ProjectData 的项目状态与 Roadmap 数据，并组合 ProjectExplorer 的图表、详情、源码视图及 ProjectValidation 的测试浮窗。",
   "data": [
     {
       "id": "workbench-layout-tree",
@@ -142,7 +142,7 @@
       "sections": [
         {
           "title": "工具栏位置",
-          "contentMarkdown": "项目选择、刷新和警告计数放在源码文件区域顶部的现有工具栏行；下方显示源码文件标题与源码树，不在 Interface 内容区上方另建分区。"
+          "contentMarkdown": "项目选择与警告计数放在源码文件区域顶部的现有工具栏行；下方显示源码文件标题与源码树。工具栏不提供整页刷新按钮；工作台通过 Core 实时事件流自动同步项目数据，连接恢复时重新读取最新快照。"
         },
         {
           "title": "诊断展开",
@@ -150,7 +150,7 @@
         },
         {
           "title": "项目切换",
-          "contentMarkdown": "项目目录、当前选择和项目数据加载状态由 ProjectExplorer 提供；WorkspaceLayout 组合选择回调、刷新操作与诊断展示。"
+          "contentMarkdown": "项目目录、当前选择和项目数据加载状态由 ProjectExplorer 提供；WorkspaceLayout 组合项目选择和诊断展示。项目目录增删或重命名会自动更新可选项目；加载失败时显示错误状态并自动重试，不依赖手动刷新。"
         }
       ]
     },
@@ -187,6 +187,24 @@
         {
           "title": "状态边界",
           "contentMarkdown": "本 Feature 只保存与校验文档导航焦点，不读取项目文档、不订阅项目事件，也不持有项目加载状态。"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-window",
+      "title": "Roadmap 与 Launch Plan 窗口",
+      "sections": [
+        {
+          "title": "工作台入口",
+          "contentMarkdown": "DocumentWorkbench 在工具栏的计划按钮打开 Roadmap 窗口。窗口属于 WorkspaceLayout 的内部 UI，不单独建模为跨 Domain Interface。"
+        },
+        {
+          "title": "内容组合",
+          "contentMarkdown": "窗口展示项目 Roadmap、当前/计划版本 Launch Plan 与 GitHub Tag 历史，并从 ProjectData 读取数据；版本内容按选择切换。"
+        },
+        {
+          "title": "测试入口",
+          "contentMarkdown": "当前版本 Launch Plan 的测试按钮打开 ProjectValidation 提供的测试浮窗；Roadmap 窗口负责工作台组合，不拥有测试运行逻辑。"
         }
       ]
     }

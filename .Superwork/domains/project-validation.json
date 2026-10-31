@@ -2,7 +2,7 @@
   "id": "project-validation",
   "environmentId": "core",
   "name": "ProjectValidation",
-  "intro": "负责定义并审查 019 Superwork 项目的规则、对齐要求与达标测试。确定性的目录/文档结构由静态诊断核验；Feature 行为、Interface 调用方与关系图语义由 Agent 对照源码审查。测试记录按稳定目标组织，不追踪逐行源码认领。",
+  "intro": "负责测试目录的层级覆盖、自动化测试运行、测试证据与运行历史，并提供项目规则的对齐审查能力。测试窗口由 WorkspaceLayout 组合；测试运行结果通过 ProjectData 的 MCP 入口供 Agent 读取。",
   "data": [],
   "features": [
     {
@@ -45,15 +45,15 @@
         },
         {
           "title": "关联目标",
-          "contentMarkdown": "Interface `superwork-mcp-api`。逐项覆盖 list_projects、read_project_map、read_entity、apply_project_patch；其中 read_project_map 覆盖默认精简、Environment/Domain scope 与按需关系图；apply_project_patch 覆盖普通字段和数组子项补丁。"
+          "contentMarkdown": "Interface `superwork-mcp-api`。逐项覆盖 list_projects、read_project_map、read_entity、apply_project_patch、read_project_roadmap、apply_project_roadmap_patch、list_project_launch_versions、read_project_launch_plan。"
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "验证 map 默认只返回 Environment/Domain 名称与诊断，不含实体清单或关系图；scope 返回目标实体索引，includeGraph 显式返回图。验证字段和单项数组补丁原子提交、重复键拒绝及诊断返回。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/documentWriteService.test.mjs`。"
+          "contentMarkdown": "验证地图默认精简、按 scope 返回目标索引及按需关系图；检查文档字段和数组子项补丁原子提交、诊断返回；并核对 Roadmap 结构读取、JSON Patch 校验与并发更新，以及 GitHub Tag 对应的历史 JSON 快照。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/documentWriteService.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
         },
         {
           "title": "通过标准",
-          "contentMarkdown": "Interface 所有操作与真实输入输出一致；地图可按目标限缩且只在请求时包含关系图；子项补丁只改变目标项；无效 ID 与非法补丁明确失败，失败批次不留下部分写入。"
+          "contentMarkdown": "Interface 所有操作与真实输入输出一致；地图可限缩且关系图仅在请求时返回；文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。"
         },
         {
           "title": "执行记录",
@@ -115,7 +115,7 @@
     },
     {
       "id": "test-interface-project-directory-resolution",
-      "title": "Interface 测试：项目目录解析",
+      "title": "Interface 测试：本地项目数据服务",
       "sections": [
         {
           "title": "测试层级",
@@ -123,15 +123,15 @@
         },
         {
           "title": "关联目标",
-          "contentMarkdown": "Interface `project-directory-resolution`，操作 `resolveProjectDirectory(projectKey)`。"
+          "contentMarkdown": "Interface `project-data-runtime-services`。覆盖 `resolveProjectDirectory`、`loadSuperworkProject` 和 `publishProjectRealtimeEvent`。"
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "使用有效目录、缺失目录、越界路径与符号链接目标检查解析边界。自动化证据：`Core/test/features/localWorkspaceData.test.mjs`。"
+          "contentMarkdown": "检查有效与非法项目目录解析、完整文档快照读取与项目变更事件发布。自动化证据：`Core/test/features/localWorkspaceData.test.mjs`、`Core/test/features/projectEvents.test.mjs`。"
         },
         {
           "title": "通过标准",
-          "contentMarkdown": "只解析 projects 根目录下的有效项目；无效键、路径越界和项目外符号链接均被拒绝。"
+          "contentMarkdown": "只能解析项目根目录中的有效项目；快照结构与文档索引一致；测试运行结果发布为 tests 事件并触发工作台同步。"
         },
         {
           "title": "执行记录",
@@ -166,58 +166,6 @@
       ]
     },
     {
-      "id": "test-interface-planning-window-component",
-      "title": "Interface 测试：Roadmap 浮窗组件",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `planning-window-component`，操作 `PlanWindow(projectKey, onClose)`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "打开窗口检查当前 Roadmap、当前/计划/Tag 版本 Launch Plan、GitHub Tags 失败态、刷新和关闭；校验历史内容来自所选 Tag 对应提交。自动化证据：`Core/test/features/projectPlanning.test.mjs`；组件交互另按源码和实际 UI 检查。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "窗口根据 projectKey 读取正确项目；当前内容与 Tag 历史不混淆；加载错误可见，刷新和关闭行为有效。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-project-plan-mcp-api",
-      "title": "Interface 测试：Roadmap 与 Launch Plan MCP",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `project-plan-mcp-api`。逐项覆盖 `read_project_roadmap`、`apply_project_roadmap_patch`、`list_project_launch_versions`、`read_project_launch_plan`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查 Roadmap JSON 结构读取、JSON Patch 的 add/replace/remove、JSON Pointer 路径与 schema 校验、并发更新，以及 GitHub Tag 的 JSON 快照读取。自动化证据：`Core/test/features/projectPlanning.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "结构化补丁只修改指定字段或列表项；非法路径与违反 Roadmap schema 的文档产生明确错误；并发更新不丢失；历史 Launch Plan 来自准确 Tag commit 的 JSON 快照。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
-        }
-      ]
-    },
-    {
       "id": "test-domain-project-data",
       "title": "Domain 测试：ProjectData",
       "sections": [
@@ -231,7 +179,7 @@
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知及 MCP 文档局部写入；追踪一次失败写入确认无部分状态。\n\n补充自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`。"
+          "contentMarkdown": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 历史读取。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
         },
         {
           "title": "通过标准",
@@ -283,37 +231,11 @@
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏/测试浮窗入口。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。"
+          "contentMarkdown": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。"
         },
         {
           "title": "通过标准",
           "contentMarkdown": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-project-planning",
-      "title": "Domain 测试：ProjectPlanning",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `project-planning`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查 Roadmap 的项目级字段、Launch Plan 的当前/计划/已发布版本、JSON Patch 更新与 GitHub Tag 的结构化历史快照。自动化证据：`Core/test/features/projectPlanning.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "Roadmap JSON schema 与 UI/MCP 契约一致；Tag 快照不可被当前草稿冒充；串行 JSON Patch 不丢失并发修改。"
         },
         {
           "title": "执行记录",
@@ -605,7 +527,7 @@
         },
         {
           "title": "工作台与 Agent",
-          "contentMarkdown": "测试浮窗展示按文档层级组织的运行结果与完整诊断。Agent 可通过 MCP 按 Project、Environment、Domain、Interface 运行；运行返回汇总与最多 5 个失败预览（每项输入/输出最多 400 字符），详情默认每页最多 5 项，随后按 testId 或分页读取用例，只有明确请求 includeRaw 时才返回原始事件。"
+          "contentMarkdown": "测试浮窗展示按文档层级组织的运行结果与完整诊断。测试报告写入或语义审查结论保存后，Core 发布测试数据变更事件；浮窗和 Launch Plan 测试摘要自动更新，不使用定时轮询或手动刷新。连接重建时重新读取最新运行列表及所选运行详情。Agent 可通过 MCP 按 Project、Environment、Domain、Interface 运行；运行返回汇总与最多 5 个失败预览（每项输入/输出最多 400 字符），详情默认每页最多 5 项，随后按 testId 或分页读取用例，只有明确请求 includeRaw 时才返回原始事件。"
         },
         {
           "title": "发布门禁",
@@ -644,16 +566,16 @@
     {
       "id": "test-window-component",
       "title": "测试浮窗",
-      "subtitle": "TestWindow(projectKey, domain, domains, onClose)",
-      "descriptionMarkdown": "## 描述\n展示 ProjectValidation 的规则、检查目录、执行证据和 GitHub Tag 发布门禁。浮窗由 Launch Plan 内的测试按钮作为二级窗口打开。",
+      "subtitle": "TestWindow(projectKey, projectId, projectName, environments, domains, testRunsRevision, onClose)",
+      "descriptionMarkdown": "## 描述\n显示按 Project、Environment、Domain、Interface 层级组织的测试目录、三态汇总和测试证据。由 WorkspaceLayout 在 Launch Plan 工作区中打开。",
       "operations": [
         {
           "name": "TestWindow",
-          "input": "{ projectKey: string, domain: SuperworkDomain | null, domains: SuperworkDomain[], onClose: () => void }",
+          "input": "{ projectKey: string, projectId: string, projectName: string, environments: Environment[], domains: Domain[], testRunsRevision: number, onClose: () => void }",
           "output": "ReactElement",
-          "description": "显示全量检查状态、按类别及归属 Domain 分组的测试目录和选中项详情；仅当全部测试记录明确通过时显示门禁开放。",
-          "inputExample": "<TestWindow projectKey=\"019-superwork\" domain={projectValidation} domains={projectDomains} onClose={closeTests} />",
-          "outputExample": "<section role=\"dialog\"><header>测试与发布门禁</header><nav>Interface · Domain · 项目</nav><main>测试明细</main></section>"
+          "description": "展示测试覆盖树、通过/失败/未测数量、预期结果、实际结果和诊断输出；发起测试、查看运行记录与提交语义审查。",
+          "inputExample": "<TestWindow projectKey=\"019-superwork\" projectId=\"019-superwork\" projectName=\"019 Superwork\" environments={environments} domains={domains} testRunsRevision={revision} onClose={close} />",
+          "outputExample": "<section role=\"dialog\"><nav>Project / Environment / Domain / Interface</nav><main>测试目标、结果和诊断</main></section>"
         }
       ]
     },

@@ -21,7 +21,7 @@ import {WorkspaceLayoutProvider} from "@/WorkspaceLayout/workspace/WorkspaceLayo
 import {WorkspaceSplit} from "@/shared/workspaceSplit";
 import {colorsForDomains} from "@/ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "@/WorkspaceLayout/components/DiagnosticsConsolePanel";
-import { PlanWindow } from "@/ProjectPlanning/components/PlanWindow";
+import { RoadmapWindow } from "@/WorkspaceLayout/components/RoadmapWindow";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
 function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
@@ -238,7 +238,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspace" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
         <section className="workbench-card workbench-left" aria-label="项目详情与Environment">
-          {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable?<button type="button" className="workbench-project-retry" disabled={workspace.refreshingProjects||workspace.loading} onClick={()=>{void workspace.refreshProjectDirectory();}}>{workspace.refreshingProjects?"正在重读…":"重新读取项目数据"}</button>:null}</p> : null}
+          {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
           {currentProjectSummaryPresent ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
             <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情">
               <div className="workbench-project-summary__switchable" title="右键切换项目图与文字详情" onContextMenu={event=>{event.preventDefault();setProjectSummaryMode(mode=>mode==="diagram"?"description":"diagram");}}>
@@ -263,8 +263,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                 <div className="workbench-source-toolbar">
                   <div className="workbench-selection-source-actions" role="toolbar" aria-label="项目工具栏">
                     <div className="workbench-toolbar-project">
-                      <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading||workspace.refreshingProjects} listError={workspace.projectListError} onRefreshProjects={()=>{void workspace.refreshProjectDirectory();}} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-                      {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新载入前端页面" title="刷新" onClick={()=>{window.location.reload();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8.1 8.1 0 0 0-14.9-4M4 4v4h4M4 13a8.1 8.1 0 0 0 14.9 4M20 20v-4h-4"/></svg></button> : null}
+                      <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+                      {workspace.liveStatus!=="connected"?<span className="workbench-live-status" role="status">{workspace.liveStatus==="reconnecting"?"实时同步中断，正在重连…":"正在连接实时同步…"}</span>:null}
                     </div>
                     <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
                   </div>
@@ -301,6 +301,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         </section>
       </WorkspaceSplit>
     </WorkspaceSplit>
-    {isPlanOpen&&workspace.selected&&payload?<PlanWindow key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} onClose={()=>setIsPlanOpen(false)}/>:null}
+    {isPlanOpen&&workspace.selected&&payload?<RoadmapWindow key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onClose={()=>setIsPlanOpen(false)}/>:null}
   </div>;
 }

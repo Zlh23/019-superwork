@@ -8,8 +8,8 @@
 .headerActions {flex:none;}
 .headerRun {display:flex;align-items:center;gap:8px;}
 .headerRun small {color:#9ba8b7;font-size:11px;font-variant-numeric:tabular-nums;}
-.refresh,.close {min-height:30px;padding:3px 10px;border:1px solid #414c5b;border-radius:5px;background:#202833;color:#d5dce5;font:inherit;font-size:var(--font-caption);cursor:pointer;}
-.refresh:hover,.close:hover {border-color:#70869d;background:#283341;}
+.close {min-height:30px;padding:3px 10px;border:1px solid #414c5b;border-radius:5px;background:#202833;color:#d5dce5;font:inherit;font-size:var(--font-caption);cursor:pointer;}
+.close:hover {border-color:#70869d;background:#283341;}
 .close {width:30px;flex:none;padding:0;font-size:20px;line-height:1;}
 .summary {display:flex;flex:0 0 auto;min-width:0;min-height:42px;align-items:center;justify-content:space-between;gap:16px;padding:0 18px;border-bottom:1px solid #2b333d;background:#151a21;color:#9ba8b7;font-size:11px;}
 .summaryCounts {display:flex;min-width:0;align-items:center;gap:18px;}

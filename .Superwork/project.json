@@ -45,12 +45,6 @@
         "accent": "#8b79d6"
       },
       {
-        "id": "project-planning",
-        "environmentId": "core",
-        "name": "ProjectPlanning",
-        "accent": "#4b9d83"
-      },
-      {
         "id": "project-validation",
         "environmentId": "core",
         "name": "ProjectValidation",
@@ -96,38 +90,11 @@
         "bidirectional": true
       },
       {
-        "interfaceId": "planning-window-component",
-        "definitionDomainId": "project-planning",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          }
-        ]
-      },
-      {
-        "interfaceId": "project-plan-mcp-api",
-        "definitionDomainId": "project-planning",
-        "callers": [
-          {
-            "domainId": "superwork-skills"
-          }
-        ]
-      },
-      {
-        "interfaceId": "project-directory-resolution",
-        "definitionDomainId": "project-data",
-        "callers": [
-          {
-            "domainId": "project-planning"
-          }
-        ]
-      },
-      {
         "interfaceId": "test-window-component",
         "definitionDomainId": "project-validation",
         "callers": [
           {
-            "domainId": "project-planning"
+            "domainId": "workspace-layout"
           }
         ]
       },
@@ -136,7 +103,16 @@
         "definitionDomainId": "project-validation",
         "callers": [
           {
-            "domainId": "project-data"
+            "domainId": "superwork-skills"
+          }
+        ]
+      },
+      {
+        "interfaceId": "project-data-runtime-services",
+        "definitionDomainId": "project-data",
+        "callers": [
+          {
+            "domainId": "project-validation"
           }
         ]
       }

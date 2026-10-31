@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listGitHubLaunchVersions, readGitHubLaunchPlan, readProjectRoadmap, RoadmapError } from "@/ProjectPlanning/planService";
+import { listGitHubLaunchVersions, readGitHubLaunchPlan, readProjectRoadmap, RoadmapError } from "@/ProjectData/roadmapService";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

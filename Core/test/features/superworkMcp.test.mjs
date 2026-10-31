@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createMcpHandler } from "mcp-handler";
 import { registerSuperworkMcpTools } from "../../src/ProjectData/superworkMcp.ts";
+import { registerProjectValidationTestTools } from "../../src/ProjectValidation/testMcp.ts";
 import { assertLocalhostMcpRequest } from "../../src/ProjectData/localhostGuard.ts";
 
 function mcpPost(handler, body) {
@@ -28,7 +29,7 @@ async function readJsonRpc(response) {
 }
 
 test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
-  const handler = createMcpHandler(server => registerSuperworkMcpTools(server), {
+  const handler = createMcpHandler(server => { registerSuperworkMcpTools(server); registerProjectValidationTestTools(server); }, {
     serverInfo: { name: "019-superwork-core-test", version: "0.0.0" },
   });
 

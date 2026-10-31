@@ -9,7 +9,7 @@ import {
   readGitHubLaunchPlan,
   readProjectRoadmap,
   RoadmapError,
-} from "../../src/ProjectPlanning/planService.ts";
+} from "../../src/ProjectData/roadmapService.ts";
 
 const initialDocument = {
   schemaVersion: 3,

@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { GET } from "../../app/api/project/events/route.ts";
 
-test("project event stream announces readiness without emitting a reload snapshot", async t => {
+test("project event stream sends an initial snapshot and broadcasts roadmap changes", async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), "superwork-events-"));
   const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
   process.env.SUPERWORK_PROJECTS_ROOT = root;
@@ -23,8 +23,18 @@ test("project event stream announces readiness without emitting a reload snapsho
   assert.equal(response.status, 200);
   const reader = response.body.getReader();
   t.after(() => reader.cancel());
-  const { value } = await reader.read();
-  const firstEvent = new TextDecoder().decode(value);
+  const decoder = new TextDecoder();
+  const firstEvent = decoder.decode((await reader.read()).value);
   assert.match(firstEvent, /event: ready/u);
-  assert.doesNotMatch(firstEvent, /event: snapshot/u);
+  const initialSnapshot = decoder.decode((await reader.read()).value);
+  assert.match(initialSnapshot, /event: snapshot/u);
+  assert.match(initialSnapshot, /"areas":\["workspace","roadmap","tests"\]/u);
+
+  await writeFile(path.join(root, "fixture/.Superwork/roadmap.json"), JSON.stringify({ schemaVersion: 1 }));
+  let change = "";
+  for (let attempt = 0; attempt < 5 && !change.includes("event: change"); attempt += 1) {
+    change += decoder.decode((await reader.read()).value);
+  }
+  assert.match(change, /event: change/u);
+  assert.match(change, /"areas":\["workspace","roadmap"\]/u);
 });

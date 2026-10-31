@@ -5,7 +5,7 @@ import { lazy, Suspense } from "react";
 import { WorkspaceSplit, WorkspaceSplitProvider, type SplitDefinition } from "@/shared/workspaceSplit";
 import type { SuperworkDomain, SuperworkEnvironment } from "@/ProjectData/localWorkspaceContract";
 import { testStatusCounts, type TestStatusCounts } from "@/ProjectValidation/testPresentation";
-import type { LaunchPlan, ProjectRoadmapTask, RoadmapDocument, RoadmapTask } from "@/ProjectPlanning/roadmapContract";
+import type { LaunchPlan, ProjectRoadmapTask, RoadmapDocument, RoadmapTask } from "@/ProjectData/roadmapContract";
 
 const TestWindow = lazy(() => import("@/ProjectValidation/components/TestWindow").then(module => ({ default: module.TestWindow })));
 
@@ -76,7 +76,7 @@ function RoadmapRecord({ roadmap }: { roadmap: RoadmapDocument["roadmap"] }) {
 
 function versionOverview(summary: string): string {
   const characters = Array.from(summary.trim());
-  if (!characters.length) return "未记录概述";
+  if (!characters.length) return "";
   return characters.length <= 12 ? characters.join("") : `${characters.slice(0, 11).join("")}…`;
 }
 
@@ -89,7 +89,7 @@ function TaskList({ items }: { items: RoadmapTask[] }) {
 function LaunchPlanView({ plan }: { plan: LaunchPlan }) {
   const groups = [
     { title: "功能更新", items: plan.featureUpdates },
-    { title: "Debug 与修复", items: plan.debugAndFixes },
+    { title: "前序版本遗留修复", items: plan.debugAndFixes },
     { title: "执行步骤", items: plan.steps },
   ];
   return <div className="project-plan-launch">
@@ -111,7 +111,7 @@ function LaunchPlanView({ plan }: { plan: LaunchPlan }) {
   </div>;
 }
 
-export function PlanWindow({ projectKey, projectId, projectName, environments, domains, onClose }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; onClose: () => void }) {
+export function RoadmapWindow({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onClose }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onClose: () => void }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [repository, setRepository] = useState("");
@@ -121,7 +121,13 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [versionsLoading, setVersionsLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [versionRefreshRevision, setVersionRefreshRevision] = useState(0);
+  const [roadmapRetryRevision, setRoadmapRetryRevision] = useState(0);
+  const [versionRetryRevision, setVersionRetryRevision] = useState(0);
+  const [testRetryRevision, setTestRetryRevision] = useState(0);
+  const [roadmapRetryAttempt, setRoadmapRetryAttempt] = useState(0);
+  const [versionRetryAttempt, setVersionRetryAttempt] = useState(0);
+  const [testRetryAttempt, setTestRetryAttempt] = useState(0);
   const [isTestOpen, setIsTestOpen] = useState(false);
   const [testCounts, setTestCounts] = useState<TestStatusCounts | null>(null);
   const [windowSize, setWindowSize] = useState<{ width: number; height: number } | null>(null);
@@ -162,23 +168,29 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
         if (!response.ok) throw new Error(body.error || "读取 Roadmap 失败");
         setRoadmap(body);
         setError("");
+        setRoadmapRetryAttempt(0);
       })
-      .catch(caught => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "读取 Roadmap 失败"); })
+      .catch(caught => { if (!controller.signal.aborted) { setError(caught instanceof Error ? caught.message : "读取 Roadmap 失败"); setRoadmapRetryAttempt(attempt => attempt + 1); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [projectKey, reloadKey]);
+  }, [projectKey, roadmapRevision, roadmapRetryRevision]);
+
+  useEffect(() => {
+    if (!error) return;
+    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(roadmapRetryAttempt, 5));
+    const timer = window.setTimeout(() => setRoadmapRetryRevision(value => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [error, roadmapRetryAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
     let current = true;
-    let loadingTestCounts = false;
     const loadTestCounts = async () => {
-      if (loadingTestCounts) return;
-      loadingTestCounts = true;
       try {
         const response = await fetch(`/api/test-runs?${new URLSearchParams({ projectKey, limit: "1" })}`, { cache: "no-store", signal: controller.signal });
         const body = await response.json() as { runs?: Array<{ runId: string }>; error?: string };
         if (!response.ok) throw new Error(body.error || "读取测试结果失败");
+        if (current) setTestRetryAttempt(0);
         const latest = body.runs?.[0];
         if (!latest) {
           if (current) setTestCounts(testStatusCounts(projectId, environments, domains, []));
@@ -189,28 +201,47 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
         if (!detailResponse.ok) throw new Error(detail.error || "读取测试结果失败");
         if (current) setTestCounts(testStatusCounts(projectId, environments, domains, detail.cases || []));
       } catch {
-        if (current && !controller.signal.aborted) setTestCounts(null);
-      } finally { loadingTestCounts = false; }
+        if (current && !controller.signal.aborted) { setTestCounts(null); setTestRetryAttempt(attempt => attempt + 1); }
+      }
     };
     void loadTestCounts();
-    const timer = isTestOpen ? window.setInterval(() => void loadTestCounts(), 5000) : undefined;
-    return () => { current = false; controller.abort(); if (timer) window.clearInterval(timer); };
-  }, [domains, environments, isTestOpen, projectId, projectKey, reloadKey]);
+    return () => { current = false; controller.abort(); };
+  }, [domains, environments, projectId, projectKey, testRetryRevision, testRunsRevision]);
+
+  useEffect(() => {
+    if (!testRetryAttempt) return;
+    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(testRetryAttempt, 5));
+    const timer = window.setTimeout(() => setTestRetryRevision(value => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [testRetryAttempt]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setVersionRefreshRevision(value => value + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/roadmap?${new URLSearchParams({ projectKey, versions: "1", refresh: reloadKey ? "1" : "0" })}`, { cache: "no-store", signal: controller.signal })
+    void fetch(`/api/roadmap?${new URLSearchParams({ projectKey, versions: "1", refresh: versionRefreshRevision ? "1" : "0" })}`, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         const body = await response.json() as VersionListResponse;
         if (!response.ok) throw new Error(body.error || "读取 GitHub Tags 失败");
         setVersions(body.versions);
         setRepository(body.repository);
         setVersionsError("");
+        setVersionRetryAttempt(0);
       })
-      .catch(caught => { if (!controller.signal.aborted) setVersionsError(caught instanceof Error ? caught.message : "读取 GitHub Tags 失败"); })
+      .catch(caught => { if (!controller.signal.aborted) { setVersionsError(caught instanceof Error ? caught.message : "读取 GitHub Tags 失败"); setVersionRetryAttempt(attempt => attempt + 1); } })
       .finally(() => { if (!controller.signal.aborted) setVersionsLoading(false); });
     return () => controller.abort();
-  }, [projectKey, reloadKey]);
+  }, [projectKey, versionRefreshRevision, versionRetryRevision]);
+
+  useEffect(() => {
+    if (!versionsError) return;
+    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(versionRetryAttempt, 5));
+    const timer = window.setTimeout(() => setVersionRetryRevision(value => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [versionRetryAttempt, versionsError]);
 
   useEffect(() => {
     if (!selected.startsWith("tag:")) return;
@@ -245,15 +276,12 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
   const launchPlanToShow = selected === "current" ? currentPlan : selectedPlannedPlan || (selectedTag ? activeVersionPlan?.launchPlan : null);
   const hasCurrentPlanContent = Boolean(currentPlan && (currentPlan.overview || currentPlan.featureUpdates.length || currentPlan.debugAndFixes.length || currentPlan.steps.length || currentPlan.verification.length));
   const selectedTitle = selected === "current" ? "当前" : selectedPlannedPlan ? selected.slice(8) : selectedTag;
-  const refresh = () => { setLoading(true); setVersionsLoading(true); setError(""); setVersionsError(""); setReloadKey(value => value + 1); };
-
   return <div className="project-plan-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={panelRef} className="project-plan-window" style={windowSize || undefined} role="dialog" aria-modal="true" aria-labelledby="project-plan-title" tabIndex={-1}>
       <header className="project-plan-window__header">
         <h2 id="project-plan-title">Roadmap · Launch Plan</h2>
         <span className="project-plan-window__project">{projectKey}</span>
         <div className="project-plan-window__actions">
-          <button type="button" onClick={refresh} disabled={loading || versionsLoading} title="重新读取 Roadmap 与 GitHub 版本">刷新</button>
           <button type="button" onClick={onClose} aria-label="关闭 Roadmap 窗口" title="关闭">×</button>
         </div>
       </header>
@@ -276,10 +304,10 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
               </section> : null}
               <section className="project-plan-roadmap__group project-plan-roadmap__group--github">
                 <h4>GitHub Tags</h4>
-                {versionsLoading ? <p className="project-plan-roadmap__empty">正在读取 Tags…</p>
-                  : versionsError ? <p className="project-plan-roadmap__error" title={versionsError}>无法读取 GitHub Tags</p>
+              {versionsLoading ? <p className="project-plan-roadmap__empty">正在读取 Tags…</p>
+                  : versionsError ? <p className="project-plan-roadmap__error" title={versionsError}>无法读取 GitHub Tags · 正在自动重试</p>
                     : versions.length ? versions.map(version => <button type="button" key={version.tag} className={`project-plan-roadmap__item${selected === `tag:${version.tag}` ? " is-selected" : ""}`} onClick={() => setSelected(`tag:${version.tag}`)}>
-                      <span>{version.tag}</span><small title={version.summary || "未记录版本概述"}>{versionOverview(version.summary)}</small>
+                      <span>{version.tag}</span><small title={version.summary || undefined}>{versionOverview(version.summary)}</small>
                     </button>)
                       : <p className="project-plan-roadmap__empty">尚无已推送的 GitHub Tag</p>}
               </section>
@@ -310,14 +338,14 @@ export function PlanWindow({ projectKey, projectId, projectName, environments, d
                 : selected.startsWith("tag:") && activeVersionPlan?.error ? <p className="project-plan-window__error" role="alert">{activeVersionPlan.error}</p>
                   : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有 Roadmap 快照。后续 Tag 会按其提交保存的历史状态显示 Launch Plan。</p>
                     : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的 roadmap.json 快照中没有可展示的 Launch Plan。</p>
-                      : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Launch Plan 内容。Agent 可通过 MCP 记录版本范围、功能更新、Debug 与修复事项及执行步骤。</p>
+                      : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Launch Plan 内容。Agent 可通过 MCP 记录版本范围、功能更新、前序版本遗留修复及执行步骤。</p>
                         : launchPlanToShow ? <LaunchPlanView plan={launchPlanToShow}/>
-                          : <p className="workbench-empty">当前没有 Launch Plan 内容。Agent 可通过 MCP 记录版本范围、功能更新、Debug 与修复事项及执行步骤。</p>}
+                          : <p className="workbench-empty">当前没有 Launch Plan 内容。Agent 可通过 MCP 记录版本范围、功能更新、前序版本遗留修复及执行步骤。</p>}
             </div>
           </section>
         </WorkspaceSplit>
       </WorkspaceSplitProvider>
     </section>
-    {isTestOpen ? <Suspense fallback={null}><TestWindow projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} domains={domains} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
+    {isTestOpen ? <Suspense fallback={null}><TestWindow projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} domains={domains} testRunsRevision={testRunsRevision} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
   </div>;
 }

@@ -2,7 +2,7 @@
   "id": "project-data",
   "environmentId": "core",
   "name": "ProjectData",
-  "intro": "负责本地项目数据能力：发现项目、读取并校验完整 Superwork 文档快照、维护文件变更订阅、读取源码清单与选中文件正文，并通过本机 MCP 原子更新项目文档。它向 WorkspaceLayout 提供项目列表、加载状态、快照和刷新操作；不负责图表与详情呈现。",
+  "intro": "负责本地项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Launch Plan，并通过本机 MCP 原子更新文档和项目计划。向 WorkspaceLayout 提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
   "data": [
     {
       "id": "local-project-catalog",
@@ -98,11 +98,11 @@
       "sections": [
         {
           "title": "事件传递",
-          "contentMarkdown": "项目事件 API 使用 Server-Sent Events 发送初始修订号和变更修订号；UI 收到事件后重新请求当前项目的完整文档快照。"
+          "contentMarkdown": "Core 事件流在每次连接或重连时先发送当前快照提示，再发送带项目标识、单调递增修订号与受影响数据范围的变更事件。客户端据范围更新工作台快照、Roadmap、测试记录或项目列表；事件丢失时通过新连接的快照补齐，不依赖手动刷新。"
         },
         {
           "title": "监听范围",
-          "contentMarkdown": "监听项目根目录、`.Superwork`、Environment/Domain 文档目录，以及各 Environment 目录中的非隐藏子目录；短时间内的重复事件会合并，并每 20 秒发送 keep-alive。客户端断开时会关闭 watcher 和定时器。"
+          "contentMarkdown": "监听项目目录清单、项目根目录、`.Superwork` 文档及 Environment 源码目录。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入由 Core 事件中心通知。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
         },
         {
           "title": "运行边界",
@@ -110,7 +110,7 @@
         },
         {
           "title": "事件入口",
-          "contentMarkdown": "工作台通过 `GET /api/project/events?name=...` 接收本地变更事件。该入口是 ProjectExplorer 内部的事件通知 Feature，不单独建模为 Domain Interface。"
+          "contentMarkdown": "工作台通过 `GET /api/project/events?name=...` 接收实时数据变更。WorkspaceLayout 与 ProjectExplorer 消费项目目录和工作台快照事件；Roadmap 更新由 ProjectData 同步，测试记录由 ProjectValidation 更新。事件入口属于内部通知 Feature，不单独建模为 Domain Interface。"
         }
       ]
     },
@@ -175,6 +175,24 @@
           "contentMarkdown": "订阅项目 SSE 变更并合并短时间内的重复事件，再刷新当前完整快照；目录变化时同步重读项目目录。"
         }
       ]
+    },
+    {
+      "id": "project-roadmap-records",
+      "title": "Roadmap 与 Launch Plan 数据",
+      "sections": [
+        {
+          "title": "项目 Roadmap",
+          "contentMarkdown": "以 `.Superwork/roadmap.json` 保存项目定位与带稳定 ID、标题、详情、状态的项目任务。"
+        },
+        {
+          "title": "版本 Launch Plan",
+          "contentMarkdown": "同一 JSON 记录当前及已规划版本的概述、功能更新、前序已发布版本遗留问题的修复、执行步骤和验证证据；debugAndFixes 只用于记录尚未解决并带入当前版本的前序版本问题，不收录当前版本实施过程中发现并当场解决的问题。GitHub Tag 指向的 commit 提供已发布版本快照。未记录的版本概述保持空白。"
+        },
+        {
+          "title": "访问与更新",
+          "contentMarkdown": "Roadmap/Launch Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。"
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -182,7 +200,7 @@
       "id": "superwork-mcp-api",
       "title": "Superwork 文档 MCP",
       "subtitle": "POST /api/mcp",
-      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目索引、实体读取和小型文档补丁。地图默认返回层级与诊断，可按 Environment/Domain 聚焦，关系图按需读取。补丁在 Core 最新文档上原子校验；可用单项子记录补丁避免重发整组 Interface 操作或 Feature sections。",
+      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目索引、实体读取、文档补丁，以及 Roadmap/Launch Plan 的结构化读取与局部更新。GitHub Tag 读取对应版本快照。补丁由 Core 在项目写入队列中原子校验并提交。",
       "operations": [
         {
           "name": "list_projects",
@@ -215,6 +233,38 @@
           "description": "在 Core 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields；相关项目图绑定随 Interface、Domain 更新。无需客户端 revision。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_field\", target: { kind: \"domain\", id: \"project-data\" }, field: \"intro\", value: \"维护项目文档与源码数据。\" }] }",
           "outputExample": "{ applied: [{ op: \"set_field\", field: \"intro\" }], updated: [{ kind: \"domain\", id: \"project-data\" }], diagnostics: { errors: [], warnings: [] } }"
+        },
+        {
+          "name": "read_project_roadmap",
+          "input": "{ projectKey: string }",
+          "output": "{ projectKey, path, document: RoadmapDocument }",
+          "description": "读取项目级 Roadmap 与版本级 Launch Plan 的结构化 JSON。",
+          "inputExample": "{ projectKey: \"019-superwork\" }",
+          "outputExample": "{ document: { schemaVersion: 3, roadmap: { purpose: \"…\", tasks: [] }, launchPlans: { current: { summary: \"…\", steps: [] } } } }"
+        },
+        {
+          "name": "apply_project_roadmap_patch",
+          "input": "{ projectKey: string, patches: JsonPatch[] }",
+          "output": "{ projectKey, path, applied }",
+          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Core 按项目串行校验并提交，无需 revision。",
+          "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/overview\", value: \"本版本交付…\" }] }",
+          "outputExample": "{ projectKey: \"019-superwork\", path: \".Superwork/roadmap.json\", applied: [{ op: \"replace\", path: \"/launchPlans/current/overview\" }] }"
+        },
+        {
+          "name": "list_project_launch_versions",
+          "input": "{ projectKey: string, refresh?: boolean }",
+          "output": "{ projectKey, repository, versions: LaunchVersion[] }",
+          "description": "列出 GitHub origin 已发布的 Tags，并读取各 Tag 快照中的 Launch Plan 概述；没有概述时 summary 为空字符串。",
+          "inputExample": "{ projectKey: \"019-superwork\", refresh: true }",
+          "outputExample": "{ repository: \"github.com/owner/repo\", versions: [{ tag: \"v1.9.0\", commit: \"…\", url: \"https://github.com/owner/repo/tree/v1.9.0\", summary: \"实时更新\" }] }"
+        },
+        {
+          "name": "read_project_launch_plan",
+          "input": "{ projectKey: string, tag: string }",
+          "output": "{ projectKey, tag, commit, url, launchPlan, hasSnapshot, hasLaunchPlan }",
+          "description": "读取 GitHub Tag 对应 commit 中的 Roadmap JSON 快照及其版本 Launch Plan。",
+          "inputExample": "{ projectKey: \"019-superwork\", tag: \"v1.9.0\" }",
+          "outputExample": "{ tag: \"v1.9.0\", commit: \"…\", launchPlan: { summary: \"实时更新\", overview: \"…\", steps: [] }, hasSnapshot: true, hasLaunchPlan: true }"
         }
       ]
     },
@@ -251,18 +301,34 @@
       ]
     },
     {
-      "id": "project-directory-resolution",
-      "title": "项目目录解析",
-      "subtitle": "resolveProjectDirectory(projectKey)",
-      "descriptionMarkdown": "## 描述\n按项目目录 ID 定位项目根目录，并拒绝路径穿越或指向项目根目录之外的目录。为 ProjectPlanning 提供受校验的项目目录定位能力，以便访问固定的计划文档。",
+      "id": "project-data-runtime-services",
+      "title": "本地项目数据服务",
+      "subtitle": "resolveProjectDirectory / loadSuperworkProject / publishProjectRealtimeEvent",
+      "descriptionMarkdown": "## 描述\nProjectData 向 ProjectValidation 提供受校验的项目目录解析、Superwork 快照读取和项目变更事件发布能力。测试运行服务使用这些操作解析测试目标、检查目标索引，并在结果写入后通知工作台。",
       "operations": [
         {
           "name": "resolveProjectDirectory",
           "input": "{ projectKey: string }",
           "output": "Promise<absoluteProjectDirectoryPath>",
-          "description": "从本地项目根目录解析指定项目 ID，返回其真实绝对路径；项目不存在、标识非法或符号链接越界时拒绝解析。",
+          "description": "解析项目目录 ID 并返回项目根目录，拒绝路径穿越和越界符号链接。",
           "inputExample": "await resolveProjectDirectory(\"019-superwork\")",
           "outputExample": "\"/home/zlh/projects/019-superwork\""
+        },
+        {
+          "name": "loadSuperworkProject",
+          "input": "{ root: absoluteProjectDirectoryPath }",
+          "output": "Promise<SuperworkProjectData>",
+          "description": "读取并校验项目索引、Environment、Domain、Feature、Interface 与关系图；供测试运行校验目标 ID。",
+          "inputExample": "await loadSuperworkProject({ root: projectDirectory })",
+          "outputExample": "{ project: { id: \"019-superwork\" }, environments: [...], rootErrors: [], rootWarnings: [] }"
+        },
+        {
+          "name": "publishProjectRealtimeEvent",
+          "input": "{ projectKey: string, areas: [\"tests\"] }",
+          "output": "void",
+          "description": "测试运行报告落盘后向项目实时事件流发布 tests 变更，通知工作台刷新测试摘要。",
+          "inputExample": "publishProjectRealtimeEvent(\"019-superwork\", [\"tests\"])",
+          "outputExample": "undefined"
         }
       ]
     }

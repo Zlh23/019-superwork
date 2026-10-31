@@ -3,7 +3,7 @@ import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/prom
 import path from "node:path";
 import { promisify } from "node:util";
 import { resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
-import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "@/ProjectPlanning/roadmapContract";
+import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "@/ProjectData/roadmapContract";
 
 const ROADMAP_PATH = ".Superwork/roadmap.json";
 const MAX_ROADMAP_BYTES = 100_000;

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
+import { publishProjectRealtimeEvent } from "@/ProjectData/projectEventHub";
 import type { TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "./testRunContract";
 
 const coreRoot = path.resolve(process.cwd());
@@ -154,6 +155,7 @@ async function save(report: TestRunReport): Promise<void> {
   const temporary = `${destination}.${randomUUID()}.tmp`;
   await writeFile(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 });
   await rename(temporary, destination);
+  publishProjectRealtimeEvent(report.projectKey, ["tests"]);
 }
 
 export async function ingestTestRun(value: unknown): Promise<{ runId: string; stored: true }> {
