@@ -10,8 +10,8 @@ import {
   DocumentValidationError,
   applyProjectPatch,
   loadQueuedSuperworkProject,
-  readProjectMap,
   readDocument,
+  readProjectMap,
   setDocumentFsHooks,
   updateDocument,
   updateDocuments,
@@ -238,29 +238,90 @@ test("019 Superwork Core 文档可加载且 Environment 名为 Core", async t =>
   );
 });
 
+test("项目地图默认省略全局关系图，且可按 Environment 或 Domain 收窄", async t => {
+  withProjectsRoot(t, projectsRoot);
+  const project = await readProjectMap("019-superwork");
+  assert.equal("graph" in project, false);
+  assert.equal(project.environments.length, 2);
+  assert.equal("features" in project.environments[0].domains[0], false);
+
+  const environment = await readProjectMap("019-superwork", { scope: { kind: "environment", id: "core" } });
+  assert.deepEqual(environment.environments.map(item => item.id), ["core"]);
+
+  const domain = await readProjectMap("019-superwork", { scope: { kind: "domain", id: "project-data" }, includeGraph: true });
+  assert.deepEqual(domain.environments.map(item => ({ id: item.id, domains: item.domains.map(domainItem => domainItem.id) })), [
+    { id: "core", domains: ["project-data"] },
+  ]);
+  assert.ok(domain.graph.interfaces.length > 0);
+});
+
+test("单项数组补丁只更新选中的 Interface operation", async t => {
+  const { catalog, projectKey } = await copySnakeUnderCatalog();
+  t.after(() => rm(catalog, { recursive: true, force: true }));
+  withProjectsRoot(t, catalog);
+
+  const domainPath = path.join(catalog, projectKey, ".Superwork/domains/snake-game-service.json");
+  const fixture = JSON.parse(await readFile(domainPath, "utf8"));
+  fixture.interfaces.find(item => item.id === "snake-backend-http-api").operations = [{
+    name: "createGame",
+    input: "CreateGameRequest",
+    output: "GameSnapshot",
+    description: "创建一局游戏并返回初始状态。",
+    inputExample: "{}",
+    outputExample: "{ id: 'game-1', status: 'active' }",
+  }, {
+    name: "readGame",
+    input: "{ id: string }",
+    output: "GameSnapshot",
+    description: "读取指定游戏状态。",
+    inputExample: "{ id: 'game-1' }",
+    outputExample: "{ id: 'game-1', status: 'active' }",
+  }];
+  await writeFile(domainPath, JSON.stringify(fixture, null, 2));
+  const baseline = await loadSuperworkProject({ projectName: projectKey });
+
+  const before = await readDocument({ projectKey, kind: "domain", id: "snake-game-service" });
+  const domain = before.content;
+  const contract = domain.interfaces.find(item => item.id === "snake-backend-http-api");
+  const operation = contract.operations[0];
+  const originalDescription = operation.description;
+  const updatedDescription = `${originalDescription} 单项补丁。`;
+  const result = await applyProjectPatch(projectKey, [{
+    op: "set_entity_item_fields",
+    domainId: "snake-game-service",
+    entityKind: "interface",
+    entityId: "snake-backend-http-api",
+    collection: "operations",
+    itemKey: operation.name,
+    changes: { description: updatedDescription },
+  }]);
+  assert.deepEqual(result.diagnostics, { errors: baseline.rootErrors, warnings: baseline.rootWarnings });
+
+  const after = await readDocument({ projectKey, kind: "domain", id: "snake-game-service" });
+  const updatedContract = after.content.interfaces.find(item => item.id === "snake-backend-http-api");
+  assert.equal(updatedContract.operations[0].description, updatedDescription);
+  assert.deepEqual(updatedContract.operations.slice(1), contract.operations.slice(1));
+});
+
 test("项目图将跨 Domain 回调保存为无方向语义的双向关系，且拒绝悬空端点", async t => {
   const { catalog, projectKey } = await copySuperworkUnderCatalog();
   t.after(() => rm(catalog, { recursive: true, force: true }));
   withProjectsRoot(t, catalog);
-  const map = await readProjectMap(projectKey);
-  const projectRevision = map.documents.find(item => item.kind === "project" && item.id === "project").revision;
   const relation = {
     id: "workspace-layout-project-explorer-callbacks",
     domainIds: ["workspace-layout", "project-explorer"],
     callbacks: ["onDocsFocus", "onSelectFeature"],
   };
 
-  const result = await applyProjectPatch(projectKey, [{ kind: "project", id: "project", revision: projectRevision }], [
+  const result = await applyProjectPatch(projectKey, [
     { op: "set_callback_relations", callbackRelations: [relation] },
   ]);
   assert.deepEqual(result.diagnostics, { errors: [], warnings: [] });
   const snapshot = await loadSuperworkProject({ projectName: projectKey });
   assert.deepEqual(snapshot.project.projectGraph.callbackRelations, [relation]);
 
-  const nextMap = await readProjectMap(projectKey);
-  const nextRevision = nextMap.documents.find(item => item.kind === "project" && item.id === "project").revision;
   await assert.rejects(
-    () => applyProjectPatch(projectKey, [{ kind: "project", id: "project", revision: nextRevision }], [
+    () => applyProjectPatch(projectKey, [
       { op: "set_callback_relations", callbackRelations: [{ ...relation, domainIds: ["workspace-layout", "superwork-skills"] }] },
     ]),
     error => error instanceof DocumentValidationError && /同一个 Environment/u.test(error.message),

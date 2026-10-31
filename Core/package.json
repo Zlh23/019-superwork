@@ -9,6 +9,7 @@
     "desktop:install-launcher": "node scripts/install-desktop-launcher.mjs",
     "build": "node scripts/build.mjs",
     "start": "next start --hostname 127.0.0.1 --port 9664",
+    "release:tag": "node scripts/release-tag.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node test/run-tests.mjs"

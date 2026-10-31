@@ -58,10 +58,60 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   const names = (listPayload.result?.tools || []).map(tool => tool.name).sort();
   assert.deepEqual(names, [
     "apply_project_patch",
+    "list_project_test_runs",
     "list_projects",
     "read_entity",
     "read_project_map",
+    "read_project_test_run",
+    "resolve_test_review",
+    "run_project_tests",
   ]);
+
+  const compactMapResponse = await mcpPost(handler, {
+    jsonrpc: "2.0", id: 5, method: "tools/call",
+    params: { name: "read_project_map", arguments: { projectKey: "019-superwork" } },
+  });
+  const compactMap = JSON.parse((await readJsonRpc(compactMapResponse)).result.content[0].text);
+  assert.equal("graph" in compactMap, false);
+  assert.equal("interfaces" in compactMap.environments[0].domains[0], false);
+
+  const scopedMapResponse = await mcpPost(handler, {
+    jsonrpc: "2.0", id: 6, method: "tools/call",
+    params: { name: "read_project_map", arguments: { projectKey: "019-superwork", scope: { kind: "domain", id: "project-data" } } },
+  });
+  const scopedMap = JSON.parse((await readJsonRpc(scopedMapResponse)).result.content[0].text);
+  assert.deepEqual(scopedMap.environments.map(environment => environment.domains.map(domain => domain.id)), [["project-data"]]);
+  assert.equal("graph" in scopedMap, false);
+
+  const graphMapResponse = await mcpPost(handler, {
+    jsonrpc: "2.0", id: 7, method: "tools/call",
+    params: { name: "read_project_map", arguments: { projectKey: "019-superwork", includeGraph: true } },
+  });
+  const graphMap = JSON.parse((await readJsonRpc(graphMapResponse)).result.content[0].text);
+  assert.ok(Array.isArray(graphMap.graph.interfaces));
+
+  const reportResponse = await mcpPost(handler, {
+    jsonrpc: "2.0",
+    id: 8,
+    method: "tools/call",
+    params: { name: "list_project_test_runs", arguments: { projectKey: "019-superwork", limit: 1 } },
+  });
+  assert.equal(reportResponse.status, 200);
+  const reportPayload = await readJsonRpc(reportResponse);
+  assert.notEqual(reportPayload.result?.isError, true);
+  const reportResult = JSON.parse(reportPayload.result?.content?.[0]?.text || "{}");
+  assert.ok(Array.isArray(reportResult.runs));
+  assert.ok(!("cases" in (reportResult.runs[0] || {})), "run listing returns summaries, not raw case events");
+
+  const invalidTargetResponse = await mcpPost(handler, {
+    jsonrpc: "2.0",
+    id: 9,
+    method: "tools/call",
+    params: { name: "run_project_tests", arguments: { projectKey: "019-superwork", target: { kind: "interface", id: "missing-interface" } } },
+  });
+  const invalidTargetPayload = await readJsonRpc(invalidTargetResponse);
+  assert.equal(invalidTargetPayload.result?.isError, true);
+  assert.match(invalidTargetPayload.result?.content?.[0]?.text || "", /找不到 Interface/u);
 });
 
 test("MCP 路由护栏在跨源时先于 handler 拒绝", async () => {

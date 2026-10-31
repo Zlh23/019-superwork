@@ -1,14 +1,16 @@
 import { createMcpHandler } from "mcp-handler";
 import { assertLocalhostMcpRequest } from "@/ProjectData/localhostGuard";
 import { registerSuperworkMcpTools } from "@/ProjectData/superworkMcp";
+import { registerProjectPlanningMcpTools } from "@/ProjectPlanning/planMcp";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const mcpHandler = createMcpHandler(
   server => {
     registerSuperworkMcpTools(server);
+    registerProjectPlanningMcpTools(server);
   },
   {
     serverInfo: {

@@ -14,14 +14,13 @@ export async function GET(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const encoder = new TextEncoder();
-      let revision = 1;
+      let revision = 0;
       let closed = false;
       const send = (payload: string) => { if (!closed) { try { controller.enqueue(encoder.encode(payload)); } catch { closed = true; } } };
-      send(`event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", project, revision, paths: ["*"] })}\n\n`);
       const stopWatching = createLocalProjectWatcher(() => {
         revision += 1;
         send(`event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", project, revision, paths: ["*"] })}\n\n`);
-      }, root);
+      }, root, () => send(`event: ready\ndata: ${JSON.stringify({ type: "ready", project })}\n\n`));
       const timer = setInterval(() => send(": keep-alive\n\n"), 20_000);
       cleanup = () => {
         if (closed) return;

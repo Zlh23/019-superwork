@@ -1,0 +1,10 @@
+---
+description: Do not add backward compatibility unless the user explicitly requests it
+alwaysApply: true
+---
+
+# Backward compatibility
+
+- Do not add backward-compatibility behavior unless the user explicitly requests it.
+- Do not add fallback reads, legacy aliases, migration layers, dual-format parsing, or compatibility branches by default.
+- Treat the current contract as the only supported contract; older formats may stop working.

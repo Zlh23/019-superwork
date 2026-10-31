@@ -1,0 +1,289 @@
+import { execFile } from "node:child_process";
+import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
+import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "@/ProjectPlanning/roadmapContract";
+
+const ROADMAP_PATH = ".Superwork/roadmap.json";
+const MAX_ROADMAP_BYTES = 100_000;
+const VERSION_CACHE_MS = 30_000;
+const execFileAsync = promisify(execFile);
+const queues = new Map<string, Promise<unknown>>();
+const versionCache = new Map<string, { expiresAt: number; value: Awaited<ReturnType<typeof fetchGitHubLaunchVersions>> }>();
+
+export type RoadmapPatch =
+  | { op: "add" | "replace"; path: string; value: unknown }
+  | { op: "remove"; path: string };
+
+export class RoadmapError extends Error {
+  constructor(message: string, readonly code: "VALIDATION_ERROR" | "PATH_ERROR" | "GITHUB_ERROR" | "NOT_FOUND" = "VALIDATION_ERROR") {
+    super(message);
+    this.name = "RoadmapError";
+  }
+}
+
+function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = queues.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  queues.set(key, next.then(() => undefined, () => undefined));
+  return next;
+}
+
+async function resolveRoadmapTarget(projectKey: string, createParent = false): Promise<string> {
+  const projectDir = await resolveProjectDirectory(projectKey);
+  const metadataDir = path.join(projectDir, ".Superwork");
+  if (createParent) await mkdir(metadataDir, { recursive: true });
+  let dataDir: string;
+  try { dataDir = await realpath(metadataDir); }
+  catch (error) {
+    if (!createParent && error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return path.join(metadataDir, "roadmap.json");
+    }
+    throw error;
+  }
+  if (dataDir !== metadataDir) throw new RoadmapError("项目元数据目录不能通过符号链接指向其他位置", "PATH_ERROR");
+  const target = path.join(dataDir, "roadmap.json");
+  if (path.dirname(target) !== dataDir) throw new RoadmapError("Roadmap 文件路径无效", "PATH_ERROR");
+  try {
+    const targetStat = await stat(target);
+    if (!targetStat.isFile()) throw new RoadmapError("Roadmap 路径必须是普通文件", "PATH_ERROR");
+    const resolved = await realpath(target);
+    if (path.dirname(resolved) !== dataDir) throw new RoadmapError("Roadmap 文件不能指向 .Superwork 之外", "PATH_ERROR");
+  } catch (error) {
+    if (error instanceof RoadmapError) throw error;
+    if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+  }
+  return target;
+}
+
+async function readRoadmapDocument(target: string): Promise<RoadmapDocument> {
+  try {
+    const targetStat = await stat(target);
+    if (!targetStat.isFile()) throw new RoadmapError("Roadmap 文件路径必须是普通文件", "PATH_ERROR");
+    const resolved = await realpath(target);
+    if (path.dirname(resolved) !== path.dirname(target)) throw new RoadmapError("Roadmap 文件不能指向 .Superwork 之外", "PATH_ERROR");
+    const raw = await readFile(target, "utf8");
+    if (Buffer.byteLength(raw, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 100 KB");
+    try { return parseRoadmapDocument(JSON.parse(raw)); }
+    catch (error) {
+      throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`);
+    }
+  } catch (error) {
+    if (error instanceof RoadmapError) throw error;
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return emptyRoadmapDocument();
+    throw error;
+  }
+}
+
+export async function readProjectRoadmap(projectKey: string) {
+  return enqueue(projectKey, async () => {
+    const target = await resolveRoadmapTarget(projectKey);
+    const document = await readRoadmapDocument(target);
+    return { projectKey, path: ROADMAP_PATH, document };
+  });
+}
+
+type RemoteTag = { tag: string; commit: string; url: string; summary: string };
+
+function githubRepository(remote: string): { owner: string; repo: string } | null {
+  const ssh = remote.match(/^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/u);
+  if (ssh) return { owner: ssh[1], repo: ssh[2] };
+  try {
+    const url = new URL(remote);
+    if (url.hostname.toLowerCase() !== "github.com") return null;
+    const [owner, repo] = url.pathname.replace(/^\//u, "").replace(/\.git$/u, "").split("/");
+    return owner && repo ? { owner, repo } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function git(projectDir: string, args: string[]) {
+  return execFileAsync("git", ["-C", projectDir, ...args], { encoding: "utf8", timeout: 12_000, maxBuffer: 4 * 1024 * 1024 });
+}
+
+async function fetchGitHubLaunchVersions(projectKey: string) {
+  const projectDir = await resolveProjectDirectory(projectKey);
+  let remote: string;
+  try {
+    remote = (await git(projectDir, ["remote", "get-url", "origin"])).stdout.trim();
+  } catch {
+    throw new RoadmapError("项目没有可读取的 GitHub origin", "GITHUB_ERROR");
+  }
+  const repository = githubRepository(remote);
+  if (!repository) throw new RoadmapError("origin 不是 GitHub 仓库地址", "GITHUB_ERROR");
+  let refs: string;
+  try {
+    refs = (await git(projectDir, ["ls-remote", "--tags", "origin"])).stdout;
+  } catch {
+    throw new RoadmapError("读取 GitHub Tags 失败，请检查网络和仓库访问权限", "GITHUB_ERROR");
+  }
+
+  const objects = new Map<string, string>();
+  const peeled = new Map<string, string>();
+  for (const line of refs.split(/\r?\n/u)) {
+    const match = line.match(/^([a-f0-9]{40,64})\s+refs\/tags\/(.+)$/u);
+    if (!match) continue;
+    const isPeeled = match[2].endsWith("^{}");
+    const tag = isPeeled ? match[2].slice(0, -3) : match[2];
+    (isPeeled ? peeled : objects).set(tag, match[1]);
+  }
+  const versions: RemoteTag[] = [...objects.keys()].map(tag => {
+    const commit = peeled.get(tag) ?? objects.get(tag)!;
+    return {
+      tag,
+      commit,
+      url: `https://github.com/${repository.owner}/${repository.repo}/tree/${encodeURIComponent(tag)}`,
+      summary: "",
+    };
+  }).sort((left, right) => right.tag.localeCompare(left.tag, "en", { numeric: true, sensitivity: "base" }));
+  const repositoryName = `github.com/${repository.owner}/${repository.repo}`;
+  for (let index = 0; index < versions.length; index += 6) {
+    const batch = versions.slice(index, index + 6);
+    await Promise.all(batch.map(async version => {
+      try {
+        const snapshot = await readHistoricalRoadmap(projectKey, version.commit, repositoryName);
+        const plan = snapshot?.launchPlans[version.tag] ?? snapshot?.launchPlans.current;
+        version.summary = plan?.summary ?? "";
+      } catch {
+        version.summary = "";
+      }
+    }));
+  }
+  return { projectKey, repository: repositoryName, versions };
+}
+
+export async function listGitHubLaunchVersions(projectKey: string, refresh = false) {
+  const cached = versionCache.get(projectKey);
+  if (!refresh && cached && cached.expiresAt > Date.now()) return cached.value;
+  const value = await fetchGitHubLaunchVersions(projectKey);
+  versionCache.set(projectKey, { value, expiresAt: Date.now() + VERSION_CACHE_MS });
+  return value;
+}
+
+function hasLaunchPlanContent(plan: RoadmapDocument["launchPlans"][string] | undefined): boolean {
+  return Boolean(plan && (plan.overview.trim() || plan.featureUpdates.length || plan.debugAndFixes.length || plan.steps.length || plan.verification.length));
+}
+
+async function readHistoricalRoadmap(projectKey: string, commit: string, repository: string): Promise<RoadmapDocument | null> {
+  const projectDir = await resolveProjectDirectory(projectKey);
+  let localCommit = false;
+  try {
+    await git(projectDir, ["cat-file", "-e", `${commit}^{commit}`]);
+    localCommit = true;
+  } catch { localCommit = false; }
+
+  let raw: string | null = null;
+  if (localCommit) {
+    try { raw = (await git(projectDir, ["show", `${commit}:${ROADMAP_PATH}`])).stdout; }
+    catch { raw = null; }
+  } else {
+    const repositoryPath = repository.replace(/^github\.com\//u, "");
+    try {
+      const response = await fetch(`https://raw.githubusercontent.com/${repositoryPath}/${commit}/${ROADMAP_PATH}`, { signal: AbortSignal.timeout(8_000) });
+      if (response.ok) raw = await response.text();
+    } catch {
+      // Report a missing snapshot below; the GitHub version link remains available.
+    }
+  }
+  if (raw === null) return null;
+  try { return parseRoadmapDocument(JSON.parse(raw)); }
+  catch (error) { throw new RoadmapError(`Tag 快照中的 roadmap.json 无效：${error instanceof Error ? error.message : String(error)}`); }
+}
+
+export async function readGitHubLaunchPlan(projectKey: string, tag: string) {
+  if (!tag || tag.length > 200 || /[\0\r\n]/u.test(tag)) throw new RoadmapError("GitHub Tag 标识无效", "VALIDATION_ERROR");
+  const { repository, versions } = await listGitHubLaunchVersions(projectKey);
+  const version = versions.find(item => item.tag === tag);
+  if (!version) throw new RoadmapError(`GitHub Tag「${tag}」不存在或尚未推送`, "NOT_FOUND");
+  const snapshot = await readHistoricalRoadmap(projectKey, version.commit, repository);
+  const launchPlan = snapshot?.launchPlans[tag] ?? snapshot?.launchPlans.current ?? null;
+  return {
+    projectKey,
+    tag,
+    commit: version.commit,
+    url: version.url,
+    launchPlan,
+    hasSnapshot: snapshot !== null,
+    hasLaunchPlan: hasLaunchPlanContent(launchPlan ?? undefined),
+  };
+}
+
+function decodePointer(pathValue: string): string[] {
+  if (pathValue === "") return [];
+  if (!pathValue.startsWith("/")) throw new RoadmapError("JSON Patch path 必须是空字符串或以 / 开头");
+  const segments = pathValue.slice(1).split("/").map(part => {
+    if (/~(?![01])/u.test(part)) throw new RoadmapError(`JSON Patch path 转义无效：${pathValue}`);
+    return part.replace(/~1/g, "/").replace(/~0/g, "~");
+  });
+  if (segments.some(segment => ["__proto__", "prototype", "constructor"].includes(segment))) {
+    throw new RoadmapError("JSON Patch path 含有禁止的对象键");
+  }
+  return segments;
+}
+
+function arrayIndex(value: string, length: number, allowEnd: boolean): number {
+  if (!/^(0|[1-9]\d*)$/u.test(value)) throw new RoadmapError(`JSON Patch 数组索引无效：${value}`);
+  const index = Number(value);
+  if (!Number.isSafeInteger(index) || index > length || (!allowEnd && index === length)) throw new RoadmapError(`JSON Patch 数组索引超出范围：${value}`);
+  return index;
+}
+
+function applyPatch(document: RoadmapDocument, patch: RoadmapPatch): RoadmapDocument {
+  const segments = decodePointer(patch.path);
+  if (segments.length === 0) {
+    if (patch.op === "remove") throw new RoadmapError("不能删除 Roadmap 根对象");
+    try { return parseRoadmapDocument(patch.value); }
+    catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  const next = structuredClone(document) as unknown as Record<string, unknown>;
+  let parent: unknown = next;
+  for (const segment of segments.slice(0, -1)) {
+    if (Array.isArray(parent)) {
+      const index = arrayIndex(segment, parent.length, false);
+      parent = parent[index];
+    } else if (parent && typeof parent === "object" && Object.hasOwn(parent, segment)) {
+      parent = (parent as Record<string, unknown>)[segment];
+    } else throw new RoadmapError(`JSON Patch 路径不存在：${patch.path}`);
+  }
+  const leaf = segments.at(-1)!;
+  if (Array.isArray(parent)) {
+    if (patch.op === "add" && leaf === "-") parent.push(structuredClone(patch.value));
+    else {
+      const index = arrayIndex(leaf, parent.length, patch.op === "add");
+      if (patch.op === "add") parent.splice(index, 0, structuredClone(patch.value));
+      else if (patch.op === "replace") parent[index] = structuredClone(patch.value);
+      else parent.splice(index, 1);
+    }
+  } else if (parent && typeof parent === "object") {
+    const record = parent as Record<string, unknown>;
+    if (patch.op !== "add" && !Object.hasOwn(record, leaf)) throw new RoadmapError(`JSON Patch 路径不存在：${patch.path}`);
+    if (patch.op === "remove") delete record[leaf];
+    else record[leaf] = structuredClone(patch.value);
+  } else throw new RoadmapError(`JSON Patch 父路径不是对象或数组：${patch.path}`);
+
+  try { return parseRoadmapDocument(next); }
+  catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
+}
+
+export async function applyProjectRoadmapPatch(projectKey: string, patches: RoadmapPatch[]) {
+  return enqueue(projectKey, async () => {
+    if (!patches.length || patches.length > 50) throw new RoadmapError("一次 Roadmap 补丁需要包含 1 到 50 项操作");
+    const target = await resolveRoadmapTarget(projectKey, true);
+    let next = await readRoadmapDocument(target);
+    for (const patch of patches) next = applyPatch(next, patch);
+
+    const serialized = `${JSON.stringify(next, null, 2)}\n`;
+    if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 100 KB");
+    const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      await writeFile(temp, serialized, "utf8");
+      await rename(temp, target);
+    } catch (error) {
+      throw new RoadmapError(`保存 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
+    }
+    return { projectKey, path: ROADMAP_PATH, applied: patches.map(patch => patch.op) };
+  });
+}

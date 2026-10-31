@@ -1,0 +1,40 @@
+name: Quality gates
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "alpha-*"
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gates:
+    name: Quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Core/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: Core
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: Core
+      - name: Lint
+        run: npm run lint
+        working-directory: Core
+      - name: Run full test suite
+        run: npm test
+        working-directory: Core

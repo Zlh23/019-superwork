@@ -22,7 +22,7 @@ test("本地工作区从 Test Snake 描述文件和源码生成页面数据", as
   assert.equal(domain.name, "SnakeGameUI");
   assert.ok(domain.features.some(feature => feature.id === "snake-ui-canvas"));
   assert.ok(domain.data.some(item => item.id === "snake-ui-game-snapshot" && item.fields.length > 0));
-  assert.ok(domain.interfaces.some(item => item.id === "snake-ui-http-sse"));
+  assert.equal(domain.interfaces.length, 0, "SnakeGameUI exposes its HTTP contracts through its dedicated service Domain, not as UI-owned interfaces");
   const sourcePath = "Frontend/src/SnakeGameUI/app.js";
   const source = await readProjectSource({ root: snakeRoot, projectName: "Test Snake", path: sourcePath });
   assert.equal(source, await readFile(path.join(snakeRoot, sourcePath), "utf8"));

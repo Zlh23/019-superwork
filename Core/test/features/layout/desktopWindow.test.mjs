@@ -43,28 +43,32 @@ function runPreflight(extraEnv = {}) {
   });
 }
 
-test("桌面窗口入口要求配置的 Backend 就绪", async t => {
-  const backendUrl = await startProjectsServer(t);
+test("桌面入口复用运行中的 UI 并由 Core 提供项目 API", async t => {
   const uiUrl = await startProjectsServer(t);
-  const result = await runPreflight({ BACKEND_ORIGIN: backendUrl, ALPHA_WORKSPACE_UI_URL: uiUrl });
+  const result = await runPreflight({ SUPERWORK_UI_URL: uiUrl });
 
   assert.equal(result.code, 0, result.stderr);
-  assert.match(result.stdout, /Backend：复用运行中的服务/);
   assert.match(result.stdout, /UI：复用运行中浏览器开发服务/);
+  assert.match(result.stdout, /Core 的本地文件 API \/ MCP/);
 });
 
-test("配置的 Backend 不可用时桌面入口阻止继续启动", async t => {
-  const uiUrl = await startProjectsServer(t, 503);
-  const result = await runPreflight({ BACKEND_ORIGIN: "http://127.0.0.1:1", ALPHA_WORKSPACE_UI_URL: uiUrl });
+test("未运行的 UI 可由桌面入口按需启动", async () => {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  const result = await runPreflight({ UI_PORT: String(port) });
 
-  assert.equal(result.code, 1);
-  assert.match(result.stderr, /配置的 Backend 不可用/);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /UI：将按需启动/);
 });
 
 test("Wayland 图形会话也允许运行桌面窗口入口检查", async t => {
-  const backendUrl = await startProjectsServer(t);
   const uiUrl = await startProjectsServer(t);
-  const result = await runPreflight({ BACKEND_ORIGIN: backendUrl, ALPHA_WORKSPACE_UI_URL: uiUrl, DISPLAY: "", WAYLAND_DISPLAY: "wayland-test" });
+  const result = await runPreflight({ SUPERWORK_UI_URL: uiUrl, DISPLAY: "", WAYLAND_DISPLAY: "wayland-test" });
 
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /图形桌面会话/);

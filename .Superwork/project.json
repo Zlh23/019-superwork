@@ -3,7 +3,7 @@
   "id": "019-superwork",
   "name": "019 Superwork",
   "descriptionMarkdown": "# 019 Superwork\n\n019 Superwork 的目标是为 Agent 创建和推进任意项目提供一个方便的工作台。它让 Agent 可以与人围绕同一份项目计划沟通、澄清需求并持续协作，也把项目目标、决策、结构和后续计划持久化保存，避免关键信息只留在对话中。\n\n工作台将项目组织为 Environment、Domain、Data、Feature 和 Interface，提供项目文档、关系图、源码树与源码阅读器，并支持多栏布局。当前仓库以 Core Environment 实现工作台本身；Core 集中负责 `.Superwork` 文档的读取、校验与写入，并通过本机 Streamable HTTP MCP 向 Agent 提供文档操作。项目和 Environment 图根据已保存的关系数据布局；选中项目时读取完整文档，源码正文则在选择文件后读取。\n\n仓库还包含名为 Agent 的环境，为参与项目的 Agent 提供 Superwork 使用 Skill，说明如何读取文档、查找源码、维护真实关系并通过 MCP 更新项目资料。",
-  "startupInstructionsMarkdown": "需要 Node.js 和 npm。在项目根目录运行 `npm --prefix Core install`，然后运行 `npm --prefix Core run dev`。Core 默认只绑定本机 `127.0.0.1:9664`：UI 为 `http://127.0.0.1:9664`，共享 MCP Streamable HTTP 端点为 `http://127.0.0.1:9664/api/mcp`。桌面开发入口为 `npm --prefix Core run desktop:dev`，需要可用的 Linux 图形桌面会话。\n\n## Codex / Cursor 共用 MCP\n\n1. 先启动 Core（上一节的 `npm --prefix Core run dev`）。\n2. 在 Cursor 的 MCP 配置或 Codex 的 MCP 配置中添加同一 Streamable HTTP URL（不要使用 stdio 或旧版 HTTP+SSE）：\n\n```json\n{\n  \"mcpServers\": {\n    \"019-superwork\": {\n      \"url\": \"http://127.0.0.1:9664/api/mcp\"\n    }\n  }\n}\n```\n\n3. 两个客户端各自建立连接，但读写都进入同一 Core 进程；文档写入带项目级串行锁与 revision（内容哈希）前置条件，避免互相覆盖。\n4. 可用工具：`list_projects` 列出项目，`read_project_map` 读取精简索引，`read_entity` 读取一个实体，`apply_project_patch` 按 ID 更新允许字段或单个 Data/Feature/Interface。写入不接收整份 JSON；Interface 定义和项目图绑定在同一补丁中同步。\n\n## Agent 使用 Skill\n\n使用 Agent 处理本项目时，先阅读 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。其中说明了如何读取项目与 Domain 文档、定位 Environment 源码、准确维护 Interface 关系，以及通过 MCP 安全更新 Superwork 文档。",
+  "startupInstructionsMarkdown": "需要 Node.js 和 npm。在项目根目录运行 `npm --prefix Core install`，然后运行 `npm --prefix Core run dev`。Core 默认只绑定本机 `127.0.0.1:9664`：UI 为 `http://127.0.0.1:9664`，共享 MCP Streamable HTTP 端点为 `http://127.0.0.1:9664/api/mcp`。桌面开发入口为 `npm --prefix Core run desktop:dev`，需要可用的 Linux 图形桌面会话。\n\n## Codex / Cursor 共用 MCP\n\n1. 先启动 Core（上一节的 `npm --prefix Core run dev`）。\n2. 在 Cursor 的 MCP 配置或 Codex 的 MCP 配置中添加同一 Streamable HTTP URL（不要使用 stdio 或旧版 HTTP+SSE）：\n\n```json\n{\n  \"mcpServers\": {\n    \"019-superwork\": {\n      \"url\": \"http://127.0.0.1:9664/api/mcp\"\n    }\n  }\n}\n```\n\n3. 两个客户端各自建立连接，读写都进入同一 Core 进程。Core 按项目串行处理补丁：每个补丁都在最新文档上应用、校验并原子提交，不需要 Agent 传 revision。修改不同字段的并发补丁会依次合并；写入同一字段时，后执行的补丁生效。\n4. 可用工具：`list_projects` 列出项目，`read_project_map` 读取精简索引，`read_entity` 读取一个实体，`apply_project_patch` 按稳定 ID 提交局部变更。编辑现有实体时优先用 `set_field`，只发送变化的字段；新增实体再使用完整实体。写入不接收整份 JSON；Interface 定义和项目图绑定在同一补丁中同步。\n\n## Agent 使用 Skill\n\n使用 Agent 处理本项目时，先阅读 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。其中说明了如何读取项目与 Domain 文档、定位 Environment 源码、准确维护 Interface 关系，以及通过 MCP 安全更新 Superwork 文档。",
   "environmentIds": [
     "core",
     "agent"
@@ -43,6 +43,18 @@
         "environmentId": "core",
         "name": "ProjectData",
         "accent": "#8b79d6"
+      },
+      {
+        "id": "project-planning",
+        "environmentId": "core",
+        "name": "ProjectPlanning",
+        "accent": "#4b9d83"
+      },
+      {
+        "id": "project-validation",
+        "environmentId": "core",
+        "name": "ProjectValidation",
+        "accent": "#c45f81"
       }
     ],
     "interfaces": [
@@ -82,6 +94,51 @@
           }
         ],
         "bidirectional": true
+      },
+      {
+        "interfaceId": "planning-window-component",
+        "definitionDomainId": "project-planning",
+        "callers": [
+          {
+            "domainId": "workspace-layout"
+          }
+        ]
+      },
+      {
+        "interfaceId": "project-plan-mcp-api",
+        "definitionDomainId": "project-planning",
+        "callers": [
+          {
+            "domainId": "superwork-skills"
+          }
+        ]
+      },
+      {
+        "interfaceId": "project-directory-resolution",
+        "definitionDomainId": "project-data",
+        "callers": [
+          {
+            "domainId": "project-planning"
+          }
+        ]
+      },
+      {
+        "interfaceId": "test-window-component",
+        "definitionDomainId": "project-validation",
+        "callers": [
+          {
+            "domainId": "project-planning"
+          }
+        ]
+      },
+      {
+        "interfaceId": "project-validation-test-runs",
+        "definitionDomainId": "project-validation",
+        "callers": [
+          {
+            "domainId": "project-data"
+          }
+        ]
       }
     ],
     "callbackRelations": [],

@@ -8,12 +8,13 @@ import {
   listProjectsForMcp,
   readEntity,
   readProjectMap,
+  type ProjectMapScope,
   type EntityTarget,
-  type ExpectedDocumentRevision,
   type ProjectPatch,
 } from "@/ProjectData/documentWriteService";
+import { listProjectTestRuns, readProjectTestRun, resolveTestReview, runProjectTests, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "@/ProjectValidation/testRunService";
+import type { TestRunScope } from "@/ProjectValidation/testRunContract";
 
-const documentKindSchema = z.enum(["project", "environment", "domain"]);
 const entityTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }),
@@ -30,6 +31,15 @@ const callerSchema = z.object({
 });
 const patchSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown() }),
+  z.object({
+    op: z.literal("set_entity_item_fields"),
+    domainId: z.string().min(1),
+    entityKind: z.enum(["data", "feature", "interface"]),
+    entityId: z.string().min(1),
+    collection: z.enum(["fields", "sections", "operations"]),
+    itemKey: z.string().min(1),
+    changes: z.record(z.string(), z.unknown()).refine(value => Object.keys(value).length > 0),
+  }).strict(),
   z.object({
     op: z.literal("set_external_environments"),
     externalEnvironments: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }).strict()),
@@ -62,6 +72,16 @@ const patchSchema = z.discriminatedUnion("op", [
     entityId: z.string().min(1),
   }),
 ]);
+const testScopeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("project") }).strict(),
+  z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("interface"), id: z.string().min(1) }).strict(),
+]);
+const projectMapScopeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
+]);
 
 function textResult(payload: unknown, isError = false) {
   return {
@@ -76,8 +96,7 @@ function toolError(error: unknown) {
       {
         error: error.message,
         code: error.code,
-        currentRevision: error.currentRevision,
-        action: "重新读取目标实体或项目索引，合并最新修改后重试补丁",
+        action: "文件在提交期间被外部修改；重新读取目标实体后重新生成补丁",
       },
       true,
     );
@@ -93,7 +112,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "list_projects",
     {
       title: "列出 Superwork 项目",
-      description: "列出本机项目根目录下可读取的项目目录 ID 和显示名称。",
+      description: "列出项目目录 ID 与显示名称。",
       inputSchema: z.object({}),
     },
     async () => {
@@ -110,13 +129,16 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_project_map",
     {
       title: "读取项目索引",
-      description:
-        "返回项目的 Environment、Domain、Data、Feature、Interface 标题与稳定 ID，项目图 Interface 绑定、文档 revisions 和诊断。不会返回完整 JSON 或长段详情。",
-      inputSchema: z.object({ projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork") }),
+      description: "默认只返回 Environment/Domain 名称与诊断；scope 才展开目标实体索引，includeGraph=true 才返回关系图。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"),
+        scope: projectMapScopeSchema.optional(),
+        includeGraph: z.boolean().optional(),
+      }).strict(),
     },
-    async ({ projectKey }) => {
+    async ({ projectKey, scope, includeGraph }) => {
       try {
-        return textResult(await readProjectMap(projectKey));
+        return textResult(await readProjectMap(projectKey, { scope: scope as ProjectMapScope | undefined, includeGraph: includeGraph === true }));
       } catch (error) {
         return toolError(error);
       }
@@ -127,8 +149,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_entity",
     {
       title: "读取一个项目实体",
-      description:
-        "按稳定 ID 读取项目、Environment、Domain、Data、Feature 或 Interface。Domain 只返回简介与实体索引；Data、Feature、Interface 返回所选实体详情，并附带其所在文档 revision。",
+      description: "按稳定 ID 读取指定项目实体。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         target: entityTargetSchema,
@@ -147,28 +168,99 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "apply_project_patch",
     {
       title: "应用项目文档补丁",
-      description:
-        "按稳定 ID 修改项目文档，不提交整份 JSON。set_field 更新允许字段；set_external_environments 更新项目图中的外部调用方；set_callback_relations 更新没有对应 Interface 的双向 Domain 关系；add_domain/remove_domain 同步维护 Environment 清单与项目图；upsert_entity/remove_entity 操作 Data、Feature、Interface，Interface 绑定同步项目图。expectedRevisions 必须覆盖已存在且将被修改的文档；新 Domain 由 Environment 与项目文档 revision 保护。所有改动会一起校验并原子提交。",
+      description: "按稳定 ID 提交局部文档补丁；Core 校验并原子提交，且同步 Interface 图绑定。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
-        expectedRevisions: z.array(z.object({
-          kind: documentKindSchema,
-          id: z.string().min(1),
-          revision: z.string().min(1),
-        })).min(1),
         changes: z.array(patchSchema).min(1).max(100),
-      }),
+      }).strict(),
     },
-    async ({ projectKey, expectedRevisions, changes }) => {
+    async ({ projectKey, changes }) => {
       try {
         return textResult(await applyProjectPatch(
           projectKey,
-          expectedRevisions as ExpectedDocumentRevision[],
           changes as ProjectPatch[],
         ));
       } catch (error) {
         return toolError(error);
       }
+    },
+  );
+
+  server.registerTool(
+    "run_project_tests",
+    {
+      title: "按项目层级运行测试",
+      description: "直接运行本机 019 Superwork 的测试包。Project 运行全部测试；Environment、Domain、Interface 按稳定 ID 选择已登记的测试文件。返回三态汇总和至多 5 个未通过用例预览；使用 read_project_test_run 按用例读取证据。",
+      inputSchema: z.object({ projectKey: z.string().min(1), target: testScopeSchema }).strict(),
+    },
+    async ({ projectKey, target }) => {
+      try {
+        const report = await runProjectTests(projectKey, target as TestRunScope);
+        return textResult({
+          runId: report.runId,
+          projectKey: report.projectKey,
+          scope: report.scope,
+          commit: report.commit,
+          state: report.state,
+          complete: report.complete,
+          startedAt: report.startedAt,
+          finishedAt: report.finishedAt,
+          summary: report.summary,
+          ...summarizeNonPassingTestCases(report.cases),
+          detailTool: "read_project_test_run",
+        });
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    "list_project_test_runs",
+    {
+      title: "列出项目测试运行",
+      description: "读取最近测试运行摘要；每项包含三态数量、commit、完整性和运行时间。",
+      inputSchema: z.object({ projectKey: z.string().min(1), limit: z.number().int().min(1).max(100).optional() }).strict(),
+    },
+    async ({ projectKey, limit }) => {
+      try { return textResult({ runs: await listProjectTestRuns(projectKey, limit ?? 10) }); }
+      catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    "read_project_test_run",
+    {
+      title: "读取测试运行详情",
+      description: "默认分页返回至多 5 个用例，输出限长并省略原始事件；可用 testId 读取单项。只有指定 testId 并设置 includeRaw=true 时才返回完整输出与事件。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1), runId: z.string().min(16), testId: z.string().min(1).optional(),
+        offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(50).optional(), includeRaw: z.boolean().optional(),
+      }).strict().refine(value => value.includeRaw !== true || Boolean(value.testId), { message: "读取原始输出时必须指定 testId" }),
+    },
+    async ({ projectKey, runId, testId, offset, limit, includeRaw }) => {
+      try {
+        const report = await readProjectTestRun(projectKey, runId);
+        return textResult(selectProjectTestRunDetails(report, { testId, offset, limit, includeRaw }));
+      }
+      catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    "resolve_test_review",
+    {
+      title: "提交测试语义审查结论",
+      description: "为 requiresReview 测试项提交带理由与证据的结论。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1), runId: z.string().min(16), testId: z.string().min(1),
+        decision: z.enum(["accepted", "rejected"]), rationale: z.string().min(1), evidence: z.string().min(1),
+      }).strict(),
+    },
+    async input => {
+      try {
+        const testCase = await resolveTestReview(input);
+        return textResult({ testCase: { testId: testCase.testId, state: testCase.state, review: testCase.review } });
+      }
+      catch (error) { return toolError(error); }
     },
   );
 }

@@ -545,29 +545,49 @@ export async function readProjectSource(options: { projectName?: string; path: s
   return readSource(projectDir, options.path);
 }
 
-export function createLocalProjectWatcher(onChange: () => void, root: string): () => void {
-  const watchers: FSWatcher[] = [];
+export function createLocalProjectWatcher(onChange: () => void, root: string, onReady?: () => void): () => void {
+  const watchers = new Map<string, FSWatcher>();
+  const environmentRoots = new Set<string>();
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const notify = () => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { if (!closed) onChange(); }, 100);
   };
-  const watchTree = async (directory: string): Promise<void> => {
+  const closeTree = (directory: string) => {
+    for (const [watchedPath, watcher] of watchers) {
+      if (watchedPath === directory || watchedPath.startsWith(`${directory}${path.sep}`)) {
+        watcher.close();
+        watchers.delete(watchedPath);
+      }
+    }
+  };
+  const scanDirectory = async (directory: string): Promise<void> => {
     try {
-      const watcher = watch(directory, { persistent: false }, notify);
-      if (closed) watcher.close();
-      else watchers.push(watcher);
       const entries = await readdir(directory, { withFileTypes: true });
-      await Promise.all(entries.filter(entry => entry.isDirectory() && !entry.name.startsWith("."))
-        .map(entry => watchTree(path.join(directory, entry.name))));
+      const childDirectories = new Set(entries.filter(entry => entry.isDirectory() && !entry.name.startsWith("."))
+        .map(entry => path.join(directory, entry.name)));
+      await Promise.all([...childDirectories].map(watchTree));
+      for (const watchedPath of watchers.keys()) {
+        if (path.dirname(watchedPath) === directory && !childDirectories.has(watchedPath)) closeTree(watchedPath);
+      }
+    } catch {
+      closeTree(directory);
+    }
+  };
+  const watchTree = async (directory: string): Promise<void> => {
+    if (closed || watchers.has(directory)) return;
+    try {
+      const watcher = watch(directory, { persistent: false }, eventType => {
+        notify();
+        if (eventType === "rename") void scanDirectory(directory);
+      });
+      if (closed) watcher.close();
+      else watchers.set(directory, watcher);
+      if (!closed) await scanDirectory(directory);
     } catch { /* Missing directories are surfaced by the data API on the next read. */ }
   };
-  for (const relative of [".", ".Superwork", ".Superwork/environments", ".Superwork/domains"]) {
-    try { watchers.push(watch(path.join(root, relative), { persistent: false }, notify)); }
-    catch { /* Missing directories are surfaced by the data API on the next read. */ }
-  }
-  void (async () => {
+  const refreshEnvironmentTrees = async () => {
     try {
       const environmentDirectory = path.join(root, ".Superwork/environments");
       const environmentFiles = (await readdir(environmentDirectory)).filter(file => file.endsWith(".json"));
@@ -575,12 +595,31 @@ export function createLocalProjectWatcher(onChange: () => void, root: string): (
         const value: unknown = JSON.parse(await readFile(path.join(environmentDirectory, file), "utf8"));
         return isRecord(value) && typeof value.name === "string" ? value.name : "";
       }));
-      await Promise.all(environments.filter(Boolean).map(name => watchTree(path.join(root, name))));
+      const nextRoots = new Set(environments.filter(Boolean).map(name => path.join(root, name)));
+      for (const previousRoot of environmentRoots) if (!nextRoots.has(previousRoot)) closeTree(previousRoot);
+      environmentRoots.clear();
+      nextRoots.forEach(environmentRoots.add, environmentRoots);
+      await Promise.all([...nextRoots].map(watchTree));
     } catch { /* Environment sources remain readable; the next refresh reports data errors. */ }
-  })();
+  };
+  const watchMetadataDirectory = (directory: string, refreshEnvironments = false) => {
+    try {
+      const watcher = watch(directory, { persistent: false }, eventType => {
+        notify();
+        if (refreshEnvironments && (directory !== root || eventType === "rename")) void refreshEnvironmentTrees();
+      });
+      watchers.set(directory, watcher);
+    } catch { /* Missing directories are surfaced by the data API on the next read. */ }
+  };
+  watchMetadataDirectory(root, true);
+  watchMetadataDirectory(path.join(root, ".Superwork"));
+  watchMetadataDirectory(path.join(root, ".Superwork/environments"), true);
+  watchMetadataDirectory(path.join(root, ".Superwork/domains"));
+  void refreshEnvironmentTrees().finally(() => onReady?.());
   return () => {
     closed = true;
     if (timer) clearTimeout(timer);
     watchers.forEach(watcher => watcher.close());
+    watchers.clear();
   };
 }

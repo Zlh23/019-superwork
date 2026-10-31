@@ -36,7 +36,7 @@ test('real zero-line file still counts as an existing file', () => {
 });
 
 test('Domain source inventory aggregates actual files into Environment and Project totals', () => {
-  const projectGroups = projectDistributionGroups([{ name: 'UI ENV', parts: { domains } }]);
+  const projectGroups = projectDistributionGroups([{ name: 'UI ENV', domains }]);
   assert.equal(groups[0].stats.length, 1);
   assert.equal(projectGroups[0].stats.length, 3);
   assert.equal(projectGroups[0].stats.reduce((sum, row) => sum + row.lineCount, 0), 160);
@@ -66,9 +66,10 @@ test('file suffix filtering controls are not rendered', () => {
     React.createElement(DesignDistribution, { groups, activeId: domainA.name, onChange() {}, label: 'Environment' })
   );
   assert.doesNotMatch(html, /按源码后缀筛选/);
-  assert.doesNotMatch(html, /aria-pressed=/);
+  assert.doesNotMatch(html, /按源码后缀筛选|文件后缀筛选/);
+  assert.match(html, /aria-selected=/);
   assert.match(html, /100 行 · 1 文件/);
-  assert.match(html, /60 行 · 2 文件/);
+  assert.match(html, /160 行 · 3 文件/);
 });
 
 test('tablist structure is correctly formed', () => {
@@ -87,26 +88,28 @@ test('SVG chart renders with correct viewBox and geometricPrecision', () => {
   assert.match(html, /shape-rendering="geometricPrecision"/);
 });
 
-test('zero totals render empty circle, not fabricated proportions', () => {
-  const groups = environmentDistributionGroups([{ name: 'Empty', intro: '', sourceInventory: [], documents: [] }]);
+test('zero totals render an empty circle, not fabricated proportions', () => {
+  const groups = environmentDistributionGroups([{ name: 'Empty', sourceInventory: [], data: [], features: [], interfaces: [] }]);
   const html = renderToStaticMarkup(
     React.createElement(DesignDistribution, { groups, activeId: 'none', onChange() {}, label: 'Aspect' })
   );
-  assert.match(html, /暂无分布/);
+  assert.match(html, /<circle cx="80" cy="80" r="38"/);
+  assert.doesNotMatch(html, /<path d="M 80/);
 });
 
 test('environment and project level aggregation deduplicates paths', () => {
   const env1 = {
     name: 'UI ENV',
-    parts: { domains: [domainA] },
+    domains: [domainA, { ...domainB, sourceInventory: [{ path: existingPath1, lineCount: 5 }] }],
   };
   const env2 = {
     name: 'Backend ENV',
-    parts: { domains: [domainB] },
+    domains: [domainB],
   };
   const projectGroups = projectDistributionGroups([env1, env2]);
-  assert.equal(projectGroups[0].stats.length, 1);
-  assert.equal(projectGroups[1].stats.length, 2);
+  const uiGroup = projectGroups.find(group => group.id === 'UI ENV');
+  assert.equal(uiGroup.stats.length, 1);
+  assert.equal(uiGroup.stats[0].lineCount, 105);
 });
 
 // Pure helper tests (no SSR)

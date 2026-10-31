@@ -21,6 +21,7 @@ import {WorkspaceLayoutProvider} from "@/WorkspaceLayout/workspace/WorkspaceLayo
 import {WorkspaceSplit} from "@/shared/workspaceSplit";
 import {colorsForDomains} from "@/ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "@/WorkspaceLayout/components/DiagnosticsConsolePanel";
+import { PlanWindow } from "@/ProjectPlanning/components/PlanWindow";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
 function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
@@ -148,6 +149,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [sourceReaderError,setSourceReaderError]=useState("");
   const [readerMode,setReaderMode]=useState<"details"|"source">("details");
   const [projectSummaryMode,setProjectSummaryMode]=useState<"diagram"|"description">("diagram");
+  const [isPlanOpen,setIsPlanOpen]=useState(false);
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const url=new URL(window.location.href);
@@ -258,12 +260,17 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
             <WorkspaceSplit id="readerTop" className="workbench-reader-top">
               <DomainPanel {...domainPanelProps} part="interfaces"/>
               <section className="workbench-source-panel" aria-label="源码文件">
-                <div className="workbench-selection-source-actions" role="toolbar" aria-label="项目工具栏">
-                  <div className="workbench-toolbar-project">
-                    <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading||workspace.refreshingProjects} listError={workspace.projectListError} onRefreshProjects={()=>{void workspace.refreshProjectDirectory();}} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-                    {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新载入前端页面" title="刷新" onClick={()=>{window.location.reload();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8.1 8.1 0 0 0-14.9-4M4 4v4h4M4 13a8.1 8.1 0 0 0 14.9 4M20 20v-4h-4"/></svg></button> : null}
+                <div className="workbench-source-toolbar">
+                  <div className="workbench-selection-source-actions" role="toolbar" aria-label="项目工具栏">
+                    <div className="workbench-toolbar-project">
+                      <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading||workspace.refreshingProjects} listError={workspace.projectListError} onRefreshProjects={()=>{void workspace.refreshProjectDirectory();}} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+                      {workspace.selected ? <button type="button" className="workbench-refresh" aria-label="重新载入前端页面" title="刷新" onClick={()=>{window.location.reload();}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8.1 8.1 0 0 0-14.9-4M4 4v4h4M4 13a8.1 8.1 0 0 0 14.9 4M20 20v-4h-4"/></svg></button> : null}
+                    </div>
+                    <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
                   </div>
-                  <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+                  <div className="workbench-plan-toolbar-row">
+                    <button type="button" className="workbench-plan-button" disabled={!workspace.selected} onClick={()=>setIsPlanOpen(true)} aria-haspopup="dialog" aria-expanded={isPlanOpen}>Roadmap</button>
+                  </div>
                 </div>
                 <header className="workbench-source-panel__header">源码文件</header>
                 <aside className="workbench-source-tree">
@@ -294,5 +301,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         </section>
       </WorkspaceSplit>
     </WorkspaceSplit>
+    {isPlanOpen&&workspace.selected&&payload?<PlanWindow key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} onClose={()=>setIsPlanOpen(false)}/>:null}
   </div>;
 }

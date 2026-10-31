@@ -40,7 +40,6 @@
     "app/**/*.tsx"
   ],
   "exclude": [
-    "node_modules",
-    "../Backend ENV"
+    "node_modules"
   ]
 }

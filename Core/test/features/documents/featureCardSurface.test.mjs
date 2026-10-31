@@ -12,7 +12,8 @@ const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 
 test('Feature cards keep a transparent outer surface and theme the title with the Domain accent', () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    reading: { featureGroups: [{ title: '功能', features: [{ summary: 'Reader behavior', descriptionMarkdown: 'Details' }] }] },
+    entities: [{ id: 'reader-behavior', title: 'Reader behavior', sections: [{ title: 'Details', contentMarkdown: 'Details' }] }],
+    entityKind: 'feature', collectionTitle: 'Feature',
   }));
   const css = fs.readFileSync(path.join(uiRoot, 'src/ProjectExplorer/documents.css'), 'utf8');
   const dom = new JSDOM(`<html><head><style>${css}</style></head><body>${html}</body></html>`);

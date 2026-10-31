@@ -1,0 +1,109 @@
+{
+  "id": "project-planning",
+  "environmentId": "core",
+  "name": "ProjectPlanning",
+  "intro": "维护项目级任务 Roadmap 与版本级 Launch Plan，数据统一保存在 .Superwork/roadmap.json v3。Roadmap 记录项目定位和带稳定 ID、标题、详情、状态的任务；每个 Launch Plan 有不超过 12 个字符的 summary、完整 overview、更新、修复、执行步骤和验证证据。MCP 通过 JSON Patch 更新，GitHub Tag 快照提供历史版本 summary。",
+  "data": [],
+  "features": [
+    {
+      "id": "markdown-plan-window",
+      "title": "结构化 Roadmap 与 Launch Plan 工作区",
+      "sections": [
+        {
+          "title": "项目记录与版本计划视图",
+          "contentMarkdown": "窗口分为版本选择、Roadmap 项目任务和 Launch Plan 三个区域。Roadmap v3 由 `roadmap.purpose` 与 `roadmap.tasks` 组成；每项任务有稳定 `id`、`title`、`details`、`status`，状态为 `planned`、`in_progress` 或 `completed`，界面按状态分组并可展开详情。Launch Plan 从 `launchPlans` 对象按键读取 `summary`、完整 `overview`、功能更新、Debug 与修复、执行步骤及验证证据；`summary` 最多 12 个字符，在 GitHub Tag 副标题和 Launch Plan 概述标题中显示。各内容区独立滚动，WorkspaceSplit 保存三栏比例，窗口保留手动调整后的尺寸。"
+        },
+        {
+          "title": "加载与交互",
+          "contentMarkdown": "窗口从 `/api/roadmap` 读取 `.Superwork/roadmap.json` 与 GitHub origin 已推送的 Tags。选择 Tag 时读取该 Tag commit 的 JSON 快照；快照不存在或无有效 Launch Plan 时显示对应状态，不以当前工作区内容代替历史内容。支持刷新、关闭按钮、Escape 关闭与点击遮罩关闭。"
+        }
+      ]
+    },
+    {
+      "id": "agent-plan-patching",
+      "title": "Agent Roadmap JSON Patch",
+      "sections": [
+        {
+          "title": "读取 Roadmap",
+          "contentMarkdown": "`read_project_roadmap` 返回 `.Superwork/roadmap.json` v3 的 `schemaVersion`、`roadmap` 和 `launchPlans`。Roadmap task 包含唯一稳定 slug `id`、`title`、`details`、`status`；状态为 `planned`、`in_progress`、`completed`。Launch Plan 有 12 个字符以内的 `summary` 和完整 `overview`。文件不存在时返回空结构。"
+        },
+        {
+          "title": "结构化补丁",
+          "contentMarkdown": "`apply_project_roadmap_patch` 接收 JSON Patch 的 `add`、`replace`、`remove` 操作，以 JSON Pointer 精确修改字段或列表项。可用 `/roadmap/tasks/-` 新建任务、`/roadmap/tasks/0/status` 修改任务状态、`/launchPlans/current/summary` 修改最多 12 个字符的版本概述，也可逐项修改 Launch Plan。Core 按项目串行应用补丁，校验完整 schema 并原子保存；不要求客户端传 revision。每次最多 50 个补丁，文件上限 100 KB。"
+        }
+      ]
+    },
+    {
+      "id": "github-version-plan-history",
+      "title": "Launch Plan 版本历史",
+      "sections": [
+        {
+          "title": "版本记录",
+          "contentMarkdown": "读取 GitHub origin 已推送的 Tags，并按版本顺序展示 Tag、commit 和该 Tag 快照中的 Launch Plan `summary`。summary 在版本选择栏作为副标题显示，最多 12 个字符；没有对应计划快照时显示未记录状态。`.Superwork/roadmap.json` 的 `roadmap` 对象持续记录整个项目；`launchPlans.current` 表示当前工作，其他键表示独立的待发布计划。每个 Launch Plan 有 `summary`、完整 `overview`、`featureUpdates`、`debugAndFixes`、`steps`、`verification` 字段，任务项包含 `text` 和 `completed`。"
+        },
+        {
+          "title": "历史快照",
+          "contentMarkdown": "选择已推送 Tag 后，从该 Tag commit 读取 `.Superwork/roadmap.json` 并显示快照中的 Launch Plan：优先使用与 Tag 同名的键，否则显示该快照的 `current` 计划。JSON 文件不存在时明确显示无历史快照，不用当前工作区内容冒充历史状态；该 Tag 在版本选择栏显示“未记录概述”。GitHub 链接与 commit SHA 随版本展示。"
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "planning-window-component",
+      "title": "Roadmap 与 Launch Plan 窗口",
+      "subtitle": "PlanWindow(projectKey, validationDomain, domains, onClose)",
+      "descriptionMarkdown": "## 描述\nWorkspaceLayout 在项目工具栏打开 Roadmap 窗口。窗口左侧选择当前、待发布计划或 GitHub Tag；中间展示项目定位和按 planned、in_progress、completed 分组的项目任务，任务可展开查看详情；右侧展示所选 Launch Plan 的 summary、完整 overview、分组事项、完成状态与验证证据。GitHub Tag 项的副标题直接显示对应历史快照的 Launch Plan summary，最多 12 个字符。Launch Plan 提供二级测试窗口。",
+      "operations": [
+        {
+          "name": "PlanWindow",
+          "input": "{ projectKey: string, validationDomain: SuperworkDomain | null, domains: SuperworkDomain[], onClose: () => void }",
+          "output": "ReactElement",
+          "description": "渲染可调整大小的 Roadmap 与 Launch Plan 三栏窗口。Roadmap 按项目任务状态分组并展示可展开详情；GitHub Tag 项显示该版本 Launch Plan 概述。窗口还组合 ProjectValidation 测试浮窗。",
+          "inputExample": "<PlanWindow projectKey=\"019-superwork\" validationDomain={projectValidation} domains={domains} onClose={closePlan} />",
+          "outputExample": "<section role=\"dialog\"><main>Roadmap: ProjectTask[]</main><main>Launch Plan <button>测试</button></main></section>"
+        }
+      ]
+    },
+    {
+      "id": "project-plan-mcp-api",
+      "title": "Roadmap / Launch Plan MCP",
+      "subtitle": "read_project_roadmap / apply_project_roadmap_patch",
+      "descriptionMarkdown": "## 描述\n通过 Streamable HTTP MCP 读取和更新 `.Superwork/roadmap.json`，并列出 GitHub Launch Plan 版本、读取 Tag 对应的历史 JSON 快照。更新使用 JSON Patch 的 `add`、`replace`、`remove` 与 JSON Pointer 路径，Core 按项目串行校验并原子保存；客户端无需读取或提交整份计划，也无需传 revision。",
+      "operations": [
+        {
+          "name": "read_project_roadmap",
+          "input": "{ projectKey: string }",
+          "output": "{ projectKey: string, path: string, document: { schemaVersion: 3, roadmap: { purpose: string, tasks: { id: string, title: string, details: string, status: planned | in_progress | completed }[] }, launchPlans: Record<string, LaunchPlan> } }",
+          "description": "读取 .Superwork/roadmap.json v3；Roadmap 包含项目级任务，Launch Plan 包含不超过 12 个字符的 summary 与版本执行计划。文件不存在时返回空 Roadmap 与 Current Launch Plan。",
+          "inputExample": "{\"projectKey\":\"019-superwork\"}",
+          "outputExample": "{\"projectKey\":\"019-superwork\",\"path\":\".Superwork/roadmap.json\",\"document\":{\"schemaVersion\":3,\"roadmap\":{\"purpose\":\"...\",\"tasks\":[{\"id\":\"release-plan-history\",\"title\":\"建立清晰的版本计划记录\",\"details\":\"...\",\"status\":\"in_progress\"}]},\"launchPlans\":{\"current\":{\"summary\":\"路线任务化\",\"overview\":\"...\",\"featureUpdates\":[],\"debugAndFixes\":[],\"steps\":[],\"verification\":[]}}}}"
+        },
+        {
+          "name": "apply_project_roadmap_patch",
+          "input": "{ projectKey: string, patches: ({ op: \"add\" | \"replace\", path: string, value: unknown } | { op: \"remove\", path: string })[] }",
+          "output": "{ projectKey: string, path: string, applied: string[] }",
+          "description": "按 JSON Patch 操作原子更新 Roadmap JSON。path 使用 JSON Pointer；Roadmap task 为 {id, title, details, status} 且 status 只能是 planned、in_progress、completed；Launch Plan 的 summary 为 1 至 12 个字符，执行事项为 {text, completed}。服务端按项目串行应用，无需 revision。",
+          "inputExample": "{\"projectKey\":\"019-superwork\",\"patches\":[{\"op\":\"add\",\"path\":\"/roadmap/tasks/-\",\"value\":{\"id\":\"release-plan-history\",\"title\":\"建立清晰的版本计划记录\",\"details\":\"让项目目标与版本执行计划可追溯。\",\"status\":\"in_progress\"}},{\"op\":\"replace\",\"path\":\"/launchPlans/current/summary\",\"value\":\"路线任务化\"}]}",
+          "outputExample": "{\"projectKey\":\"019-superwork\",\"path\":\".Superwork/roadmap.json\",\"applied\":[\"add\"]}"
+        },
+        {
+          "name": "list_project_launch_versions",
+          "input": "{ projectKey: string, refresh?: boolean }",
+          "output": "{ projectKey: string, repository: string, versions: { tag: string, commit: string, url: string, summary: string }[] }",
+          "description": "列出 GitHub origin 已推送的 Tags、commit SHA、页面链接及每个 Tag 快照中的 Launch Plan summary。summary 最多 12 个字符；没有计划快照时为空字符串。",
+          "inputExample": "{\"projectKey\":\"019-superwork\"}",
+          "outputExample": "{\"projectKey\":\"019-superwork\",\"repository\":\"github.com/Zlh23/019-superwork\",\"versions\":[{\"tag\":\"alpha-1.24.000\",\"commit\":\"739a4cc2faa2ece155cbca15e9af8d6d665fcf09\",\"url\":\"https://github.com/Zlh23/019-superwork/tree/alpha-1.24.000\",\"summary\":\"\"}]}"
+        },
+        {
+          "name": "read_project_launch_plan",
+          "input": "{ projectKey: string, tag: string }",
+          "output": "{ projectKey: string, tag: string, commit: string, url: string, launchPlan: LaunchPlan | null, hasSnapshot: boolean, hasLaunchPlan: boolean }",
+          "description": "验证 Tag 存在于 GitHub origin 后，从该 Tag commit 的 `.Superwork/roadmap.json` 快照读取匹配 Tag 的计划；没有同名计划键时读取快照中的 current 计划。",
+          "inputExample": "{\"projectKey\":\"019-superwork\",\"tag\":\"alpha-1.24.000\"}",
+          "outputExample": "{\"projectKey\":\"019-superwork\",\"tag\":\"alpha-1.24.000\",\"commit\":\"739a4cc2faa2ece155cbca15e9af8d6d665fcf09\",\"url\":\"https://github.com/Zlh23/019-superwork/tree/alpha-1.24.000\",\"launchPlan\":null,\"hasSnapshot\":false,\"hasLaunchPlan\":false}"
+        }
+      ]
+    }
+  ]
+}

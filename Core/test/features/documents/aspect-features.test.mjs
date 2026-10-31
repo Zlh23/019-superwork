@@ -4,65 +4,41 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesignDescription } from "../../../src/ProjectExplorer/components/DesignDescription.tsx";
 
-test("Feature Groups are static headings and Feature details are not rendered inline", () => {
+const feature = (id, title) => ({ id, title, sections: [{ title: "行为", contentMarkdown: `${title} 的详细行为。` }] });
+
+test("Feature 列表只呈现标题，选择后由详情阅读器承载正文", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    reading: {
-      featureGroups: [
-        { title: "成功目标与实现牵引", features: [
-          { summary: "功能 A", descriptionMarkdown: "功能 A 的详细行为。" },
-          { summary: "功能 B", descriptionMarkdown: "功能 B 的开发约束。" },
-        ] },
-        { title: "实现约束", features: [
-          { summary: "约束 C", descriptionMarkdown: "约束 C 的详细说明。" },
-        ] },
-      ],
-    },
+    entities: [feature("feature-a", "功能 A"), feature("feature-b", "功能 B")],
+    entityKind: "feature",
+    collectionTitle: "Feature",
   }));
-  assert.equal((html.match(/<section[^>]*data-entity-type="Feature"/g) || []).length, 3);
-  assert.doesNotMatch(html, /<details|<summary/);
-  assert.equal((html.match(/<section[^>]*data-entity-type="FeatureGroup"/g) || []).length, 2);
-  assert.match(html, /data-entity-type="FeatureGroup"/);
-  assert.match(html, /data-entity-type="Feature"/);
-  assert.match(html, /成功目标与实现牵引/);
+  assert.equal((html.match(/data-entity-type="feature"/g) || []).length, 2);
   assert.match(html, /功能 A/);
   assert.match(html, /功能 B/);
-  assert.match(html, /约束 C/);
-  assert.equal((html.match(/aria-pressed="false"/g) || []).length, 3);
-  assert.doesNotMatch(html, /功能 A 的详细行为。|功能 B 的开发约束。/);
-  assert.doesNotMatch(html, /<ul class="feature-list">/);
-  assert.doesNotMatch(html, /design-description__intro|>Feature</);
+  assert.doesNotMatch(html, /详细行为|<details|<summary/);
 });
 
-test("empty groups do not render because a group must contain a Feature", () => {
+test("空 Feature 列表不创建占位卡片", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    reading: { featureGroups: [{ title: "空组", features: [] }] },
+    entities: [], entityKind: "feature", collectionTitle: "Feature", showHeading: false,
   }));
-  assert.equal(html, '<div class="design-description"></div>');
+  assert.doesNotMatch(html, /data-entity-type="feature"/);
+  assert.doesNotMatch(html, /Feature，0 项/);
 });
 
-test("normal Feature cards use the bullet as their only marker and have no inline details", () => {
+test("Feature 标题支持选择，但不直接显示详情正文", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    reading: { featureGroups: [{ title: "目标", features: [{ summary: "功能", descriptionMarkdown: "详情" }] }] },
+    entities: [feature("feature-a", "可选择功能")], entityKind: "feature", collectionTitle: "Feature",
   }));
-  assert.doesNotMatch(html, /<span class="version-change-marker[^\"]*" aria-hidden="true"><\/span>/);
-  assert.match(html, /<div class="feature-card__title"[^>]*><div class="markdown-content[^\"]*"><p>功能<\/p><\/div>/);
   assert.match(html, /aria-pressed="false"/);
-  assert.doesNotMatch(html, /feature-card__body|>详情/);
+  assert.match(html, /可选择功能/);
+  assert.doesNotMatch(html, /可选择功能 的详细行为/);
 });
 
-test("added and removed Features expose distinct classes for their accent strips", () => {
+test("Data 和 Feature 集合可分别渲染，不依赖旧 Aspect 分组结构", () => {
   const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    comparisonActive: true,
-    reading: { featureGroups: [{ title: "目标", features: [{ summary: "新增功能", descriptionMarkdown: "详情" }] }] },
-    previousReading: { featureGroups: [{ title: "目标", features: [{ summary: "已删除功能", descriptionMarkdown: "旧详情" }] }] },
+    entities: [feature("feature-a", "当前 Feature")], entityKind: "feature", collectionTitle: "Feature", showHeading: false,
   }));
-  assert.match(html, /class="feature-card has-version-change is-version-added"/);
-  assert.match(html, /class="feature-card has-version-change is-version-removed"/);
-});
-
-test("an empty Aspect does not add introductory text or a placeholder card", () => {
-  const html = renderToStaticMarkup(React.createElement(DesignDescription, {
-    reading: { featureGroups: [] },
-  }));
-  assert.equal(html, '<div class="design-description"></div>');
+  assert.match(html, /data-entity-type-section="Feature"/);
+  assert.doesNotMatch(html, /Aspect|暂无/);
 });

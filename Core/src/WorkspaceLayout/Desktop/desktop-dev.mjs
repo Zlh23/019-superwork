@@ -154,7 +154,7 @@ async function run() {
     console.log("[desktop] 复用已运行的浏览器开发服务。");
   }
 
-  const desktop = spawnOwned("Electron Desktop", process.execPath, [electronCli, path.join(uiDir, "src", "Domain", "WorkspaceLayout", "Desktop", "main.cjs")], uiDir, {
+  const desktop = spawnOwned("Electron Desktop", process.execPath, [electronCli, path.join(uiDir, "src", "WorkspaceLayout", "Desktop", "main.cjs")], uiDir, {
     ...process.env,
     SUPERWORK_UI_URL: (() => {
       const desktopUrl = new URL(uiUrl);

@@ -4,11 +4,12 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ElkExtendedEdge, ElkNode } from "elkjs";
 import type { ProjectGraph } from "@/ProjectData/localWorkspaceContract";
 import { sortByName } from "@/ProjectExplorer/nameOrder";
-import { edgePath, findLayoutEdge, findLayoutNode, labelPosition, runElkLayout } from "./elkGraphLayout";
+import { edgePath, fallbackElkLayout, findLayoutEdge, findLayoutNode, labelPosition, runElkLayout } from "./elkGraphLayout";
+import { refineEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
 
 type Point = { x: number; y: number };
 type GraphBounds = { width: number; aspectRatio: number };
-type ReadyLayout = { graph: ElkNode; error: string };
+type ReadyLayout = { graph: ElkNode; errors: string[] };
 type ReadyGraphLayout = { graphData: ProjectGraph; environmentId?: string; layout: ReadyLayout };
 function safeId(id: string) { return id.replace(/[^a-zA-Z0-9_-]/g, "_"); }
 
@@ -337,18 +338,38 @@ function environmentLayoutInput(graph: ProjectGraph, environmentId: string, widt
   };
 }
 
-function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmentId?: string) {
+function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmentId?: string, availableWidth = 900) {
   const [ready, setReady] = useState<ReadyGraphLayout | null>(null);
+  const readyRef = useRef<ReadyGraphLayout | null>(null);
   useEffect(() => {
     if (!input) return;
     let active = true;
-    void runElkLayout(input).then(graph => {
-      if (active) setReady({ graphData, environmentId, layout: { graph, error: "" } });
+    const publish = (layout: ReadyLayout) => {
+      const next = { graphData, environmentId, layout };
+      readyRef.current = next;
+      setReady(next);
+    };
+    void runElkLayout(input).then(laidOutGraph => {
+      const errors: string[] = [];
+      const graph = environmentId ? refineEnvironmentGraphLayout(laidOutGraph, errors) : laidOutGraph;
+      if (active) publish({ graph, errors });
     }).catch(error => {
-      if (active) setReady({ graphData, environmentId, layout: { graph: input, error: error instanceof Error ? error.message : String(error) } });
+      if (!active) return;
+      const errors = [`ELK 布局失败，已显示尽可能完整的降级布局：${error instanceof Error ? error.message : String(error)}`];
+      const previous = readyRef.current;
+      if (previous?.graphData === graphData && previous.environmentId === environmentId) {
+        publish({ graph: previous.layout.graph, errors });
+        return;
+      }
+      let graph = fallbackElkLayout(input, availableWidth);
+      if (environmentId) {
+        try { graph = refineEnvironmentGraphLayout(graph, errors); }
+        catch (refineError) { errors.push(`避障修正失败：${refineError instanceof Error ? refineError.message : String(refineError)}`); }
+      }
+      publish({ graph, errors });
     });
     return () => { active = false; };
-  }, [input, graphData, environmentId]);
+  }, [input, graphData, environmentId, availableWidth]);
   // While only the measured viewport size is changing, keep showing the last
   // completed layout for this graph. The new ELK result replaces it on settle.
   return ready?.graphData === graphData && ready.environmentId === environmentId ? ready.layout : null;
@@ -494,6 +515,15 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectDo
     <defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
     <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name}/>
     {layoutDomains.map(({ domain, node }) => <DomainSurface key={`surface:${node.id}`} node={node} offset={{ x: frameX, y: frameY }} accent={domain.accent} onSelect={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}/>) }
+    {layoutDomains.map(({ domain, node }) => <DomainContents
+      key={`contents:${domain.id}`}
+      node={node}
+      offset={{ x: frameX, y: frameY }}
+      name={domain.name}
+      accent={domain.accent}
+      onSelectDomain={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}
+      onSelectInterface={onSelectInterface}
+    />)}
     {boundary.flatMap(item => item.domainIds.map(domainId => <EdgePaths
       key={`boundary-edge:${item.interfaceId}:${domainId}`}
       edge={findLayoutEdge(layout, `boundary-link:${item.interfaceId}:${domainId}`)}
@@ -517,15 +547,6 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectDo
       <EdgePaths edge={findLayoutEdge(layout, `callback:${relation.id}`)} markerId={markerId} className="project-graph__callback-edge" offset={{ x: frameX, y: frameY }} bidirectional/>
       <CallbackRelationLabel edge={findLayoutEdge(layout, `callback:${relation.id}`)} callbacks={relation.callbacks} offset={{ x: frameX, y: frameY }}/>
     </g>)}
-    {layoutDomains.map(({ domain, node }) => <DomainContents
-      key={`contents:${domain.id}`}
-      node={node}
-      offset={{ x: frameX, y: frameY }}
-      name={domain.name}
-      accent={domain.accent}
-      onSelectDomain={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}
-      onSelectInterface={onSelectInterface}
-    />)}
     {boundaryNodes.map(node => {
       const item = boundary.find(candidate => candidate.id === node.id);
       if (!item) return null;
@@ -544,8 +565,8 @@ export function ProjectGraphView({ graph, environmentId, onSelectEnvironment, on
   const input = useMemo(() => boundsWidth !== null && boundsAspectRatio !== null
     ? environmentId ? environmentLayoutInput(graph, environmentId, boundsWidth, boundsAspectRatio) : projectLayoutInput(graph, boundsWidth, boundsAspectRatio)
     : null, [graph, environmentId, boundsWidth, boundsAspectRatio]);
-  const layoutState = useElkLayout(input, graph, environmentId);
-  const layout = layoutState?.error ? null : layoutState?.graph || null;
+  const layoutState = useElkLayout(input, graph, environmentId, boundsWidth || 900);
+  const layout = layoutState?.graph || null;
   const baseHeight = environmentId ? 280 : 120;
   const layoutWidth = Math.max(1, layout?.width || 1);
   const layoutHeight = Math.max(1, layout?.height || baseHeight);
@@ -564,6 +585,10 @@ export function ProjectGraphView({ graph, environmentId, onSelectEnvironment, on
       <div className="project-graph__scaled-content" style={{ width: layoutWidth, height: layoutHeight, transform: `scale(${renderedScale})` }}>
         {diagram}
       </div>
-    </div> : layoutState?.error ? <p className="project-graph__error" role="alert">图布局失败：{layoutState.error}</p> : null}
+    </div> : null}
+    {layoutState?.errors.length ? <div className="project-graph__error" role="alert" aria-live="polite">
+      <strong>布局提示</strong>
+      <ul>{layoutState.errors.map((error, index) => <li key={`${index}:${error}`}>{error}</li>)}</ul>
+    </div> : null}
   </div>;
 }

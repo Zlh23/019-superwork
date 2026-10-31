@@ -52,6 +52,15 @@ export type EntityTarget =
 
 export type ProjectPatch =
   | { op: "set_field"; target: EntityTarget; field: string; value: unknown }
+  | {
+      op: "set_entity_item_fields";
+      domainId: string;
+      entityKind: "data" | "feature" | "interface";
+      entityId: string;
+      collection: "fields" | "sections" | "operations";
+      itemKey: string;
+      changes: Record<string, unknown>;
+    }
   | { op: "set_external_environments"; externalEnvironments: Array<{ id: string; name: string }> }
   | { op: "set_callback_relations"; callbackRelations: Array<{ id: string; domainIds: [string, string]; callbacks: string[] }> }
   | { op: "add_domain"; environmentId: string; domain: unknown; accent: string }
@@ -64,8 +73,6 @@ export type ProjectPatch =
       interfaceBinding?: { definitionDomainId: string; callers: Array<{ domainId?: string; externalEnvironmentId?: string }>; bidirectional?: boolean };
     }
   | { op: "remove_entity"; domainId: string; entityKind: "data" | "feature" | "interface"; entityId: string };
-
-export type ExpectedDocumentRevision = { kind: DocumentKind; id: string; revision: string };
 
 export class DocumentConflictError extends Error {
   readonly code = "REVISION_CONFLICT";
@@ -477,26 +484,43 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
   return record;
 }
 
-async function readProjectMapUnlocked(projectKey: string) {
+export type ProjectMapScope = { kind: "environment" | "domain"; id: string };
+
+async function readProjectMapUnlocked(
+  projectKey: string,
+  options: { scope?: ProjectMapScope; includeGraph?: boolean } = {},
+) {
   const snapshot = await readProjectSnapshotUnlocked(projectKey);
+  const includeEntityIndex = Boolean(options.scope);
+  let environments = snapshot.environments;
+  if (options.scope?.kind === "environment") {
+    environments = snapshot.environments.filter(environment => environment.id === options.scope?.id);
+    if (!environments.length) throw new DocumentPathError(`找不到 Environment: ${options.scope.id}`);
+  } else if (options.scope?.kind === "domain") {
+    const owner = snapshot.environments.find(environment => environment.domains.some(domain => domain.id === options.scope?.id));
+    if (!owner) throw new DocumentPathError(`找不到 Domain: ${options.scope.id}`);
+    environments = [{ ...owner, domains: owner.domains.filter(domain => domain.id === options.scope?.id) }];
+  }
   return {
     project: {
       id: snapshot.project.id,
       name: snapshot.project.name,
-      environmentIds: snapshot.environments.map(environment => environment.id),
+      environmentIds: environments.map(environment => environment.id),
     },
-    environments: snapshot.environments.map(environment => ({
+    environments: environments.map(environment => ({
       id: environment.id,
       name: environment.name,
       domains: environment.domains.map(domain => ({
         id: domain.id,
         name: domain.name,
-        data: domain.data.map(item => ({ id: item.id, title: item.title })),
-        features: domain.features.map(item => ({ id: item.id, title: item.title })),
-        interfaces: domain.interfaces.map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle })),
+        ...(includeEntityIndex ? {
+          data: domain.data.map(item => ({ id: item.id, title: item.title })),
+          features: domain.features.map(item => ({ id: item.id, title: item.title })),
+          interfaces: domain.interfaces.map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle })),
+        } : {}),
       })),
     })),
-    graph: {
+    ...(options.includeGraph ? { graph: {
       externalEnvironments: snapshot.project.projectGraph.externalEnvironments,
       callbackRelations: snapshot.project.projectGraph.callbackRelations,
       interfaces: snapshot.project.projectGraph.interfaces.map(item => ({
@@ -506,8 +530,7 @@ async function readProjectMapUnlocked(projectKey: string) {
         callers: item.callers,
         ...(item.bidirectional ? { bidirectional: true } : {}),
       })),
-    },
-    documents: snapshot.documents.map(({ kind, id, revision }) => ({ kind, id, revision })),
+    } } : {}),
     diagnostics: { errors: snapshot.rootErrors, warnings: snapshot.rootWarnings },
   };
 }
@@ -543,7 +566,6 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
   }
   return {
     target,
-    revision: document.revision,
     entity: target.kind === "data" || target.kind === "feature" || target.kind === "interface"
       ? source
       : conciseEntity(target, source),
@@ -552,16 +574,9 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
 
 async function applyProjectPatchLocked(
   projectKey: string,
-  expectedRevisions: ExpectedDocumentRevision[],
   changes: ProjectPatch[],
 ) {
   if (!changes.length) throw new DocumentValidationError("补丁 changes 不能为空");
-  const revisions = new Map<string, string>();
-  for (const item of expectedRevisions) {
-    const key = `${item.kind}:${item.id}`;
-    if (revisions.has(key)) throw new DocumentValidationError(`expectedRevisions 重复: ${key}`);
-    revisions.set(key, item.revision);
-  }
   const documents = new Map<string, DocumentUpdate>();
   const touched: Array<Record<string, unknown>> = [];
 
@@ -569,13 +584,8 @@ async function applyProjectPatchLocked(
     const key = `${ref.kind}:${ref.id}`;
     const existing = documents.get(key);
     if (existing) return existing.content as Record<string, unknown>;
-    const expectedRevision = revisions.get(key);
-    if (!expectedRevision) throw new DocumentValidationError(`补丁缺少 ${key} 的 expected revision`);
     const current = await readDocumentUnlocked({ projectKey, ...ref });
-    if (current.revision !== expectedRevision) {
-      throw new DocumentConflictError(`文档修订冲突: ${current.relativePath}（请重新读取目标实体后再补丁）`, current.revision);
-    }
-    const update: DocumentUpdate = { projectKey, ...ref, expectedRevision, content: current.content };
+    const update: DocumentUpdate = { projectKey, ...ref, expectedRevision: current.revision, content: current.content };
     documents.set(key, update);
     if (!isRecord(update.content)) throw new DocumentValidationError(`${current.relativePath} 必须是 JSON 对象`);
     return update.content;
@@ -651,6 +661,37 @@ async function applyProjectPatchLocked(
       }
       entity[change.field] = change.value;
       touched.push({ op: change.op, target: change.target, field: change.field });
+      continue;
+    }
+
+    if (change.op === "set_entity_item_fields") {
+      const domain = await loadForPatch({ kind: "domain", id: change.domainId });
+      if (domain.id !== change.domainId) throw new DocumentPathError(`Domain ID 不匹配: ${change.domainId}`);
+      const collectionName = change.entityKind === "data" ? "data" : change.entityKind === "feature" ? "features" : "interfaces";
+      const collection = domain[collectionName];
+      if (!Array.isArray(collection)) throw new DocumentValidationError(`Domain 缺少 ${collectionName} 列表`);
+      const entity = collection.find(item => isRecord(item) && item.id === change.entityId);
+      if (!isRecord(entity)) throw new DocumentPathError(`找不到 ${change.entityKind} 实体: ${change.entityId}`);
+      const expectedCollection = change.entityKind === "data" ? "fields" : change.entityKind === "feature" ? "sections" : "operations";
+      if (change.collection !== expectedCollection) {
+        throw new DocumentValidationError(`${change.entityKind} 的子项集合必须为 ${expectedCollection}`);
+      }
+      const items = entity[change.collection];
+      if (!Array.isArray(items)) throw new DocumentValidationError(`${change.entityKind}「${change.entityId}」缺少 ${change.collection} 列表`);
+      const keyField = change.collection === "sections" ? "title" : "name";
+      const matches = items.filter(item => isRecord(item) && item[keyField] === change.itemKey);
+      if (matches.length !== 1) throw new DocumentPathError(`${change.collection} 子项「${change.itemKey}」必须唯一匹配，实际匹配 ${matches.length} 项`);
+      const allowedItemFields = change.collection === "fields"
+        ? new Set(["name", "type", "required", "description"])
+        : change.collection === "sections"
+          ? new Set(["title", "contentMarkdown"])
+          : new Set(["name", "input", "output", "description", "inputExample", "outputExample"]);
+      const changedFields = Object.keys(change.changes);
+      if (!changedFields.length || changedFields.some(field => !allowedItemFields.has(field))) {
+        throw new DocumentValidationError(`${change.collection} 子项补丁字段为空或不受支持`);
+      }
+      Object.assign(matches[0], change.changes);
+      touched.push({ op: change.op, entityKind: change.entityKind, domainId: change.domainId, entityId: change.entityId, collection: change.collection, itemKey: change.itemKey, fields: changedFields });
       continue;
     }
 
@@ -778,7 +819,7 @@ async function applyProjectPatchLocked(
   const snapshot = await loadSuperworkProject({ projectName: projectKey });
   return {
     applied: touched,
-    revisions: updated.map(({ kind, id, revision }) => ({ kind, id, revision })),
+    updated: updated.map(({ kind, id }) => ({ kind, id })),
     diagnostics: { errors: snapshot.rootErrors, warnings: snapshot.rootWarnings },
   };
 }
@@ -880,8 +921,8 @@ export async function readProjectSnapshot(projectKey: string): Promise<Superwork
   return enqueueProjectOp(projectKey, () => readProjectSnapshotUnlocked(projectKey));
 }
 
-export async function readProjectMap(projectKey: string) {
-  return enqueueProjectOp(projectKey, () => readProjectMapUnlocked(projectKey));
+export async function readProjectMap(projectKey: string, options: { scope?: ProjectMapScope; includeGraph?: boolean } = {}) {
+  return enqueueProjectOp(projectKey, () => readProjectMapUnlocked(projectKey, options));
 }
 
 export async function readEntity(projectKey: string, target: EntityTarget) {
@@ -890,10 +931,9 @@ export async function readEntity(projectKey: string, target: EntityTarget) {
 
 export async function applyProjectPatch(
   projectKey: string,
-  expectedRevisions: ExpectedDocumentRevision[],
   changes: ProjectPatch[],
 ) {
-  return enqueueProjectOp(projectKey, () => applyProjectPatchLocked(projectKey, expectedRevisions, changes));
+  return enqueueProjectOp(projectKey, () => applyProjectPatchLocked(projectKey, changes));
 }
 
 export async function updateDocuments(updates: DocumentUpdate[]): Promise<DocumentUpdateResult[]> {

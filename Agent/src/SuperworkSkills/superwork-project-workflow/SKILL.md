@@ -1,6 +1,6 @@
 ---
 name: superwork-project-workflow
-description: Use when an Agent needs to understand, navigate, update, or extend a project managed by 019 Superwork. Teaches the project's Environment, Domain, Feature, Interface, source, and MCP conventions.
+description: Use when implementing, modifying, or extending code or documents in a 019 Superwork project. Covers planning order, document contracts, MCP patches, and verification.
 ---
 
 # Superwork Project Workflow
@@ -10,9 +10,19 @@ Use this workflow when working in a repository that has a `.Superwork/` director
 ## Start with the project snapshot
 
 1. Identify the project's root directory name. For this repository, the MCP `projectKey` is `019-superwork`; it is not the display name `019 Superwork`.
-2. Read the compact document index with `read_project_map`. It contains hierarchy and entity IDs/titles, graph bindings, diagnostics, and current document revisions without returning full JSON files.
+2. Read `read_project_map` for Environment/Domain names and diagnostics. By default it omits entity lists and the global graph. Pass `scope: { kind: "environment" | "domain", id }` to expand the relevant entity index; use `includeGraph: true` only for relationship work.
 3. Read the one item you need with `read_entity`. Use target `{ "kind": "project", "id": "project" }`, `{ "kind": "environment", "id": "<environmentId>" }`, `{ "kind": "domain", "id": "<domainId>" }`, or a Data/Feature/Interface target with its `domainId` and entity `id`.
 4. Read the relevant source files before describing or changing behavior. The documents explain intent and structure; source code is the authority for what currently runs.
+
+## Plan before changing Features
+
+Do not start a project change by editing a Feature or source code. Follow this order for every substantive task:
+
+1. **Reconcile the Roadmap first.** Read the project Roadmap and identify how the requested work supports the project's purpose, current shape, and long-term direction. Update the Roadmap fields first when the request changes or clarifies that durable project-level record. Keep one-off implementation steps out of the Roadmap.
+2. **Write the active Launch Plan.** Before changing Features, update `launchPlans.current` with the task's outcome, scope, acceptance criteria, and ordered execution steps. Put behavior changes in `featureUpdates`, defect work in `debugAndFixes`, and actionable work in `steps`. Include the checks that will prove the result. Keep the plan specific enough that another Agent can execute it without inferring missing decisions.
+3. **Align Features and tests to the approved plan.** Only after the Roadmap and active Launch Plan are aligned, update the relevant Feature descriptions and test-suite definitions. Keep Feature scope consistent with the plan; do not use Features as a substitute for deciding project direction or planning the work.
+4. **Implement and verify.** Change source in its owning Domain, run the checks required by the task, and collect concrete output or review evidence. Do not mark a test as passed based on intent, document edits, or an empty diagnostics list.
+5. **Return to the same Launch Plan to close the work.** Re-read `launchPlans.current`, compare every acceptance criterion and step against the actual result, and update completion state and concise evidence. Mark only proven work complete. Record material deviations, failed checks, and remaining work explicitly; do not leave a plan claiming success when the evidence does not support it.
 
 ## Understand the document hierarchy
 
@@ -34,24 +44,28 @@ Use this workflow when working in a repository that has a `.Superwork/` director
 - The project graph connects Environments. The Environment graph shows its Domains and its incoming/outgoing boundary Interfaces. An external caller belongs in `projectGraph.externalEnvironments`, not in the list of internal Environment documents.
 - Resolve mismatches between source, Domain Interface contracts, and graph declarations. Read the diagnostics returned with the snapshot after updating.
 
+## Project rules and test records
+
+- Read the `ProjectValidation` Domain when checking whether a project follows its directory, source, documentation, and graph rules.
+- Keep one test suite for every Interface and cover every operation row inside that suite. Maintain separate Domain-level tests and project-wide tests; link targets by their existing stable IDs.
+- Use MCP `run_project_tests` after focused changes; choose Interface, Domain, Environment, or Project. Use the returned failure previews first, then `read_project_test_run` with `testId` for one case. Set `includeRaw: true` only when the preview lacks evidence; it requires a `testId`.
+- A test record describes its method and pass criteria. Do not create line-range or source-hash claims, and do not require a one-to-one relationship between tests and Features.
+- Record results in the test Feature's `执行记录` section. Use the release-gate format: `状态：...`, `日期：YYYY-MM-DD`, `Git commit：<40 位 SHA>`, and `证据：<command output, CI result, or source review evidence>`. Only set `通过` when evidence from the tested commit supports it. A missing or incomplete record means `未验证`.
+- The Test window displays persisted results and the current Tag gate state. It does not run tests or infer success from a clean diagnostics panel.
+- Before creating or pushing a GitHub Tag, ensure every `test-*` Feature has a complete `状态：通过` record from one commit, no source/configuration changes followed that tested commit, and the working tree is clean. Use `cd Core && npm run release:tag -- <tag>`; it reruns `typecheck`, `lint`, and the full test suite before creating and pushing an annotated Tag. GitHub's `Quality gates` status check must also be required by a Tag ruleset for `alpha-*` and `v*` patterns.
+
 ## Read and change source safely
 
 - Keep each source file inside its owning Domain directory: `<Environment>/src/<Domain>/...`.
 - Use the source tree and document source inventory to locate files, then inspect the actual file before writing. Do not copy source code into `.Superwork` documents.
-- The Superwork MCP only reads or writes `.Superwork` JSON; it does not edit source files. Make source changes in the repository and update documentation separately when behavior or architecture changes.
+- The project-document MCP tools read and update `.Superwork` JSON; the Roadmap MCP tools read and patch `.Superwork/roadmap.json`. Neither edits source files. Make source changes in the repository and update documentation separately when behavior or architecture changes.
 - Keep root-level project entries to hidden metadata, Environment folders, and the existing Agent Markdown instructions.
 
 ## Update Superwork documents through MCP
 
-Use the local Streamable HTTP MCP endpoint at `http://127.0.0.1:9664/api/mcp`. Connect with the MCP client; do not replace Streamable HTTP with stdio or legacy HTTP+SSE. The available tools are:
+Use the local Streamable HTTP MCP endpoint at `http://127.0.0.1:9664/api/mcp`; discover current tools and argument schemas from MCP instead of relying on copied inventories. Use `read_project_map`/`read_entity` for focused reads and `apply_project_patch` for document updates. `set_field` changes one entity field; `set_entity_item_fields` changes one Data field, Feature section, or Interface operation by its key. Existing Interfaces and graph bindings are synchronized by Core. Roadmap uses `read_project_roadmap` and `apply_project_roadmap_patch`; Launch Plan version history uses `list_project_launch_versions` and `read_project_launch_plan`; testing uses `run_project_tests`, `list_project_test_runs`, `read_project_test_run`, and `resolve_test_review`.
 
-- `list_projects` finds available projects and returns their directory keys.
-- `read_project_map` returns a compact hierarchy, graph bindings, diagnostics, and revisions.
-- `read_entity` returns one requested entity and the revision of its containing document.
-- `apply_project_patch` changes selected fields, replaces callback relationship records, adds/removes Domains, or updates individual Data/Feature/Interface entities by stable ID. It never accepts arbitrary paths or a complete project JSON document.
+Roadmap and Launch Plans live in `.Superwork/roadmap.json` schema version 3. The project-level `roadmap` has `purpose` and `tasks`; each task has a stable unique slug `id`, `title`, `details`, and `status` (`planned`, `in_progress`, or `completed`). Roadmap tasks describe durable project outcomes, not steps selected for one release. The `launchPlans` object is keyed by `current` or a version/tag key. Each plan has `summary`, `overview`, `featureUpdates`, `debugAndFixes`, `steps`, and `verification`. `summary` is a meaningful version label of at most 12 Unicode characters; keep the fuller explanation in `overview`. The first three Launch Plan lists contain `{ "text": "...", "completed": false }` items; verification is a list of concrete evidence strings. No task owner is required. The UI groups project tasks by status and displays expandable details. Every GitHub Tag subtitle uses that tag snapshot's Launch Plan `summary`; an absent historical snapshot is shown as unrecorded.
 
-Before writing, take the revision for each affected existing document from `read_project_map` or `read_entity` and pass it in `expectedRevisions`. A conflict means another writer changed the same document: read the affected entity again, reconcile, and retry. `set_field` is restricted to supported fields. `set_external_environments` updates the external actors in the project graph; use it in the same patch as an Interface binding that references a new external actor. `set_callback_relations` replaces explicit symmetric Domain-pair links when collaboration has no corresponding Interface contract; do not use it to duplicate callbacks already included in an aggregate component Interface. `add_domain` requires the Environment and project document revisions and adds the Domain to both the Environment list and project graph in the same patch. `remove_domain` requires its Domain, Environment, and project revisions and only removes an empty, unreferenced Domain. `upsert_entity` and `remove_entity` operate on one Data, Feature, or Interface by ID; an Interface upsert must include its defining Domain and caller list, and may set `interfaceBinding.bidirectional` when callbacks registered by the caller are part of that Interface. Core updates the matching project graph binding in the same patch. Removing an Interface also removes that binding.
-
-Submit related changes in one `apply_project_patch` call. For example, changing a Domain introduction uses `{ "op": "set_field", "target": { "kind": "domain", "id": "project-explorer" }, "field": "intro", "value": "..." }`. Core applies all changes under the project's write lock, checks revisions, validates the resulting documents and graph, and commits the batch atomically. The patch API does not accept filesystem paths or whole-document replacement.
-
-After a successful update, read `read_project_map` again and check its errors and warnings. Fix mismatched folder names, missing Domain source directories, invalid Interface references, and other diagnostics before considering the documentation complete.
+Use `read_project_roadmap` to inspect the structured document. Update small parts with `apply_project_roadmap_patch` JSON Patch operations (`add`, `replace`, `remove`) and JSON Pointer paths such as `/roadmap/purpose`, `/roadmap/tasks/-`, `/roadmap/tasks/0/status`, `/launchPlans/current/summary`, `/launchPlans/current/steps/0/completed`, or `/launchPlans/current/verification/-`. Give each Roadmap task a unique stable slug and use only the three defined status values. Keep each Launch Plan `summary` meaningful and within 12 characters; put its full explanation in `overview`. Do not send the whole document for ordinary edits. A GitHub Tag preserves the `roadmap.json` snapshot at its commit; historical plans are read from that snapshot, preferring a key matching the Tag and otherwise using its `current` plan.
+Core applies each patch to the latest document in its per-project queue and returns diagnostics after atomic validation. Submit related changes in one patch; use `set_entity_item_fields` instead of resending an entire operation/section/field array. `set_external_environments` and `set_callback_relations` replace their respective lists; use `add_domain`/`remove_domain` for Domain lifecycle, and `upsert_entity` with an exact Interface binding for Interface changes. The patch API accepts neither arbitrary paths nor whole project documents. Use returned diagnostics for ordinary updates; reread a scoped map only when hierarchy/bindings changed or the next step needs its content.

@@ -44,15 +44,15 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择器扫描配置根目录的直接子目录，并以目录名作为项目 ID。选中项目后读取 `.Superwork/project.json`、所有已引用的 Environment JSON，以及这些 Environment 下的全部 Domain JSON，形成完整文档快照。"
+          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。MCP `read_project_map` 默认只返回 Environment/Domain 名称与诊断；可用 scope 展开目标实体索引，只有 `includeGraph` 为 true 时返回关系图。"
         },
         {
           "title": "结构校验",
-          "contentMarkdown": "校验 schema 版本、必填字段类型、Environment/Domain 归属、实体 ID 唯一，以及项目图 Interface 与 Domain 定义和调用方的关联。 Interface 的输入、输出、描述必须各有一个非空 Markdown 区块；输入/输出可以明确写“无参数”或“无返回值”，但空白区块、缺少区块或重复区块是错误。"
+          "contentMarkdown": "校验 schema、归属关系、ID 唯一性及项目图绑定。Interface 输入、输出、描述与示例必须满足文档契约。"
         },
         {
           "title": "当前限制",
-          "contentMarkdown": "项目根目录异常、Domain 源码目录异常、项目图引用缺失或不一致会作为警告返回；Interface 合同字段不完整作为错误返回。 这类诊断不会阻止可解析项目的其他内容显示。项目根目录由 `SUPERWORK_PROJECTS_ROOT` 指定；未设置时按 Core 的运行目录解析到 `/home/zlh/projects`。"
+          "contentMarkdown": "目录与关系问题作为诊断返回，不阻止可解析内容显示。项目根目录由 `SUPERWORK_PROJECTS_ROOT` 指定，未设置时解析到 `/home/zlh/projects`。"
         }
       ]
     },
@@ -146,15 +146,15 @@
       "sections": [
         {
           "title": "写入权威",
-          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 刷新与 MCP 工具调用共用同一套解析、schema/引用校验与持久化逻辑，禁止旁路另造 JSON 模型。"
+          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 与 MCP 共用解析、校验和持久化逻辑。"
         },
         {
-          "title": "并发与修订",
-          "contentMarkdown": "所有补丁都要求提供本次涉及的现有文档 expectedRevisions。Core 在项目级串行区内核对 revision，按稳定 ID 修改字段或实体，校验结果并原子提交。新增 Domain 会同时更新 Environment 清单和项目图；删除 Domain 前必须清空实体并解除 Interface 引用。Interface 新增/替换时必须同时提供定义 Domain 与调用方，Core 同步项目图绑定；删除 Interface 时同步删除绑定。revision 冲突时先重新读取目标实体或项目索引，合并后重试。"
+          "title": "局部补丁与并发",
+          "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Interface/Domain 变更会同步项目图。"
         },
         {
           "title": "边界",
-          "contentMarkdown": "只允许写入 `.Superwork/project.json`、`environments/<id>.json`、`domains/<id>.json`；拒绝任意路径与源码修改。落盘使用临时文件加 rename。"
+          "contentMarkdown": "只允许写入 `.Superwork` 项目、Environment、Domain 文档；拒绝任意路径与源码修改。"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "id": "superwork-mcp-api",
       "title": "Superwork 文档 MCP",
       "subtitle": "POST /api/mcp",
-      "descriptionMarkdown": "## 描述\nCore 本机的 Streamable HTTP MCP 服务，为 Codex、Cursor 等 Agent 提供项目发现、文档索引与实体读取，以及按稳定 ID 更新项目字段、Domain、Data、Feature 和 Interface 的补丁入口。文档 JSON 保留在 Core 内；每次写入先核对文档 revision，再校验关系和诊断并原子提交。Interface 定义与项目图绑定同步维护。",
+      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目索引、实体读取和小型文档补丁。地图默认返回层级与诊断，可按 Environment/Domain 聚焦，关系图按需读取。补丁在 Core 最新文档上原子校验；可用单项子记录补丁避免重发整组 Interface 操作或 Feature sections。",
       "operations": [
         {
           "name": "list_projects",
@@ -194,27 +194,27 @@
         },
         {
           "name": "read_project_map",
-          "input": "{ projectKey }",
+          "input": "{ projectKey, scope?, includeGraph? }",
           "output": "ProjectMap",
-          "description": "读取项目结构、Interface 绑定、文档版本与诊断。",
-          "inputExample": "{\"projectKey\":\"019-superwork\"}",
-          "outputExample": "{\"environments\":[\"Core\",\"Agent\"],\"diagnostics\":{\"errors\":[],\"warnings\":[]}}"
+          "description": "默认只返回 Environment/Domain 名称与诊断；scope 展开目标实体索引，includeGraph=true 时返回关系图。",
+          "inputExample": "{ projectKey: \"019-superwork\", scope: { kind: \"domain\", id: \"project-data\" }, includeGraph: false }",
+          "outputExample": "{ environments: [{ id: \"core\", domains: [{ id: \"project-data\", features: [...], interfaces: [...] }] }], diagnostics: { errors: [], warnings: [] } }"
         },
         {
           "name": "read_entity",
           "input": "{ projectKey, target }",
-          "output": "{ entity, revision }",
-          "description": "按稳定 ID 读取单个实体及其所在文档版本。",
-          "inputExample": "{\"projectKey\":\"019-superwork\",\"target\":{\"kind\":\"interface\",\"domainId\":\"project-data\",\"id\":\"superwork-mcp-api\"}}",
-          "outputExample": "{\"revision\":\"a1b2c3\",\"entity\":{\"id\":\"superwork-mcp-api\",\"title\":\"Superwork 文档 MCP\"}}"
+          "output": "{ target, entity }",
+          "description": "按稳定 ID 读取单个实体。",
+          "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"interface\", domainId: \"project-data\", id: \"superwork-mcp-api\" } }",
+          "outputExample": "{ target: { kind: \"interface\", id: \"superwork-mcp-api\" }, entity: { id: \"superwork-mcp-api\", title: \"Superwork 文档 MCP\" } }"
         },
         {
           "name": "apply_project_patch",
-          "input": "{ projectKey, expectedRevisions, changes }",
-          "output": "{ applied, revisions, diagnostics }",
-          "description": "按 ID 原子更新字段或实体，也可管理项目外调用方、维护没有对应 Interface 的回调关系、新增或删除空 Domain。跨 Environment 调用必须绑定真实调用 Domain；只有 Environment 外部的调用方才登记为 externalEnvironmentId。",
-          "inputExample": "{\"projectKey\":\"019-superwork\",\"expectedRevisions\":[{\"kind\":\"project\",\"id\":\"project\",\"revision\":\"a1b2c3\"},{\"kind\":\"domain\",\"id\":\"project-data\",\"revision\":\"d4e5f6\"}],\"changes\":[{\"op\":\"upsert_entity\",\"domainId\":\"project-data\",\"entityKind\":\"interface\",\"entity\":{\"id\":\"superwork-mcp-api\",\"title\":\"Superwork 文档 MCP\"},\"interfaceBinding\":{\"definitionDomainId\":\"project-data\",\"callers\":[{\"domainId\":\"superwork-skills\"}]}}] }",
-          "outputExample": "{\"applied\":[{\"op\":\"add_domain\",\"domainId\":\"project-data\"}],\"diagnostics\":{\"errors\":[],\"warnings\":[]}}"
+          "input": "{ projectKey, changes }",
+          "output": "{ applied, updated, diagnostics }",
+          "description": "在 Core 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields；相关项目图绑定随 Interface、Domain 更新。无需客户端 revision。",
+          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_field\", target: { kind: \"domain\", id: \"project-data\" }, field: \"intro\", value: \"维护项目文档与源码数据。\" }] }",
+          "outputExample": "{ applied: [{ op: \"set_field\", field: \"intro\" }], updated: [{ kind: \"domain\", id: \"project-data\" }], diagnostics: { errors: [], warnings: [] } }"
         }
       ]
     },
@@ -247,6 +247,22 @@
           "description": "提供项目选择、快照读取、目录刷新与加载状态。",
           "inputExample": "{\"projects\":[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]}",
           "outputExample": "{\"selected\":\"019-superwork\",\"loading\":false,\"error\":null}"
+        }
+      ]
+    },
+    {
+      "id": "project-directory-resolution",
+      "title": "项目目录解析",
+      "subtitle": "resolveProjectDirectory(projectKey)",
+      "descriptionMarkdown": "## 描述\n按项目目录 ID 定位项目根目录，并拒绝路径穿越或指向项目根目录之外的目录。为 ProjectPlanning 提供受校验的项目目录定位能力，以便访问固定的计划文档。",
+      "operations": [
+        {
+          "name": "resolveProjectDirectory",
+          "input": "{ projectKey: string }",
+          "output": "Promise<absoluteProjectDirectoryPath>",
+          "description": "从本地项目根目录解析指定项目 ID，返回其真实绝对路径；项目不存在、标识非法或符号链接越界时拒绝解析。",
+          "inputExample": "await resolveProjectDirectory(\"019-superwork\")",
+          "outputExample": "\"/home/zlh/projects/019-superwork\""
         }
       ]
     }

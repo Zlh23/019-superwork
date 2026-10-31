@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {
+  applyProjectRoadmapPatch,
+  listGitHubLaunchVersions,
+  readGitHubLaunchPlan,
+  readProjectRoadmap,
+  RoadmapError,
+} from "../../src/ProjectPlanning/planService.ts";
+
+const initialDocument = {
+  schemaVersion: 3,
+  roadmap: { purpose: "A project workbench", tasks: [{ id: "build-workbench", title: "Build the workbench", details: "Support project planning.", status: "in_progress" }] },
+  launchPlans: {
+    current: {
+      summary: "紧凑版本计划",
+      overview: "Ship a compact plan",
+      featureUpdates: [{ text: "Add structured data", completed: false }],
+      debugAndFixes: [],
+      steps: [{ text: "Implement JSON storage", completed: true }],
+      verification: ["npm test passed"],
+    },
+  },
+};
+
+async function useFixture(t, name) {
+  const root = await mkdtemp(path.join(os.tmpdir(), `superwork-${name}-`));
+  const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+  process.env.SUPERWORK_PROJECTS_ROOT = root;
+  await mkdir(path.join(root, "fixture", ".Superwork"), { recursive: true });
+  t.after(async () => {
+    if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+    else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+    await rm(root, { recursive: true, force: true });
+  });
+  return { root, projectDir: path.join(root, "fixture") };
+}
+
+test("Roadmap JSON Patch preserves the structured contract and serializes concurrent edits", async t => {
+  const { projectDir } = await useFixture(t, "roadmap");
+  const empty = await readProjectRoadmap("fixture");
+  assert.deepEqual(empty.document.roadmap, { purpose: "", tasks: [] });
+  assert.equal(empty.path, ".Superwork/roadmap.json");
+
+  await applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "", value: initialDocument }]);
+  await applyProjectRoadmapPatch("fixture", [
+    { op: "add", path: "/roadmap/tasks/-", value: { id: "another-task", title: "Another task", details: "Details", status: "planned" } },
+    { op: "replace", path: "/launchPlans/current/featureUpdates/0/completed", value: true },
+    { op: "remove", path: "/launchPlans/current/verification/0" },
+  ]);
+  const beforeConcurrentAppend = (await readProjectRoadmap("fixture")).document;
+  await Promise.all([
+    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/tasks/-", value: { id: "concurrent-a", title: "Concurrent A", details: "", status: "planned" } }]),
+    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/tasks/-", value: { id: "concurrent-b", title: "Concurrent B", details: "", status: "planned" } }]),
+  ]);
+  const after = await readProjectRoadmap("fixture");
+  assert.deepEqual(after.document.roadmap.tasks.map(task => task.id), ["build-workbench", "another-task", "concurrent-a", "concurrent-b"]);
+  assert.equal(after.document.launchPlans.current.featureUpdates[0].completed, true);
+  assert.deepEqual(after.document.launchPlans.current.verification, []);
+  assert.notDeepEqual(beforeConcurrentAppend.roadmap.tasks, after.document.roadmap.tasks);
+
+  const persisted = JSON.parse(await readFile(path.join(projectDir, ".Superwork", "roadmap.json"), "utf8"));
+  assert.equal(persisted.schemaVersion, 3);
+  await assert.rejects(
+    applyProjectRoadmapPatch("fixture", [{ op: "remove", path: "/launchPlans/current/overview" }]),
+    error => error instanceof RoadmapError && /不符合结构/u.test(error.message),
+  );
+  await assert.rejects(
+    applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "/launchPlans/current/summary", value: "一二三四五六七八九十一二三四" }]),
+    error => error instanceof RoadmapError && /12 个字符/u.test(error.message),
+  );
+  await assert.rejects(
+    applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "/roadmap/notAField", value: "bad" }]),
+    error => error instanceof RoadmapError && /路径不存在/u.test(error.message),
+  );
+  await assert.rejects(
+    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/tasks/-", value: { id: "build-workbench", title: "Duplicate", details: "", status: "planned" } }]),
+    error => error instanceof RoadmapError && /ID 重复/u.test(error.message),
+  );
+  await assert.rejects(
+    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/__proto__/polluted", value: true }]),
+    error => error instanceof RoadmapError && /禁止/u.test(error.message),
+  );
+});
+
+test("Roadmap read returns an empty structured document when .Superwork is absent", async t => {
+  const { projectDir } = await useFixture(t, "roadmap-empty");
+  await rm(path.join(projectDir, ".Superwork"), { recursive: true, force: true });
+  const result = await readProjectRoadmap("fixture");
+  assert.deepEqual(result.document, {
+    schemaVersion: 3,
+    roadmap: { purpose: "", tasks: [] },
+    launchPlans: { current: { summary: "暂无计划", overview: "", featureUpdates: [], debugAndFixes: [], steps: [], verification: [] } },
+  });
+});
+
+test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", async t => {
+  const { root } = await useFixture(t, "launch-plan");
+  const bin = path.join(root, "bin");
+  const previousPath = process.env.PATH;
+  const previousFetch = globalThis.fetch;
+  const commit = "a".repeat(40);
+  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
+  await mkdir(bin);
+  const script = [
+    "#!/bin/sh",
+    'case "$*" in',
+    "  *\"remote get-url origin\"*) printf '%s\\n' 'git@github.com:owner/repo.git' ;;",
+    `  *"ls-remote --tags origin"*) printf '%s\\n' '${commit} refs/tags/v1.2.0' ;;`,
+    '  *"cat-file -e"*) exit 1 ;;',
+    "  *) exit 1 ;;",
+    "esac",
+    "",
+  ].join("\n");
+  await writeFile(path.join(bin, "git"), script, "utf8");
+  await chmod(path.join(bin, "git"), 0o755);
+  const snapshot = { ...initialDocument, launchPlans: { current: { ...initialDocument.launchPlans.current, overview: "Version 1.2.0 snapshot" } } };
+  globalThis.fetch = async () => new Response(JSON.stringify(snapshot), { status: 200, headers: { "content-type": "application/json" } });
+  t.after(async () => {
+    globalThis.fetch = previousFetch;
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+
+  const versions = await listGitHubLaunchVersions("fixture", true);
+  assert.equal(versions.repository, "github.com/owner/repo");
+  assert.equal(versions.versions[0].tag, "v1.2.0");
+  assert.equal(versions.versions[0].summary, "紧凑版本计划");
+
+  const historical = await readGitHubLaunchPlan("fixture", "v1.2.0");
+  assert.equal(historical.hasSnapshot, true);
+  assert.equal(historical.hasLaunchPlan, true);
+  assert.equal(historical.launchPlan.overview, "Version 1.2.0 snapshot");
+  assert.equal(historical.launchPlan.featureUpdates[0].text, "Add structured data");
+});

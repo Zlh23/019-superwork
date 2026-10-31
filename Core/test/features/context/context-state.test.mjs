@@ -48,6 +48,16 @@ test('project URL selects and loads the matching complete snapshot', async t => 
   assert.equal(harness.requests[0].pathname, '/api/project');
 });
 
+test('SSE ready handshake does not trigger a second full project snapshot request', async t => {
+  const harness = await mount(t, 'http://localhost/?project=alpha');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => {
+    harness.sources.at(-1).emit('ready', { type: 'ready', project: 'alpha' });
+    await new Promise(resolve => setTimeout(resolve, 150));
+  });
+  assert.equal(harness.requests.filter(request => request.pathname === '/api/project').length, 1);
+});
+
 test('Strict Mode effect replay still loads the project selected by the URL', async t => {
   const harness = await mount(t, 'http://localhost/?project=alpha', undefined, true);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });

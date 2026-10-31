@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 3,
+  "roadmap": {
+    "purpose": "019 Superwork 为 Agent 创建和维护任意项目提供工作台，让 Agent 能与人协作、查看代码与项目结构，并持久化项目目标和版本计划。",
+    "tasks": [
+      {
+        "id": "agent-collaboration-workbench",
+        "title": "完善 Agent 项目协作工作台",
+        "details": "让 Agent 在创建和维护任意项目时，都能与人沟通、查看项目结构，并持续保存目标、决策和执行计划。",
+        "status": "in_progress"
+      },
+      {
+        "id": "project-model-alignment",
+        "title": "保持项目模型与代码实现对齐",
+        "details": "维护 Project、Environment、Domain、Feature、Interface 与实际代码之间的对应关系；对代码无法自动判定的语义缺口，提供 Agent 可执行的审查流程。",
+        "status": "in_progress"
+      },
+      {
+        "id": "automated-test-evidence",
+        "title": "自动采集可追溯的测试证据",
+        "details": "按 Interface、Domain、Environment 和 Project 管理测试范围，自动收集运行结果和诊断，供 Core 界面与 MCP 查询，并用于发布前校验。",
+        "status": "completed"
+      },
+      {
+        "id": "release-plan-history",
+        "title": "建立清晰的版本计划记录",
+        "details": "Roadmap 维护项目级任务；Launch Plan 记录当前版本选择的工作和验证结果；GitHub Tag 保存对应版本的计划快照。",
+        "status": "in_progress"
+      }
+    ]
+  },
+  "launchPlans": {
+    "current": {
+      "summary": "路线任务化",
+      "overview": "将项目 Roadmap 改为可追踪的任务系统，并在每个 GitHub Tag 下展示对应 Launch Plan 的 12 字以内版本概述。",
+      "featureUpdates": [
+        {
+          "text": "MCP 测试详情默认分页并按用例读取；完整事件与原始输出显式请求后返回。",
+          "completed": true
+        },
+        {
+          "text": "将测试详情默认页从 10 项降为 5 项；测试运行结果最多预览 5 个失败项，每项预览限制 400 字符。",
+          "completed": true
+        },
+        {
+          "text": "项目地图默认只返回 Environment/Domain 名称与诊断；按范围展开实体索引，关系图显式请求。",
+          "completed": true
+        },
+        {
+          "text": "将既有实体数组子项修改为窄粒度补丁，避免更新单条 Interface 操作或 Feature section 时重发整个数组。",
+          "completed": true
+        },
+        {
+          "text": "精简重复的 Agent 工作流与维护审查指引，MCP 工具清单改为运行时 Schema 单一来源，并更新当前测试证据。",
+          "completed": true
+        },
+        {
+          "text": "收窄两个 Skill 的触发范围：实现时加载工作流，语义审查时加载审查 Skill，减少不相关指引重复进入上下文。",
+          "completed": true
+        },
+        {
+          "text": "将 Roadmap 调整为项目定位、当前形态和长期方向的项目记录。",
+          "completed": true
+        },
+        {
+          "text": "为浮窗中的 Roadmap 与 Launch Plan 增加按文档层级组织的结构化呈现。",
+          "completed": true
+        },
+        {
+          "text": "提供 `superworkTest` 显式登记稳定测试 ID、目标 ID 与语义审查；普通 `node:test` 自动派生稳定 ID，并从已登记的测试目录关联 Interface/Domain。Reporter 自动采集结果、诊断与输出。",
+          "completed": true
+        },
+        {
+          "text": "Core 原子保存完整报告并尝试提交本机接收端；前端展示运行历史、分目标汇总和原始记录；MCP 提供摘要、单次详情与语义审查工具。",
+          "completed": true
+        },
+        {
+          "text": "测试状态与 Tag 门禁读取实际 Reporter 报告，不依赖手工转录。",
+          "completed": true
+        },
+        {
+          "text": "测试浮窗按 Project → Environment → Domain → Interface 展示可折叠目录；每层显示通过、失败、未测计数，Launch Plan 按钮同步显示全局汇总。每项详情展示预期结果、实际运行证据和诊断/输出；补齐 Core、Agent 两个 Environment 与 Project 索引测试。",
+          "completed": true
+        },
+        {
+          "text": "MCP 提供 Project、Environment、Domain、Interface 四层测试范围；局部测试按 ProjectValidation 目标映射选择文件并保存带范围的报告，完整项目测试仍是 Tag 门禁唯一认可的运行。",
+          "completed": true
+        },
+        {
+          "text": "Roadmap v3 改为稳定 ID、标题、详情与状态组成的项目任务；Launch Plan 增加 12 字以内的 summary，Tag 副标题读取对应版本快照。",
+          "completed": true
+        }
+      ],
+      "debugAndFixes": [
+        {
+          "text": "2026-10-31 收敛 Agent 默认上下文：项目地图从约 11.7 KB 降至 939 字符；132 项运行详情默认 5 项为 5,233 字符，不含事件；原始事件按 testId 单项读取。测试运行最多预览 5 个失败项且每项输入/输出各限 400 字符。工作流与审查 Skill 通过职责范围区分并去重；旧 129 项详情曾返回约 128 KB，作为修复前基线。",
+          "completed": true
+        }
+      ],
+      "steps": [
+        {
+          "text": "测量并限制 MCP 测试运行详情的默认返回；增加用例筛选、分页与显式原始输出选项。",
+          "completed": true
+        },
+        {
+          "text": "将默认详情页限制为 5 项；失败摘要最多展示 5 个用例且每项输出预览不超过 400 字符，完整内容仍按 testId 读取。",
+          "completed": true
+        },
+        {
+          "text": "为 read_project_map 增加 scoped lookup 和按需关系图；用补丁返回的诊断完成普通写后校验。",
+          "completed": true
+        },
+        {
+          "text": "为已有 Interface 操作、Feature section、Data field 提供单项字段补丁。",
+          "completed": true
+        },
+        {
+          "text": "合并重复 Skill 流程，修正工具清单，并将验证证据更新为本轮真实结果。",
+          "completed": true
+        },
+        {
+          "text": "将工作流 Skill 限定为项目变更，将维护审查 Skill 限定为语义审查；避免一次维护审查同时触发两份重叠指南。",
+          "completed": true
+        },
+        {
+          "text": "明确 Roadmap 与 Launch Plan 的职责边界，并更新项目计划内容。",
+          "completed": true
+        },
+        {
+          "text": "在计划窗口中按版本概要、功能更新、Debug 与修复、执行步骤分区展示。",
+          "completed": true
+        },
+        {
+          "text": "核对 Node `node:test` 事件、测试目录、Core API/MCP 和本地持久化边界，确定 runId、commit、起止时间、状态、完整性及原始事件契约。",
+          "completed": true
+        },
+        {
+          "text": "实现 `superworkTest` 与 Node Reporter：显式登记稳定 ID、目标和语义审查；普通测试从文件/标题生成稳定 ID，并从测试目录映射关联目标。收集结构化结果、失败堆栈、诊断与 stdout/stderr。",
+          "completed": true
+        },
+        {
+          "text": "Core 按 runId 原子保存包含 commit、起止时间、状态、目标映射和原始记录的完整报告；运行不完整、被中断或没有测试项时不能通过门禁。Reporter 先保存本地报告，再向 Core 接收端发送。",
+          "completed": true
+        },
+        {
+          "text": "前端展示运行历史、按 Interface/Domain 分组的结果、失败详情、原始消息和待 Agent 审查项。",
+          "completed": true
+        },
+        {
+          "text": "MCP 的运行列表只返回摘要，按 runId 读取原始详情，并能提交含理由与证据的语义审查；与前端读取相同的本地运行记录。",
+          "completed": true
+        },
+        {
+          "text": "Tag 门禁验证当前 HEAD 对应的完整报告及每项测试的有效目标关联；空报告、旧 commit、未关联目标、失败、未测和未解决语义审查均会阻止发布。",
+          "completed": true
+        },
+        {
+          "text": "上一轮完整验证记录为 `typecheck`、`lint`、122/122 全量测试及目标映射、MCP 摘要调用、Core 接收成功和接收端不可用时的本地报告保留；门禁测试覆盖旧 commit、无目标、空报告、不完整运行、失败与未决审查。",
+          "completed": true
+        },
+        {
+          "text": "本轮增加三态测试汇总、按文档父级折叠的目录、逐项预期/实际证据和 Interface/Domain/Environment/Project 覆盖测试；`typecheck`、`lint` 与 128/128 全量测试通过，所有索引目标均有覆盖记录。",
+          "completed": true
+        },
+        {
+          "text": "根据本轮 128/128 Reporter 报告、类型与 Lint 检查结果及浏览器中的测试目录和摘要回核本 Launch Plan。",
+          "completed": true
+        },
+        {
+          "text": "将 Roadmap 与 Launch Plan 从 Markdown 改为结构化 JSON：建立明确的数据字段与列表层级，更新 MCP 补丁、窗口展示、GitHub Tag 快照读取和工作流 Skill，并删除旧 Markdown 文件。",
+          "completed": true
+        },
+        {
+          "text": "将项目 Roadmap v3 改为具有稳定任务标识、标题、详情和状态的项目级任务系统；更新校验、MCP 说明、界面与维护 Skill。",
+          "completed": true
+        },
+        {
+          "text": "为 Launch Plan 增加不超过 12 个字符的 summary；GitHub Tag 列表从各自历史快照读取 summary 并显示为副标题，缺少历史快照时标示未记录。用浏览器与 MCP 核对实际数据。",
+          "completed": true
+        },
+        {
+          "text": "核对测试详情分页默认值与失败摘要预览上限；按计划修复实现并补齐针对性断言。",
+          "completed": true
+        },
+        {
+          "text": "核实工作流与维护审查 Skill 的触发边界和重复指引；修订必要内容并确认 Agent 入口使用正确。",
+          "completed": true
+        },
+        {
+          "text": "运行相关类型检查、Lint 和现有测试；根据实际结果回写功能更新与执行步骤状态。",
+          "completed": true
+        }
+      ],
+      "verification": [
+        "2026-10-31：`npm run typecheck`、`npm run lint`、`npm test` 全部通过（132/132）。当前工作树含未提交改动，此结果是工作区验证，不作为 Tag 证据。",
+        "MCP 实测：默认地图 939 字符、Domain scope 2,008 字符；运行详情默认 5/132 项 5,233 字符且不含事件；失败摘要限 5 项、每项输出限 400 字符；指定 `testId` 后返回单用例原始事件。",
+        "两份 Skill 合计约 2,181 词。",
+        "2026-10-31：`npm run typecheck`、`npm run lint`、`npm test` 全部通过（132/132）；Roadmap MCP JSON Patch 迁移成功，ProjectPlanning 更新返回 0 errors、0 warnings；读取接口返回结构化 JSON。",
+        "2026-10-31 最终复核：`npm run typecheck`、`npm run lint`、`npm test` 全部通过（133/133）；Roadmap 工作区已在浏览器显示为结构化字段与分组任务，MCP 项目诊断为 0 errors、0 warnings。",
+        "2026-11-01：Roadmap schema v3、任务状态分组、12 字 summary 字段、GitHub Tag 快照副标题及 MCP / ProjectPlanning 文档已回核；`npm run typecheck`、`npm run lint`、`git diff --check` 通过；ProjectPlanning MCP 诊断 0 errors、0 warnings；浏览器确认任务分组和旧 Tag 的未记录提示。现有 Tag 提交不含 Roadmap JSON 快照，因此不伪造历史 summary。",
+        "2026-11-01：`npm run typecheck`、`npm run lint` 通过；`npm test` 通过（133/133）。测试详情默认分页为 5 项，非通过摘要最多 5 项且输入/输出各限 400 字符；新增维护 Skill 触发范围断言。"
+      ]
+    }
+  }
+}
