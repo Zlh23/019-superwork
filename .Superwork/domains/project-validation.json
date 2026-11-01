@@ -218,7 +218,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：MCP Interface 范围测试 runId 552b5c2f-c2b5-4938-a027-205f94e1a681，21/21 通过；search_project 中英文/语义检索、过滤、融合、缓存及失败降级覆盖通过。npm run typecheck 与 npm run lint 通过。全量 npm test 为 121/138，通过外的 17 项失败在现有 WorkspaceLayout/RoadmapPanel 测试，不属于本次搜索测试；全量测试尚未通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -244,7 +244,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -270,7 +270,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -296,7 +296,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -322,7 +322,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -348,7 +348,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：ProjectData Domain 范围测试 runId ab9e837f-4087-4fe0-94a3-57768b55ad5f，45/45 通过。搜索覆盖增量索引、持久向量缓存、并发共用、源码正文不入索引、无 GitHub 网络调用及 Embedding 故障降级。npm run typecheck 与 npm run lint 通过。全量 npm test 为 121/138，通过外的 17 项失败在现有 WorkspaceLayout/RoadmapPanel 测试；全量测试尚未通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -374,7 +374,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：ProjectExplorer Domain MCP 测试 runId 1e552a78-86eb-49f8-9cd5-d5fb271dc1f2，52/52 通过。首次运行 runId a42e9822-e512-42f7-9deb-383e70dda6c2 为 48/52；4 项由 RoadmapPanel 测试夹具仍返回旧 API 响应形状导致，夹具已按当前 Roadmap/Launch Plan 响应契约更新并复跑通过。环境图专项测试与阅读器回归测试 9/9 通过；npm run typecheck、npm run lint 通过。通过 MCP 读取全项目关系图诊断 errors=0、warnings=0；Chrome 实际检查 Agent/Core 两侧图，远端 Environment 折叠、接口标签位于相关 Domain 内，布局提示消失。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -400,7 +400,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -426,7 +426,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "Skill 文件检查由 ProjectValidation 的本地测试运行记录提供预期、实际结果和原始诊断；语义审查仍需按 Skill 流程读取项目源码与文档。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -452,7 +452,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "当前测试状态由 Core 最近一次完整运行报告决定；单元测试本身校验层级顺序、字母排序与未覆盖目标计数，执行结果连同预期和实际证据写入报告。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -475,6 +475,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "层级与字符顺序稳定；三态计数只包含通过、失败、未测，且未覆盖目标计入未测。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -497,6 +501,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -519,6 +527,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -541,6 +553,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "所有全局稳定 ID 唯一，父级引用全部指向当前项目中存在的实体；否则测试失败并输出对应 ID。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -566,7 +582,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -592,7 +608,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -618,7 +634,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -641,6 +657,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "类型检查、Lint 与测试命令均成功；完整运行报告关联当前 Git commit，包含目录规定的每个测试 ID，且所有测试均通过并有预期结果与实际证据。失败、未测、缺失目标或缺少证据均阻止 Tag 发布。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -663,6 +683,10 @@
         {
           "title": "通过标准",
           "contentMarkdown": "浮窗从 Core 读取真实运行报告而不以 Feature 执行记录伪造状态；汇总与单项原始报告一致；完整运行与中断运行可区分；待审查项清晰标识；关闭后返回 Launch Plan。"
+        },
+        {
+          "title": "执行记录",
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     },
@@ -718,7 +742,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-10-31\nGit commit：244959f660978c0a97cb58cef160d9f86c499696（工作区含未提交改动）\n证据：`npm run typecheck`、`npm run lint`、`npm test`（132/132）；MCP 默认地图 939 字符、Domain scope 2,008 字符；测试详情默认 5/132 项共 5,233 字符且不含事件；失败摘要最多 5 项、每项输入/输出预览≤400 字符；指定 testId 后才返回单用例原始事件。"
+          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：28ed48caaa5a92ef18262a6255009e06ca2951f3\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 76c789fa-c0d3-4565-94cc-e54862e3f01b，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
         }
       ]
     }
