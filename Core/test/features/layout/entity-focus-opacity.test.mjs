@@ -1,10 +1,19 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
 import { DomainPanel } from "../../../src/ProjectExplorer/components/EnvironmentPanel.tsx";
 import { WorkspaceLayoutProvider } from "../../../src/WorkspaceLayout/workspace/WorkspaceLayout.tsx";
+import { superworkTest } from "../../testKit.mjs";
+
+function projectExplorerTest(title, fn) {
+  return superworkTest({
+    testId: `test/features/layout/entity-focus-opacity.test.mjs#${title}`,
+    targetIds: ["project-explorer"],
+    requiresReview: false,
+    expectedOutput: "只有当前类别中未选中的实体变淡；其他类别保持正常显示，跨类别重复 ID 不造成误选。",
+  }, import.meta.url, title, fn);
+}
 
 const environment = {
   id: "core", name: "Core", file: "environments/core.json", introduction: "Core",
@@ -53,7 +62,7 @@ function cards(document, kind) {
   return [...document.querySelectorAll(`.domain-${kind}-pane .feature-card`)];
 }
 
-test("选中 Feature 只淡化同类其他项，Data 和 Interface 保持原样", () => {
+projectExplorerTest("选中 Feature 只淡化同类其他项，Data 和 Interface 保持原样", () => {
   const document = renderDomainPanel({ domainId: "sample-domain", entityType: "Feature", featureId: "shared" });
   const [featureA, featureB] = cards(document, "features");
   const [dataA, dataB] = cards(document, "data");
@@ -67,7 +76,7 @@ test("选中 Feature 只淡化同类其他项，Data 和 Interface 保持原样"
   assert.equal(interfaces[0].getAttribute("data-selected"), "false");
 });
 
-test("选中 Data 只淡化同类其他项，Feature 和 Interface 保持原样", () => {
+projectExplorerTest("选中 Data 只淡化同类其他项，Feature 和 Interface 保持原样", () => {
   const document = renderDomainPanel({ domainId: "sample-domain", entityType: "Data", featureId: "shared" });
   const [dataA, dataB] = cards(document, "data");
   const features = cards(document, "features");
@@ -81,7 +90,7 @@ test("选中 Data 只淡化同类其他项，Feature 和 Interface 保持原样"
   assert.equal(interfaces[0].getAttribute("data-selected"), "false");
 });
 
-test("选中 Interface 不会误选或淡化同 ID 的 Data 与 Feature", () => {
+projectExplorerTest("选中 Interface 不会误选或淡化同 ID 的 Data 与 Feature", () => {
   const document = renderDomainPanel({ domainId: "sample-domain", entityType: "Interface", featureId: "shared" }, ["shared"], "shared");
   const data = cards(document, "data");
   const features = cards(document, "features");
@@ -92,7 +101,7 @@ test("选中 Interface 不会误选或淡化同 ID 的 Data 与 Feature", () => 
   assert.equal(interfaces[0].getAttribute("data-selected"), "true");
 });
 
-test("URL 焦点 ID 同时命中多个类别时不跨类误选", () => {
+projectExplorerTest("URL 焦点 ID 同时命中多个类别时不跨类误选", () => {
   const document = renderDomainPanel(null, ["shared"]);
   const allCards = [
     ...cards(document, "data"),
