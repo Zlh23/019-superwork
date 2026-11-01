@@ -11,7 +11,7 @@
       "sections": [
         {
           "title": "项目理解与源码定位",
-          "contentMarkdown": "引导 Agent 先读取项目索引，再按稳定 ID 读取相关 Environment/Domain 与实体文档，之后核对真实实现。说明 Project、Environment、Domain、Data、Feature 与 Interface 的职责，要求源码按 `<Environment>/src/<Domain>/` 存放并从实际代码核实行为。"
+          "contentMarkdown": "引导 Agent 先读取项目索引，再按稳定 ID 读取相关 Environment/Domain 与实体文档，之后核对真实实现。可用 `search_project` 定位相关概念、Feature、Interface、计划和源码路径；搜索结果只是导航线索，不能据此判断项目中不存在其他相关内容。读取对应文档与源码后再改动。说明 Project、Environment、Domain、Data、Feature 与 Interface 的职责，要求源码按 `<Environment>/src/<Domain>/` 存放并从实际代码核实行为。"
         },
         {
           "title": "关系与接口建模",
@@ -23,7 +23,7 @@
         },
         {
           "title": "MCP 文档维护",
-          "contentMarkdown": "使用本机 Streamable HTTP MCP 的 `list_projects`、`read_project_map`、`read_entity` 和 `apply_project_patch`。读取索引和实体后，按稳定 ID 提交局部变更；编辑已有实体字段时优先使用 `set_field`，避免重发整个实体。Core 在项目写入队列中把补丁应用于最新文档并原子提交，不需要 `expectedRevisions`。Interface 新增/替换时同时提交定义 Domain 与调用方，Core 同步项目图绑定；删除时同步移除绑定。相关变更放在一次补丁中，写入后重新读取索引并处理诊断。工具不接受任意路径或整份 JSON。"
+          "contentMarkdown": "使用本机 Streamable HTTP MCP 的 `list_projects`、`search_project`、`read_project_map`、`read_entity` 和 `apply_project_patch`。`search_project` 支持中文/英文关键词与语义搜索、实体/层级/计划范围过滤，并返回有界摘录与定位路径；先用它发现目标，再读取权威实体。它仅索引源码路径、不读取源码正文，历史 Tag 计划只取本地 Git 快照且不请求 GitHub。读取索引和实体后，按稳定 ID 提交局部变更；编辑已有实体字段时优先使用 `set_field`，避免重发整个实体。Core 在项目写入队列中把补丁应用于最新文档并原子提交，不需要 `expectedRevisions`。Interface 新增/替换时同时提交定义 Domain 与调用方，Core 同步项目图绑定；删除时同步移除绑定。相关变更放在一次补丁中，写入后重新读取索引并处理诊断。工具不接受任意路径或整份 JSON。"
         },
         {
           "title": "Skill 源码",
@@ -37,7 +37,7 @@
       "sections": [
         {
           "title": "审查目标",
-          "contentMarkdown": "当源码变更、图关系可疑或需要评估项目文档是否准确时，Agent 同时检查完整 Superwork 快照和真实实现。静态校验无警告不代表语义完整；源码中可能存在未记录的 Feature、未声明的跨 Domain Interface，也可能有文档中的过期关系。"
+          "contentMarkdown": "当源码变更、图关系可疑或需要评估项目文档是否准确时，Agent 同时检查完整 Superwork 快照和真实实现。可先用 `search_project` 查找可能相关的实体与源码路径，但搜索结果不是完整性证明；全项目审查仍须检查每个 Domain 的实体索引与 Data 覆盖。静态校验无警告不代表语义完整；源码中可能存在未记录的 Feature、未声明的跨 Domain Interface，也可能有文档中的过期关系。"
         },
         {
           "title": "Feature 与 Interface 对照",

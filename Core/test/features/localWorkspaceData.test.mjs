@@ -10,22 +10,29 @@ const snakeRoot = path.resolve(process.cwd(), "../../Test Snake");
 async function copyTestProject() {
   const root = await mkdtemp(path.join(os.tmpdir(), "test-snake-data-"));
   await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true })));
+  const projectRecordPath = path.join(root, ".Superwork/project.json");
+  const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
+  projectRecord.schemaVersion = 6;
+  delete projectRecord.descriptionMarkdown;
+  await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
   return root;
 }
 
-test("本地工作区从 Test Snake 描述文件和源码生成页面数据", async () => {
-  const catalog = await loadSuperworkProject({ root: snakeRoot, projectName: "Test Snake" });
+test("本地工作区从 Test Snake 描述文件和源码生成页面数据", async t => {
+  const testRoot = await copyTestProject();
+  t.after(() => rm(testRoot, { recursive: true, force: true }));
+  const catalog = await loadSuperworkProject({ root: testRoot, projectName: "Test Snake" });
   assert.equal(catalog.project.name, "Test Snake");
   assert.equal(catalog.environments.length, 2);
-  const frontend = await loadSuperworkProject({ root: snakeRoot, projectName: "Test Snake", environmentName: "Frontend" });
+  const frontend = await loadSuperworkProject({ root: testRoot, projectName: "Test Snake", environmentName: "Frontend" });
   const domain = frontend.environments[0].domains[0];
   assert.equal(domain.name, "SnakeGameUI");
   assert.ok(domain.features.some(feature => feature.id === "snake-ui-canvas"));
   assert.ok(domain.data.some(item => item.id === "snake-ui-game-snapshot" && item.fields.length > 0));
   assert.equal(domain.interfaces.length, 0, "SnakeGameUI exposes its HTTP contracts through its dedicated service Domain, not as UI-owned interfaces");
   const sourcePath = "Frontend/src/SnakeGameUI/app.js";
-  const source = await readProjectSource({ root: snakeRoot, projectName: "Test Snake", path: sourcePath });
-  assert.equal(source, await readFile(path.join(snakeRoot, sourcePath), "utf8"));
+  const source = await readProjectSource({ root: testRoot, projectName: "Test Snake", path: sourcePath });
+  assert.equal(source, await readFile(path.join(testRoot, sourcePath), "utf8"));
   assert.ok(domain.sourceInventory.some(item => item.path === sourcePath && item.lineCount === source.split(/\r\n?|\n/).length));
 });
 

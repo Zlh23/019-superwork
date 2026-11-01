@@ -11,7 +11,7 @@ const testScopeSchema = z.discriminatedUnion("kind", [
 ]);
 
 function textResult(payload: unknown, isError = false) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }], isError };
+  return { content: [{ type: "text" as const, text: JSON.stringify(payload) }], isError };
 }
 
 function toolError(error: unknown) {
@@ -23,7 +23,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "run_project_tests",
     {
       title: "按项目层级运行测试",
-      description: "直接运行本机 019 Superwork 的测试包。Project 运行全部测试；Environment、Domain、Interface 按稳定 ID 选择已登记的测试文件。返回三态汇总和至多 5 个未通过用例预览；使用 read_project_test_run 按用例读取证据。",
+      description: "运行指定范围测试，返回汇总与未通过预览；用 read_project_test_run 查看证据。",
       inputSchema: z.object({ projectKey: z.string().min(1), target: testScopeSchema }).strict(),
     },
     async ({ projectKey, target }) => {
@@ -31,16 +31,12 @@ export function registerProjectValidationTestTools(server: McpServer): void {
         const report = await runProjectTests(projectKey, target as TestRunScope);
         return textResult({
           runId: report.runId,
-          projectKey: report.projectKey,
           scope: report.scope,
           commit: report.commit,
           state: report.state,
           complete: report.complete,
-          startedAt: report.startedAt,
-          finishedAt: report.finishedAt,
           summary: report.summary,
           ...summarizeNonPassingTestCases(report.cases),
-          detailTool: "read_project_test_run",
         });
       } catch (error) { return toolError(error); }
     },
@@ -50,11 +46,14 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "list_project_test_runs",
     {
       title: "列出项目测试运行",
-      description: "读取最近测试运行摘要；每项包含三态数量、commit、完整性和运行时间。",
+      description: "列出最近测试运行的摘要。",
       inputSchema: z.object({ projectKey: z.string().min(1), limit: z.number().int().min(1).max(100).optional() }).strict(),
     },
     async ({ projectKey, limit }) => {
-      try { return textResult({ runs: await listProjectTestRuns(projectKey, limit ?? 10) }); }
+      try {
+        const runs = await listProjectTestRuns(projectKey, limit ?? 10);
+        return textResult({ runs: runs.map(({ runId, scope, commit, state, complete, summary, startedAt }) => ({ runId, scope, commit, state, complete, summary, startedAt })) });
+      }
       catch (error) { return toolError(error); }
     },
   );
@@ -63,7 +62,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "read_project_test_run",
     {
       title: "读取测试运行详情",
-      description: "默认分页返回至多 5 个用例，输出限长并省略原始事件；可用 testId 读取单项。只有指定 testId 并设置 includeRaw=true 时才返回完整输出与事件。",
+      description: "分页读取测试证据；指定 testId 读取单项，includeRaw=true 才返回原始事件。",
       inputSchema: z.object({
         projectKey: z.string().min(1), runId: z.string().min(16), testId: z.string().min(1).optional(),
         offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(50).optional(), includeRaw: z.boolean().optional(),
@@ -82,7 +81,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "resolve_test_review",
     {
       title: "提交测试语义审查结论",
-      description: "为 requiresReview 测试项提交带理由与证据的结论。",
+      description: "提交待审测试项的接受或拒绝结论及依据。",
       inputSchema: z.object({
         projectKey: z.string().min(1), runId: z.string().min(16), testId: z.string().min(1),
         decision: z.enum(["accepted", "rejected"]), rationale: z.string().min(1), evidence: z.string().min(1),

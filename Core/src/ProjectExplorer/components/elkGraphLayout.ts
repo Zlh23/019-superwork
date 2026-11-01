@@ -50,13 +50,15 @@ export function fallbackElkLayout(input: ElkNode, availableWidth = 900): ElkNode
       return;
     }
     if (node.id === "environment-graph") {
-      const boundary = children.filter(child => child.id?.startsWith("boundary-interface:"));
+      const peers = children.filter(child => child.id?.startsWith("peer-environment:") || child.id?.startsWith("peer-external-environment:"));
       const frame = children.find(child => child.id === "environment-frame");
       let y = 12;
-      for (const child of boundary) { child.x = 12; child.y = y; y += (child.height || 32) + gap; }
-      if (frame) { frame.x = boundary.length ? Math.max(...boundary.map(child => (child.width || 0) + 12)) + 36 : 12; frame.y = 12; }
+      for (const child of peers) { child.x = 12; child.y = y; y += (child.height || 52) + gap; }
+      const peersWidth = peers.length ? Math.max(...peers.map(child => child.width || 0)) : 0;
+      if (frame) { frame.x = peers.length ? peersWidth + 36 : 12; frame.y = 12; }
+      const frameHeight = frame ? (frame.y || 0) + (frame.height || 0) : 0;
       node.width = Math.max(1, (frame?.x || 0) + (frame?.width || 0) + 12);
-      node.height = Math.max(frame ? (frame.y || 0) + (frame.height || 0) + 12 : 1, boundary.length ? y + 4 : 1);
+      node.height = Math.max(frameHeight, peers.length ? y + 4 : 1) + 12;
       return;
     }
     let x = 12, y = 12, rowHeight = 0, rowWidth = 0, bottom = 0;

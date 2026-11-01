@@ -7,11 +7,13 @@ import {
   applyProjectPatch,
   listProjectsForMcp,
   readEntity,
+  readEntityContext,
   readProjectMap,
   type ProjectMapScope,
   type EntityTarget,
   type ProjectPatch,
 } from "@/ProjectData/documentWriteService";
+import { projectSearchTypes, searchProject } from "@/ProjectData/projectSearch";
 
 const entityTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
@@ -74,10 +76,14 @@ const projectMapScopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
   z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
 ]);
+const projectSearchScopeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
+]);
 
 function textResult(payload: unknown, isError = false) {
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
+    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
     isError,
   };
 }
@@ -88,7 +94,6 @@ function toolError(error: unknown) {
       {
         error: error.message,
         code: error.code,
-        action: "文件在提交期间被外部修改；重新读取目标实体后重新生成补丁",
       },
       true,
     );
@@ -104,7 +109,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "list_projects",
     {
       title: "列出 Superwork 项目",
-      description: "列出项目目录 ID 与显示名称。",
+      description: "列出可用项目 ID 与名称。",
       inputSchema: z.object({}),
     },
     async () => {
@@ -121,16 +126,21 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_project_map",
     {
       title: "读取项目索引",
-      description: "默认只返回 Environment/Domain 名称与诊断；scope 才展开目标实体索引，includeGraph=true 才返回关系图。",
+      description: "读取项目索引；scope 限定范围。诊断明细和接口图按需返回。",
       inputSchema: z.object({
         projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"),
         scope: projectMapScopeSchema.optional(),
         includeGraph: z.boolean().optional(),
+        includeDiagnostics: z.boolean().optional(),
       }).strict(),
     },
-    async ({ projectKey, scope, includeGraph }) => {
+    async ({ projectKey, scope, includeGraph, includeDiagnostics }) => {
       try {
-        return textResult(await readProjectMap(projectKey, { scope: scope as ProjectMapScope | undefined, includeGraph: includeGraph === true }));
+        return textResult(await readProjectMap(projectKey, {
+          scope: scope as ProjectMapScope | undefined,
+          includeGraph: includeGraph === true,
+          includeDiagnostics: includeDiagnostics === true,
+        }));
       } catch (error) {
         return toolError(error);
       }
@@ -141,15 +151,21 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_entity",
     {
       title: "读取一个项目实体",
-      description: "按稳定 ID 读取指定项目实体。",
+      description: "按 ID 读取项目实体；includeContext 可附带相关接口绑定和诊断。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         target: entityTargetSchema,
-      }),
+        includeContext: z.boolean().optional(),
+      }).strict(),
     },
-    async ({ projectKey, target }) => {
+    async ({ projectKey, target, includeContext }) => {
       try {
-        return textResult(await readEntity(projectKey, target as EntityTarget));
+        if (includeContext) {
+          const response = await readEntityContext(projectKey, target as EntityTarget);
+          return textResult({ entity: response.entity, context: response.context });
+        }
+        const response = await readEntity(projectKey, target as EntityTarget);
+        return textResult({ entity: response.entity });
       } catch (error) {
         return toolError(error);
       }
@@ -160,7 +176,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "apply_project_patch",
     {
       title: "应用项目文档补丁",
-      description: "按稳定 ID 提交局部文档补丁；Core 校验并原子提交，且同步 Interface 图绑定。",
+      description: "批量补丁项目文档；Core 校验、原子写入并同步接口绑定。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         changes: z.array(patchSchema).min(1).max(100),
@@ -168,10 +184,39 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     },
     async ({ projectKey, changes }) => {
       try {
-        return textResult(await applyProjectPatch(
+        const result = await applyProjectPatch(
           projectKey,
           changes as ProjectPatch[],
-        ));
+        );
+        return textResult({
+          ok: true,
+          changed: result.updated,
+          operations: result.applied.length,
+          diagnostics: { errors: result.diagnostics.errors.length, warnings: result.diagnostics.warnings.length },
+        });
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "search_project",
+    {
+      title: "搜索项目文档",
+      description: "以关键词和语义检索项目文档及计划；范围可筛选，返回有限摘录。源码正文按需读取，搜索不请求 GitHub。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"),
+        query: z.string().trim().min(1).max(500).describe("中文或英文自然语言、实体 ID、方法名或源码路径，最多 500 字符"),
+        types: z.array(z.enum(projectSearchTypes)).max(projectSearchTypes.length).optional().describe("可选实体类型过滤"),
+        scope: projectSearchScopeSchema.optional().describe("可选的 Environment 或 Domain 范围"),
+        planScope: z.enum(["all", "roadmap", "current", "published"]).optional().describe("计划范围；published 只查本地已有 Tag Roadmap 快照"),
+        limit: z.number().int().min(1).max(20).default(8).describe("返回条数，默认 8，最多 20"),
+      }).strict(),
+    },
+    async (request) => {
+      try {
+        return textResult(await searchProject(request));
       } catch (error) {
         return toolError(error);
       }

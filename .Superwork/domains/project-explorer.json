@@ -11,15 +11,15 @@
       "sections": [
         {
           "title": "节点粒度",
-          "contentMarkdown": "项目图以 Environment 为节点；Environment 图以 Domain 为最小节点。项目图只描述 Environment 之间的通信，Environment 图只描述本 Environment 内的 Domain 与其边界通信。"
+          "contentMarkdown": "项目图以 Environment 为节点；Environment 图以本地 Domain 为主要节点。与当前 Environment 发生通信的其他 Environment 以折叠节点加入同一图，不展开其 Domain；跨 Environment Interface 则在本地相关 Domain 内显示为 Interface 节点。项目图只描述 Environment 之间的通信，Environment 图描述本 Environment 的 Domain 与边界 Interface。"
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "Environment 图中，当前 Environment 内部调用的 Interface 节点位于其定义 Domain 内；被其他项目内 Environment 的 Domain 调用的 Interface 则以六边形通信标签显示在定义 Environment 框外，并直接连接到定义 Domain，不再重复显示为 Domain 内部 Interface 节点。调用方必须记录真实的 Domain ID；只有项目外的调用方才使用 projectGraph.externalEnvironments。项目图和 Environment 图均从项目图中显式声明的 Interface 关系生成。"
+          "contentMarkdown": "Environment 图中，当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内；其外侧叠加六边形标记，节点总高度与普通 Interface 标签一致。Interface 节点连接到调用方 Environment 的折叠节点。当前 Environment 调用其他 Environment 定义的 Interface 时，在本地调用 Domain 内显示对应的六边形 Interface 入口，来自定义方 Environment 的折叠节点连到入口，入口再连到真实调用 Domain。其他 Environment 仅作为单个折叠节点出现，不展开其 Domain。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。"
         },
         {
           "title": "选择与呈现",
-          "contentMarkdown": "图中的节点和通信标签使用稳定 ID；图不重复显示 Environment/Domain 类型副标题，通信连线只使用 Interface 的主标题。"
+          "contentMarkdown": "图中的 Environment、Domain 和 Interface 节点使用稳定 ID。六边形入口仍指向实际 Interface 定义，点击可导航到其定义文档。通信连线遵循 Interface 声明方指向调用方的依赖方向，并避开 Domain 和 Interface 节点；Environment 节点不展开远端内部结构。Environment 图与文字简介可在内容区域右键切换；切换操作不显示悬停说明。"
         }
       ]
     },
@@ -65,7 +65,7 @@
       "sections": [
         {
           "title": "空间测量",
-          "contentMarkdown": "布局依据当前可用显示区域和实际节点/标签尺寸计算；外层 Environment 框也计入图的总边界，避免只布局内容节点后再缩放整图。"
+          "contentMarkdown": "布局依据当前可用显示区域和实际节点/标签尺寸计算；项目图先从项目详情区域的高度中扣除项目定位卡片的实际测量高度及卡片间距，再将剩余图区域的宽高比传给 ELK 选择横向或纵向布局。Environment 外框也计入图的总边界，避免只布局内容节点后再缩放整图。"
         },
         {
           "title": "布局算法",
@@ -125,11 +125,11 @@
         },
         {
           "name": "ProjectGraphView(props)",
-          "input": "{ graph: ProjectGraph; environmentId?: string; onSelectEnvironment?: (name: string) => void; onSelectDomain?: (id: string) => void; onSelectInterface?: (id: string) => void }",
+          "input": "{ graph: ProjectGraph; projectPurpose?: string; environmentId?: string; onSelectEnvironment?: (name: string) => void; onSelectDomain?: (id: string) => void; onSelectInterface?: (id: string) => void }",
           "output": "ReactElement",
-          "description": "渲染项目关系图或指定 Environment 图；图节点交互回调将选择交给调用方。",
-          "inputExample": "<ProjectGraphView graph={graph} environmentId=\"core\" onSelectDomain={openDomain} onSelectInterface={openInterface} />",
-          "outputExample": "<svg aria-label=\"Core Environment 图\"><EnvironmentFrame /><DomainNodes /><InterfaceNodes /><RelationshipEdges /></svg>"
+          "description": "渲染项目关系图或指定 Environment 图；项目关系图可在图面上方显示 Roadmap 项目定位卡片，图节点交互回调将选择交给调用方。",
+          "inputExample": "<ProjectGraphView graph={graph} projectPurpose={roadmap.purpose} onSelectEnvironment={openEnvironment} />",
+          "outputExample": "<div aria-label=\"项目图\"><section aria-label=\"项目定位\"><h3>项目定位</h3><p>为 Agent 提供项目协作工作台。</p></section><svg><EnvironmentNodes /><CommunicationEdges /></svg></div>"
         },
         {
           "name": "InterfaceFeatureDetails(props)",

@@ -19,7 +19,6 @@ function makeSnapshot() {
     project: {
       id: projectName,
       name: "Sample Project",
-      descriptionMarkdown: "项目简介文本。",
       startupInstructionsMarkdown: "npm run dev",
       projectGraph: {
         environments: [{ id: environmentId, name: "Sample Environment" }],
@@ -80,7 +79,15 @@ async function mountWorkbench(t, query = "") {
     const url = new URL(String(input), "http://localhost/");
     if (url.pathname === "/api/project") return Response.json(makeSnapshot());
     if (url.pathname === "/api/projects") return Response.json({ projects: [{ id: projectName, name: "Sample Project" }] });
-    return Response.json({ tags: [], entries: [], snapshot: null });
+    if (url.pathname === "/api/roadmap" && url.searchParams.has("versions")) return Response.json({ versions: [] });
+    if (url.pathname === "/api/roadmap" && url.searchParams.has("tag")) return Response.json({ tag: url.searchParams.get("tag"), commit: "", launchPlan: null, hasSnapshot: false, hasLaunchPlan: false });
+    if (url.pathname === "/api/roadmap") return Response.json({
+      projectKey: projectName,
+      path: ".Superwork/roadmap.json",
+      document: { schemaVersion: 4, roadmap: { purpose: "", tasks: [] }, launchPlans: { current: { summary: "测试计划", overview: "", tasks: [] } } },
+    });
+    if (url.pathname === "/api/test-runs") return Response.json({ runs: [] });
+    return Response.json({ error: "Not found" }, { status: 404 });
   };
   const root = createRoot(dom.window.document.getElementById("root"));
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));

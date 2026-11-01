@@ -66,7 +66,25 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
     "read_project_test_run",
     "resolve_test_review",
     "run_project_tests",
+    "search_project",
   ]);
+
+  const previousEmbeddingUrl = process.env.SUPERWORK_EMBEDDING_BASE_URL;
+  delete process.env.SUPERWORK_EMBEDDING_BASE_URL;
+  try {
+    const searchResponse = await mcpPost(handler, {
+      jsonrpc: "2.0", id: 10, method: "tools/call",
+      params: { name: "search_project", arguments: { projectKey: "019-superwork", query: "search_project", types: ["operation"], limit: 3 } },
+    });
+    const searchPayload = await readJsonRpc(searchResponse);
+    assert.notEqual(searchPayload.result?.isError, true);
+    const search = JSON.parse(searchPayload.result?.content?.[0]?.text || "{}");
+    assert.equal(search.retrievalMode, "keyword");
+    assert.ok(search.results.some(result => result.id === "search_project"));
+  } finally {
+    if (previousEmbeddingUrl === undefined) delete process.env.SUPERWORK_EMBEDDING_BASE_URL;
+    else process.env.SUPERWORK_EMBEDDING_BASE_URL = previousEmbeddingUrl;
+  }
 
   const compactMapResponse = await mcpPost(handler, {
     jsonrpc: "2.0", id: 5, method: "tools/call",

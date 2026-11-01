@@ -7,10 +7,10 @@ import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from
 
 const ROADMAP_PATH = ".Superwork/roadmap.json";
 const MAX_ROADMAP_BYTES = 100_000;
-const VERSION_CACHE_MS = 30_000;
 const execFileAsync = promisify(execFile);
 const queues = new Map<string, Promise<unknown>>();
-const versionCache = new Map<string, { expiresAt: number; value: Awaited<ReturnType<typeof fetchGitHubLaunchVersions>> }>();
+const versionCache = new Map<string, Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>();
+const versionRequests = new Map<string, Promise<Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>>();
 
 export type RoadmapPatch =
   | { op: "add" | "replace"; path: string; value: unknown }
@@ -156,14 +156,23 @@ async function fetchGitHubLaunchVersions(projectKey: string) {
 
 export async function listGitHubLaunchVersions(projectKey: string, refresh = false) {
   const cached = versionCache.get(projectKey);
-  if (!refresh && cached && cached.expiresAt > Date.now()) return cached.value;
-  const value = await fetchGitHubLaunchVersions(projectKey);
-  versionCache.set(projectKey, { value, expiresAt: Date.now() + VERSION_CACHE_MS });
-  return value;
+  if (!refresh && cached) return cached;
+  const pending = versionRequests.get(projectKey);
+  if (pending) return pending;
+
+  const request = fetchGitHubLaunchVersions(projectKey).then(value => {
+    versionCache.set(projectKey, value);
+    return value;
+  });
+  versionRequests.set(projectKey, request);
+  try { return await request; }
+  finally {
+    if (versionRequests.get(projectKey) === request) versionRequests.delete(projectKey);
+  }
 }
 
 function hasLaunchPlanContent(plan: RoadmapDocument["launchPlans"][string] | undefined): boolean {
-  return Boolean(plan && (plan.overview.trim() || plan.featureUpdates.length || plan.debugAndFixes.length || plan.steps.length || plan.verification.length));
+  return Boolean(plan && (plan.overview.trim() || plan.tasks.length));
 }
 
 async function readHistoricalRoadmap(projectKey: string, commit: string, repository: string): Promise<RoadmapDocument | null> {
@@ -272,8 +281,15 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
   return enqueue(projectKey, async () => {
     if (!patches.length || patches.length > 50) throw new RoadmapError("一次 Roadmap 补丁需要包含 1 到 50 项操作");
     const target = await resolveRoadmapTarget(projectKey, true);
-    let next = await readRoadmapDocument(target);
-    for (const patch of patches) next = applyPatch(next, patch);
+    const rootReplacement = patches.length === 1 ? patches[0] : undefined;
+    let next: RoadmapDocument;
+    if (rootReplacement?.op === "replace" && rootReplacement.path === "") {
+      try { next = parseRoadmapDocument(rootReplacement.value); }
+      catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
+    } else {
+      next = await readRoadmapDocument(target);
+      for (const patch of patches) next = applyPatch(next, patch);
+    }
 
     const serialized = `${JSON.stringify(next, null, 2)}\n`;
     if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 100 KB");

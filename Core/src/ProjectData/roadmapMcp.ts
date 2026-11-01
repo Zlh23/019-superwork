@@ -3,7 +3,7 @@ import { z } from "zod";
 import { applyProjectRoadmapPatch, listGitHubLaunchVersions, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap } from "@/ProjectData/roadmapService";
 
 function result(value: unknown, isError = false) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }], isError };
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }], isError };
 }
 
 function errorResult(error: unknown) {
@@ -16,11 +16,14 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     "list_project_launch_versions",
     {
       title: "列出 Launch Plan 版本",
-      description: "读取项目 GitHub origin 上已推送的 Tags，返回 Tag、commit SHA、GitHub 页面链接和该 Tag 快照中的 Launch Plan summary（最多 12 个字符）。没有历史快照时 summary 为空字符串。Launch Plan 只将远端 Tag 作为已发布版本。",
+      description: "列出已发布 Tags 与 Launch Plan 概述；结果缓存于 Core 内存，refresh=true 强制更新。",
       inputSchema: z.object({ projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"), refresh: z.boolean().optional() }),
     },
     async ({ projectKey, refresh }) => {
-      try { return result(await listGitHubLaunchVersions(projectKey, refresh)); }
+      try {
+        const data = await listGitHubLaunchVersions(projectKey, refresh);
+        return result({ versions: data.versions });
+      }
       catch (error) { return errorResult(error); }
     },
   );
@@ -29,20 +32,16 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     "read_project_launch_plan",
     {
       title: "读取历史 Launch Plan",
-      description: "读取指定 GitHub Tag 指向的 commit 中保存的 .Superwork/roadmap.json 快照，并返回该版本的结构化 Launch Plan（含 12 字以内的 summary）。",
+      description: "读取指定 Tag 的 Launch Plan 快照。",
       inputSchema: z.object({ projectKey: z.string().min(1), tag: z.string().min(1).max(200) }).strict(),
     },
     async ({ projectKey, tag }) => {
       try {
         const plan = await readGitHubLaunchPlan(projectKey, tag);
         return result({
-          projectKey: plan.projectKey,
           tag: plan.tag,
           commit: plan.commit,
-          url: plan.url,
-          launchPlan: plan.launchPlan,
-          hasSnapshot: plan.hasSnapshot,
-          hasLaunchPlan: plan.hasLaunchPlan,
+          plan: plan.launchPlan,
         });
       }
       catch (error) { return errorResult(error); }
@@ -53,13 +52,13 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     "read_project_roadmap",
     {
       title: "读取 Roadmap",
-      description: "读取项目 .Superwork/roadmap.json v3 结构。Roadmap 包含项目定位和带稳定 id、标题、详情、planned/in_progress/completed 状态的项目级任务；Launch Plan 含不超过 12 个字符的 summary、当前版本功能更新、前序已发布版本遗留问题的修复、执行步骤与验证证据。debugAndFixes 只记录从前序版本带入的问题，不记录本版本实施过程中临时发现并解决的调试问题。文件不存在时返回带 schemaVersion 的空结构。",
+      description: "读取当前 Roadmap 与 Launch Plan 文档。",
       inputSchema: z.object({ projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork") }),
     },
     async ({ projectKey }) => {
       try {
         const roadmap = await readProjectRoadmap(projectKey);
-        return result({ projectKey: roadmap.projectKey, path: roadmap.path, document: roadmap.document });
+        return result(roadmap.document);
       }
       catch (error) { return errorResult(error); }
     },
@@ -69,7 +68,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     "apply_project_roadmap_patch",
     {
       title: "修改 Roadmap",
-      description: "用 JSON Patch 的 add、replace、remove 操作更新 .Superwork/roadmap.json。path 使用 JSON Pointer，例如 /roadmap/purpose、/roadmap/tasks/-、/roadmap/tasks/0/status、/launchPlans/current/summary、/launchPlans/current/steps/0/completed；最多 50 项，服务端按项目串行应用，无需 revision。Roadmap 任务结构为 {id, title, details, status}，status 只能是 planned、in_progress、completed；Launch Plan 的 summary 必须在 12 个字符以内，执行事项结构为 {text, completed}。featureUpdates 记录本版本功能更新；debugAndFixes 仅记录修复前序已发布版本遗留的问题，不记录本版本开发中临时发现并解决的调试问题；steps 记录本版本执行步骤。",
+      description: "用 JSON Patch 批量修改当前 Roadmap；返回变更路径，不回显补丁值。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         patches: z.array(z.discriminatedUnion("op", [
@@ -81,8 +80,8 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     },
     async ({ projectKey, patches }) => {
       try {
-        const updated = await applyProjectRoadmapPatch(projectKey, patches);
-        return result({ projectKey: updated.projectKey, path: updated.path, applied: updated.applied });
+        await applyProjectRoadmapPatch(projectKey, patches);
+        return result({ ok: true, changed: patches.map(({ op, path }) => ({ op, path })) });
       }
       catch (error) { return errorResult(error); }
     },

@@ -84,7 +84,7 @@ export type SuperworkEnvironment = {
   domains: SuperworkDomain[];
 };
 export type SuperworkProjectData = {
-  project: { id: string; name: string; descriptionMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };
+  project: { id: string; name: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };
   environments: SuperworkEnvironment[];
   rootErrors: string[];
   rootWarnings: string[];

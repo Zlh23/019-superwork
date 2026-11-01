@@ -448,7 +448,7 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
-    case "project": return new Set(["name", "descriptionMarkdown", "startupInstructionsMarkdown"]);
+    case "project": return new Set(["name", "startupInstructionsMarkdown"]);
     case "environment": return new Set(["name", "introduction"]);
     case "domain": return new Set(["name", "intro"]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
@@ -463,7 +463,6 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
     return {
       id: record.id,
       name: record.name,
-      descriptionMarkdown: record.descriptionMarkdown,
       startupInstructionsMarkdown: record.startupInstructionsMarkdown,
     };
   }
@@ -488,7 +487,7 @@ export type ProjectMapScope = { kind: "environment" | "domain"; id: string };
 
 async function readProjectMapUnlocked(
   projectKey: string,
-  options: { scope?: ProjectMapScope; includeGraph?: boolean } = {},
+  options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean } = {},
 ) {
   const snapshot = await readProjectSnapshotUnlocked(projectKey);
   const includeEntityIndex = Boolean(options.scope);
@@ -531,7 +530,9 @@ async function readProjectMapUnlocked(
         ...(item.bidirectional ? { bidirectional: true } : {}),
       })),
     } } : {}),
-    diagnostics: { errors: snapshot.rootErrors, warnings: snapshot.rootWarnings },
+    diagnostics: options.includeDiagnostics
+      ? { errors: snapshot.rootErrors, warnings: snapshot.rootWarnings }
+      : { errors: snapshot.rootErrors.length, warnings: snapshot.rootWarnings.length },
   };
 }
 
@@ -569,6 +570,57 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
     entity: target.kind === "data" || target.kind === "feature" || target.kind === "interface"
       ? source
       : conciseEntity(target, source),
+  };
+}
+
+async function readEntityContextUnlocked(projectKey: string, target: EntityTarget) {
+  const snapshot = await loadSuperworkProject({ projectName: projectKey });
+  const allDomains = snapshot.environments.flatMap(environment => environment.domains);
+  let entity: unknown;
+  let domainIds: Set<string>;
+  if (target.kind === "project") {
+    entity = conciseEntity(target, snapshot.project);
+    domainIds = new Set(allDomains.map(domain => domain.id));
+  } else if (target.kind === "environment") {
+    const environment = snapshot.environments.find(item => item.id === target.id);
+    if (!environment) throw new DocumentPathError(`找不到 Environment: ${target.id}`);
+    entity = conciseEntity(target, environment);
+    domainIds = new Set(environment.domains.map(domain => domain.id));
+  } else {
+    const domainId = target.kind === "domain" ? target.id : target.domainId;
+    const domain = allDomains.find(item => item.id === domainId);
+    if (!domain) throw new DocumentPathError(`找不到 Domain: ${domainId}`);
+    if (target.kind === "domain") entity = conciseEntity(target, domain);
+    else {
+      const collection = target.kind === "data" ? domain.data : target.kind === "feature" ? domain.features : domain.interfaces;
+      entity = collection.find(item => item.id === target.id);
+      if (!entity) throw new DocumentPathError(`找不到 ${target.kind} 实体: ${target.id}`);
+    }
+    domainIds = new Set([domain.id]);
+  }
+
+  const interfaceBindings = snapshot.project.projectGraph.interfaces.filter(binding =>
+    (target.kind !== "interface" || binding.interfaceId === target.id)
+    && (domainIds.has(binding.definitionDomainId) || binding.callers.some(caller => Boolean(caller.domainId && domainIds.has(caller.domainId)))),
+  );
+  let matchTerms: Set<string>;
+  if (target.kind === "interface") {
+    const iface = entity as { id: string; title?: string; subtitle?: string };
+    matchTerms = new Set([iface.id, iface.title, iface.subtitle].filter((term): term is string => Boolean(term)));
+  } else {
+    matchTerms = new Set<string>(domainIds);
+    for (const domain of allDomains) if (domainIds.has(domain.id)) matchTerms.add(domain.name);
+  }
+  const relevant = (message: string) => [...matchTerms].some(term => term && message.includes(`「${term}」`));
+  return {
+    entity,
+    context: {
+      interfaceBindings,
+      diagnostics: {
+        errors: snapshot.rootErrors.filter(relevant),
+        warnings: snapshot.rootWarnings.filter(relevant),
+      },
+    },
   };
 }
 
@@ -921,12 +973,16 @@ export async function readProjectSnapshot(projectKey: string): Promise<Superwork
   return enqueueProjectOp(projectKey, () => readProjectSnapshotUnlocked(projectKey));
 }
 
-export async function readProjectMap(projectKey: string, options: { scope?: ProjectMapScope; includeGraph?: boolean } = {}) {
+export async function readProjectMap(projectKey: string, options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean } = {}) {
   return enqueueProjectOp(projectKey, () => readProjectMapUnlocked(projectKey, options));
 }
 
 export async function readEntity(projectKey: string, target: EntityTarget) {
   return enqueueProjectOp(projectKey, () => readEntityUnlocked(projectKey, target));
+}
+
+export async function readEntityContext(projectKey: string, target: EntityTarget) {
+  return enqueueProjectOp(projectKey, () => readEntityContextUnlocked(projectKey, target));
 }
 
 export async function applyProjectPatch(

@@ -2,8 +2,169 @@
   "id": "project-validation",
   "environmentId": "core",
   "name": "ProjectValidation",
-  "intro": "负责测试目录的层级覆盖、自动化测试运行、测试证据与运行历史，并提供项目规则的对齐审查能力。测试窗口由 WorkspaceLayout 组合；测试运行结果通过 ProjectData 的 MCP 入口供 Agent 读取。",
-  "data": [],
+  "intro": "负责测试目录的层级覆盖、自动化测试运行、测试证据与运行历史，并提供项目规则的对齐审查能力。测试窗口由 WorkspaceLayout 组合；Agent 通过 MCP 发起和查询测试，具体项目中的测试进程通过报告接收接口向 Core 提交运行结果。",
+  "data": [
+    {
+      "id": "test-run-report",
+      "title": "测试运行报告",
+      "subtitle": "TestRunReport",
+      "descriptionMarkdown": "每次测试运行后持久化的完整报告，保存运行范围、代码提交、汇总状态和全部用例结果；UI 与 MCP 的摘要/分页均从该报告生成。",
+      "fields": [
+        {
+          "name": "schemaVersion",
+          "type": "3",
+          "required": true,
+          "description": "测试报告结构版本。"
+        },
+        {
+          "name": "runId",
+          "type": "string",
+          "required": true,
+          "description": "本次运行唯一 ID，也是报告文件名。"
+        },
+        {
+          "name": "projectKey",
+          "type": "string",
+          "required": true,
+          "description": "所属项目目录 ID。"
+        },
+        {
+          "name": "scope",
+          "type": "TestRunScope",
+          "required": true,
+          "description": "本次运行的 Project、Environment、Domain 或 Interface 范围。"
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "required": true,
+          "description": "启动运行时绑定的 Git commit。"
+        },
+        {
+          "name": "startedAt",
+          "type": "ISO 8601 string",
+          "required": true,
+          "description": "运行开始时间。"
+        },
+        {
+          "name": "finishedAt",
+          "type": "ISO 8601 string",
+          "required": true,
+          "description": "运行结束时间。"
+        },
+        {
+          "name": "state",
+          "type": "passed | failed | untested",
+          "required": true,
+          "description": "根据全部用例状态和报告完整性得出的整体结果。"
+        },
+        {
+          "name": "exitCode",
+          "type": "number | null",
+          "required": true,
+          "description": "测试运行器退出码；未取得退出码时为空。"
+        },
+        {
+          "name": "complete",
+          "type": "boolean",
+          "required": true,
+          "description": "报告是否完整完成。"
+        },
+        {
+          "name": "summary",
+          "type": "TestStatusCounts",
+          "required": true,
+          "description": "用例总数以及通过、失败、未测数量。"
+        },
+        {
+          "name": "cases",
+          "type": "TestCaseResult[]",
+          "required": true,
+          "description": "本次运行的各测试用例结果和证据。"
+        }
+      ]
+    },
+    {
+      "id": "test-case-result",
+      "title": "测试用例结果",
+      "subtitle": "TestCaseResult",
+      "descriptionMarkdown": "测试报告中的单条用例记录，保存预期结果、实际结果、三态状态、关联目标和语义审查证据；MCP 可按 `testId` 单独读取。",
+      "fields": [
+        {
+          "name": "testId",
+          "type": "string",
+          "required": true,
+          "description": "测试用例稳定 ID。"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "用例可读名称。"
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "required": false,
+          "description": "测试源码文件路径。"
+        },
+        {
+          "name": "line",
+          "type": "number",
+          "required": false,
+          "description": "用例在源码文件中的起始行。"
+        },
+        {
+          "name": "state",
+          "type": "passed | failed | untested",
+          "required": true,
+          "description": "用例本次运行的三态结果。"
+        },
+        {
+          "name": "expectedOutput",
+          "type": "string",
+          "required": true,
+          "description": "用例预期的可观察结果。"
+        },
+        {
+          "name": "actualOutput",
+          "type": "string",
+          "required": true,
+          "description": "运行器实际观察到的结果、诊断或异常。"
+        },
+        {
+          "name": "durationMs",
+          "type": "number",
+          "required": false,
+          "description": "用例耗时毫秒数。"
+        },
+        {
+          "name": "targetIds",
+          "type": "string[]",
+          "required": true,
+          "description": "用例覆盖的 Interface、Domain、Environment 或 Project 稳定 ID。"
+        },
+        {
+          "name": "requiresReview",
+          "type": "boolean",
+          "required": true,
+          "description": "结果是否还需要 Agent 进行语义审查。"
+        },
+        {
+          "name": "review",
+          "type": "TestReview",
+          "required": true,
+          "description": "语义审查状态、理由、证据和决定时间。"
+        },
+        {
+          "name": "events",
+          "type": "TestRunEvent[]",
+          "required": true,
+          "description": "运行时采集的诊断、输出和结果事件。"
+        }
+      ]
+    }
+  ],
   "features": [
     {
       "id": "project-validation-rules",
@@ -45,19 +206,19 @@
         },
         {
           "title": "关联目标",
-          "contentMarkdown": "Interface `superwork-mcp-api`。逐项覆盖 list_projects、read_project_map、read_entity、apply_project_patch、read_project_roadmap、apply_project_roadmap_patch、list_project_launch_versions、read_project_launch_plan。"
+          "contentMarkdown": "Interface `superwork-mcp-api`。逐项覆盖 list_projects、read_project_map、read_entity、apply_project_patch、read_project_roadmap、apply_project_roadmap_patch、list_project_launch_versions、read_project_launch_plan、search_project。"
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "验证地图默认精简、按 scope 返回目标索引及按需关系图；检查文档字段和数组子项补丁原子提交、诊断返回；并核对 Roadmap 结构读取、JSON Patch 校验与并发更新，以及 GitHub Tag 对应的历史 JSON 快照。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/documentWriteService.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
+          "contentMarkdown": "验证地图默认精简、按 scope 返回目标索引和按需关系图；检查文档与 Roadmap 补丁原子提交及并发更新；核对 GitHub Tag 快照读取。搜索覆盖中英文精确关键词、语义相似查询、RRF 混排、类型/层级/计划筛选、结果上限、缓存命中与内容变更增量更新、并发请求、Embedding 故障诊断与关键词降级，并断言搜索过程不读取源码正文且不发出 GitHub 请求。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/projectSearch.test.mjs`、`Core/test/features/documentWriteService.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
         },
         {
           "title": "通过标准",
-          "contentMarkdown": "Interface 所有操作与真实输入输出一致；地图可限缩且关系图仅在请求时返回；文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。"
+          "contentMarkdown": "Interface 所有操作与真实输入输出一致；搜索结果按预期命中并融合排序、过滤正确且输出有界；缓存只重算变化条目；Embedding 不可用时关键词检索仍可用并提供诊断；搜索不读源码正文、不请求 GitHub。文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。"
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-10-31\nGit commit：244959f660978c0a97cb58cef160d9f86c499696（工作区含未提交改动）\n证据：`npm run typecheck`、`npm run lint`、`npm test`（132/132）；MCP 默认地图 939 字符、Domain scope 2,008 字符；测试详情默认返回 5/132 项共 5,233 字符且不含事件；失败摘要最多 5 项、每项输入/输出预览≤400 字符；指定 testId 后才返回单用例原始事件。"
+          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：MCP Interface 范围测试 runId 552b5c2f-c2b5-4938-a027-205f94e1a681，21/21 通过；search_project 中英文/语义检索、过滤、融合、缓存及失败降级覆盖通过。npm run typecheck 与 npm run lint 通过。全量 npm test 为 121/138，通过外的 17 项失败在现有 WorkspaceLayout/RoadmapPanel 测试，不属于本次搜索测试；全量测试尚未通过。"
         }
       ]
     },
@@ -179,7 +340,7 @@
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 历史读取。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
+          "contentMarkdown": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 本地快照读取。验证混合搜索条目结构、ProjectData 持久向量缓存 Data 契约、索引哈希更新/删除清理、多 Agent 并发共享和搜索不读取源码正文、不请求 GitHub。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`、`Core/test/features/projectSearch.test.mjs`。"
         },
         {
           "title": "通过标准",
@@ -187,7 +348,7 @@
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：ProjectData Domain 范围测试 runId ab9e837f-4087-4fe0-94a3-57768b55ad5f，45/45 通过。搜索覆盖增量索引、持久向量缓存、并发共用、源码正文不入索引、无 GitHub 网络调用及 Embedding 故障降级。npm run typecheck 与 npm run lint 通过。全量 npm test 为 121/138，通过外的 17 项失败在现有 WorkspaceLayout/RoadmapPanel 测试；全量测试尚未通过。"
         }
       ]
     },
@@ -205,15 +366,15 @@
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "检查项目图、Environment/Domain 图、数据/Feature/Interface 展示、源码树和阅读器；逐条核验真实源码里的跨 Domain 调用与图绑定。自动化证据：`Core/test/features/projectGraphLayout.test.mjs`、`Core/test/features/documents/designDistribution.test.mjs`、`Core/test/features/documents/readerRendering.test.mjs`。\n\n补充自动化证据：`Core/test/features/documents/aspect-features.test.mjs`。"
+          "contentMarkdown": "检查项目图、Environment/Domain 图、数据/Feature/Interface 展示、源码树和阅读器；逐条核验真实源码里的跨 Domain 调用与图绑定。Environment 图需覆盖本地暴露 Interface、外部调用入口、折叠对端 Environment、多对端连接及节点避让。自动化证据：`Core/test/features/projectGraphLayout.test.mjs`、`Core/test/features/documents/designDistribution.test.mjs`、`Core/test/features/documents/readerRendering.test.mjs`、`Core/test/features/documents/aspect-features.test.mjs`。"
         },
         {
           "title": "通过标准",
-          "contentMarkdown": "图中节点和关系都来自有效项目数据；每条图边指向真实契约；图布局失败时仍显示可读的尽力布局及错误提示。"
+          "contentMarkdown": "图中节点和关系都来自有效项目数据；每条图边指向真实契约；跨 Environment Interface 在本地 Domain 内显示且节点高度与普通 Interface 一致；远端 Environment 折叠显示；连线不穿过或被 Domain/Interface 遮挡；图布局失败时仍显示可读的尽力布局及错误提示。"
         },
         {
           "title": "执行记录",
-          "contentMarkdown": "尚无可追溯的执行记录。执行后记录日期、Git commit 或 GitHub Tag、通过/失败/未执行状态，以及具体输出或源码证据。没有实际证据不得标记为通过。"
+          "contentMarkdown": "状态：通过（当前工作区验证，不作为 Tag 证据）\n日期：2026-11-01\nGit commit：7fb5e54881b8913778eff35a3aec37fb4355e37d（测试使用当前未提交工作区）\n证据：ProjectExplorer Domain MCP 测试 runId 1e552a78-86eb-49f8-9cd5-d5fb271dc1f2，52/52 通过。首次运行 runId a42e9822-e512-42f7-9deb-383e70dda6c2 为 48/52；4 项由 RoadmapPanel 测试夹具仍返回旧 API 响应形状导致，夹具已按当前 Roadmap/Launch Plan 响应契约更新并复跑通过。环境图专项测试与阅读器回归测试 9/9 通过；npm run typecheck、npm run lint 通过。通过 MCP 读取全项目关系图诊断 errors=0、warnings=0；Chrome 实际检查 Agent/Core 两侧图，远端 Environment 折叠、接口标签位于相关 Domain 内，布局提示消失。"
         }
       ]
     },
@@ -423,11 +584,11 @@
         },
         {
           "title": "验证方法",
-          "contentMarkdown": "枚举每个 Interface 的定义方和真实调用方，沿源码追踪定义、调用点、参数/结果；检查同 Domain 自调用是否错误建成 Interface、项目图是否引用不存在实体。"
+          "contentMarkdown": "枚举每个 Interface 的定义方和真实调用方，沿源码追踪定义、调用点、参数/结果；检查同 Domain 自调用是否错误建成 Interface、项目图是否引用不存在实体。Environment 图测试同时核验边界 Interface 的定义 Domain、远端 Environment、真实调用 Domain 与图中每段连线一一对应。"
         },
         {
           "title": "通过标准",
-          "contentMarkdown": "每个跨 Domain/Environment 调用都有真实 Interface 与正确图绑定；不虚构调用方或接口；内部实现细节留在 Feature。"
+          "contentMarkdown": "每个跨 Domain/Environment 调用都有真实 Interface 与正确图绑定；Environment 图将其显示在相关本地 Domain 内，并以折叠 Environment 表示对端；所有分段连线遵循真实调用关系；不虚构调用方或接口；内部实现细节留在 Feature。"
         },
         {
           "title": "执行记录",
@@ -515,7 +676,7 @@
         },
         {
           "title": "测试包与 Reporter",
-          "contentMarkdown": "测试通过 ProjectValidation 的本地测试包声明稳定 testId、目标 ID、可读名称及语义审查要求。Reporter 收集每项测试的状态、耗时、诊断、异常、调用栈和 stdout/stderr；Core 持久化完整报告，供 UI 展示和 MCP 按需读取。"
+          "contentMarkdown": "测试通过 ProjectValidation 的本地测试包声明稳定 testId、目标 ID、可读名称及语义审查要求。Reporter 收集每项测试的状态、耗时、诊断、异常、调用栈和 stdout/stderr；测试进程先保存本地完整报告，再 POST 到 Core 的 `/api/test-runs`。ProjectValidation 校验并保存报告、发布变更事件，供 UI 展示和 MCP 按需读取。调用方是运行测试的具体项目进程，`projectKey` 指明报告所属项目。"
         },
         {
           "title": "结果判定",
@@ -527,7 +688,7 @@
         },
         {
           "title": "工作台与 Agent",
-          "contentMarkdown": "测试浮窗展示按文档层级组织的运行结果与完整诊断。测试报告写入或语义审查结论保存后，Core 发布测试数据变更事件；浮窗和 Launch Plan 测试摘要自动更新，不使用定时轮询或手动刷新。连接重建时重新读取最新运行列表及所选运行详情。Agent 可通过 MCP 按 Project、Environment、Domain、Interface 运行；运行返回汇总与最多 5 个失败预览（每项输入/输出最多 400 字符），详情默认每页最多 5 项，随后按 testId 或分页读取用例，只有明确请求 includeRaw 时才返回原始事件。"
+          "contentMarkdown": "测试浮窗展示按文档层级组织的运行结果与完整诊断。具体项目中的测试进程通过报告接收接口提交结果；测试报告写入或语义审查结论保存后，Core 发布测试数据变更事件，浮窗和 Launch Plan 测试摘要自动更新。Agent 通过 MCP 发起测试、读取运行结果和提交语义审查，不作为测试报告的发送方。MCP 运行结果返回汇总与最多 5 个失败预览（每项输入/输出最多 400 字符），详情默认每页最多 5 项，随后按 testId 或分页读取用例，只有明确请求 includeRaw 时才返回原始事件。"
         },
         {
           "title": "发布门禁",
@@ -537,7 +698,7 @@
     },
     {
       "id": "test-interface-project-validation-test-runs",
-      "title": "Interface 测试：测试运行结果",
+      "title": "Interface 测试：测试控制与查询 MCP",
       "sections": [
         {
           "title": "测试层级",
@@ -581,9 +742,9 @@
     },
     {
       "id": "project-validation-test-runs",
-      "title": "测试运行结果",
+      "title": "测试控制与查询 MCP",
       "subtitle": "runProjectTests / listProjectTestRuns / readProjectTestRun / resolveTestReview",
-      "descriptionMarkdown": "## 描述\n通过 MCP 运行 Project、Environment、Domain 或 Interface 范围的测试，并按需读取运行摘要和单项证据。测试报告在 Core 保留完整；默认 MCP 响应分页且省略原始事件。",
+      "descriptionMarkdown": "## 描述\nAgent 通过 Core 的 Streamable HTTP MCP 发起 Project、Environment、Domain 或 Interface 范围的测试，读取运行摘要和单项证据，并提交语义审查结论。测试报告由运行测试的项目进程提交到独立的报告接收接口。MCP 默认分页且省略原始事件。",
       "operations": [
         {
           "name": "runProjectTests",
@@ -596,10 +757,10 @@
         {
           "name": "listProjectTestRuns",
           "input": "{ projectKey, limit? }",
-          "output": "TestRunSummary[]",
+          "output": "{ runs: TestRunSummary[] }",
           "description": "按时间倒序读取最近测试运行的摘要；默认返回 10 项。",
           "inputExample": "{ projectKey: \"019-superwork\", limit: 5 }",
-          "outputExample": "[{ runId: \"run-uuid\", commit: \"40 位 SHA\", state: \"failed\", summary: { total: 6, passed: 5, failed: 1, untested: 0 } }]"
+          "outputExample": "{ runs: [{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, commit: \"40 位 SHA\", state: \"failed\", complete: true, summary: { total: 6, passed: 5, failed: 1, untested: 0 }, startedAt: \"…\" }] }"
         },
         {
           "name": "readProjectTestRun",
@@ -616,6 +777,22 @@
           "description": "为 requiresReview 用例保存带理由和证据的结论；返回精简状态，不重复返回原始运行事件。",
           "inputExample": "{ projectKey: \"019-superwork\", runId: \"run-uuid\", testId: \"review-contract-alignment\", decision: \"rejected\", rationale: \"实现缺少文档声明的错误响应\", evidence: \"Core/src/ProjectData/superworkMcp.ts\" }",
           "outputExample": "{ testCase: { testId: \"review-contract-alignment\", state: \"untested\", review: { state: \"rejected\", rationale: \"实现缺少错误响应\", evidence: \"...\" } } }"
+        }
+      ]
+    },
+    {
+      "id": "test-report-ingress",
+      "title": "测试报告接收",
+      "subtitle": "POST /api/test-runs",
+      "descriptionMarkdown": "## 描述\n接收具体项目中的测试进程提交的完整运行报告，并将其保存到对应的项目运行记录。调用方是运行测试的项目进程，不是 Agent；`projectKey` 标识报告所属项目。",
+      "operations": [
+        {
+          "name": "ingestTestRun",
+          "input": "TestRunReport",
+          "output": "{ runId: string; stored: true }",
+          "description": "提交一个完整的测试运行报告。Core 校验报告结构、项目目录和 Git commit，保存后发布该项目的测试变更事件；报告超过 5 MB 时拒绝请求。",
+          "inputExample": "{ schemaVersion: 3, runId: \"12345678-1234-1234-1234-123456789012\", projectKey: \"019-superwork\", scope: { kind: \"project\" }, commit: \"40 位 Git SHA\", startedAt: \"2026-11-01T08:00:00.000Z\", finishedAt: \"2026-11-01T08:00:12.000Z\", state: \"passed\", exitCode: 0, complete: true, summary: { total: 1, passed: 1, failed: 0, untested: 0 }, cases: [{ testId: \"test-example\", title: \"报告可保存\", state: \"passed\", expectedOutput: \"报告已保存\", actualOutput: \"报告已保存\", targetIds: [\"project-validation\"], requiresReview: false, review: { state: \"not-required\" }, events: [] }] }",
+          "outputExample": "HTTP 201 { runId: \"12345678-1234-1234-1234-123456789012\", stored: true }"
         }
       ]
     }

@@ -5,8 +5,8 @@ import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourc
 import type { LocalProjectOption } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 
-type ProjectRecord = { schemaVersion: number; id: string; name: string; descriptionMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
-const SUPERWORK_SCHEMA_VERSION = 5;
+type ProjectRecord = { schemaVersion: number; id: string; name: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
+const SUPERWORK_SCHEMA_VERSION = 6;
 type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; domainIds: string[] };
 type DataRecord = SuperworkData;
 type FeatureRecord = SuperworkFeature;
@@ -152,7 +152,6 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
     schemaVersion: SUPERWORK_SCHEMA_VERSION,
     id: requiredString(value, "id", source),
     name: requiredString(value, "name", source),
-    descriptionMarkdown: requiredString(value, "descriptionMarkdown", source),
     startupInstructionsMarkdown: requiredString(value, "startupInstructionsMarkdown", source),
     projectGraph: validateProjectGraph(value.projectGraph, source),
     environmentIds: requiredStringArray(value, "environmentIds", source),
@@ -268,7 +267,7 @@ function validateDomain(value: unknown, relative: string, contractErrors: string
   return domain;
 }
 
-async function listDomainSources(root: string, directory: string): Promise<SuperworkDomainSourceFile[]> {
+async function listDomainSources(root: string, directory: string, includeLineCounts = true): Promise<SuperworkDomainSourceFile[]> {
   const files: SuperworkDomainSourceFile[] = [];
   const visit = async (relativeDirectory: string): Promise<void> => {
     const absoluteDirectory = await resolveContainedPath(root, relativeDirectory);
@@ -279,8 +278,8 @@ async function listDomainSources(root: string, directory: string): Promise<Super
       if (entry.isDirectory()) {
         await visit(relativePath);
       } else if (entry.isFile()) {
-        const content = await readSource(root, relativePath);
-        const lineCount = content.length === 0 ? 0 : content.split(/\r\n?|\n/).length;
+        const content = includeLineCounts ? await readSource(root, relativePath) : undefined;
+        const lineCount = content === undefined ? 0 : (content.length === 0 ? 0 : content.split(/\r\n?|\n/).length);
         files.push({ path: relativePath, lineCount });
       }
     }
@@ -300,7 +299,7 @@ async function readSource(root: string, relative: string): Promise<string> {
   return readFile(source, "utf8");
 }
 
-export async function loadSuperworkProject(options: { projectName?: string; root?: string; environmentName?: string }): Promise<SuperworkProjectData> {
+export async function loadSuperworkProject(options: { projectName?: string; root?: string; environmentName?: string; includeSourceLineCounts?: boolean }): Promise<SuperworkProjectData> {
   if (!options.projectName && !options.root) throw new Error("必须指定项目目录名");
   const projectDir = options.root ? path.resolve(options.root) : await resolveProjectDirectory(options.projectName!, process.env.SUPERWORK_PROJECTS_ROOT);
   const dataDir = await resolveContainedPath(projectDir, ".Superwork");
@@ -403,7 +402,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         rootWarnings.push(`Domain「${domain.name}」的源码必须存放在「${expectedDomainDirectory}」目录下`);
       }
       let sourceInventory: SuperworkDomainSourceFile[] = [];
-      try { sourceInventory = await listDomainSources(projectDir, expectedDomainDirectory); }
+      try { sourceInventory = await listDomainSources(projectDir, expectedDomainDirectory, options.includeSourceLineCounts !== false); }
       catch (error) {
         if (!rootWarnings.some(warning => warning.includes(`Domain「${domain.name}」的源码必须存放`))) {
           rootWarnings.push(`读取 Domain「${domain.name}」源码目录失败：${error instanceof Error ? error.message : String(error)}`);
@@ -529,7 +528,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     }
   }
   return {
-    project: { id: project.id, name: project.name, descriptionMarkdown: project.descriptionMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
+    project: { id: project.id, name: project.name, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
     environments: environmentData,
     rootErrors: [...new Set(interfaceErrors)],
     rootWarnings: [...new Set(rootWarnings)],

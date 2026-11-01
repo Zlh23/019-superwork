@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "roadmap": {
-    "purpose": "019 Superwork 为 Agent 创建和维护任意项目提供工作台，让 Agent 能与人协作、查看代码与项目结构，并持久化项目目标和版本计划。",
+    "purpose": "019 Superwork 的目标是为 Agent 创建和推进任意项目提供一个方便的工作台。它让 Agent 可以与人围绕同一份项目计划沟通、澄清需求并持续协作，也把项目目标、决策、结构和后续计划持久化保存，避免关键信息只留在对话中。\n\n工作台将项目组织为 Environment、Domain、Data、Feature 和 Interface，提供项目文档、关系图、源码树与源码阅读器，并支持多栏布局。当前仓库以 Core Environment 实现工作台本身；Core 集中负责 `.Superwork` 文档的读取、校验与写入，并通过本机 Streamable HTTP MCP 向 Agent 提供文档操作。项目和 Environment 图根据已保存的关系数据布局；选中项目时读取完整文档，源码正文则在选择文件后读取。\n\n仓库还包含名为 Agent 的环境，为参与项目的 Agent 提供 Superwork 使用 Skill，说明如何读取文档、查找源码、维护真实关系并通过 MCP 更新项目资料。",
     "tasks": [
       {
         "id": "agent-collaboration-workbench",
@@ -12,7 +12,7 @@
       {
         "id": "project-model-alignment",
         "title": "保持项目模型与代码实现对齐",
-        "details": "维护 Project、Environment、Domain、Feature、Interface 与实际代码之间的对应关系；对代码无法自动判定的语义缺口，提供 Agent 可执行的审查流程。",
+        "details": "维护 Project、Environment、Domain、Feature、Interface 与实际代码之间的对应关系；确保 Environment 图能如实表达边界 Interface 的定义位置、外部 Environment 和调用 Domain，并对代码无法自动判定的语义缺口提供 Agent 可执行的审查流程。",
         "status": "in_progress"
       },
       {
@@ -24,102 +24,327 @@
       {
         "id": "release-plan-history",
         "title": "建立清晰的版本计划记录",
-        "details": "Roadmap 维护项目级任务；Launch Plan 记录当前版本选择的工作和验证结果；GitHub Tag 保存对应版本的计划快照。",
+        "details": "Roadmap 维护项目级任务；Launch Plan 用带完成状态与验收标准的版本任务记录本版本工作；测试结果保存在可追溯的测试运行记录中。",
         "status": "in_progress"
+      },
+      {
+        "id": "agent-project-hybrid-search",
+        "title": "提供项目混合搜索",
+        "details": "让 Agent 能按含义或关键词定位项目文档中的项目定位、Roadmap、Launch Plan、Environment、Domain、Data、Feature、Interface 与操作，并获得可继续读取的实体位置和上下文。",
+        "status": "completed"
+      },
+      {
+        "id": "environment-boundary-interface-visualization",
+        "title": "准确呈现 Environment 边界接口",
+        "details": "Environment 图将跨 Environment Interface 显示为定义 Domain 内的六边形 Interface 节点，并连接到折叠显示的对端 Environment；接收方向的本地六边形节点连接到实际调用 Domain。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "summary": "实时信息更新",
-      "overview": "让前端在项目数据变化后自动呈现最新信息，不再依赖用户点击刷新。覆盖项目与源码索引、Roadmap/版本信息、测试运行结果，并在连接中断后自动恢复和补齐最新状态。",
-      "featureUpdates": [
+      "summary": "检索与边界图",
+      "overview": "完成项目文档混合搜索，并准确呈现 Environment 间的 Interface 边界关系。Environment 图将外部 Interface 作为与普通 Interface 等高的 Domain 内节点，以六边形标记区分；对端 Environment 使用折叠节点表示。接收外部 Interface 的 Environment 图展示本地入口节点，并连接到真实调用 Domain。布局与连线需避开 Domain 和 Interface 节点，图结构与现有 Interface 声明及 projectGraph 绑定一致。",
+      "tasks": [
         {
-          "text": "移除项目工具栏及各数据浮窗中的手动刷新依赖；项目列表、项目详情与源码索引随数据变化自动更新。",
-          "completed": true
+          "id": "correct-environment-interface-call-direction",
+          "title": "修正 Environment 图的接口调用箭头",
+          "details": "图中的箭头表达依赖方向：从 Interface 的声明/提供方指向调用方。Agent 调用 Core MCP 时，项目图箭头应从 Core 指向 Agent；Environment 图内部的接口箭头从被调用 Interface 指向调用方 Domain。",
+          "acceptanceCriteria": [
+            "项目图中 Agent 调用 Core MCP 的依赖箭头从 Core 指向 Agent。",
+            "Environment 图内部跨 Domain 边从被调用 Interface 指向调用方 Domain。",
+            "输入边界由本地提供方 Domain 指向 Interface，输出边界由外部 Interface 指向本地调用方 Domain。",
+            "图结构 Feature 明确记录依赖箭头方向规则。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "修正 ProjectGraphView：项目图通信边从定义 Interface 的 Environment 指向调用方 Environment；Environment 内部边从被调用 Interface 指向调用方 Domain，边界边保持输入/输出的既定连接方向。",
+            "强制刷新 Chrome 页面后检查实际 SVG：Core 位于左侧、Agent 位于右侧；测试控制与查询 MCP 的箭头尖端落在 Agent 一侧。重载后布局仍保持该方向。",
+            "ProjectExplorer 的图结构 Feature 已通过 apply_project_patch MCP 同步调用方/提供方箭头约定，MCP 诊断 errors=0、warnings=0。Core typecheck、目标文件 ESLint 与 git diff --check 通过；自动化测试未运行。"
+          ]
         },
         {
-          "text": "通过 Core 事件流通知项目文档、源码目录和项目清单变更；前端接收更新后刷新受影响的数据，并避免重复请求或旧响应覆盖新状态。",
-          "completed": true
+          "id": "include-purpose-card-in-project-graph-layout",
+          "title": "把项目定位卡片纳入图布局尺寸",
+          "details": "项目图选择横向或纵向布局时，先从项目详情区域的可用高度中扣除项目定位卡片实际高度与间距，再把剩余空间尺寸传给 ELK。",
+          "acceptanceCriteria": [
+            "项目定位卡片高度变化会触发布局空间重新测量。",
+            "项目图方向和目标宽高比根据卡片下方的实际可用区域计算。",
+            "项目定位卡片与项目图作为一张连续内容显示，无横向溢出。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "ProjectGraphView 测量项目定位卡片高度并监听其尺寸变化；方向判定的可用高度扣除卡片高度及卡片上边距、布局间距，再将剩余区域宽高比用于 ELK。",
+            "ProjectExplorer 的“关系驱动的图布局”Feature 已记录项目定位卡片与剩余图区域的尺寸规则；Chrome 页面 HMR 更新后检查了项目定位卡片和项目图的组合显示。",
+            "Core npm run typecheck、目标文件 ESLint、Superwork JSON 解析和 git diff --check 通过；未运行自动化测试。"
+          ]
         },
         {
-          "text": "Roadmap、GitHub Tag 版本列表和测试运行历史/详情自动同步；Core 内部写入即时推送，GitHub 外部版本变化由后台自动检查发现。",
-          "completed": true
+          "id": "separate-test-report-ingress",
+          "title": "区分测试控制与报告来源",
+          "details": "测试 MCP 由 Agent 调用，用于发起、查询和审查；测试 Reporter 在具体项目的测试进程中运行，通过 POST /api/test-runs 把报告发送给 ProjectValidation。项目图分别呈现这两个调用方。",
+          "acceptanceCriteria": [
+            "ProjectValidation 的测试 MCP Interface 只绑定 Agent 的 SuperworkSkills Domain。",
+            "项目图声明“被测项目测试进程”外部 Environment，并将其绑定到独立的测试报告接收 Interface。",
+            "测试报告接收契约与 POST /api/test-runs 的实际输入输出一致，projectKey 标识报告所属项目。",
+            "ProjectValidation 文档区分 Agent 控制/查询与项目测试进程报告提交，项目关系图无诊断警告。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "项目图将 Agent → Core 的“测试控制与查询 MCP”与“被测项目测试进程”→ Core 的“测试报告接收”分别建模；浏览器中确认两条连线和独立接口节点均可见，工具栏诊断为 0。",
+            "ProjectValidation 文档分别说明 MCP 控制/查询契约和 POST /api/test-runs 报告接收契约；报告契约、projectKey 用途与 Core 路由及 ingestTestRun 实现核对一致。",
+            "项目图、Domain 文档与 Launch Plan JSON 解析通过，git diff --check 通过；未运行自动化测试。"
+          ]
         },
         {
-          "text": "事件流断线后自动重连并补齐当前快照；错误状态可见，连接恢复后无需手动刷新即可继续同步。",
-          "completed": true
+          "id": "project-positioning-card",
+          "title": "将项目定位整合进项目图",
+          "details": "将项目详情从 project.json 迁入 roadmap.purpose。项目详情区域始终显示项目图，并在图内上方展示项目定位卡片；Roadmap 面板只呈现项目任务，不重复显示定位。",
+          "acceptanceCriteria": [
+            "roadmap.purpose 是唯一的项目定位来源，项目记录不再保存 descriptionMarkdown。",
+            "项目图与项目定位卡片同处项目详情图面，定位卡片显示在图上方；不再使用右键切换文字详情。",
+            "Roadmap 面板只显示 Roadmap 任务，不单独显示项目定位。",
+            "项目记录结构版本升至 6；项目列表、快照加载、MCP 项目读取与补丁字段契约同步移除项目 descriptionMarkdown，不读取旧版本记录。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            ".Superwork/project.json 结构升至 6；项目简介已迁入 roadmap.purpose，项目快照类型和项目 MCP 实体字段均移除 descriptionMarkdown，旧版本不做回退读取；Roadmap 面板不再渲染 purpose。",
+            "项目图组件在图面上方显示完整项目定位卡片，项目详情始终保持项目图视图，不再通过右键切换文字详情。Chrome 中检查了 019 Superwork 页面，Roadmap 只显示任务，定位卡片与项目图共同显示。",
+            "Core typecheck、修改文件 ESLint、Superwork JSON 解析和 git diff --check 通过；前端警告为 0。未运行自动化测试。"
+          ]
+        },
+        {
+          "id": "roadmap-panel-layout",
+          "title": "为项目任务与当前 Plan 增加状态标签页",
+          "details": "项目任务与当前 Plan 的正文各自使用独立状态页签。项目任务保持进行中、计划中、已完成三类；当前 Plan 使用版本简介、未完成、已完成三类，其中未完成合并进行中与计划中任务。三项页签在同一横向框中等宽填满，采用区别于主文档标签的精致分段控件样式。",
+          "acceptanceCriteria": [
+            "项目任务正文按进行中、计划中、已完成三个状态页签切换；页签显示该状态的任务数，内容只呈现当前状态的任务。",
+            "当前 Plan 正文首个页签为“版本简介”，显示当前所选版本的简介；其余页签为“未完成”和“已完成”，未完成同时包含进行中与计划中版本任务，且各页签显示数量。",
+            "两组页签与详情/源码主内容页签使用明显不同的紧凑按钮式样式，且项目任务与 Plan 的页签选择互不影响。",
+            "项目任务与当前 Plan 的三个页签等宽分配横向容器；标签和数量在不同宽度下保持可辨识，整体与主文档标签视觉区分。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Chrome 页面检查：项目任务三项与当前 Plan 三项均在同一边框内均分宽度；选中态背景清楚，数量保持可见，窄内容按省略号收敛。Plan 的三个页签为版本简介、未完成、已完成；项目任务页签仍为进行中、计划中、已完成。WorkspaceLayout Feature 已记录均分规则。git diff --check 通过；未运行自动化测试。"
+          ]
+        },
+        {
+          "id": "complete-stable-data-catalog",
+          "title": "补齐核心稳定 Data 文档",
+          "details": "按源代码和持久化行为补记 ProjectData、ProjectValidation 与 WorkspaceLayout 中稳定、由各 Domain 所有的 Data 契约。",
+          "acceptanceCriteria": [
+            "持久化模型及稳定契约字段与源代码一致。",
+            "临时 UI 状态和派生视图没有被重复登记为 Data。"
+          ],
+          "status": "completed",
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "MCP 实体索引已复核：ProjectData 5 项、WorkspaceLayout 3 项、ProjectValidation 2 项；ProjectExplorer 与 SuperworkSkills 没有自有持久 Data；Core 文档诊断无错误或警告。"
+          ]
+        },
+        {
+          "id": "maintain-data-audit-skill",
+          "title": "维护 Skill 检查 Data 对齐",
+          "details": "要求全项目维护审查逐个 Domain 盘点稳定 Data，与源码对照字段并识别遗漏、过时记录和错误归属。",
+          "acceptanceCriteria": [
+            "全项目审查覆盖每个 Domain 的 Data 索引。",
+            "字段名称、类型、必填性、含义和代码读写点均有核对规则。",
+            "明确排除临时状态、派生视图、实现辅助类型和跨 Domain 重复模型。"
+          ],
+          "status": "completed",
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "维护审查 Skill 已加入全 Domain Data 盘点、逐字段源码核对、错误归属/过时项检查及临时或派生状态边界；git diff --check 通过。"
+          ]
+        },
+        {
+          "id": "compact-mcp-roundtrips",
+          "title": "精简 MCP 往返内容",
+          "details": "减少 MCP 工具定义与响应中的重复文本和无关字段；让项目索引默认返回诊断数量，按需读取明细；为目标实体提供可选的接口绑定与相关诊断上下文；补丁写入只回传变更摘要。",
+          "acceptanceCriteria": [
+            "Superwork、Roadmap 和测试 MCP 响应使用紧凑 JSON。",
+            "工具说明精简且保留调用所需的核心约束。",
+            "read_project_map 默认返回诊断数量，includeDiagnostics=true 才返回完整明细。",
+            "read_entity 支持 includeContext=true，一次返回目标实体、相关接口绑定和匹配诊断。",
+            "文档补丁响应不回显补丁值或全量诊断，仅返回变更位置、操作数和诊断数量。",
+            "ProjectData 接口文档及项目维护 Skill 与新 MCP 契约一致。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "interface",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "acceptanceEvidence": [
+            "MCP 响应改为紧凑 JSON；项目索引默认仅回传诊断数量，实体读取可按需合并接口绑定与相关诊断，文档补丁返回变更摘要。Roadmap、Superwork、测试 MCP 工具说明及维护 Skill 已同步。Core typecheck、相关文件 ESLint、文档 JSON 解析与 git diff --check 通过；自动化测试套件未运行。"
+          ]
+        },
+        {
+          "id": "launch-plan-task-model",
+          "title": "统一 Launch Plan 任务与验收",
+          "details": "移除独立的执行步骤和自由文本验证清单，以版本任务记录交付说明、完成标准、状态和测试目标；自动化结果留在测试运行记录，人工验收附在对应任务。",
+          "acceptanceCriteria": [
+            "schema v4 仅支持当前 Launch Plan 任务结构，不保留旧字段读取或兼容路径。",
+            "Launch Plan UI 按状态分组任务，展开后显示完成标准、关联目标的测试状态及 commit。",
+            "Roadmap MCP、ProjectData 文档、维护 Skill 与当前计划使用同一结构。",
+            "保留人工验收字段且不复制自动化测试输出。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "interface",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Launch Plan JSON v4 只定义版本任务；步骤和验证证据不再作为顶层清单。MCP 根替换完成当前计划结构迁移，旧结构没有回退读取。",
+            "Launch Plan 面板按任务状态分组，展示完成标准、按目标过滤的测试结果与对应 commit；历史 Tag 只显示其同 commit 的测试证据。",
+            "ProjectData Data 契约、MCP 操作说明与 Superwork Project Workflow Skill 已同步到 v4；Core MCP 文档诊断无错误或警告。",
+            "npm run typecheck、相关文件 ESLint 和 git diff --check 通过；已在 Chrome 工作台检查版本任务内容与测试状态呈现。自动化测试套件未运行。"
+          ]
+        },
+        {
+          "id": "implement-project-hybrid-search",
+          "title": "实现项目级混合搜索",
+          "details": "在 ProjectData MCP 中提供统一搜索入口。索引项目定位、Environment、Domain、Data 字段、Feature 章节、Interface 及操作契约、源码路径、本地 Roadmap、当前 Launch Plan 和本地可用的 GitHub Tag 计划。以加权关键词检索和 Embedding 语义检索并行召回，通过 RRF 排序；缓存索引和文档向量，按内容变化增量更新。搜索不读取源码正文，不因查询触发 GitHub 请求。",
+          "acceptanceCriteria": [
+            "MCP 搜索可按 projectKey、查询词、实体类型、Environment/Domain 范围、计划范围和有界 limit 搜索；结果包含实体类型、稳定 ID、父级路径、命中字段、短摘录及继续读取所需的定位信息，不回传整份 JSON 或源码正文。",
+            "关键词检索对中文、英文、精确名称、ID、签名和路径有效；对名称/标题/标识符加权，并结合匹配字段及短语匹配排序。",
+            "语义检索通过配置的 Embedding HTTP 服务实现，校验健康状态、模型、revision、向量维度和响应；与关键词结果通过 RRF 融合。配置或服务异常时返回关键词结果和明确诊断。",
+            "索引覆盖项目定位、Roadmap 任务、当前 Launch Plan、可从本地已缓存数据读取的 Tag Launch Plan，以及全部 Environment、Domain、Data 字段、Feature 章节、Interface 操作和源码路径元数据；不得把源码正文加入索引。",
+            "索引条目由当前文档结构生成；进程内多 Agent 共用索引，内容哈希使未变化向量复用、仅更新变化条目，并清理已删除项。持久缓存按项目和 Embedding 契约隔离，原子写入并限制文件权限。",
+            "搜索不发起 GitHub 请求；历史 Tag 计划只使用本地已缓存或仓库已有快照的数据，缓存缺失时诊断其不可用，不在查询路径中远程补取。",
+            "为精确与语义命中、过滤和范围、输出上限、增量更新与复用、并发访问、Embedding 故障降级、缓存故障，以及不读源码正文/不请求 GitHub 编写并通过自动化覆盖。",
+            "ProjectData 的 Feature、Interface 契约、维护 Skill 与 MCP Schema 描述同步准确记录索引范围、缓存更新、Embedding 配置、故障诊断和调用限制。",
+            "持久化 Embedding 向量缓存作为 ProjectData 的稳定 Data 契约记录，字段与实际序列化模型一致；临时索引和派生结果不重复登记为 Data。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "interface",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "acceptanceEvidence": [
+            "人工验收：Core MCP 对中文语义查询实测返回 retrievalMode=hybrid，结果可定位到 search_project 与 ProjectData 混合搜索 Feature；ProjectData 文档诊断 errors=0、warnings=0。具体测试运行记录保存在 ProjectValidation 对应 Interface/Domain 测试 Feature。"
+          ]
+        },
+        {
+          "id": "render-cross-environment-interfaces-in-domain-graphs",
+          "title": "在 Environment 图中呈现跨环境接口",
+          "details": "将 Environment 间的边界 Interface 画成实际 Domain 内的六边形 Interface 节点。节点高度与普通 Interface 一致，六边形仅作为边缘标记；接口节点通过连线接到折叠的对端 Environment 节点。被调用 Environment 的图中也展示其接收入口，并从该入口连接到真实使用它的 Domain。",
+          "acceptanceCriteria": [
+            "对端 Environment 在本 Environment 图中以折叠 Environment 节点显示，不展开其内部 Domain。",
+            "跨 Environment Interface 节点放在其所属 Domain 内；六边形是叠加的边缘标记，节点高度与普通 Interface 相同，不占用标题布局空间。",
+            "本地定义并被外部 Environment 调用的 Interface 从定义 Domain 内的节点连到折叠的对端 Environment。",
+            "本地 Environment 调用外部定义 Interface 时，在实际使用的 Domain 内显示六边形入口节点，并从入口连到调用 Domain；对端 Environment 仍以折叠节点显示。",
+            "所有节点和连线均由现有 Interface 定义、调用方绑定及 Environment 关系生成，不创建虚构 Interface；连线不穿过或被 Domain、Interface 节点遮挡。",
+            "ProjectExplorer Domain 图测试通过；MCP 全项目关系图诊断无新增错误或警告。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "人工验收：在 Chrome 分别查看 Agent 与 Core Environment 图。Agent 图将 Core 显示为折叠对端，Superwork MCP 与测试控制入口以等高六边形标记显示在实际调用 Domain 内；Core 图将 Agent 折叠显示，Superwork MCP 与测试报告接口显示在各自定义 Domain 内。入口与对端/本地 Domain 的连线均可见，布局提示消失。"
+          ]
+        },
+        {
+          "id": "remove-environment-toggle-hover-hint",
+          "title": "移除图切换悬停提示",
+          "details": "移除 Environment 图与文字详情容器上的右键切换说明 tooltip，保留右键切换行为。",
+          "acceptanceCriteria": [
+            "鼠标悬停在 Environment 图或文字详情区域时不出现右键切换说明。",
+            "右键菜单事件仍阻止浏览器默认菜单，并在 Environment 图和文字详情之间切换。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "EnvironmentPanel 已移除容器的 title 悬停文案；onContextMenu 仍调用 preventDefault 并在 diagram/description 间切换。源码检索确认该提示文案不再存在；git diff --check 通过。"
+          ]
+        },
+        {
+          "id": "separate-plan-test-counts-with-slashes",
+          "title": "用斜杠分隔测试计数",
+          "details": "当前 Plan 标题栏的测试汇总按通过、失败、未测顺序显示，数字之间使用斜杠分隔并保留各自状态色。",
+          "acceptanceCriteria": [
+            "Plan 测试汇总显示为通过数 / 失败数 / 未测数，斜杠为中性色，三个数字保持各自状态色。"
+          ],
+          "status": "completed",
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Chrome 页面检查：当前 Plan 测试统计显示为 52 / 0 / 13，三个数字分别保持绿色、红色、黄色，斜杠使用中性色。WorkspaceLayout Feature 已同步规则；git diff --check 通过，未运行自动化测试。"
+          ]
         }
-      ],
-      "debugAndFixes": [
-        {
-          "text": "修复前序版本遗留的 ProjectData 与 ProjectValidation 循环依赖：测试 MCP 工具由 ProjectValidation 注册，并由同一 MCP 路由统一组合；保留 Validation 单向依赖 ProjectData。",
-          "completed": true
-        }
-      ],
-      "steps": [
-        {
-          "text": "盘点前端所有手动刷新控件与数据读取源，列出项目快照、源码索引、Roadmap/Tag 和测试数据各自的更新触发点。",
-          "completed": true
-        },
-        {
-          "text": "定义统一的 Core 实时变更事件与重连后补齐机制，覆盖文件监听、MCP/HTTP 文档写入、测试报告落盘及项目清单变化。",
-          "completed": true
-        },
-        {
-          "text": "让工作台、Roadmap 窗口和测试窗口订阅相关事件并刷新受影响数据；为 GitHub Tag 更新加入自动后台同步。",
-          "completed": true
-        },
-        {
-          "text": "移除成功路径上的手动刷新按钮，保留明确的错误恢复状态；处理事件去重、请求竞态、断线重连与无关项目隔离。",
-          "completed": true
-        },
-        {
-          "text": "增加事件推送、订阅清理、重连补齐和跨窗口数据更新的测试；运行 typecheck、lint 与全量测试，并在浏览器验证实时行为。",
-          "completed": true
-        }
-      ],
-      "verification": [
-        "npm run typecheck：通过。",
-        "npm run lint：通过，无错误和告警。",
-        "npm test：133 项通过，0 项失败。",
-        "浏览器验证：通过 MCP 修改 Roadmap 后，打开的 Roadmap 窗口自动显示新增验证内容；测试汇总从旧结果自动更新为 133 通过、0 失败。",
-        "项目文档、源码索引和测试结果通过 Core 事件流推送；GitHub Tag 列表在 Roadmap 窗口打开时每 30 秒后台检查。"
       ]
-    },
-    "next": {
-      "summary": "路线图与测试",
-      "overview": "将 Roadmap 从浮动窗口迁入主布局最左侧；重新设计测试结果与代码改动之间的对应关系。代码发生变化后，只让受影响范围内的测试结果失效并恢复为未测，保留有证据表明仍有效的未受影响测试。先确定影响范围、失效传播和测试证据绑定规则，再实现并验证。",
-      "featureUpdates": [
-        {
-          "text": "将 Roadmap 从独立浮动窗口改为主布局最左侧的常驻区域。",
-          "completed": false
-        },
-        {
-          "text": "代码改动后按影响范围使相关测试结果失效；未受影响的测试继续保留有效状态，并能辨明测试对应的代码版本。",
-          "completed": false
-        }
-      ],
-      "debugAndFixes": [],
-      "steps": [
-        {
-          "text": "设计代码变更与测试结果的绑定方式，明确怎样判定改动影响的 Interface、Domain、Environment 和 Project 测试。",
-          "completed": false
-        },
-        {
-          "text": "定义受影响测试失效及未受影响测试保留的规则、状态呈现与 MCP 查询行为。",
-          "completed": false
-        },
-        {
-          "text": "将 Roadmap 从浮动窗口迁入主布局最左侧，并按确定的规则实现测试结果失效与更新。",
-          "completed": false
-        },
-        {
-          "text": "验证测试结果与代码版本对应准确，改动后只清除受影响测试，并检查 Roadmap 主布局操作正常。",
-          "completed": false
-        }
-      ],
-      "verification": []
     }
   }
 }

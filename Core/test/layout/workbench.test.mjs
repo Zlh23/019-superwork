@@ -11,7 +11,7 @@ import {InterfaceFeaturePane} from '../../src/ProjectExplorer/components/Interfa
 import {readPersistedLayout,writePersistedLayout} from '../../src/WorkspaceLayout/layoutSettings.ts';
 import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../src/WorkspaceLayout/workspace/workbenchLayoutTree.ts';
 import {WorkspaceLayoutProvider} from '../../src/WorkspaceLayout/workspace/WorkspaceLayout.tsx';
-const projectSnapshot={project:{id:'sample',name:'sample',descriptionMarkdown:'简介',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};
+const projectSnapshot={project:{id:'sample',name:'sample',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};
 test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
@@ -27,7 +27,7 @@ test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  assert.ok(document.querySelector('.workbench-source-panel__header'));
  assert.equal(document.querySelector('.workbench-left > .workbench-toolbar'),null);
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
- assert.equal((html.match(/role="separator"/g)||[]).length,4);
+ assert.equal((html.match(/role="separator"/g)||[]).length,5);
 });
 test('workbench toolbar does not expose a page refresh control',async t=>{
  const virtualConsole=new VirtualConsole();
@@ -38,8 +38,11 @@ test('workbench toolbar does not expose a page refresh control',async t=>{
  const snapshot=projectSnapshot;
  globalThis.fetch=async input=>{
   const url=new URL(String(input),'http://localhost/');
-  if(url.pathname==='/api/projects')return Response.json({projects:['sample','020']});
+  if(url.pathname==='/api/projects')return Response.json({projects:[{id:'sample',name:'sample'},{id:'020',name:'020'}]});
   if(url.pathname==='/api/project')return Response.json(snapshot);
+  if(url.pathname==='/api/roadmap' && url.searchParams.has('versions'))return Response.json({repository:'Zlh23/019-superwork',versions:[]});
+  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:4,roadmap:{purpose:'',tasks:[]},launchPlans:{current:{summary:'暂无计划',overview:'',tasks:[]}}}});
+  if(url.pathname==='/api/test-runs')return Response.json({runs:[]});
   return Response.json({});
  };
  const root=createRoot(dom.window.document.getElementById('root'));
@@ -66,6 +69,9 @@ test('project stream reconnect automatically retries a failed project snapshot',
    if(projectRequests===1)return Response.json({error:'本地项目数据服务暂不可用'},{status:503});
    return Response.json(snapshot);
   }
+  if(url.pathname==='/api/roadmap' && url.searchParams.has('versions'))return Response.json({repository:'Zlh23/019-superwork',versions:[]});
+  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:4,roadmap:{purpose:'',tasks:[]},launchPlans:{current:{summary:'暂无计划',overview:'',tasks:[]}}}});
+  if(url.pathname==='/api/test-runs')return Response.json({runs:[]});
   return Response.json({});
  };
  const root=createRoot(dom.window.document.getElementById('root'));
@@ -84,7 +90,8 @@ test('project stream reconnect automatically retries a failed project snapshot',
  assert.equal(dom.window.document.querySelector('.workbench-error'),null);
 });
 test('layout split defaults are defined by the shared workbench tree',()=>{
- assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.324,.676]);
+ assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.22,.78]);
+ assert.deepEqual(findSplitDefinition('mainWorkbench').sizes,[.324,.676]);
  assert.equal(findSplitDefinition('environmentContent'),undefined);
  assert.deepEqual(findSplitDefinition('readerComposition').sizes,[.28,.72]);
  assert.deepEqual(findSplitDefinition('readerTop').sizes,[.55,.45]);
@@ -136,13 +143,13 @@ test('saved workbench ratios restore within the supported numeric range',t=>{
  globalThis.window=dom.window;
  globalThis.localStorage=dom.window.localStorage;
  t.after(()=>{dom.window.close();globalThis.window=saved.window;globalThis.localStorage=saved.localStorage;});
- writePersistedLayout({splits:{workspace:[.6,.4],readerComposition:[.7,.3]}});
+ writePersistedLayout({splits:{workspaceShell:[.6,.4],readerComposition:[.7,.3]}});
  const loaded=readPersistedLayout();
- assert.deepEqual(loaded.splits.workspace,[.6,.4]);
+ assert.deepEqual(loaded.splits.workspaceShell,[.6,.4]);
  assert.deepEqual(loaded.splits.readerComposition,[.7,.3]);
- writePersistedLayout({splits:{workspace:[1.5,-1],sourceReader:[Number.NaN,Number.NaN]}});
+ writePersistedLayout({splits:{workspaceShell:[1.5,-1],sourceReader:[Number.NaN,Number.NaN]}});
  const loaded2=readPersistedLayout();
- assert.ok(loaded2.splits.workspace.every(value=>value>0&&value<1));
- assert.ok(Math.abs(loaded2.splits.workspace.reduce((sum,value)=>sum+value,0)-1)<1e-9);
+ assert.ok(loaded2.splits.workspaceShell.every(value=>value>0&&value<1));
+ assert.ok(Math.abs(loaded2.splits.workspaceShell.reduce((sum,value)=>sum+value,0)-1)<1e-9);
  assert.deepEqual(loaded2.splits.readerComposition,[.28,.72]);
 });
