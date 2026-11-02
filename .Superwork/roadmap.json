@@ -25,7 +25,7 @@
         "id": "release-plan-history",
         "title": "建立清晰的版本计划记录",
         "details": "Roadmap 维护项目级任务；当前 Plan 在发布前明确本版本交付，并预先指定符合 alpha-数字.数字 格式的 GitHub Tag。发布时使用已指定的 Tag 固化当前计划快照，避免版本号只在上传动作发生时才确定。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "agent-project-hybrid-search",
@@ -49,357 +49,37 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-1.28",
-      "summary": "版本计划",
-      "overview": "完成项目任务与版本计划的分工和发布闭环。Roadmap 记录项目长期目标；当前 Plan 记录本版本选择完成的工作，并随 GitHub Tag 固化为版本记录。",
+      "tag": "alpha-1.29",
+      "summary": "测试结果失效",
+      "overview": "让测试状态随代码变更及时失效，并保留未受影响的测试结果。",
       "tasks": [
         {
-          "id": "establish-clear-version-plans",
-          "title": "建立清晰的版本计划",
-          "details": "核对并补齐 Roadmap、当前 Plan、GitHub Tag 版本记录之间的工作流，使项目级目标、当前版本交付和已发布版本计划各自清楚且可追溯。",
+          "id": "invalidate-stale-test-results-after-code-change",
+          "title": "代码变更后失效受影响测试",
+          "details": "将测试证据绑定到实际代码状态。代码变化后只让受影响的测试回到未测，未受影响的测试继续保留结果；界面汇总与 MCP 查询都应反映最新状态。",
           "acceptanceCriteria": [
-            "Roadmap 只记录项目级目标与项目任务；当前 Plan 只记录所选版本的交付任务、状态、验收标准和测试目标。",
-            "当前 Plan 的版本简介与任务状态正确呈现；任务详情保持折叠，已完成和未完成任务分别可查。",
-            "GitHub Tag 版本选择显示该 Tag 快照中的版本简介和 Plan；缺少历史计划时明确显示未记录，不伪造概述。",
-            "发布前当前 Plan 的任务状态和测试证据与将发布的代码提交一致；Tag 固化当前计划，发布后工作区切换到下一版本的当前 Plan。",
-            "自动化覆盖 Roadmap/Plan 文档读取与修改、Tag 快照读取、版本选择及发布后当前 Plan 更新；相关 ProjectData、WorkspaceLayout 与 ProjectValidation 文档和测试保持对齐。"
+            "测试运行记录能区分提交版本与工作区代码状态；存在未提交源码变更时，不把基于旧代码状态的通过结果显示为当前通过。",
+            "根据测试目录的源码文件和目标绑定识别受影响的测试；文件与测试影响关系无法确定时，按最近的共同父级保守失效。",
+            "源码变化只将受影响测试重置为未测，保留其他测试的通过或失败状态；界面状态仍只有通过、失败、未测三种。",
+            "Interface、Domain、Environment、Project 各层汇总与折叠节点计数随失效结果即时更新，历史测试报告仍可查询。",
+            "MCP 测试运行与查询、工作区变化通知和测试 UI 的状态一致；自动化覆盖单文件变更、多目标变更、无关文件变更及无法判定影响范围的情况。"
           ],
           "status": "planned",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "acceptanceEvidence": []
-        },
-        {
-          "id": "harden-test-report-contract",
-          "title": "加固测试报告契约",
-          "details": "让测试报告入口严格校验完整报告结构、状态与汇总一致性，并保证并发语义审查不会互相覆盖。",
-          "acceptanceCriteria": [
-            "测试报告及 TestCase、Review、Event、Scope 等嵌套结构具有完整运行时校验；非法字段、缺字段及不一致汇总无法进入报告存储。",
-            "整体状态、用例状态、退出码、complete 与 summary 之间满足一致规则；UI 与 MCP 读取到的结果可信。",
-            "同一运行报告的并发语义审查按串行读改写处理，不丢失其他用例的审查结论。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "测试报告嵌套结构与汇总约束已加入运行时 schema；报告写入校验并发审查串行化。"
-          ]
-        },
-        {
-          "id": "align-data-and-interface-docs",
-          "title": "对齐数据与接口契约",
-          "details": "补齐关键嵌套 Data 结构，修正文档中的 MCP 操作名，并把当前 Plan 的唯一键约束落实到运行时 schema。",
-          "acceptanceCriteria": [
-            "Roadmap Data 描述包含 LaunchPlan.summary 与 overview；测试 Data 说明 Scope、Summary、Review 和 Event 的字段及约束。",
-            "ProjectValidation MCP Interface 使用实际注册的 snake_case 工具名，操作清单与实际工具逐项一致。",
-            "roadmap.json 只允许 launchPlans.current；额外版本键被 schema 拒绝。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "ProjectData 与 ProjectValidation Data、MCP 工具名和 current-only Roadmap schema 已对齐；旧 tag-keyed 读取回退已移除。"
-          ]
-        },
-        {
-          "id": "bound-test-history-reads",
-          "title": "限制测试历史读取",
-          "details": "避免查询最近测试运行时读取并解析所有历史报告；在历史规模增长时仍保持有界的 I/O 和内存占用。",
-          "acceptanceCriteria": [
-            "查询 limit 条记录时只读取获取这些记录所需的报告文件，不对全历史报告执行无界 Promise.all。",
-            "排序稳定、limit 边界与 MCP 和 UI 调用保持一致；单份坏报告不会阻断其余有效记录读取。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "测试历史使用有序元数据索引；列表仅读取 limit 范围内报告，索引失效时按批重建。"
-          ]
-        },
-        {
-          "id": "separate-heavy-module-responsibilities",
-          "title": "拆分高复杂度模块职责",
-          "details": "将文档读写服务和图布局/呈现中相互独立的职责拆分到清晰模块，保持现有接口与行为不变。",
-          "acceptanceCriteria": [
-            "文档存储安全、项目文档/补丁服务和查询组装职责有明确模块边界，不再集中于单个超大服务文件。",
-            "图关系模型、布局输入/路由和 SVG 呈现职责可独立定位与审查。",
-            "跨 Domain 依赖方向、项目 Interface 契约和当前 UI 行为保持不变。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "文档存储事务与项目图 SVG 呈现拆分到独立模块；Core typecheck、lint 通过，项目文档诊断为 0 错误、0 警告。"
-          ]
-        },
-        {
-          "id": "preassign-current-tag",
-          "title": "发布前指定当前 Tag",
-          "details": "让工作区在发布前就显示并保存本版本将使用的 Tag；统一简化 Tag 格式，避免在执行上传时才临时决定版本号。",
-          "acceptanceCriteria": [
-            "当前 Plan 区域不显示冗余标题，保留 Tag 选择框与测试按钮。",
-            "当前工作区选项显示为“当前 Tag（New）”，表达它是尚未发布的工作版本。",
-            "当前 Plan 可在发布前指定 Tag；发布操作使用已保存的 Tag，不能要求用户只在上传时才命名版本。",
-            "新建或发布 Tag 只接受 alpha-数字.数字 格式，不带额外的 .patch 段；现有历史 Tag 仍可浏览。",
-            "Tag 名称在 Roadmap、前端选择项和发布入口之间保持一致。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            }
-          ],
-          "acceptanceEvidence": [
-            "Plan 已预先指定 alpha-1.28（基于最近发布的 alpha-1.27.000）；选择器显示“当前 Tag（New）· alpha-1.28”，release:tag 从已提交的当前 Plan 读取并限制为 alpha-数字.数字。Core typecheck、lint、脚本语法检查和项目诊断均通过。"
-          ]
-        },
-        {
-          "id": "stop-test-report-index-rebuild-loop",
-          "title": "停止测试历史索引重复重建",
-          "details": "当历史报告目录含有当前版本不识别的旧报告时，测试历史读取不能反复重建索引并触发项目变更刷新；保留原始报告文件。",
-          "acceptanceCriteria": [
-            "包含当前 schema 无法读取的历史报告时，索引只在首次发现不一致时重建一次；后续列表读取不再写入索引。",
-            "索引重建期间的临时文件和测试历史目录变更不会触发项目工作区快照刷新循环。",
-            "测试历史列表稳定返回所有可读取的当前格式报告；旧格式文件保留，不被静默删除或误报为当前报告。",
-            "在开发服务器运行期间，连续读取项目和测试历史不产生持续的高频 API 请求，服务端内存保持稳定。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            }
-          ],
-          "acceptanceEvidence": [
-            "测试历史索引升级为 schemaVersion 2，使用 ignoredRunIds 记录不受当前格式支持的旧报告；019-superwork 目录中 33 份有效报告和 7 份旧报告均已稳定索引，旧文件保留。ProjectData 文件监听忽略 Core/test-results 生成目录，测试写入仍由 ProjectValidation 显式发送 tests 事件。",
-            "Core npm run typecheck 通过；GET /api/project 与 GET /api/test-runs 均返回 HTTP 200，列表读取前后索引 inode、大小和修改时间不变。SSE 4 秒观察仅收到 ready/snapshot，没有重复变更事件；空闲 5 秒服务日志无 API 请求。重启后 Next 子进程约 724 MiB RSS，较修复前约 11.9 GiB 回落。未运行自动化测试。"
-          ]
-        },
-        {
-          "id": "separate-agent-rules-from-project-records",
-          "title": "明确 Skill 与项目文档的内容归属",
-          "details": "区分 Agent 可复用的工作规则、Core 可执行的项目规则，以及项目事实与测试证据的记录位置；减少 Skill 与 Superwork Feature 中重复维护的说明。",
-          "acceptanceCriteria": [
-            "Workflow Skill 明确区分 Skill、ProjectValidation Feature、Data、Feature/Interface 与测试记录的职责，且不重复抄录项目专属规则。",
-            "Maintenance Review Skill 保留审查方法与证据格式，并将项目专属判定标准指向 ProjectValidation 的权威规则。",
-            "SuperworkSkills Feature 描述 Skill 的职责和入口，不重复呈现逐步操作指南；ProjectValidation 保留其实际执行/判定的项目规则。",
-            "根目录 AGENTS.md 明确按任务加载相应 Skill，避免要求每个任务无差别读取全部 Skill。",
-            "Skill 与项目文档相互引用的稳定 ID 和路径准确，文档诊断无错误或警告。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "superwork-skills"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            }
-          ],
-          "acceptanceEvidence": [
-            "两份 Skill 已明确将项目专属目录、契约、测试和发布要求委托给 ProjectValidation Feature `project-validation-rules`；保留通用工作与审查方法。根 AGENTS.md 增加按任务加载 Skill 的指引，SuperworkSkills 的两项 Feature 改为职责与入口说明。MCP 补丁和 scoped diagnostics 均为 0 错误、0 警告；两份 Skill 的 quick_validate 均通过，git diff --check 通过。未运行自动化测试。"
-          ]
-        },
-        {
-          "id": "shorten-current-version-selector-label",
-          "title": "精简当前版本选择项名称",
-          "details": "将 Plan 版本选择器中的当前工作版本选项改为“当前版本号（New）”，去掉冗长的当前 Tag 和预分配 Tag 拼接文案。",
-          "acceptanceCriteria": [
-            "当前版本选项显示为“当前版本号（New）”，不附加预分配 Tag 造成名称过长。",
-            "历史 GitHub Tag 选项及选择行为保持不变。",
-            "WorkspaceLayout 的计划文档与界面文案一致。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "版本选择器的当前项现显示为“当前版本号（New）”，不再将预分配 Tag 拼进选项名称；GitHub Tag 列表不变。前端可访问性树确认新文案、类型检查通过，WorkspaceLayout 文档 MCP 补丁诊断为 0 错误、0 警告。"
-          ]
-        },
-        {
-          "id": "show-version-summary-in-selector-menu",
-          "title": "优化版本选择器的收起与展开显示",
-          "details": "收起状态只显示当前选中的版本号；展开菜单时展示各版本号和对应简介，便于保持工具栏紧凑并选择历史版本。",
-          "acceptanceCriteria": [
-            "选择器收起时只显示被选中的版本号，不显示“New”标记或版本简介。",
-            "展开菜单时每个可选版本同时显示版本号和对应的版本简介；当前工作版本有已填简介时也正确显示。",
-            "切换当前计划或历史版本的行为不变，键盘与屏幕阅读器可正常使用。",
-            "WorkspaceLayout 文档准确描述收起态和菜单选项的信息。",
-            "展开菜单使用加宽的浮动面板，版本号和简介保持在同一行；收起按钮保持短，只显示版本号。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "版本选择器已改为紧凑按钮，收起时只显示所选版本号；展开菜单显示版本号和简介，当前工作版本带 New 标记。前端确认当前按钮显示 alpha-1.28，菜单同时显示 alpha-1.28 / 版本计划及历史 Tag / 简介；键盘方向键、Home/End 和 Escape 可操作。Core typecheck 通过，WorkspaceLayout 文档诊断 0 错误、0 警告。",
-            "版本选择按钮保持紧凑宽度；展开菜单以 420px 浮动面板显示，越过左侧 Plan 栏不被裁切，版本号与简介同一行。浏览器已确认当前版本和历史版本行布局。"
-          ]
-        },
-        {
-          "id": "link-current-version-tasks-to-documents",
-          "title": "为当前版本任务关联项目文档",
-          "details": "在每个当前版本任务中记录受该任务影响或修改的项目文档，并在任务卡片中清楚展示关联目标。",
-          "acceptanceCriteria": [
-            "当前版本任务可记录受影响的 Environment、Domain、Data、Feature 与 Interface 文档；Roadmap/Plan 契约校验类型、稳定 ID 与所属 Domain。",
-            "Roadmap/Plan 契约校验关联文档的类型、稳定 ID 与所属 Domain；无效引用不会进入文档。",
-            "任务详情展示关联文档名称和类型，让人能看出该任务改动了项目的哪些文档。",
-            "对 Domain 简介、Feature、Interface 等引用能准确定位到原文档；相关 WorkspaceLayout 文档描述保持一致。"
-          ],
-          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "data",
-              "domainId": "project-data",
-              "id": "project-roadmap-document"
+              "domainId": "project-validation",
+              "id": "test-run-report"
             },
             {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "CurrentVersionTask.relatedDocuments 已成为必填字段，稳定 ID 与类型由 schema 校验；Roadmap MCP 写入时核验目标文档存在及 Domain 归属，未关联时使用空数组。",
-            "当前版本任务卡片显示关联文档类型和名称；浏览器中点击 ProjectData Data 与 WorkspaceLayout Feature 均准确切换到对应详情。Core npm run typecheck 与 git diff --check 通过；未运行自动化测试。"
-          ]
-        },
-        {
-          "id": "move-project-toolbar-to-project-task-header",
-          "title": "将项目工具栏并入项目任务栏",
-          "details": "把项目选择和警告控件放入左侧项目任务区域的标题栏，并保留源码文件区域标题。",
-          "acceptanceCriteria": [
-            "项目选择下拉框位于项目任务标题栏最左侧，警告控件紧随其后。",
-            "项目任务项数在标题栏最右侧；“项目任务”标题保留并与项数在右侧排列。",
-            "右侧源码文件区域不再重复显示项目选择与警告控件，源码文件标题仍可见。",
-            "项目切换与警告打开行为保持正常。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "workbench-toolbar-diagnostics"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "项目选择与警告已移入左侧项目任务区域顶部行，顺序为项目选择、警告、右侧项目任务标题与项数；源码文件区域仅保留源码标题及实时连接状态。浏览器可访问性树与截图确认布局及控件仍可操作。WorkspaceLayout 工具栏 Feature 文档已同步。Core npm run typecheck、git diff --check 通过；MCP 文档诊断 0 错误、0 警告。"
-          ]
-        },
-        {
-          "id": "separate-project-validation-test-catalog",
-          "title": "分离 ProjectValidation 功能与测试目录",
-          "details": "精简 ProjectValidation 的 Feature 列表，将测试套件按 Interface、Domain、Environment、Project 层级纳入独立测试目录；把项目通用规则与功能行为分开维护。",
-          "acceptanceCriteria": [
-            "ProjectValidation 的 Feature 只记录连贯的系统能力；Interface、Domain、Environment、Project 测试套件不再伪装成 Feature。",
-            "测试目录具有稳定 testId、测试层级、关联目标、测试文件和预期结果；Reporter 从测试目录绑定报告数据，不再按 Feature 标题和 Markdown 文本推导。",
-            "测试结果 UI 仍按 Interface → Domain → Environment → Project 展示，并保留目标覆盖、通过/失败/未测汇总及筛选能力。",
-            "项目级通用规则集中在唯一的 ProjectValidation 规则记录；具体测试条目只描述自身目标、预期和验证方式。",
-            "ProjectValidation 的 Data、Feature、Interface 关系及源码实现相互对应，文档诊断无错误或警告。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
+              "kind": "data",
+              "domainId": "project-validation",
+              "id": "test-case-result"
             },
             {
               "kind": "data",
               "domainId": "project-validation",
               "id": "test-catalog"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "project-validation-rules"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "hierarchical-test-catalog"
             },
             {
               "kind": "feature",
@@ -412,9 +92,9 @@
               "id": "test-results-tree-and-status-summary"
             },
             {
-              "kind": "feature",
+              "kind": "interface",
               "domainId": "project-validation",
-              "id": "tag-release-quality-gate"
+              "id": "project-validation-test-runs"
             }
           ],
           "testTargets": [
@@ -428,12 +108,10 @@
             },
             {
               "kind": "domain",
-              "id": "project-explorer"
+              "id": "workspace-layout"
             }
           ],
-          "acceptanceEvidence": [
-            "ProjectValidation 仅保留 5 项实际能力；20 个测试条目移入结构化 testCatalog（Interface 7、Domain 6、Environment 2、Project 5；其中 5 项为人工验证）。Core 35 个 .test.mjs 文件全部被目录登记，目标和文件路径由快照校验。运行器按目录选择测试，Reporter 按目录绑定目标与预期输出。Core typecheck、lint 通过；ProjectValidation 范围 9/9、ProjectExplorer 范围 57/57、全量测试 144/144 通过；MCP 文档诊断 0 错误、0 警告。"
-          ]
+          "acceptanceEvidence": []
         }
       ]
     }
