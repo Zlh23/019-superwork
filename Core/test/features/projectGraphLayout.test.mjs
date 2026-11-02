@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { superworkTest } from '../testKit.mjs';
 import { environmentBoundaryInterfaces, environmentLayoutInput } from '../../src/ProjectExplorer/components/ProjectGraphView.tsx';
 import { edgeCrossingCount, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
 import { fallbackElkLayout, findLayoutNode, runElkLayout } from '../../src/ProjectExplorer/components/elkGraphLayout.ts';
@@ -75,7 +76,16 @@ test('没有 Environment frame 时保持图布局不变', () => {
   assert.equal(refineEnvironmentGraphLayout(layout), layout);
 });
 
-test('跨 Environment Interface 按对端重排且不增加连线交叉', async () => {
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#跨 Environment 连线交叉时按 Interface 对端重排并重新布局',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: '跨 Environment Interface 根据实际对端重排；重新布局不会增加连线交叉，且不会新增避障错误。',
+  },
+  import.meta.url,
+  '跨 Environment Interface 按对端重排且不增加连线交叉',
+  async () => {
   const graph = {
     environments: [{ id: 'core', name: 'Core' }, { id: 'agent', name: 'Agent' }],
     externalEnvironments: [{ id: 'test-runner', name: '被测项目测试进程' }],
@@ -120,7 +130,8 @@ test('跨 Environment Interface 按对端重排且不增加连线交叉', async 
   assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(baseline), '重新布局不能增加连线交叉');
   assert.deepEqual(order.slice(0, 2), ['test-report', 'test-control'], '对端 Environment 靠上的接口应移到上方');
   assert.deepEqual(errors, [], '重新布局不能新增避障错误');
-});
+  },
+);
 
 test('ELK 出错时的降级布局仍为节点和关系分配位置', () => {
   const input = {
