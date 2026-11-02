@@ -36,17 +36,15 @@ function documentedCoverageByFile() {
     const projectRoot = path.dirname(process.cwd());
     const document = JSON.parse(readFileSync(path.join(projectRoot, ".Superwork", "domains", "project-validation.json"), "utf8"));
     const coverage = new Map();
-    for (const feature of document.features || []) {
-      if (!feature.id.startsWith("test-")) continue;
-      const evidence = feature.sections?.find(section => section.title === "验证方法")?.contentMarkdown || "";
-      const association = feature.sections?.find(section => section.title === "关联目标")?.contentMarkdown || "";
-      const expected = feature.sections?.find(section => section.title === "通过标准")?.contentMarkdown || "";
-      const targetIds = [...association.matchAll(/(?:Interface|Domain|Environment|Project)\s+`([^`]+)`/gu)].map(match => match[1]);
-      for (const match of evidence.matchAll(/(?:Core\/)?test\/[\w./-]+\.test\.mjs/gu)) {
-        const relativeFile = match[0].replace(/^Core\//u, "");
+    const catalog = document.testCatalog;
+    if (!catalog) return coverage;
+    for (const entry of [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project]) {
+      if (entry.execution !== "automated") continue;
+      const targetIds = entry.targets.map(target => target.id);
+      for (const relativeFile of entry.files) {
         const existing = coverage.get(relativeFile) || { targetIds: [], expectations: [] };
         existing.targetIds = [...new Set([...existing.targetIds, ...targetIds])];
-        if (expected.trim()) existing.expectations.push(`${feature.title}：${expected.trim()}`);
+        existing.expectations.push(`${entry.title}：${entry.expectedOutput.trim()}`);
         coverage.set(relativeFile, existing);
       }
     }

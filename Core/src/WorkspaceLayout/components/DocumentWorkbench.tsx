@@ -21,6 +21,7 @@ import {WorkspaceSplit} from "@/shared/workspaceSplit";
 import {colorsForDomains} from "@/ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "@/WorkspaceLayout/components/DiagnosticsConsolePanel";
 import { RoadmapPanel } from "@/WorkspaceLayout/components/RoadmapPanel";
+import type { CurrentVersionDocumentReference } from "@/ProjectData/roadmapContract";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
 function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
@@ -225,6 +226,30 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     if(fallback)selectSourceFile(fallback.path,fallback.line,selection);
     else {setSelectedFeatureSelection(selection);setSelectedSourceId("");setSelectedSourceLine(null);}
   };
+  const openRelatedDocument=(reference:CurrentVersionDocumentReference)=>{
+    if(reference.kind==="environment"){
+      const environment=scopedEnvironments.find(item=>item.id===reference.id);
+      if(!environment)return;
+      onDocsFocus({envName:environment.name});
+      setFeatureFocusInUrl([]);
+      setReaderModeInUrl("details");
+      clearReaderFocus();
+      return;
+    }
+    const domainId=reference.kind==="domain"?reference.id:reference.domainId;
+    const targetDomain=scopedEnvironments.flatMap(item=>item.domains).find(item=>item.id===domainId);
+    const targetEnvironment=targetDomain&&scopedEnvironments.find(item=>item.id===targetDomain.environmentId);
+    if(!targetDomain||!targetEnvironment)return;
+    onDocsFocus({envName:targetEnvironment.name,domain:targetDomain.name});
+    if(reference.kind==="domain"){
+      setFeatureFocusInUrl([]);
+      setReaderModeInUrl("details");
+      clearReaderFocus();
+      return;
+    }
+    const entityType=reference.kind==="data"?"Data":reference.kind==="feature"?"Feature":"Interface";
+    selectFeatureDetails({domainId:targetDomain.id,entityType,featureId:reference.id});
+  };
   const activeWarnings=payload?.rootWarnings||[];
   const activeErrors=[...new Set([workspace.error,workspace.projectListError,sourceReaderError,...(payload?.rootErrors||[])].filter(Boolean))];
   const projectGraph=payload?.project.projectGraph;
@@ -237,7 +262,10 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
       <section className="workbench-card workbench-roadmap-pane" aria-label="项目任务与当前 Plan">
         {workspace.selected&&payload
-          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onPurposeLoaded={reportRoadmapPurpose}/>
+          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onPurposeLoaded={reportRoadmapPurpose} onOpenDocument={openRelatedDocument} taskToolbar={<>
+              <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+              <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+            </>}/>
           : <p className="workbench-empty">选择项目以查看项目任务和当前 Plan</p>}
       </section>
       <WorkspaceSplit id="mainWorkbench" className="workbench-main-layout">
@@ -260,16 +288,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
             <WorkspaceSplit id="readerTop" className="workbench-reader-top">
               <DomainPanel {...domainPanelProps} part="interfaces"/>
               <section className="workbench-source-panel" aria-label="源码文件">
-                <div className="workbench-source-toolbar">
-                  <div className="workbench-selection-source-actions" role="toolbar" aria-label="项目工具栏">
-                    <div className="workbench-toolbar-project">
-                      <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-                      {workspace.liveStatus!=="connected"?<span className="workbench-live-status" role="status">{workspace.liveStatus==="reconnecting"?"实时同步中断，正在重连…":"正在连接实时同步…"}</span>:null}
-                    </div>
-                    <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
-                  </div>
-                </div>
-                <header className="workbench-source-panel__header">源码文件</header>
+                <header className="workbench-source-panel__header"><span>源码文件</span>{workspace.liveStatus!=="connected"?<span className="workbench-live-status" role="status">{workspace.liveStatus==="reconnecting"?"实时同步中断，正在重连…":"正在连接实时同步…"}</span>:null}</header>
                 <aside className="workbench-source-tree">
                   {readerSourceFiles.length ? <SourceTree node={buildSourceTree(readerSourceFiles,new Map(readerFileStats.map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...readerFileStats.map(item=>item.lineCount))} selectedPath={selectedSourcePath} onFileSelect={path=>selectSourceFile(path,null,null,true)}/> : <p className="workbench-empty">此 Domain 尚无源码</p>}
                 </aside>

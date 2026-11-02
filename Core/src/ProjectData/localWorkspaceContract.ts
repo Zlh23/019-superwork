@@ -12,6 +12,22 @@ export type SuperworkFeature = {
   title: string;
   sections: Array<{ title: string; contentMarkdown: string }>;
 };
+export type TestCatalogTargetKind = "interface" | "domain" | "environment" | "project";
+export type TestCatalogEntry = {
+  id: string;
+  title: string;
+  targets: Array<{ kind: TestCatalogTargetKind; id: string }>;
+  files: string[];
+  execution: "automated" | "manual";
+  verification: string;
+  expectedOutput: string;
+};
+export type TestCatalog = {
+  interfaces: TestCatalogEntry[];
+  domains: TestCatalogEntry[];
+  environments: TestCatalogEntry[];
+  project: TestCatalogEntry[];
+};
 export type SuperworkInterfaceOperation = {
   name: string;
   input: string;
@@ -38,6 +54,7 @@ export type SuperworkDomain = {
   data: SuperworkData[];
   features: SuperworkFeature[];
   interfaces: SuperworkInterface[];
+  testCatalog?: TestCatalog;
 };
 export type ProjectGraphEnvironment = { id: string; name: string };
 export type ProjectGraphExternalEnvironment = { id: string; name: string };

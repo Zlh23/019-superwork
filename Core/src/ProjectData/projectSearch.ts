@@ -224,7 +224,7 @@ async function readLocalLaunchPlans(projectKey: string, projectDirectory: string
       try {
         const result = await execFileAsync("git", ["-C", projectDirectory, "show", `${commit}:.Superwork/roadmap.json`], { encoding: "utf8", timeout: 12_000, maxBuffer: 2 * 1024 * 1024 });
         const document = parseRoadmapDocument(JSON.parse(result.stdout));
-        const plan = document.launchPlans[tag] ?? document.launchPlans.current;
+        const plan = document.launchPlans.current;
         if (plan && (plan.overview.trim() || plan.tasks.length)) plans.push({ tag, commit, plan });
         else unavailableSnapshots += 1;
       } catch (error) {

@@ -4,12 +4,23 @@ import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/p
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
 import { publishProjectRealtimeEvent } from "@/ProjectData/projectEventHub";
-import type { TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "./testRunContract";
+import { testRunReportSchema, testRunScopeSchema, type TestCaseResult, type TestRunReport, type TestRunScope, type TestRunSummary } from "./testRunContract";
 
 const coreRoot = path.resolve(process.cwd());
 const repositoryRoot = path.dirname(coreRoot);
 const reportRoot = path.join(coreRoot, "test-results", "superwork-runs");
 const keyPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/u;
+const writeQueues = new Map<string, Promise<unknown>>();
+
+type TestRunIndex = { schemaVersion: 2; runs: Array<{ runId: string; startedAt: string }>; ignoredRunIds: string[] };
+
+async function withProjectWriteQueue<T>(projectKey: string, operation: () => Promise<T>): Promise<T> {
+  const previous = writeQueues.get(projectKey) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(operation);
+  writeQueues.set(projectKey, current);
+  try { return await current; }
+  finally { if (writeQueues.get(projectKey) === current) writeQueues.delete(projectKey); }
+}
 
 function assertProjectKey(value: string): void {
   if (!keyPattern.test(value)) throw new Error("projectKey 格式无效");
@@ -21,23 +32,11 @@ function reportDirectory(projectKey: string): string {
 }
 
 function isTestRunScope(value: unknown): value is TestRunScope {
-  if (!value || typeof value !== "object") return false;
-  const scope = value as { kind?: unknown; id?: unknown };
-  if (scope.kind === "project") return !Object.hasOwn(scope, "id");
-  return ["environment", "domain", "interface"].includes(typeof scope.kind === "string" ? scope.kind : "")
-    && typeof scope.id === "string" && scope.id.length > 0;
+  return testRunScopeSchema.safeParse(value).success;
 }
 
 function isReport(value: unknown): value is TestRunReport {
-  if (!value || typeof value !== "object") return false;
-  const report = value as Partial<TestRunReport>;
-  return report.schemaVersion === 3 && typeof report.runId === "string" && typeof report.projectKey === "string"
-    && isTestRunScope(report.scope)
-    && typeof report.commit === "string" && Array.isArray(report.cases) && typeof report.complete === "boolean"
-    && report.cases.every(item => typeof item.testId === "string" && ["passed", "failed", "untested"].includes(item.state)
-      && typeof item.expectedOutput === "string" && item.expectedOutput.trim().length > 0
-      && typeof item.actualOutput === "string" && item.actualOutput.trim().length > 0)
-    && Boolean(report.summary && ["total", "passed", "failed", "untested"].every(key => Number.isInteger(report.summary?.[key as keyof TestRunReport["summary"]])));
+  return testRunReportSchema.safeParse(value).success;
 }
 
 async function discoverTestFiles(): Promise<string[]> {
@@ -55,10 +54,6 @@ async function discoverTestFiles(): Promise<string[]> {
   return files.sort((left, right) => left.localeCompare(right));
 }
 
-function targetIdsInText(text: string): string[] {
-  return [...text.matchAll(/(?:Interface|Domain|Environment|Project)\s+`([^`]+)`/gu)].map(match => match[1]);
-}
-
 export async function resolveTestScopeFiles(projectKey: string, scope: TestRunScope): Promise<string[]> {
   assertProjectKey(projectKey);
   if (!isTestRunScope(scope)) throw new Error("测试目标格式无效");
@@ -69,33 +64,30 @@ export async function resolveTestScopeFiles(projectKey: string, scope: TestRunSc
   if (scope.kind === "project") return discoverTestFiles();
 
   const snapshot = await loadSuperworkProject({ root: projectDirectory });
-  const scopeIds = new Set<string>([scope.id]);
+  const scopeTargets = new Set<string>([`${scope.kind}:${scope.id}`]);
   if (scope.kind === "environment") {
     const environment = snapshot.environments.find(item => item.id === scope.id);
     if (!environment) throw new Error(`找不到 Environment：${scope.id}`);
     for (const domain of environment.domains) {
-      scopeIds.add(domain.id);
-      for (const contract of domain.interfaces) scopeIds.add(contract.id);
+      scopeTargets.add(`domain:${domain.id}`);
+      for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
     }
   } else if (scope.kind === "domain") {
     const domain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === scope.id);
     if (!domain) throw new Error(`找不到 Domain：${scope.id}`);
-    for (const contract of domain.interfaces) scopeIds.add(contract.id);
+    for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
   } else if (!snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)))) {
     throw new Error(`找不到 Interface：${scope.id}`);
   }
 
-  const catalogPath = path.join(projectDirectory, ".Superwork", "domains", "project-validation.json");
-  const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as { features?: Array<{ id?: string; sections?: Array<{ title?: string; contentMarkdown?: string }> }> };
-  if (!Array.isArray(catalog.features)) throw new Error("ProjectValidation 测试目录格式无效");
+  const validationDomain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === "project-validation");
+  const catalog = validationDomain?.testCatalog;
+  if (!catalog) throw new Error("ProjectValidation 缺少结构化测试目录");
   const selected = new Set<string>();
-  for (const feature of catalog.features) {
-    if (!feature.id?.startsWith("test-")) continue;
-    const targetText = feature.sections?.find(section => section.title === "关联目标")?.contentMarkdown || "";
-    if (!targetIdsInText(targetText).some(id => scopeIds.has(id))) continue;
-    const validation = feature.sections?.find(section => section.title === "验证方法")?.contentMarkdown || "";
-    for (const match of validation.matchAll(/(?:Core\/)?test\/[\w./-]+\.test\.mjs/gu)) {
-      selected.add(match[0].replace(/^Core\//u, ""));
+  for (const entry of [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project]) {
+    if (entry.execution !== "automated" || !entry.targets.some(target => scopeTargets.has(`${target.kind}:${target.id}`))) continue;
+    for (const file of entry.files) {
+      selected.add(file);
     }
   }
 
@@ -146,40 +138,110 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope): 
   }
 }
 
-async function save(report: TestRunReport): Promise<void> {
+function testRunIndexPath(projectKey: string): string {
+  return path.join(reportDirectory(projectKey), "index.json");
+}
+
+function isTestRunIndex(value: unknown): value is TestRunIndex {
+  if (!value || typeof value !== "object") return false;
+  const index = value as Partial<TestRunIndex>;
+  return index.schemaVersion === 2 && Array.isArray(index.runs) && Array.isArray(index.ignoredRunIds)
+    && index.runs.every(item => item && /^[a-zA-Z0-9-]{16,80}$/u.test(item.runId)
+      && typeof item.startedAt === "string" && Number.isFinite(Date.parse(item.startedAt)))
+    && index.ignoredRunIds.every(runId => typeof runId === "string" && /^[a-zA-Z0-9-]{16,80}$/u.test(runId))
+    && new Set([...index.runs.map(item => item.runId), ...index.ignoredRunIds]).size === index.runs.length + index.ignoredRunIds.length;
+}
+
+function sortRunIndex(index: TestRunIndex): TestRunIndex {
+  index.runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.runId.localeCompare(a.runId));
+  return index;
+}
+
+async function writeJsonAtomically(destination: string, value: unknown): Promise<void> {
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+  await rename(temporary, destination);
+}
+
+async function rebuildTestRunIndex(projectKey: string): Promise<TestRunIndex> {
+  const directory = reportDirectory(projectKey);
+  let files: string[];
+  try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 2, runs: [], ignoredRunIds: [] }; throw error; }
+  const runs: TestRunIndex["runs"] = [];
+  const ignoredRunIds: string[] = [];
+  for (let offset = 0; offset < files.length; offset += 16) {
+    const batch = await Promise.all(files.slice(offset, offset + 16).map(async file => {
+      try {
+        const report: unknown = JSON.parse(await readFile(path.join(directory, file), "utf8"));
+        return isReport(report) && report.projectKey === projectKey
+          ? { runId: report.runId, startedAt: report.startedAt, ignored: false }
+          : { runId: file.slice(0, -5), ignored: true };
+      } catch { return { runId: file.slice(0, -5), ignored: true }; }
+    }));
+    for (const item of batch) {
+      if (item.ignored) ignoredRunIds.push(item.runId);
+      else runs.push({ runId: item.runId, startedAt: item.startedAt! });
+    }
+  }
+  const index = sortRunIndex({ schemaVersion: 2, runs, ignoredRunIds: ignoredRunIds.sort() });
+  await mkdir(directory, { recursive: true });
+  await writeJsonAtomically(testRunIndexPath(projectKey), index);
+  return index;
+}
+
+async function loadTestRunIndexUnlocked(projectKey: string): Promise<TestRunIndex> {
+  const directory = reportDirectory(projectKey);
+  let files: string[];
+  try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 2, runs: [], ignoredRunIds: [] }; throw error; }
+
+  try {
+    const parsed: unknown = JSON.parse(await readFile(testRunIndexPath(projectKey), "utf8"));
+    if (isTestRunIndex(parsed)) {
+      const indexedFiles = new Set([...parsed.runs.map(item => `${item.runId}.json`), ...parsed.ignoredRunIds.map(runId => `${runId}.json`)]);
+      if (indexedFiles.size === files.length && files.every(file => indexedFiles.has(file))) return parsed;
+    }
+  } catch { /* Rebuild a missing or invalid derived index from stored reports. */ }
+  return rebuildTestRunIndex(projectKey);
+}
+
+async function persistReportUnlocked(report: TestRunReport): Promise<void> {
   assertProjectKey(report.projectKey);
   if (!/^[a-f0-9]{7,40}$/iu.test(report.commit)) throw new Error("commit 必须是 Git SHA");
   const directory = reportDirectory(report.projectKey);
   await mkdir(directory, { recursive: true });
+  const index = await loadTestRunIndexUnlocked(report.projectKey);
   const destination = path.join(directory, `${report.runId}.json`);
-  const temporary = `${destination}.${randomUUID()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 });
-  await rename(temporary, destination);
+  await writeJsonAtomically(destination, report);
+  index.ignoredRunIds = index.ignoredRunIds.filter(runId => runId !== report.runId);
+  const existing = index.runs.find(item => item.runId === report.runId);
+  if (existing) existing.startedAt = report.startedAt;
+  else index.runs.push({ runId: report.runId, startedAt: report.startedAt });
+  sortRunIndex(index);
+  await writeJsonAtomically(testRunIndexPath(report.projectKey), index);
   publishProjectRealtimeEvent(report.projectKey, ["tests"]);
 }
 
 export async function ingestTestRun(value: unknown): Promise<{ runId: string; stored: true }> {
   if (!isReport(value)) throw new Error("测试运行报告格式无效");
-  if (!/^[a-zA-Z0-9-]{16,80}$/u.test(value.runId)) throw new Error("runId 格式无效");
   await resolveProjectDirectory(value.projectKey);
-  await save(value);
+  await withProjectWriteQueue(value.projectKey, () => persistReportUnlocked(value));
   return { runId: value.runId, stored: true };
 }
 
 export async function listProjectTestRuns(projectKey: string, limit = 30): Promise<TestRunSummary[]> {
   await resolveProjectDirectory(projectKey);
+  const index = await withProjectWriteQueue(projectKey, () => loadTestRunIndexUnlocked(projectKey));
   const directory = reportDirectory(projectKey);
-  let files: string[];
-  try { files = (await readdir(directory)).filter(file => file.endsWith(".json")); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-  const reports = await Promise.all(files.map(async file => {
+  const selected = index.runs.slice(0, Math.max(1, Math.min(100, limit)));
+  const reports = await Promise.all(selected.map(async item => {
     try {
-      const parsed: unknown = JSON.parse(await readFile(path.join(directory, file), "utf8"));
+      const parsed: unknown = JSON.parse(await readFile(path.join(directory, `${item.runId}.json`), "utf8"));
       return isReport(parsed) && parsed.projectKey === projectKey ? parsed : null;
     } catch { return null; }
   }));
   return reports.filter((item): item is TestRunReport => item !== null)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, Math.max(1, Math.min(100, limit)))
     .map(({ cases, ...item }) => ({ ...item, caseCount: cases.length }));
 }
 
@@ -286,12 +348,14 @@ export function selectProjectTestRunDetails(
 export async function resolveTestReview(input: {
   projectKey: string; runId: string; testId: string; decision: "accepted" | "rejected"; rationale: string; evidence: string;
 }): Promise<TestCaseResult> {
-  const report = await readProjectTestRun(input.projectKey, input.runId);
-  const testCase = report.cases.find(item => item.testId === input.testId);
-  if (!testCase) throw new Error("找不到指定的 testId");
-  if (!testCase.requiresReview) throw new Error("此测试项不需要语义审查");
-  if (!input.rationale.trim() || !input.evidence.trim()) throw new Error("语义审查必须包含理由与证据");
-  testCase.review = { state: input.decision, rationale: input.rationale, evidence: input.evidence, decidedAt: new Date().toISOString() };
-  await save(report);
-  return testCase;
+  return withProjectWriteQueue(input.projectKey, async () => {
+    const report = await readProjectTestRun(input.projectKey, input.runId);
+    const testCase = report.cases.find(item => item.testId === input.testId);
+    if (!testCase) throw new Error("找不到指定的 testId");
+    if (!testCase.requiresReview) throw new Error("此测试项不需要语义审查");
+    if (!input.rationale.trim() || !input.evidence.trim()) throw new Error("语义审查必须包含理由与证据");
+    testCase.review = { state: input.decision, rationale: input.rationale, evidence: input.evidence, decidedAt: new Date().toISOString() };
+    await persistReportUnlocked(report);
+    return testCase;
+  });
 }

@@ -1,7 +1,7 @@
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, realpath, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData } from "@/ProjectData/localWorkspaceContract";
+import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData, TestCatalog, TestCatalogEntry, TestCatalogTargetKind } from "@/ProjectData/localWorkspaceContract";
 import type { LocalProjectOption } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 
@@ -199,6 +199,62 @@ function validateFeature(value: unknown, relative: string): FeatureRecord {
   };
 }
 
+function validateTestCatalog(value: unknown, relative: string): TestCatalog {
+  const groups = ["interfaces", "domains", "environments", "project"] as const;
+  if (!isRecord(value) || groups.some(group => !Array.isArray(value[group]))) {
+    throw new Error(`${relative}: testCatalog 必须包含 interfaces、domains、environments、project 四个数组`);
+  }
+  const seenIds = new Set<string>();
+  const validateEntry = (entry: unknown, source: string): TestCatalogEntry => {
+    if (!isRecord(entry) || !Array.isArray(entry.targets) || !Array.isArray(entry.files)) {
+      throw new Error(`${source}: 测试目录条目格式无效`);
+    }
+    const id = requiredString(entry, "id", source);
+    const title = requiredString(entry, "title", source);
+    if (seenIds.has(id)) throw new Error(`${source}: 测试 ID「${id}」重复`);
+    seenIds.add(id);
+    const targets = entry.targets.map((target, index) => {
+      const targetSource = `${source}:targets[${index}]`;
+      if (!isRecord(target) || !["interface", "domain", "environment", "project"].includes(String(target.kind))) {
+        throw new Error(`${targetSource}: 目标类型无效`);
+      }
+      return { kind: target.kind as TestCatalogTargetKind, id: requiredString(target, "id", targetSource) };
+    });
+    if (!targets.length) throw new Error(`${source}: 至少需要一个关联目标`);
+    const files = entry.files.map((file, index) => {
+      if (typeof file !== "string" || !file.trim()) throw new Error(`${source}: files[${index}] 必须是非空字符串`);
+      const normalized = file.replaceAll("\\", "/");
+      if (!normalized.startsWith("test/") || !normalized.endsWith(".test.mjs") || normalized.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error(`${source}: 测试文件必须是 test/ 下的 .test.mjs 路径`);
+      }
+      return normalized;
+    });
+    if (new Set(files).size !== files.length) throw new Error(`${source}: 测试文件不能重复`);
+    if (entry.execution !== "automated" && entry.execution !== "manual") throw new Error(`${source}: execution 必须是 automated 或 manual`);
+    if (entry.execution === "automated" && !files.length) throw new Error(`${source}: automated 条目必须登记测试文件`);
+    if (entry.execution === "manual" && files.length) throw new Error(`${source}: manual 条目不能登记自动化测试文件`);
+    return {
+      id,
+      title,
+      targets,
+      files,
+      execution: entry.execution,
+      verification: requiredString(entry, "verification", source),
+      expectedOutput: requiredString(entry, "expectedOutput", source),
+    };
+  };
+  const interfaces = value.interfaces as unknown[];
+  const domains = value.domains as unknown[];
+  const environments = value.environments as unknown[];
+  const project = value.project as unknown[];
+  return {
+    interfaces: interfaces.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.interfaces[${index}]`)),
+    domains: domains.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.domains[${index}]`)),
+    environments: environments.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.environments[${index}]`)),
+    project: project.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.project[${index}]`)),
+  };
+}
+
 function validateInterface(value: unknown, relative: string, contractErrors: string[]): InterfaceRecord {
   if (!isRecord(value)) throw new Error(`${relative}: Interface 格式无效`);
   const id = requiredString(value, "id", relative);
@@ -262,7 +318,10 @@ function validateDomain(value: unknown, relative: string, contractErrors: string
     data: value.data.map((item, index) => validateData(item, `${relative}:data[${index}]`)),
     features: value.features.map((item, index) => validateFeature(item, `${relative}:features[${index}]`)),
     interfaces: value.interfaces.map((item, index) => validateInterface(item, `${relative}:interfaces[${index}]`, contractErrors)),
+    ...(value.testCatalog === undefined ? {} : { testCatalog: validateTestCatalog(value.testCatalog, relative) }),
   };
+  if (domain.id === "project-validation" && !domain.testCatalog) throw new Error(`${relative}: ProjectValidation Domain 必须包含结构化 testCatalog`);
+  if (domain.id !== "project-validation" && domain.testCatalog) throw new Error(`${relative}: testCatalog 只能由 ProjectValidation Domain 持有`);
   validateEntityIds(domain, relative);
   return domain;
 }
@@ -423,11 +482,32 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         data: domain.data,
         features: domain.features,
         interfaces: domain.interfaces,
+        ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       } satisfies SuperworkDomain;
     }));
     environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+  const validationCatalog = domainById.get("project-validation")?.testCatalog;
+  if (validationCatalog) {
+    for (const entry of [...validationCatalog.interfaces, ...validationCatalog.domains, ...validationCatalog.environments, ...validationCatalog.project]) {
+      for (const target of entry.targets) {
+        const exists = target.kind === "project" ? target.id === project.id
+          : target.kind === "environment" ? environmentData.some(environment => environment.id === target.id)
+            : target.kind === "domain" ? domainById.has(target.id)
+              : [...domainById.values()].some(domain => domain.interfaces.some(contract => contract.id === target.id));
+        if (!exists) interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
+      }
+      for (const file of entry.files) {
+        try {
+          const absolute = await resolveContainedPath(projectDir, `Core/${file}`);
+          if (!(await stat(absolute)).isFile()) throw new Error("不是文件");
+        } catch {
+          interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」引用的测试文件「Core/${file}」不存在或不可读取`);
+        }
+      }
+    }
+  }
   const graphInterfaceById = new Map<string, typeof project.projectGraph.interfaces[number]>();
   const linkedDomainInterfaceIds = new Set<string>();
   const resolvedInterfaces: typeof project.projectGraph.interfaces = [];
@@ -572,7 +652,7 @@ export function createLocalProjectWatcher(onChange: (paths: string[]) => void, r
   const scanDirectory = async (directory: string): Promise<void> => {
     try {
       const entries = await readdir(directory, { withFileTypes: true });
-      const ignoredDirectories = new Set(["node_modules", ".git", ".next", "dist", "build", "coverage", ".cache", "target"]);
+      const ignoredDirectories = new Set(["node_modules", ".git", ".next", "dist", "build", "coverage", ".cache", "target", "test-results"]);
       const childDirectories = new Set(entries.filter(entry => entry.isDirectory() && !entry.name.startsWith(".") && !ignoredDirectories.has(entry.name))
         .map(entry => path.join(directory, entry.name)));
       await Promise.all([...childDirectories].map(watchTree));

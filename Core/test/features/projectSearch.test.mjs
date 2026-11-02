@@ -39,7 +39,7 @@ async function fixture(t) {
   const plan = {
     schemaVersion: 4,
     roadmap: { purpose: "Test project for search", tasks: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
-    launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", tasks: [{ id: "fixture-launch-task", title: "Fixture launch task", details: "Version-specific searchable details.", acceptanceCriteria: ["The local snapshot is searchable."], status: "planned", testTargets: [], acceptanceEvidence: [] }] } },
+    launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", tasks: [{ id: "fixture-launch-task", title: "Fixture launch task", details: "Version-specific searchable details.", acceptanceCriteria: ["The local snapshot is searchable."], status: "planned", relatedDocuments: [], testTargets: [], acceptanceEvidence: [] }] } },
   };
   await writeFile(path.join(projectDir, ".Superwork/roadmap.json"), `${JSON.stringify(plan, null, 2)}\n`);
   await execFileAsync("git", ["init", "-q"], { cwd: projectDir });

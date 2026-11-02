@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
+import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
 import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "@/ProjectData/roadmapContract";
 
 const ROADMAP_PATH = ".Superwork/roadmap.json";
@@ -144,7 +144,7 @@ async function fetchGitHubLaunchVersions(projectKey: string) {
     await Promise.all(batch.map(async version => {
       try {
         const snapshot = await readHistoricalRoadmap(projectKey, version.commit, repositoryName);
-        const plan = snapshot?.launchPlans[version.tag] ?? snapshot?.launchPlans.current;
+        const plan = snapshot?.launchPlans.current;
         version.summary = plan?.summary ?? "";
       } catch {
         version.summary = "";
@@ -171,7 +171,7 @@ export async function listGitHubLaunchVersions(projectKey: string, refresh = fal
   }
 }
 
-function hasLaunchPlanContent(plan: RoadmapDocument["launchPlans"][string] | undefined): boolean {
+function hasLaunchPlanContent(plan: RoadmapDocument["launchPlans"]["current"] | undefined): boolean {
   return Boolean(plan && (plan.overview.trim() || plan.tasks.length));
 }
 
@@ -207,7 +207,7 @@ export async function readGitHubLaunchPlan(projectKey: string, tag: string) {
   const version = versions.find(item => item.tag === tag);
   if (!version) throw new RoadmapError(`GitHub Tag「${tag}」不存在或尚未推送`, "NOT_FOUND");
   const snapshot = await readHistoricalRoadmap(projectKey, version.commit, repository);
-  const launchPlan = snapshot?.launchPlans[tag] ?? snapshot?.launchPlans.current ?? null;
+  const launchPlan = snapshot?.launchPlans.current ?? null;
   return {
     projectKey,
     tag,
@@ -289,6 +289,26 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
     } else {
       next = await readRoadmapDocument(target);
       for (const patch of patches) next = applyPatch(next, patch);
+    }
+
+    const project = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+    const environments = new Map(project.environments.map(environment => [environment.id, environment]));
+    const domains = new Map(project.environments.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+    for (const task of next.launchPlans.current.tasks) {
+      for (const reference of task.relatedDocuments) {
+        const valid = reference.kind === "environment"
+          ? environments.has(reference.id)
+          : reference.kind === "domain"
+            ? domains.has(reference.id)
+            : (() => {
+              const domain = domains.get(reference.domainId);
+              if (!domain) return false;
+              if (reference.kind === "data") return domain.data.some(item => item.id === reference.id);
+              if (reference.kind === "feature") return domain.features.some(item => item.id === reference.id);
+              return domain.interfaces.some(item => item.id === reference.id);
+            })();
+        if (!valid) throw new RoadmapError(`当前版本任务「${task.title}」关联了不存在的 ${reference.kind} 文档：${reference.id}`);
+      }
     }
 
     const serialized = `${JSON.stringify(next, null, 2)}\n`;

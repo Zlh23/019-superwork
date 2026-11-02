@@ -1,39 +1,98 @@
-export type TestCaseState = "passed" | "failed" | "untested";
-export type TestReview = {
-  state: "not-required" | "pending" | "accepted" | "rejected";
-  rationale?: string;
-  evidence?: string;
-  decidedAt?: string;
-};
-export type TestCaseResult = {
-  testId: string;
-  title: string;
-  file?: string;
-  line?: number;
-  state: TestCaseState;
-  expectedOutput: string;
-  actualOutput: string;
-  durationMs?: number;
-  targetIds: string[];
-  requiresReview: boolean;
-  review: TestReview;
-  events: Array<{ type: string; message?: string; error?: unknown; at?: string }>;
-};
-export type TestRunScope =
-  | { kind: "project" }
-  | { kind: "environment" | "domain" | "interface"; id: string };
-export type TestRunReport = {
-  schemaVersion: 3;
-  runId: string;
-  projectKey: string;
-  scope: TestRunScope;
-  commit: string;
-  startedAt: string;
-  finishedAt: string;
-  state: "passed" | "failed" | "untested";
-  exitCode: number | null;
-  complete: boolean;
-  summary: { total: number; passed: number; failed: number; untested: number };
-  cases: TestCaseResult[];
-};
+import { z } from "zod";
+
+export const testCaseStateSchema = z.enum(["passed", "failed", "untested"]);
+export type TestCaseState = z.infer<typeof testCaseStateSchema>;
+
+export const testReviewSchema = z.object({
+  state: z.enum(["not-required", "pending", "accepted", "rejected"]),
+  rationale: z.string().optional(),
+  evidence: z.string().optional(),
+  decidedAt: z.string().datetime().optional(),
+}).strict().superRefine((review, context) => {
+  if (["accepted", "rejected"].includes(review.state)
+    && (!review.rationale?.trim() || !review.evidence?.trim() || !review.decidedAt)) {
+    context.addIssue({ code: "custom", message: "已完成的语义审查必须包含理由、证据与决定时间" });
+  }
+});
+export type TestReview = z.infer<typeof testReviewSchema>;
+
+export const testRunEventSchema = z.object({
+  type: z.string().min(1),
+  message: z.string().optional(),
+  error: z.unknown().optional(),
+  at: z.string().datetime().optional(),
+}).strict();
+
+export const testCaseResultSchema = z.object({
+  testId: z.string().min(1),
+  title: z.string().min(1),
+  file: z.string().min(1).optional(),
+  line: z.number().int().positive().optional(),
+  state: testCaseStateSchema,
+  expectedOutput: z.string().trim().min(1),
+  actualOutput: z.string().trim().min(1),
+  durationMs: z.number().finite().nonnegative().optional(),
+  targetIds: z.array(z.string().min(1)),
+  requiresReview: z.boolean(),
+  review: testReviewSchema,
+  events: z.array(testRunEventSchema),
+}).strict().superRefine((testCase, context) => {
+  if (!testCase.requiresReview && testCase.review.state !== "not-required") {
+    context.addIssue({ code: "custom", path: ["review", "state"], message: "无需语义审查的用例必须使用 not-required 状态" });
+  }
+  if (testCase.requiresReview && testCase.review.state === "not-required") {
+    context.addIssue({ code: "custom", path: ["review", "state"], message: "需要语义审查的用例不能使用 not-required 状态" });
+  }
+});
+export type TestCaseResult = z.infer<typeof testCaseResultSchema>;
+
+export const testRunScopeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("project") }).strict(),
+  z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("interface"), id: z.string().min(1) }).strict(),
+]);
+export type TestRunScope = z.infer<typeof testRunScopeSchema>;
+
+export const testStatusCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  passed: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  untested: z.number().int().nonnegative(),
+}).strict();
+
+export const testRunReportSchema = z.object({
+  schemaVersion: z.literal(3),
+  runId: z.string().regex(/^[a-zA-Z0-9-]{16,80}$/u),
+  projectKey: z.string().min(1),
+  scope: testRunScopeSchema,
+  commit: z.string().regex(/^[a-f0-9]{7,40}$/iu),
+  startedAt: z.string().datetime(),
+  finishedAt: z.string().datetime(),
+  state: testCaseStateSchema,
+  exitCode: z.number().int().nullable(),
+  complete: z.boolean(),
+  summary: testStatusCountsSchema,
+  cases: z.array(testCaseResultSchema),
+  interruption: z.string().min(1).optional(),
+}).strict().superRefine((report, context) => {
+  const counts = { total: report.cases.length, passed: 0, failed: 0, untested: 0 };
+  for (const testCase of report.cases) counts[testCase.state] += 1;
+  for (const key of ["total", "passed", "failed", "untested"] as const) {
+    if (report.summary[key] !== counts[key]) {
+      context.addIssue({ code: "custom", path: ["summary", key], message: `汇总 ${key} 必须与 cases 一致` });
+    }
+  }
+
+  if (report.complete && (!report.cases.length || report.exitCode === null)) {
+    context.addIssue({ code: "custom", path: ["complete"], message: "完整报告必须包含用例和运行器退出码" });
+  }
+  const expectedState: TestCaseState = !report.complete ? "untested"
+    : counts.failed > 0 || report.exitCode !== 0 ? "failed"
+      : counts.untested > 0 ? "untested" : "passed";
+  if (report.state !== expectedState) {
+    context.addIssue({ code: "custom", path: ["state"], message: `整体状态应为 ${expectedState}` });
+  }
+});
+export type TestRunReport = z.infer<typeof testRunReportSchema>;
 export type TestRunSummary = Omit<TestRunReport, "cases"> & { caseCount: number };

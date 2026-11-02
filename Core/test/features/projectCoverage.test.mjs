@@ -58,11 +58,11 @@ superworkTest(
   () => {
     const workflow = readFileSync(path.join(projectRoot, "Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md"), "utf8");
     const review = readFileSync(path.join(projectRoot, "Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md"), "utf8");
-    assert.match(workflow.split("---")[1], /implementing, modifying, or extending code or documents/u);
-    assert.match(review.split("---")[1], /only for a semantic audit/u);
-    assert.match(review.split("---")[1], /For implementation, follow superwork-project-workflow/u);
-    assert.match(review, /ProjectValidation rules/u);
-    assert.match(review, /Interface, Domain, Environment, or Project tests/u);
-    assert.match(review, /unverified/u);
+    assert.match(workflow.split("---")[1], /Use when changing code or project documents/u);
+    assert.match(review.split("---")[1], /Use for a semantic audit/u);
+    assert.match(review, /use the workflow Skill for implementation/u);
+    assert.match(review, /ProjectValidation.*project-validation-rules/u);
+    assert.match(review, /Inspect relevant tests and their latest evidence/u);
+    assert.match(review, /do not treat an old pass/u);
   },
 );

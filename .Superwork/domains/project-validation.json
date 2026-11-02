@@ -2,7 +2,7 @@
   "id": "project-validation",
   "environmentId": "core",
   "name": "ProjectValidation",
-  "intro": "负责测试目录的层级覆盖、自动化测试运行、测试证据与运行历史，并提供项目规则的对齐审查能力。测试窗口由 WorkspaceLayout 组合；Agent 通过 MCP 发起和查询测试，具体项目中的测试进程通过报告接收接口向 Core 提交运行结果。",
+  "intro": "维护项目规则、层级测试目录与运行证据，帮助判断项目结构是否对齐、测试是否通过以及是否满足交付要求。",
   "data": [
     {
       "id": "test-run-report",
@@ -81,6 +81,48 @@
           "type": "TestCaseResult[]",
           "required": true,
           "description": "本次运行的各测试用例结果和证据。"
+        },
+        {
+          "name": "scope.kind",
+          "type": "project | environment | domain | interface",
+          "required": true,
+          "description": "报告覆盖层级；project 时不带 id，其余层级必须带稳定 ID。"
+        },
+        {
+          "name": "scope.id",
+          "type": "string",
+          "required": false,
+          "description": "Environment、Domain 或 Interface 范围的稳定 ID。"
+        },
+        {
+          "name": "summary.total",
+          "type": "nonnegative integer",
+          "required": true,
+          "description": "报告中的用例总数，必须等于 cases.length。"
+        },
+        {
+          "name": "summary.passed",
+          "type": "nonnegative integer",
+          "required": true,
+          "description": "通过用例数量，必须与 cases 状态统计一致。"
+        },
+        {
+          "name": "summary.failed",
+          "type": "nonnegative integer",
+          "required": true,
+          "description": "失败用例数量，必须与 cases 状态统计一致。"
+        },
+        {
+          "name": "summary.untested",
+          "type": "nonnegative integer",
+          "required": true,
+          "description": "未测用例数量，必须与 cases 状态统计一致。"
+        },
+        {
+          "name": "interruption",
+          "type": "string",
+          "required": false,
+          "description": "运行未完整结束时说明中断原因。"
         }
       ]
     },
@@ -161,8 +203,132 @@
           "type": "TestRunEvent[]",
           "required": true,
           "description": "运行时采集的诊断、输出和结果事件。"
+        },
+        {
+          "name": "review.state",
+          "type": "not-required | pending | accepted | rejected",
+          "required": true,
+          "description": "语义审查状态；accepted/rejected 必须同时包含理由、证据与决定时间。"
+        },
+        {
+          "name": "review.rationale",
+          "type": "string",
+          "required": false,
+          "description": "语义审查结论理由。"
+        },
+        {
+          "name": "review.evidence",
+          "type": "string",
+          "required": false,
+          "description": "支持语义审查结论的证据。"
+        },
+        {
+          "name": "review.decidedAt",
+          "type": "ISO 8601 string",
+          "required": false,
+          "description": "审查完成时间。"
+        },
+        {
+          "name": "events[].type",
+          "type": "string",
+          "required": true,
+          "description": "诊断、stdout/stderr、异常或用例结果事件类型。"
+        },
+        {
+          "name": "events[].message",
+          "type": "string",
+          "required": false,
+          "description": "事件的可读诊断或文本输出。"
+        },
+        {
+          "name": "events[].error",
+          "type": "JSON value",
+          "required": false,
+          "description": "结构化异常信息。"
+        },
+        {
+          "name": "events[].at",
+          "type": "ISO 8601 string",
+          "required": false,
+          "description": "事件采集时间。"
         }
       ]
+    },
+    {
+      "id": "test-run-history-index",
+      "title": "测试运行历史索引",
+      "subtitle": "TestRunIndex",
+      "descriptionMarkdown": "测试报告目录的轻量索引；列出当前格式的有效运行 ID 与开始时间，并记录不支持或无效的旧报告 ID，使查询最近运行只读取所需报告且稳定复用索引。报告文件仍是用例详情与证据的唯一来源；索引缺失或结构无效时由存储层重建，旧报告文件保留但不进入当前运行列表。",
+      "fields": [
+        {
+          "name": "schemaVersion",
+          "type": "2",
+          "required": true,
+          "description": "索引结构版本。"
+        },
+        {
+          "name": "runs",
+          "type": "TestRunIndexEntry[]",
+          "required": true,
+          "description": "按开始时间降序排列的当前格式有效报告定位信息。"
+        },
+        {
+          "name": "runs[].runId",
+          "type": "string",
+          "required": true,
+          "description": "有效测试报告稳定 ID 和文件名。"
+        },
+        {
+          "name": "runs[].startedAt",
+          "type": "ISO 8601 string",
+          "required": true,
+          "description": "用于测试历史排序的开始时间。"
+        },
+        {
+          "name": "ignoredRunIds",
+          "type": "string[]",
+          "required": true,
+          "description": "已扫描但不是当前有效报告的文件 ID；用于识别目录内容，不用于读取或删除这些历史文件。"
+        }
+      ]
+    },
+    {
+      "id": "test-catalog",
+      "title": "层级测试目录",
+      "subtitle": "TestCatalog",
+      "fields": [
+        {
+          "name": "interfaces",
+          "type": "TestCatalogEntry[]",
+          "required": true,
+          "description": "Interface 层级测试条目。"
+        },
+        {
+          "name": "domains",
+          "type": "TestCatalogEntry[]",
+          "required": true,
+          "description": "Domain 层级测试条目。"
+        },
+        {
+          "name": "environments",
+          "type": "TestCatalogEntry[]",
+          "required": true,
+          "description": "Environment 层级测试条目。"
+        },
+        {
+          "name": "project",
+          "type": "TestCatalogEntry[]",
+          "required": true,
+          "description": "项目级测试条目。"
+        },
+        {
+          "name": "TestCatalogEntry",
+          "type": "{id,title,targets,files,execution,verification,expectedOutput}",
+          "required": true,
+          "description": "稳定测试 ID 与标题、目标集合、测试文件、automated/manual 执行方式、验证步骤和预期输出。"
+        }
+      ],
+      "descriptionMarkdown": "ProjectValidation Domain 文档中的结构化测试目录。每个条目以稳定 ID 标识测试目标，记录目标、验证步骤与预期结果；自动化条目关联测试文件，人工条目不进入自动测试运行。运行器按层级选取自动化条目，Reporter 用目录将运行用例绑定回项目目标。"
     }
   ],
   "features": [
@@ -171,522 +337,16 @@
       "title": "项目规则与达标判定",
       "sections": [
         {
-          "title": "职责",
-          "contentMarkdown": "集中保存项目目录、源码归属、文档/关系图一致性和交付检查规则；为规则提供可执行或可审查的验证条件。静态诊断负责确定性结构，测试运行器产出可判定的行为结果，Agent 只审查无法由代码自动判断的语义问题。"
-        },
-        {
-          "title": "目录与源码规则",
-          "contentMarkdown": "项目根目录只包含 `.Superwork` 等隐藏元数据、Environment 同名目录和根级 Agent Markdown 指令。源码按 `<Environment>/src/<Domain>/` 存放；Domain 目录是 `src` 的直接子目录。Superwork 文档放在 `.Superwork/`，不额外放项目 README。"
+          "title": "项目结构规则",
+          "contentMarkdown": "校验项目、Environment、Domain 与源码目录的归属关系，确保文档索引引用的实体、目录和文件真实存在。"
         },
         {
           "title": "关系与契约规则",
-          "contentMarkdown": "每个跨 Domain 或 Environment 的实际调用都必须有定义 Domain、真实调用方和稳定 Interface ID，并在项目图中绑定。Domain 内部实现与自调用记录为 Feature，不创建 Interface。聚合 Interface 的每个操作行都必须能对应实现和调用证据。"
+          "contentMarkdown": "跨 Domain 调用必须声明由提供方定义的 Interface 并绑定调用方；Environment 外部调用使用外部 Environment 表达。只有同一 Domain 内部协作不单独建 Interface，归入对应 Feature。"
         },
         {
-          "title": "测试规则",
-          "contentMarkdown": "测试项通过 `superworkTest` 显式登记稳定 `testId`、目标稳定 ID、预期结果和是否需要语义审查；普通 `node:test` 项由 Reporter 从文件路径与测试标题派生稳定 ID，并从 ProjectValidation 测试目录关联目标与预期标准。Reporter 为每项记录唯一状态（通过、失败、未测）、预期结果、实际运行器结果、诊断、异常/调用栈和 stdout/stderr。跳过、todo、未执行和报告不完整均归为未测；缺少预期结果或实际证据不能标为通过。每个测试必须关联至少一个有效目标。"
-        },
-        {
-          "title": "GitHub Tag 发布门禁",
-          "contentMarkdown": "创建并推送 Tag 前，`release:tag` 必须在当前 HEAD 上运行 typecheck、lint 和完整测试，Reporter 必须生成完整的当前 commit 报告。报告必须包含全部测试项，每项都有关联目标、预期结果和实际证据，且所有测试均为通过。失败、未测、缺目标、缺少证据、报告缺失、commit 不匹配、工作区不干净或任一命令失败都阻止创建 Tag。报告先保存到 Core 的本地运行目录，再尝试通过 localhost 接收端通知 Core；接收端关闭时保留本地报告，Core 启动后仍可读取。"
-        },
-        {
-          "title": "判定与报告",
-          "contentMarkdown": "同一次测试运行的 Reporter 数据是结果依据。每个测试只有通过、失败、未测三种状态，并展示测试 ID、目标稳定 ID、预期结果、实际运行结果与诊断证据。缺少目标、预期结果或实际证据的测试标为未测；未测和失败均关闭 Tag 发布门禁。语义审查尚未结论的测试保持未测；静态诊断无警告也不代表语义审查已完成。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-superwork-mcp-api",
-      "title": "Interface 测试：Superwork 文档 MCP",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `superwork-mcp-api`。逐项覆盖 list_projects、read_project_map、read_entity、apply_project_patch、read_project_roadmap、apply_project_roadmap_patch、list_project_launch_versions、read_project_launch_plan、search_project。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "验证地图默认精简、按 scope 返回目标索引和按需关系图；检查文档与 Roadmap 补丁原子提交及并发更新；核对 GitHub Tag 快照读取。搜索覆盖中英文精确关键词、语义相似查询、RRF 混排、类型/层级/计划筛选、结果上限、缓存命中与内容变更增量更新、并发请求、Embedding 故障诊断与关键词降级，并断言搜索过程不读取源码正文且不发出 GitHub 请求。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/projectSearch.test.mjs`、`Core/test/features/documentWriteService.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "Interface 所有操作与真实输入输出一致；搜索结果按预期命中并融合排序、过滤正确且输出有界；缓存只重算变化条目；Embedding 不可用时关键词检索仍可用并提供诊断；搜索不读源码正文、不请求 GitHub。文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-local-project-list",
-      "title": "Interface 测试：本地项目目录列表",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `local-project-list`，操作 `listLocalProjects`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查项目发现结果是否只包含可读取的有效项目目录，显示名称与目录标识保持对应，并验证下拉选择器展示加载和失败状态。自动化证据：`Core/test/features/context/projectDockBar.test.mjs`、`Core/test/features/localWorkspaceData.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "有效项目可被发现并选择；坏目录不会伪装成有效项目；列表失败时界面保留明确状态。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-project-workspace-session",
-      "title": "Interface 测试：项目工作区状态",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `project-workspace-session`，操作 `useProjectWorkspace`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "验证 URL 指定项目的初始加载、切换项目时旧请求失效、刷新事件重新加载当前项目，以及失败状态可恢复。自动化证据：`Core/test/features/context/context-state.test.mjs`、`Core/test/features/context/context-unit.test.mjs`。\n\n补充自动化证据：`Core/test/features/context/context-focus-boundaries.test.mjs`、`Core/test/features/context/context-focus-uncovered.test.mjs`、`Core/test/features/context/documentNavigation.test.mjs`、`Core/test/features/context/useContextFocus.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "每次渲染和事件都对应当前选中的项目；过期请求不能覆盖新选择；SSE ready 不重复触发快照加载。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-project-directory-resolution",
-      "title": "Interface 测试：本地项目数据服务",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `project-data-runtime-services`。覆盖 `resolveProjectDirectory`、`loadSuperworkProject` 和 `publishProjectRealtimeEvent`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查有效与非法项目目录解析、完整文档快照读取与项目变更事件发布。自动化证据：`Core/test/features/localWorkspaceData.test.mjs`、`Core/test/features/projectEvents.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "只能解析项目根目录中的有效项目；快照结构与文档索引一致；测试运行结果发布为 tests 事件并触发工作台同步。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-project-explorer-component-api",
-      "title": "Interface 测试：Project Explorer 组件接口",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `project-explorer-component-api`。逐项覆盖其十个操作行：`EnvironmentPanel`、`DomainPanel`、`MarkdownView`、`ProjectGraphView`、`InterfaceFeatureDetails`、`DataDetails`、`FeatureDetails`、`SourceTree`、`ProjectDockBar`、`SourceReader`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "根据每个操作行的 Props 检查调用方、渲染输出和回调；选择 Environment、Domain、Feature、Interface 或源码时，确认焦点落到对应稳定 ID/路径。自动化证据：`Core/test/features/documents/workbenchDetailReader.test.mjs`、`Core/test/features/documents/readerHooks.test.mjs`、`Core/test/features/documents/sourceTree.test.mjs`、`Core/test/features/context/projectDockBar.test.mjs`。\n\n补充自动化证据：`Core/test/features/documents/feature-focus.test.mjs`、`Core/test/features/documents/featureCardSurface.test.mjs`、`Core/test/features/documents/interfaceContract.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "所有操作行都有真实组件和调用点；输入 Props、选择行为和回调契约与 Interface 一致；不能凭组件导出或 TypeScript 类型臆造跨 Domain 关系。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-project-data",
-      "title": "Domain 测试：ProjectData",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `project-data`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 本地快照读取。验证混合搜索条目结构、ProjectData 持久向量缓存 Data 契约、索引哈希更新/删除清理、多 Agent 并发共享和搜索不读取源码正文、不请求 GitHub。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`、`Core/test/features/projectSearch.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "ProjectData 是项目文档与源码读取/写入的唯一权威；文档图、Domain 清单和实体修改经过同一校验边界；源码正文只在选择文件后读取。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-project-explorer",
-      "title": "Domain 测试：ProjectExplorer",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `project-explorer`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查项目图、Environment/Domain 图、数据/Feature/Interface 展示、源码树和阅读器；逐条核验真实源码里的跨 Domain 调用与图绑定。Environment 图需覆盖本地暴露 Interface、外部调用入口、折叠对端 Environment、多对端连接及节点避让。自动化证据：`Core/test/features/projectGraphLayout.test.mjs`、`Core/test/features/documents/designDistribution.test.mjs`、`Core/test/features/documents/readerRendering.test.mjs`、`Core/test/features/documents/aspect-features.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "图中节点和关系都来自有效项目数据；每条图边指向真实契约；跨 Environment Interface 在本地 Domain 内显示且节点高度与普通 Interface 一致；远端 Environment 折叠显示；连线不穿过或被 Domain/Interface 遮挡；图布局失败时仍显示可读的尽力布局及错误提示。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-workspace-layout",
-      "title": "Domain 测试：WorkspaceLayout",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `workspace-layout`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-superwork-skills",
-      "title": "Domain 测试：SuperworkSkills",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `superwork-skills`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查维护审查 Skill 是否要求对照 ProjectValidation 目录核验接口、Domain、Environment 与项目层级，并只凭可追溯源码证据判定。自动化证据：`Core/test/features/projectCoverage.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "Skill 指令与当前 MCP 工具、文档结构和真实项目规则一致；发现有源码证据，报告能指出文档位置、实现证据和影响。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-project-validation",
-      "title": "Domain 测试：ProjectValidation",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `project-validation`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "从当前项目索引枚举全部 Domain 与 Interface，分别检查本测试目录是否包含对应 Domain 测试、Interface 测试和每条 Interface 操作检查；再核对目录规则和报告规则。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "测试目标使用现有稳定 ID；没有悬空引用、遗漏 Interface 操作或虚构契约；未执行的测试保持未验证，不显示为通过。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-domain-project-validation-presentation",
-      "title": "测试目录与三态汇总",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Domain"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Domain `project-validation`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "构造 Project → Environment → Domain → Interface 测试树，核对同级按字符顺序排列，并验证通过/失败/未测计数会包含没有测试覆盖的文档目标。自动化证据：`Core/test/features/testPresentation.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "层级与字符顺序稳定；三态计数只包含通过、失败、未测，且未覆盖目标计入未测。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-environment-core",
-      "title": "Environment 测试：Core",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Environment"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Environment `core`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查 Core Environment 声明的 Domain 与项目图一致，并逐个读取对应 Domain 文档。自动化证据：`Core/test/features/projectCoverage.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-environment-agent",
-      "title": "Environment 测试：Agent",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Environment"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Environment `agent`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查 Agent Environment 声明的 Domain 与项目图一致，并逐个读取对应 Domain 文档。自动化证据：`Core/test/features/projectCoverage.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-project-index-alignment",
-      "title": "项目测试：全局实体索引",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Project"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Project `019-superwork`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "检查项目索引中的 Environment、Domain 与 Interface ID 唯一，Domain 的 Environment 引用和 Interface 的定义 Domain 引用均可解析。自动化证据：`Core/test/features/projectCoverage.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "所有全局稳定 ID 唯一，父级引用全部指向当前项目中存在的实体；否则测试失败并输出对应 ID。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-project-root-and-source-layout",
-      "title": "项目测试：根目录与源码归属",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Project"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "项目根目录、所有 Environment 和 Domain 源码目录。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "逐个比较根目录条目、Environment 名称、`<Environment>/src/<Domain>/` 路径与 Superwork 清单；检查源码是否错放或存在多余层级。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "根目录遵守项目规定；每个 Domain 的源码位于其 Environment 的直接 `src/<Domain>/` 下；缺目录、多余目录、未登记 Environment 或越界源码均报告为问题。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-project-document-graph-alignment",
-      "title": "项目测试：文档、Interface 与关系图对齐",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Project"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Project、Environment、Domain、Interface 文档与 `projectGraph`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "枚举每个 Interface 的定义方和真实调用方，沿源码追踪定义、调用点、参数/结果；检查同 Domain 自调用是否错误建成 Interface、项目图是否引用不存在实体。Environment 图测试同时核验边界 Interface 的定义 Domain、远端 Environment、真实调用 Domain 与图中每段连线一一对应。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "每个跨 Domain/Environment 调用都有真实 Interface 与正确图绑定；Environment 图将其显示在相关本地 Domain 内，并以折叠 Environment 表示对端；所有分段连线遵循真实调用关系；不虚构调用方或接口；内部实现细节留在 Feature。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-project-test-catalog-coverage",
-      "title": "项目测试：测试目录完整性",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Project"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "ProjectValidation 测试目录和项目实体索引。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "将当前项目图中全部 Interface 和 Domain 稳定 ID 与本目录的 Interface/Domain 测试目标对照，并核对每个聚合 Interface 的所有操作行均有子检查。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "每个 Interface 至少有一个测试套件，套件覆盖其所有操作行；每个 Domain 有 Domain 级测试；项目级测试覆盖全局规则；目标均可解析。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-project-quality-gates",
-      "title": "项目测试：质量门槛与验证证据",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Project"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "完整的当前提交测试运行、ProjectValidation 测试目录、类型检查与 Lint 命令。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "通过 npm --prefix Core run typecheck、npm --prefix Core run lint 和 npm --prefix Core test 执行检查。Superwork Reporter 必须为本次 HEAD 提交完整采集每个登记的测试项，向 Core 提交完整运行报告并返回 runId；本测试核验运行器退出码、完整报告、commit 匹配和运行目录完整性。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "类型检查、Lint 与测试命令均成功；完整运行报告关联当前 Git commit，包含目录规定的每个测试 ID，且所有测试均通过并有预期结果与实际证据。失败、未测、缺失目标或缺少证据均阻止 Tag 发布。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
-        }
-      ]
-    },
-    {
-      "id": "test-interface-test-window-component",
-      "title": "Interface 测试：ProjectValidation 测试浮窗",
-      "sections": [
-        {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
-        },
-        {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `test-window-component`，操作 `TestWindow`。"
-        },
-        {
-          "title": "验证方法",
-          "contentMarkdown": "自动渲染测试二级浮窗，核对 Project → Environment → Domain → Interface 的可折叠目录、三态汇总及空运行状态。自动化界面证据：`Core/test/features/testWindow.test.mjs`。"
-        },
-        {
-          "title": "通过标准",
-          "contentMarkdown": "浮窗从 Core 读取真实运行报告而不以 Feature 执行记录伪造状态；汇总与单项原始报告一致；完整运行与中断运行可区分；待审查项清晰标识；关闭后返回 Launch Plan。"
-        },
-        {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
+          "title": "测试与交付判定",
+          "contentMarkdown": "测试按 Interface、Domain、Environment、Project 分层登记，自动运行必须有预期输出与实际诊断；语义检查由 Agent 按项目事实审查。发布 Tag 前要求当前提交的必需检查通过，失败或缺少证据时不得判定达标。"
         }
       ]
     },
@@ -695,54 +355,70 @@
       "title": "自动测试运行采集",
       "sections": [
         {
-          "title": "职责",
-          "contentMarkdown": "为本地测试执行提供稳定的 Superwork 测试标识、预期与实际结果、运行事件采集和证据归档，使结果自动进入工作台；MCP 默认只回传汇总或有限用例详情，原始事件在明确请求后读取。"
+          "title": "运行与报告",
+          "contentMarkdown": "Core 按测试目录解析运行范围，启动 Node.js 测试运行器。Reporter 将每个用例的状态、预期输出、实际输出、诊断事件、目标 ID 和提交 SHA 组成结构化报告。"
         },
         {
-          "title": "测试包与 Reporter",
-          "contentMarkdown": "测试通过 ProjectValidation 的本地测试包声明稳定 testId、目标 ID、可读名称及语义审查要求。Reporter 收集每项测试的状态、耗时、诊断、异常、调用栈和 stdout/stderr；测试进程先保存本地完整报告，再 POST 到 Core 的 `/api/test-runs`。ProjectValidation 校验并保存报告、发布变更事件，供 UI 展示和 MCP 按需读取。调用方是运行测试的具体项目进程，`projectKey` 指明报告所属项目。"
+          "title": "报告接收与持久化",
+          "contentMarkdown": "项目测试进程通过 POST /api/test-runs 提交报告；Core 校验嵌套字段、汇总与状态一致性后原子保存，并发布测试结果变更事件。"
         },
         {
-          "title": "结果判定",
-          "contentMarkdown": "每项测试只有通过、失败、未测。断言异常为失败；未执行、报告不完整、缺预期或实际证据、或未完成语义审查为未测。语义结论不能覆盖运行器确定的状态。未测、缺目标和未决审查不能通过 Tag 门禁。"
-        },
-        {
-          "title": "运行记录",
-          "contentMarkdown": "每次运行以 runId 绑定项目、commit、范围、时间、测试集合、状态与原始事件。Core 保存完整证据；前端可读取完整记录，MCP 默认摘要/分页，仅在 includeRaw=true 时发送原始事件。旧报告格式不再读取。"
-        },
-        {
-          "title": "工作台与 Agent",
-          "contentMarkdown": "测试浮窗展示按文档层级组织的运行结果与完整诊断。具体项目中的测试进程通过报告接收接口提交结果；测试报告写入或语义审查结论保存后，Core 发布测试数据变更事件，浮窗和 Launch Plan 测试摘要自动更新。Agent 通过 MCP 发起测试、读取运行结果和提交语义审查，不作为测试报告的发送方。MCP 运行结果返回汇总与最多 5 个失败预览（每项输入/输出最多 400 字符），详情默认每页最多 5 项，随后按 testId 或分页读取用例，只有明确请求 includeRaw 时才返回原始事件。"
-        },
-        {
-          "title": "发布门禁",
-          "contentMarkdown": "Tag 门禁要求当前 commit 的完整报告、有效目标、预期和实际证据，所有测试通过且 typecheck、lint 通过；旧 commit、未测和未决审查均阻止发布。"
+          "title": "查询边界",
+          "contentMarkdown": "测试 UI 与 MCP 使用有界列表、单次报告和语义审查操作读取运行证据；报告中的目标关联来自结构化测试目录或显式用例元数据。"
         }
       ]
     },
     {
-      "id": "test-interface-project-validation-test-runs",
-      "title": "Interface 测试：测试控制与查询 MCP",
+      "id": "hierarchical-test-catalog",
+      "title": "层级测试目录与范围选择",
       "sections": [
         {
-          "title": "测试层级",
-          "contentMarkdown": "Interface"
+          "title": "目录结构",
+          "contentMarkdown": "Domain 的 testCatalog 以 interfaces、domains、environments、project 四组保存测试条目。每条记录稳定 ID、标题、关联目标、自动化测试文件、验证方式、预期输出与执行模式。"
         },
         {
-          "title": "关联目标",
-          "contentMarkdown": "Interface `project-validation-test-runs` 的 runProjectTests、listProjectTestRuns、readProjectTestRun 和 resolveTestReview 操作。"
+          "title": "范围选择",
+          "contentMarkdown": "按目标层级选择测试：Interface 选择直接关联条目；Domain 包含自身与内部 Interface；Environment 包含自身、所属 Domain 与 Interface；Project 运行 Core 测试目录中的完整自动化套件。"
         },
         {
-          "title": "验证方法",
-          "contentMarkdown": "为 Project、Environment、Domain、Interface 调用 MCP 运行；验证最近运行默认摘要条数、详情默认 5 项分页与 testId 筛选、失败摘要最多 5 项且输入/输出预览各不超过 400 字符、默认省略原始事件、includeRaw 才返回原始输出，并检查 review 仅返回精简结论。自动化证据：`Core/test/features/testRunReporting.test.mjs`、`Core/test/features/superworkMcp.test.mjs`。"
+          "title": "执行模式",
+          "contentMarkdown": "automated 条目登记 test/ 下的 .test.mjs 文件并由运行器执行；manual 条目记录人工验证方式与预期结果，不伪装成自动化用例，也不进入自动运行。"
+        }
+      ]
+    },
+    {
+      "id": "test-results-tree-and-status-summary",
+      "title": "测试结果树与状态汇总",
+      "sections": [
+        {
+          "title": "层级呈现",
+          "contentMarkdown": "运行结果按 Project → Environment → Domain → Interface 的父级路径组织，支持逐层折叠与展开，并保留目标搜索和范围定位。"
         },
         {
-          "title": "通过标准",
-          "contentMarkdown": "运行报告按目标范围保存；测试详情默认每页最多 5 项，失败摘要最多 5 项且每项预览限 400 字符；支持 testId 定位并且仅显式请求才返回原始消息。完整报告仍可由 Core 与 UI 读取。未知目标和缺少审查证据时明确失败。"
+          "title": "状态汇总",
+          "contentMarkdown": "每个节点汇总通过、失败、未测三态及覆盖用例数；父级状态由其下属用例聚合，不显示跳过或待办作为第四种状态。"
         },
         {
-          "title": "执行记录",
-          "contentMarkdown": "状态：通过\n日期：2026-11-02\nGit commit：f6f5fe1689d41edd354706c5368fc546d4a3a204\n证据：Core npm run typecheck、npm run lint 和 npm test 全部通过；Project 全量运行报告 runId 963b11b2-d354-4214-ba47-cbe01039f81c，144/144 通过、0 失败、0 未测。报告覆盖全部登记用例，并记录每项预期与实际输出。"
+          "title": "结果证据",
+          "contentMarkdown": "每条自动化用例必须展示预期输出、实际输出和诊断；人工验证条目不混入运行报告树，避免将未执行项误认为一次运行结果。"
+        }
+      ]
+    },
+    {
+      "id": "tag-release-quality-gate",
+      "title": "Tag 发布质量门禁",
+      "sections": [
+        {
+          "title": "发布前检查",
+          "contentMarkdown": "发布检查针对将要创建 Tag 的当前提交运行类型检查、Lint 与完整自动化测试，并核对对应测试报告的提交 SHA。"
+        },
+        {
+          "title": "放行条件",
+          "contentMarkdown": "只有所有必需检查成功、报告完整且没有失败或未测用例时才允许创建 Tag。工作区存在未提交改动、测试结果对应其他提交或缺少报告时均不得放行。"
+        },
+        {
+          "title": "发布证据",
+          "contentMarkdown": "发布操作记录实际使用的 Tag、提交和检查结果；当前 Plan 随 Tag 固化，后续工作进入新的当前版本计划。"
         }
       ]
     }
@@ -767,11 +443,11 @@
     {
       "id": "project-validation-test-runs",
       "title": "测试控制与查询 MCP",
-      "subtitle": "runProjectTests / listProjectTestRuns / readProjectTestRun / resolveTestReview",
+      "subtitle": "run_project_tests / list_project_test_runs / read_project_test_run / resolve_test_review",
       "descriptionMarkdown": "## 描述\nAgent 通过 Core 的 Streamable HTTP MCP 发起 Project、Environment、Domain 或 Interface 范围的测试，读取运行摘要和单项证据，并提交语义审查结论。测试报告由运行测试的项目进程提交到独立的报告接收接口。MCP 默认分页且省略原始事件。",
       "operations": [
         {
-          "name": "runProjectTests",
+          "name": "run_project_tests",
           "input": "{ projectKey, target }",
           "output": "{ runId, scope, state, summary, nonPassingCases }",
           "description": "运行完整项目测试或所选层级目标映射到的测试文件；返回范围、三态汇总及最多 5 个失败用例预览，每项输入/输出预览最多 400 字符。",
@@ -779,7 +455,7 @@
           "outputExample": "{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, state: \"passed\", summary: { total: 6, passed: 6, failed: 0, untested: 0 }, nonPassingCases: [] }"
         },
         {
-          "name": "listProjectTestRuns",
+          "name": "list_project_test_runs",
           "input": "{ projectKey, limit? }",
           "output": "{ runs: TestRunSummary[] }",
           "description": "按时间倒序读取最近测试运行的摘要；默认返回 10 项。",
@@ -787,7 +463,7 @@
           "outputExample": "{ runs: [{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, commit: \"40 位 SHA\", state: \"failed\", complete: true, summary: { total: 6, passed: 5, failed: 1, untested: 0 }, startedAt: \"…\" }] }"
         },
         {
-          "name": "readProjectTestRun",
+          "name": "read_project_test_run",
           "input": "{ projectKey, runId, testId?, offset?, limit?, includeRaw? }",
           "output": "{ run, totalCases, offset, nextOffset, cases }",
           "description": "默认每页返回至多 5 个用例，限长输出并省略原始事件；可按 testId 读取单项。includeRaw=true 且指定 testId 时返回完整输入/输出与原始事件。",
@@ -795,7 +471,7 @@
           "outputExample": "{ runId: \"run-uuid\", totalCases: 1, cases: [{ testId: \"test-project-quality-gates\", state: \"failed\", actualOutput: \"报告缺少必需项\", actualOutputTruncated: false }] }"
         },
         {
-          "name": "resolveTestReview",
+          "name": "resolve_test_review",
           "input": "{ projectKey, runId, testId, decision, rationale, evidence }",
           "output": "{ testCase: { testId, state, review } }",
           "description": "为 requiresReview 用例保存带理由和证据的结论；返回精简状态，不重复返回原始运行事件。",
@@ -820,5 +496,355 @@
         }
       ]
     }
-  ]
+  ],
+  "testCatalog": {
+    "interfaces": [
+      {
+        "id": "test-interface-local-project-list",
+        "title": "Interface 测试：本地项目目录列表",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "local-project-list"
+          }
+        ],
+        "files": [
+          "test/features/context/projectDockBar.test.mjs",
+          "test/features/localWorkspaceData.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查项目发现结果是否只包含可读取的有效项目目录，显示名称与目录标识保持对应，并验证下拉选择器展示加载和失败状态。自动化证据：`Core/test/features/context/projectDockBar.test.mjs`、`Core/test/features/localWorkspaceData.test.mjs`。",
+        "expectedOutput": "有效项目可被发现并选择；坏目录不会伪装成有效项目；列表失败时界面保留明确状态。"
+      },
+      {
+        "id": "test-interface-project-directory-resolution",
+        "title": "Interface 测试：本地项目数据服务",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "files": [
+          "test/features/localWorkspaceData.test.mjs",
+          "test/features/projectEvents.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查有效与非法项目目录解析、完整文档快照读取与项目变更事件发布。自动化证据：`Core/test/features/localWorkspaceData.test.mjs`、`Core/test/features/projectEvents.test.mjs`。",
+        "expectedOutput": "只能解析项目根目录中的有效项目；快照结构与文档索引一致；测试运行结果发布为 tests 事件并触发工作台同步。"
+      },
+      {
+        "id": "test-interface-project-explorer-component-api",
+        "title": "Interface 测试：Project Explorer 组件接口",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-explorer-component-api"
+          }
+        ],
+        "files": [
+          "test/features/context/projectDockBar.test.mjs",
+          "test/features/documents/feature-focus.test.mjs",
+          "test/features/documents/featureCardSurface.test.mjs",
+          "test/features/documents/interfaceContract.test.mjs",
+          "test/features/documents/readerHooks.test.mjs",
+          "test/features/documents/sourceTree.test.mjs",
+          "test/features/documents/workbenchDetailReader.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "根据每个操作行的 Props 检查调用方、渲染输出和回调；选择 Environment、Domain、Feature、Interface 或源码时，确认焦点落到对应稳定 ID/路径。自动化证据：`Core/test/features/documents/workbenchDetailReader.test.mjs`、`Core/test/features/documents/readerHooks.test.mjs`、`Core/test/features/documents/sourceTree.test.mjs`、`Core/test/features/context/projectDockBar.test.mjs`。\n\n补充自动化证据：`Core/test/features/documents/feature-focus.test.mjs`、`Core/test/features/documents/featureCardSurface.test.mjs`、`Core/test/features/documents/interfaceContract.test.mjs`。",
+        "expectedOutput": "所有操作行都有真实组件和调用点；输入 Props、选择行为和回调契约与 Interface 一致；不能凭组件导出或 TypeScript 类型臆造跨 Domain 关系。"
+      },
+      {
+        "id": "test-interface-project-validation-test-runs",
+        "title": "Interface 测试：测试控制与查询 MCP",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-validation-test-runs"
+          }
+        ],
+        "files": [
+          "test/features/superworkMcp.test.mjs",
+          "test/features/testRunReporting.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "为 Project、Environment、Domain、Interface 调用 MCP 运行；验证最近运行默认摘要条数、详情默认 5 项分页与 testId 筛选、失败摘要最多 5 项且输入/输出预览各不超过 400 字符、默认省略原始事件、includeRaw 才返回原始输出，并检查 review 仅返回精简结论。自动化证据：`Core/test/features/testRunReporting.test.mjs`、`Core/test/features/superworkMcp.test.mjs`。",
+        "expectedOutput": "运行报告按目标范围保存；测试详情默认每页最多 5 项，失败摘要最多 5 项且每项预览限 400 字符；支持 testId 定位并且仅显式请求才返回原始消息。完整报告仍可由 Core 与 UI 读取。未知目标和缺少审查证据时明确失败。"
+      },
+      {
+        "id": "test-interface-project-workspace-session",
+        "title": "Interface 测试：项目工作区状态",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-workspace-session"
+          }
+        ],
+        "files": [
+          "test/features/context/context-focus-boundaries.test.mjs",
+          "test/features/context/context-focus-uncovered.test.mjs",
+          "test/features/context/context-state.test.mjs",
+          "test/features/context/context-unit.test.mjs",
+          "test/features/context/documentNavigation.test.mjs",
+          "test/features/context/useContextFocus.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "验证 URL 指定项目的初始加载、切换项目时旧请求失效、刷新事件重新加载当前项目，以及失败状态可恢复。自动化证据：`Core/test/features/context/context-state.test.mjs`、`Core/test/features/context/context-unit.test.mjs`。\n\n补充自动化证据：`Core/test/features/context/context-focus-boundaries.test.mjs`、`Core/test/features/context/context-focus-uncovered.test.mjs`、`Core/test/features/context/documentNavigation.test.mjs`、`Core/test/features/context/useContextFocus.test.mjs`。",
+        "expectedOutput": "每次渲染和事件都对应当前选中的项目；过期请求不能覆盖新选择；SSE ready 不重复触发快照加载。"
+      },
+      {
+        "id": "test-interface-superwork-mcp-api",
+        "title": "Interface 测试：Superwork 文档 MCP",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "superwork-mcp-api"
+          }
+        ],
+        "files": [
+          "test/features/documentWriteService.test.mjs",
+          "test/features/projectRoadmap.test.mjs",
+          "test/features/projectSearch.test.mjs",
+          "test/features/superworkMcp.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "验证地图默认精简、按 scope 返回目标索引和按需关系图；检查文档与 Roadmap 补丁原子提交及并发更新；核对 GitHub Tag 快照读取。搜索覆盖中英文精确关键词、语义相似查询、RRF 混排、类型/层级/计划筛选、结果上限、缓存命中与内容变更增量更新、并发请求、Embedding 故障诊断与关键词降级，并断言搜索过程不读取源码正文且不发出 GitHub 请求。自动化证据：`Core/test/features/superworkMcp.test.mjs`、`Core/test/features/projectSearch.test.mjs`、`Core/test/features/documentWriteService.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`。",
+        "expectedOutput": "Interface 所有操作与真实输入输出一致；搜索结果按预期命中并融合排序、过滤正确且输出有界；缓存只重算变化条目；Embedding 不可用时关键词检索仍可用并提供诊断；搜索不读源码正文、不请求 GitHub。文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。"
+      },
+      {
+        "id": "test-interface-test-window-component",
+        "title": "Interface 测试：ProjectValidation 测试浮窗",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "test-window-component"
+          }
+        ],
+        "files": [
+          "test/features/testWindow.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "自动渲染测试二级浮窗，核对 Project → Environment → Domain → Interface 的可折叠目录、三态汇总及空运行状态。自动化界面证据：`Core/test/features/testWindow.test.mjs`。",
+        "expectedOutput": "浮窗从 Core 读取真实运行报告而不以 Feature 执行记录伪造状态；汇总与单项原始报告一致；完整运行与中断运行可区分；待审查项清晰标识；关闭后返回 Launch Plan。"
+      }
+    ],
+    "domains": [
+      {
+        "id": "test-domain-project-data",
+        "title": "Domain 测试：ProjectData",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-data"
+          }
+        ],
+        "files": [
+          "test/features/localProjectWatcher.test.mjs",
+          "test/features/projectEvents.test.mjs",
+          "test/features/projectRoadmap.test.mjs",
+          "test/features/projectSearch.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 本地快照读取。验证混合搜索条目结构、ProjectData 持久向量缓存 Data 契约、索引哈希更新/删除清理、多 Agent 并发共享和搜索不读取源码正文、不请求 GitHub。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`、`Core/test/features/projectSearch.test.mjs`。",
+        "expectedOutput": "ProjectData 是项目文档与源码读取/写入的唯一权威；文档图、Domain 清单和实体修改经过同一校验边界；源码正文只在选择文件后读取。"
+      },
+      {
+        "id": "test-domain-project-explorer",
+        "title": "Domain 测试：ProjectExplorer",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-explorer"
+          }
+        ],
+        "files": [
+          "test/features/documents/aspect-features.test.mjs",
+          "test/features/documents/designDistribution.test.mjs",
+          "test/features/documents/readerRendering.test.mjs",
+          "test/features/layout/entity-focus-opacity.test.mjs",
+          "test/features/projectGraphLayout.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查项目图、Environment/Domain 图、数据/Feature/Interface 展示、源码树和阅读器；逐条核验真实源码里的跨 Domain 调用与图绑定。Environment 图需覆盖本地暴露 Interface、外部调用入口、折叠对端 Environment、多对端连接及节点避让。自动化证据：`Core/test/features/projectGraphLayout.test.mjs`、`Core/test/features/documents/designDistribution.test.mjs`、`Core/test/features/documents/readerRendering.test.mjs`、`Core/test/features/documents/aspect-features.test.mjs`。",
+        "expectedOutput": "图中节点和关系都来自有效项目数据；每条图边指向真实契约；跨 Environment Interface 在本地 Domain 内显示且节点高度与普通 Interface 一致；远端 Environment 折叠显示；连线不穿过或被 Domain/Interface 遮挡；图布局失败时仍显示可读的尽力布局及错误提示。"
+      },
+      {
+        "id": "test-domain-project-validation",
+        "title": "Domain 测试：ProjectValidation",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "files": [],
+        "execution": "manual",
+        "verification": "从当前项目索引枚举全部 Domain 与 Interface，分别检查本测试目录是否包含对应 Domain 测试、Interface 测试和每条 Interface 操作检查；再核对目录规则和报告规则。",
+        "expectedOutput": "测试目标使用现有稳定 ID；没有悬空引用、遗漏 Interface 操作或虚构契约；未执行的测试保持未验证，不显示为通过。"
+      },
+      {
+        "id": "test-domain-project-validation-presentation",
+        "title": "测试目录与三态汇总",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "files": [
+          "test/features/testPresentation.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "构造 Project → Environment → Domain → Interface 测试树，核对同级按字符顺序排列，并验证通过/失败/未测计数会包含没有测试覆盖的文档目标。自动化证据：`Core/test/features/testPresentation.test.mjs`。",
+        "expectedOutput": "层级与字符顺序稳定；三态计数只包含通过、失败、未测，且未覆盖目标计入未测。"
+      },
+      {
+        "id": "test-domain-superwork-skills",
+        "title": "Domain 测试：SuperworkSkills",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "superwork-skills"
+          }
+        ],
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查维护审查 Skill 是否要求对照 ProjectValidation 目录核验接口、Domain、Environment 与项目层级，并只凭可追溯源码证据判定。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "Skill 指令与当前 MCP 工具、文档结构和真实项目规则一致；发现有源码证据，报告能指出文档位置、实现证据和影响。"
+      },
+      {
+        "id": "test-domain-workspace-layout",
+        "title": "Domain 测试：WorkspaceLayout",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "workspace-layout"
+          }
+        ],
+        "files": [
+          "test/features/context/context-state.test.mjs",
+          "test/features/layout/colorManagementIntegration.test.mjs",
+          "test/features/layout/colors.test.mjs",
+          "test/features/layout/desktopWindow.test.mjs",
+          "test/features/layout/resizing.test.mjs",
+          "test/layout/framework-entry.test.mjs",
+          "test/layout/workbench.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。",
+        "expectedOutput": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。"
+      }
+    ],
+    "environments": [
+      {
+        "id": "test-environment-agent",
+        "title": "Environment 测试：Agent",
+        "targets": [
+          {
+            "kind": "environment",
+            "id": "agent"
+          }
+        ],
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查 Agent Environment 声明的 Domain 与项目图一致，并逐个读取对应 Domain 文档。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
+      },
+      {
+        "id": "test-environment-core",
+        "title": "Environment 测试：Core",
+        "targets": [
+          {
+            "kind": "environment",
+            "id": "core"
+          }
+        ],
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查 Core Environment 声明的 Domain 与项目图一致，并逐个读取对应 Domain 文档。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。"
+      }
+    ],
+    "project": [
+      {
+        "id": "test-project-document-graph-alignment",
+        "title": "项目测试：文档、Interface 与关系图对齐",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "files": [],
+        "execution": "manual",
+        "verification": "枚举每个 Interface 的定义方和真实调用方，沿源码追踪定义、调用点、参数/结果；检查同 Domain 自调用是否错误建成 Interface、项目图是否引用不存在实体。Environment 图测试同时核验边界 Interface 的定义 Domain、远端 Environment、真实调用 Domain 与图中每段连线一一对应。",
+        "expectedOutput": "每个跨 Domain/Environment 调用都有真实 Interface 与正确图绑定；Environment 图将其显示在相关本地 Domain 内，并以折叠 Environment 表示对端；所有分段连线遵循真实调用关系；不虚构调用方或接口；内部实现细节留在 Feature。"
+      },
+      {
+        "id": "test-project-index-alignment",
+        "title": "项目测试：全局实体索引",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "execution": "automated",
+        "verification": "检查项目索引中的 Environment、Domain 与 Interface ID 唯一，Domain 的 Environment 引用和 Interface 的定义 Domain 引用均可解析。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "所有全局稳定 ID 唯一，父级引用全部指向当前项目中存在的实体；否则测试失败并输出对应 ID。"
+      },
+      {
+        "id": "test-project-quality-gates",
+        "title": "项目测试：质量门槛与验证证据",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "files": [],
+        "execution": "manual",
+        "verification": "通过 npm --prefix Core run typecheck、npm --prefix Core run lint 和 npm --prefix Core test 执行检查。Superwork Reporter 必须为本次 HEAD 提交完整采集每个登记的测试项，向 Core 提交完整运行报告并返回 runId；本测试核验运行器退出码、完整报告、commit 匹配和运行目录完整性。",
+        "expectedOutput": "类型检查、Lint 与测试命令均成功；完整运行报告关联当前 Git commit，包含目录规定的每个测试 ID，且所有测试均通过并有预期结果与实际证据。失败、未测、缺失目标或缺少证据均阻止 Tag 发布。"
+      },
+      {
+        "id": "test-project-root-and-source-layout",
+        "title": "项目测试：根目录与源码归属",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "files": [],
+        "execution": "manual",
+        "verification": "逐个比较根目录条目、Environment 名称、`<Environment>/src/<Domain>/` 路径与 Superwork 清单；检查源码是否错放或存在多余层级。",
+        "expectedOutput": "根目录遵守项目规定；每个 Domain 的源码位于其 Environment 的直接 `src/<Domain>/` 下；缺目录、多余目录、未登记 Environment 或越界源码均报告为问题。"
+      },
+      {
+        "id": "test-project-test-catalog-coverage",
+        "title": "项目测试：测试目录完整性",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "files": [],
+        "execution": "manual",
+        "verification": "将当前项目图中全部 Interface 和 Domain 稳定 ID 与本目录的 Interface/Domain 测试目标对照，并核对每个聚合 Interface 的所有操作行均有子检查。",
+        "expectedOutput": "每个 Interface 至少有一个测试套件，套件覆盖其所有操作行；每个 Domain 有 Domain 级测试；项目级测试覆盖全局规则；目标均可解析。"
+      }
+    ]
+  }
 }

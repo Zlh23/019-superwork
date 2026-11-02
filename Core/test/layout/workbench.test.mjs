@@ -23,7 +23,6 @@ test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  for(const text of ['项目详情与Environment','Domain 内容','aria-label="Interface 与源码"'])assert.ok(html.includes(text));
  assert.doesNotMatch(html,/Alpha 1\.1/);
  const document=dom.window.document;
- assert.ok(document.querySelector('.workbench-source-panel .workbench-selection-source-actions[aria-label="项目工具栏"]'));
  assert.ok(document.querySelector('.workbench-source-panel__header'));
  assert.equal(document.querySelector('.workbench-left > .workbench-toolbar'),null);
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查|Agent/);
@@ -51,8 +50,8 @@ test('workbench toolbar does not expose a page refresh control',async t=>{
  await act(async()=>{root.render(React.createElement(DocumentWorkbench,{initialProjects:[{id:'sample',name:'sample'}]}));await flush();});
  await act(async()=>{await flush();});
  assert.equal(dom.window.document.querySelector('.workbench-refresh'),null);
- const toolbarProject=dom.window.document.querySelector('.workbench-toolbar-project');
- assert.deepEqual([...toolbarProject.children].map(element=>element.className),['project-dock-inline','workbench-live-status']);
+ const toolbarProject=dom.window.document.querySelector('.workbench-task-toolbar');
+ assert.deepEqual([...toolbarProject.children].map(element=>element.className),['project-dock-inline','workbench-problems-disclosure']);
  assert.doesNotMatch(fs.readFileSync(new URL('../../src/WorkspaceLayout/components/DocumentWorkbench.tsx',import.meta.url),'utf8'),/window\.location\.reload\(\)/);
 });
 test('project stream reconnect automatically retries a failed project snapshot',async t=>{

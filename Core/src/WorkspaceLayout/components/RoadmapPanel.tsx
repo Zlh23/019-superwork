@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { lazy, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { WorkspaceSplit } from "@/shared/workspaceSplit";
 import type { SuperworkDomain, SuperworkEnvironment } from "@/ProjectData/localWorkspaceContract";
 import { buildTestTree, testStatusCounts, testTreeNodeCounts, type TestStatusCounts, type TestTreeNode } from "@/ProjectValidation/testPresentation";
-import type { LaunchPlan, LaunchPlanTask, ProjectRoadmapTask, RoadmapDocument } from "@/ProjectData/roadmapContract";
+import type { CurrentVersionTask, CurrentVersionDocumentReference, LaunchPlan, ProjectRoadmapTask, RoadmapDocument } from "@/ProjectData/roadmapContract";
 import type { TestCaseResult, TestRunScope, TestRunSummary } from "@/ProjectValidation/testRunContract";
 
 const TestWindow = lazy(() => import("@/ProjectValidation/components/TestWindow").then(module => ({ default: module.TestWindow })));
@@ -26,7 +27,6 @@ function RoadmapRecord({ roadmap }: { roadmap: RoadmapDocument["roadmap"] }) {
   const activeTasks = roadmap.tasks.filter(task => task.status === activeStatus);
   return <div className="project-plan-record">
     <section className="project-plan-roadmap-tasks" aria-label="项目任务">
-      <header className="project-plan-roadmap-tasks__header"><h3>项目任务</h3><span>{roadmap.tasks.length} 项</span></header>
       <div className="project-plan-content-tabs" role="group" aria-label="项目任务状态">
         {groups.map(group => <button key={group.status} type="button" className={`project-plan-content-tabs__tab${activeStatus === group.status ? " is-active" : ""}`} data-status={group.status} aria-pressed={activeStatus === group.status} onClick={() => setActiveStatus(group.status)}>
           <span>{group.title}</span><small>{roadmap.tasks.filter(task => task.status === group.status).length}</small>
@@ -46,6 +46,111 @@ function versionOverview(summary: string): string {
   const characters = Array.from(summary.trim());
   if (!characters.length) return "";
   return characters.length <= 12 ? characters.join("") : `${characters.slice(0, 11).join("")}…`;
+}
+
+function VersionSelector({ selected, currentPlan, versions, versionsLoading, versionsError, onSelect }: {
+  selected: string;
+  currentPlan?: LaunchPlan;
+  versions: GitHubVersion[];
+  versionsLoading: boolean;
+  versionsError: string;
+  onSelect: (value: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedTag = selected.startsWith("tag:") ? selected.slice(4) : "";
+  const options = [
+    { value: "current", version: currentPlan?.tag || "未命名", summary: currentPlan?.summary || "", isNew: true },
+    ...versions.map(version => ({ value: `tag:${version.tag}`, version: version.tag, summary: version.summary, isNew: false })),
+  ];
+  const selectedIndex = Math.max(0, options.findIndex(option => option.value === selected));
+  const triggerLabel = selected === "current" ? currentPlan?.tag || "未命名" : selectedTag;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const updateMenuPosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(420, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      setMenuPosition({ top: rect.bottom + 4, left, width });
+    };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    updateMenuPosition();
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [isOpen, selectedIndex]);
+
+  useEffect(() => {
+    if (isOpen && menuPosition) optionRefs.current[selectedIndex]?.focus();
+  }, [isOpen, menuPosition, selectedIndex]);
+
+  const openMenu = () => setIsOpen(true);
+  const choose = (value: string) => {
+    onSelect(value);
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openMenu();
+    }
+  };
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      const currentIndex = optionRefs.current.findIndex(option => option === document.activeElement);
+      const nextIndex = event.key === "Home" ? 0
+        : event.key === "End" ? options.length - 1
+          : (currentIndex + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+      optionRefs.current[nextIndex]?.focus();
+    } else if (event.key === "Enter" || event.key === " ") {
+      const currentIndex = optionRefs.current.findIndex(option => option === document.activeElement);
+      const option = options[currentIndex];
+      if (option) {
+        event.preventDefault();
+        choose(option.value);
+      }
+    }
+  };
+
+  return <div className="project-plan-version-select" ref={rootRef} onBlur={event => {
+    const nextTarget = event.relatedTarget;
+    if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget) && !menuRef.current?.contains(nextTarget)) setIsOpen(false);
+  }}>
+    <button type="button" className="project-plan-version-select__trigger" ref={triggerRef} aria-label={`选择版本，当前为 ${triggerLabel}`} aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => setIsOpen(open => !open)} onKeyDown={handleTriggerKeyDown}>
+      <span>{triggerLabel}</span><span aria-hidden="true">⌄</span>
+    </button>
+    {isOpen && menuPosition ? createPortal(<div ref={menuRef} className="project-plan-version-select__menu" style={menuPosition} role="listbox" aria-label="选择版本" onKeyDown={handleMenuKeyDown}>
+      {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)}>
+        <span className="project-plan-version-select__option-heading"><strong>{option.version}</strong>{option.isNew ? <small>New</small> : null}</span>
+        {versionOverview(option.summary) ? <span className="project-plan-version-select__option-summary">{versionOverview(option.summary)}</span> : null}
+      </button>)}
+      {versionsLoading ? <p className="project-plan-version-select__message">正在读取 GitHub Tags…</p>
+        : versionsError ? <p className="project-plan-version-select__message" role="status">GitHub Tags 读取失败</p>
+          : versions.length === 0 ? <p className="project-plan-version-select__message">尚无已推送的 GitHub Tag</p> : null}
+    </div>, document.body) : null}
+  </div>;
 }
 
 function testScopeKey(scope: TestRunScope): string {
@@ -72,8 +177,24 @@ function testTreeNode(root: TestTreeNode, target: TestRunScope): TestTreeNode | 
   return visit(root);
 }
 
-function LaunchPlanTaskCard({ task, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests }: {
-  task: LaunchPlanTask;
+function relatedDocumentLabel(reference: CurrentVersionDocumentReference, environments: Array<Pick<SuperworkEnvironment, "id" | "name">>, domains: SuperworkDomain[]): string {
+  if (reference.kind === "environment") return environments.find(environment => environment.id === reference.id)?.name ?? reference.id;
+  const domain = domains.find(item => item.id === (reference.kind === "domain" ? reference.id : reference.domainId));
+  if (reference.kind === "domain") return domain ? `${domain.name} 简介` : reference.id;
+  const entity = reference.kind === "data" ? domain?.data.find(item => item.id === reference.id)
+    : reference.kind === "feature" ? domain?.features.find(item => item.id === reference.id)
+      : domain?.interfaces.find(item => item.id === reference.id);
+  return `${domain ? `${domain.name} · ` : ""}${entity?.title ?? reference.id}`;
+}
+
+function relatedDocumentType(reference: CurrentVersionDocumentReference): string {
+  if (reference.kind === "environment") return "Environment";
+  if (reference.kind === "domain") return "Domain 简介";
+  return reference.kind === "data" ? "Data" : reference.kind === "feature" ? "Feature" : "Interface";
+}
+
+function CurrentVersionTaskCard({ task, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
+  task: CurrentVersionTask;
   testTree: TestTreeNode;
   hasTestRun: boolean;
   testCommit?: string;
@@ -81,6 +202,7 @@ function LaunchPlanTaskCard({ task, testTree, hasTestRun, testCommit, projectNam
   environments: Array<Pick<SuperworkEnvironment, "id" | "name">>;
   domains: SuperworkDomain[];
   onOpenTests: () => void;
+  onOpenDocument: (reference: CurrentVersionDocumentReference) => void;
 }) {
   return <details className={`project-plan-launch-task is-${task.status}`}>
     <summary><span>{task.title}</span></summary>
@@ -89,6 +211,19 @@ function LaunchPlanTaskCard({ task, testTree, hasTestRun, testCommit, projectNam
       <section className="project-plan-launch-task__criteria" aria-label="完成标准">
         <h4>完成标准</h4>
         <ul>{task.acceptanceCriteria.map((criterion, index) => <li key={`${index}:${criterion}`}>{criterion}</li>)}</ul>
+      </section>
+      <section className="project-plan-launch-task__documents" aria-label="关联文档">
+        <h4>关联文档</h4>
+        {task.relatedDocuments.length ? <ul>{task.relatedDocuments.map((reference, index) => {
+          const key = reference.kind === "environment" || reference.kind === "domain"
+            ? `${reference.kind}:${reference.id}`
+            : `${reference.kind}:${reference.domainId}:${reference.id}`;
+          return <li key={`${key}:${index}`}>
+            <button type="button" onClick={() => onOpenDocument(reference)}>
+              <small>{relatedDocumentType(reference)}</small><span>{relatedDocumentLabel(reference, environments, domains)}</span>
+            </button>
+          </li>;
+        })}</ul> : <p className="project-plan-launch-task__documents-empty">未关联项目文档</p>}
       </section>
       {task.testTargets.length ? <section className="project-plan-launch-task__tests" aria-label="关联测试">
         <h4>关联测试</h4>
@@ -114,7 +249,7 @@ function LaunchPlanTaskCard({ task, testTree, hasTestRun, testCommit, projectNam
   </details>;
 }
 
-function LaunchPlanView({ plan, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests }: {
+function LaunchPlanView({ plan, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
   plan: LaunchPlan;
   testTree: TestTreeNode;
   hasTestRun: boolean;
@@ -123,6 +258,7 @@ function LaunchPlanView({ plan, testTree, hasTestRun, testCommit, projectName, e
   environments: Array<Pick<SuperworkEnvironment, "id" | "name">>;
   domains: SuperworkDomain[];
   onOpenTests: () => void;
+  onOpenDocument: (reference: CurrentVersionDocumentReference) => void;
 }) {
   const groups: Array<{ status: "unfinished" | "completed"; title: string }> = [
     { title: "未完成", status: "unfinished" },
@@ -144,14 +280,14 @@ function LaunchPlanView({ plan, testTree, hasTestRun, testCommit, projectName, e
         {plan.summary ? <h3>{plan.summary}</h3> : null}
         {plan.overview ? <p>{plan.overview}</p> : null}
         {!plan.summary && !plan.overview ? <p className="project-plan-launch__empty">当前版本尚未记录简介。</p> : null}
-      </article> : activeTasks.length ? <div className="project-plan-launch__tasks">
-        {activeTasks.map(task => <LaunchPlanTaskCard key={task.id} task={task} testTree={testTree} hasTestRun={hasTestRun} testCommit={testCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={onOpenTests}/>)}
+      </article> : activeTasks.length ? <div className="project-plan-launch__tasks" aria-label="当前版本任务">
+        {activeTasks.map(task => <CurrentVersionTaskCard key={task.id} task={task} testTree={testTree} hasTestRun={hasTestRun} testCommit={testCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={onOpenTests} onOpenDocument={onOpenDocument}/>)}
       </div> : <p className="project-plan-tab-empty">{groups.find(group => group.status === activeTab)?.title}暂无 Plan 任务。</p>}
     </div>
   </div>;
 }
 
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onPurposeLoaded }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onPurposeLoaded: (projectKey: string, purpose: string) => void }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onPurposeLoaded, onOpenDocument, taskToolbar }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onPurposeLoaded: (projectKey: string, purpose: string) => void; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; taskToolbar: ReactNode }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
@@ -291,27 +427,21 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   return <>
     <WorkspaceSplit id="roadmapPlanSections" className="project-plan-layout" style={{ "--domain-accent": "#7598b8" } as CSSProperties}>
       <section className="project-plan-column project-plan-global" aria-label="项目任务">
+            <header className="project-plan-column__header project-plan-roadmap-header">
+              <div className="workbench-task-toolbar" role="toolbar" aria-label="项目工具栏">{taskToolbar}</div>
+              <div className="project-plan-roadmap-tasks__heading"><h3>项目任务</h3><span>{roadmapContent ? `${roadmapContent.tasks.length} 项` : loading ? "…" : "0 项"}</span></div>
+            </header>
             <div className="project-plan-pane__body" aria-live="polite">
               {loading ? <p className="workbench-empty">正在读取项目任务…</p>
                 : error ? <p className="project-plan-pane__error" role="alert">{error}</p>
-                  : roadmapContent && roadmapContent.tasks.length ? <RoadmapRecord roadmap={roadmapContent}/>
+                  : roadmapContent ? <RoadmapRecord roadmap={roadmapContent}/>
                     : <p className="workbench-empty">目前没有项目任务。Agent 可通过 MCP 添加项目级任务并维护状态。</p>}
             </div>
       </section>
       <section className="project-plan-column project-plan-version" aria-label="当前 Plan">
             <header className="project-plan-column__header project-plan-launch-header">
-              <div><h3>当前 Plan</h3></div>
               <div className="project-plan-column__actions">
-                <label className="project-plan-version-select" title={versionsError || undefined}>
-                  <span className="sr-only">选择 Plan 版本</span>
-                  <select aria-label="选择 Plan 版本" value={selected} onChange={event => setSelected(event.target.value)}>
-                    <option value="current">当前工作区</option>
-                    {versionsLoading ? <option value="" disabled>正在读取 GitHub Tags…</option>
-                      : versionsError ? <option value="" disabled>GitHub Tags 读取失败，请刷新页面重试</option>
-                        : versions.length ? <optgroup label="GitHub Tags">{versions.map(version => <option key={version.tag} value={`tag:${version.tag}`} title={version.summary || undefined}>{version.tag}{versionOverview(version.summary) ? ` · ${versionOverview(version.summary)}` : ""}</option>)}</optgroup>
-                          : <option value="" disabled>尚无已推送的 GitHub Tag</option>}
-                  </select>
-                </label>
+                <VersionSelector selected={selected} currentPlan={currentPlan} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} onSelect={setSelected}/>
                 <button type="button" className="project-plan-test-button" onClick={() => setIsTestOpen(true)} aria-haspopup="dialog" aria-expanded={isTestOpen} aria-label={testCounts ? `测试：通过 ${testCounts.passed}，失败 ${testCounts.failed}，未测 ${testCounts.untested}` : "测试结果读取中"}>
                   <span>测试</span>
                   {testCounts ? <small className="project-plan-test-counts" aria-hidden="true"><span>{testCounts.passed}</span><i>/</i><span>{testCounts.failed}</span><i>/</i><span>{testCounts.untested}</span></small> : <small>…</small>}
@@ -325,7 +455,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
                   : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目任务快照。后续 Tag 会按其提交保存的历史状态显示项目任务和 Plan。</p>
                     : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的项目任务记录中没有可展示的 Plan。</p>
                       : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>
-                        : launchPlanToShow ? <LaunchPlanView key={selected} plan={launchPlanToShow} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={() => setIsTestOpen(true)}/>
+                        : launchPlanToShow ? <LaunchPlanView key={selected} plan={launchPlanToShow} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={() => setIsTestOpen(true)} onOpenDocument={onOpenDocument}/>
                           : <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>}
             </div>
       </section>

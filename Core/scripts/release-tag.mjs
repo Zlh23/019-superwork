@@ -6,7 +6,6 @@ import { checkTestRunForTag } from "./test-run-gate.mjs";
 
 const coreRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.dirname(coreRoot);
-const tag = process.argv[2];
 
 function git(args, options = {}) {
   const result = spawnSync("git", args, { cwd: projectRoot, encoding: "utf8", ...options });
@@ -19,7 +18,16 @@ function abort(message) {
   process.exit(1);
 }
 
-if (!tag || process.argv.length !== 3) abort("请提供且只提供一个 Tag 名称，例如 npm run release:tag -- alpha-1.25.000");
+if (process.argv.length !== 2) abort("Tag 名称应预先写入当前 Plan 的 tag 字段；发布命令不再接受临时 Tag 参数");
+let roadmap;
+try {
+  roadmap = JSON.parse(await readFile(path.join(projectRoot, ".Superwork", "roadmap.json"), "utf8"));
+} catch (error) {
+  abort(`无法读取当前 Plan 的 Tag：${error instanceof Error ? error.message : String(error)}`);
+}
+const tag = roadmap?.launchPlans?.current?.tag;
+if (!tag) abort("当前 Plan 尚未指定 Tag；请先设置 launchPlans.current.tag，再提交并发布");
+if (!/^alpha-\d+\.\d+$/u.test(tag)) abort(`当前 Plan 的 Tag 格式无效：${tag}；格式必须是 alpha-数字.数字，例如 alpha-1.25`);
 if (git(["check-ref-format", `refs/tags/${tag}`]).status !== 0) abort(`Tag 名称无效：${tag}`);
 if (git(["show-ref", "--quiet", "--verify", `refs/tags/${tag}`]).status === 0) abort(`本地 Tag 已存在：${tag}`);
 const remoteTags = git(["ls-remote", "--tags", "origin", "refs/tags/" + tag, "refs/tags/" + tag + "^{}"]);

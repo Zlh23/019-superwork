@@ -2,7 +2,7 @@
   "id": "superwork-skills",
   "environmentId": "agent",
   "name": "SuperworkSkills",
-  "intro": "维护供 Agent 使用的 Superwork 项目工作与审查 Skill。该 Domain 把项目文档结构、源码边界、关系建模、静态诊断局限和 MCP 读写约定整理为可加载的操作指南。",
+  "intro": "维护供 Agent 使用的 Superwork 工作流与语义审查 Skill。Skill 负责可复用的操作方法；项目专属且可执行的目录、关系、测试与发布规则由 ProjectValidation 的 `project-validation-rules` Feature 维护。",
   "data": [],
   "features": [
     {
@@ -11,23 +11,23 @@
       "sections": [
         {
           "title": "项目理解与源码定位",
-          "contentMarkdown": "引导 Agent 先读取项目索引，再按稳定 ID 读取相关 Environment/Domain 与实体文档，之后核对真实实现。可用 `search_project` 定位相关概念、Feature、Interface、计划和源码路径；搜索结果只是导航线索，不能据此判断项目中不存在其他相关内容。读取对应文档与源码后再改动。说明 Project、Environment、Domain、Data、Feature 与 Interface 的职责，要求源码按 `<Environment>/src/<Domain>/` 存放并从实际代码核实行为。"
+          "contentMarkdown": "描述工作流 Skill 如何引导 Agent 从项目索引进入实体与源码核对。完整操作方法见 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`；项目各记录本身维护项目事实与实际行为。"
         },
         {
           "title": "关系与接口建模",
-          "contentMarkdown": "要求 Agent 不虚构 Domain、调用方、方法或路径。Domain 内的实现细节和自调用记录为 Feature；跨 Domain 或外部调用必须引用真实 Interface，并在项目图中登记定义 Domain 与真实调用方。"
+          "contentMarkdown": "描述 Skill 对关系建模任务的导航与源码核对方式。定义哪些关系、调用方和契约属于本项目的要求，以 ProjectValidation Feature `project-validation-rules` 为准；本 Feature 不重复列出判定规则。"
         },
         {
           "title": "项目规则与测试目录",
-          "contentMarkdown": "读取 `project-validation` Domain 获取目录与源码规则、对齐标准、Interface/Domain/Project 测试目录。每个 Interface 测试套件必须逐项覆盖该 Interface 的全部操作行；Domain 与项目级测试分别检查本层责任。评估变更时运行相关测试，并将日期、Git commit/Tag、真实结果和源码/命令证据写回对应测试的「执行记录」section。执行记录首行必须是 `状态：通过`、`状态：失败`、`状态：阻塞` 或 `状态：未执行`；没有实际证据不能标记通过。测试目标使用稳定 ID，不追踪源码行范围或哈希。"
+          "contentMarkdown": "说明工作流 Skill 会引导 Agent 查找并应用 ProjectValidation 中的项目规则和测试记录。具体目录、测试目标、证据和发布门禁由 `project-validation-rules` Feature 与对应测试记录维护。"
         },
         {
           "title": "MCP 文档维护",
-          "contentMarkdown": "使用本机 Streamable HTTP MCP 的 `list_projects`、`search_project`、`read_project_map`、`read_entity` 和 `apply_project_patch`。`search_project` 支持中文/英文关键词与语义搜索、实体/层级/计划范围过滤，并返回有界摘录与定位路径；先用它发现目标，再读取权威实体。它仅索引源码路径、不读取源码正文，历史 Tag 计划只取本地 Git 快照且不请求 GitHub。读取索引和实体后，按稳定 ID 提交局部变更；编辑已有实体字段时优先使用 `set_field`，避免重发整个实体。Core 在项目写入队列中把补丁应用于最新文档并原子提交，不需要 `expectedRevisions`。Interface 新增/替换时同时提交定义 Domain 与调用方，Core 同步项目图绑定；删除时同步移除绑定。相关变更放在一次补丁中，写入后重新读取索引并处理诊断。工具不接受任意路径或整份 JSON。"
+          "contentMarkdown": "说明工作流 Skill 使用 Core 提供的项目 MCP 读取和局部更新 Superwork 文档。详细操作方法维护于 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`；本 Feature 不复制 MCP 操作步骤或项目规则。"
         },
         {
           "title": "Skill 源码",
-          "contentMarkdown": "完整、可直接提供给 Agent 加载的 Skill 保存在 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。该文件给出具体读取顺序、文档规则、接口关系约束、安全写入流程和完成检查。"
+          "contentMarkdown": "完整工作流指南：`Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。它描述 Agent 的通用工作方法；项目专属规则的权威来源是 `ProjectValidation` Domain 的 `project-validation-rules` Feature。"
         }
       ]
     },
@@ -37,27 +37,27 @@
       "sections": [
         {
           "title": "审查目标",
-          "contentMarkdown": "当源码变更、图关系可疑或需要评估项目文档是否准确时，Agent 同时检查完整 Superwork 快照和真实实现。可先用 `search_project` 查找可能相关的实体与源码路径，但搜索结果不是完整性证明；全项目审查仍须检查每个 Domain 的实体索引与 Data 覆盖。静态校验无警告不代表语义完整；源码中可能存在未记录的 Feature、未声明的跨 Domain Interface，也可能有文档中的过期关系。"
+          "contentMarkdown": "描述维护审查 Skill 对源码与 Superwork 记录开展语义比对的目的和适用场景。审查方法见 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`；项目特定判定标准由 `project-validation-rules` Feature 维护。"
         },
         {
           "title": "Feature 与 Interface 对照",
-          "contentMarkdown": "逐个核对 Domain 源码目录、Feature 行为覆盖、Interface 定义方、实际调用点、调用方和输入输出合同。区分同一 Domain 的内部实现细节（写入 Feature）与跨 Domain/外部调用（写入 Interface 和项目图）。对回调要沿着类型声明、调用位置和行为实现追踪，不能仅凭组件所在目录判断归属。"
+          "contentMarkdown": "说明审查 Skill 会沿实际源码和调用点核对项目中已记录的行为与边界契约。具体关系建模要求以 ProjectValidation 的 `project-validation-rules` Feature 为准，本 Feature 不重述这些要求。"
         },
         {
           "title": "ProjectValidation 测试与执行证据",
-          "contentMarkdown": "读取 `project-validation` Domain 中的规则和稳定测试条目。将本次改动映射到受影响的 Interface 操作、Domain 测试及项目级测试；检查每个 Interface 套件是否覆盖全部操作行。按测试记录所列方式执行或进行 Agent 语义审查。将本次日期、Git commit/Tag、通过/失败/未执行状态、命令输出或源码证据写回目标测试的「执行记录」section。首行使用 `状态：通过`、`状态：失败`、`状态：阻塞` 或 `状态：未执行`。只报告实际执行的结果；没有证据的测试显示为未验证，不能沿用旧结果。"
+          "contentMarkdown": "说明审查 Skill 会查看与变更相关的测试范围和实际运行证据。测试判定、必需字段及发布门禁以 `project-validation-rules` 和对应测试记录为准；不在此重复通用测试政策。"
         },
         {
           "title": "关系图与循环依赖",
-          "contentMarkdown": "根据每个项目图 Interface 的 definitionDomainId 与 callers 建立调用关系，逐边用源码验证方向和稳定 ID。发现循环时列出组成循环的 Interface 并检查真实调用；双向跨 Domain 合同可以形成真实循环，但 UI 回调、状态通知、请求响应的两端不能误判为彼此依赖。不得为消除图上的循环而机械删边。"
+          "contentMarkdown": "说明审查 Skill 会把图关系与源码中的真实调用相互核对，并区分已证实的事实和建议。项目关系约束以 ProjectValidation 的 `project-validation-rules` Feature 为准。"
         },
         {
           "title": "静态诊断的边界",
-          "contentMarkdown": "读取项目快照的错误和警告，并继续进行语义审查。服务器可校验文档结构、ID、引用、接口合同和源码路径，但不能独立判断 Feature 是否准确描述行为、回调是否归属正确、调用方是否真实，或图上的循环是否反映真实架构。审查报告应包含文档位置、源码文件/符号/调用点、影响和具体修正建议。"
+          "contentMarkdown": "说明审查 Skill 会把 Core 的结构诊断与需要源码证据的语义判断分别报告。审查方法和证据格式维护在 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。"
         },
         {
           "title": "Skill 源码",
-          "contentMarkdown": "可直接加载的完整维护审查指南保存在 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。它规定了审查流程、测试证据维护、关系循环核实方法、问题分类、证据格式和 MCP 文档更新步骤。"
+          "contentMarkdown": "完整维护审查指南：`Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。实施审查发现的问题时，遵循 `superwork-project-workflow` Skill；项目专属规则继续以 ProjectValidation 为准。"
         }
       ]
     }

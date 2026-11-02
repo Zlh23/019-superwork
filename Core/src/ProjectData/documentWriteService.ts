@@ -1,13 +1,24 @@
-import { createHash } from "node:crypto";
-import {
-  mkdir as fsMkdir,
-  readFile as fsReadFile,
-  realpath as fsRealpath,
-  rename as fsRename,
-  unlink as fsUnlink,
-  writeFile as fsWriteFile,
-} from "node:fs/promises";
 import path from "node:path";
+import {
+  cleanupStagedDocumentWrite,
+  commitStagedDocumentWrites,
+  documentContentRevision,
+  documentRelativePath,
+  prepareStagedDocumentDelete,
+  prepareStagedDocumentWrite,
+  readRawDocument,
+  readRawDocumentIfExists,
+  type StagedDocumentWrite,
+} from "./documentStorage";
+import {
+  DocumentCommitError,
+  DocumentConflictError,
+  DocumentPathError,
+  DocumentValidationError,
+} from "./documentWriteErrors";
+export { DocumentCommitError, DocumentConflictError, DocumentPathError, DocumentValidationError } from "./documentWriteErrors";
+export { setDocumentFsHooks } from "./documentStorage";
+export type { DocumentFsHooks } from "./documentStorage";
 import {
   listLocalProjects,
   loadSuperworkProject,
@@ -74,73 +85,6 @@ export type ProjectPatch =
     }
   | { op: "remove_entity"; domainId: string; entityKind: "data" | "feature" | "interface"; entityId: string };
 
-export class DocumentConflictError extends Error {
-  readonly code = "REVISION_CONFLICT";
-  constructor(
-    message: string,
-    readonly currentRevision: string,
-  ) {
-    super(message);
-    this.name = "DocumentConflictError";
-  }
-}
-
-export class DocumentValidationError extends Error {
-  readonly code = "VALIDATION_ERROR";
-  constructor(message: string) {
-    super(message);
-    this.name = "DocumentValidationError";
-  }
-}
-
-export class DocumentPathError extends Error {
-  readonly code = "PATH_ERROR";
-  constructor(message: string) {
-    super(message);
-    this.name = "DocumentPathError";
-  }
-}
-
-export class DocumentCommitError extends Error {
-  readonly code = "COMMIT_FAILED";
-  constructor(
-    message: string,
-    readonly cause?: unknown,
-  ) {
-    super(message);
-    this.name = "DocumentCommitError";
-  }
-}
-
-/** Injectable filesystem hooks for deterministic commit/rollback tests. */
-export type DocumentFsHooks = {
-  writeFile?: typeof fsWriteFile;
-  rename?: typeof fsRename;
-  readFile?: typeof fsReadFile;
-  unlink?: typeof fsUnlink;
-  mkdir?: typeof fsMkdir;
-  realpath?: typeof fsRealpath;
-};
-
-let fsHooks: DocumentFsHooks = {};
-
-export function setDocumentFsHooks(hooks: DocumentFsHooks | null): void {
-  fsHooks = hooks ?? {};
-}
-
-const writeFile = ((...args: Parameters<typeof fsWriteFile>) =>
-  (fsHooks.writeFile ?? fsWriteFile)(...args)) as typeof fsWriteFile;
-const rename = ((...args: Parameters<typeof fsRename>) =>
-  (fsHooks.rename ?? fsRename)(...args)) as typeof fsRename;
-const readFile = ((...args: Parameters<typeof fsReadFile>) =>
-  (fsHooks.readFile ?? fsReadFile)(...args)) as typeof fsReadFile;
-const unlink = ((...args: Parameters<typeof fsUnlink>) =>
-  (fsHooks.unlink ?? fsUnlink)(...args)) as typeof fsUnlink;
-const mkdir = ((...args: Parameters<typeof fsMkdir>) =>
-  (fsHooks.mkdir ?? fsMkdir)(...args)) as typeof fsMkdir;
-const realpath = ((...args: Parameters<typeof fsRealpath>) =>
-  (fsHooks.realpath ?? fsRealpath)(...args)) as typeof fsRealpath;
-
 /** Project-level serial queue for MCP/document reads and writes (prevents observing mid-commit state). */
 const projectQueues = new Map<string, Promise<unknown>>();
 
@@ -157,62 +101,8 @@ function enqueueProjectOp<T>(projectKey: string, task: () => Promise<T>): Promis
   return next;
 }
 
-function contentRevision(value: unknown): string {
-  const normalized = JSON.stringify(value);
-  return createHash("sha256").update(normalized).digest("hex");
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function documentRelativePath(kind: DocumentKind, id: string): string {
-  if (!id || id.includes("/") || id.includes("\\") || id.includes("\0") || id.includes("..")) {
-    throw new DocumentPathError(`非法文档 ID: ${id}`);
-  }
-  if (kind === "project") {
-    if (id !== "project") throw new DocumentPathError("项目文档 ID 必须为 project");
-    return "project.json";
-  }
-  if (kind === "environment") return `environments/${id}.json`;
-  return `domains/${id}.json`;
-}
-
-async function resolveSuperworkFile(projectDir: string, relativePath: string): Promise<string> {
-  const dataDir = await realpath(path.join(projectDir, ".Superwork"));
-  const candidate = path.resolve(dataDir, relativePath);
-  if (candidate !== dataDir && !candidate.startsWith(`${dataDir}${path.sep}`)) {
-    throw new DocumentPathError(`路径越出 .Superwork: ${relativePath}`);
-  }
-  const resolved = await realpath(candidate);
-  if (resolved !== dataDir && !resolved.startsWith(`${dataDir}${path.sep}`)) {
-    throw new DocumentPathError(`路径越出 .Superwork: ${relativePath}`);
-  }
-  return resolved;
-}
-
-async function readRawDocument(projectDir: string, relativePath: string): Promise<unknown> {
-  const resolved = await resolveSuperworkFile(projectDir, relativePath);
-  const raw = await readFile(resolved, "utf8");
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch (error) {
-    throw new DocumentValidationError(`JSON 无效 ${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-async function readRawDocumentIfExists(projectDir: string, relativePath: string): Promise<unknown | undefined> {
-  try {
-    return await readRawDocument(projectDir, relativePath);
-  } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
-async function readRawBytes(projectDir: string, relativePath: string): Promise<Buffer> {
-  const resolved = await resolveSuperworkFile(projectDir, relativePath);
-  return readFile(resolved);
 }
 
 function assertDocumentIdentity(kind: DocumentKind, id: string, content: unknown): void {
@@ -228,99 +118,8 @@ function assertDocumentIdentity(kind: DocumentKind, id: string, content: unknown
   }
 }
 
-type StagedWrite = {
-  relativePath: string;
-  target: string;
-  temp?: string;
-  originalBytes?: Buffer;
-  content: unknown;
-  remove?: boolean;
-};
-
-async function resolveWritableDocumentTarget(projectDir: string, relativePath: string): Promise<string> {
-  const dataDir = await realpath(path.join(projectDir, ".Superwork"));
-  const target = path.resolve(dataDir, relativePath);
-  if (target !== dataDir && !target.startsWith(`${dataDir}${path.sep}`)) {
-    throw new DocumentPathError(`路径越出 .Superwork: ${relativePath}`);
-  }
-
-  const parent = path.dirname(target);
-  await mkdir(parent, { recursive: true });
-  const resolvedParent = await realpath(parent);
-  if (resolvedParent !== dataDir && !resolvedParent.startsWith(`${dataDir}${path.sep}`)) {
-    throw new DocumentPathError(`路径越出 .Superwork: ${relativePath}`);
-  }
-  return path.join(resolvedParent, path.basename(target));
-}
-
-async function prepareStagedWrite(projectDir: string, relativePath: string, content: unknown): Promise<StagedWrite> {
-  const target = await resolveWritableDocumentTarget(projectDir, relativePath);
-  let originalBytes: Buffer | undefined;
-  try {
-    originalBytes = await readRawBytes(projectDir, relativePath);
-  } catch (error) {
-    if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
-  }
-  const temp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
-  const body = `${JSON.stringify(content, null, 2)}\n`;
-  await writeFile(temp, body, "utf8");
-  return { relativePath, target, temp, originalBytes, content };
-}
-
-async function prepareStagedDelete(projectDir: string, relativePath: string): Promise<StagedWrite> {
-  const dataDir = await realpath(path.join(projectDir, ".Superwork"));
-  const target = path.resolve(dataDir, relativePath);
-  if (target !== dataDir && !target.startsWith(`${dataDir}${path.sep}`)) {
-    throw new DocumentPathError(`路径越出 .Superwork: ${relativePath}`);
-  }
-  return { relativePath, target, originalBytes: await readRawBytes(projectDir, relativePath), content: null, remove: true };
-}
-
-async function cleanupPath(filePath: string): Promise<void> {
-  try {
-    await unlink(filePath);
-  } catch {
-    /* best-effort */
-  }
-}
-
-/**
- * All-or-none commit: temps already written; rename each into place.
- * On any rename failure, restore originals for files already replaced and remove leftover temps.
- */
-async function commitStagedWrites(staged: StagedWrite[]): Promise<void> {
-  const committed: StagedWrite[] = [];
-  try {
-    for (const item of staged) {
-      if (item.remove) await unlink(item.target);
-      else if (item.temp) await rename(item.temp, item.target);
-      committed.push(item);
-    }
-  } catch (error) {
-    const restoreErrors: string[] = [];
-    for (const item of committed.reverse()) {
-      try {
-        if (item.originalBytes) await writeFile(item.target, item.originalBytes);
-        else await unlink(item.target);
-      } catch (restoreError) {
-        restoreErrors.push(
-          `${item.relativePath}: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
-        );
-      }
-    }
-    for (const item of staged) {
-      if (item.temp) await cleanupPath(item.temp);
-    }
-    const detail = error instanceof Error ? error.message : String(error);
-    const restoreNote = restoreErrors.length
-      ? `；回滚亦不完整：${restoreErrors.join("; ")}`
-      : "；已回滚到提交前内容";
-    throw new DocumentCommitError(`批量文档提交失败（${detail}）${restoreNote}`, error);
-  }
-}
-
 async function validateUpdatedProject(projectKey: string, updates: DocumentUpdate[]): Promise<SuperworkProjectData> {
-  const { cp, mkdtemp, readdir, rm, stat, writeFile: writeText } = await import("node:fs/promises");
+  const { cp, mkdir: fsMkdir, mkdtemp, readdir, rename: fsRename, rm, stat, writeFile: writeText } = await import("node:fs/promises");
   const os = await import("node:os");
   const projectDir = await resolveProjectDirectory(projectKey);
   const stagingRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-validate-"));
@@ -332,7 +131,7 @@ async function validateUpdatedProject(projectKey: string, updates: DocumentUpdat
       for (const domain of environment.domains) {
         const relative = path.join(environment.name, "src", domain.name);
         const stagingDomainDir = path.join(stagingProject, relative);
-        await mkdir(stagingDomainDir, { recursive: true });
+        await fsMkdir(stagingDomainDir, { recursive: true });
         try {
           const sourceDir = path.join(projectDir, relative);
           const entries = await readdir(sourceDir, { withFileTypes: true });
@@ -354,14 +153,14 @@ async function validateUpdatedProject(projectKey: string, updates: DocumentUpdat
         continue;
       }
       assertDocumentIdentity(update.kind, update.id, update.content);
-      const staged = await prepareStagedWrite(stagingProject, relativePath, update.content);
-      if (staged.temp) await rename(staged.temp, staged.target);
+      const staged = await prepareStagedDocumentWrite(stagingProject, relativePath, update.content);
+      if (staged.temp) await fsRename(staged.temp, staged.target);
     }
     const stagedSnapshot = await loadSuperworkProject({ root: stagingProject, projectName: projectKey });
     for (const environment of stagedSnapshot.environments) {
       for (const domain of environment.domains) {
         const directory = path.join(stagingProject, environment.name, "src", domain.name);
-        await mkdir(directory, { recursive: true });
+        await fsMkdir(directory, { recursive: true });
         if ((await readdir(directory)).length === 0) await writeText(path.join(directory, ".keep"), "");
       }
     }
@@ -402,7 +201,7 @@ async function readDocumentUnlocked(options: {
     kind: options.kind,
     id: options.id,
     relativePath: `.Superwork/${relativePath}`,
-    revision: contentRevision(content),
+    revision: documentContentRevision(content),
     content,
   };
 }
@@ -450,7 +249,7 @@ function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["name", "startupInstructionsMarkdown"]);
     case "environment": return new Set(["name", "introduction"]);
-    case "domain": return new Set(["name", "intro"]);
+    case "domain": return new Set(["name", "intro", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
     case "feature": return new Set(["title", "sections"]);
     case "interface": return new Set(["title", "subtitle", "descriptionMarkdown", "operations"]);
@@ -478,6 +277,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       data: Array.isArray(record.data) ? record.data.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       features: Array.isArray(record.features) ? record.features.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       interfaces: Array.isArray(record.interfaces) ? record.interfaces.filter(isRecord).map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle })) : [],
+      ...(isRecord(record.testCatalog) ? { testCatalog: record.testCatalog } : {}),
     };
   }
   return record;
@@ -553,6 +353,7 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
         data: domain.data,
         features: domain.features,
         interfaces: domain.interfaces,
+        ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       };
     } else {
       if (!isRecord(source)) throw new DocumentValidationError("Domain 文档必须是 JSON 对象");
@@ -890,7 +691,7 @@ async function applyUpdatesLocked(updates: DocumentUpdate[]): Promise<DocumentUp
       if (current !== undefined) {
         throw new DocumentConflictError(
           `文档已存在，不能按创建操作覆盖: ${relativePath}`,
-          contentRevision(current),
+          documentContentRevision(current),
         );
       }
       continue;
@@ -898,7 +699,7 @@ async function applyUpdatesLocked(updates: DocumentUpdate[]): Promise<DocumentUp
     if (current === undefined) {
       throw new DocumentConflictError(`文档已不存在，请重新读取项目后再更新: ${relativePath}`, "missing");
     }
-    const currentRevision = contentRevision(current);
+    const currentRevision = documentContentRevision(current);
     if (currentRevision !== update.expectedRevision) {
       throw new DocumentConflictError(
         `文档修订冲突: ${relativePath}（请先重新读取后再写入）`,
@@ -922,17 +723,17 @@ async function applyUpdatesLocked(updates: DocumentUpdate[]): Promise<DocumentUp
     throw new DocumentValidationError(error instanceof Error ? error.message : String(error));
   }
 
-  const staged: StagedWrite[] = [];
+  const staged: StagedDocumentWrite[] = [];
   try {
     for (const update of updates) {
       const relativePath = documentRelativePath(update.kind, update.id);
       staged.push(update.remove
-        ? await prepareStagedDelete(projectDir, relativePath)
-        : await prepareStagedWrite(projectDir, relativePath, update.content));
+        ? await prepareStagedDocumentDelete(projectDir, relativePath)
+        : await prepareStagedDocumentWrite(projectDir, relativePath, update.content));
     }
-    await commitStagedWrites(staged);
+    await commitStagedDocumentWrites(staged);
   } catch (error) {
-    for (const item of staged) if (item.temp) await cleanupPath(item.temp);
+    for (const item of staged) if (item.temp) await cleanupStagedDocumentWrite(item.temp);
     if (error instanceof DocumentCommitError || error instanceof DocumentPathError) throw error;
     throw new DocumentCommitError(
       `批量文档提交失败：${error instanceof Error ? error.message : String(error)}`,
@@ -945,7 +746,7 @@ async function applyUpdatesLocked(updates: DocumentUpdate[]): Promise<DocumentUp
     kind: update.kind,
     id: update.id,
     relativePath: `.Superwork/${documentRelativePath(update.kind, update.id)}`,
-    revision: update.remove ? "deleted" : contentRevision(update.content),
+    revision: update.remove ? "deleted" : documentContentRevision(update.content),
   }));
 }
 

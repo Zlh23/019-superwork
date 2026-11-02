@@ -24,6 +24,7 @@ const initialDocument = {
         details: "Store the version plan.",
         acceptanceCriteria: ["The current plan validates and persists."],
         status: "planned",
+        relatedDocuments: [],
         testTargets: [{ kind: "project" }],
         acceptanceEvidence: [],
       }],
@@ -36,6 +37,18 @@ async function useFixture(t, name) {
   const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
   process.env.SUPERWORK_PROJECTS_ROOT = root;
   await mkdir(path.join(root, "fixture", ".Superwork"), { recursive: true });
+  await mkdir(path.join(root, "fixture", ".Superwork", "environments"), { recursive: true });
+  await writeFile(path.join(root, "fixture", ".Superwork", "project.json"), JSON.stringify({
+    schemaVersion: 6,
+    id: "fixture",
+    name: "Roadmap Fixture",
+    startupInstructionsMarkdown: "Fixture project.",
+    environmentIds: ["core"],
+    projectGraph: { environments: [{ id: "core", name: "Core" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
+  }));
+  await writeFile(path.join(root, "fixture", ".Superwork", "environments", "core.json"), JSON.stringify({
+    id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", domainIds: [],
+  }));
   t.after(async () => {
     if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
     else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;

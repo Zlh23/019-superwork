@@ -77,6 +77,36 @@
           "type": "string[]",
           "required": true,
           "description": "项目内 Environment 的稳定 ID 列表。"
+        },
+        {
+          "name": "projectGraph.environments",
+          "type": "ProjectGraphEnvironment[]",
+          "required": true,
+          "description": "内部 Environment 的稳定 ID 与显示名称。"
+        },
+        {
+          "name": "projectGraph.externalEnvironments",
+          "type": "ProjectGraphExternalEnvironment[]",
+          "required": true,
+          "description": "项目外部通信方的稳定 ID 与显示名称。"
+        },
+        {
+          "name": "projectGraph.domains",
+          "type": "ProjectGraphDomain[]",
+          "required": true,
+          "description": "Domain 的稳定 ID、所属 Environment、显示名称与颜色。"
+        },
+        {
+          "name": "projectGraph.interfaces",
+          "type": "ProjectGraphInterface[]",
+          "required": true,
+          "description": "Interface 定义 Domain、真实 callers 与可选的双向回调标记。"
+        },
+        {
+          "name": "projectGraph.callbackRelations",
+          "type": "ProjectGraphCallbackRelation[]",
+          "required": true,
+          "description": "同一 Environment 内双向组件回调关系的 Domain 对及回调名称。"
         }
       ]
     },
@@ -170,9 +200,9 @@
     },
     {
       "id": "project-roadmap-document",
-      "title": "项目 Roadmap 与 Launch Plan",
+      "title": "项目 Roadmap 与版本计划",
       "subtitle": "RoadmapDocument",
-      "descriptionMarkdown": "持久化于 `.Superwork/roadmap.json` 的项目定位、项目任务和版本计划文档。项目定位在项目图上方展示；Roadmap 面板只呈现项目任务；`launchPlans.current` 记录当前工作区选择的版本任务，GitHub Tag 保存发布时的历史快照。",
+      "descriptionMarkdown": "持久化于 `.Superwork/roadmap.json` 的项目定位、项目任务和版本计划文档。项目定位在项目图上方展示；Roadmap 面板只呈现项目任务；`launchPlans.current` 保存当前版本任务与发布前指定的 Tag，GitHub Tag 保存发布时的历史快照。每个当前版本任务可以列出受该任务影响或被修改的文档。",
       "fields": [
         {
           "name": "schemaVersion",
@@ -196,55 +226,79 @@
           "name": "launchPlans.current",
           "type": "LaunchPlan",
           "required": true,
-          "description": "当前工作区唯一版本计划，包含版本概述、任务清单及各任务的验收标准、测试目标和人工验收证据。"
+          "description": "当前唯一版本计划，包含可选的预发布 Tag、版本简介和当前版本任务。发布命令要求先指定 Tag。"
+        },
+        {
+          "name": "LaunchPlan.tag",
+          "type": "string?",
+          "required": false,
+          "description": "发布前指定的当前 Tag；只能使用 `alpha-数字.数字`，例如 `alpha-1.25`。发布命令从该字段读取名称，不接受临时参数。"
         },
         {
           "name": "LaunchPlan.tasks",
-          "type": "LaunchPlanTask[]",
+          "type": "CurrentVersionTask[]",
           "required": true,
-          "description": "当前版本的任务，按 planned、in_progress、completed 状态记录。"
+          "description": "当前版本任务列表，按 planned、in_progress、completed 状态记录。"
         },
         {
-          "name": "LaunchPlanTask.id",
+          "name": "CurrentVersionTask.id",
           "type": "string",
           "required": true,
-          "description": "版本任务在当前 Launch Plan 中唯一的稳定 ID。"
+          "description": "当前版本任务在当前 Plan 中唯一的稳定 ID。"
         },
         {
-          "name": "LaunchPlanTask.title",
+          "name": "CurrentVersionTask.title",
           "type": "string",
           "required": true,
           "description": "任务交付内容的简明名称。"
         },
         {
-          "name": "LaunchPlanTask.details",
+          "name": "CurrentVersionTask.details",
           "type": "string",
           "required": true,
           "description": "任务范围和要交付的结果。"
         },
         {
-          "name": "LaunchPlanTask.acceptanceCriteria",
+          "name": "CurrentVersionTask.acceptanceCriteria",
           "type": "string[]",
           "required": true,
           "description": "至少一条可核对的任务完成标准。"
         },
         {
-          "name": "LaunchPlanTask.status",
+          "name": "CurrentVersionTask.status",
           "type": "planned | in_progress | completed",
           "required": true,
           "description": "任务当前状态。"
         },
         {
-          "name": "LaunchPlanTask.testTargets",
+          "name": "CurrentVersionTask.relatedDocuments",
+          "type": "CurrentVersionDocumentReference[]",
+          "required": true,
+          "description": "受该任务影响或被该任务修改的项目文档引用。可引用 Environment、Domain 简介，以及 Data、Feature、Interface；MCP 保存前会校验目标文档存在且 Domain 归属正确。没有关联文档时使用空数组。"
+        },
+        {
+          "name": "CurrentVersionTask.testTargets",
           "type": "TestRunScope[]",
           "required": true,
           "description": "该任务关联的 Project、Environment、Domain 或 Interface 测试目标；实际运行输出和 commit 保存在测试运行记录中。"
         },
         {
-          "name": "LaunchPlanTask.acceptanceEvidence",
+          "name": "CurrentVersionTask.acceptanceEvidence",
           "type": "string[]",
           "required": true,
           "description": "简短的人工验收结果；不复制自动化测试输出。"
+        },
+        {
+          "name": "LaunchPlan.summary",
+          "type": "string",
+          "required": true,
+          "description": "当前版本短概述，最多 12 个 Unicode 字符；Tag 选择器菜单使用该值。"
+        },
+        {
+          "name": "LaunchPlan.overview",
+          "type": "string",
+          "required": true,
+          "description": "当前版本简介；未填写时 UI 留空。"
         }
       ]
     },
@@ -370,7 +424,7 @@
         },
         {
           "title": "监听范围",
-          "contentMarkdown": "监听项目目录清单、项目根目录、`.Superwork` 文档及 Environment 源码目录。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入由 Core 事件中心通知。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
+          "contentMarkdown": "监听项目目录清单、项目根目录、.Superwork 文档及 Environment 源码目录；Core 的 test-results 运行报告目录属于生成数据，不参与项目快照文件监视。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入通过 ProjectValidation 显式发布 tests 范围事件。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
         },
         {
           "title": "运行边界",
@@ -527,17 +581,17 @@
         {
           "name": "read_project_roadmap",
           "input": "{ projectKey: string }",
-          "output": "RoadmapDocument",
-          "description": "读取项目 Roadmap 与唯一的当前工作区 Launch Plan。发布后 GitHub Tag 固化该快照，当前工作区用于下一版本。",
+          "output": "RoadmapDocument，含 launchPlans.current.tag?",
+          "description": "读取项目 Roadmap 与唯一的当前工作区 Launch Plan；Launch Plan 可预先指定 alpha-数字.数字 格式的 Tag。",
           "inputExample": "{ projectKey: \"019-superwork\" }",
-          "outputExample": "{ document: { schemaVersion: 4, roadmap: { purpose: \"…\", tasks: [] }, launchPlans: { current: { summary: \"…\", overview: \"…\", tasks: [{ id: \"roadmap-panel\", title: \"调整 Roadmap 面板\", details: \"…\", acceptanceCriteria: [\"…\"], status: \"planned\", testTargets: [], acceptanceEvidence: [] }] } } }"
+          "outputExample": "{ document: { schemaVersion: 4, roadmap: { purpose: \"…\", tasks: [] }, launchPlans: { current: { tag: \"alpha-1.25\", summary: \"实时更新\", overview: \"…\", tasks: [] } } } }"
         },
         {
           "name": "apply_project_roadmap_patch",
           "input": "{ projectKey: string, patches: JsonPatch[] }",
           "output": "{ ok, changed: [{ op, path }] }",
-          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Core 按项目串行校验并提交，无需 revision。Launch Plan 通过 tasks 记录版本任务、完成标准、测试目标及人工验收结果。",
-          "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"add\", path: \"/launchPlans/current/tasks/-\", value: { id: \"roadmap-panel\", title: \"…\", details: \"…\", acceptanceCriteria: [\"…\"], status: \"planned\", testTargets: [], acceptanceEvidence: [] } }] }",
+          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Core 按项目串行校验并提交，无需 revision。使用 `/launchPlans/current/tag` 在发布前指定 alpha-数字.数字 格式的 Tag。",
+          "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/tag\", value: \"alpha-1.25\" }] }",
           "outputExample": "{ ok: true, changed: [{ op: \"replace\", path: \"/launchPlans/current/overview\" }] }"
         },
         {
