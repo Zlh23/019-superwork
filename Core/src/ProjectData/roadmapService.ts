@@ -172,7 +172,7 @@ export async function listGitHubLaunchVersions(projectKey: string, refresh = fal
 }
 
 function hasLaunchPlanContent(plan: RoadmapDocument["launchPlans"]["current"] | undefined): boolean {
-  return Boolean(plan && (plan.overview.trim() || plan.tasks.length));
+  return Boolean(plan && (plan.overview.trim() || plan.milestoneIds.length || plan.tasks.length));
 }
 
 async function readHistoricalRoadmap(projectKey: string, commit: string, repository: string): Promise<RoadmapDocument | null> {
@@ -214,6 +214,7 @@ export async function readGitHubLaunchPlan(projectKey: string, tag: string) {
     commit: version.commit,
     url: version.url,
     launchPlan,
+    milestones: snapshot?.roadmap.milestones ?? [],
     hasSnapshot: snapshot !== null,
     hasLaunchPlan: hasLaunchPlanContent(launchPlan ?? undefined),
   };
@@ -239,12 +240,11 @@ function arrayIndex(value: string, length: number, allowEnd: boolean): number {
   return index;
 }
 
-function applyPatch(document: RoadmapDocument, patch: RoadmapPatch): RoadmapDocument {
+function applyPatch(document: unknown, patch: RoadmapPatch): unknown {
   const segments = decodePointer(patch.path);
   if (segments.length === 0) {
     if (patch.op === "remove") throw new RoadmapError("不能删除 Roadmap 根对象");
-    try { return parseRoadmapDocument(patch.value); }
-    catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
+    return structuredClone(patch.value);
   }
 
   const next = structuredClone(document) as unknown as Record<string, unknown>;
@@ -273,8 +273,7 @@ function applyPatch(document: RoadmapDocument, patch: RoadmapPatch): RoadmapDocu
     else record[leaf] = structuredClone(patch.value);
   } else throw new RoadmapError(`JSON Patch 父路径不是对象或数组：${patch.path}`);
 
-  try { return parseRoadmapDocument(next); }
-  catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
+  return next;
 }
 
 export async function applyProjectRoadmapPatch(projectKey: string, patches: RoadmapPatch[]) {
@@ -287,14 +286,23 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
       try { next = parseRoadmapDocument(rootReplacement.value); }
       catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
     } else {
-      next = await readRoadmapDocument(target);
-      for (const patch of patches) next = applyPatch(next, patch);
+      let raw: unknown;
+      try { raw = JSON.parse(await readFile(target, "utf8")) as unknown; }
+      catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") raw = emptyRoadmapDocument();
+        else throw new RoadmapError(`读取 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
+      }
+      for (const patch of patches) raw = applyPatch(raw, patch);
+      try { next = parseRoadmapDocument(raw); }
+      catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
     }
 
     const project = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
     const environments = new Map(project.environments.map(environment => [environment.id, environment]));
     const domains = new Map(project.environments.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+    const milestoneIds = new Set(next.roadmap.milestones.map(milestone => milestone.id));
     for (const task of next.launchPlans.current.tasks) {
+      if (task.milestoneIds.some(id => !milestoneIds.has(id))) throw new RoadmapError(`当前版本任务「${task.title}」关联了不存在的项目里程`);
       for (const reference of task.relatedDocuments) {
         const valid = reference.kind === "environment"
           ? environments.has(reference.id)

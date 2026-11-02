@@ -12,7 +12,8 @@ async function copyTestProject() {
   await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true })));
   const projectRecordPath = path.join(root, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 6;
+  projectRecord.schemaVersion = 7;
+  projectRecord.purposeMarkdown ||= "A project workbench.";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
   return root;

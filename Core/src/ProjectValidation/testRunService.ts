@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/p
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
 import { publishProjectRealtimeEvent } from "@/ProjectData/projectEventHub";
-import { testRunReportSchema, testRunScopeSchema, type TestCaseResult, type TestRunReport, type TestRunScope, type TestRunSummary } from "./testRunContract";
+import { testRunReportSchema, testRunScopeSchema, type CurrentTestStatus, type TestCaseResult, type TestRunReport, type TestRunScope, type TestRunSummary } from "./testRunContract";
+import { captureTestSourceFingerprints, isTestCaseFresh, type TestSourceFingerprints } from "./testSourceState";
 
 const coreRoot = path.resolve(process.cwd());
 const repositoryRoot = path.dirname(coreRoot);
@@ -12,7 +13,12 @@ const reportRoot = path.join(coreRoot, "test-results", "superwork-runs");
 const keyPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/u;
 const writeQueues = new Map<string, Promise<unknown>>();
 
-type TestRunIndex = { schemaVersion: 2; runs: Array<{ runId: string; startedAt: string }>; ignoredRunIds: string[] };
+type TestRunIndex = {
+  schemaVersion: 3;
+  runs: Array<{ runId: string; startedAt: string }>;
+  ignoredRunIds: string[];
+  latestCases: Record<string, { runId: string; startedAt: string }>;
+};
 
 async function withProjectWriteQueue<T>(projectKey: string, operation: () => Promise<T>): Promise<T> {
   const previous = writeQueues.get(projectKey) ?? Promise.resolve();
@@ -145,10 +151,13 @@ function testRunIndexPath(projectKey: string): string {
 function isTestRunIndex(value: unknown): value is TestRunIndex {
   if (!value || typeof value !== "object") return false;
   const index = value as Partial<TestRunIndex>;
-  return index.schemaVersion === 2 && Array.isArray(index.runs) && Array.isArray(index.ignoredRunIds)
+  return index.schemaVersion === 3 && Array.isArray(index.runs) && Array.isArray(index.ignoredRunIds)
+    && Boolean(index.latestCases) && typeof index.latestCases === "object" && !Array.isArray(index.latestCases)
     && index.runs.every(item => item && /^[a-zA-Z0-9-]{16,80}$/u.test(item.runId)
       && typeof item.startedAt === "string" && Number.isFinite(Date.parse(item.startedAt)))
     && index.ignoredRunIds.every(runId => typeof runId === "string" && /^[a-zA-Z0-9-]{16,80}$/u.test(runId))
+    && Object.entries(index.latestCases).every(([testId, item]) => testId.length > 0 && item && /^[a-zA-Z0-9-]{16,80}$/u.test(item.runId)
+      && typeof item.startedAt === "string" && Number.isFinite(Date.parse(item.startedAt)))
     && new Set([...index.runs.map(item => item.runId), ...index.ignoredRunIds]).size === index.runs.length + index.ignoredRunIds.length;
 }
 
@@ -167,24 +176,33 @@ async function rebuildTestRunIndex(projectKey: string): Promise<TestRunIndex> {
   const directory = reportDirectory(projectKey);
   let files: string[];
   try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 2, runs: [], ignoredRunIds: [] }; throw error; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 3, runs: [], ignoredRunIds: [], latestCases: {} }; throw error; }
   const runs: TestRunIndex["runs"] = [];
   const ignoredRunIds: string[] = [];
+  const latestCases: TestRunIndex["latestCases"] = {};
   for (let offset = 0; offset < files.length; offset += 16) {
     const batch = await Promise.all(files.slice(offset, offset + 16).map(async file => {
       try {
         const report: unknown = JSON.parse(await readFile(path.join(directory, file), "utf8"));
         return isReport(report) && report.projectKey === projectKey
-          ? { runId: report.runId, startedAt: report.startedAt, ignored: false }
-          : { runId: file.slice(0, -5), ignored: true };
-      } catch { return { runId: file.slice(0, -5), ignored: true }; }
+          ? { runId: report.runId, startedAt: report.startedAt, report, ignored: false as const }
+          : { runId: file.slice(0, -5), ignored: true as const };
+      } catch { return { runId: file.slice(0, -5), ignored: true as const }; }
     }));
     for (const item of batch) {
       if (item.ignored) ignoredRunIds.push(item.runId);
-      else runs.push({ runId: item.runId, startedAt: item.startedAt! });
+      else {
+        runs.push({ runId: item.runId, startedAt: item.startedAt! });
+        for (const testCase of item.report.cases) {
+          const previous = latestCases[testCase.testId];
+          if (!previous || item.startedAt! > previous.startedAt || (item.startedAt === previous.startedAt && item.runId > previous.runId)) {
+            latestCases[testCase.testId] = { runId: item.runId, startedAt: item.startedAt! };
+          }
+        }
+      }
     }
   }
-  const index = sortRunIndex({ schemaVersion: 2, runs, ignoredRunIds: ignoredRunIds.sort() });
+  const index = sortRunIndex({ schemaVersion: 3, runs, ignoredRunIds: ignoredRunIds.sort(), latestCases });
   await mkdir(directory, { recursive: true });
   await writeJsonAtomically(testRunIndexPath(projectKey), index);
   return index;
@@ -194,7 +212,7 @@ async function loadTestRunIndexUnlocked(projectKey: string): Promise<TestRunInde
   const directory = reportDirectory(projectKey);
   let files: string[];
   try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 2, runs: [], ignoredRunIds: [] }; throw error; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 3, runs: [], ignoredRunIds: [], latestCases: {} }; throw error; }
 
   try {
     const parsed: unknown = JSON.parse(await readFile(testRunIndexPath(projectKey), "utf8"));
@@ -218,6 +236,12 @@ async function persistReportUnlocked(report: TestRunReport): Promise<void> {
   const existing = index.runs.find(item => item.runId === report.runId);
   if (existing) existing.startedAt = report.startedAt;
   else index.runs.push({ runId: report.runId, startedAt: report.startedAt });
+  for (const testCase of report.cases) {
+    const previous = index.latestCases[testCase.testId];
+    if (!previous || report.startedAt > previous.startedAt || (report.startedAt === previous.startedAt && report.runId > previous.runId)) {
+      index.latestCases[testCase.testId] = { runId: report.runId, startedAt: report.startedAt };
+    }
+  }
   sortRunIndex(index);
   await writeJsonAtomically(testRunIndexPath(report.projectKey), index);
   publishProjectRealtimeEvent(report.projectKey, ["tests"]);
@@ -252,6 +276,89 @@ export async function readProjectTestRun(projectKey: string, runId: string): Pro
   const report = JSON.parse(await readFile(path.join(reportDirectory(projectKey), `${runId}.json`), "utf8")) as unknown;
   if (!isReport(report) || report.projectKey !== projectKey || report.runId !== runId) throw new Error("找不到指定的测试运行");
   return report;
+}
+
+export async function readCurrentProjectTestStatus(projectKey: string): Promise<CurrentTestStatus> {
+  assertProjectKey(projectKey);
+  const [{ fingerprints, revision }, index] = await Promise.all([
+    captureTestSourceFingerprints(projectKey),
+    withProjectWriteQueue(projectKey, () => loadTestRunIndexUnlocked(projectKey)),
+  ]);
+  const runIds = [...new Set(Object.values(index.latestCases).map(item => item.runId))];
+  const reports = await Promise.all(runIds.map(async runId => {
+    try { return await readProjectTestRun(projectKey, runId); }
+    catch { return null; }
+  }));
+  const latestCases = new Map<string, { result: TestCaseResult; report: TestRunReport }>();
+  for (const report of reports) {
+    if (!report) continue;
+    for (const testCase of report.cases) {
+      const pointer = index.latestCases[testCase.testId];
+      if (pointer?.runId === report.runId) latestCases.set(testCase.testId, { result: testCase, report });
+    }
+  }
+
+  const observedAt = new Date().toISOString();
+  const cases = [...latestCases.values()].map(({ result, report }) => resolveCurrentTestCase(result, report.sourceFingerprints, fingerprints, observedAt))
+    .sort((left, right) => left.testId.localeCompare(right.testId));
+  const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
+  for (const testCase of cases) summary[testCase.state] += 1;
+  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
+  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases };
+}
+
+export function resolveCurrentTestCase(result: TestCaseResult, recorded: TestSourceFingerprints, current: TestSourceFingerprints, observedAt: string): TestCaseResult {
+  if (isTestCaseFresh(result.sourceScopes, recorded, current)) return structuredClone(result);
+  const reason = "自本次证据采集后，关联源码或测试目标发生变化；此前结果保留在运行历史中，当前状态已重置为未测。";
+  return {
+    ...structuredClone(result),
+    state: "untested",
+    actualOutput: reason,
+    ...(result.requiresReview ? { review: { state: "pending" } } : {}),
+    events: [...result.events, { type: "test:invalidated", message: reason, at: observedAt }],
+  };
+}
+
+export function selectCurrentTestStatus(
+  status: CurrentTestStatus,
+  options: { targetIds?: string[]; offset?: number; limit?: number } = {},
+) {
+  const targetIds = options.targetIds ? new Set(options.targetIds) : null;
+  const filtered = targetIds ? status.cases.filter(testCase => testCase.targetIds.some(id => targetIds.has(id))) : status.cases;
+  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.max(1, Math.min(50, options.limit ?? 20));
+  const summary = targetIds ? {
+    total: filtered.length,
+    passed: filtered.filter(item => item.state === "passed").length,
+    failed: filtered.filter(item => item.state === "failed").length,
+    untested: filtered.filter(item => item.state === "untested").length,
+  } : status.summary;
+  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
+  const cases = filtered.slice(offset, offset + limit).map(item => {
+    const expected = previewTestOutput(item.expectedOutput);
+    const actual = previewTestOutput(item.actualOutput);
+    const { events, ...summary } = item;
+    return {
+      ...summary,
+      expectedOutput: expected.text,
+      expectedOutputTruncated: expected.truncated,
+      actualOutput: actual.text,
+      actualOutputTruncated: actual.truncated,
+      eventCount: events.length,
+    };
+  });
+  return {
+    projectKey: status.projectKey,
+    observedAt: status.observedAt,
+    sourceRevision: status.sourceRevision,
+    state,
+    summary,
+    targetIds: options.targetIds,
+    totalCases: filtered.length,
+    offset,
+    nextOffset: offset + cases.length < filtered.length ? offset + cases.length : null,
+    cases,
+  };
 }
 
 const DEFAULT_TEST_OUTPUT_PREVIEW_CHARS = 800;

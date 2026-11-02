@@ -61,6 +61,7 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
     "apply_project_patch",
     "list_project_test_runs",
     "list_projects",
+    "read_current_project_test_status",
     "read_entity",
     "read_project_map",
     "read_project_test_run",

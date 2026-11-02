@@ -10,7 +10,7 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
   sizes: [0.22, 0.78],
   minSizes: [250, 720],
   cascade: true,
-  labels: ["项目任务与当前 Plan", "Environment 与工作台"],
+  labels: ["项目里程与当前 Plan", "Environment 与工作台"],
   children: [
     {
       id: "roadmapPlanSections",
@@ -18,7 +18,7 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
       sizes: [0.5, 0.5],
       minSizes: [180, 180],
       cascade: false,
-      labels: ["项目任务", "当前 Plan"],
+      labels: ["项目里程", "当前 Plan"],
       children: [
         { region: "roadmap" },
         { region: "launchPlan" },

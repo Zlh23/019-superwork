@@ -5,8 +5,8 @@ import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourc
 import type { LocalProjectOption } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 
-type ProjectRecord = { schemaVersion: number; id: string; name: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
-const SUPERWORK_SCHEMA_VERSION = 6;
+type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
+const SUPERWORK_SCHEMA_VERSION = 7;
 type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; domainIds: string[] };
 type DataRecord = SuperworkData;
 type FeatureRecord = SuperworkFeature;
@@ -152,6 +152,7 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
     schemaVersion: SUPERWORK_SCHEMA_VERSION,
     id: requiredString(value, "id", source),
     name: requiredString(value, "name", source),
+    purposeMarkdown: requiredString(value, "purposeMarkdown", source),
     startupInstructionsMarkdown: requiredString(value, "startupInstructionsMarkdown", source),
     projectGraph: validateProjectGraph(value.projectGraph, source),
     environmentIds: requiredStringArray(value, "environmentIds", source),
@@ -608,7 +609,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     }
   }
   return {
-    project: { id: project.id, name: project.name, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
+    project: { id: project.id, name: project.name, purposeMarkdown: project.purposeMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
     environments: environmentData,
     rootErrors: [...new Set(interfaceErrors)],
     rootWarnings: [...new Set(rootWarnings)],

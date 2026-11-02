@@ -19,7 +19,7 @@
         },
         {
           "title": "选择与呈现",
-          "contentMarkdown": "图中的 Environment、Domain 和 Interface 节点使用稳定 ID。六边形入口仍指向实际 Interface 定义，点击可导航到其定义文档。通信连线遵循 Interface 声明方指向调用方的依赖方向，并避开 Domain 和 Interface 节点；Environment 节点不展开远端内部结构。Environment 图与文字简介可在内容区域右键切换；切换操作不显示悬停说明。"
+          "contentMarkdown": "图中的 Environment、Domain 和 Interface 节点使用稳定 ID。六边形入口仍指向实际 Interface 定义，点击可导航到其定义文档。通信连线遵循 Interface 声明方指向调用方的依赖方向，并避开 Domain 和 Interface 节点；Environment 节点不展开远端内部结构。当前 Environment 的简要介绍常驻显示在外框右上角名称下方，右对齐且使用小字号；不再通过右键切换图与文字详情。"
         }
       ]
     },

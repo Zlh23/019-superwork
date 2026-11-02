@@ -42,7 +42,8 @@ async function copySnakeUnderCatalog() {
   ));
   const projectRecordPath = path.join(root, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 6;
+  projectRecord.schemaVersion = 7;
+  projectRecord.purposeMarkdown ||= "A project workbench.";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
   await writeFile(path.join(root, "AGENTS.md"), "# test\n");

@@ -33,6 +33,7 @@ export const testCaseResultSchema = z.object({
   actualOutput: z.string().trim().min(1),
   durationMs: z.number().finite().nonnegative().optional(),
   targetIds: z.array(z.string().min(1)),
+  sourceScopes: z.array(z.string().min(1)).min(1),
   requiresReview: z.boolean(),
   review: testReviewSchema,
   events: z.array(testRunEventSchema),
@@ -62,7 +63,7 @@ export const testStatusCountsSchema = z.object({
 }).strict();
 
 export const testRunReportSchema = z.object({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   runId: z.string().regex(/^[a-zA-Z0-9-]{16,80}$/u),
   projectKey: z.string().min(1),
   scope: testRunScopeSchema,
@@ -73,11 +74,17 @@ export const testRunReportSchema = z.object({
   exitCode: z.number().int().nullable(),
   complete: z.boolean(),
   summary: testStatusCountsSchema,
+  sourceFingerprints: z.record(z.string().min(1), z.string().regex(/^[a-f0-9]{64}$/u)),
   cases: z.array(testCaseResultSchema),
   interruption: z.string().min(1).optional(),
 }).strict().superRefine((report, context) => {
   const counts = { total: report.cases.length, passed: 0, failed: 0, untested: 0 };
-  for (const testCase of report.cases) counts[testCase.state] += 1;
+  for (const [index, testCase] of report.cases.entries()) {
+    counts[testCase.state] += 1;
+    for (const [scopeIndex, scope] of testCase.sourceScopes.entries()) {
+      if (!report.sourceFingerprints[scope]) context.addIssue({ code: "custom", path: ["cases", index, "sourceScopes", scopeIndex], message: `测试项缺少对应源码状态快照：${scope}` });
+    }
+  }
   for (const key of ["total", "passed", "failed", "untested"] as const) {
     if (report.summary[key] !== counts[key]) {
       context.addIssue({ code: "custom", path: ["summary", key], message: `汇总 ${key} 必须与 cases 一致` });
@@ -96,3 +103,13 @@ export const testRunReportSchema = z.object({
 });
 export type TestRunReport = z.infer<typeof testRunReportSchema>;
 export type TestRunSummary = Omit<TestRunReport, "cases"> & { caseCount: number };
+
+export const currentTestStatusSchema = z.object({
+  projectKey: z.string().min(1),
+  observedAt: z.string().datetime(),
+  sourceRevision: z.string().regex(/^[a-f0-9]{64}$/u),
+  state: testCaseStateSchema,
+  summary: testStatusCountsSchema,
+  cases: z.array(testCaseResultSchema),
+}).strict();
+export type CurrentTestStatus = z.infer<typeof currentTestStatusSchema>;

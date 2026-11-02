@@ -119,33 +119,13 @@ function assertDocumentIdentity(kind: DocumentKind, id: string, content: unknown
 }
 
 async function validateUpdatedProject(projectKey: string, updates: DocumentUpdate[]): Promise<SuperworkProjectData> {
-  const { cp, mkdir: fsMkdir, mkdtemp, readdir, rename: fsRename, rm, stat, writeFile: writeText } = await import("node:fs/promises");
+  const { cp, mkdir: fsMkdir, mkdtemp, readFile: readText, readdir, rename: fsRename, rm, stat, writeFile: writeText } = await import("node:fs/promises");
   const os = await import("node:os");
   const projectDir = await resolveProjectDirectory(projectKey);
   const stagingRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-validate-"));
   const stagingProject = path.join(stagingRoot, projectKey);
   try {
     await cp(path.join(projectDir, ".Superwork"), path.join(stagingProject, ".Superwork"), { recursive: true });
-    const snapshot = await loadSuperworkProject({ projectName: projectKey });
-    for (const environment of snapshot.environments) {
-      for (const domain of environment.domains) {
-        const relative = path.join(environment.name, "src", domain.name);
-        const stagingDomainDir = path.join(stagingProject, relative);
-        await fsMkdir(stagingDomainDir, { recursive: true });
-        try {
-          const sourceDir = path.join(projectDir, relative);
-          const entries = await readdir(sourceDir, { withFileTypes: true });
-          const firstFile = entries.find(entry => entry.isFile() && !entry.name.startsWith("."));
-          if (firstFile) {
-            await cp(path.join(sourceDir, firstFile.name), path.join(stagingDomainDir, firstFile.name));
-          } else {
-            await writeText(path.join(stagingDomainDir, ".keep"), "");
-          }
-        } catch {
-          await writeText(path.join(stagingDomainDir, ".keep"), "");
-        }
-      }
-    }
     for (const update of updates) {
       const relativePath = documentRelativePath(update.kind, update.id);
       if (update.remove) {
@@ -155,6 +135,29 @@ async function validateUpdatedProject(projectKey: string, updates: DocumentUpdat
       assertDocumentIdentity(update.kind, update.id, update.content);
       const staged = await prepareStagedDocumentWrite(stagingProject, relativePath, update.content);
       if (staged.temp) await fsRename(staged.temp, staged.target);
+    }
+    const stagedProjectDocument = JSON.parse(await readText(path.join(stagingProject, ".Superwork", "project.json"), "utf8")) as unknown;
+    const graph = isRecord(stagedProjectDocument) && isRecord(stagedProjectDocument.projectGraph) ? stagedProjectDocument.projectGraph : undefined;
+    const environments = new Map((Array.isArray(graph?.environments) ? graph.environments : []).flatMap(item =>
+      isRecord(item) && typeof item.id === "string" && typeof item.name === "string" ? [[item.id, item.name] as const] : [],
+    ));
+    const domains = Array.isArray(graph?.domains) ? graph.domains : [];
+    for (const item of domains) {
+      if (!isRecord(item) || typeof item.environmentId !== "string" || typeof item.name !== "string") continue;
+      const environmentName = environments.get(item.environmentId);
+      if (!environmentName) continue;
+      const relative = path.join(environmentName, "src", item.name);
+      const stagingDomainDir = path.join(stagingProject, relative);
+      await fsMkdir(stagingDomainDir, { recursive: true });
+      try {
+        const sourceDir = path.join(projectDir, relative);
+        const entries = await readdir(sourceDir, { withFileTypes: true });
+        const firstFile = entries.find(entry => entry.isFile() && !entry.name.startsWith("."));
+        if (firstFile) await cp(path.join(sourceDir, firstFile.name), path.join(stagingDomainDir, firstFile.name));
+        else await writeText(path.join(stagingDomainDir, ".keep"), "");
+      } catch {
+        await writeText(path.join(stagingDomainDir, ".keep"), "");
+      }
     }
     const stagedSnapshot = await loadSuperworkProject({ root: stagingProject, projectName: projectKey });
     for (const environment of stagedSnapshot.environments) {
@@ -247,7 +250,7 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
-    case "project": return new Set(["name", "startupInstructionsMarkdown"]);
+    case "project": return new Set(["schemaVersion", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
     case "environment": return new Set(["name", "introduction"]);
     case "domain": return new Set(["name", "intro", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
@@ -262,6 +265,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
     return {
       id: record.id,
       name: record.name,
+      purposeMarkdown: record.purposeMarkdown,
       startupInstructionsMarkdown: record.startupInstructionsMarkdown,
     };
   }
@@ -437,7 +441,14 @@ async function applyProjectPatchLocked(
     const key = `${ref.kind}:${ref.id}`;
     const existing = documents.get(key);
     if (existing) return existing.content as Record<string, unknown>;
-    const current = await readDocumentUnlocked({ projectKey, ...ref });
+    const current = ref.kind === "project"
+      ? await (async () => {
+        const projectDir = await resolveProjectDirectory(projectKey);
+        const relativePath = documentRelativePath(ref.kind, ref.id);
+        const content = await readRawDocument(projectDir, relativePath);
+        return { revision: documentContentRevision(content), relativePath: `.Superwork/${relativePath}`, content };
+      })()
+      : await readDocumentUnlocked({ projectKey, ...ref });
     const update: DocumentUpdate = { projectKey, ...ref, expectedRevision: current.revision, content: current.content };
     documents.set(key, update);
     if (!isRecord(update.content)) throw new DocumentValidationError(`${current.relativePath} 必须是 JSON 对象`);

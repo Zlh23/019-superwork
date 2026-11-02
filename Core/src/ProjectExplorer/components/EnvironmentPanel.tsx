@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { SuperworkData, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, ProjectGraph } from "@/ProjectData/localWorkspaceContract";
 import type { DocumentNavigation } from "@/WorkspaceLayout/navigation/documentNavigation";
 import type { FocusInput } from "@/WorkspaceLayout/navigation/model";
 import { colorsForDomains } from "@/ProjectExplorer/domainColors";
 import { displayEnvName } from "@/ProjectExplorer/environmentDisplay";
 import { WorkspaceSplit } from "@/shared/workspaceSplit";
-import { MarkdownView } from "./MarkdownView";
 import { ProjectGraphView } from "./ProjectGraphView";
 import { DomainOverview } from "./OverviewSectionsView";
 import { DesignDistribution, computeItems, environmentDistributionGroups, projectDistributionGroups } from "@/ProjectExplorer/components/DomainDesignDistribution";
@@ -19,7 +18,6 @@ type EnvironmentPanelProps = { projectGraph: ProjectGraph; environments: Superwo
 type DomainPanelProps = { projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
 
 export function EnvironmentPanel({ projectGraph, environments, view, onDocsFocus }: EnvironmentPanelProps) {
-  const [detailMode, setDetailMode] = useState<"diagram" | "description">("diagram");
   const env = environments.find(item => item.name === view.activeName);
   const environmentId = projectGraph.environments.find(item => item.name === env?.name)?.id;
   const selectGraphEnvironment = (environmentName: string) => onDocsFocus({ envName: environmentName });
@@ -36,7 +34,7 @@ export function EnvironmentPanel({ projectGraph, environments, view, onDocsFocus
   };
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
     <DesignDistribution label="Environment" groups={projectDistributionGroups(environments).map(group => ({ ...group, title: displayEnvName(group.title), envName: group.id }))} activeId={view.activeName} onChange={envName => onDocsFocus({ envName })} />
-    {env ? <div className="doc-tabbed-panel panel-content-grid is-document env-body"><div className="env-body-stack panel-main-scroll"><div className="env-overview-slot"><div className="env-overview-scroll environment-detail-scroll" onContextMenu={event=>{event.preventDefault();setDetailMode(mode=>mode==="diagram"?"description":"diagram");}}>{detailMode==="diagram"?<section className="environment-domain-diagram" aria-label="Environment 图">{environmentId ? <ProjectGraphView graph={projectGraph} environmentId={environmentId} onSelectEnvironment={selectGraphEnvironment} onSelectDomain={selectGraphDomain} onSelectInterface={selectGraphInterface}/> : null}</section>:<section className="environment-description" aria-label="Environment 简介"><MarkdownView markdown={env.introduction}/></section>}</div></div></div></div> : null}
+    {env ? <div className="doc-tabbed-panel panel-content-grid is-document env-body"><div className="env-body-stack panel-main-scroll"><div className="env-overview-slot"><div className="env-overview-scroll"><section className="environment-domain-diagram" aria-label="Environment 图">{environmentId ? <ProjectGraphView graph={projectGraph} environmentId={environmentId} environmentIntroduction={env.introduction} onSelectEnvironment={selectGraphEnvironment} onSelectDomain={selectGraphDomain} onSelectInterface={selectGraphInterface}/> : null}</section></div></div></div></div> : null}
   </div>;
 }
 

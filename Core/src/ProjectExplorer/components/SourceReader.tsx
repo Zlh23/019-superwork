@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SourceTokens, useSourceHighlight } from "@/ProjectExplorer/components/CodeHighlight";
 
-export function SourceReader({ refreshKey = 0, currentSourceFiles = [], selectedFilePath = "", sourceProject = "", readCurrentSource = false, targetSourceLine, onDiagnosticError }: { refreshKey?: number; currentSourceFiles?: string[]; selectedFilePath?: string; sourceProject?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; onDiagnosticError?: (error: string) => void }) {
+export function SourceReader({ refreshKey = 0, currentSourceFiles = [], selectedFilePath = "", sourceProject = "", readCurrentSource = false, targetSourceLine }: { refreshKey?: number; currentSourceFiles?: string[]; selectedFilePath?: string; sourceProject?: string; readCurrentSource?: boolean; targetSourceLine?: number | null }) {
   const [sourceBody, setSourceBody] = useState<{ key: string; content: string; error: string }>({ key: "", content: "", error: "" });
   const shouldReadSource = readCurrentSource && !!sourceProject && !!selectedFilePath && currentSourceFiles.includes(selectedFilePath);
   const sourceReadKey = shouldReadSource ? `${sourceProject}\0${selectedFilePath}\0${refreshKey}` : "";
@@ -21,7 +21,6 @@ export function SourceReader({ refreshKey = 0, currentSourceFiles = [], selected
   useEffect(() => {
     if (!sourceReadKey || !selectedFilePath) return;
     const controller = new AbortController();
-    onDiagnosticError?.("");
     const params = new URLSearchParams({ name: sourceProject, path: selectedFilePath });
     void fetch(`/api/project/source?${params}`, { signal: controller.signal })
       .then(async response => {
@@ -29,18 +28,16 @@ export function SourceReader({ refreshKey = 0, currentSourceFiles = [], selected
         if (!response.ok) throw new Error(data.error || "源码正文读取失败");
         if (!controller.signal.aborted) {
           setSourceBody({ key: sourceReadKey, content: typeof data.content === "string" ? data.content : "", error: "" });
-          onDiagnosticError?.("");
         }
       })
       .catch(error => {
         if (!controller.signal.aborted) {
           const message = error instanceof Error ? error.message : "源码正文读取失败";
           setSourceBody({ key: sourceReadKey, content: "", error: message });
-          onDiagnosticError?.(message);
         }
       });
     return () => controller.abort();
-  }, [sourceReadKey, selectedFilePath, sourceProject, onDiagnosticError]);
+  }, [sourceReadKey, selectedFilePath, sourceProject]);
 
   if (!selectedFilePath) return <p className="source-reader-message">从上方源码列表选择文件以查看源码。</p>;
   return <div className="source-reader">

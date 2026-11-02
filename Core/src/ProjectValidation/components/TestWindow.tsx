@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { WorkspaceSplit, WorkspaceSplitProvider, type SplitDefinition } from "@/shared/workspaceSplit";
 import type { SuperworkDomain, SuperworkEnvironment } from "@/ProjectData/localWorkspaceContract";
-import type { TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "../testRunContract";
+import type { CurrentTestStatus, TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "../testRunContract";
 import { buildTestTree, testCaseState, testStatusCounts, testTreeNodeCounts, type TestTreeNode } from "../testPresentation";
 import styles from "./TestWindow.module.css";
 
 type PersistedTestLayout = { splits: Record<string, number[]> };
 const TEST_LAYOUT_KEY = "superwork:test-window-layout:v1";
+const EMPTY_TEST_CASES: TestCaseResult[] = [];
 const TEST_COLUMNS: SplitDefinition = {
   id: "test-window-columns",
   axis: "horizontal",
@@ -56,6 +57,7 @@ type TestWindowProps = { projectKey: string; projectId: string; projectName: str
 export function TestWindow(props: TestWindowProps) {
   const { projectKey, projectId, projectName, environments, domains, testRunsRevision, onClose } = props;
   const [runs, setRuns] = useState<TestRunSummary[]>([]);
+  const [currentStatus, setCurrentStatus] = useState<CurrentTestStatus | null>(null);
   const [activeReport, setActiveReport] = useState<TestRunReport | null>(null);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [selectedTestId, setSelectedTestId] = useState("");
@@ -71,17 +73,24 @@ export function TestWindow(props: TestWindowProps) {
   const windowRef = useRef<HTMLElement>(null);
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch(`/api/test-runs?projectKey=${encodeURIComponent(projectKey)}&limit=50`, { cache: "no-store" });
+      const [response, statusResponse] = await Promise.all([
+        fetch(`/api/test-runs?projectKey=${encodeURIComponent(projectKey)}&limit=50`, { cache: "no-store" }),
+        fetch(`/api/test-runs/current?projectKey=${encodeURIComponent(projectKey)}`, { cache: "no-store" }),
+      ]);
       const result = await response.json() as { runs?: TestRunSummary[]; error?: string };
+      const status = await statusResponse.json() as CurrentTestStatus & { error?: string };
       if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      if (!statusResponse.ok) throw new Error(status.error || `HTTP ${statusResponse.status}`);
       setRuns(result.runs || []);
+      setCurrentStatus(status);
       setError("");
       setRetryAttempt(0);
       setDetailRefreshKey(key => key + 1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); setRetryAttempt(attempt => attempt + 1); }
     finally { setLoading(false); }
   }, [projectKey]);
-  const activeRunId = runs.find(run => run.runId === selectedRunId)?.runId || runs[0]?.runId || "";
+  const currentSelected = !selectedRunId || selectedRunId === "current";
+  const activeRunId = currentSelected ? "" : runs.find(run => run.runId === selectedRunId)?.runId || "";
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(timer);
@@ -126,12 +135,13 @@ export function TestWindow(props: TestWindowProps) {
     return () => { window.removeEventListener("keydown", onKeyDown); };
   }, [onClose]);
 
-  const activeRun = runs.find(run => run.runId === activeRunId) || runs[0] || null;
+  const activeRun = runs.find(run => run.runId === activeRunId) || null;
   const visibleReport = activeReport?.runId === activeRunId ? activeReport : null;
-  const sortedCases = useMemo(() => [...(visibleReport?.cases || [])].sort((a, b) => {
+  const visibleCases = currentSelected ? currentStatus?.cases ?? EMPTY_TEST_CASES : visibleReport?.cases ?? EMPTY_TEST_CASES;
+  const sortedCases = useMemo(() => [...visibleCases].sort((a, b) => {
     const order = { failed: 0, untested: 1, passed: 2 };
     return order[testCaseState(a)] - order[testCaseState(b)] || a.title.localeCompare(b.title);
-  }), [visibleReport]);
+  }), [visibleCases]);
   const filteredCases = useMemo(() => {
     const query = caseQuery.trim().toLocaleLowerCase();
     return sortedCases.filter(item => {
@@ -155,8 +165,10 @@ export function TestWindow(props: TestWindowProps) {
   const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, sortedCases), [domains, environments, projectId, projectName, sortedCases]);
   const visibleTestIds = useMemo(() => new Set(filteredCases.map(item => item.testId)), [filteredCases]);
   const coverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, sortedCases), [domains, environments, projectId, sortedCases]);
+  const currentCoverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, currentStatus?.cases ?? EMPTY_TEST_CASES), [currentStatus, domains, environments, projectId]);
   const activeCase = filteredCases.find(item => item.testId === selectedTestId) || filteredCases[0] || null;
   const summaries = coverageCounts;
+  const currentState = currentCoverageCounts.failed ? "failed" : currentCoverageCounts.untested || !currentStatus?.cases.length ? "untested" : "passed";
 
   const renderNode = (node: TestTreeNode) => {
     const counts = testTreeNodeCounts(node, sortedCases);
@@ -184,9 +196,10 @@ export function TestWindow(props: TestWindowProps) {
   return <div className={styles.backdrop} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={windowRef} className={styles.window} role="dialog" aria-modal="true" aria-labelledby="project-test-title" tabIndex={-1}>
         <header className={styles.header}>
-          <div className={styles.headerTitle}><h2 id="project-test-title">测试</h2><span className={styles.project}>{projectName}</span></div>
+          <div className={styles.headerTitle}><h2 id="project-test-title">项目测试</h2><span className={styles.project}>{projectName}</span></div>
           <div className={styles.headerActions}>
-            {activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
+            {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>当前状态</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
+              : activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
             <button type="button" className={styles.close} onClick={onClose} aria-label="关闭测试" title="关闭">×</button>
           </div>
         </header>
@@ -196,14 +209,16 @@ export function TestWindow(props: TestWindowProps) {
             <span className={styles.summaryFailed}>失败 <strong>{summaries?.failed || 0}</strong></span>
             <span className={styles.summaryUntested}>未测 <strong>{summaries?.untested || 0}</strong></span>
           </div>
-          {activeRun ? <time>{formatTime(activeRun.startedAt)}</time> : null}
+          {currentSelected && currentStatus ? <time>源码核对于 {formatTime(currentStatus.observedAt)}</time> : activeRun ? <time>{formatTime(activeRun.startedAt)}</time> : null}
         </section>
         <WorkspaceSplitProvider definitions={TEST_COLUMNS} readPersistedLayout={readTestLayout} writePersistedLayout={writeTestLayout}>
           <WorkspaceSplit id={TEST_COLUMNS.id} className={styles.content} style={{ "--domain-accent": "#8290a0" } as CSSProperties}>
             <nav className={styles.runList} aria-label="运行">
               <header className={styles.panelHeader}><h3>运行</h3><span aria-live="polite">{loading ? "读取中…" : ""}</span></header>
-              {loading && !runs.length ? <p className={styles.empty}>读取中…</p> : null}
-              {!loading && !runs.length ? <p className={styles.empty}>{error ? `读取失败：${error}` : "无运行记录"}</p> : null}
+              <button type="button" className={`${styles.runItem} ${currentSelected ? styles.runItemSelected : ""}`} onClick={() => { setSelectedRunId("current"); setSelectedTestId(""); }}>
+                <span className={styles.runItemTop}><StateBadge state={currentState} /><small>当前</small></span><span className={styles.runScope}>当前测试状态</span><strong>{currentStatus?.summary.total ?? 0} 项</strong><time>{currentStatus ? formatTime(currentStatus.observedAt) : loading ? "读取中…" : "不可用"}</time>
+              </button>
+              {!loading && !runs.length ? <p className={styles.empty}>{error ? `读取失败：${error}` : "暂无历史运行"}</p> : null}
               {runs.map(run => <button key={run.runId} type="button" className={`${styles.runItem} ${activeRun?.runId === run.runId ? styles.runItemSelected : ""}`} onClick={() => { setSelectedRunId(run.runId); setSelectedTestId(""); }}>
                 <span className={styles.runItemTop}><StateBadge state={run.state} /><small>{shortSha(run.commit)}</small></span><span className={styles.runScope} title={scopeTitle(run.scope, targetLabels, projectName)}>{scopeTitle(run.scope, targetLabels, projectName)}</span><strong>{run.caseCount} 项</strong><time>{formatTime(run.startedAt)}</time>
               </button>)}
@@ -218,8 +233,8 @@ export function TestWindow(props: TestWindowProps) {
                 </select>
               </div>
               {renderNode(testTree)}
-              {visibleReport && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{sortedCases.length ? "无匹配项" : "无测试项"}</p> : null}
-              {!visibleReport && activeRun && detailLoading ? <p className={styles.caseListEmpty}>读取中…</p> : null}
+              {(currentSelected ? Boolean(currentStatus) : Boolean(visibleReport)) && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{sortedCases.length ? "无匹配项" : "无测试项"}</p> : null}
+              {!currentSelected && !visibleReport && activeRun && detailLoading ? <p className={styles.caseListEmpty}>读取中…</p> : null}
             </section>
             <main className={styles.detail} aria-label="测试详情">
               {activeCase ? <>
@@ -232,7 +247,7 @@ export function TestWindow(props: TestWindowProps) {
                   {activeCase.requiresReview ? <section className={styles.reviewBox}><h4>语义审查 · {activeCase.review.state === "pending" ? "待审查" : activeCase.review.state}</h4>{activeCase.review.rationale ? <p>{activeCase.review.rationale}</p> : null}{activeCase.review.evidence ? <pre>{activeCase.review.evidence}</pre> : null}</section> : null}
                   <section className={styles.detailSection}><h4>诊断与输出</h4><div className={styles.rawEvents}>{activeCase.events.filter(event => event.type !== "test:result").length ? activeCase.events.filter(event => event.type !== "test:result").map((event, index) => <article key={`${event.type}-${index}`}><span>{event.type}</span>{event.message ? <pre>{event.message}</pre> : null}{event.error ? <pre>{JSON.stringify(event.error, null, 2)}</pre> : null}</article>) : <article><span>运行证据</span><pre>{activeCase.actualOutput}</pre></article>}</div></section>
                 </div>
-              </> : <div className={styles.detailEmpty}><strong>{activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && sortedCases.length ? "无匹配项" : "无测试项") : "选择一次运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}
+              </> : <div className={styles.detailEmpty}><strong>{currentSelected ? currentStatus ? sortedCases.length ? "无匹配项" : "当前没有测试结果" : "读取中…" : activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && sortedCases.length ? "无匹配项" : "无测试项") : "选择当前状态或历史运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}
             </main>
           </WorkspaceSplit>
         </WorkspaceSplitProvider>

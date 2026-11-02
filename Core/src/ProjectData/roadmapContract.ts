@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const projectRoadmapTaskSchema = z.object({
+export const projectMilestoneSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
   title: z.string().min(1),
   details: z.string(),
@@ -22,6 +22,7 @@ export const launchPlanTaskSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
   title: z.string().min(1),
   details: z.string(),
+  milestoneIds: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)).min(1),
   acceptanceCriteria: z.array(z.string().min(1)).min(1),
   status: z.enum(["planned", "in_progress", "completed"]),
   relatedDocuments: z.array(currentVersionDocumentReferenceSchema),
@@ -33,12 +34,27 @@ export const launchPlanSchema = z.object({
   tag: z.string().regex(/^alpha-\d+\.\d+$/u, "当前 Tag 必须使用 alpha-数字.数字 格式").optional(),
   summary: z.string().min(1).refine(value => Array.from(value).length <= 12, "版本概述最多 12 个字符"),
   overview: z.string(),
+  milestoneIds: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)),
   tasks: z.array(launchPlanTaskSchema),
 }).strict().superRefine((plan, context) => {
+  if ((plan.summary !== "暂无计划" || plan.tag || plan.overview.trim() || plan.tasks.length) && !plan.milestoneIds.length) {
+    context.addIssue({ code: "custom", path: ["milestoneIds"], message: "有内容的版本 Plan 必须认领至少一个项目里程" });
+  }
+  const milestoneIds = new Set<string>();
+  for (const [index, milestoneId] of plan.milestoneIds.entries()) {
+    if (milestoneIds.has(milestoneId)) context.addIssue({ code: "custom", path: ["milestoneIds", index], message: `版本里程重复：${milestoneId}` });
+    milestoneIds.add(milestoneId);
+  }
   const ids = new Set<string>();
   for (const [index, task] of plan.tasks.entries()) {
     if (ids.has(task.id)) context.addIssue({ code: "custom", path: ["tasks", index, "id"], message: `Launch Plan task ID 重复：${task.id}` });
     ids.add(task.id);
+    const taskMilestoneIds = new Set<string>();
+    for (const [milestoneIndex, milestoneId] of task.milestoneIds.entries()) {
+      if (taskMilestoneIds.has(milestoneId)) context.addIssue({ code: "custom", path: ["tasks", index, "milestoneIds", milestoneIndex], message: `任务里程重复：${milestoneId}` });
+      taskMilestoneIds.add(milestoneId);
+      if (!milestoneIds.has(milestoneId)) context.addIssue({ code: "custom", path: ["tasks", index, "milestoneIds", milestoneIndex], message: `任务关联了本版本未认领的里程：${milestoneId}` });
+    }
     const targets = new Set<string>();
     for (const [targetIndex, target] of task.testTargets.entries()) {
       const key = target.kind === "project" ? "project" : `${target.kind}:${target.id}`;
@@ -57,21 +73,26 @@ export const launchPlanSchema = z.object({
 });
 
 export const roadmapDocumentSchema = z.object({
-  schemaVersion: z.literal(4),
+  schemaVersion: z.literal(6),
   roadmap: z.object({
-    purpose: z.string(),
-    tasks: z.array(projectRoadmapTaskSchema),
+    milestones: z.array(projectMilestoneSchema),
   }).strict(),
   launchPlans: z.object({ current: launchPlanSchema }).strict(),
 }).strict().superRefine((document, context) => {
   const ids = new Set<string>();
-  for (const [index, task] of document.roadmap.tasks.entries()) {
-    if (ids.has(task.id)) context.addIssue({ code: "custom", path: ["roadmap", "tasks", index, "id"], message: `Roadmap task ID 重复：${task.id}` });
-    ids.add(task.id);
+  for (const [index, milestone] of document.roadmap.milestones.entries()) {
+    if (ids.has(milestone.id)) context.addIssue({ code: "custom", path: ["roadmap", "milestones", index, "id"], message: `项目里程 ID 重复：${milestone.id}` });
+    ids.add(milestone.id);
+  }
+  for (const [index, milestoneId] of document.launchPlans.current.milestoneIds.entries()) {
+    if (!ids.has(milestoneId)) context.addIssue({ code: "custom", path: ["launchPlans", "current", "milestoneIds", index], message: `当前 Plan 认领了不存在的项目里程：${milestoneId}` });
+  }
+  for (const [taskIndex, task] of document.launchPlans.current.tasks.entries()) for (const [milestoneIndex, milestoneId] of task.milestoneIds.entries()) {
+    if (!ids.has(milestoneId)) context.addIssue({ code: "custom", path: ["launchPlans", "current", "tasks", taskIndex, "milestoneIds", milestoneIndex], message: `任务引用了不存在的项目里程：${milestoneId}` });
   }
 });
 
-export type ProjectRoadmapTask = z.infer<typeof projectRoadmapTaskSchema>;
+export type ProjectMilestone = z.infer<typeof projectMilestoneSchema>;
 export type CurrentVersionTask = z.infer<typeof launchPlanTaskSchema>;
 export type CurrentVersionDocumentReference = z.infer<typeof currentVersionDocumentReferenceSchema>;
 export type LaunchPlan = z.infer<typeof launchPlanSchema>;
@@ -79,10 +100,10 @@ export type RoadmapDocument = z.infer<typeof roadmapDocumentSchema>;
 
 export function emptyRoadmapDocument(): RoadmapDocument {
   return {
-    schemaVersion: 4,
-    roadmap: { purpose: "", tasks: [] },
+    schemaVersion: 6,
+    roadmap: { milestones: [] },
     launchPlans: {
-      current: { summary: "暂无计划", overview: "", tasks: [] },
+      current: { summary: "暂无计划", overview: "", milestoneIds: [], tasks: [] },
     },
   };
 }

@@ -19,6 +19,7 @@ function makeSnapshot() {
     project: {
       id: projectName,
       name: "Sample Project",
+      purposeMarkdown: "A sample workbench.",
       startupInstructionsMarkdown: "npm run dev",
       projectGraph: {
         environments: [{ id: environmentId, name: "Sample Environment" }],
@@ -84,7 +85,7 @@ async function mountWorkbench(t, query = "") {
     if (url.pathname === "/api/roadmap") return Response.json({
       projectKey: projectName,
       path: ".Superwork/roadmap.json",
-      document: { schemaVersion: 4, roadmap: { purpose: "", tasks: [] }, launchPlans: { current: { summary: "测试计划", overview: "", tasks: [] } } },
+      document: { schemaVersion: 6, roadmap: { milestones: [] }, launchPlans: { current: { summary: "测试计划", overview: "", milestoneIds: [], tasks: [] } } },
     });
     if (url.pathname === "/api/test-runs") return Response.json({ runs: [] });
     return Response.json({ error: "Not found" }, { status: 404 });

@@ -8,6 +8,7 @@ function validateProjectResponse(data: unknown): data is SuperworkProjectData {
   return Boolean(data && typeof data === "object" && "project" in data && "environments" in data
     && typeof (data as SuperworkProjectData).project?.id === "string"
     && typeof (data as SuperworkProjectData).project?.name === "string"
+    && typeof (data as SuperworkProjectData).project?.purposeMarkdown === "string"
     && typeof (data as SuperworkProjectData).project?.startupInstructionsMarkdown === "string"
     && Array.isArray((data as SuperworkProjectData).environments));
 }

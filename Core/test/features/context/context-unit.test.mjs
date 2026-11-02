@@ -18,7 +18,7 @@ test('a late snapshot response cannot overwrite a newer project selection', asyn
   await act(() => root.render(React.createElement(Probe)));
   let older; let newer;
   await act(() => { older = workspace.requestProjectSnapshot('older'); newer = workspace.requestProjectSnapshot('newer'); });
-  const payload = name => ({ project: { id: name, name, startupInstructionsMarkdown: '', projectGraph: {} }, environments: [], rootErrors: [], rootWarnings: [] });
+  const payload = name => ({ project: { id: name, name, purposeMarkdown: '', startupInstructionsMarkdown: '', projectGraph: {} }, environments: [], rootErrors: [], rootWarnings: [] });
   await act(async () => { requests.get('newer')(Response.json(payload('newer'))); await newer; });
   await act(async () => { requests.get('older')(Response.json(payload('older'))); await older; });
   assert.equal(workspace.selected, 'newer');

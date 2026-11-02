@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { listProjectTestRuns, readProjectTestRun, resolveTestReview, runProjectTests, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "@/ProjectValidation/testRunService";
+import { listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, resolveTestReview, runProjectTests, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "@/ProjectValidation/testRunService";
 import type { TestRunScope } from "@/ProjectValidation/testRunContract";
+import { loadSuperworkProject } from "@/ProjectData/localWorkspaceData";
 
 const testScopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("project") }).strict(),
@@ -19,6 +20,44 @@ function toolError(error: unknown) {
 }
 
 export function registerProjectValidationTestTools(server: McpServer): void {
+  server.registerTool(
+    "read_current_project_test_status",
+    {
+      title: "读取当前测试状态",
+      description: "按当前源码快照核对最新测试结果；过期结果返回未测，历史运行保留。可按项目层级分页读取。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1),
+        target: testScopeSchema.optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }).strict(),
+    },
+    async ({ projectKey, target, offset, limit }) => {
+      try {
+        const status = await readCurrentProjectTestStatus(projectKey);
+        let targetIds: string[] | undefined;
+        if (target?.kind === "project") targetIds = undefined;
+        else if (target) {
+          const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+          if (target.kind === "environment") {
+            const environment = snapshot.environments.find(item => item.id === target.id);
+            if (!environment) throw new Error(`找不到 Environment：${target.id}`);
+            targetIds = [environment.id, ...environment.domains.flatMap(domain => [domain.id, ...domain.interfaces.map(item => item.id)])];
+          } else if (target.kind === "domain") {
+            const domain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === target.id);
+            if (!domain) throw new Error(`找不到 Domain：${target.id}`);
+            targetIds = [domain.id, ...domain.interfaces.map(item => item.id)];
+          } else {
+            const found = snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(item => item.id === target.id)));
+            if (!found) throw new Error(`找不到 Interface：${target.id}`);
+            targetIds = [target.id];
+          }
+        }
+        return textResult(selectCurrentTestStatus(status, { targetIds, offset, limit }));
+      } catch (error) { return toolError(error); }
+    },
+  );
+
   server.registerTool(
     "run_project_tests",
     {

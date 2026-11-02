@@ -62,7 +62,7 @@ test('WORKBENCH_LAYOUT_TREE centrally defines unique split nodes, ordered childr
 test('WORKBENCH_LAYOUT_TREE exports a stable root with the workbench pane defaults', () => {
   assert.equal(WORKBENCH_LAYOUT_TREE.id, 'workspaceShell');
   assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes, [0.22, 0.78]);
-  assert.deepEqual(WORKBENCH_LAYOUT_TREE.labels, ['项目任务与当前 Plan', 'Environment 与工作台']);
+  assert.deepEqual(WORKBENCH_LAYOUT_TREE.labels, ['项目里程与当前 Plan', 'Environment 与工作台']);
 });
 
 test('DIVIDER_SIZE_PX is the shared track width used by layout calculations', () => {

@@ -10,7 +10,7 @@ import { readProjectRoadmap } from "@/ProjectData/roadmapService";
 import { parseRoadmapDocument, type RoadmapDocument, type LaunchPlan } from "@/ProjectData/roadmapContract";
 
 export const projectSearchTypes = [
-  "project", "roadmapTask", "launchPlan", "environment", "domain", "data", "feature", "interface", "operation", "source",
+  "project", "milestone", "launchPlan", "environment", "domain", "data", "feature", "interface", "operation", "source",
 ] as const;
 export type ProjectSearchType = typeof projectSearchTypes[number];
 export type ProjectSearchRequest = {
@@ -50,7 +50,7 @@ type PersistedVector = {
   dimensions: number;
   vector: number[];
 };
-type LocalPlanSnapshot = { tag: string; commit: string; plan: LaunchPlan };
+type LocalPlanSnapshot = { tag: string; commit: string; plan: LaunchPlan; milestones: RoadmapDocument["roadmap"]["milestones"] };
 type LocalTagCache = { fingerprint: string; plans: LocalPlanSnapshot[]; diagnostic?: string };
 
 const embeddingModel = "Qwen/Qwen3-Embedding-4B";
@@ -133,26 +133,29 @@ function makeEntries(snapshot: SuperworkProjectData, roadmap: RoadmapDocument, l
   const entries: SearchEntry[] = [];
   const projectFields = [
     field("name", snapshot.project.name, 10),
-    field("purpose", roadmap.roadmap.purpose, 8),
+    field("purpose", snapshot.project.purposeMarkdown, 8),
     field("startup instructions", snapshot.project.startupInstructionsMarkdown, 3),
   ].filter((value): value is SearchField => value !== null);
   addEntry(entries, { type: "project", id: snapshot.project.id, path: snapshot.project.name, breadcrumbs: [snapshot.project.name], fields: projectFields, matchedField: "project" });
 
-  for (const task of roadmap.roadmap.tasks) {
-    const fields = [field("id", task.id, 10), field("title", task.title, 10), field("details", task.details, 4)].filter((value): value is SearchField => value !== null);
-    addEntry(entries, { type: "roadmapTask", id: task.id, path: `Roadmap / ${task.title}`, breadcrumbs: [snapshot.project.name, "Roadmap", task.title], fields, planCategory: "roadmap", matchedField: "roadmap task" });
+  for (const milestone of roadmap.roadmap.milestones) {
+    const fields = [field("id", milestone.id, 10), field("title", milestone.title, 10), field("details", milestone.details, 4)].filter((value): value is SearchField => value !== null);
+    addEntry(entries, { type: "milestone", id: milestone.id, path: `Milestone / ${milestone.title}`, breadcrumbs: [snapshot.project.name, "Milestones", milestone.title], fields, planCategory: "roadmap", matchedField: "milestone" });
   }
 
-  const addPlan = (plan: LaunchPlan, category: PlanCategory, label: string) => {
-    const overviewFields = [field("version", label, 9), field("summary", plan.summary, 9), field("overview", plan.overview, 5)].filter((value): value is SearchField => value !== null);
+  const addPlan = (plan: LaunchPlan, category: PlanCategory, label: string, milestones = roadmap.roadmap.milestones) => {
+    const milestoneIndex = new Map(milestones.map(milestone => [milestone.id, milestone]));
+    const claimedMilestones = plan.milestoneIds.map(id => milestoneIndex.get(id)).filter((milestone): milestone is NonNullable<typeof milestone> => Boolean(milestone));
+    const overviewFields = [field("version", label, 9), field("summary", plan.summary, 9), field("overview", plan.overview, 5), ...claimedMilestones.map(milestone => field("milestone", milestone.title, 8))].filter((value): value is SearchField => value !== null);
     if (overviewFields.length) addEntry(entries, { type: "launchPlan", id: `plan:${label}`, path: `${label} / Launch Plan`, breadcrumbs: [snapshot.project.name, label, "Launch Plan"], fields: overviewFields, planCategory: category, matchedField: "launch plan" });
     for (const task of plan.tasks) {
-      const fields = [field("version", label, 7), field("task id", task.id, 9), field("title", task.title, 10), field("details", task.details, 4), ...task.acceptanceCriteria.map((criterion, index) => field(`acceptance criterion ${index + 1}`, criterion, 3))].filter((value): value is SearchField => value !== null);
+      const taskMilestones = task.milestoneIds.map(id => milestoneIndex.get(id)).filter((milestone): milestone is NonNullable<typeof milestone> => Boolean(milestone));
+      const fields = [field("version", label, 7), field("task id", task.id, 9), field("title", task.title, 10), field("details", task.details, 4), ...taskMilestones.map(milestone => field("milestone", milestone.title, 8)), ...task.acceptanceCriteria.map((criterion, index) => field(`acceptance criterion ${index + 1}`, criterion, 3))].filter((value): value is SearchField => value !== null);
       addEntry(entries, { type: "launchPlan", id: task.id, path: `${label} / ${task.title}`, breadcrumbs: [snapshot.project.name, label, "Launch Plan", task.title], fields, planCategory: category, matchedField: "launch task" });
     }
   };
   addPlan(roadmap.launchPlans.current, "current", "Current Plan");
-  for (const { tag, plan } of localPlans) addPlan(plan, "published", tag);
+  for (const { tag, plan, milestones } of localPlans) addPlan(plan, "published", tag, milestones);
 
   for (const environment of snapshot.environments) {
     addEntry(entries, {
@@ -225,7 +228,7 @@ async function readLocalLaunchPlans(projectKey: string, projectDirectory: string
         const result = await execFileAsync("git", ["-C", projectDirectory, "show", `${commit}:.Superwork/roadmap.json`], { encoding: "utf8", timeout: 12_000, maxBuffer: 2 * 1024 * 1024 });
         const document = parseRoadmapDocument(JSON.parse(result.stdout));
         const plan = document.launchPlans.current;
-        if (plan && (plan.overview.trim() || plan.tasks.length)) plans.push({ tag, commit, plan });
+        if (plan && (plan.overview.trim() || plan.milestoneIds.length || plan.tasks.length)) plans.push({ tag, commit, plan, milestones: document.roadmap.milestones });
         else unavailableSnapshots += 1;
       } catch (error) {
         const gitError = error as NodeJS.ErrnoException & { stderr?: string };

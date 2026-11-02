@@ -33,13 +33,14 @@ async function fixture(t) {
   await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(projectDir, item), { recursive: true })));
   const projectRecordPath = path.join(projectDir, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 6;
+  projectRecord.schemaVersion = 7;
+  projectRecord.purposeMarkdown = "Test project for search";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
   const plan = {
-    schemaVersion: 4,
-    roadmap: { purpose: "Test project for search", tasks: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
-    launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", tasks: [{ id: "fixture-launch-task", title: "Fixture launch task", details: "Version-specific searchable details.", acceptanceCriteria: ["The local snapshot is searchable."], status: "planned", relatedDocuments: [], testTargets: [], acceptanceEvidence: [] }] } },
+    schemaVersion: 6,
+    roadmap: { milestones: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
+    launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", milestoneIds: ["fixture-roadmap-task"], tasks: [{ id: "fixture-launch-task", title: "Fixture launch task", details: "Version-specific searchable details.", milestoneIds: ["fixture-roadmap-task"], acceptanceCriteria: ["The local snapshot is searchable."], status: "planned", relatedDocuments: [], testTargets: [], acceptanceEvidence: [] }] } },
   };
   await writeFile(path.join(projectDir, ".Superwork/roadmap.json"), `${JSON.stringify(plan, null, 2)}\n`);
   await execFileAsync("git", ["init", "-q"], { cwd: projectDir });
@@ -105,6 +106,10 @@ test("关键词搜索支持层级过滤、Tag 计划和源码路径，但不索�
   assert.equal(body.results.length, 0);
   const published = await searchProject({ projectKey: "fixture", query: "published-plan-search-sentinel", planScope: "published" });
   assert.ok(published.results.some(result => result.path.startsWith("v-search-fixture /")));
+  const milestone = await searchProject({ projectKey: "fixture", query: "Fixture roadmap item", types: ["milestone"], planScope: "roadmap" });
+  assert.equal(milestone.results[0]?.id, "fixture-roadmap-task");
+  const claimedMilestone = await searchProject({ projectKey: "fixture", query: "Fixture roadmap item", types: ["launchPlan"], planScope: "current" });
+  assert.ok(claimedMilestone.results.some(result => result.id === "fixture-launch-task"));
   const currentOnly = await searchProject({ projectKey: "fixture", query: "published-plan-search-sentinel", planScope: "current" });
   assert.equal(currentOnly.results.length, 0);
   assert.equal(fetchCalls, 0, "keyword search and local Tag scans must not request GitHub");

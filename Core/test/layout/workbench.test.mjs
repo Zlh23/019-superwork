@@ -11,7 +11,7 @@ import {InterfaceFeaturePane} from '../../src/ProjectExplorer/components/Interfa
 import {readPersistedLayout,writePersistedLayout} from '../../src/WorkspaceLayout/layoutSettings.ts';
 import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../src/WorkspaceLayout/workspace/workbenchLayoutTree.ts';
 import {WorkspaceLayoutProvider} from '../../src/WorkspaceLayout/workspace/WorkspaceLayout.tsx';
-const projectSnapshot={project:{id:'sample',name:'sample',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};
+const projectSnapshot={project:{id:'sample',name:'sample',purposeMarkdown:'A sample workbench.',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};
 test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
@@ -40,8 +40,9 @@ test('workbench toolbar does not expose a page refresh control',async t=>{
   if(url.pathname==='/api/projects')return Response.json({projects:[{id:'sample',name:'sample'},{id:'020',name:'020'}]});
   if(url.pathname==='/api/project')return Response.json(snapshot);
   if(url.pathname==='/api/roadmap' && url.searchParams.has('versions'))return Response.json({repository:'Zlh23/019-superwork',versions:[]});
-  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:4,roadmap:{purpose:'',tasks:[]},launchPlans:{current:{summary:'暂无计划',overview:'',tasks:[]}}}});
+  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:6,roadmap:{milestones:[]},launchPlans:{current:{summary:'暂无计划',overview:'',milestoneIds:[],tasks:[]}}}});
   if(url.pathname==='/api/test-runs')return Response.json({runs:[]});
+  if(url.pathname==='/api/test-runs/current')return Response.json({projectKey:'sample',observedAt:'2026-11-02T00:00:00.000Z',sourceRevision:'a'.repeat(64),state:'untested',summary:{total:0,passed:0,failed:0,untested:0},cases:[]});
   return Response.json({});
  };
  const root=createRoot(dom.window.document.getElementById('root'));
@@ -69,8 +70,9 @@ test('project stream reconnect automatically retries a failed project snapshot',
    return Response.json(snapshot);
   }
   if(url.pathname==='/api/roadmap' && url.searchParams.has('versions'))return Response.json({repository:'Zlh23/019-superwork',versions:[]});
-  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:4,roadmap:{purpose:'',tasks:[]},launchPlans:{current:{summary:'暂无计划',overview:'',tasks:[]}}}});
+  if(url.pathname==='/api/roadmap')return Response.json({document:{schemaVersion:6,roadmap:{milestones:[]},launchPlans:{current:{summary:'暂无计划',overview:'',milestoneIds:[],tasks:[]}}}});
   if(url.pathname==='/api/test-runs')return Response.json({runs:[]});
+  if(url.pathname==='/api/test-runs/current')return Response.json({projectKey:'sample',observedAt:'2026-11-02T00:00:00.000Z',sourceRevision:'a'.repeat(64),state:'untested',summary:{total:0,passed:0,failed:0,untested:0},cases:[]});
   return Response.json({});
  };
  const root=createRoot(dom.window.document.getElementById('root'));

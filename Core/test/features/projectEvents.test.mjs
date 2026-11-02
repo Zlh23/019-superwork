@@ -36,5 +36,5 @@ test("project event stream sends an initial snapshot and broadcasts roadmap chan
     change += decoder.decode((await reader.read()).value);
   }
   assert.match(change, /event: change/u);
-  assert.match(change, /"areas":\["workspace","roadmap"\]/u);
+  assert.match(change, /"areas":\["workspace","roadmap","tests"\]/u);
 });

@@ -30,6 +30,7 @@ type ProjectGraphViewProps = {
   graph: ProjectGraph;
   projectPurpose?: string;
   environmentId?: string;
+  environmentIntroduction?: string;
   onSelectEnvironment?: (environmentName: string) => void;
   onSelectDomain?: (domainId: string) => void;
   onSelectInterface?: (interfaceId: string) => void;
@@ -354,7 +355,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
-      "elk.padding": "[top=34,left=14,bottom=14,right=14]",
+      "elk.padding": "[top=54,left=14,bottom=14,right=14]",
       "elk.spacing.nodeNode": "20",
       "elk.spacing.edgeEdge": "12",
       "elk.spacing.edgeNode": "12",
@@ -430,7 +431,7 @@ function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmen
 
 export { ProjectDiagram, EnvironmentDiagram } from "./ProjectGraphDiagrams";
 
-export function ProjectGraphView({ graph, projectPurpose, environmentId, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
+export function ProjectGraphView({ graph, projectPurpose, environmentId, environmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
   const markerId = `graph-arrow-${safeGraphId(useId())}`;
   const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim());
   const { ref, purposeCardRef, liveBounds, layoutBounds } = useContainerSize(environmentId, hasProjectPurpose);
@@ -455,9 +456,9 @@ export function ProjectGraphView({ graph, projectPurpose, environmentId, onSelec
   const diagram = useMemo(() => {
     if (!layout) return null;
     return environmentId
-      ? <EnvironmentDiagram graph={graph} environmentId={environmentId} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment} onSelectDomain={onSelectDomain} onSelectInterface={onSelectInterface}/>
+      ? <EnvironmentDiagram graph={graph} environmentId={environmentId} environmentIntroduction={environmentIntroduction} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment} onSelectDomain={onSelectDomain} onSelectInterface={onSelectInterface}/>
       : <ProjectDiagram graph={graph} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment}/>;
-  }, [graph, environmentId, layout, markerId, onSelectEnvironment, onSelectDomain, onSelectInterface]);
+  }, [graph, environmentId, environmentIntroduction, layout, markerId, onSelectEnvironment, onSelectDomain, onSelectInterface]);
   return <div ref={ref} className={`project-graph__viewport${environmentId ? " project-graph__viewport--environment" : " project-graph__viewport--project"}${hasProjectPurpose ? " project-graph__viewport--with-purpose" : ""}`} style={{ width: "100%", alignSelf: "stretch", minHeight: graphHeight + (hasProjectPurpose ? 72 : 0), height: hasProjectPurpose ? "auto" : graphHeight }}>
     {hasProjectPurpose ? <section ref={purposeCardRef} className="project-graph__purpose-card" aria-label="项目定位">
       <h3>项目定位</h3>

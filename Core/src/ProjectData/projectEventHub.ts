@@ -17,6 +17,7 @@ function areasForPaths(paths: string[]): ProjectDataArea[] {
   const areas = new Set<ProjectDataArea>(["workspace"]);
   if (paths.some(item => item === ".Superwork/roadmap.json")) areas.add("roadmap");
   if (paths.some(item => item === ".Superwork/project.json")) areas.add("catalog");
+  if (paths.length) areas.add("tests");
   return [...areas];
 }
 

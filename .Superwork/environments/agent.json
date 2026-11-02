@@ -2,7 +2,7 @@
   "id": "agent",
   "name": "Agent",
   "file": ".Superwork/environments/agent.json",
-  "introduction": "Agent 为参与本项目的 Agent 提供两个可直接遵循的指南：项目协作工作流 Skill 说明如何理解项目层级、定位真实源码并通过 MCP 安全更新文档；项目维护审查 Skill 说明如何把源码与 Feature、Interface、调用方和图关系逐项核对，发现静态诊断难以识别的语义错配。",
+  "introduction": "提供按用户对话选择的项目维护流程 Skills，并由这些流程调用覆盖项目上下文、关系审查、文档、代码、截图、测试、性能、协作和交付的动作 Skills。",
   "domainIds": [
     "superwork-skills"
   ]

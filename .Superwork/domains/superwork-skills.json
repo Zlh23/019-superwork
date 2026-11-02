@@ -2,62 +2,76 @@
   "id": "superwork-skills",
   "environmentId": "agent",
   "name": "SuperworkSkills",
-  "intro": "维护供 Agent 使用的 Superwork 工作流与语义审查 Skill。Skill 负责可复用的操作方法；项目专属且可执行的目录、关系、测试与发布规则由 ProjectValidation 的 `project-validation-rules` Feature 维护。",
+  "intro": "维护两层可组合的 Superwork Agent Skills：流程层根据对话任务选择流程并安排顺序；动作层封装可复用的具体操作。项目专属目录、关系、测试和发布标准由 ProjectValidation 的 project-validation-rules 维护。",
   "data": [],
   "features": [
     {
       "id": "superwork-project-workflow",
-      "title": "Superwork 项目协作工作流",
+      "title": "按对话选择项目维护流程",
       "sections": [
         {
-          "title": "项目理解与源码定位",
-          "contentMarkdown": "描述工作流 Skill 如何引导 Agent 从项目索引进入实体与源码核对。完整操作方法见 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`；项目各记录本身维护项目事实与实际行为。"
+          "title": "流程入口",
+          "contentMarkdown": "`Agent/src/SuperworkSkills/superwork-flow-router/SKILL.md` 根据用户对话选择一个主流程，并在需要时组合其他流程。"
         },
         {
-          "title": "关系与接口建模",
-          "contentMarkdown": "描述 Skill 对关系建模任务的导航与源码核对方式。定义哪些关系、调用方和契约属于本项目的要求，以 ProjectValidation Feature `project-validation-rules` 为准；本 Feature 不重复列出判定规则。"
+          "title": "项目修改与关系审查",
+          "contentMarkdown": "`superwork-flow-implementation` 负责经授权的实现、计划、记录与验证闭环；`superwork-flow-maintenance-review` 负责只读语义审查，实施修复时转入实现流程。"
         },
         {
-          "title": "项目规则与测试目录",
-          "contentMarkdown": "说明工作流 Skill 会引导 Agent 查找并应用 ProjectValidation 中的项目规则和测试记录。具体目录、测试目标、证据和发布门禁由 `project-validation-rules` Feature 与对应测试记录维护。"
+          "title": "设计、界面与质量",
+          "contentMarkdown": "`superwork-flow-design-planning`、`superwork-flow-ui-repair` 与 `superwork-flow-code-quality` 覆盖方案讨论、截图驱动的界面修复及代码质量审查。"
         },
         {
-          "title": "MCP 文档维护",
-          "contentMarkdown": "说明工作流 Skill 使用 Core 提供的项目 MCP 读取和局部更新 Superwork 文档。详细操作方法维护于 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`；本 Feature 不复制 MCP 操作步骤或项目规则。"
+          "title": "性能、发布与协作",
+          "contentMarkdown": "`superwork-flow-performance`、`superwork-flow-release` 与 `superwork-flow-collaboration` 覆盖性能诊断、发布收尾，以及用户要求的多 Agent 协作和结果整合。"
         },
         {
-          "title": "Skill 源码",
-          "contentMarkdown": "完整工作流指南：`Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。它描述 Agent 的通用工作方法；项目专属规则的权威来源是 `ProjectValidation` Domain 的 `project-validation-rules` Feature。"
+          "title": "动作调用",
+          "contentMarkdown": "流程按需调用 `superwork-action-*` Skill 完成具体操作；项目规则仍以 ProjectValidation 的 project-validation-rules 为准。"
         }
       ]
     },
     {
       "id": "superwork-project-maintenance-review",
-      "title": "项目维护与关系审查",
+      "title": "项目维护与关系审查流程",
       "sections": [
         {
-          "title": "审查目标",
-          "contentMarkdown": "描述维护审查 Skill 对源码与 Superwork 记录开展语义比对的目的和适用场景。审查方法见 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`；项目特定判定标准由 `project-validation-rules` Feature 维护。"
+          "title": "适用场景",
+          "contentMarkdown": "由 `Agent/src/SuperworkSkills/superwork-flow-maintenance-review/SKILL.md` 承接用户要求检查项目问题、关系、代码与文档是否对齐的请求。"
         },
         {
-          "title": "Feature 与 Interface 对照",
-          "contentMarkdown": "说明审查 Skill 会沿实际源码和调用点核对项目中已记录的行为与边界契约。具体关系建模要求以 ProjectValidation 的 `project-validation-rules` Feature 为准，本 Feature 不重述这些要求。"
+          "title": "证据路径",
+          "contentMarkdown": "流程组合项目上下文、结构诊断、源码与调用关系追踪、测试新鲜度检查，并将结构诊断和需要语义判断的发现分开。"
         },
         {
-          "title": "ProjectValidation 测试与执行证据",
-          "contentMarkdown": "说明审查 Skill 会查看与变更相关的测试范围和实际运行证据。测试判定、必需字段及发布门禁以 `project-validation-rules` 和对应测试记录为准；不在此重复通用测试政策。"
+          "title": "审查与实现边界",
+          "contentMarkdown": "审查请求只报告分级发现与证据；用户要求修复后，转入 `superwork-flow-implementation` 并在同一 Plan 中完成验收。项目判定标准由 project-validation-rules 维护。"
+        }
+      ]
+    },
+    {
+      "id": "superwork-action-skills",
+      "title": "可复用的项目维护动作 Skills",
+      "sections": [
+        {
+          "title": "项目上下文与关系证据",
+          "contentMarkdown": "`superwork-action-project-context`、`superwork-action-project-structure-diagnostics` 和 `superwork-action-relationship-trace` 覆盖项目、Plan、文档、源码、调用方、诊断和图关系的读取与核对。"
         },
         {
-          "title": "关系图与循环依赖",
-          "contentMarkdown": "说明审查 Skill 会把图关系与源码中的真实调用相互核对，并区分已证实的事实和建议。项目关系约束以 ProjectValidation 的 `project-validation-rules` Feature 为准。"
+          "title": "计划、文档与实现",
+          "contentMarkdown": "`superwork-action-document-patch` 通过 MCP 更新 Roadmap、Plan 与实体记录；`superwork-action-source-change` 执行代码、配置和 Skill 修改；`superwork-action-skill-maintenance` 维护两层技能结构。"
         },
         {
-          "title": "静态诊断的边界",
-          "contentMarkdown": "说明审查 Skill 会把 Core 的结构诊断与需要源码证据的语义判断分别报告。审查方法和证据格式维护在 `Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。"
+          "title": "截图、测试与运行诊断",
+          "contentMarkdown": "`superwork-action-screenshot-qa` 负责截图接收、现场复现、交互核验及前后对照；`superwork-action-test-evidence` 负责目标选择、运行、失败分析、新鲜度与证据；`superwork-action-performance-measurement` 负责性能测量。"
         },
         {
-          "title": "Skill 源码",
-          "contentMarkdown": "完整维护审查指南：`Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md`。实施审查发现的问题时，遵循 `superwork-project-workflow` Skill；项目专属规则继续以 ProjectValidation 为准。"
+          "title": "研究、协作与交付",
+          "contentMarkdown": "`superwork-action-technical-research` 负责外部资料核实；`superwork-action-agent-coordination` 负责经授权的委派、等待、独立检查和整合；`superwork-action-github-delivery` 负责用户要求的 GitHub 交付核验。"
+        },
+        {
+          "title": "动作输出",
+          "contentMarkdown": "每个动作 Skill 说明触发场景、输入、步骤与输出，供流程按需调用；可复用方法不复制项目专属判定规则。"
         }
       ]
     }

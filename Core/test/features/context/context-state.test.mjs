@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { useProjectWorkspace } from '../../../src/ProjectData/useProjectWorkspace.ts';
 
 const projectPayload = name => ({
-  project: { id: name, name, startupInstructionsMarkdown: '', projectGraph: { domains: [] } },
+  project: { id: name, name, purposeMarkdown: '', startupInstructionsMarkdown: '', projectGraph: { domains: [] } },
   environments: [], rootErrors: [], rootWarnings: [],
 });
 

@@ -63,10 +63,12 @@ function DomainContents({ node, offset, name, accent, onSelectDomain, onSelectIn
   </g>;
 }
 
-function EnvironmentFrame({ x, y, width, height, name, accent }: { x: number; y: number; width: number; height: number; name: string; accent: string }) {
+function EnvironmentFrame({ x, y, width, height, name, description, accent }: { x: number; y: number; width: number; height: number; name: string; description: string; accent: string }) {
+  const descriptionLines = wrapGraphLabel(description, Math.max(1, width - 28), 9).slice(0, 2);
   return <g className="project-graph__environment-frame">
     <rect x={x} y={y} width={width} height={height} rx={8} style={{ stroke: accent }}/>
     <text x={x + width - 14} y={y + 22} textAnchor="end" style={{ fill: accent }}>{name}</text>
+    {descriptionLines.map((line, index) => <text key={`${index}:${line}`} className="project-graph__environment-description" x={x + width - 14} y={y + 36 + index * 12} textAnchor="end">{line}</text>)}
   </g>;
 }
 
@@ -200,7 +202,7 @@ function ProjectDiagram({ graph, markerId, layout, onSelectEnvironment }: { grap
   </svg>;
 }
 
-function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEnvironment, onSelectDomain, onSelectInterface }: { graph: ProjectGraph; environmentId: string; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void; onSelectDomain?: (domainId: string) => void; onSelectInterface?: (interfaceId: string) => void }) {
+function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, markerId, layout, onSelectEnvironment, onSelectDomain, onSelectInterface }: { graph: ProjectGraph; environmentId: string; environmentIntroduction?: string; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void; onSelectDomain?: (domainId: string) => void; onSelectInterface?: (interfaceId: string) => void }) {
   const environment = graph.environments.find(item => item.id === environmentId);
   const frame = findLayoutNode(layout, "environment-frame");
   if (!environment || !frame) return null;
@@ -226,7 +228,7 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
   });
   const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:"));
   return <svg className="project-graph__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${environment.name} Environment 图`}>
-    <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} accent={environmentAccent(graph, environmentId)}/>
+    <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} description={environmentIntroduction || ""} accent={environmentAccent(graph, environmentId)}/>
     {peerNodes.map(node => {
       const item = node as GraphLayoutNode;
       const nodeX = node.x || 0, nodeY = node.y || 0, nodeWidth = node.width || 0, nodeHeight = node.height || 0;

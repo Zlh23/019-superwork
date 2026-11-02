@@ -2,7 +2,7 @@
   "id": "core",
   "name": "Core",
   "file": ".Superwork/environments/core.json",
-  "introduction": "Core 是项目文档工作台的实现 Environment，使用 Next.js、React 与 Electron，并作为 `.Superwork` 文档的唯一写入权威。源码按 `src/<Domain>/` 归入 ProjectExplorer、WorkspaceLayout、ProjectData 和 ProjectValidation。ProjectValidation 集中保存项目规则、对齐标准与测试目录；静态检查覆盖确定性结构，Agent 审查覆盖源码和文档的语义关系。Next.js `app/api` 提供 HTTP 与 Streamable HTTP MCP 入口；项目发现、文档与 Roadmap 读写校验、源码读取和文件变更监听由 ProjectData 实现。浏览器加载所选项目的完整文档快照；源码正文在选择文件后单独读取。Codex 与 Cursor 可通过同一本机 MCP 端点读写文档。",
+  "introduction": "为人和 Agent 提供共同的项目工作台，集中查看项目目标、协作计划与进度，并一起推进项目。",
   "domainIds": [
     "project-explorer",
     "workspace-layout",

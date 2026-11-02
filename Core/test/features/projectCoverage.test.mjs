@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { superworkTest } from "../testKit.mjs";
@@ -52,17 +52,33 @@ superworkTest(
 );
 
 superworkTest(
-  { testId: "test-domain-superwork-skills", targetIds: ["superwork-skills"], requiresReview: false, expectedOutput: "项目工作流 Skill 面向实现变更；维护审查 Skill 仅面向语义审查，并要求按 ProjectValidation 证据核对项目对齐。" },
+  { testId: "test-domain-superwork-skills", targetIds: ["superwork-skills"], requiresReview: false, expectedOutput: "Agent Skills 分成按对话意图选择的流程层与按需调用的动作层；协作、截图、测试与文档维护动作均可发现，技能引用有效。" },
   import.meta.url,
-  "Agent skills have distinct implementation and semantic review triggers",
+  "Agent Skills expose routed workflows and reusable action skills",
   () => {
-    const workflow = readFileSync(path.join(projectRoot, "Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md"), "utf8");
-    const review = readFileSync(path.join(projectRoot, "Agent/src/SuperworkSkills/superwork-project-maintenance-review/SKILL.md"), "utf8");
-    assert.match(workflow.split("---")[1], /Use when changing code or project documents/u);
-    assert.match(review.split("---")[1], /Use for a semantic audit/u);
-    assert.match(review, /use the workflow Skill for implementation/u);
-    assert.match(review, /ProjectValidation.*project-validation-rules/u);
-    assert.match(review, /Inspect relevant tests and their latest evidence/u);
-    assert.match(review, /do not treat an old pass/u);
+    const skillRoot = path.join(projectRoot, "Agent/src/SuperworkSkills");
+    const skills = readdirSync(skillRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const flows = skills.filter(name => name.startsWith("superwork-flow-"));
+    const actions = skills.filter(name => name.startsWith("superwork-action-"));
+    for (const name of [
+      "superwork-flow-router", "superwork-flow-implementation", "superwork-flow-maintenance-review",
+      "superwork-flow-design-planning", "superwork-flow-ui-repair", "superwork-flow-code-quality",
+      "superwork-flow-performance", "superwork-flow-release", "superwork-flow-collaboration",
+    ]) assert.ok(flows.includes(name), `missing workflow Skill ${name}`);
+    for (const name of [
+      "superwork-action-project-context", "superwork-action-relationship-trace", "superwork-action-document-patch",
+      "superwork-action-source-change", "superwork-action-screenshot-qa", "superwork-action-test-evidence",
+      "superwork-action-project-structure-diagnostics", "superwork-action-technical-research",
+      "superwork-action-performance-measurement", "superwork-action-skill-maintenance",
+      "superwork-action-agent-coordination", "superwork-action-github-delivery",
+    ]) assert.ok(actions.includes(name), `missing action Skill ${name}`);
+    for (const name of skills) {
+      const content = readFileSync(path.join(skillRoot, name, "SKILL.md"), "utf8");
+      assert.equal(content.match(/^name:\s*(.+)$/mu)?.[1], name);
+      assert.ok(content.match(/^description:\s*\S/mu), `${name} needs a trigger description`);
+      for (const [, reference] of content.matchAll(/`(superwork-(?:flow|action)-[a-z0-9-]+)`/gu)) {
+        assert.ok(skills.includes(reference), `${name} references missing Skill ${reference}`);
+      }
+    }
   },
 );

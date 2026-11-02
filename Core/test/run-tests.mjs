@@ -7,6 +7,12 @@ import { spawnSync } from "node:child_process";
 
 const environmentRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.dirname(environmentRoot);
+const projectKey = process.env.SUPERWORK_PROJECT_KEY || path.basename(projectRoot);
+process.env.TSX_TSCONFIG_PATH = path.join(environmentRoot, "tsconfig.json");
+const { register } = await import("tsx/esm/api");
+register();
+const { captureTestSourceFingerprints } = await import("../src/ProjectValidation/testSourceState.ts");
+const sourceState = await captureTestSourceFingerprints(projectKey);
 const runId = process.env.SUPERWORK_TEST_RUN_ID || randomUUID();
 const startedAt = new Date().toISOString();
 const artifactDirectory = path.join(environmentRoot, "test-results", "superwork-runs", path.basename(projectRoot));
@@ -61,9 +67,11 @@ const child = spawn(process.execPath, [
     SUPERWORK_TEST_RUN_ID: runId,
     SUPERWORK_TEST_STARTED_AT: startedAt,
     SUPERWORK_TEST_COMMIT: commit,
-    SUPERWORK_PROJECT_KEY: path.basename(projectRoot),
+    SUPERWORK_PROJECT_KEY: projectKey,
+    SUPERWORK_PROJECT_ID: sourceState.projectId,
     SUPERWORK_TEST_SCOPE: JSON.stringify(scope),
     SUPERWORK_TEST_REGISTRY: registryFile,
+    SUPERWORK_TEST_SOURCE_FINGERPRINTS: JSON.stringify(sourceState.fingerprints),
   },
 });
 
@@ -112,7 +120,7 @@ async function finalizeReport(exitCode, signal) {
   try { report = JSON.parse(await readFile(reporterOutput, "utf8")); }
   catch {
     report = {
-      schemaVersion: 3,
+      schemaVersion: 4,
       runId,
       projectKey: path.basename(projectRoot),
       scope,
@@ -123,6 +131,7 @@ async function finalizeReport(exitCode, signal) {
       exitCode,
       complete: false,
       summary: { total: 0, passed: 0, failed: 0, untested: 0 },
+      sourceFingerprints: sourceState.fingerprints,
       cases: [],
       interruption: signal || (timedOut ? "timeout" : "reporter-output-missing"),
     };

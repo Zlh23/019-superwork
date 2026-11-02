@@ -146,10 +146,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [selectedSourceId,setSelectedSourceId]=useState("");
   const [selectedSourceLine,setSelectedSourceLine]=useState<number|null>(null);
   const [selectedFeatureSelection,setSelectedFeatureSelection]=useState<FeatureSelection|null>(null);
-  const [sourceReaderError,setSourceReaderError]=useState("");
   const [readerMode,setReaderMode]=useState<"details"|"source">("details");
-  const [roadmapPurposeState,setRoadmapPurposeState]=useState<{projectKey:string;purpose:string}>({projectKey:"",purpose:""});
-  const reportRoadmapPurpose=useCallback((projectKey:string,purpose:string)=>setRoadmapPurposeState({projectKey,purpose}),[]);
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const url=new URL(window.location.href);
@@ -166,7 +163,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   },[]);
   const setReaderModeInUrl=useCallback((mode:"details"|"source")=>{
     setReaderMode(mode);
-    if(mode==="details")setSourceReaderError("");
     const url=new URL(window.location.href);
     url.searchParams.set("reader",mode);
     window.history.replaceState(null,"",url.pathname+url.search);
@@ -181,14 +177,14 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     writeFeatureFocus(url,features);
     window.history.replaceState(null,"",url.pathname+url.search);
   },[]);
-  const clearReaderFocus=useCallback(()=>{setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);setSourceReaderError("");const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
+  const clearReaderFocus=useCallback(()=>{setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
   useFocusPresentation(rootRef,navigation.focus);useDocumentScrollEdges(rootRef);
   const view=navigation.documentView;
   const onDocsFocus=(target:FocusInput)=>{
     const sameDomain=target.envName===view.activeName&&(target.domain||"")===view.sectionId;
     if(!sameDomain){
       if(openFeatures.length)setFeatureFocusInUrl([]);
-      setSelectedSourceId("");setSelectedFeatureSelection(null);setSourceReaderError("");
+      setSelectedSourceId("");setSelectedFeatureSelection(null);
       const url=new URL(window.location.href);url.searchParams.delete("source");window.history.replaceState(null,"",url.pathname+url.search);
     }
     navigation.setDocsFocus(target);
@@ -210,7 +206,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const readerFileStats=domain?.sourceInventory||[];
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
   const readerFocusLabel=currentReaderInterface?.title||currentReaderFeature?.title||selectedSourcePath||"";
-  const selectSourceFile=(sourcePath:string|null,line?:number|null,selection:FeatureSelection|null=null,showSource=false)=>{setSelectedFeatureSelection(selection);setSourceReaderError("");const id=sourcePath?focusToken("s",sourcePath):"";
+  const selectSourceFile=(sourcePath:string|null,line?:number|null,selection:FeatureSelection|null=null,showSource=false)=>{setSelectedFeatureSelection(selection);const id=sourcePath?focusToken("s",sourcePath):"";
     if(showSource)setReaderModeInUrl("source");
     setSelectedSourceId(id);
     const selectedLine=Number.isSafeInteger(line)&&Number(line)>0?Number(line):null;
@@ -221,7 +217,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     window.history.replaceState(null,"",url.pathname+url.search);
   };
   const selectFeatureDetails=(selection:FeatureSelection,fallback?:{path:string;line:number}|null)=>{
-    setSourceReaderError("");
     setReaderModeInUrl("details");
     if(fallback)selectSourceFile(fallback.path,fallback.line,selection);
     else {setSelectedFeatureSelection(selection);setSelectedSourceId("");setSelectedSourceLine(null);}
@@ -251,29 +246,28 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     selectFeatureDetails({domainId:targetDomain.id,entityType,featureId:reference.id});
   };
   const activeWarnings=payload?.rootWarnings||[];
-  const activeErrors=[...new Set([workspace.error,workspace.projectListError,sourceReaderError,...(payload?.rootErrors||[])].filter(Boolean))];
+  const activeErrors=[...new Set([workspace.error,...(payload?.rootErrors||[])].filter(Boolean))];
   const projectGraph=payload?.project.projectGraph;
-  const projectPurpose=roadmapPurposeState.projectKey===workspace.selected?roadmapPurposeState.purpose:"";
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
     : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} view={view} onDocsFocus={onDocsFocus}/></main>;
   const domainPanelProps={projectGraph,environments:scopedEnvironments,view,onDocsFocus,openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
-      <section className="workbench-card workbench-roadmap-pane" aria-label="项目任务与当前 Plan">
+      <section className="workbench-card workbench-roadmap-pane" aria-label="项目里程与当前 Plan">
         {workspace.selected&&payload
-          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onPurposeLoaded={reportRoadmapPurpose} onOpenDocument={openRelatedDocument} taskToolbar={<>
+          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} taskToolbar={<>
               <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
               <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
             </>}/>
-          : <p className="workbench-empty">选择项目以查看项目任务和当前 Plan</p>}
+          : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>}
       </section>
       <WorkspaceSplit id="mainWorkbench" className="workbench-main-layout">
         <section className="workbench-card workbench-left" aria-label="项目详情与Environment">
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
           {projectGraph ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
             <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情">
-              <section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={projectPurpose} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section>
+              <section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section>
             </section>
             {environmentContent}
           </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
@@ -309,7 +303,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                       : selection?.entityType==="Feature"
                         ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature}/>:<p className="workbench-empty">找不到所选 Feature</p>
                         : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
-                  : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine} onDiagnosticError={setSourceReaderError}/>
+                  : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
                 }
               </div>
             </section>

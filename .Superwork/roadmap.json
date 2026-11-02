@@ -1,8 +1,7 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 6,
   "roadmap": {
-    "purpose": "019 Superwork 帮助人和 Agent 一起规划、推进项目。它把项目目标、重要决定和阶段任务整理在一处，让双方看清项目要做什么、进展如何，以及下一步该完成什么。",
-    "tasks": [
+    "milestones": [
       {
         "id": "agent-collaboration-workbench",
         "title": "完善 Agent 项目协作工作台",
@@ -43,20 +42,34 @@
         "id": "test-result-freshness",
         "title": "让测试结果反映最新代码",
         "details": "将测试结果绑定到代码提交；代码变化后，使受影响范围的测试失效，避免把旧提交的通过结果当作当前结果。",
-        "status": "planned"
+        "status": "completed"
+      },
+      {
+        "id": "document-structure-and-project-test-separation",
+        "title": "区分文档结构与项目测试",
+        "details": "将现有警告入口扩展为类似项目测试的完整浮动页面，并更名为“文档结构”。页面逐类说明文档结构诊断的类型、触发原因和影响。将测试分为“文档测试”和“项目测试”：文档测试覆盖 Superwork 文档结构及关系，项目测试覆盖具体项目和外部项目的测试运行。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
       "tag": "alpha-1.29",
-      "summary": "测试结果失效",
-      "overview": "让测试状态随代码变更及时失效，并保留未受影响的测试结果。",
+      "summary": "工作台与技能整理",
+      "overview": "完善项目协作工作台与当前版本管理，区分文档结构和项目测试，并把 Agent 的项目维护知识拆为按对话选择的流程 Skills 与可复用动作 Skills；动作覆盖关系审查、截图核验、测试、协作和交付。",
+      "milestoneIds": [
+        "agent-collaboration-workbench",
+        "test-result-freshness",
+        "document-structure-and-project-test-separation"
+      ],
       "tasks": [
         {
           "id": "invalidate-stale-test-results-after-code-change",
           "title": "代码变更后失效受影响测试",
           "details": "将测试证据绑定到实际代码状态。代码变化后只让受影响的测试回到未测，未受影响的测试继续保留结果；界面汇总与 MCP 查询都应反映最新状态。",
+          "milestoneIds": [
+            "test-result-freshness"
+          ],
           "acceptanceCriteria": [
             "测试运行记录能区分提交版本与工作区代码状态；存在未提交源码变更时，不把基于旧代码状态的通过结果显示为当前通过。",
             "根据测试目录的源码文件和目标绑定识别受影响的测试；文件与测试影响关系无法确定时，按最近的共同父级保守失效。",
@@ -64,7 +77,7 @@
             "Interface、Domain、Environment、Project 各层汇总与折叠节点计数随失效结果即时更新，历史测试报告仍可查询。",
             "MCP 测试运行与查询、工作区变化通知和测试 UI 的状态一致；自动化覆盖单文件变更、多目标变更、无关文件变更及无法判定影响范围的情况。"
           ],
-          "status": "planned",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "data",
@@ -111,7 +124,241 @@
               "id": "workspace-layout"
             }
           ],
-          "acceptanceEvidence": []
+          "acceptanceEvidence": [
+            "npm run typecheck 与 npm run lint 通过。",
+            "npm test：146/146 全通过；完整报告 runId c1fb8551-124b-407b-9516-5dad0d4ea853，关联 commit e128a74b84e282336a1d7f5e6f751a9d35ad7b66。",
+            "MCP read_current_project_test_status：146 通过、0 失败、0 未测；源码变化仅使受影响测试失效，未受影响结果保留。",
+            "read_project_map 诊断：0 errors、0 warnings。"
+          ]
+        },
+        {
+          "id": "organize-roadmap-milestones-and-plan-tasks",
+          "title": "以项目里程组织版本任务",
+          "details": "把长期项目目标从项目任务改为项目里程。每个版本简介认领一个或多个里程；版本内任务关联所推进的里程，执行中可以继续新增里程和任务。",
+          "milestoneIds": [
+            "agent-collaboration-workbench"
+          ],
+          "acceptanceCriteria": [
+            "Roadmap 的项目级记录改为里程，保留稳定 ID、标题、详情和状态；UI 上方区域显示“里程”。",
+            "每个当前或历史版本 Plan 声明所认领的一个或多个里程；每个版本任务关联一个或多个被推进的里程。里程 ID 必须存在且不可重复。",
+            "版本简介显示其认领的里程；版本“任务”页签显示任务及其关联里程。项目里程与当前版本任务保持上下分区，名称和状态避免混用。",
+            "Roadmap MCP Patch、版本快照读取、项目搜索和 UI 使用 milestone 语义；MCP 可以在执行中新增里程、Plan 里程关联和版本任务，且校验关系有效。",
+            "ProjectData、WorkspaceLayout 文档与测试同步；新契约不读取旧的 roadmap.tasks 结构，不加入兼容分支。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "project-roadmap-document"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "MCP Roadmap 返回 schemaVersion 5，项目级 7 条里程；当前版本简介认领 agent-collaboration-workbench 与 test-result-freshness。",
+            "当前版本两项任务分别关联 test-result-freshness 与 agent-collaboration-workbench；Roadmap Patch 与 schema 校验通过。",
+            "项目里程、当前任务、已发布快照搜索测试通过；npm run typecheck、npm run lint 和 npm test 146/146 通过。",
+            "read_project_map 诊断：0 errors、0 warnings。"
+          ]
+        },
+        {
+          "id": "refine-milestone-plan-panel",
+          "title": "整理里程与版本计划侧栏",
+          "details": "整理左侧项目里程与当前 Plan 的信息层级，让项目目标、版本认领关系和版本内任务更容易区分；保持上下分区和可拖动分隔条。",
+          "milestoneIds": [
+            "agent-collaboration-workbench"
+          ],
+          "acceptanceCriteria": [
+            "项目里程按状态筛选，折叠条目紧凑展示；当前选择的版本认领了某里程时，该里程显示对应 Tag。",
+            "版本选择、测试计数与版本查看入口在同一行；版本简介、未完成、已完成三个内容标签等宽展示。",
+            "版本简介显示概述、详情和关联里程名称，不重复展开项目里程详情；侧栏仍可通过现有分隔条调整上下区域高度。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "浏览器核验当前 Plan 侧栏：里程按进行中、计划中、已完成分组；折叠行紧凑，并在当前版本认领的里程旁显示 alpha-1.29。",
+            "版本选择器与项目测试计数显示在同一行；版本简介、未完成、已完成三个等宽标签显示在内容区域。",
+            "版本简介显示概述与关联里程名称；项目里程详情只在展开时显示。上下分区可通过现有分隔条调整，浏览器截图已核对。"
+          ]
+        },
+        {
+          "id": "move-project-purpose-and-simplify-environment-intro",
+          "title": "调整项目定位与 Environment 简介位置",
+          "details": "将项目定位字段归入 `.Superwork/project.json` 项目记录；在 Environment 图框内、右上角名称下方常驻显示简短的用户视角简介，并移除右键切换文字详情。",
+          "milestoneIds": [
+            "agent-collaboration-workbench"
+          ],
+          "acceptanceCriteria": [
+            "项目定位由 Project JSON 项目记录提供，不再归属于 Roadmap；项目图定位卡读取项目记录字段。",
+            "Environment 图在外框右上角名称下方显示右对齐的小字简介，描述简短且面向使用者。",
+            "Environment 区域不再通过右键切换图与文字详情；图上的简介始终可见，导航与节点选择行为保持正常。",
+            "ProjectData 与 ProjectExplorer 文档同步记录新的字段归属和图内展示方式。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "project-document"
+            },
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "project-roadmap-document"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Core 的 typecheck 通过；浏览器中确认项目图定位卡继续显示，Core Environment 图在外框右上角标题下方常驻显示简短简介，右键不再切换详情；MCP 文档诊断为 0 errors、0 warnings。"
+          ]
+        },
+        {
+          "id": "separate-document-structure-and-project-tests",
+          "title": "拆分文档结构诊断与项目测试",
+          "details": "把工作台当前混在警告入口中的文档诊断独立为“文档结构”浮窗，并把项目测试明确命名为“项目测试”。分开呈现规则、诊断和运行证据，保证工具栏状态、层级范围与项目测试结果各自清晰。",
+          "milestoneIds": [
+            "document-structure-and-project-test-separation"
+          ],
+          "acceptanceCriteria": [
+            "工具栏入口命名为“文档结构”，打开可充分阅读的浮动窗口；按诊断类型分组，说明每种问题检查什么、何时出现、影响是什么，并展示当前项目的具体诊断。",
+            "项目测试入口命名为“项目测试”，只呈现实际项目测试结果；文档模型、关系图和源码清单诊断不混入项目测试结果，项目运行测试不混入文档结构诊断。",
+            "文档结构诊断按稳定类型和明确等级组织，提供可定位的 Environment、Domain、Interface 或文件上下文；已有诊断含义、数量和级别保持正确。",
+            "项目测试仍按 Interface、Domain、Environment、Project 层级展示，树可折叠，并保留每项测试的预期输出、诊断与实际输出；状态只有通过、失败、未测。",
+            "两个窗口沿用工作台现有深色边框、分隔条和浮窗视觉系统；标题和说明简明，不在界面里复述实现原理。",
+            "同步 ProjectValidation 与 WorkspaceLayout 的文档，类型检查和项目文档结构诊断通过。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "test-results-tree-and-status-summary"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Core npm run typecheck 通过；read_project_map 的项目文档结构诊断返回 0 errors、0 warnings。",
+            "前端核对：工具栏“文档结构”打开独立可调整大小的浮窗，按 6 类稳定检查类型显示检查内容、影响和当前结果；当前项目 6 项通过、0 错误、0 警告。",
+            "前端核对：Plan 中“项目测试”打开 ProjectValidation 运行树，标题、运行记录、层级测试项、预期/实际结果与诊断均属于项目测试窗口；文档结构诊断未混入该运行树。",
+            "文档结构窗口使用工作台分隔条，关闭/遮罩层正常；解决并复核了分隔布局注册与图层遮挡问题。"
+          ]
+        },
+        {
+          "id": "split-maintenance-skills-into-flows-and-actions",
+          "title": "将项目维护 Skills 拆分为流程层与动作层",
+          "details": "根据用户对话任务选择维护流程，并由流程调用覆盖历史操作的具体动作 Skills；完整纳入截图核验与 Agent 协作，不因动作偶发而省略。",
+          "milestoneIds": [
+            "agent-collaboration-workbench"
+          ],
+          "acceptanceCriteria": [
+            "流程层根据对话任务选择或组合对应流程，覆盖实现、Bug 修复、项目与关系审查、设计计划、性能排查、测试收尾发布及协作整合。",
+            "动作层覆盖历史中实际使用或明确需要的项目读取、Roadmap 与 Plan 更新、文档 MCP 修改、代码关系追踪、源码实现、截图采集与前后端核验、测试运行与新鲜度检查、失败修复、性能排查、研究、GitHub 交付及 Agent 委派等待审查整合。",
+            "每个流程说明调用顺序、条件分支、回环和交付证据；每个动作说明触发条件、输入、操作与输出，不把项目规则重复复制到 Skills。",
+            "Agent Environment 与 SuperworkSkills 文档准确列出新的流程和动作 Skills，并且技能入口、名称、引用和触发描述一致。",
+            "技能文件格式与引用检查通过；Core 对 Agent Environment 和 SuperworkSkills 的项目文档诊断无错误或警告；Plan 记录实际验收证据。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "superwork-skills"
+            },
+            {
+              "kind": "feature",
+              "domainId": "superwork-skills",
+              "id": "superwork-project-workflow"
+            },
+            {
+              "kind": "feature",
+              "domainId": "superwork-skills",
+              "id": "superwork-project-maintenance-review"
+            },
+            {
+              "kind": "feature",
+              "domainId": "superwork-skills",
+              "id": "superwork-action-skills"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "superwork-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Agent Environment 现有维护 Skill 重组为 9 个流程层 Skill 与 12 个动作层 Skill；覆盖截图、关系追踪、MCP 文档补丁、测试证据、性能测量、技能维护、GitHub 交付和经授权的协作委派/等待/独立验收。",
+            "静态检查通过：21 个 Skill 均有对应 SKILL.md、目录名与 frontmatter name 一致、描述非空、引用目标存在且每个文件少于 500 行。",
+            "Core Agent Domain 测试通过：runId 244de7b4-57e4-4e4e-a9d5-ce6b83ec9daa，4/4 通过。",
+            "npm run typecheck 通过；Core ESLint 0 errors，1 条现有警告：WorkspaceLayout/components/DocumentWorkbench.tsx:149 sourceReaderError 未使用。",
+            "MCP read_project_map：0 errors、0 warnings。全项目其余测试未运行，本次只执行 superwork-skills Domain 范围。"
+          ]
         }
       ]
     }

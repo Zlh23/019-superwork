@@ -1,6 +1,6 @@
 export function checkTestRunForTag(report, commit) {
   const problems = [];
-  if (!report || report.schemaVersion !== 3) problems.push("报告格式无效");
+  if (!report || report.schemaVersion !== 4) problems.push("报告格式无效");
   if (report?.commit !== commit) problems.push("报告 commit 与当前 HEAD 不一致");
   if (report?.scope?.kind !== "project") problems.push("Tag 发布必须使用完整项目测试运行，不能使用局部目标运行");
   if (report?.complete !== true || report?.exitCode !== 0 || report?.state !== "passed") problems.push("报告不完整或运行未通过");

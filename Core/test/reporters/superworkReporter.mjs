@@ -37,26 +37,30 @@ function documentedCoverageByFile() {
     const document = JSON.parse(readFileSync(path.join(projectRoot, ".Superwork", "domains", "project-validation.json"), "utf8"));
     const coverage = new Map();
     const catalog = document.testCatalog;
-    if (!catalog) return coverage;
+    if (!catalog) return { coverage, sourceScopesByTestId: new Map() };
+    const sourceScopesByTestId = new Map();
     for (const entry of [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project]) {
       if (entry.execution !== "automated") continue;
       const targetIds = entry.targets.map(target => target.id);
+      const sourceScopes = entry.targets.map(target => `${target.kind}:${target.id}`);
+      sourceScopesByTestId.set(entry.id, sourceScopes);
       for (const relativeFile of entry.files) {
-        const existing = coverage.get(relativeFile) || { targetIds: [], expectations: [] };
+        const existing = coverage.get(relativeFile) || { targetIds: [], expectations: [], sourceScopes: [] };
         existing.targetIds = [...new Set([...existing.targetIds, ...targetIds])];
+        existing.sourceScopes = [...new Set([...existing.sourceScopes, ...sourceScopes])];
         existing.expectations.push(`${entry.title}：${entry.expectedOutput.trim()}`);
         coverage.set(relativeFile, existing);
       }
     }
-    return coverage;
-  } catch { return new Map(); }
+    return { coverage, sourceScopesByTestId };
+  } catch { return { coverage: new Map(), sourceScopesByTestId: new Map() }; }
 }
 
 export default async function* superworkReporter(source) {
   const startedAt = process.env.SUPERWORK_TEST_STARTED_AT || new Date().toISOString();
   const cases = [];
   const pendingEvents = new Map();
-  const coverageByFile = documentedCoverageByFile();
+  const { coverage: coverageByFile, sourceScopesByTestId } = documentedCoverageByFile();
   const now = () => new Date().toISOString();
 
   for await (const event of source) {
@@ -76,6 +80,9 @@ export default async function* superworkReporter(source) {
       const resultState = data.details?.skip || data.details?.todo ? "untested" : data.details?.passed ? "passed" : "failed";
       const documentedCoverage = coverageByFile.get(targetFile);
       const targetIds = metadata?.targetIds || documentedCoverage?.targetIds || [];
+      const sourceScopes = sourceScopesByTestId.get(metadata?.testId)
+        || documentedCoverage?.sourceScopes
+        || [`project:${process.env.SUPERWORK_PROJECT_ID || process.env.SUPERWORK_PROJECT_KEY || "unknown"}`];
       const expectedOutput = metadata?.expectedOutput || [
         `用例：${title}`,
         ...(documentedCoverage?.expectations || []),
@@ -107,6 +114,7 @@ export default async function* superworkReporter(source) {
         actualOutput,
         durationMs: data.details?.duration_ms,
         targetIds,
+        sourceScopes,
         requiresReview: metadata?.requiresReview || false,
         review: { state: metadata?.requiresReview ? "pending" : "not-required" },
         events,
@@ -118,7 +126,7 @@ export default async function* superworkReporter(source) {
   const tally = { total: cases.length, passed: 0, failed: 0, untested: 0 };
   for (const item of cases) tally[item.state] += 1;
   const report = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     runId: process.env.SUPERWORK_TEST_RUN_ID || randomUUID(),
     projectKey: process.env.SUPERWORK_PROJECT_KEY || "019-superwork",
     scope: JSON.parse(process.env.SUPERWORK_TEST_SCOPE || '{"kind":"project"}'),
@@ -129,6 +137,7 @@ export default async function* superworkReporter(source) {
     exitCode: null,
     complete: true,
     summary: tally,
+    sourceFingerprints: JSON.parse(process.env.SUPERWORK_TEST_SOURCE_FINGERPRINTS || "{}"),
     cases,
   };
   yield `${JSON.stringify(report)}\n`;

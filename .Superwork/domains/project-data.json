@@ -40,13 +40,13 @@
       "id": "project-document",
       "title": "项目文档记录",
       "subtitle": "ProjectRecord",
-      "descriptionMarkdown": "持久化于 `.Superwork/project.json` 的项目级记录，定义项目基本信息、启动说明、Environment 索引和项目关系图。项目定位统一保存在 `.Superwork/roadmap.json` 的 `roadmap.purpose`。",
+      "descriptionMarkdown": "持久化于 `.Superwork/project.json` 的项目级记录，保存项目简介、启动说明、Environment 索引和项目关系图。项目定位由项目记录提供，供项目图展示与项目搜索使用。",
       "fields": [
         {
           "name": "schemaVersion",
           "type": "number",
           "required": true,
-          "description": "当前项目记录结构版本（6）；读取时必须与 Core 当前契约完全一致。"
+          "description": "当前项目记录结构版本（7）；读取时必须与 Core 当前契约完全一致。"
         },
         {
           "name": "id",
@@ -59,6 +59,12 @@
           "type": "string",
           "required": true,
           "description": "项目显示名称。"
+        },
+        {
+          "name": "purposeMarkdown",
+          "type": "string",
+          "required": true,
+          "description": "面向人的项目定位，说明项目要解决什么、带来什么价值；项目图展示该内容。"
         },
         {
           "name": "startupInstructionsMarkdown",
@@ -200,33 +206,27 @@
     },
     {
       "id": "project-roadmap-document",
-      "title": "项目 Roadmap 与版本计划",
+      "title": "项目里程与版本任务",
       "subtitle": "RoadmapDocument",
-      "descriptionMarkdown": "持久化于 `.Superwork/roadmap.json` 的项目定位、项目任务和版本计划文档。项目定位在项目图上方展示；Roadmap 面板只呈现项目任务；`launchPlans.current` 保存当前版本任务与发布前指定的 Tag，GitHub Tag 保存发布时的历史快照。每个当前版本任务可以列出受该任务影响或被修改的文档。",
+      "descriptionMarkdown": "持久化于 `.Superwork/roadmap.json` 的项目里程与版本计划。`roadmap.milestones` 保存项目级长期里程；当前及历史版本 Plan 通过稳定 ID 认领一个或多个里程，并在版本内用任务推进这些里程。执行中可新增里程和任务。发布时 GitHub Tag 保存该版本 Plan 与里程的快照。",
       "fields": [
         {
           "name": "schemaVersion",
-          "type": "4",
+          "type": "6",
           "required": true,
-          "description": "Roadmap 文档当前结构版本。"
+          "description": "里程与版本 Plan 的当前结构版本。"
         },
         {
-          "name": "roadmap.purpose",
-          "type": "string",
+          "name": "roadmap.milestones",
+          "type": "ProjectMilestone[]",
           "required": true,
-          "description": "项目定位的唯一数据来源，在项目详情的项目图上方以定位卡片展示，不在 Roadmap 面板重复呈现。"
-        },
-        {
-          "name": "roadmap.tasks",
-          "type": "ProjectRoadmapTask[]",
-          "required": true,
-          "description": "带稳定 ID、标题、详情和状态的项目级任务。"
+          "description": "项目级里程列表，包含稳定 ID、标题、详情和状态。"
         },
         {
           "name": "launchPlans.current",
           "type": "LaunchPlan",
           "required": true,
-          "description": "当前唯一版本计划，包含可选的预发布 Tag、版本简介和当前版本任务。发布命令要求先指定 Tag。"
+          "description": "当前唯一版本计划，包含可选的预发布 Tag、版本简介和当前版本任务。发布时 GitHub Tag 保存该版本 Plan 与里程的快照。"
         },
         {
           "name": "LaunchPlan.tag",
@@ -299,6 +299,18 @@
           "type": "string",
           "required": true,
           "description": "当前版本简介；未填写时 UI 留空。"
+        },
+        {
+          "name": "LaunchPlan.milestoneIds",
+          "type": "string[]",
+          "required": true,
+          "description": "当前版本简介认领的一个或多个项目里程 ID。"
+        },
+        {
+          "name": "CurrentVersionTask.milestoneIds",
+          "type": "string[]",
+          "required": true,
+          "description": "该任务推进的一个或多个已被当前版本认领的里程 ID。"
         }
       ]
     },
@@ -438,27 +450,27 @@
     },
     {
       "id": "local-document-diagnostics",
-      "title": "文档错误与警告诊断",
+      "title": "文档结构诊断与文档测试",
       "sections": [
         {
+          "title": "文档测试范围",
+          "contentMarkdown": "ProjectData 在读取 Superwork 项目时检查文档字段、层级引用、项目图关系、Domain 源码归属和测试目录引用。工作台将这些检查作为文档测试呈现在“文档结构”窗口中，按检查类型说明检查内容、触发原因与影响，并显示当前诊断。"
+        },
+        {
           "title": "错误",
-          "contentMarkdown": "错误表示文档内容不完整或无法可信地表达合同。每个 Interface 必须恰有一个非空的 `## 输入`、`## 输出` 和 `## 描述` 区块；区块缺失、重复或正文为空会作为错误显示在工具栏诊断面板。输入/输出没有实际参数或结果时，明确写“无参数”或“无返回值”是有效内容。无效 JSON/schema、必填字段类型错误、Feature 少于两个详情区块、实体 ID 重复或项目层级矛盾会使快照读取失败，并作为运行错误显示。"
+          "contentMarkdown": "错误表示文档内容不完整或无法可信地表达契约。Interface 操作必须有简明伪代码输入、输出、详细描述和具体输入/输出示例；缺项会作为文档错误显示。无效 JSON/schema、必填字段类型错误、Feature 少于两个详情区块、实体 ID 重复或项目层级矛盾会阻止快照读取，并作为文档载入错误提供上下文。输入/输出没有实际参数或结果时，明确写“无参数”或“无返回值”是有效内容。"
         },
         {
           "title": "警告",
-          "contentMarkdown": "警告表示项目仍可展示，但结构或关系需要修正：项目图 Interface 没有匹配到定义、定义归属错误、缺少调用方、调用方重复或引用无效，调用方没有且仅有一个合法 Domain/外部 Environment；Domain Interface 未被项目图声明；外部 Environment 未连接 Interface；有源码文件的 Domain 完全没有 Feature 文档；项目根目录项不符合 Environment 文件夹与 Agent Markdown 规则；Domain 源码目录缺失、为空或无法读取。"
+          "contentMarkdown": "警告表示项目仍可展示，但结构或关系需要修正：项目图 Interface 没有匹配到定义、定义归属错误、缺少调用方、调用方重复或引用无效；Domain Interface 未被项目图声明；外部 Environment 未连接 Interface；有源码文件的 Domain 完全没有 Feature 文档；项目根目录项不符合 Environment 文件夹与 Agent Markdown 规则；Domain 源码目录缺失、为空或无法读取。诊断保留错误/警告级别以及消息中的 Environment、Domain、Interface 或路径上下文。"
         },
         {
           "title": "不产生诊断的合法情况",
           "contentMarkdown": "Data 或 Interface 数组为空本身不报错，因为某个 Domain 可以确实没有该类实体；输入/输出明确说明为空是完整合同；同一 Domain 内的实现细节和自调用通过 Feature 描述，不作为跨 Domain Interface 或图关系；只有一个 Environment 且没有跨 Environment 通信也不报错。源码行数不会直接决定 Feature 数量，但有源码的 Domain 若一个 Feature 都没有会警告文档覆盖缺失；除此之外不按行数机械设数量阈值，应按独立的用户可见行为和架构职责拆分 Feature，避免把多个能力合并成笼统条目。"
         },
         {
-          "title": "显示与恢复",
-          "contentMarkdown": "错误和警告都显示在工具栏的诊断面板，并使用不同级别标记。Interface 合同缺失等可恢复文档问题不会阻止工作台加载；无法解析的项目 JSON、必填结构错误、项目层级矛盾会使项目快照读取失败；源码清单中的路径越界会被拒绝，并在目录扫描或源码读取对应的诊断位置报告。刷新项目快照后重新计算诊断。"
-        },
-        {
-          "title": "接口命名",
-          "contentMarkdown": "Interface 主标题使用简短、稳定、可引用的契约名称；副标题保留源码中的实际方法名或 HTTP 方法与路由。标题不把多个不同操作合并成一句功能介绍，方法名必须能在实现或调用点中核对。"
+          "title": "与项目测试的边界",
+          "contentMarkdown": "文档测试只判断 Superwork 文档结构与关系是否成立，不报告具体项目测试运行是否成功。ProjectValidation 的项目测试只记录实际项目运行的预期输出、诊断、实际输出和提交状态；两类结果分别从“文档结构”和“项目测试”入口查看。"
         }
       ]
     },
@@ -504,15 +516,15 @@
       "sections": [
         {
           "title": "项目 Roadmap",
-          "contentMarkdown": "以 `.Superwork/roadmap.json` 保存项目定位与带稳定 ID、标题、详情、状态的项目任务。定位由 `roadmap.purpose` 提供，并在项目图上方显示；Roadmap 面板只显示项目任务。"
+          "contentMarkdown": "以 `.Superwork/roadmap.json` 保存项目定位与项目里程。`roadmap.milestones` 中每个里程有稳定 ID、标题、详情和状态；项目里程表达项目长期要达成的结果，不拆成执行步骤。"
         },
         {
           "title": "版本 Launch Plan",
-          "contentMarkdown": "`.Superwork/roadmap.json` 在工作区只保留一个 `launchPlans.current`，发布时 GitHub Tag 固化快照，发布后替换为下一版本计划。Launch Plan 使用带稳定 ID、交付说明、完成标准和状态的任务列表；每项任务关联已有的测试目标，实际运行状态、输出和 commit 来自结构化测试记录。非自动化的验收结果记在对应任务上。"
+          "contentMarkdown": "工作区只保留一个 `launchPlans.current`。版本简介通过 `milestoneIds` 认领一个或多个项目里程；当前及历史版本快照均保留认领关系。版本内任务也通过 `milestoneIds` 指明推进哪些已认领里程，并记录交付说明、完成标准、状态、关联文档、测试目标和验收证据。执行中可以继续新增里程和任务。"
         },
         {
           "title": "访问与更新",
-          "contentMarkdown": "Roadmap/Launch Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。"
+          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
         }
       ]
     },
