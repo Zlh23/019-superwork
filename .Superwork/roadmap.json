@@ -12,12 +12,12 @@
         "id": "project-model-alignment",
         "title": "保持项目模型与代码实现对齐",
         "details": "维护 Project、Environment、Domain、Feature、Interface 与实际代码之间的对应关系；确保 Environment 图能如实表达边界 Interface 的定义位置、外部 Environment 和调用 Domain，并对代码无法自动判定的语义缺口提供 Agent 可执行的审查流程。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "automated-test-evidence",
-        "title": "自动采集可追溯的测试证据",
-        "details": "按 Interface、Domain、Environment 和 Project 管理测试范围，自动收集运行结果和诊断，供 Core 界面与 MCP 查询，并用于发布前校验。",
+        "title": "运行任意项目测试并采集可追溯证据",
+        "details": "Core 提供统一测试入口，但测试命令、测试文件和用例属于各自的 Superwork 项目。按 Interface、Domain、Environment 和 Project 选择范围，在被选项目目录运行其声明的自动化测试，采集诊断与输出并绑定该项目的源码状态，供工作台、MCP 和发布校验使用。",
         "status": "completed"
       },
       {
@@ -49,143 +49,68 @@
         "title": "区分文档结构与项目测试",
         "details": "将现有警告入口扩展为类似项目测试的完整浮动页面，并更名为“文档结构”。页面逐类说明文档结构诊断的类型、触发原因和影响。将测试分为“文档测试”和“项目测试”：文档测试覆盖 Superwork 文档结构及关系，项目测试覆盖具体项目和外部项目的测试运行。",
         "status": "completed"
+      },
+      {
+        "id": "version-document-diff",
+        "title": "查看版本间的文档差异",
+        "details": "将右侧项目文档与上一已发布版本并排呈现差异；在 Data、Feature、Interface 类型标题显示新增、移除、修改数量，并将这些变化与简介变化汇总到 Domain 标签，再逐 Domain 汇总到 Environment 标签。比较范围限于 Superwork 文档，不比较源码。",
+        "status": "completed"
+      },
+      {
+        "id": "release-preparation-confirmation",
+        "title": "明确版本上传准备与确认",
+        "details": "每次 GitHub Tag 发布前先同步改动代码对应的 Superwork 文档并核验发布证据。初次上传请求只进入准备阶段；用户审阅准备结果并明确确认后，才发布 Tag。",
+        "status": "completed"
+      },
+      {
+        "id": "real-project-agent-workflow-trial",
+        "title": "在真实项目中验证 Agent 工作流",
+        "details": "在 019 Superwork 以外的实际项目中使用工作台完成真实维护任务，检验项目结构理解、文档搜索、MCP 更新、关系审查、代码与文档同步及测试闭环；记录并修复影响使用的问题。",
+        "status": "completed"
+      },
+      {
+        "id": "document-existing-projects",
+        "title": "规范已有项目的文档建档",
+        "details": "为已有源码但尚无 Superwork 文档的项目提供可复用的建档动作：先理解项目目的和真实结构，再通过 MCP 初始化文档骨架，之后逐层对照源码补全业务事实、关系与接口，并留下可核验的完成证据。",
+        "status": "completed"
+      },
+      {
+        "id": "interactive-project-diagrams",
+        "title": "支持图表缩放与平移",
+        "details": "项目图与 Environment 图在填满各自父布局、保持可拖动区域分隔的前提下，支持滚轮和控件缩放、鼠标拖动平移；右下角显示居中复位与缩放比例。项目信息和 Environment 简介/依赖在图外并列呈现。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-1.29",
-      "summary": "工作台与技能整理",
-      "overview": "完善项目协作工作台与当前版本管理，区分文档结构和项目测试，并把 Agent 的项目维护知识拆为按对话选择的流程 Skills 与可复用动作 Skills；动作覆盖关系审查、截图核验、测试、协作和交付。",
+      "tag": "alpha-2.0",
+      "summary": "真实项目试用",
+      "overview": "将 019 Superwork 工作台用于其他真实项目，验证 Agent 从理解任务、检索文档和源码，到更新文档、维护关系并运行测试的完整工作流；同时补齐已有源码项目的建档动作，确保初始化骨架经过源码核实后成为可用的项目说明。",
       "milestoneIds": [
-        "agent-collaboration-workbench",
-        "test-result-freshness",
-        "document-structure-and-project-test-separation"
+        "version-document-diff",
+        "real-project-agent-workflow-trial",
+        "release-preparation-confirmation",
+        "project-model-alignment",
+        "document-existing-projects",
+        "interactive-project-diagrams",
+        "automated-test-evidence"
       ],
       "tasks": [
         {
-          "id": "invalidate-stale-test-results-after-code-change",
-          "title": "代码变更后失效受影响测试",
-          "details": "将测试证据绑定到实际代码状态。代码变化后只让受影响的测试回到未测，未受影响的测试继续保留结果；界面汇总与 MCP 查询都应反映最新状态。",
+          "id": "compare-documents-with-previous-version",
+          "title": "查看上一版本的项目文档差异",
+          "details": "在工具栏中将“比较模式”放在“项目测试”右侧。开启后固定比较当前工作区与上一已发布 Tag 的 Superwork 文档，并将差异标在右侧已有的项目定位、Environment、Domain、Data、Feature 和 Interface 文档呈现中；关闭时不计算或显示任何差异标记、上一版本内容。左侧项目里程和当前 Plan 不参与比较。修改项可展开查看上一版本内容。",
           "milestoneIds": [
-            "test-result-freshness"
+            "version-document-diff"
           ],
           "acceptanceCriteria": [
-            "测试运行记录能区分提交版本与工作区代码状态；存在未提交源码变更时，不把基于旧代码状态的通过结果显示为当前通过。",
-            "根据测试目录的源码文件和目标绑定识别受影响的测试；文件与测试影响关系无法确定时，按最近的共同父级保守失效。",
-            "源码变化只将受影响测试重置为未测，保留其他测试的通过或失败状态；界面状态仍只有通过、失败、未测三种。",
-            "Interface、Domain、Environment、Project 各层汇总与折叠节点计数随失效结果即时更新，历史测试报告仍可查询。",
-            "MCP 测试运行与查询、工作区变化通知和测试 UI 的状态一致；自动化覆盖单文件变更、多目标变更、无关文件变更及无法判定影响范围的情况。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "data",
-              "domainId": "project-validation",
-              "id": "test-run-report"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-validation",
-              "id": "test-case-result"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-validation",
-              "id": "test-catalog"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "automated-test-run-reporting"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "test-results-tree-and-status-summary"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-validation",
-              "id": "project-validation-test-runs"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "npm run typecheck 与 npm run lint 通过。",
-            "npm test：146/146 全通过；完整报告 runId c1fb8551-124b-407b-9516-5dad0d4ea853，关联 commit e128a74b84e282336a1d7f5e6f751a9d35ad7b66。",
-            "MCP read_current_project_test_status：146 通过、0 失败、0 未测；源码变化仅使受影响测试失效，未受影响结果保留。",
-            "read_project_map 诊断：0 errors、0 warnings。"
-          ]
-        },
-        {
-          "id": "organize-roadmap-milestones-and-plan-tasks",
-          "title": "以项目里程组织版本任务",
-          "details": "把长期项目目标从项目任务改为项目里程。每个版本简介认领一个或多个里程；版本内任务关联所推进的里程，执行中可以继续新增里程和任务。",
-          "milestoneIds": [
-            "agent-collaboration-workbench"
-          ],
-          "acceptanceCriteria": [
-            "Roadmap 的项目级记录改为里程，保留稳定 ID、标题、详情和状态；UI 上方区域显示“里程”。",
-            "每个当前或历史版本 Plan 声明所认领的一个或多个里程；每个版本任务关联一个或多个被推进的里程。里程 ID 必须存在且不可重复。",
-            "版本简介显示其认领的里程；版本“任务”页签显示任务及其关联里程。项目里程与当前版本任务保持上下分区，名称和状态避免混用。",
-            "Roadmap MCP Patch、版本快照读取、项目搜索和 UI 使用 milestone 语义；MCP 可以在执行中新增里程、Plan 里程关联和版本任务，且校验关系有效。",
-            "ProjectData、WorkspaceLayout 文档与测试同步；新契约不读取旧的 roadmap.tasks 结构，不加入兼容分支。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "project-roadmap-document"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "MCP Roadmap 返回 schemaVersion 5，项目级 7 条里程；当前版本简介认领 agent-collaboration-workbench 与 test-result-freshness。",
-            "当前版本两项任务分别关联 test-result-freshness 与 agent-collaboration-workbench；Roadmap Patch 与 schema 校验通过。",
-            "项目里程、当前任务、已发布快照搜索测试通过；npm run typecheck、npm run lint 和 npm test 146/146 通过。",
-            "read_project_map 诊断：0 errors、0 warnings。"
-          ]
-        },
-        {
-          "id": "refine-milestone-plan-panel",
-          "title": "整理里程与版本计划侧栏",
-          "details": "整理左侧项目里程与当前 Plan 的信息层级，让项目目标、版本认领关系和版本内任务更容易区分；保持上下分区和可拖动分隔条。",
-          "milestoneIds": [
-            "agent-collaboration-workbench"
-          ],
-          "acceptanceCriteria": [
-            "项目里程按状态筛选，折叠条目紧凑展示；当前选择的版本认领了某里程时，该里程显示对应 Tag。",
-            "版本选择、测试计数与版本查看入口在同一行；版本简介、未完成、已完成三个内容标签等宽展示。",
-            "版本简介显示概述、详情和关联里程名称，不重复展开项目里程详情；侧栏仍可通过现有分隔条调整上下区域高度。"
+            "比较模式位于项目测试按钮右侧，开启后比较当前工作区与紧邻的上一已发布 Tag。",
+            "比较范围限于右侧呈现的 Superwork 项目文档；左侧项目里程和当前 Plan 在比较模式中保持原样。",
+            "新增、移除、修改在项目定位、Environment、Domain、Data、Feature、Interface 的既有内容位置标记；修改或移除项可查看上一版本内容。",
+            "比较模式开启时，Data、Feature、Interface 类型标题分别显示本类新增、移除、修改数量；Domain 标签汇总本 Domain 简介及其三类实体的变化，Environment 标签汇总本 Environment 简介及其全部 Domain 的变化。",
+            "各层级统计每个新增、移除或修改的文档实体一次；Domain 与 Environment 简介作为各自层级的一个条目计数；关闭比较模式时隐藏所有差异标记和汇总计数。",
+            "当前工作区与上一 Tag 的文档一致时不显示差异标记或计数；不创建独立差异文档列表，不比较源码。"
           ],
           "status": "completed",
           "relatedDocuments": [
@@ -193,143 +118,57 @@
               "kind": "feature",
               "domainId": "workspace-layout",
               "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "浏览器核验当前 Plan 侧栏：里程按进行中、计划中、已完成分组；折叠行紧凑，并在当前版本认领的里程旁显示 alpha-1.29。",
-            "版本选择器与项目测试计数显示在同一行；版本简介、未完成、已完成三个等宽标签显示在内容区域。",
-            "版本简介显示概述与关联里程名称；项目里程详情只在展开时显示。上下分区可通过现有分隔条调整，浏览器截图已核对。"
-          ]
-        },
-        {
-          "id": "move-project-purpose-and-simplify-environment-intro",
-          "title": "调整项目定位与 Environment 简介位置",
-          "details": "将项目定位字段归入 `.Superwork/project.json` 项目记录；在 Environment 图框内、右上角名称下方常驻显示简短的用户视角简介，并移除右键切换文字详情。",
-          "milestoneIds": [
-            "agent-collaboration-workbench"
-          ],
-          "acceptanceCriteria": [
-            "项目定位由 Project JSON 项目记录提供，不再归属于 Roadmap；项目图定位卡读取项目记录字段。",
-            "Environment 图在外框右上角名称下方显示右对齐的小字简介，描述简短且面向使用者。",
-            "Environment 区域不再通过右键切换图与文字详情；图上的简介始终可见，导航与节点选择行为保持正常。",
-            "ProjectData 与 ProjectExplorer 文档同步记录新的字段归属和图内展示方式。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "project-document"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "project-roadmap-document"
             },
             {
               "kind": "feature",
               "domainId": "project-explorer",
-              "id": "project-environment-diagrams"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "Core 的 typecheck 通过；浏览器中确认项目图定位卡继续显示，Core Environment 图在外框右上角标题下方常驻显示简短简介，右键不再切换详情；MCP 文档诊断为 0 errors、0 warnings。"
-          ]
-        },
-        {
-          "id": "separate-document-structure-and-project-tests",
-          "title": "拆分文档结构诊断与项目测试",
-          "details": "把工作台当前混在警告入口中的文档诊断独立为“文档结构”浮窗，并把项目测试明确命名为“项目测试”。分开呈现规则、诊断和运行证据，保证工具栏状态、层级范围与项目测试结果各自清晰。",
-          "milestoneIds": [
-            "document-structure-and-project-test-separation"
-          ],
-          "acceptanceCriteria": [
-            "工具栏入口命名为“文档结构”，打开可充分阅读的浮动窗口；按诊断类型分组，说明每种问题检查什么、何时出现、影响是什么，并展示当前项目的具体诊断。",
-            "项目测试入口命名为“项目测试”，只呈现实际项目测试结果；文档模型、关系图和源码清单诊断不混入项目测试结果，项目运行测试不混入文档结构诊断。",
-            "文档结构诊断按稳定类型和明确等级组织，提供可定位的 Environment、Domain、Interface 或文件上下文；已有诊断含义、数量和级别保持正确。",
-            "项目测试仍按 Interface、Domain、Environment、Project 层级展示，树可折叠，并保留每项测试的预期输出、诊断与实际输出；状态只有通过、失败、未测。",
-            "两个窗口沿用工作台现有深色边框、分隔条和浮窗视觉系统；标题和说明简明，不在界面里复述实现原理。",
-            "同步 ProjectValidation 与 WorkspaceLayout 的文档，类型检查和项目文档结构诊断通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "test-results-tree-and-status-summary"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "automated-test-run-reporting"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
+              "id": "domain-project-explorer"
             },
             {
               "kind": "domain",
               "id": "project-data"
+            },
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "previous-project-document-snapshot"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "published-document-snapshot"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "previous-project-document-snapshot-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
             }
           ],
           "acceptanceEvidence": [
-            "Core npm run typecheck 通过；read_project_map 的项目文档结构诊断返回 0 errors、0 warnings。",
-            "前端核对：工具栏“文档结构”打开独立可调整大小的浮窗，按 6 类稳定检查类型显示检查内容、影响和当前结果；当前项目 6 项通过、0 错误、0 警告。",
-            "前端核对：Plan 中“项目测试”打开 ProjectValidation 运行树，标题、运行记录、层级测试项、预期/实际结果与诊断均属于项目测试窗口；文档结构诊断未混入该运行树。",
-            "文档结构窗口使用工作台分隔条，关闭/遮罩层正常；解决并复核了分隔布局注册与图层遮挡问题。"
+            "2026-11-05：浏览器验证当前版本 alpha-2.0 与紧邻上一 Tag alpha-1.29 的文档比较。开启时 Environment 显示 Core +4/~16、Agent ~2，Domain 标签汇总其下变化，Feature 条目显示修改标记；关闭后差异标记与统计立即消失。左侧里程与当前 Plan 不显示差异。",
+            "2026-11-05：项目文档快照 API 自动化测试覆盖指定 Tag 的完整 Project/Environment/Domain/Roadmap/Plan 快照与不存在 Tag 的错误响应；Core npm test 156/156 通过，项目测试 23/23 通过，TypeScript、lint、git diff --check 通过，项目地图诊断 errors=0、warnings=0。"
           ]
         },
         {
-          "id": "split-maintenance-skills-into-flows-and-actions",
-          "title": "将项目维护 Skills 拆分为流程层与动作层",
-          "details": "根据用户对话任务选择维护流程，并由流程调用覆盖历史操作的具体动作 Skills；完整纳入截图核验与 Agent 协作，不因动作偶发而省略。",
+          "id": "prepare-release-before-confirmation",
+          "title": "上传前同步文档并等待确认",
+          "details": "每次请求上传版本时先完成发布准备：根据代码、配置和 Skill 改动同步受影响的项目文档，完成要求的检查并记录证据，汇报候选 Tag、提交和准备结果。准备汇报后等待用户审阅并明确确认；确认前不推送或发布 Tag。",
           "milestoneIds": [
-            "agent-collaboration-workbench"
+            "release-preparation-confirmation"
           ],
           "acceptanceCriteria": [
-            "流程层根据对话任务选择或组合对应流程，覆盖实现、Bug 修复、项目与关系审查、设计计划、性能排查、测试收尾发布及协作整合。",
-            "动作层覆盖历史中实际使用或明确需要的项目读取、Roadmap 与 Plan 更新、文档 MCP 修改、代码关系追踪、源码实现、截图采集与前后端核验、测试运行与新鲜度检查、失败修复、性能排查、研究、GitHub 交付及 Agent 委派等待审查整合。",
-            "每个流程说明调用顺序、条件分支、回环和交付证据；每个动作说明触发条件、输入、操作与输出，不把项目规则重复复制到 Skills。",
-            "Agent Environment 与 SuperworkSkills 文档准确列出新的流程和动作 Skills，并且技能入口、名称、引用和触发描述一致。",
-            "技能文件格式与引用检查通过；Core 对 Agent Environment 和 SuperworkSkills 的项目文档诊断无错误或警告；Plan 记录实际验收证据。"
+            "每次发布准备都核对改动代码、配置和 Skill 与 Project、Environment、Domain、Data、Feature、Interface 文档的对应关系，通过 MCP 同步所有受影响记录；后续代码修复后重新同步。",
+            "准备阶段完成当前代码所需检查并更新 Plan 证据，报告候选 Tag、提交、同步文档、检查结果及阻塞项。",
+            "初次“上传版本”请求只开始准备阶段；报告“上传准备已就绪”后停止并等待用户审阅。",
+            "只有收到准备报告之后的明确确认，才执行用户要求的 GitHub 上传或 Tag 发布；完成后核验并报告结果。"
           ],
           "status": "completed",
           "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "superwork-skills"
-            },
             {
               "kind": "feature",
               "domainId": "superwork-skills",
@@ -338,26 +177,477 @@
             {
               "kind": "feature",
               "domainId": "superwork-skills",
-              "id": "superwork-project-maintenance-review"
+              "id": "superwork-action-skills"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-03：已更新 superwork-flow-release 与 superwork-action-github-delivery 两个 Skill，明确首次请求只准备、同步文档并报告后等待确认；Agent SuperworkSkills 对应 Feature 已通过 MCP 同步，诊断 errors=0、warnings=0。",
+            "2026-11-03：Core 项目列表仅发现 019 Superwork 与 Test Snake。对 Test Snake 调用 read_project_map 时返回 .Superwork/project.json schemaVersion 必须为 7；实际为 5。按当前唯一文档契约，未加入旧版本兼容，也未绕过 MCP 修改其文档；该项目暂不能作为本轮真实工作流试用目标。"
+          ]
+        },
+        {
+          "id": "validate-agent-workflow-on-real-project",
+          "title": "为 007 i3 窗口路由项目完成建档与维护闭环",
+          "details": "在 007-i3_window_routing 中验证已有项目的 Superwork 建档与维护流程。先检查其 Git 状态、现有未提交工作、需求说明、问题记录、实现和测试；保留所有既有改动。通过 Superwork MCP 初始化项目文档并建立实际 Roadmap/Plan，再按源码证据补齐 Environment、Domain、Data、Feature、Interface 和测试目录。复核问题记录与当前代码，修复本次发现且有明确证据的缺陷，运行完整测试并区分自动化结果与需要真实桌面操作的验证。",
+          "milestoneIds": [
+            "real-project-agent-workflow-trial"
+          ],
+          "acceptanceCriteria": [
+            "以 007-i3_window_routing 为 projectKey，通过 MCP 建立项目文档；Project、Environment、Domain、Data、Feature、Interface 和测试信息均以实际需求、实现、调用方和测试为依据。",
+            "先通过 MCP 写入项目 Roadmap 与当前 Plan，再补齐其他实体；源码归属、接口方向和项目图关系经读取回查，结构诊断 errors=0、warnings=0。",
+            "检查已有工作区改动与问题记录，保留原改动；修复确认存在且已获本任务授权范围内的代码缺陷，相关测试覆盖修复行为。",
+            "对当前工作树运行完整 Python 测试，并记录精确的运行结果、测试范围与当前源码状态；不把自动化结果表述成真实桌面部署验证。",
+            "将实际完成的建档、代码修复、文档回查和测试证据写回本 Plan；对需要操作当前桌面或重启用户进程的检查明确保持未执行，除非另有具体授权。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "superwork-skills",
+              "id": "superwork-project-workflow"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-hybrid-search"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-writer"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-04：保留已有 dirty worktree 与测试；将 007-i3_window_routing 的源码、文档、配置和测试按 Linux i3 Desktop Environment、Window Routing 与 ProjectValidation 两个 Domain 整理。通过 MCP 建档并补齐 Project、Environment、Data、Feature、Interface、调用图与四层测试目录；read_project_map diagnostics errors=0、warnings=0。",
+            "2026-11-04：pytest 全量通过 127 项及 7 个子测试；unittest discovery 通过 127 项；compileall、wheel 构建、systemd-analyze verify、i3 配置校验及 git diff --check 通过。",
+            "2026-11-04：复核迟到窗口、X11 ID 复用与单 PID 重启的现有修复和回归覆盖。更新本机 i3/systemd 路径，systemd daemon-reload 与 i3 配置 reload 后 daemon MainPID 仍为 1336984；未重启用户 daemon 或操作真实窗口。"
+          ]
+        },
+        {
+          "id": "load-only-previous-tag-by-default",
+          "title": "按需读取 GitHub 版本并切换比较基准",
+          "details": "版本选择器默认只读取当前工作区和紧邻的上一个 GitHub Tag，不遍历历史 Tag 的 Roadmap 摘要。读取上一 Tag 时当前本地 Plan 保持可见，加载状态放在左下角；更早版本仅在被选中时读取。当前版本的比较基准为上一 Tag；选择历史版本时比较基准切换为当前版本。",
+          "milestoneIds": [
+            "version-document-diff"
+          ],
+          "acceptanceCriteria": [
+            "页面打开后立即展示本地当前 Tag 与 Plan；GitHub 上一 Tag 的读取异步并行进行，不阻塞当前 Plan 显示。",
+            "默认只定位紧邻当前版本的上一个 Tag 并读取该 Tag 的计划摘要；不逐个读取其余历史 Tag 的 Roadmap。",
+            "上一 Tag 尚未返回时，版本选择器显示本地当前 Tag，左下角显示正在向 GitHub 拉取过去版本；成功后显示上一个 Tag。",
+            "更早的历史 Tag 不预先读取计划或文档；只有被选择后才读取其版本计划与文档快照。",
+            "选择当前版本时比较模式以紧邻的上一个 Tag 为基准；选择历史版本时比较模式改为与当前版本比较。",
+            "GitHub 请求失败时本地当前 Tag、Plan 和工作台仍可用；失败状态不阻塞当前内容。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "published-document-snapshot"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "previous-project-document-snapshot-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-11-03：Core 全量测试 147/147 通过，npm run typecheck、npm run lint、git diff --check 通过。",
+            "2026-11-03：浏览器确认版本菜单默认只有当前 alpha-2.0 与上一 Tag alpha-1.29；点击“显示更早版本”后才列出历史 Tag。已选 alpha-1.29 的 Plan 可按需读取；比较模式显示当前工作区相对所选历史版本的文档差异。选择无效旧 Roadmap 的 alpha-1.28 后显示局部读取错误，仍可切回当前 alpha-2.0，工作台其他内容保持可用。",
+            "2026-11-03：GET /api/roadmap?projectKey=019-superwork&previous=1 仅返回 alpha-1.29 与其摘要，hasEarlierVersions=true；服务端回归测试确认默认只读取一个历史 Roadmap，显式枚举更早 Tag 时不读取它们的 Plan。"
+          ]
+        },
+        {
+          "id": "show-environment-dependencies-in-frame",
+          "title": "在 Environment 图框中说明外部依赖",
+          "details": "Environment 依赖描述 Environment 自身运行或实现所需的外部软件、服务和资源，例如 Python、GitHub；它不是其他 Environment 的调用关系。该信息作为 Environment 文档内容维护，并显示在对应 Environment 图框内。",
+          "milestoneIds": [
+            "real-project-agent-workflow-trial"
+          ],
+          "acceptanceCriteria": [
+            "Environment 文档拥有明确的外部依赖信息，记录运行或实现该 Environment 所需的软件、服务或资源。",
+            "Environment 图框在简介下方显示该 Environment 自己声明的外部依赖，例如 Python 或 GitHub；不从跨 Environment Interface 调用关系推导此内容。",
+            "没有外部依赖时显示明确的“无”状态。",
+            "切换 Environment 时显示对应 Environment 的简介和外部依赖，不把依赖项显示成其他 Environment 名称。",
+            "通过 MCP 更新 Superwork 文档，并确认结构诊断没有新增错误。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-03：浏览器确认 Agent Environment 图显示“依赖：Core”，Core Environment 图显示“依赖：无”；依赖按真实跨 Environment Interface 调用方向推导，位置在简介下方且不压住图内 Domain。ProjectExplorer 的项目与 Environment 图结构 Feature 已通过 MCP 同步，项目诊断 errors=0、warnings=0；Core npm run typecheck 与 git diff --check 通过。",
+            "2026-11-04：用户澄清“依赖”表示 Environment 运行/实现所需的外部软件、服务或资源（例如 Python、GitHub），不是跨 Environment 调用关系；按此语义重新打开本任务并调整验收标准。",
+            "2026-11-04：Environment 文档增加必填 `dependencies: string[]`，并将项目 schema 更新为 8；MCP 初始化也要求提供该字段。Core 声明 Node.js、Git 与 GitHub 仓库/网络访问，Agent 声明支持 Skills 的 Agent 运行环境与 Streamable HTTP MCP 客户端。图框和布局只读取所选 Environment 自身的依赖字段，不再从跨 Environment Interface 调用推导。ProjectExplorer 图结构、ProjectData 读取/写入 Feature 和 Environment 文档 Data 已通过 MCP 同步，诊断 errors=0、warnings=0。Core `npm run typecheck` 通过。"
+          ]
+        },
+        {
+          "id": "initialize-superwork-project-through-mcp",
+          "title": "通过 MCP 初始化 Superwork 项目",
+          "details": "为尚无 .Superwork 文档的新项目提供串行、原子且可校验的初始化入口。初始化成功后，通过现有项目文档 MCP 完成实体细化，避免 Agent 手动写元数据文件。",
+          "milestoneIds": [
+            "real-project-agent-workflow-trial"
+          ],
+          "acceptanceCriteria": [
+            "Core 提供 initialize_project_documents MCP 工具；仅当目标目录存在且尚无 .Superwork/project.json 时创建，已初始化项目拒绝覆盖。",
+            "输入以项目简介、启动指引、Environment 清单及各 Environment 的 Domain 清单描述初始结构；生成当前唯一 schema 的项目、Environment 与 Domain 文档，默认集合为空。",
+            "初始化按 projectKey 串行执行，先在暂存目录构建完整文档集并运行 Core 现有加载/结构校验，通过后一次提交；失败不留下半初始化文档。",
+            "成功后项目立即出现在 list_projects 中，read_project_map 可完整读取并返回结构诊断；返回简短的创建文档清单与诊断汇总。",
+            "用该工具初始化 Test Snake，再通过 apply_project_patch 等现有 MCP 工具细化从源码核实出的项目文档；整个过程不直接编辑 Test Snake 的 .Superwork 文件。",
+            "初始化同时建立有效的空 Roadmap 文件；新项目可立即通过 Roadmap MCP 读取并继续添加项目里程与当前版本任务。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-writer"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-11-04：新增 `initialize_project_documents` MCP，接入项目串行写入队列；仅初始化尚无 .Superwork 的现存项目。Core 在临时目录生成当前 schema 的 Project、Environment、Domain 与空 Roadmap，校验后原子提交。临时项目 MCP 冒烟调用成功，Roadmap MCP 可立即读回 schemaVersion 6 的空 Roadmap；`npm run typecheck` 通过。",
+            "2026-11-04：通过初始化 MCP 为 Test Snake 建立 Project、Backend/Frontend 两个 Environment、SnakeGameService/Scoreboard/SnakeGameUI 三个 Domain 与空 Roadmap；再通过项目补丁 MCP 记录 GameSnapshot、ScoreEntry、5 个 Feature、2 个 Interface 及调用绑定，并按源码更新启动指引和操作示例。`list_projects` 已发现 Test Snake；`read_project_map` diagnostics errors=0、warnings=0。"
+          ]
+        },
+        {
+          "id": "environment-graph-hide-remote-domains",
+          "title": "跨 Environment 图只显示边界 Interface",
+          "details": "查看单个 Environment 时，保留所选 Environment 内部的 Domain 结构；对端 Environment 只作为边界容器，并只展开与所选 Environment 存在真实跨界调用关系的 Interface。不要把对端 Environment 的 Domain 展开到当前图中。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "选中 Environment 图中，所选 Environment 的内部 Domain、Interface 与现有连接保持完整。",
+            "其他 Environment 不绘制其 Domain 卡片；只绘制与当前 Environment 之间存在 Interface 绑定的边界 Interface。",
+            "每个对端边界 Interface 仍显示在其所属 Environment 边界内，并连接到当前 Environment 的真实调用方或定义方，方向与项目图绑定一致。",
+            "不相关的对端 Interface 不显示；项目图与当前 Environment 图都不生成虚构 Domain、Interface 或关系。",
+            "在至少一个双 Environment 样例中核对渲染：对端 Environment 内只出现边界 Interface，不出现内部 Domain；诊断保持无新增错误。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "relationship-based-graph-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-11-04：Core 环境图改为在对端 Environment 容器内直接显示真实边界 Interface，不再展开或绘制对端 Domain；Interface 保留定义 Domain 的颜色与可点击选择，连线仍连接真实 Interface 与本地调用 Domain。浏览器检查 Agent 环境确认 Core 容器内只有两个相关六边形 Interface，没有 Domain 卡片；项目文档诊断 errors=0、warnings=0。Core `npm run typecheck` 通过，定向图布局用例 6/6 通过。"
+          ]
+        },
+        {
+          "id": "unify-workbench-typography-scale",
+          "title": "统一工作台文本字号",
+          "details": "集中管理工作台中项目自有界面的文本字号，统一标题、正文、辅助信息与紧凑标签的层级，消除各页面散落的字号差异。图标字形按独立图标尺寸规则处理，不作为文本层级。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "全局定义并使用五档文本字号：20px 主标题、16px 区块标题、14px 正文、12px 辅助文本、10px 紧凑文本。",
+            "Core 自有 CSS/TSX 中的文本字号不再散落使用其他数值；标题、正文、说明、计数和图表标注映射到明确的字号变量。",
+            "关闭符号、箭头等图标字形使用独立图标尺寸规则，不把图标尺寸混入文本字号层级。",
+            "项目图、Environment 图、文档详情、测试浮窗、计划面板、源码阅读器与工具栏均使用统一字号层级，且布局没有新增裁切或溢出。",
+            "在工作台前端检查主要页面，确认标题、正文、辅助信息和紧凑标签的层级一致且仍清晰可读。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "workbench-typography-scale"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-04：Core 项目自有界面的文本样式统一映射到 20/16/14/12/10px 五档全局字号；关闭、箭头和下拉符号使用独立图标字号变量。图表排版测量值与紧凑字号保持一致。浏览器检查工作台主要视图未发现字号层级混乱或新增裁切；Core `npm run typecheck` 与 `git diff --check` 通过。ProjectExplorer 与 ProjectValidation 的组件样式也已使用共享变量。"
+          ]
+        },
+        {
+          "id": "keep-project-toolbar-available-on-document-errors",
+          "title": "文档读取失败时保留项目工具栏",
+          "details": "项目快照读取失败或尚未完成时，左上方项目工具栏仍可显示项目选择和文档结构诊断入口；错误显示在内容区，不应隐藏工具栏。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "选中项目且项目文档无法读取时，项目选择器和文档结构诊断入口仍显示。",
+            "工具栏可在文档读取中的空状态下显示；无选中项目时仍提供项目选择入口。",
+            "文档错误继续显示在内容区，并可通过诊断入口查看；修复不要求兼容旧 schema。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-11-04：DocumentWorkbench 在项目快照不可用时仍以项目目录 ID/名称渲染 RoadmapPanel，保留项目选择和诊断工具栏；无项目选择时也单独显示工具栏。浏览器选择 Test Snake 并复现 schemaVersion 错误，工具栏与 1 条诊断仍可见。Core `npm run typecheck` 与 `git diff --check` 通过。"
+          ]
+        },
+        {
+          "id": "document-existing-project-from-source",
+          "title": "新增已有项目源码建档 Skill",
+          "details": "在 Agent Environment 的动作层增加一个独立 Skill，处理源码已经存在但项目尚无 .Superwork 文档的情况。说明何时使用、如何先理解项目与源码、如何先更新当前 Plan、如何通过 initialize_project_documents 建立初始结构、如何逐层补齐 Data/Feature/Interface 与调用关系、如何复读诊断并记录证据；明确初始化成功不等于文档完成，禁止直接写 .Superwork 文件或虚构源码未支持的行为。",
+          "milestoneIds": [
+            "document-existing-projects"
+          ],
+          "acceptanceCriteria": [
+            "新增的动作 Skill 能清楚区分“无文档的新建档”与“已有文档的维护”，并有明确且可命中的触发描述。",
+            "流程先读取源码、配置、项目运行入口与现有测试，再通过 MCP 建立骨架；随后逐个补齐项目用途、Environment/Domain 职责、Data、Feature、跨 Domain Interface 及其调用方。",
+            "Skill 明确对照事实与推断，不把初始化器生成的简短介绍或零诊断当成完整文档；源码无法支持的内容不臆造。",
+            "所有 Project、Environment、Domain、Data、Feature、Interface 与 Roadmap/Plan 文档均通过 MCP 更新；结构诊断和关系绑定复核后才关闭任务。",
+            "Agent SuperworkSkills Domain 的 Feature 记录与新增 Skill 文件同步，名称、职责和层级一致。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "agent"
+            },
+            {
+              "kind": "domain",
+              "id": "superwork-skills"
             },
             {
               "kind": "feature",
               "domainId": "superwork-skills",
               "id": "superwork-action-skills"
+            },
+            {
+              "kind": "feature",
+              "domainId": "superwork-skills",
+              "id": "superwork-project-workflow"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-04：新增 Agent 动作 Skill `superwork-action-project-document-bootstrap`，说明已有源码项目无 Superwork 文档时的项目核实、Roadmap/Plan 优先、MCP 初始化、逐层补全文档和验收流程；明确初始化骨架不等于文档完成。",
+            "将新动作接入 ProjectContext、ImplementationFlow 与 TaskRouter，并通过 MCP 更新 Agent SuperworkSkills 中的动作清单和项目流程 Feature。",
+            "skill-creator quick_validate 报告 Skill 有效；手工检查 22 个 Skill 的名称引用，无缺失；Agent Environment MCP 诊断 errors=0、warnings=0。未运行项目自动化测试。"
+          ]
+        },
+        {
+          "id": "diagram-zoom-and-pan",
+          "title": "为项目图与 Environment 图增加缩放平移",
+          "details": "在两种关系图共用的画布交互中加入滚轮缩放与鼠标拖动平移。保持当前初始适配视图、ELK 布局和节点选择行为；缩放和平移只影响显示变换，不触发布局重算。",
+          "milestoneIds": [
+            "interactive-project-diagrams"
+          ],
+          "acceptanceCriteria": [
+            "项目图与 Environment 图都能通过鼠标滚轮放大和缩小，并以指针所在位置为缩放锚点。",
+            "在图表画布上按住鼠标左键拖动可平移；普通点击仍能选择 Environment、Domain、Interface。",
+            "缩放和平移只改变画布变换，不改变布局模型、节点/连线关系，也不触发重新布局。",
+            "缩放有上下限且内容不会因为拖动而触发页面整体滚动；交互状态在切换图类型时重置到适配视图。",
+            "在浏览器中分别验证项目图与 Environment 图的滚轮、拖拽和节点点击，并检查图表边界与外部面板没有意外滚动或裁切。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "relationship-based-graph-layout"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-04：Core `npm run typecheck` 通过。浏览器中分别对项目图与 Environment 图验证滚轮缩放和鼠标拖动平移；项目图点击 Environment 后切换到 Agent，Environment 图点击 Domain 后选择 ProjectValidation，确认移动后常规节点选择仍有效。缩放和平移仅改变画布显示变换。项目图与 Environment 图操作说明已通过 MCP 同步到 ProjectExplorer Feature，项目文档诊断 errors=0、warnings=0；未运行自动化测试。"
+          ]
+        },
+        {
+          "id": "diagram-canvas-controls-and-context-panel",
+          "title": "完善关系图画布与上下文布局",
+          "details": "让项目图与 Environment 图作为可交互画布填满各自父布局，在右下角提供缩放百分比、放大/缩小及回到中心控件。将项目定位、Environment 简介和依赖放在图外，并在同一父容器中并列展示。",
+          "milestoneIds": [
+            "interactive-project-diagrams"
+          ],
+          "acceptanceCriteria": [
+            "项目图与 Environment 图画布宽高均填满各自父布局，不再按内容设置自定义视口尺寸。",
+            "项目图与 Environment 图的默认父布局分区都保留可用画布空间，并继续通过现有拖动分隔条调整大小。",
+            "两张图右下角都有回到中心/初始适配视图按钮、缩小与放大操作及当前缩放百分比。",
+            "项目定位、Environment 简介和依赖均在图外；与图处于同一父容器的并列信息区，不渲染在关系图/Environment 外框内部。",
+            "关系图仍支持滚轮缩放和拖动平移；控制按钮与节点交互不冲突，父区域拖动条和滚动行为正常。",
+            "在浏览器中检查项目图与 Environment 图的实际填充尺寸、信息卡片位置和右下角控件，验证缩放百分比随操作更新且回到中心可恢复初始视图。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [],
+          "acceptanceEvidence": [
+            "2026-11-04：浏览器检查确认项目图与 Environment 图画布均占满各自父布局可用空间；初始垂直分区调整为项目图/Environment 图 42/58，仍可用原分隔条调整。两张图右下角均显示回到中心、缩小、百分比和放大控件；滚轮缩放至 400%、控件缩放到 120%，回到中心均恢复 100%。拖动后视图平移变换更新。Project Purpose 及 Environment 简介/依赖均位于 SVG 图形之外，与图表作为同一布局的并列内容。",
+            "Core `npm run typecheck` 与 `git diff --check` 通过。ProjectExplorer 图表 Feature 已通过 MCP 同步，项目文档诊断 errors=0、warnings=0；未运行自动化测试。"
+          ]
+        },
+        {
+          "id": "add-project-usability-tests",
+          "title": "补齐项目可用性测试",
+          "details": "增加项目级自动化冒烟检查，验证 Core 工作台能够启动、页面可访问、MCP 服务可初始化并能读取当前项目索引；使项目测试能发现“文档齐全但应用不可用”的情况。测试应隔离运行端口和进程，并在结束时清理。",
+          "milestoneIds": [
+            "real-project-agent-workflow-trial"
+          ],
+          "acceptanceCriteria": [
+            "项目级测试包含可重复的自动化可用性检查，而非仅有文档结构检查或手工质量门槛。",
+            "自动检查工作台首页 HTTP 状态、内容类型与非空工作台内容；MCP Streamable HTTP 完成初始化、列出工具并读取当前项目索引。",
+            "检查真实 HTTP/MCP 响应、当前项目身份与项目结构错误；不以进程启动或非空响应单独判定可用。",
+            "测试通过配置的 Core HTTP 地址访问当前运行服务，设置有界请求超时，只执行只读操作，不另起服务进程或写入项目数据。",
+            "测试登记在 ProjectValidation 的 Project 级目录并绑定项目目标；本次运行结果和文档诊断证据写入当前 Plan。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "hierarchical-test-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
             }
           ],
           "testTargets": [
             {
-              "kind": "domain",
-              "id": "superwork-skills"
+              "kind": "project"
             }
           ],
           "acceptanceEvidence": [
-            "Agent Environment 现有维护 Skill 重组为 9 个流程层 Skill 与 12 个动作层 Skill；覆盖截图、关系追踪、MCP 文档补丁、测试证据、性能测量、技能维护、GitHub 交付和经授权的协作委派/等待/独立验收。",
-            "静态检查通过：21 个 Skill 均有对应 SKILL.md、目录名与 frontmatter name 一致、描述非空、引用目标存在且每个文件少于 500 行。",
-            "Core Agent Domain 测试通过：runId 244de7b4-57e4-4e4e-a9d5-ce6b83ec9daa，4/4 通过。",
-            "npm run typecheck 通过；Core ESLint 0 errors，1 条现有警告：WorkspaceLayout/components/DocumentWorkbench.tsx:149 sourceReaderError 未使用。",
-            "MCP read_project_map：0 errors、0 warnings。全项目其余测试未运行，本次只执行 superwork-skills Domain 范围。"
+            "2026-11-04：新增并登记 `test-project-runtime-usability`，只读检查 Core 首页 HTTP 200/HTML 与工作台内容，再经 Streamable HTTP MCP 完成 initialize、tools/list、read_project_map；核对返回项目为 019-superwork、Environment 存在且结构 errors 为空。定向项目运行 ID `048a7dcd-d79a-45e0-8bd6-3ee79cd68d63` 通过 1/1；MCP 回读当前用例为 passed，项目文档诊断 errors=0、warnings=0。该运行只覆盖新冒烟用例；项目其余 148 个用例仍为未测，不代表全套项目测试通过。"
+          ]
+        },
+        {
+          "id": "run-tests-in-any-project",
+          "title": "让测试执行器运行任意 Superwork 项目的测试",
+          "details": "测试窗口和 MCP 以 projectKey 指定项目。执行器从被选项目 ProjectValidation 的测试目录读取自动化命令、工作目录与测试文件，在该项目目录运行并按 Interface、Domain、Environment 和 Project 层级筛选；报告绑定被测项目的源码状态。每个 automated 条目必须声明命令和工作目录，未声明时文档校验失败；不回退到 Core 测试目录。",
+          "milestoneIds": [
+            "automated-test-evidence"
+          ],
+          "acceptanceCriteria": [
+            "执行 run_project_tests 时，Core 根据 projectKey 定位对应项目根目录，并运行该项目 ProjectValidation 中登记为 automated 的测试；不再把执行根目录限制为 019-superwork，也不默认扫描 Core/test。",
+            "测试目录可声明项目自己的可执行命令、参数与项目内工作目录；命令在项目根目录边界内启动，不经 shell 拼接执行，且拥有超时、进程终止和有界输出采集。",
+            "Interface、Domain、Environment 和 Project 范围只运行该项目目录中绑定到目标的测试；Project 范围运行该项目全部 automated 测试。manual 测试保持未测，不自动猜测命令或测试框架。",
+            "报告中的 projectKey、Git 提交（若项目有 Git）、测试目标、预期结果、实际输出、退出状态和源码指纹均来自被测项目；历史报告与当前测试状态按项目隔离。",
+            "Core 内置测试仍通过相同项目测试入口运行；外部项目测试不读取、不执行 Core/test 中的测试文件，且 Core 自身测试不因被测项目切换而误用外部项目文档或源码路径。",
+            "用至少一个非 Core 项目验证：Interface/Domain/Environment/Project 范围选择正确；成功、失败、超时都有完整可读报告；被测项目源码变更只使相应测试当前状态变为未测。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "hierarchical-test-catalog"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-validation",
+              "id": "project-validation-test-runs"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-validation",
+              "id": "test-report-ingress"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-11-05：新增执行器测试验证临时外部项目的 Interface、Domain、Environment、Project 四层分别只运行其绑定条目，并验证成功、失败退出码和超时都生成完整报告与诊断；报告保留源码指纹。新增当前测试状态回归，稳定测试 ID 接替旧文件路径派生 ID 时不会留下重复的未测项，历史报告继续保留。",
+            "2026-11-05：在真实非 Core 项目 007-i3_window_routing 执行 Interface `window-routing-cli` 测试，1/1 通过。019-Superwork 的 MCP Project 范围测试 23/23 通过；当前测试树显示 166 通过、0 失败、0 未测。Core npm test 156/156 通过，TypeScript、lint、git diff --check 通过；项目地图诊断 errors=0、warnings=0。"
           ]
         }
       ]

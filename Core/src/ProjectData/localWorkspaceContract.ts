@@ -13,15 +13,17 @@ export type SuperworkFeature = {
   sections: Array<{ title: string; contentMarkdown: string }>;
 };
 export type TestCatalogTargetKind = "interface" | "domain" | "environment" | "project";
-export type TestCatalogEntry = {
+type TestCatalogEntryBase = {
   id: string;
   title: string;
   targets: Array<{ kind: TestCatalogTargetKind; id: string }>;
-  files: string[];
-  execution: "automated" | "manual";
   verification: string;
   expectedOutput: string;
 };
+export type TestCatalogEntry = TestCatalogEntryBase & (
+  | { files: string[]; command: string[]; workingDirectory: string; execution: "automated" }
+  | { files: []; command?: never; workingDirectory?: never; execution: "manual" }
+);
 export type TestCatalog = {
   interfaces: TestCatalogEntry[];
   domains: TestCatalogEntry[];
@@ -98,6 +100,7 @@ export type SuperworkEnvironment = {
   name: string;
   file: string;
   introduction: string;
+  dependencies: string[];
   domains: SuperworkDomain[];
 };
 export type SuperworkProjectData = {

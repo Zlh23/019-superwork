@@ -5,15 +5,26 @@ import type { ElkExtendedEdge, ElkNode } from "elkjs";
 import type { ProjectGraph } from "@/ProjectData/localWorkspaceContract";
 import { sortByName } from "@/ProjectExplorer/nameOrder";
 import { MarkdownView } from "@/ProjectExplorer/components/MarkdownView";
+import { DocumentChangeMarker } from "@/ProjectExplorer/components/DesignDescription";
+import { compareEntity, documentValueChanged } from "@/ProjectExplorer/documentComparison";
 import { fallbackElkLayout, runElkLayout } from "./elkGraphLayout";
 import { refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
 import { EnvironmentDiagram, ProjectDiagram } from "./ProjectGraphDiagrams";
 import { GRAPH_LABEL_FONT_SIZE, GRAPH_LABEL_MAX_WIDTH, GRAPH_LABEL_LINE_HEIGHT, graphDomainNodeId, graphInterfaceNodeId, measureTextWidth, safeGraphId, wrapGraphLabel } from "./projectGraphUtils";
 
-type GraphBounds = { width: number; aspectRatio: number };
+type GraphBounds = { width: number; height: number; aspectRatio: number };
 type ReadyLayout = { graph: ElkNode; errors: string[] };
 type ReadyGraphLayout = { graphData: ProjectGraph; environmentId?: string; layout: ReadyLayout };
 type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string };
+type GraphViewTransform = { zoom: number; panX: number; panY: number };
+type GraphPointerDrag = { pointerId: number; startX: number; startY: number; panX: number; panY: number; moved: boolean; minPanX: number; maxPanX: number; minPanY: number; maxPanY: number };
+const MIN_GRAPH_ZOOM = 0.35;
+const MAX_GRAPH_ZOOM = 4;
+const GRAPH_EDGE_VISIBILITY = 48;
+
+function clampPan(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
 
 type BoundaryInterface = {
   interfaceId: string;
@@ -29,14 +40,18 @@ type BoundaryPeer = { id: string; name: string; external: boolean };
 type ProjectGraphViewProps = {
   graph: ProjectGraph;
   projectPurpose?: string;
+  previousProjectPurpose?: string;
+  comparisonActive?: boolean;
   environmentId?: string;
   environmentIntroduction?: string;
+  environmentDependencies?: string[];
+  previousEnvironmentIntroduction?: string;
   onSelectEnvironment?: (environmentName: string) => void;
   onSelectDomain?: (domainId: string) => void;
   onSelectInterface?: (interfaceId: string) => void;
 };
 
-/** Boundary Interfaces stay in their defining Domain; peer Environments show only the relevant Domain previews. */
+/** Boundary Interfaces stay in their defining Domain; peer Environments expose only relevant Interface nodes. */
 export function environmentBoundaryInterfaces(graph: ProjectGraph, environmentId: string): BoundaryInterface[] {
   const byInterface = new Map<string, BoundaryInterface>();
   for (const call of graph.communications) {
@@ -88,49 +103,38 @@ function boundaryPeerNodes(graph: ProjectGraph, boundary: BoundaryInterface[]): 
   return sortByName([...peers.values()]);
 }
 
-function useContainerSize(environmentId?: string, hasPurposeCard = false) {
+function useContainerSize(environmentId?: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const purposeCardRef = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const [liveBounds, setLiveBounds] = useState<GraphBounds | null>(null);
   const [layoutBounds, setLayoutBounds] = useState<GraphBounds | null>(null);
   useEffect(() => {
-    const viewport = ref.current;
-    if (!viewport) return;
-    const stableArea = viewport.closest<HTMLElement>(environmentId ? ".env-overview-scroll" : ".workbench-project-summary--main");
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
-      const width = Math.max(1, Math.round(viewport.clientWidth));
-      // The graph's own height comes from ELK, so use its stable content panel
-      // for the target ratio instead of feeding the previous layout back in.
-      // A project-purpose card occupies part of that panel, so subtract its
-      // measured height before choosing the graph's direction and aspect ratio.
-      const panelHeight = stableArea?.clientHeight || viewport.clientHeight;
-      const purposeHeight = hasPurposeCard && purposeCardRef.current
-        ? purposeCardRef.current.getBoundingClientRect().height + 16
-        : 0;
-      const height = Math.max(1, Math.round(panelHeight - purposeHeight));
+      const width = Math.max(1, Math.round(canvas.clientWidth));
+      const height = Math.max(1, Math.round(canvas.clientHeight));
       const aspectRatio = Number((width / height).toFixed(3));
-      const next = { width, aspectRatio };
-      setLiveBounds(current => current?.width === width && current.aspectRatio === aspectRatio ? current : next);
+      const next = { width, height, aspectRatio };
+      setLiveBounds(current => current?.width === width && current.height === height ? current : next);
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
-        setLayoutBounds(current => current?.width === width && current.aspectRatio === aspectRatio ? current : next);
+        setLayoutBounds(current => current?.width === width && current.height === height ? current : next);
       }, 220);
     };
     const observer = new ResizeObserver(update);
-    observer.observe(viewport);
-    if (stableArea && stableArea !== viewport) observer.observe(stableArea);
-    if (hasPurposeCard && purposeCardRef.current) observer.observe(purposeCardRef.current);
+    observer.observe(canvas);
     update();
     return () => {
       observer.disconnect();
       if (settleTimer) clearTimeout(settleTimer);
     };
-  }, [environmentId, hasPurposeCard]);
-  return { ref, purposeCardRef, liveBounds, layoutBounds };
+  }, [environmentId]);
+  return { ref, canvasRef, liveBounds, layoutBounds };
 }
 
-function estimateLabelWidth(text: string, minimum: number, maximum: number, fontSize = 10, padding = 18) {
+function estimateLabelWidth(text: string, minimum: number, maximum: number, fontSize = GRAPH_LABEL_FONT_SIZE, padding = 18) {
   return Math.min(maximum, Math.max(minimum, Math.ceil(measureTextWidth(text, fontSize) + padding)));
 }
 
@@ -281,44 +285,23 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
   const peers = boundaryPeerNodes(graph, boundary);
   const peerNodes: ElkNode[] = peers.map(peer => {
     const consumed = boundary.filter(item => item.direction === "CONSUMED" && item.peerNodeIds.includes(peer.id));
-    const providerIds = [...new Set(consumed.map(item => item.providerDomainId))];
-    const providerDomains = sortByName(providerIds.flatMap(id => {
-      const domain = graph.domains.find(candidate => candidate.id === id);
-      return domain ? [domain] : [];
-    }));
-    const providerNodes: ElkNode[] = providerDomains.map(domain => {
-      const interfaces = consumed.filter(item => item.providerDomainId === domain.id);
-      const interfaceNodes = interfaces.map(item => {
-        const card = interfaceCardLayout(item.title, maxCardWidth);
-        return {
-          id: graphInterfaceNodeId(item.interfaceId),
-          width: card.width,
-          height: card.height,
-          superworkInterfaceId: item.interfaceId,
-          superworkTitle: item.title,
-          superworkBoundary: true,
-        } as ElkNode;
-      });
-      const contentHeight = interfaceNodes.reduce((total, item) => total + (item.height || 0), 0) + Math.max(0, interfaceNodes.length - 1) * 3;
-      const contentWidth = Math.max(...interfaceNodes.map(item => item.width || 0), estimateLabelWidth(domain.name, 112, maxCardWidth, 12, 24));
+    const interfaceNodes: ElkNode[] = consumed.map(item => {
+      const card = interfaceCardLayout(item.title, maxCardWidth);
       return {
-        id: graphDomainNodeId(domain.id),
-        width: contentWidth + 16,
-        height: 42 + 24 + 8 + contentHeight,
-        superworkTitle: domain.name,
-        superworkAccent: domain.accent,
-        layoutOptions: {
-          "elk.algorithm": "layered",
-          "elk.direction": "DOWN",
-          "elk.padding": "[top=24,left=8,bottom=8,right=8]",
-          "elk.spacing.nodeNode": "3",
-        },
-        children: interfaceNodes,
+        id: graphInterfaceNodeId(item.interfaceId),
+        width: card.width,
+        height: card.height,
+        superworkInterfaceId: item.interfaceId,
+        superworkTitle: item.title,
+        superworkBoundary: true,
+        superworkAccent: graph.domains.find(domain => domain.id === item.providerDomainId)?.accent,
       } as GraphLayoutNode;
     });
-    const peerWidth = Math.max(estimateLabelWidth(peer.name, 126, 230, 12, 24), ...providerNodes.map(node => (node.width || 0) + 28));
-    const peerHeight = providerNodes.length
-      ? 34 + providerNodes.reduce((total, node) => total + (node.height || 0), 0) + Math.max(0, providerNodes.length - 1) * 12 + 14
+    const contentHeight = interfaceNodes.reduce((total, item) => total + (item.height || 0), 0) + Math.max(0, interfaceNodes.length - 1) * 3;
+    const contentWidth = Math.max(...interfaceNodes.map(item => item.width || 0), 0);
+    const peerWidth = Math.max(estimateLabelWidth(peer.name, 126, 230, 12, 24), contentWidth + 28);
+    const peerHeight = interfaceNodes.length
+      ? 34 + contentHeight + 14
       : 52;
     return {
       id: peer.id,
@@ -332,7 +315,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         "elk.padding": "[top=34,left=14,bottom=14,right=14]",
         "elk.spacing.nodeNode": "12",
       },
-      children: providerNodes,
+      children: interfaceNodes,
     } as GraphLayoutNode;
   });
   const boundaryEdges: ElkExtendedEdge[] = boundary.flatMap(item => item.direction === "PROVIDED"
@@ -355,7 +338,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
-      "elk.padding": "[top=54,left=14,bottom=14,right=14]",
+      "elk.padding": "[top=42,left=14,bottom=14,right=14]",
       "elk.spacing.nodeNode": "20",
       "elk.spacing.edgeEdge": "12",
       "elk.spacing.edgeNode": "12",
@@ -431,10 +414,19 @@ function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmen
 
 export { ProjectDiagram, EnvironmentDiagram } from "./ProjectGraphDiagrams";
 
-export function ProjectGraphView({ graph, projectPurpose, environmentId, environmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
+export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose, comparisonActive = false, environmentId, environmentIntroduction, environmentDependencies = [], previousEnvironmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
   const markerId = `graph-arrow-${safeGraphId(useId())}`;
-  const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim());
-  const { ref, purposeCardRef, liveBounds, layoutBounds } = useContainerSize(environmentId, hasProjectPurpose);
+  const dragRef = useRef<GraphPointerDrag | null>(null);
+  const suppressClickRef = useRef(false);
+  const previousFitScaleRef = useRef<number | null>(null);
+  const [viewTransform, setViewTransform] = useState<GraphViewTransform>({ zoom: 1, panX: 0, panY: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim() || (comparisonActive && previousProjectPurpose?.trim()));
+  const purposeChange = comparisonActive ? (projectPurpose !== previousProjectPurpose ? compareEntity(projectPurpose?.trim() ? { id: "purpose", value: projectPurpose } : undefined, previousProjectPurpose?.trim() ? { id: "purpose", value: previousProjectPurpose } : undefined) : undefined) : undefined;
+  const environmentIntroductionChange = comparisonActive && documentValueChanged(environmentIntroduction ?? "", previousEnvironmentIntroduction ?? "")
+    ? compareEntity(environmentIntroduction?.trim() ? { id: "introduction", value: environmentIntroduction } : undefined, previousEnvironmentIntroduction?.trim() ? { id: "introduction", value: previousEnvironmentIntroduction } : undefined)
+    : undefined;
+  const { ref, canvasRef, liveBounds, layoutBounds } = useContainerSize(environmentId);
   const boundsWidth = layoutBounds?.width ?? null;
   const boundsAspectRatio = layoutBounds?.aspectRatio ?? null;
   const input = useMemo(() => boundsWidth !== null && boundsAspectRatio !== null
@@ -446,30 +438,192 @@ export function ProjectGraphView({ graph, projectPurpose, environmentId, environ
   const layoutWidth = Math.max(1, layout?.width || 1);
   const layoutHeight = Math.max(1, layout?.height || baseHeight);
   const availableWidth = liveBounds?.width || layoutWidth;
-  const availableHeight = liveBounds ? liveBounds.width / liveBounds.aspectRatio : layoutHeight;
-  const renderedScale = layout
+  const availableHeight = liveBounds?.height || layoutHeight;
+  // Keep one absolute zoom value for auto-fit and user zoom. Auto-fit provides
+  // the current baseline; when either the viewport or ELK layout changes, move
+  // the absolute zoom by the same ratio so the user's relative magnification
+  // remains stable.
+  const fitScale = layout
     ? Math.min(1, availableWidth / layoutWidth, availableHeight / layoutHeight)
-    : 1;
-  const renderedWidth = layoutWidth * renderedScale;
-  const renderedHeight = layoutHeight * renderedScale;
-  const graphHeight = layout ? Math.max(environmentId ? 280 : 96, renderedHeight) : baseHeight;
+    : null;
+  // This ref tracks completion of the first measured fit; the effect below owns its updates.
+  // eslint-disable-next-line react-hooks/refs
+  const zoom = fitScale !== null && previousFitScaleRef.current === null ? fitScale : viewTransform.zoom;
+  const renderedWidth = layoutWidth * zoom;
+  const renderedHeight = layoutHeight * zoom;
+  const minimumZoom = (fitScale ?? 1) * MIN_GRAPH_ZOOM;
+  const maximumZoom = (fitScale ?? 1) * MAX_GRAPH_ZOOM;
+  useEffect(() => {
+    previousFitScaleRef.current = null;
+    // Reset the interactive transform when the selected graph changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setViewTransform({ zoom: 1, panX: 0, panY: 0 });
+    setIsPanning(false);
+    dragRef.current = null;
+  }, [graph, environmentId]);
+  useEffect(() => {
+    if (fitScale === null) return;
+    const previousFitScale = previousFitScaleRef.current;
+    previousFitScaleRef.current = fitScale;
+    if (previousFitScale === null) {
+      // Apply the initial fit after ResizeObserver has supplied real canvas bounds.
+      setViewTransform({ zoom: fitScale, panX: 0, panY: 0 });
+      return;
+    }
+    const ratio = fitScale / previousFitScale;
+    if (Math.abs(ratio - 1) < 0.001) return;
+    const canvas = canvasRef.current;
+    setViewTransform(current => {
+      const nextZoom = clampPan(current.zoom * ratio, fitScale * MIN_GRAPH_ZOOM, fitScale * MAX_GRAPH_ZOOM);
+      if (!canvas) return { ...current, zoom: nextZoom, panX: current.panX * ratio, panY: current.panY * ratio };
+      const width = layoutWidth * nextZoom, height = layoutHeight * nextZoom;
+      const frameX = (canvas.clientWidth - width) / 2, frameY = (canvas.clientHeight - height) / 2;
+      return {
+        zoom: nextZoom,
+        panX: clampPan(current.panX * ratio, GRAPH_EDGE_VISIBILITY - frameX - width, canvas.clientWidth - GRAPH_EDGE_VISIBILITY - frameX),
+        panY: clampPan(current.panY * ratio, GRAPH_EDGE_VISIBILITY - frameY - height, canvas.clientHeight - GRAPH_EDGE_VISIBILITY - frameY),
+      };
+    });
+  }, [fitScale, canvasRef, layoutWidth, layoutHeight, minimumZoom, maximumZoom]);
+  useEffect(() => {
+    const onPointerMove = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(deltaX, deltaY) < 4) return;
+      drag.moved = true;
+      setIsPanning(true);
+      setViewTransform(current => ({
+        ...current,
+        panX: clampPan(drag.panX + deltaX, drag.minPanX, drag.maxPanX),
+        panY: clampPan(drag.panY + deltaY, drag.minPanY, drag.maxPanY),
+      }));
+    };
+    const onPointerEnd = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      if (drag.moved) suppressClickRef.current = true;
+      dragRef.current = null;
+      setIsPanning(false);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerEnd);
+      window.removeEventListener("pointercancel", onPointerEnd);
+    };
+  }, []);
+  const onCanvasPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !layout) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    suppressClickRef.current = false;
+    const frameX = (canvas.clientWidth - renderedWidth) / 2;
+    const frameY = (canvas.clientHeight - renderedHeight) / 2;
+    const contentWidth = renderedWidth;
+    const contentHeight = renderedHeight;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      panX: viewTransform.panX,
+      panY: viewTransform.panY,
+      moved: false,
+      minPanX: GRAPH_EDGE_VISIBILITY - frameX - contentWidth,
+      maxPanX: canvas.clientWidth - GRAPH_EDGE_VISIBILITY - frameX,
+      minPanY: GRAPH_EDGE_VISIBILITY - frameY - contentHeight,
+      maxPanY: canvas.clientHeight - GRAPH_EDGE_VISIBILITY - frameY,
+    };
+  };
+  const changeZoomAt = (nextZoom: number, pointerX: number, pointerY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || nextZoom === zoom) return;
+    const frameX = (canvas.clientWidth - renderedWidth) / 2;
+    const frameY = (canvas.clientHeight - renderedHeight) / 2;
+    const ratio = nextZoom / zoom;
+    const contentWidth = layoutWidth * nextZoom;
+    const contentHeight = layoutHeight * nextZoom;
+    setViewTransform(current => ({
+      zoom: nextZoom,
+      panX: clampPan(
+        (pointerX - frameX) - (pointerX - frameX - current.panX) * ratio,
+        GRAPH_EDGE_VISIBILITY - frameX - contentWidth,
+        canvas.clientWidth - GRAPH_EDGE_VISIBILITY - frameX,
+      ),
+      panY: clampPan(
+        (pointerY - frameY) - (pointerY - frameY - current.panY) * ratio,
+        GRAPH_EDGE_VISIBILITY - frameY - contentHeight,
+        canvas.clientHeight - GRAPH_EDGE_VISIBILITY - frameY,
+      ),
+    }));
+  };
+  const setZoomFromControl = (nextZoom: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    changeZoomAt(Math.max(minimumZoom, Math.min(maximumZoom, nextZoom)), canvas.clientWidth / 2, canvas.clientHeight / 2);
+  };
+  const onCanvasWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (!layout) return;
+    event.preventDefault();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const pointerX = event.clientX - rect.left;
+    const pointerY = event.clientY - rect.top;
+    const nextZoom = Math.max(minimumZoom, Math.min(maximumZoom, zoom * Math.exp(-event.deltaY * 0.001)));
+    changeZoomAt(nextZoom, pointerX, pointerY);
+  };
   const diagram = useMemo(() => {
     if (!layout) return null;
     return environmentId
-      ? <EnvironmentDiagram graph={graph} environmentId={environmentId} environmentIntroduction={environmentIntroduction} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment} onSelectDomain={onSelectDomain} onSelectInterface={onSelectInterface}/>
+      ? <EnvironmentDiagram graph={graph} environmentId={environmentId} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment} onSelectDomain={onSelectDomain} onSelectInterface={onSelectInterface}/>
       : <ProjectDiagram graph={graph} markerId={markerId} layout={layout} onSelectEnvironment={onSelectEnvironment}/>;
-  }, [graph, environmentId, environmentIntroduction, layout, markerId, onSelectEnvironment, onSelectDomain, onSelectInterface]);
-  return <div ref={ref} className={`project-graph__viewport${environmentId ? " project-graph__viewport--environment" : " project-graph__viewport--project"}${hasProjectPurpose ? " project-graph__viewport--with-purpose" : ""}`} style={{ width: "100%", alignSelf: "stretch", minHeight: graphHeight + (hasProjectPurpose ? 72 : 0), height: hasProjectPurpose ? "auto" : graphHeight }}>
-    {hasProjectPurpose ? <section ref={purposeCardRef} className="project-graph__purpose-card" aria-label="项目定位">
-      <h3>项目定位</h3>
-      <MarkdownView markdown={projectPurpose!} className="project-graph__purpose-content"/>
-    </section> : null}
-    <div className="project-graph__canvas" style={{ height: graphHeight }}>
+  }, [graph, environmentId, layout, markerId, onSelectEnvironment, onSelectDomain, onSelectInterface]);
+  return <div ref={ref} className={`project-graph__viewport${environmentId ? " project-graph__viewport--environment" : " project-graph__viewport--project"}`}>
+    {hasProjectPurpose || environmentId ? <div className="project-graph__context-row">
+      {hasProjectPurpose ? <section className="project-graph__purpose-card" aria-label="项目定位">
+        <h3><DocumentChangeMarker change={purposeChange}/>项目定位</h3>
+        {purposeChange === "removed" ? <p className="project-plan-tab-empty">当前版本已移除项目定位。</p> : <MarkdownView markdown={projectPurpose!} className="project-graph__purpose-content"/>}
+        {(purposeChange === "modified" || purposeChange === "removed") && previousProjectPurpose ? <details className="document-previous-content"><summary>上一版本定位</summary><MarkdownView markdown={previousProjectPurpose} /></details> : null}
+      </section> : null}
+      {environmentId ? <section className="project-graph__purpose-card project-graph__environment-context" aria-label="Environment 简介与依赖">
+        <h3><DocumentChangeMarker change={environmentIntroductionChange}/>{graph.environments.find(item => item.id === environmentId)?.name}</h3>
+        {environmentIntroduction?.trim() ? <MarkdownView markdown={environmentIntroduction} className="project-graph__purpose-content"/> : null}
+        <p className="project-graph__environment-dependency-list"><strong>依赖：</strong>{environmentDependencies.length ? environmentDependencies.join("、") : "无"}</p>
+        {(environmentIntroductionChange === "modified" || environmentIntroductionChange === "removed") && previousEnvironmentIntroduction ? <details className="document-previous-content"><summary>上一版本简介</summary><MarkdownView markdown={previousEnvironmentIntroduction}/></details> : null}
+      </section> : null}
+    </div> : null}
+    <div
+      ref={canvasRef}
+      className={`project-graph__canvas${isPanning ? " is-panning" : ""}`}
+      aria-label="关系图画布；滚轮缩放，按住鼠标拖动平移"
+      onPointerDown={onCanvasPointerDown}
+      onWheel={onCanvasWheel}
+      onClickCapture={event => {
+        if (!suppressClickRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClickRef.current = false;
+      }}
+    >
       {layout ? <div className="project-graph__scaled-frame" style={{ width: renderedWidth, height: renderedHeight }}>
-        <div className="project-graph__scaled-content" style={{ width: layoutWidth, height: layoutHeight, transform: `scale(${renderedScale})` }}>
+        <div className="project-graph__scaled-content" style={{ width: layoutWidth, height: layoutHeight, transform: `translate3d(${viewTransform.panX}px, ${viewTransform.panY}px, 0) scale(${zoom})` }}>
           {diagram}
         </div>
       </div> : null}
+    </div>
+    <div className="project-graph__controls" role="group" aria-label="图表缩放控制">
+      <button type="button" aria-label="回到中心" title="回到中心" onClick={() => setViewTransform({ zoom: fitScale ?? 1, panX: 0, panY: 0 })}>
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+        </svg>
+      </button>
+      <button type="button" aria-label="缩小图表" title="缩小" disabled={!layout || zoom <= minimumZoom} onClick={() => setZoomFromControl(zoom / 1.2)}>−</button>
+      <output aria-label="缩放百分比">{Math.round(zoom * 100)}%</output>
+      <button type="button" aria-label="放大图表" title="放大" disabled={!layout || zoom >= maximumZoom} onClick={() => setZoomFromControl(zoom * 1.2)}>+</button>
     </div>
     {layoutState?.errors.length ? <div className="project-graph__error" role="alert" aria-live="polite">
       <strong>布局提示</strong>

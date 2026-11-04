@@ -13,6 +13,7 @@ export function graphInterfaceNodeId(id: string) {
 }
 
 export const GRAPH_LABEL_MAX_WIDTH = 96;
+// Matches the shared --font-compact typography token used by SVG labels.
 export const GRAPH_LABEL_FONT_SIZE = 10;
 export const GRAPH_LABEL_LINE_HEIGHT = 13;
 

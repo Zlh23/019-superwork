@@ -1,6 +1,6 @@
 ---
 name: superwork-flow-router
-description: Selects and composes Superwork project workflows from the user's conversational request. Use when a task concerns a repository with a .Superwork project and its intent could involve planning, implementation, review, UI repair, performance, release, or agent collaboration.
+description: Selects and composes Superwork project workflows from the user's conversational request. Use for a documented Superwork repository or when the user asks to document an existing codebase that has no .Superwork project yet.
 ---
 
 # Superwork Task Routing
@@ -10,6 +10,7 @@ Treat the user's current message and conversation context as the task request. S
 ## Route by intent
 
 - Change behavior, documents, or code → `superwork-flow-implementation`.
+- Create Superwork records for an existing codebase with no `.Superwork/project.json` → `superwork-flow-implementation`, then load `superwork-action-project-document-bootstrap`.
 - Inspect alignment between records, relationships, callers, and source → `superwork-flow-maintenance-review`.
 - Explore options or agree on a durable direction → `superwork-flow-design-planning`.
 - Fix a visible interaction or layout problem → `superwork-flow-ui-repair`.

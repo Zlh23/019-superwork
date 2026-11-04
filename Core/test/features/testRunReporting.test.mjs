@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { checkTestRunForTag } from "../../scripts/test-run-gate.mjs";
@@ -31,7 +31,7 @@ superworkTest(
     const timestamp = new Date().toISOString();
     const fingerprint = "a".repeat(64);
     const report = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId,
       projectKey,
       scope: { kind: "project" },
@@ -100,27 +100,70 @@ superworkTest(
     assert.ok(checkTestRunForTag({ ...base, complete: false }, base.commit).some(item => item.includes("不完整")));
     assert.ok(checkTestRunForTag({ ...base, scope: { kind: "interface", id: "example-interface" } }, base.commit).some(item => item.includes("完整项目测试")));
     assert.ok(checkTestRunForTag({ ...base, cases: [] }, base.commit).some(item => item.includes("没有测试项")));
-    assert.ok(checkTestRunForTag({ ...base, cases: [{ testId: "case-b", state: "failed", targetIds: ["example-interface"], requiresReview: false }] }, base.commit).some(item => item.includes("failed")));
+    assert.ok(checkTestRunForTag({ ...base, cases: [{ testId: "case-b", state: "failed", targetIds: ["example-interface"], expectedOutput: "结果通过", actualOutput: "断言失败", requiresReview: false }] }, base.commit).some(item => item.includes("failed")));
     assert.ok(checkTestRunForTag({ ...base, cases: [{ testId: "case-c", state: "passed", targetIds: ["example-interface"], requiresReview: true, review: { state: "pending" } }] }, base.commit).some(item => item.includes("语义审查")));
     assert.ok(checkTestRunForTag({ ...base, cases: [{ testId: "case-d", state: "passed", targetIds: [], requiresReview: false }] }, base.commit).some(item => item.includes("没有关联 Superwork 目标")));
   },
 );
 
 superworkTest(
-  { testId: "test-interface-project-validation-scoped-test-selection", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "Interface、Domain、Environment 目标解析到关联测试文件；Project 目标选择完整 Core 测试目录。" },
+  { testId: "test-interface-project-validation-scoped-test-selection", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "Interface、Domain、Environment 目标解析到关联项目测试文件；Project 目标选择该项目登记的全部测试。" },
   import.meta.url,
-  "MCP test scopes resolve the registered project hierarchy to test files",
+  "MCP test scopes resolve project-relative files across the registered hierarchy",
   async () => {
     const interfaceFiles = await resolveTestScopeFiles("019-superwork", { kind: "interface", id: "superwork-mcp-api" });
-    assert.ok(interfaceFiles.includes("test/features/superworkMcp.test.mjs"));
-    assert.ok(!interfaceFiles.includes("test/layout/workbench.test.mjs"));
+    assert.ok(interfaceFiles.includes("Core/test/features/superworkMcp.test.mjs"));
+    assert.ok(!interfaceFiles.includes("Core/test/layout/workbench.test.mjs"));
     const domainFiles = await resolveTestScopeFiles("019-superwork", { kind: "domain", id: "project-validation" });
-    assert.ok(domainFiles.includes("test/features/testPresentation.test.mjs"));
+    assert.ok(domainFiles.includes("Core/test/features/testPresentation.test.mjs"));
     const environmentFiles = await resolveTestScopeFiles("019-superwork", { kind: "environment", id: "core" });
-    assert.ok(environmentFiles.includes("test/features/projectCoverage.test.mjs"));
+    assert.ok(environmentFiles.includes("Core/test/features/projectCoverage.test.mjs"));
     const projectFiles = await resolveTestScopeFiles("019-superwork", { kind: "project" });
     assert.ok(projectFiles.length > domainFiles.length);
     await assert.rejects(resolveTestScopeFiles("019-superwork", { kind: "interface", id: "missing-interface" }), /找不到 Interface/u);
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-project-directory-names", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "项目目录名按本地项目发现规则解析；含空格的合法目录名仍可用于选择和解析项目测试。" },
+  import.meta.url,
+  "project test selection accepts a discovered project directory name containing spaces",
+  async () => {
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const root = await mkdtemp(path.join(os.tmpdir(), "superwork-space-project-"));
+    const projectKey = "Test Snake";
+    const projectRoot = path.join(root, projectKey);
+    const coreRoot = path.join(projectRoot, "Core");
+    const documents = path.join(projectRoot, ".Superwork");
+    await mkdir(path.join(coreRoot, "src/ProjectValidation"), { recursive: true });
+    await mkdir(path.join(documents, "environments"), { recursive: true });
+    await mkdir(path.join(documents, "domains"), { recursive: true });
+    await writeFile(path.join(coreRoot, "src/ProjectValidation/.keep"), "");
+    await writeFile(path.join(coreRoot, "probe.mjs"), "process.exit(0);\n");
+    await writeFile(path.join(documents, "project.json"), JSON.stringify({
+      schemaVersion: 8,
+      id: projectKey,
+      name: projectKey,
+      purposeMarkdown: "Temporary test fixture.",
+      startupInstructionsMarkdown: "No startup required.",
+      environmentIds: ["core"],
+      projectGraph: { environments: [{ id: "core", name: "Core" }], externalEnvironments: [], domains: [{ id: "project-validation", environmentId: "core", name: "ProjectValidation", accent: "#336699" }], interfaces: [], callbackRelations: [] },
+    }));
+    await writeFile(path.join(documents, "environments/core.json"), JSON.stringify({ id: "core", name: "Core", file: "environments/core.json", introduction: "Fixture.", dependencies: [], domainIds: ["project-validation"] }));
+    await writeFile(path.join(documents, "domains/project-validation.json"), JSON.stringify({
+      id: "project-validation", environmentId: "core", name: "ProjectValidation", intro: "Fixture.", data: [], features: [], interfaces: [],
+      testCatalog: { interfaces: [], domains: [], environments: [], project: [{ id: "space-name-test", title: "Space name test", targets: [{ kind: "project", id: projectKey }], verification: "Resolve one project-local test file.", expectedOutput: "The project-local test file is selected.", files: ["probe.mjs"], command: ["node"], workingDirectory: "Core", execution: "automated" }] },
+    }));
+    process.env.SUPERWORK_PROJECTS_ROOT = root;
+    try {
+      const files = await resolveTestScopeFiles(projectKey, { kind: "project" });
+      assert.deepEqual(files, ["Core/probe.mjs"]);
+      assert.ok(files.every(file => !path.isAbsolute(file) && !file.split(path.sep).includes("..")));
+    } finally {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(root, { recursive: true, force: true });
+    }
   },
 );
 
@@ -131,7 +174,7 @@ superworkTest(
   () => {
     const longOutput = "0123456789".repeat(400);
     const report = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId: "12345678-1234-1234-1234-123456789012",
       projectKey: "019-superwork",
       scope: { kind: "project" },

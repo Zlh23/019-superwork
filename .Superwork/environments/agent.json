@@ -5,5 +5,9 @@
   "introduction": "提供按用户对话选择的项目维护流程 Skills，并由这些流程调用覆盖项目上下文、关系审查、文档、代码、截图、测试、性能、协作和交付的动作 Skills。",
   "domainIds": [
     "superwork-skills"
+  ],
+  "dependencies": [
+    "Agent Skills host",
+    "MCP client"
   ]
 }

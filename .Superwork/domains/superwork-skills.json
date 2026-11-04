@@ -11,11 +11,11 @@
       "sections": [
         {
           "title": "流程入口",
-          "contentMarkdown": "`Agent/src/SuperworkSkills/superwork-flow-router/SKILL.md` 根据用户对话选择一个主流程，并在需要时组合其他流程。"
+          "contentMarkdown": "`Agent/src/SuperworkSkills/superwork-flow-router/SKILL.md` 根据用户对话选择一个主流程，并在需要时组合其他流程；用户要求为已有代码库建立 Superwork 文档时，进入实现流程并调用 `superwork-action-project-document-bootstrap`。"
         },
         {
           "title": "项目修改与关系审查",
-          "contentMarkdown": "`superwork-flow-implementation` 负责经授权的实现、计划、记录与验证闭环；`superwork-flow-maintenance-review` 负责只读语义审查，实施修复时转入实现流程。"
+          "contentMarkdown": "`superwork-flow-implementation` 负责经授权的实现、计划、记录与验证闭环；当用户要求记录的项目尚无 `.Superwork/project.json` 时，先通过 `superwork-action-project-document-bootstrap` 从现有源码建立并补全文档。`superwork-flow-maintenance-review` 负责已有记录的只读语义审查，实施修复时转入实现流程。"
         },
         {
           "title": "设计、界面与质量",
@@ -23,7 +23,7 @@
         },
         {
           "title": "性能、发布与协作",
-          "contentMarkdown": "`superwork-flow-performance`、`superwork-flow-release` 与 `superwork-flow-collaboration` 覆盖性能诊断、发布收尾，以及用户要求的多 Agent 协作和结果整合。"
+          "contentMarkdown": "`superwork-flow-performance`、`superwork-flow-release` 与 `superwork-flow-collaboration` 覆盖性能诊断、两阶段发布准备与经用户确认后的发布，以及用户要求的多 Agent 协作和结果整合。发布流程将初次上传请求视为准备授权；准备完成后向用户报告并等待明确确认，确认前不得发布 GitHub Tag。"
         },
         {
           "title": "动作调用",
@@ -62,12 +62,16 @@
           "contentMarkdown": "`superwork-action-document-patch` 通过 MCP 更新 Roadmap、Plan 与实体记录；`superwork-action-source-change` 执行代码、配置和 Skill 修改；`superwork-action-skill-maintenance` 维护两层技能结构。"
         },
         {
+          "title": "已有源码项目建档",
+          "contentMarkdown": "`superwork-action-project-document-bootstrap` 专门处理源码已存在但没有 `.Superwork/project.json` 的项目：先理解用途与源码，再更新 Plan、通过 MCP 初始化结构、逐层补全项目记录并复核关系与诊断；不会把初始化骨架当作完成文档。"
+        },
+        {
           "title": "截图、测试与运行诊断",
           "contentMarkdown": "`superwork-action-screenshot-qa` 负责截图接收、现场复现、交互核验及前后对照；`superwork-action-test-evidence` 负责目标选择、运行、失败分析、新鲜度与证据；`superwork-action-performance-measurement` 负责性能测量。"
         },
         {
           "title": "研究、协作与交付",
-          "contentMarkdown": "`superwork-action-technical-research` 负责外部资料核实；`superwork-action-agent-coordination` 负责经授权的委派、等待、独立检查和整合；`superwork-action-github-delivery` 负责用户要求的 GitHub 交付核验。"
+          "contentMarkdown": "`superwork-action-technical-research` 负责外部资料核实；`superwork-action-agent-coordination` 负责经授权的委派、等待、独立检查和整合；`superwork-action-github-delivery` 先核验代码/文档同步与发布证据，再等待用户确认，确认后才执行 GitHub 上传或 Tag 发布。"
         },
         {
           "title": "动作输出",

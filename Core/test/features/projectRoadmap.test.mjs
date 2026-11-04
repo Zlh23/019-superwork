@@ -5,7 +5,9 @@ import path from "node:path";
 import test from "node:test";
 import {
   applyProjectRoadmapPatch,
+  listEarlierGitHubLaunchVersions,
   listGitHubLaunchVersions,
+  listPreviousGitHubLaunchVersion,
   readGitHubLaunchPlan,
   readProjectRoadmap,
   RoadmapError,
@@ -41,7 +43,7 @@ async function useFixture(t, name) {
   await mkdir(path.join(root, "fixture", ".Superwork"), { recursive: true });
   await mkdir(path.join(root, "fixture", ".Superwork", "environments"), { recursive: true });
   await writeFile(path.join(root, "fixture", ".Superwork", "project.json"), JSON.stringify({
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: "fixture",
     name: "Roadmap Fixture",
     purposeMarkdown: "A project workbench.",
@@ -50,7 +52,7 @@ async function useFixture(t, name) {
     projectGraph: { environments: [{ id: "core", name: "Core" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
   }));
   await writeFile(path.join(root, "fixture", ".Superwork", "environments", "core.json"), JSON.stringify({
-    id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", domainIds: [],
+    id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", dependencies: [], domainIds: [],
   }));
   t.after(async () => {
     if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
@@ -161,4 +163,46 @@ test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", 
   assert.equal(historical.launchPlan.overview, "Version 1.2.0 snapshot");
   assert.equal(historical.launchPlan.tasks[0].title, "Add structured data");
   assert.deepEqual(historical.milestones.map(item => item.id), ["build-workbench"]);
+});
+
+test("default history lookup reads one prior Tag summary; older Tags have no plans read until selected", async t => {
+  const { root } = await useFixture(t, "previous-launch-tag");
+  const bin = path.join(root, "bin");
+  const previousPath = process.env.PATH;
+  const previousFetch = globalThis.fetch;
+  const commits = { "alpha-1.8": "8".repeat(40), "alpha-1.9": "9".repeat(40), "alpha-1.4": "4".repeat(40) };
+  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
+  await mkdir(bin);
+  const refs = Object.entries(commits).map(([tag, commit]) => `${commit} refs/tags/${tag}`).join("\n");
+  const script = [
+    "#!/bin/sh",
+    'case "$*" in',
+    "  *\"remote get-url origin\"*) printf '%s\\n' 'git@github.com:owner/repo.git' ;;",
+    `  *"ls-remote --tags origin"*) printf '%s\\n' '${refs}' ;;`,
+    '  *"cat-file -e"*) exit 1 ;;',
+    "  *) exit 1 ;;",
+    "esac",
+    "",
+  ].join("\n");
+  await writeFile(path.join(bin, "git"), script, "utf8");
+  await chmod(path.join(bin, "git"), 0o755);
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    return new Response(JSON.stringify(initialDocument), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  t.after(async () => {
+    globalThis.fetch = previousFetch;
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+
+  const previous = await listPreviousGitHubLaunchVersion("fixture", "alpha-2.0");
+  assert.deepEqual(previous.versions.map(version => version.tag), ["alpha-1.9"]);
+  assert.equal(previous.hasEarlierVersions, true);
+  assert.equal(fetchCalls, 1, "only the immediately prior tag's Roadmap is read");
+
+  const earlier = await listEarlierGitHubLaunchVersions("fixture", previous.versions[0].tag);
+  assert.deepEqual(earlier.versions.map(version => version.tag), ["alpha-1.8", "alpha-1.4"]);
+  assert.equal(fetchCalls, 1, "enumerating older tags does not read their plans");
 });

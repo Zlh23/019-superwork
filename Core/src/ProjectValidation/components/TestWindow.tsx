@@ -39,7 +39,7 @@ function writeTestLayout(state: PersistedTestLayout): void {
 }
 
 const stateLabel: Record<TestCaseResult["state"], string> = { passed: "通过", failed: "失败", untested: "未测" };
-function shortSha(sha: string) { return sha.slice(0, 10); }
+function shortSha(sha: string | null) { return sha ? sha.slice(0, 10) : "无 Git commit"; }
 function scopeTitle(scope: TestRunScope, targetLabels: Map<string, string>, projectName: string) {
   return scope.kind === "project" ? `${projectName} · 全部` : targetLabels.get(scope.id) || scope.id;
 }

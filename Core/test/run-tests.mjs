@@ -120,7 +120,7 @@ async function finalizeReport(exitCode, signal) {
   try { report = JSON.parse(await readFile(reporterOutput, "utf8")); }
   catch {
     report = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId,
       projectKey: path.basename(projectRoot),
       scope,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -12,10 +12,17 @@ async function copyTestProject() {
   await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true })));
   const projectRecordPath = path.join(root, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 7;
+  projectRecord.schemaVersion = 8;
   projectRecord.purposeMarkdown ||= "A project workbench.";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
+  const environmentDir = path.join(root, ".Superwork/environments");
+  for (const name of await readdir(environmentDir)) {
+    const environmentPath = path.join(environmentDir, name);
+    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
+    environment.dependencies = [];
+    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
+  }
   return root;
 }
 
@@ -29,7 +36,7 @@ test("本地工作区从 Test Snake 描述文件和源码生成页面数据", as
   const domain = frontend.environments[0].domains[0];
   assert.equal(domain.name, "SnakeGameUI");
   assert.ok(domain.features.some(feature => feature.id === "snake-ui-canvas"));
-  assert.ok(domain.data.some(item => item.id === "snake-ui-game-snapshot" && item.fields.length > 0));
+  assert.equal(domain.data.length, 0, "the current SnakeGameUI document models runtime state as behavior, not a separate Data entity");
   assert.equal(domain.interfaces.length, 0, "SnakeGameUI exposes its HTTP contracts through its dedicated service Domain, not as UI-owned interfaces");
   const sourcePath = "Frontend/src/SnakeGameUI/app.js";
   const source = await readProjectSource({ root: testRoot, projectName: "Test Snake", path: sourcePath });
@@ -49,7 +56,7 @@ test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {
   t.after(() => rm(root, { recursive: true, force: true }));
   const domainPath = path.join(root, ".Superwork/domains/snake-game-ui.json");
   const domain = JSON.parse(await readFile(domainPath, "utf8"));
-  domain.features[0].id = domain.data[0].id;
+  domain.features[0].id = domain.features[1].id;
   await writeFile(domainPath, JSON.stringify(domain));
   await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" }), /ID 必须在 Domain 内唯一/);
 });

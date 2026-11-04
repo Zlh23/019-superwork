@@ -8,5 +8,10 @@
     "workspace-layout",
     "project-data",
     "project-validation"
+  ],
+  "dependencies": [
+    "Node.js",
+    "Git",
+    "GitHub"
   ]
 }

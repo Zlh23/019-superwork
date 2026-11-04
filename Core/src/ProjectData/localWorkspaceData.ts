@@ -6,8 +6,8 @@ import type { LocalProjectOption } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 
 type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
-const SUPERWORK_SCHEMA_VERSION = 7;
-type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; domainIds: string[] };
+const SUPERWORK_SCHEMA_VERSION = 8;
+type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; dependencies: string[]; domainIds: string[] };
 type DataRecord = SuperworkData;
 type FeatureRecord = SuperworkFeature;
 type InterfaceRecord = SuperworkInterface;
@@ -168,6 +168,7 @@ async function validateEnvironment(value: unknown, relative: string): Promise<En
     name: requiredString(value, "name", relative),
     file: requiredString(value, "file", relative),
     introduction: requiredString(value, "introduction", relative),
+    dependencies: requiredStringArray(value, "dependencies", relative),
     domainIds,
   };
 }
@@ -225,24 +226,40 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
     const files = entry.files.map((file, index) => {
       if (typeof file !== "string" || !file.trim()) throw new Error(`${source}: files[${index}] 必须是非空字符串`);
       const normalized = file.replaceAll("\\", "/");
-      if (!normalized.startsWith("test/") || !normalized.endsWith(".test.mjs") || normalized.split("/").some(part => !part || part === "." || part === "..")) {
-        throw new Error(`${source}: 测试文件必须是 test/ 下的 .test.mjs 路径`);
+      if (path.isAbsolute(normalized) || /^[a-zA-Z]:/u.test(normalized) || normalized.split("/").some(part => !part || part === "." || part === "..") || /[*?\[\]{}]/u.test(normalized)) {
+        throw new Error(`${source}: files 必须是工作目录内的明确相对路径`);
       }
       return normalized;
     });
     if (new Set(files).size !== files.length) throw new Error(`${source}: 测试文件不能重复`);
     if (entry.execution !== "automated" && entry.execution !== "manual") throw new Error(`${source}: execution 必须是 automated 或 manual`);
-    if (entry.execution === "automated" && !files.length) throw new Error(`${source}: automated 条目必须登记测试文件`);
-    if (entry.execution === "manual" && files.length) throw new Error(`${source}: manual 条目不能登记自动化测试文件`);
-    return {
+    let command: string[] | undefined;
+    let workingDirectory: string | undefined;
+    if (entry.execution === "automated") {
+      if (!files.length) throw new Error(`${source}: automated 条目必须登记测试文件`);
+      if (!Array.isArray(entry.command) || !entry.command.length || entry.command.some(item => typeof item !== "string" || !item.trim() || item.includes("\0"))) {
+        throw new Error(`${source}: automated 条目必须声明非空 command 参数数组`);
+      }
+      command = entry.command as string[];
+      workingDirectory = requiredString(entry, "workingDirectory", source).replaceAll("\\", "/");
+      if (path.isAbsolute(workingDirectory) || /^[a-zA-Z]:/u.test(workingDirectory) || workingDirectory.split("/").some(part => part === "..")) {
+        throw new Error(`${source}: workingDirectory 必须位于项目根目录内`);
+      }
+    }
+    if (entry.execution === "manual" && (files.length || entry.command !== undefined || entry.workingDirectory !== undefined)) {
+      throw new Error(`${source}: manual 条目不能登记自动化命令或测试文件`);
+    }
+    const base = {
       id,
       title,
       targets,
-      files,
-      execution: entry.execution,
       verification: requiredString(entry, "verification", source),
       expectedOutput: requiredString(entry, "expectedOutput", source),
     };
+    if (entry.execution === "automated") {
+      return { ...base, files, command: command!, workingDirectory: workingDirectory!, execution: "automated" };
+    }
+    return { ...base, files: [], execution: "manual" };
   };
   const interfaces = value.interfaces as unknown[];
   const domains = value.domains as unknown[];
@@ -486,7 +503,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       } satisfies SuperworkDomain;
     }));
-    environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, domains });
+    environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
   const validationCatalog = domainById.get("project-validation")?.testCatalog;
@@ -499,12 +516,12 @@ export async function loadSuperworkProject(options: { projectName?: string; root
               : [...domainById.values()].some(domain => domain.interfaces.some(contract => contract.id === target.id));
         if (!exists) interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
       }
-      for (const file of entry.files) {
+      if (entry.execution === "automated") for (const file of entry.files) {
         try {
-          const absolute = await resolveContainedPath(projectDir, `Core/${file}`);
+          const absolute = await resolveContainedPath(projectDir, path.posix.join(entry.workingDirectory, file));
           if (!(await stat(absolute)).isFile()) throw new Error("不是文件");
         } catch {
-          interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」引用的测试文件「Core/${file}」不存在或不可读取`);
+          interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」引用的测试文件「${entry.workingDirectory}/${file}」不存在或不可读取`);
         }
       }
     }

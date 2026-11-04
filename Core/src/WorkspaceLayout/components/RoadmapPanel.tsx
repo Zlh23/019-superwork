@@ -13,7 +13,7 @@ const TestWindow = lazy(() => import("@/ProjectValidation/components/TestWindow"
 
 type RoadmapResponse = { document: RoadmapDocument; error?: string };
 type GitHubVersion = { tag: string; commit: string; url: string; summary: string };
-type VersionListResponse = { repository: string; versions: GitHubVersion[]; error?: string };
+type VersionListResponse = { repository: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
 type VersionPlanResponse = { tag: string; commit: string; url: string; launchPlan: LaunchPlan | null; milestones: ProjectMilestone[]; hasSnapshot: boolean; hasLaunchPlan: boolean; error?: string };
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
 function RoadmapRecord({ roadmap, versionMilestoneIds, versionLabel }: { roadmap: RoadmapDocument["roadmap"]; versionMilestoneIds: string[]; versionLabel: string }) {
@@ -51,12 +51,16 @@ function versionOverview(summary: string): string {
   return characters.length <= 12 ? characters.join("") : `${characters.slice(0, 11).join("")}…`;
 }
 
-function VersionSelector({ selected, currentPlan, versions, versionsLoading, versionsError, onSelect }: {
+function VersionSelector({ selected, currentPlan, versions, versionsLoading, versionsError, hasEarlierVersions, earlierVersionsLoading, earlierVersionsError, onLoadEarlier, onSelect }: {
   selected: string;
   currentPlan?: LaunchPlan;
   versions: GitHubVersion[];
   versionsLoading: boolean;
   versionsError: string;
+  hasEarlierVersions: boolean;
+  earlierVersionsLoading: boolean;
+  earlierVersionsError: string;
+  onLoadEarlier: () => void;
   onSelect: (value: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -144,14 +148,20 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
     <button type="button" className="project-plan-version-select__trigger" ref={triggerRef} aria-label={`选择版本，当前为 ${triggerLabel}`} aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => setIsOpen(open => !open)} onKeyDown={handleTriggerKeyDown}>
       <span>{triggerLabel}</span><span aria-hidden="true">⌄</span>
     </button>
-    {isOpen && menuPosition ? createPortal(<div ref={menuRef} className="project-plan-version-select__menu" style={menuPosition} role="listbox" aria-label="选择版本" onKeyDown={handleMenuKeyDown}>
-      {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)}>
-        <span className="project-plan-version-select__option-heading"><strong>{option.version}</strong>{option.isNew ? <small>New</small> : null}</span>
-        {versionOverview(option.summary) ? <span className="project-plan-version-select__option-summary">{versionOverview(option.summary)}</span> : null}
-      </button>)}
-      {versionsLoading ? <p className="project-plan-version-select__message">正在读取 GitHub Tags…</p>
-        : versionsError ? <p className="project-plan-version-select__message" role="status">GitHub Tags 读取失败</p>
+    {isOpen && menuPosition ? createPortal(<div ref={menuRef} className="project-plan-version-select__menu" style={menuPosition} role="dialog" aria-label="选择版本" onKeyDown={handleMenuKeyDown}>
+      <div role="listbox" aria-label="版本">
+        {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)}>
+          <span className="project-plan-version-select__option-heading"><strong>{option.version}</strong>{option.isNew ? <small>New</small> : null}</span>
+          {versionOverview(option.summary) ? <span className="project-plan-version-select__option-summary">{versionOverview(option.summary)}</span> : null}
+        </button>)}
+      </div>
+      {versionsLoading ? <p className="project-plan-version-select__message">正在读取上一版本…</p>
+        : versionsError ? <p className="project-plan-version-select__message" role="status">上一版本读取失败</p>
           : versions.length === 0 ? <p className="project-plan-version-select__message">尚无已推送的 GitHub Tag</p> : null}
+      {hasEarlierVersions && !versionsLoading ? <button type="button" className="project-plan-version-select__more" onClick={onLoadEarlier} disabled={earlierVersionsLoading}>
+        {earlierVersionsLoading ? "正在读取更早版本…" : "显示更早版本"}
+      </button> : null}
+      {earlierVersionsError ? <p className="project-plan-version-select__message" role="status">更早版本读取失败</p> : null}
     </div>, document.body) : null}
   </div>;
 }
@@ -304,10 +314,14 @@ function LaunchPlanView({ plan, milestones, testTree, hasTestRun, testCommit, pr
   </div>;
 }
 
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, taskToolbar }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; taskToolbar: ReactNode }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, taskToolbar }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; taskToolbar: ReactNode }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
+  const [hasEarlierVersions, setHasEarlierVersions] = useState(false);
+  const [earlierVersionsLoading, setEarlierVersionsLoading] = useState(false);
+  const [earlierVersionsLoaded, setEarlierVersionsLoaded] = useState(false);
+  const [earlierVersionsError, setEarlierVersionsError] = useState("");
   const [versionPlan, setVersionPlan] = useState<VersionPlanResponse | null>(null);
   const [selected, setSelected] = useState("current");
   const [error, setError] = useState("");
@@ -379,13 +393,14 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
     const commit = activeVersionPlan?.commit;
     if (!selectedTag || !commit) return;
     const matchingRun = testRuns.find(run => run.commit === commit);
-    if (!matchingRun || (tagTestEvidence?.projectKey === projectKey && tagTestEvidence.tag === selectedTag && tagTestEvidence.runId === matchingRun.runId)) return;
+    const matchingCommit = matchingRun?.commit;
+    if (!matchingRun || !matchingCommit || (tagTestEvidence?.projectKey === projectKey && tagTestEvidence.tag === selectedTag && tagTestEvidence.runId === matchingRun.runId)) return;
     const controller = new AbortController();
     void fetch(`/api/test-runs/${encodeURIComponent(matchingRun.runId)}?${new URLSearchParams({ projectKey })}`, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         const body = await response.json() as { cases?: TestCaseResult[]; error?: string };
         if (!response.ok) throw new Error(body.error || `读取 ${selectedTag} 的测试证据失败`);
-        if (!controller.signal.aborted) setTagTestEvidence({ projectKey, tag: selectedTag, runId: matchingRun.runId, commit: matchingRun.commit, cases: body.cases || [] });
+        if (!controller.signal.aborted) setTagTestEvidence({ projectKey, tag: selectedTag, runId: matchingRun.runId, commit: matchingCommit, cases: body.cases || [] });
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -400,17 +415,37 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/roadmap?${new URLSearchParams({ projectKey, versions: "1" })}`, { cache: "no-store", signal: controller.signal })
+    void fetch(`/api/roadmap?${new URLSearchParams({ projectKey, previous: "1" })}`, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         const body = await response.json() as VersionListResponse;
-        if (!response.ok) throw new Error(body.error || "读取 GitHub Tags 失败");
-        setVersions(body.versions);
+        if (!response.ok) throw new Error(body.error || "读取上一版本失败");
+        setVersions(body.versions ?? []);
+        setHasEarlierVersions(Boolean(body.hasEarlierVersions));
         setVersionsError("");
       })
-      .catch(caught => { if (!controller.signal.aborted) setVersionsError(caught instanceof Error ? caught.message : "读取 GitHub Tags 失败"); })
+      .catch(caught => { if (!controller.signal.aborted) setVersionsError(caught instanceof Error ? caught.message : "读取上一版本失败"); })
       .finally(() => { if (!controller.signal.aborted) setVersionsLoading(false); });
     return () => controller.abort();
   }, [projectKey]);
+
+  const loadEarlierVersions = async () => {
+    const beforeTag = versions[0]?.tag;
+    if (!beforeTag || earlierVersionsLoading || earlierVersionsLoaded) return;
+    setEarlierVersionsLoading(true);
+    setEarlierVersionsError("");
+    try {
+      const response = await fetch(`/api/roadmap?${new URLSearchParams({ projectKey, earlier: "1", beforeTag })}`, { cache: "no-store" });
+      const body = await response.json() as VersionListResponse;
+      if (!response.ok) throw new Error(body.error || "读取更早版本失败");
+      setVersions(current => [...current, ...body.versions.filter(version => !current.some(item => item.tag === version.tag))]);
+      setEarlierVersionsLoaded(true);
+      setHasEarlierVersions(false);
+    } catch (caught) {
+      setEarlierVersionsError(caught instanceof Error ? caught.message : "读取更早版本失败");
+    } finally {
+      setEarlierVersionsLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!selected.startsWith("tag:")) return;
@@ -421,6 +456,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
         const body = await response.json() as VersionPlanResponse;
         if (!response.ok) throw new Error(body.error || `读取 ${tag} 的 Plan 失败`);
         setVersionPlan(body);
+        setVersions(current => current.map(version => version.tag === tag ? { ...version, summary: body.launchPlan?.summary ?? "" } : version));
       })
       .catch(caught => { if (!controller.signal.aborted) setVersionPlan({ tag, commit: "", url: "", launchPlan: null, milestones: [], hasSnapshot: false, hasLaunchPlan: false, error: caught instanceof Error ? caught.message : "读取 Plan 失败" }); });
     return () => controller.abort();
@@ -449,14 +485,18 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
                   : roadmapContent ? <RoadmapRecord roadmap={roadmapContent} versionMilestoneIds={launchPlanToShow?.milestoneIds ?? []} versionLabel={selected === "current" ? currentPlan?.tag ?? "" : selectedTag}/>
                     : <p className="workbench-empty">目前没有项目里程。Agent 可通过 MCP 添加里程并维护状态。</p>}
             </div>
+            {versionsLoading ? <footer className="project-plan-github-status" role="status">正在向 GitHub 拉取上一版本…</footer> : null}
       </section>
       <section className="project-plan-column project-plan-version" aria-label="当前 Plan">
             <header className="project-plan-column__header project-plan-launch-header">
               <div className="project-plan-column__actions">
-                <VersionSelector selected={selected} currentPlan={currentPlan} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} onSelect={setSelected}/>
+                <VersionSelector selected={selected} currentPlan={currentPlan} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} hasEarlierVersions={hasEarlierVersions} earlierVersionsLoading={earlierVersionsLoading} earlierVersionsError={earlierVersionsError} onLoadEarlier={() => void loadEarlierVersions()} onSelect={value => { setSelected(value); onSelectedVersionChange?.(value); }}/>
                 <button type="button" className="project-plan-test-button" onClick={() => setIsTestOpen(true)} aria-haspopup="dialog" aria-expanded={isTestOpen} aria-label={testCounts ? `项目测试：通过 ${testCounts.passed}，失败 ${testCounts.failed}，未测 ${testCounts.untested}` : "项目测试结果读取中"}>
                   <span>项目测试</span>
                   {testCounts ? <small className="project-plan-test-counts" aria-hidden="true"><span>{testCounts.passed}</span><i>/</i><span>{testCounts.failed}</span><i>/</i><span>{testCounts.untested}</span></small> : <small>…</small>}
+                </button>
+                <button type="button" className={`project-plan-comparison-button${comparisonEnabled ? " is-active" : ""}`} onClick={onToggleComparison} aria-pressed={comparisonEnabled} disabled={comparisonLoading} title={comparisonError || (selectedTag ? "将所选历史版本与当前工作区比较" : comparisonEnabled ? `正在与 ${comparisonTag} 比较` : comparisonTag ? `与 ${comparisonTag} 比较` : "与上一已发布版本比较项目文档")}>
+                  {comparisonLoading ? "加载中…" : "比较模式"}
                 </button>
                 {selectedTag && selectedVersion ? <a href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看</a> : null}
               </div>

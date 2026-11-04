@@ -63,11 +63,11 @@ export const testStatusCountsSchema = z.object({
 }).strict();
 
 export const testRunReportSchema = z.object({
-  schemaVersion: z.literal(4),
+  schemaVersion: z.literal(5),
   runId: z.string().regex(/^[a-zA-Z0-9-]{16,80}$/u),
   projectKey: z.string().min(1),
   scope: testRunScopeSchema,
-  commit: z.string().regex(/^[a-f0-9]{7,40}$/iu),
+  commit: z.string().regex(/^[a-f0-9]{7,40}$/iu).nullable(),
   startedAt: z.string().datetime(),
   finishedAt: z.string().datetime(),
   state: testCaseStateSchema,

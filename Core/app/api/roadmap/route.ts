@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listGitHubLaunchVersions, readGitHubLaunchPlan, readProjectRoadmap, RoadmapError } from "@/ProjectData/roadmapService";
+import { listEarlierGitHubLaunchVersions, listGitHubLaunchVersions, listPreviousGitHubLaunchVersion, readGitHubLaunchPlan, readProjectRoadmap, RoadmapError } from "@/ProjectData/roadmapService";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,11 +19,12 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   if (!projectKey) return NextResponse.json({ error: "缺少项目标识" }, { status: 400 });
   try {
-    const data = query.has("versions")
-      ? await listGitHubLaunchVersions(projectKey, query.get("refresh") === "1")
-      : query.has("tag")
-        ? await readGitHubLaunchPlan(projectKey, query.get("tag") || "")
-        : await readProjectRoadmap(projectKey);
+    let data;
+    if (query.has("previous")) data = await listPreviousGitHubLaunchVersion(projectKey, query.get("currentTag") || "");
+    else if (query.has("earlier")) data = await listEarlierGitHubLaunchVersions(projectKey, query.get("beforeTag") || "");
+    else if (query.has("versions")) data = await listGitHubLaunchVersions(projectKey, query.get("refresh") === "1");
+    else if (query.has("tag")) data = await readGitHubLaunchPlan(projectKey, query.get("tag") || "");
+    else data = await readProjectRoadmap(projectKey);
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json(

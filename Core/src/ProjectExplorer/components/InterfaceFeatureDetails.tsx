@@ -5,6 +5,8 @@ import {MarkdownView} from "./MarkdownView";
 import type { SuperworkInterface } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 import { ResizeDivider } from "@/shared/ResizeDivider";
+import { compareEntityLists, type DocumentChange } from "@/ProjectExplorer/documentComparison";
+import { DocumentChangeMarker } from "./DesignDescription";
 
 type ColumnWidths = [number, number, number];
 type ColumnBoundary = 1 | 2;
@@ -38,7 +40,7 @@ function exampleTooltip(markdown:string){
   return match?.[1].trim()||markdown.trim()||"暂无示例";
 }
 
-export function InterfaceFeatureDetails({feature}:{feature:SuperworkInterface}){
+export function InterfaceFeatureDetails({feature,previousFeature,comparisonActive=false,change}:{feature:SuperworkInterface;previousFeature?:SuperworkInterface;comparisonActive?:boolean;change?:DocumentChange}){
   const visibleSignature=feature.subtitle||"";
   const contract=parseInterfaceContractMarkdown(feature.descriptionMarkdown);
   const description=withoutSignatureHeading(contract.description,visibleSignature);
@@ -50,6 +52,21 @@ export function InterfaceFeatureDetails({feature}:{feature:SuperworkInterface}){
     inputExample:contract.inputExample,
     outputExample:contract.outputExample,
   }];
+  const previousContract=previousFeature?parseInterfaceContractMarkdown(previousFeature.descriptionMarkdown):null;
+  const previousOperations=previousFeature?.operations?.length?previousFeature.operations:previousFeature?[{
+    name:previousFeature.subtitle||"调用",
+    input:previousContract?.input||"未定义",
+    output:previousContract?.output||"未定义",
+    description:previousContract?.description||"暂无描述",
+    inputExample:previousContract?.inputExample,
+    outputExample:previousContract?.outputExample,
+  }]:[];
+  const comparedOperations=comparisonActive
+    ? compareEntityLists(
+        (change==="removed"?[]:operations).map((operation,index)=>({...operation,id:`${operation.name}:${index}`})),
+        previousOperations.map((operation,index)=>({...operation,id:`${operation.name}:${index}`})),
+      )
+    : operations.map((operation,index)=>({entity:{...operation,id:`${operation.name}:${index}`},change:undefined}));
   const [columnWidths,setColumnWidths]=useState<ColumnWidths>(INITIAL_COLUMN_WIDTHS);
   const tableWrapRef=useRef<HTMLDivElement>(null);
   const draggingBoundary=useRef<ColumnBoundary|null>(null);
@@ -69,19 +86,21 @@ export function InterfaceFeatureDetails({feature}:{feature:SuperworkInterface}){
   };
   return <section className="interface-feature-details" aria-label="Interface 信息">
     <div className="interface-feature-details__content">
+      <header className="document-detail-heading"><DocumentChangeMarker change={change}/><h2>{feature.title}</h2>{feature.subtitle?<code>{feature.subtitle}</code>:null}</header>
       <div className="interface-feature-details__description">
         <MarkdownView markdown={description||"暂无描述"}/>
+        {comparisonActive&&previousFeature&&previousFeature.descriptionMarkdown!==feature.descriptionMarkdown?<details className="document-previous-content"><summary>上一版本详情</summary><MarkdownView markdown={withoutSignatureHeading(previousContract?.description||"",previousFeature.subtitle)||"暂无描述"}/></details>:null}
       </div>
       <div className="interface-feature-details__table-wrap" ref={tableWrapRef}>
         <table className="interface-feature-details__table">
           <colgroup>{columnWidths.map((width,index)=><col key={index} style={{width:`${width*100}%`}}/>)}</colgroup>
           <thead><tr><th scope="col">名称</th><th scope="col">输入</th><th scope="col">输出</th></tr></thead>
-          <tbody>{operations.map((operation,index)=><tr key={`${operation.name}:${index}`}>
+          <tbody>{comparedOperations.map(({entity:operation,change:operationChange})=><tr key={operation.id} className={operationChange?`document-row-change is-${operationChange}`:undefined}>
             <td>
-              <strong className="interface-feature-details__operation-name" tabIndex={0} title={operation.description}>{operation.name}</strong>
+              <DocumentChangeMarker change={operationChange}/><strong className="interface-feature-details__operation-name" tabIndex={0} title={operation.description}>{operation.name}</strong>
             </td>
-            <td><span className="interface-feature-details__pseudocode" tabIndex={0} title={exampleTooltip(operation.inputExample)}>{operation.input}</span></td>
-            <td><span className="interface-feature-details__pseudocode" tabIndex={0} title={exampleTooltip(operation.outputExample)}>{operation.output}</span></td>
+            <td><span className="interface-feature-details__pseudocode" tabIndex={0} title={exampleTooltip(operation.inputExample||"")}>{operation.input}</span>{operationChange==="modified"?<small className="document-previous-value">原：{previousOperations.find(item=>item.name===operation.name)?.input||"（空）"}</small>:null}</td>
+            <td><span className="interface-feature-details__pseudocode" tabIndex={0} title={exampleTooltip(operation.outputExample||"")}>{operation.output}</span>{operationChange==="modified"?<small className="document-previous-value">原：{previousOperations.find(item=>item.name===operation.name)?.output||"（空）"}</small>:null}</td>
           </tr>)}</tbody>
         </table>
         {[1,2].map(value=>{

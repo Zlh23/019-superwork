@@ -54,11 +54,14 @@
   --color-surface-code-raised: #161b22;
   --color-border-code: #30363d;
   --workbench-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 全工作台只使用这四档语义字号。 */
+  /* 文本字号只按五种语义角色选择。 */
   --font-title: 20px;
   --font-subtitle: 16px;
   --font-body: 14px;
   --font-caption: 12px;
+  --font-compact: 10px;
+  --icon-size-small: 16px;
+  --icon-size: 20px;
   --long-copy-inline-space: 18px;
   --long-copy-scroll-edge-padding: 3px;
   /* 文档阅读语义色 */
@@ -67,7 +70,7 @@
   --semantic-select: #0ea5e9;
 }
 
-.global-hover-tooltip {position:fixed;z-index:2147483647;max-width:min(360px,calc(100vw - 20px));max-height:min(40vh,320px);overflow:auto;scrollbar-gutter:stable;pointer-events:none;padding:6px 9px;border:1px solid rgba(121,136,154,.72);border-radius:5px;background:rgba(22,27,35,.97);box-shadow:0 8px 20px rgba(0,0,0,.42);color:#dce4ef;font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;opacity:1;}
+.global-hover-tooltip {position:fixed;z-index:2147483647;max-width:min(360px,calc(100vw - 20px));max-height:min(40vh,320px);overflow:auto;scrollbar-gutter:stable;pointer-events:none;padding:6px 9px;border:1px solid rgba(121,136,154,.72);border-radius:5px;background:rgba(22,27,35,.97);box-shadow:0 8px 20px rgba(0,0,0,.42);color:#dce4ef;font-size: var(--font-caption);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;opacity:1;}
 .global-hover-tooltip[hidden] {display:none;}
 
 @theme inline {

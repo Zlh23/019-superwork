@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
@@ -8,9 +8,7 @@ import { testRunReportSchema, testRunScopeSchema, type CurrentTestStatus, type T
 import { captureTestSourceFingerprints, isTestCaseFresh, type TestSourceFingerprints } from "./testSourceState";
 
 const coreRoot = path.resolve(process.cwd());
-const repositoryRoot = path.dirname(coreRoot);
 const reportRoot = path.join(coreRoot, "test-results", "superwork-runs");
-const keyPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/u;
 const writeQueues = new Map<string, Promise<unknown>>();
 
 type TestRunIndex = {
@@ -29,7 +27,9 @@ async function withProjectWriteQueue<T>(projectKey: string, operation: () => Pro
 }
 
 function assertProjectKey(value: string): void {
-  if (!keyPattern.test(value)) throw new Error("projectKey 格式无效");
+  if (!value || value === "." || value === ".." || value.startsWith(".") || value.length > 255 || /[\\/\0]/u.test(value)) {
+    throw new Error("projectKey 必须是项目根目录下的直接子目录名");
+  }
 }
 
 function reportDirectory(projectKey: string): string {
@@ -45,33 +45,24 @@ function isReport(value: unknown): value is TestRunReport {
   return testRunReportSchema.safeParse(value).success;
 }
 
-async function discoverTestFiles(): Promise<string[]> {
-  const testRoot = path.join(coreRoot, "test");
-  const files: string[] = [];
-  const visit = async (directory: string): Promise<void> => {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) continue;
-      const absolute = path.join(directory, entry.name);
-      if (entry.isDirectory()) await visit(absolute);
-      else if (entry.isFile() && entry.name.endsWith(".test.mjs")) files.push(path.relative(coreRoot, absolute).split(path.sep).join("/"));
-    }
-  };
-  await visit(testRoot);
-  return files.sort((left, right) => left.localeCompare(right));
+type ResolvedCatalogEntry = NonNullable<ReturnType<typeof testCatalogEntries>[number]>;
+
+function testCatalogEntries(snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>) {
+  const domain = snapshot.environments.flatMap(environment => environment.domains).find(item => item.id === "project-validation");
+  if (!domain?.testCatalog) throw new Error("ProjectValidation 缺少结构化测试目录");
+  return [...domain.testCatalog.interfaces, ...domain.testCatalog.domains, ...domain.testCatalog.environments, ...domain.testCatalog.project];
 }
 
-export async function resolveTestScopeFiles(projectKey: string, scope: TestRunScope): Promise<string[]> {
+async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
   assertProjectKey(projectKey);
   if (!isTestRunScope(scope)) throw new Error("测试目标格式无效");
   const projectDirectory = await resolveProjectDirectory(projectKey);
-  if (path.resolve(projectDirectory) !== repositoryRoot) {
-    throw new Error(`当前 Core 测试包只覆盖其所在项目「${path.basename(repositoryRoot)}」，不能运行「${projectKey}」的项目代码测试`);
-  }
-  if (scope.kind === "project") return discoverTestFiles();
-
   const snapshot = await loadSuperworkProject({ root: projectDirectory });
-  const scopeTargets = new Set<string>([`${scope.kind}:${scope.id}`]);
-  if (scope.kind === "environment") {
+  const scopeTargets = new Set<string>();
+  if (scope.kind === "project") {
+    // Project scope includes every registered test entry.
+  } else if (scope.kind === "environment") {
+    scopeTargets.add(`${scope.kind}:${scope.id}`);
     const environment = snapshot.environments.find(item => item.id === scope.id);
     if (!environment) throw new Error(`找不到 Environment：${scope.id}`);
     for (const domain of environment.domains) {
@@ -79,69 +70,201 @@ export async function resolveTestScopeFiles(projectKey: string, scope: TestRunSc
       for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
     }
   } else if (scope.kind === "domain") {
+    scopeTargets.add(`${scope.kind}:${scope.id}`);
     const domain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === scope.id);
     if (!domain) throw new Error(`找不到 Domain：${scope.id}`);
     for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
-  } else if (!snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)))) {
-    throw new Error(`找不到 Interface：${scope.id}`);
-  }
-
-  const validationDomain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === "project-validation");
-  const catalog = validationDomain?.testCatalog;
-  if (!catalog) throw new Error("ProjectValidation 缺少结构化测试目录");
-  const selected = new Set<string>();
-  for (const entry of [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project]) {
-    if (entry.execution !== "automated" || !entry.targets.some(target => scopeTargets.has(`${target.kind}:${target.id}`))) continue;
-    for (const file of entry.files) {
-      selected.add(file);
+  } else {
+    scopeTargets.add(`${scope.kind}:${scope.id}`);
+    if (!snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)))) {
+      throw new Error(`找不到 Interface：${scope.id}`);
     }
   }
 
-  if (!selected.size) throw new Error(`目标「${scope.id}」没有登记对应的自动化测试文件`);
-  const testRoot = await realpath(path.join(coreRoot, "test"));
-  const files = await Promise.all([...selected].map(async relative => {
-    const absolute = await realpath(path.resolve(coreRoot, relative));
-    if (!absolute.startsWith(`${testRoot}${path.sep}`) || !absolute.endsWith(".test.mjs")) throw new Error(`拒绝执行测试目录以外的文件：${relative}`);
-    return path.relative(coreRoot, absolute).split(path.sep).join("/");
-  }));
-  return [...new Set(files)].sort((left, right) => left.localeCompare(right));
+  const selected = testCatalogEntries(snapshot).filter(entry => scope.kind === "project"
+    || entry.targets.some(target => scopeTargets.has(`${target.kind}:${target.id}`)));
+  if (!selected.length) throw new Error(scope.kind === "project"
+    ? `项目「${projectKey}」没有登记测试目录`
+    : `目标「${scope.id}」没有登记测试目录`);
+  return { projectDirectory, entries: selected };
 }
 
-export async function runProjectTests(projectKey: string, scope: TestRunScope): Promise<TestRunReport> {
-  const files = await resolveTestScopeFiles(projectKey, scope);
-  if (!files.length) throw new Error("项目测试目录中没有可运行的测试文件");
-  const runId = randomUUID();
-  const runScript = path.join(coreRoot, "test", "run-tests.mjs");
+export async function resolveTestScopeFiles(projectKey: string, scope: TestRunScope): Promise<string[]> {
+  const { entries } = await resolveTestScopeEntries(projectKey, scope);
+  return [...new Set(entries.flatMap(entry => entry.execution === "automated"
+    ? entry.files.map(file => path.posix.join(entry.workingDirectory, file)) : []))]
+    .sort((left, right) => left.localeCompare(right));
+}
+
+const MAX_RUN_MS = 100_000;
+const MAX_ENTRY_MS = 75_000;
+const MAX_OUTPUT_CHARS = 10_000;
+
+/** Internal execution limits; the MCP operation always uses the bounded production defaults. */
+export type ProjectTestExecutionLimits = { maxRunMs?: number; maxEntryMs?: number };
+
+function appendOutput(current: string, chunk: Buffer): string {
+  return `${current}${chunk.toString("utf8")}`.slice(-MAX_OUTPUT_CHARS);
+}
+
+function stopChildProcess(child: ReturnType<typeof spawn>, signal: NodeJS.Signals): void {
+  if (!child.pid) return;
+  try { process.kill(process.platform === "win32" ? child.pid : -child.pid, signal); }
+  catch (error) {
+    if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ESRCH") throw error;
+  }
+}
+
+async function executeCatalogEntry(projectDirectory: string, projectKey: string, runId: string, entry: ResolvedCatalogEntry, timeoutMs: number): Promise<{
+  exitCode: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; timedOut: boolean; durationMs: number; error?: string;
+}> {
+  if (entry.execution !== "automated") throw new Error(`${entry.id}: 执行器只能运行 automated 测试`);
+  const startedAt = Date.now();
+  const root = await realpath(projectDirectory);
+  const workingDirectory = await realpath(path.resolve(root, entry.workingDirectory));
+  if (workingDirectory !== root && !workingDirectory.startsWith(`${root}${path.sep}`)) {
+    throw new Error(`${entry.id}: workingDirectory 越出项目根目录`);
+  }
+  for (const file of entry.files) {
+    const absolute = await realpath(path.resolve(workingDirectory, file));
+    if (absolute !== root && !absolute.startsWith(`${root}${path.sep}`)) throw new Error(`${entry.id}: 测试文件越出项目根目录：${file}`);
+  }
+
   let stdout = "";
   let stderr = "";
-  const appendTail = (existing: string, chunk: Buffer) => `${existing}${chunk.toString("utf8")}`.slice(-20_000);
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
-    const child = spawn(process.execPath, [runScript, "--scope-json", JSON.stringify(scope), "--files-json", JSON.stringify(files)], {
-      cwd: coreRoot,
-      env: { ...process.env, SUPERWORK_TEST_RUN_ID: runId, SUPERWORK_PROJECT_KEY: projectKey },
-      stdio: ["ignore", "pipe", "pipe"],
+  let timedOut = false;
+  const executable = entry.command[0];
+  const args = [...entry.command.slice(1), ...entry.files];
+  const result = await new Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
+      const child = spawn(executable, args, {
+        cwd: workingDirectory,
+        shell: false,
+        detached: process.platform !== "win32",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          SUPERWORK_TEST_PROJECT_KEY: projectKey,
+          SUPERWORK_TEST_RUN_ID: runId,
+          SUPERWORK_TEST_ID: entry.id,
+          SUPERWORK_TEST_TARGETS: JSON.stringify(entry.targets),
+          SUPERWORK_TEST_EXPECTED_OUTPUT: entry.expectedOutput,
+        },
+      });
+      let settled = false;
+      let forceKill: NodeJS.Timeout | undefined;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        stopChildProcess(child, "SIGTERM");
+        forceKill = setTimeout(() => stopChildProcess(child, "SIGKILL"), 1500);
+        forceKill.unref();
+      }, timeoutMs);
+      child.stdout.on("data", (chunk: Buffer) => { stdout = appendOutput(stdout, chunk); });
+      child.stderr.on("data", (chunk: Buffer) => { stderr = appendOutput(stderr, chunk); });
+      child.once("error", error => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (forceKill) clearTimeout(forceKill);
+        reject(error);
+      });
+      child.once("close", (code, signal) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (forceKill) clearTimeout(forceKill);
+        resolve({ exitCode: code, signal });
+      });
     });
-    let timedOut = false;
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGTERM");
-      setTimeout(() => child.kill("SIGKILL"), 1500).unref();
-    }, 75_000);
-    child.stdout.on("data", (chunk: Buffer) => { stdout = appendTail(stdout, chunk); });
-    child.stderr.on("data", (chunk: Buffer) => { stderr = appendTail(stderr, chunk); });
-    child.once("error", error => { clearTimeout(timeout); reject(error); });
-    child.once("close", (code, signal) => {
-      clearTimeout(timeout);
-      if (timedOut) reject(new Error("测试运行超过 75 秒，已终止"));
-      else resolve({ code, signal });
-    });
-  });
+  return { ...result, stdout, stderr, timedOut, durationMs: Date.now() - startedAt };
+}
 
-  try { return await readProjectTestRun(projectKey, runId); }
-  catch (error) {
-    const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n").slice(-4000);
-    throw new Error(`测试进程退出（${exit.code ?? exit.signal ?? "未知状态"}），没有生成可读取报告。${detail ? `\n${detail}` : error instanceof Error ? `\n${error.message}` : ""}`);
+export async function runProjectTests(projectKey: string, scope: TestRunScope, limits: ProjectTestExecutionLimits = {}): Promise<TestRunReport> {
+  const { projectDirectory, entries } = await resolveTestScopeEntries(projectKey, scope);
+  const sourceState = await captureTestSourceFingerprints(projectKey);
+  const runId = randomUUID();
+  const startedAt = new Date().toISOString();
+  const git = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectDirectory, encoding: "utf8", timeout: 2000 });
+  const commit = git.status === 0 && /^[a-f0-9]{7,40}$/iu.test(git.stdout.trim()) ? git.stdout.trim() : null;
+  const cases: TestCaseResult[] = [];
+  const maxRunMs = limits.maxRunMs ?? MAX_RUN_MS;
+  const maxEntryMs = limits.maxEntryMs ?? MAX_ENTRY_MS;
+  const runDeadline = Date.now() + maxRunMs;
+  let timedOut = false;
+  for (const entry of entries) {
+    const sourceScopes = entry.targets.map(target => `${target.kind}:${target.id}`);
+    if (entry.execution === "manual") {
+      cases.push({
+        testId: entry.id, title: entry.title, state: "untested", expectedOutput: entry.expectedOutput,
+        actualOutput: "这是人工测试；项目测试执行器不会自动运行。", targetIds: entry.targets.map(target => target.id),
+        sourceScopes, requiresReview: false, review: { state: "not-required" },
+        events: [{ type: "test:untested", message: "这是人工测试；项目测试执行器不会自动运行。", at: new Date().toISOString() }],
+      });
+      continue;
+    }
+    const remaining = runDeadline - Date.now();
+    if (remaining <= 0) {
+      timedOut = true;
+      cases.push({
+        testId: entry.id, title: entry.title, state: "untested", expectedOutput: entry.expectedOutput,
+        actualOutput: "全局测试运行时限已到；该测试条目未启动。", targetIds: entry.targets.map(target => target.id),
+        sourceScopes, requiresReview: false, review: { state: "not-required" },
+        events: [{ type: "test:untested", message: "全局测试运行时限已到；该测试条目未启动。", at: new Date().toISOString() }],
+      });
+      continue;
+    }
+    let result: Awaited<ReturnType<typeof executeCatalogEntry>>;
+    try {
+      result = await executeCatalogEntry(projectDirectory, projectKey, runId, entry, Math.min(maxEntryMs, remaining));
+    } catch (error) {
+      result = {
+        exitCode: 126, signal: null, stdout: "", stderr: "", timedOut: false,
+        durationMs: 0,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    const state = result.exitCode === 0 && !result.timedOut ? "passed" : "failed";
+    const output = [
+      `工作目录：${entry.workingDirectory}`,
+      `命令参数：${JSON.stringify([...entry.command, ...entry.files])}`,
+      `退出码：${result.exitCode ?? result.signal ?? "unknown"}${result.timedOut ? "（超时终止）" : ""}`,
+      result.error ? `启动错误：${result.error}` : "",
+      result.stdout.trim() ? `stdout:\n${result.stdout.trim()}` : "",
+      result.stderr.trim() ? `stderr:\n${result.stderr.trim()}` : "",
+    ].filter(Boolean).join("\n\n").slice(-20_500);
+    cases.push({
+      testId: entry.id, title: entry.title, file: entry.files.length === 1 ? `${entry.workingDirectory}/${entry.files[0]}` : undefined,
+      state, expectedOutput: entry.expectedOutput, actualOutput: output, durationMs: result.durationMs,
+      targetIds: entry.targets.map(target => target.id), sourceScopes, requiresReview: false,
+      review: { state: "not-required" },
+      events: [
+        ...(result.stdout.trim() ? [{ type: "test:stdout", message: result.stdout.trim() }] : []),
+        ...(result.stderr.trim() ? [{ type: "test:stderr", message: result.stderr.trim() }] : []),
+        ...(result.error ? [{ type: "test:spawn-error", message: result.error }] : []),
+        { type: state === "passed" ? "test:pass" : "test:fail", message: output, at: new Date().toISOString() },
+      ],
+    });
   }
+
+  const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
+  for (const item of cases) summary[item.state] += 1;
+  const complete = !timedOut;
+  const report: TestRunReport = {
+    schemaVersion: 5,
+    runId,
+    projectKey,
+    scope,
+    commit,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    state: !complete ? "untested" : summary.failed ? "failed" : summary.untested ? "untested" : "passed",
+    exitCode: complete ? (summary.failed ? 1 : 0) : 124,
+    complete,
+    summary,
+    sourceFingerprints: sourceState.fingerprints,
+    cases,
+  };
+  await ingestTestRun(report);
+  return report;
 }
 
 function testRunIndexPath(projectKey: string): string {
@@ -226,7 +349,7 @@ async function loadTestRunIndexUnlocked(projectKey: string): Promise<TestRunInde
 
 async function persistReportUnlocked(report: TestRunReport): Promise<void> {
   assertProjectKey(report.projectKey);
-  if (!/^[a-f0-9]{7,40}$/iu.test(report.commit)) throw new Error("commit 必须是 Git SHA");
+  if (report.commit !== null && !/^[a-f0-9]{7,40}$/iu.test(report.commit)) throw new Error("commit 必须是 Git SHA 或 null");
   const directory = reportDirectory(report.projectKey);
   await mkdir(directory, { recursive: true });
   const index = await loadTestRunIndexUnlocked(report.projectKey);
@@ -289,10 +412,20 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
     try { return await readProjectTestRun(projectKey, runId); }
     catch { return null; }
   }));
+  const supersededGeneratedIds = new Set<string>();
+  for (const report of reports) {
+    if (!report) continue;
+    for (const testCase of report.cases) {
+      if (!testCase.file || !testCase.title) continue;
+      const generatedId = `${testCase.file}#${testCase.title}`;
+      if (testCase.testId !== generatedId) supersededGeneratedIds.add(generatedId);
+    }
+  }
   const latestCases = new Map<string, { result: TestCaseResult; report: TestRunReport }>();
   for (const report of reports) {
     if (!report) continue;
     for (const testCase of report.cases) {
+      if (supersededGeneratedIds.has(testCase.testId)) continue;
       const pointer = index.latestCases[testCase.testId];
       if (pointer?.runId === report.runId) latestCases.set(testCase.testId, { result: testCase, report });
     }

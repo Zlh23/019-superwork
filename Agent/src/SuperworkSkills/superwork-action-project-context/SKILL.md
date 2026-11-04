@@ -12,7 +12,7 @@ The user request, repository path, and requested scope.
 ## Procedure
 
 1. Confirm the repository and project key; inspect `git status`, recent commit, and existing diffs without discarding them.
-2. Read the current Project map and diagnostics through the project's MCP. Read the current Roadmap/Plan and the relevant entity records; use project search to navigate, not to claim completeness.
+2. Check whether `.Superwork/project.json` exists. When it exists, read the current Project map and diagnostics through the project's MCP, then read the current Roadmap/Plan and relevant entity records; use project search to navigate, not to claim completeness. When it is absent, report that no project records or Plan exist and inspect repository-level context without pretending to have read them. If the user wants this existing codebase documented, hand off to `superwork-action-project-document-bootstrap`.
 3. Read Agent Environment Skills and applicable ProjectValidation records. For a source claim, locate the actual source and caller.
 4. Read current test status and recent run summaries where available. Distinguish untested/stale evidence from a failure and from an old pass.
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, realpath as fsRealpath, rename as fsRename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, realpath as fsRealpath, rename as fsRename, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -42,10 +42,17 @@ async function copySnakeUnderCatalog() {
   ));
   const projectRecordPath = path.join(root, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 7;
+  projectRecord.schemaVersion = 8;
   projectRecord.purposeMarkdown ||= "A project workbench.";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
+  const environmentDir = path.join(root, ".Superwork/environments");
+  for (const name of await readdir(environmentDir)) {
+    const environmentPath = path.join(environmentDir, name);
+    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
+    environment.dependencies = [];
+    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
+  }
   await writeFile(path.join(root, "AGENTS.md"), "# test\n");
   return { catalog, projectKey, root };
 }
@@ -268,19 +275,22 @@ test("单项数组补丁只更新选中的 Interface operation", async t => {
 
   const domainPath = path.join(catalog, projectKey, ".Superwork/domains/snake-game-service.json");
   const fixture = JSON.parse(await readFile(domainPath, "utf8"));
-  fixture.interfaces.find(item => item.id === "snake-backend-http-api").operations = [{
+  const interfaceId = "snake-game-http-api";
+  const fixtureContract = fixture.interfaces.find(item => item.id === interfaceId);
+  assert.ok(fixtureContract, "Test Snake fixture must expose the documented game HTTP contract");
+  fixtureContract.operations = [{
     name: "createGame",
-    input: "CreateGameRequest",
-    output: "GameSnapshot",
+    input: "POST /api/games",
+    output: "HTTP 201 GameSnapshot",
     description: "创建一局游戏并返回初始状态。",
-    inputExample: "{}",
+    inputExample: "POST /api/games {}",
     outputExample: "{ id: 'game-1', status: 'active' }",
   }, {
-    name: "readGame",
-    input: "{ id: string }",
-    output: "GameSnapshot",
+    name: "getGame",
+    input: "GET /api/games/{id}",
+    output: "HTTP 200 GameSnapshot",
     description: "读取指定游戏状态。",
-    inputExample: "{ id: 'game-1' }",
+    inputExample: "GET /api/games/game-1",
     outputExample: "{ id: 'game-1', status: 'active' }",
   }];
   await writeFile(domainPath, JSON.stringify(fixture, null, 2));
@@ -288,7 +298,7 @@ test("单项数组补丁只更新选中的 Interface operation", async t => {
 
   const before = await readDocument({ projectKey, kind: "domain", id: "snake-game-service" });
   const domain = before.content;
-  const contract = domain.interfaces.find(item => item.id === "snake-backend-http-api");
+  const contract = domain.interfaces.find(item => item.id === interfaceId);
   const operation = contract.operations[0];
   const originalDescription = operation.description;
   const updatedDescription = `${originalDescription} 单项补丁。`;
@@ -296,7 +306,7 @@ test("单项数组补丁只更新选中的 Interface operation", async t => {
     op: "set_entity_item_fields",
     domainId: "snake-game-service",
     entityKind: "interface",
-    entityId: "snake-backend-http-api",
+    entityId: interfaceId,
     collection: "operations",
     itemKey: operation.name,
     changes: { description: updatedDescription },
@@ -304,9 +314,9 @@ test("单项数组补丁只更新选中的 Interface operation", async t => {
   assert.deepEqual(result.diagnostics, { errors: baseline.rootErrors, warnings: baseline.rootWarnings });
 
   const after = await readDocument({ projectKey, kind: "domain", id: "snake-game-service" });
-  const updatedContract = after.content.interfaces.find(item => item.id === "snake-backend-http-api");
-  assert.equal(updatedContract.operations[0].description, updatedDescription);
-  assert.deepEqual(updatedContract.operations.slice(1), contract.operations.slice(1));
+  const savedContract = after.content.interfaces.find(item => item.id === interfaceId);
+  assert.equal(savedContract.operations[0].description, updatedDescription);
+  assert.deepEqual(savedContract.operations.slice(1), contract.operations.slice(1));
 });
 
 test("项目图将跨 Domain 回调保存为无方向语义的双向关系，且拒绝悬空端点", async t => {

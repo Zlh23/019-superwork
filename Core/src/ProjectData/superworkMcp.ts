@@ -5,6 +5,7 @@ import {
   DocumentPathError,
   DocumentValidationError,
   applyProjectPatch,
+  initializeProjectDocuments,
   listProjectsForMcp,
   readEntity,
   readEntityContext,
@@ -80,6 +81,25 @@ const projectSearchScopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }).strict(),
   z.object({ kind: z.literal("domain"), id: z.string().min(1) }).strict(),
 ]);
+const projectInitializationSchema = z.object({
+  projectKey: z.string().trim().min(1).max(200).describe("已存在的项目目录名"),
+  name: z.string().trim().min(1).max(200),
+  purposeMarkdown: z.string().trim().min(1),
+  startupInstructionsMarkdown: z.string().trim().min(1),
+  environments: z.array(z.object({
+    id: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(1).max(100),
+    introduction: z.string().trim().min(1),
+    dependencies: z.array(z.string().trim().min(1)).max(100),
+    domains: z.array(z.object({
+      id: z.string().trim().min(1).max(100),
+      name: z.string().trim().min(1).max(100),
+      intro: z.string().trim().min(1),
+      accent: z.string().regex(/^#[0-9a-f]{6}$/iu),
+    }).strict()).max(100),
+  }).strict()).min(1).max(50),
+  externalEnvironments: z.array(z.object({ id: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(200) }).strict()).max(100).optional(),
+}).strict();
 
 function textResult(payload: unknown, isError = false) {
   return {
@@ -105,6 +125,22 @@ function toolError(error: unknown) {
 }
 
 export function registerSuperworkMcpTools(server: McpServer): void {
+  server.registerTool(
+    "initialize_project_documents",
+    {
+      title: "初始化 Superwork 项目文档",
+      description: "为已有源码目录且尚无 .Superwork/project.json 的项目，一次性串行创建 Project、Environment、Domain 文档及空 Roadmap。Core 会先在临时目录校验完整文档集，再原子提交；已初始化项目不会被覆盖。Data、Feature、Interface 可在初始化后通过 apply_project_patch 添加。",
+      inputSchema: projectInitializationSchema,
+    },
+    async (input) => {
+      try {
+        return textResult(await initializeProjectDocuments(input));
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+
   server.registerTool(
     "list_projects",
     {

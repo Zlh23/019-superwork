@@ -5,7 +5,7 @@ description: Implements an authorized Superwork project change while keeping the
 
 # Project Implementation Flow
 
-1. Load `superwork-action-project-context` to identify the project, current Plan, relevant records, source, tests, and existing worktree changes.
+1. Load `superwork-action-project-context` to identify the project, current Plan, relevant records, source, tests, and existing worktree changes. If the request is to document an existing codebase and `.Superwork/project.json` is absent, load `superwork-action-project-document-bootstrap` to establish and complete the project records before continuing implementation.
 2. Read ProjectValidation's `project-validation-rules` and applicable test definitions. Treat those records as the project's policy authority.
 3. Before changing Features or source, use `superwork-action-document-patch` to add or refine the current Plan task, acceptance criteria, related documents, and test targets.
 4. Use `superwork-action-relationship-trace` when the change crosses Domain or Environment boundaries. Align the real contract, caller, and project graph before implementation.

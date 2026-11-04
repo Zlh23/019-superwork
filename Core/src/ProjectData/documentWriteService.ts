@@ -1,4 +1,6 @@
 import path from "node:path";
+import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import {
   cleanupStagedDocumentWrite,
   commitStagedDocumentWrites,
@@ -25,6 +27,7 @@ import {
   resolveProjectDirectory,
 } from "@/ProjectData/localWorkspaceData";
 import type { SuperworkProjectData } from "@/ProjectData/localWorkspaceContract";
+import { emptyRoadmapDocument } from "@/ProjectData/roadmapContract";
 
 export type DocumentKind = "project" | "environment" | "domain";
 
@@ -84,6 +87,21 @@ export type ProjectPatch =
       interfaceBinding?: { definitionDomainId: string; callers: Array<{ domainId?: string; externalEnvironmentId?: string }>; bidirectional?: boolean };
     }
   | { op: "remove_entity"; domainId: string; entityKind: "data" | "feature" | "interface"; entityId: string };
+
+export type ProjectInitialization = {
+  projectKey: string;
+  name: string;
+  purposeMarkdown: string;
+  startupInstructionsMarkdown: string;
+  environments: Array<{
+    id: string;
+    name: string;
+    introduction: string;
+    dependencies: string[];
+    domains: Array<{ id: string; name: string; intro: string; accent: string }>;
+  }>;
+  externalEnvironments?: Array<{ id: string; name: string }>;
+};
 
 /** Project-level serial queue for MCP/document reads and writes (prevents observing mid-commit state). */
 const projectQueues = new Map<string, Promise<unknown>>();
@@ -251,7 +269,7 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
-    case "environment": return new Set(["name", "introduction"]);
+    case "environment": return new Set(["name", "introduction", "dependencies"]);
     case "domain": return new Set(["name", "intro", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
     case "feature": return new Set(["title", "sections"]);
@@ -270,7 +288,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
     };
   }
   if (target.kind === "environment") {
-    return { id: record.id, name: record.name, introduction: record.introduction, domainIds: record.domainIds };
+    return { id: record.id, name: record.name, introduction: record.introduction, dependencies: record.dependencies, domainIds: record.domainIds };
   }
   if (target.kind === "domain") {
     return {
@@ -802,6 +820,135 @@ export async function applyProjectPatch(
   changes: ProjectPatch[],
 ) {
   return enqueueProjectOp(projectKey, () => applyProjectPatchLocked(projectKey, changes));
+}
+
+function assertSafeRecordId(value: string, label: string): void {
+  if (!value.trim() || value === "." || value === ".." || /[\\/\0]/u.test(value)) {
+    throw new DocumentValidationError(`${label} 必须是非空且不包含路径分隔符的 ID`);
+  }
+}
+
+async function initializeProjectDocumentsLocked(input: ProjectInitialization) {
+  const projectDir = await resolveProjectDirectory(input.projectKey);
+  const target = path.join(projectDir, ".Superwork");
+  try {
+    await lstat(target);
+    throw new DocumentConflictError(`项目「${input.projectKey}」已经存在 .Superwork 文档，拒绝覆盖`, "already-initialized");
+  } catch (error) {
+    if (error instanceof DocumentConflictError) throw error;
+    if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+  }
+
+  if (!input.environments.length) throw new DocumentValidationError("初始化至少需要一个 Environment");
+  const environmentIds = new Set<string>();
+  const environmentNames = new Set<string>();
+  const domainIds = new Set<string>();
+  const graphEnvironments: Array<{ id: string; name: string }> = [];
+  const graphDomains: Array<{ id: string; environmentId: string; name: string; accent: string }> = [];
+  const environmentDocuments: Array<Record<string, unknown>> = [];
+  const domainDocuments: Array<Record<string, unknown>> = [];
+
+  for (const environment of input.environments) {
+    assertSafeRecordId(environment.id, "Environment ID");
+    if (environmentIds.has(environment.id)) throw new DocumentValidationError(`Environment ID「${environment.id}」重复`);
+    if ([...environmentNames].some(name => name.toLocaleLowerCase() === environment.name.toLocaleLowerCase())) throw new DocumentValidationError(`Environment 名称「${environment.name}」重复或仅大小写不同`);
+    if (!environment.name.trim() || environment.name.startsWith(".") || environment.name === ".." || /[\\/\0]/u.test(environment.name)) throw new DocumentValidationError(`Environment 名称「${environment.name}」不适合作为目录名称`);
+    environmentIds.add(environment.id);
+    environmentNames.add(environment.name);
+    graphEnvironments.push({ id: environment.id, name: environment.name });
+    const localDomainIds: string[] = [];
+    const localDomainNames = new Set<string>();
+    for (const domain of environment.domains) {
+      assertSafeRecordId(domain.id, "Domain ID");
+      if (domainIds.has(domain.id)) throw new DocumentValidationError(`Domain ID「${domain.id}」重复`);
+      if ([...localDomainNames].some(name => name.toLocaleLowerCase() === domain.name.toLocaleLowerCase())) throw new DocumentValidationError(`Environment「${environment.name}」中的 Domain 名称「${domain.name}」重复或仅大小写不同`);
+      if (!domain.name.trim() || domain.name.startsWith(".") || domain.name === ".." || /[\\/\0]/u.test(domain.name)) throw new DocumentValidationError(`Domain 名称「${domain.name}」不适合作为目录名称`);
+      if (!/^#[0-9a-f]{6}$/iu.test(domain.accent)) throw new DocumentValidationError(`Domain「${domain.id}」的 accent 必须是六位十六进制颜色`);
+      domainIds.add(domain.id);
+      localDomainNames.add(domain.name);
+      localDomainIds.push(domain.id);
+      graphDomains.push({ id: domain.id, environmentId: environment.id, name: domain.name, accent: domain.accent });
+      domainDocuments.push({ id: domain.id, environmentId: environment.id, name: domain.name, intro: domain.intro, data: [], features: [], interfaces: [] });
+    }
+    environmentDocuments.push({
+      id: environment.id,
+      name: environment.name,
+      file: `.Superwork/environments/${environment.id}.json`,
+      introduction: environment.introduction,
+      dependencies: environment.dependencies,
+      domainIds: localDomainIds,
+    });
+  }
+
+  const externalEnvironments = input.externalEnvironments ?? [];
+  const externalIds = new Set<string>();
+  for (const external of externalEnvironments) {
+    assertSafeRecordId(external.id, "外部 Environment ID");
+    if (!external.name.trim()) throw new DocumentValidationError("外部 Environment 名称不能为空");
+    if (externalIds.has(external.id) || environmentIds.has(external.id)) throw new DocumentValidationError(`Environment ID「${external.id}」重复`);
+    externalIds.add(external.id);
+  }
+
+  const projectDocument = {
+    schemaVersion: 8,
+    id: input.projectKey,
+    name: input.name,
+    purposeMarkdown: input.purposeMarkdown,
+    startupInstructionsMarkdown: input.startupInstructionsMarkdown,
+    environmentIds: [...environmentIds],
+    projectGraph: {
+      environments: graphEnvironments,
+      externalEnvironments,
+      domains: graphDomains,
+      interfaces: [],
+      callbackRelations: [],
+    },
+  };
+  const tempName = `.superwork-init-${randomUUID()}`;
+  const tempRoot = path.join(projectDir, tempName);
+  const tempData = path.join(tempRoot, ".Superwork");
+  try {
+    await mkdir(path.join(tempData, "environments"), { recursive: true });
+    await mkdir(path.join(tempData, "domains"), { recursive: true });
+    await writeFile(path.join(tempData, "project.json"), `${JSON.stringify(projectDocument, null, 2)}\n`, { flag: "wx" });
+    await writeFile(path.join(tempData, "roadmap.json"), `${JSON.stringify(emptyRoadmapDocument(), null, 2)}\n`, { flag: "wx" });
+    for (const environment of environmentDocuments) {
+      await writeFile(path.join(tempData, "environments", `${environment.id}.json`), `${JSON.stringify(environment, null, 2)}\n`, { flag: "wx" });
+    }
+    for (const domain of domainDocuments) {
+      await writeFile(path.join(tempData, "domains", `${String(domain.id)}.json`), `${JSON.stringify(domain, null, 2)}\n`, { flag: "wx" });
+    }
+
+    // Provide empty source roots in staging so Core validates the exact Environment/Domain layout
+    // without copying the project's existing source tree into the temporary directory.
+    for (const environment of input.environments) {
+      await mkdir(path.join(tempRoot, environment.name), { recursive: true });
+      for (const domain of environment.domains) {
+        const sourceDir = path.join(tempRoot, environment.name, "src", domain.name);
+        await mkdir(sourceDir, { recursive: true });
+        await writeFile(path.join(sourceDir, ".keep"), "", { flag: "wx" });
+      }
+    }
+    await writeFile(path.join(tempRoot, "AGENTS.md"), "# Staged validation marker\n", { flag: "wx" });
+    const snapshot = await loadSuperworkProject({ root: tempRoot, includeSourceLineCounts: false });
+    if (snapshot.rootErrors.length) throw new DocumentValidationError(`初始化文档未通过 Core 校验：${snapshot.rootErrors.join("；")}`);
+    await rename(tempData, target);
+    const committed = await loadSuperworkProject({ projectName: input.projectKey, includeSourceLineCounts: false });
+    return {
+      projectKey: input.projectKey,
+      created: [".Superwork/project.json", ".Superwork/roadmap.json", ...environmentDocuments.map(item => String(item.file)), ...domainDocuments.map(item => `.Superwork/domains/${String(item.id)}.json`)],
+      diagnostics: { errors: committed.rootErrors.length, warnings: committed.rootWarnings.length },
+    };
+  } catch (error) {
+    if (error instanceof DocumentValidationError || error instanceof DocumentPathError || error instanceof DocumentConflictError) throw error;
+    throw new DocumentCommitError(`初始化 Superwork 项目失败：${error instanceof Error ? error.message : String(error)}`, error);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+}
+
+export async function initializeProjectDocuments(input: ProjectInitialization) {
+  return enqueueProjectOp(input.projectKey, () => initializeProjectDocumentsLocked(input));
 }
 
 export async function updateDocuments(updates: DocumentUpdate[]): Promise<DocumentUpdateResult[]> {

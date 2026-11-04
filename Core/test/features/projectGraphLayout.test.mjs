@@ -201,9 +201,10 @@ test('跨 Environment Interface 保留在声明方 Domain，并连接到调用�
   assert.equal(interfaceNodes.some(node => node.id === 'interface:core-mcp'), false, 'Core 声明的接口不能伪装成 Agent 自己定义的契约');
 
   const peerCore = peerNodes[0];
-  const coreDomain = peerCore.children.find(node => node.id === 'domain:core-api');
-  const coreInterface = coreDomain.children.find(node => node.id === 'interface:core-mcp');
-  assert.ok(coreInterface, '对端 Domain 预览应展示它实际声明的外部 Interface');
+  const coreInterface = peerCore.children.find(node => node.id === 'interface:core-mcp');
+  assert.ok(coreInterface, '对端 Environment 应直接展示它实际声明的外部 Interface');
+  assert.equal(peerCore.children.some(node => node.id.startsWith('domain:')), false, '对端 Environment 不应展开或展示其内部 Domain');
+  assert.equal(coreInterface.superworkAccent, '#46a0d0', '对端 Interface 保留其定义 Domain 的颜色');
   assert.equal(coreInterface.height, ordinaryTag.height, '外部 Interface 与普通 Interface 高度一致');
 
   const edges = input.edges;

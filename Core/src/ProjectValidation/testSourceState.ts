@@ -19,15 +19,13 @@ function targetKey(kind: string, id: string): string {
 }
 
 const PROJECT_WIDE_FILES = [
-  "Core/package.json",
-  "Core/package-lock.json",
-  "Core/tsconfig.json",
-  "Core/next.config.ts",
-  "Core/scripts/test-run-gate.mjs",
-  "Core/test/run-tests.mjs",
-  "Core/test/reporters/superworkReporter.mjs",
   ".Superwork/project.json",
   ".Superwork/domains/project-validation.json",
+];
+const TEST_RUNTIME_CONFIG_FILES = [
+  "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
+  "pyproject.toml", "poetry.lock", "requirements.txt", "Pipfile", "Pipfile.lock", "pytest.ini", "tox.ini",
+  "Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "composer.json", "composer.lock",
 ];
 
 export async function captureTestSourceFingerprints(projectKey: string): Promise<{ projectId: string; fingerprints: TestSourceFingerprints; revision: string }> {
@@ -72,9 +70,13 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
   const catalog = validation?.testCatalog;
   if (!catalog) throw new Error("ProjectValidation 缺少结构化 testCatalog，无法绑定测试证据到源码状态");
   const entries = [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project].filter(entry => entry.execution === "automated");
+  const runtimeConfigs = new Set<string>();
   for (const entry of entries) {
-    const testFiles = entry.files.map(file => `Core/${file}`);
+    const testFiles = entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file));
     addPaths(allTestFiles, testFiles);
+    for (const configFile of TEST_RUNTIME_CONFIG_FILES) {
+      runtimeConfigs.add(path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), configFile));
+    }
     for (const target of entry.targets) {
       const key = targetKey(target.kind, target.id);
       const scopeFiles = filesByScope.get(key);
@@ -84,9 +86,9 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
   }
   addPaths(filesByScope.get(`project:${snapshot.project.id}`)!, allTestFiles);
 
-  for (const scopeFiles of filesByScope.values()) addPaths(scopeFiles, PROJECT_WIDE_FILES);
+  for (const scopeFiles of filesByScope.values()) addPaths(scopeFiles, [...PROJECT_WIDE_FILES, ...runtimeConfigs]);
 
-  const allPaths = new Set([...allSourceFiles, ...allTestFiles, ...PROJECT_WIDE_FILES, ...[...filesByScope.values()].flatMap(files => [...files])]);
+  const allPaths = new Set([...allSourceFiles, ...allTestFiles, ...PROJECT_WIDE_FILES, ...runtimeConfigs, ...[...filesByScope.values()].flatMap(files => [...files])]);
   const fileDigests = new Map<string, string>();
   await Promise.all([...allPaths].map(async relative => {
     const absolute = path.resolve(root, relative);

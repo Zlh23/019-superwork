@@ -2,7 +2,7 @@
   "id": "project-data",
   "environmentId": "core",
   "name": "ProjectData",
-  "intro": "负责本地项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Launch Plan，通过本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。向 WorkspaceLayout 提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
+  "intro": "负责本地项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Launch Plan，通过本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。比较模式开启时按需读取上一已发布 Tag 的不可变文档快照，供工作台比较右侧文档；不读取源码正文用于版本比较。向 WorkspaceLayout 提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
   "data": [
     {
       "id": "local-project-catalog",
@@ -120,7 +120,7 @@
       "id": "environment-document",
       "title": "Environment 文档记录",
       "subtitle": "EnvironmentRecord",
-      "descriptionMarkdown": "存放在 `.Superwork/environments/` 下的 Environment 索引记录，声明 Environment 名称、介绍和所属 Domain。",
+      "descriptionMarkdown": "存放在 `.Superwork/environments/` 下的 Environment 记录，声明 Environment 名称、职责简介、运行或实现所需的外部前提，以及所属 Domain。`dependencies` 描述外部软件、服务或资源（例如 Python、GitHub），不是与其他 Environment 的调用关系。",
       "fields": [
         {
           "name": "id",
@@ -145,6 +145,12 @@
           "type": "string",
           "required": true,
           "description": "Environment 职责简介。"
+        },
+        {
+          "name": "dependencies",
+          "type": "string[]",
+          "required": true,
+          "description": "实现或运行 Environment 所需的外部软件、服务及资源；无前提时为空数组，不表示跨 Environment 调用。"
         },
         {
           "name": "domainIds",
@@ -369,6 +375,50 @@
           "description": "归一化后的文档 Embedding 向量。"
         }
       ]
+    },
+    {
+      "id": "previous-project-document-snapshot",
+      "title": "上一版本项目文档快照",
+      "subtitle": "ProjectDocumentComparisonSnapshot",
+      "fields": [
+        {
+          "name": "tag",
+          "type": "string",
+          "required": true,
+          "description": "本次比较所用的历史 Tag；当前版本模式取紧邻的上一已发布 Tag，历史版本模式取当前选中的 Tag。"
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "required": true,
+          "description": "该 Tag 对应的不可变 Git 提交。"
+        },
+        {
+          "name": "project",
+          "type": "SuperworkProject",
+          "required": true,
+          "description": "项目定位与项目关系图的历史记录。"
+        },
+        {
+          "name": "environments",
+          "type": "SuperworkEnvironment[]",
+          "required": true,
+          "description": "上一版本的 Environment、Domain、Data、Feature 与 Interface 文档；不包含源码清单或源码正文。"
+        },
+        {
+          "name": "roadmap",
+          "type": "ProjectMilestone[]",
+          "required": true,
+          "description": "上一版本项目里程快照。"
+        },
+        {
+          "name": "launchPlan",
+          "type": "LaunchPlan | null",
+          "required": true,
+          "description": "上一版本 Launch Plan 快照；左侧计划区域不参与差异展示。"
+        }
+      ],
+      "descriptionMarkdown": "比较模式按当前版本选择读取单个不可变 Superwork 文档快照：选择本地当前版本时读取紧邻的上一已发布 Tag；选择历史版本时读取该 Tag，以便与当前工作区比较。只读取项目、Environment、Domain 文档及计划快照，不读取源码正文。"
     }
   ],
   "features": [
@@ -378,11 +428,11 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。"
+          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
         },
         {
           "title": "结构校验",
-          "contentMarkdown": "校验 schema、归属关系、ID 唯一性及项目图绑定。Interface 输入、输出、描述与示例必须满足文档契约。"
+          "contentMarkdown": "校验 schema、归属关系、ID 唯一性及项目图绑定。Environment 依赖必须作为独立的外部前提维护，不得从环境间调用关系推断。Interface 输入、输出、描述与示例必须满足文档契约。"
         },
         {
           "title": "当前限制",
@@ -480,15 +530,19 @@
       "sections": [
         {
           "title": "写入权威",
-          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 与 MCP 共用解析、校验和持久化逻辑。"
+          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 与 MCP 共用解析、校验和持久化逻辑；Agent 不直接编辑项目的 `.Superwork` 文档文件。"
         },
         {
           "title": "局部补丁与并发",
           "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Interface/Domain 变更会同步项目图。"
         },
         {
+          "title": "首次初始化",
+          "contentMarkdown": "对已有项目目录中尚无 `.Superwork/project.json` 的情况，`initialize_project_documents` 串行生成 Project、Environment、Domain 文档和空 Roadmap，在临时目录用 Core 当前结构校验后一次提交；发现已初始化文档时拒绝覆盖。初始化必须为每个 Environment 提供 `dependencies` 字符串列表；不需要外部前提时传空列表。初始化不猜测 Data、Feature、Interface，理解源码后再用局部补丁逐项登记。"
+        },
+        {
           "title": "边界",
-          "contentMarkdown": "只允许写入 `.Superwork` 项目、Environment、Domain 文档；拒绝任意路径与源码修改。"
+          "contentMarkdown": "文档 MCP 只写入 `.Superwork` 项目、Environment、Domain 与 Roadmap 文档；拒绝任意路径与源码修改。"
         }
       ]
     },
@@ -524,7 +578,7 @@
         },
         {
           "title": "访问与更新",
-          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
+          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 和 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
         }
       ]
     },
@@ -549,6 +603,24 @@
           "contentMarkdown": "返回有界数量的匹配项，包含类型、稳定 ID、层级路径、命中字段、简短摘录及是否截断，不回传整份项目 JSON、长文档或源码正文。搜索只枚举源码路径与归属，不读取源码文件内容；GitHub Tag 历史只从本地已有 Git 快照读取，搜索路径绝不触发远端网络请求。Embedding 服务未配置、超时或契约错误时仍返回关键词结果，并附 retrievalMode 与简明诊断。"
         }
       ]
+    },
+    {
+      "id": "published-document-snapshot",
+      "title": "上一版本文档快照读取",
+      "sections": [
+        {
+          "title": "快照选择",
+          "contentMarkdown": "默认并行读取本地当前 Roadmap 与上一 Tag 定位请求。根据当前 Plan 的预分配 Tag 定位紧邻的上一已发布版本；页面默认只展示当前版本与上一 Tag，不逐个读取历史 Tag 的 Roadmap 摘要。历史版本仅在用户显式展开更早版本并选择具体 Tag 后读取。"
+        },
+        {
+          "title": "历史文档读取",
+          "contentMarkdown": "选择当前版本进行比较时，读取上一 Tag 的不可变项目、Environment 与 Domain JSON；选择历史版本进行比较时，读取所选 Tag 的这些文档并与当前工作区比较。优先使用本地 Git 对象；对象缺失时按提交 SHA 从 GitHub Raw 读取。"
+        },
+        {
+          "title": "使用边界",
+          "contentMarkdown": "通过 `GET /api/project/document-comparison` 按需为比较模式提供一个历史快照。关闭比较模式时不请求该接口。版本列表默认只取上一 Tag 的摘要；显式请求更早 Tag 时只列 Tag 与提交信息，只有选中某 Tag 才加载该版本 Plan 或文档。比较只呈现右侧项目文档差异，不比较项目里程、当前 Plan 或源码。历史 Tag 不存在、文档缺失/无效或文档超过读取限制时返回错误，不伪造空快照。"
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -556,13 +628,13 @@
       "id": "superwork-mcp-api",
       "title": "Superwork 文档 MCP",
       "subtitle": "POST /api/mcp",
-      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目索引、实体读取、批量文档补丁、Roadmap/Launch Plan 更新及项目混合搜索。搜索组合中文/英文关键词与语义召回，返回紧凑的可定位摘录；源码按需读取，搜索本身不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。补丁由 Core 原子校验并提交。",
+      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Launch Plan 更新及项目混合搜索。新项目先用 initialize_project_documents 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中文/英文关键词与语义召回，返回紧凑的可定位摘录；源码按需读取，搜索本身不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Core 串行校验并提交文档。",
       "operations": [
         {
           "name": "list_projects",
           "input": "{}",
           "output": "Project[]",
-          "description": "列出可读取项目的目录 ID 与显示名称。",
+          "description": "列出已初始化、可读取的项目目录 ID 与显示名称。",
           "inputExample": "{}",
           "outputExample": "[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]"
         },
@@ -591,36 +663,44 @@
           "outputExample": "{ ok: true, changed: [{ kind: \"domain\", id: \"project-data\" }], operations: 1, diagnostics: { errors: 0, warnings: 0 } }"
         },
         {
+          "name": "initialize_project_documents",
+          "input": "{ projectKey, name, purposeMarkdown, startupInstructionsMarkdown, environments: [{ id, name, introduction, domains: [{ id, name, intro, accent }] }], externalEnvironments? }",
+          "output": "{ projectKey, created: string[], diagnostics: { errors, warnings } }",
+          "description": "为已有项目目录中尚无 .Superwork/project.json 的项目创建当前 schema 的 Project、Environment、Domain 文档和空 Roadmap。Core 串行处理，在临时目录校验后原子提交；已初始化项目拒绝覆盖。Data、Feature、Interface 随后通过 apply_project_patch 添加。",
+          "inputExample": "{ projectKey: \"Test Snake\", name: \"Test Snake\", purposeMarkdown: \"浏览器贪吃蛇游戏。\", startupInstructionsMarkdown: \"分别启动 Frontend 与 Backend。\", environments: [{ id: \"backend\", name: \"Backend\", introduction: \"游戏服务。\", domains: [{ id: \"snake-service\", name: \"SnakeService\", intro: \"管理对局。\", accent: \"#3698d4\" }] }] }",
+          "outputExample": "{ projectKey: \"Test Snake\", created: [\".Superwork/project.json\", \".Superwork/roadmap.json\", \".Superwork/environments/backend.json\", \".Superwork/domains/snake-service.json\"], diagnostics: { errors: 0, warnings: 0 } }"
+        },
+        {
           "name": "read_project_roadmap",
           "input": "{ projectKey: string }",
-          "output": "RoadmapDocument，含 launchPlans.current.tag?",
-          "description": "读取项目 Roadmap 与唯一的当前工作区 Launch Plan；Launch Plan 可预先指定 alpha-数字.数字 格式的 Tag。",
+          "output": "{ projectKey, path, document: RoadmapDocument }",
+          "description": "读取项目里程与唯一的当前 Plan。Roadmap 使用 schemaVersion 6，包含 roadmap.milestones 与 launchPlans.current。",
           "inputExample": "{ projectKey: \"019-superwork\" }",
-          "outputExample": "{ document: { schemaVersion: 4, roadmap: { purpose: \"…\", tasks: [] }, launchPlans: { current: { tag: \"alpha-1.25\", summary: \"实时更新\", overview: \"…\", tasks: [] } } } }"
+          "outputExample": "{ document: { schemaVersion: 6, roadmap: { milestones: [] }, launchPlans: { current: { summary: \"暂无计划\", overview: \"\", milestoneIds: [], tasks: [] } } } }"
         },
         {
           "name": "apply_project_roadmap_patch",
           "input": "{ projectKey: string, patches: JsonPatch[] }",
-          "output": "{ ok, changed: [{ op, path }] }",
+          "output": "{ projectKey, path, applied: string[] }",
           "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Core 按项目串行校验并提交，无需 revision。使用 `/launchPlans/current/tag` 在发布前指定 alpha-数字.数字 格式的 Tag。",
-          "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/tag\", value: \"alpha-1.25\" }] }",
-          "outputExample": "{ ok: true, changed: [{ op: \"replace\", path: \"/launchPlans/current/overview\" }] }"
+          "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/tag\", value: \"alpha-2.0\" }] }",
+          "outputExample": "{ projectKey: \"019-superwork\", path: \".Superwork/roadmap.json\", applied: [\"replace\"] }"
         },
         {
           "name": "list_project_launch_versions",
           "input": "{ projectKey: string, refresh?: boolean }",
-          "output": "{ versions: LaunchVersion[] }",
+          "output": "{ repository, versions: LaunchVersion[] }",
           "description": "列出已发布 Tags 与概述；Core 内存缓存，refresh=true 强制更新。",
           "inputExample": "{ projectKey: \"019-superwork\", refresh: true }",
-          "outputExample": "{ repository: \"github.com/owner/repo\", versions: [{ tag: \"v1.9.0\", commit: \"…\", url: \"https://github.com/owner/repo/tree/v1.9.0\", summary: \"实时更新\" }] }"
+          "outputExample": "{ repository: \"github.com/owner/repo\", versions: [{ tag: \"alpha-2.0\", commit: \"…\", url: \"https://github.com/owner/repo/tree/alpha-2.0\", summary: \"真实项目试用\" }] }"
         },
         {
           "name": "read_project_launch_plan",
           "input": "{ projectKey: string, tag: string }",
           "output": "{ tag, commit, plan }",
-          "description": "读取 GitHub Tag 对应 commit 中的 Roadmap JSON 快照及其版本 Launch Plan。",
-          "inputExample": "{ projectKey: \"019-superwork\", tag: \"v1.9.0\" }",
-          "outputExample": "{ tag: \"v1.9.0\", commit: \"…\", plan: { summary: \"实时更新\", overview: \"…\", tasks: [] } }"
+          "description": "读取 GitHub Tag 对应 commit 中的 Roadmap JSON 快照及其版本 Plan。",
+          "inputExample": "{ projectKey: \"019-superwork\", tag: \"alpha-2.0\" }",
+          "outputExample": "{ tag: \"alpha-2.0\", commit: \"…\", plan: { summary: \"真实项目试用\", overview: \"…\", tasks: [] } }"
         },
         {
           "name": "search_project",
@@ -693,6 +773,22 @@
           "description": "测试运行报告落盘后向项目实时事件流发布 tests 变更，通知工作台刷新测试摘要。",
           "inputExample": "publishProjectRealtimeEvent(\"019-superwork\", [\"tests\"])",
           "outputExample": "undefined"
+        }
+      ]
+    },
+    {
+      "id": "previous-project-document-snapshot-api",
+      "title": "上一版本文档快照",
+      "subtitle": "GET /api/project/document-comparison",
+      "descriptionMarkdown": "## 描述\n为比较模式读取一个历史 Tag 对应的不可变 Superwork 文档快照。省略 `tag` 时依据当前 Plan 的预分配 Tag 定位紧邻的上一已发布 Tag；提供 `tag` 时读取该历史 Tag。该接口按需读取项目、Environment 和 Domain JSON，并返回项目图、项目里程及 Launch Plan 快照。比较模式只呈现右侧项目文档差异，不比较项目里程、当前 Plan 或源码正文。历史 Tag 不存在，或文档缺失、无效、超出大小限制时返回错误。",
+      "operations": [
+        {
+          "name": "readPreviousProjectDocumentSnapshot",
+          "input": "{ projectKey: string, tag?: string }",
+          "output": "{ previous: ProjectDocumentComparisonSnapshot }",
+          "description": "projectKey 是本地项目目录 ID。省略 tag 时返回上一已发布 Tag；指定 tag 时返回该 Tag，用于将所选历史版本与当前工作区比较。成功时返回基准 Tag、提交 SHA、项目记录及 Environment/Domain 文档；缺少项目标识返回 400，无法读取有效历史快照返回 502。",
+          "inputExample": "{\"projectKey\":\"019-superwork\",\"tag\":\"alpha-1.29\"}",
+          "outputExample": "{\"previous\":{\"tag\":\"alpha-1.29\",\"commit\":\"05e20a5b8c342f71e81f96fdcc3ef5be9f38c738\",\"project\":{\"id\":\"019-superwork\",\"name\":\"019 Superwork\",\"purposeMarkdown\":\"帮助 Agent 与人协作推进项目\",\"startupInstructionsMarkdown\":\"\",\"projectGraph\":{\"environments\":[{\"id\":\"core\",\"name\":\"Core\"}],\"externalEnvironments\":[],\"domains\":[],\"interfaces\":[],\"domainRelations\":[],\"callbackRelations\":[],\"communications\":[]}},\"environments\":[{\"id\":\"core\",\"name\":\"Core\",\"file\":\".Superwork/environments/core.json\",\"introduction\":\"\",\"domains\":[]}],\"roadmap\":[{\"id\":\"version-document-diff\",\"title\":\"查看版本间的文档差异\",\"details\":\"在工作台比较当前工作区文档与上一已发布版本\",\"status\":\"in_progress\"}],\"launchPlan\":{\"tag\":\"alpha-1.29\",\"summary\":\"文档差异\",\"overview\":\"\",\"milestoneIds\":[\"version-document-diff\"],\"tasks\":[]}}}"
         }
       ]
     }

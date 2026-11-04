@@ -4,6 +4,8 @@ import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
 import type { SuperworkDomain, SuperworkEnvironment } from "@/ProjectData/localWorkspaceContract";
 import { sortByName } from "@/ProjectExplorer/nameOrder";
 import {DISTRIBUTION_PALETTE} from "@/ProjectExplorer/domainColors";
+import type { ChangeCounts } from "@/ProjectExplorer/documentComparison";
+import { ChangeBadge } from "@/ProjectExplorer/components/ChangeBadge";
 
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
@@ -26,6 +28,7 @@ type DistributionGroup = {
   envName?: string;
   domain?: string;
   interfaceCount?: number;
+  changeCounts?: ChangeCounts;
 };
 type DistributionItem = DistributionGroup & {
   stats: FileStat[];
@@ -268,7 +271,7 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
-                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":""].filter(Boolean).join("，")}
+                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.changeCounts?`新增 ${item.changeCounts.added}，移除 ${item.changeCounts.removed}，修改 ${item.changeCounts.modified}`:""].filter(Boolean).join("，")}
                       className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
@@ -290,6 +293,7 @@ export function DesignDistribution({
                         {item.title}
                       </span>
                       {item.interfaceCount!==undefined?<span className="distribution-navigation__changes" style={{marginLeft:"auto"}} aria-hidden="true">Interface {item.interfaceCount}</span>:null}
+                      <ChangeBadge changes={item.changeCounts} label={label === "Domain" ? "Domain 变更" : "Environment 变更"}/>
                     </button>
                   </div>
                 )

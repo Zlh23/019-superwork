@@ -37,13 +37,12 @@ function DomainSurface({ node, offset, accent, onSelect }: { node: ElkNode; offs
   </g>;
 }
 
-function DomainContents({ node, offset, name, accent, onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
-  const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
-  const children = node.children || [];
-  return <g className="project-graph__domain-contents" onClick={event => { if (!onSelectDomain) return; event.stopPropagation(); onSelectDomain(); }}>
-    {children.map(raw => {
+function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes: ElkNode[]; offset: Point; accent: string; onSelectInterface?: (interfaceId: string) => void }) {
+  return <g className="project-graph__domain-contents">
+    {nodes.map(raw => {
       const item = raw as GraphLayoutNode;
-      const cardX = x + (item.x || 0), cardY = y + (item.y || 0);
+      const cardX = offset.x + (item.x || 0), cardY = offset.y + (item.y || 0);
+      const itemAccent = item.superworkAccent || accent;
       const cardWidth = item.width || 0, cardHeight = item.height || 0;
       const titleLines = wrapGraphLabel(item.superworkTitle || "", cardWidth - 18, 10);
       const lineY = (index: number) => cardY + cardHeight / 2
@@ -52,23 +51,28 @@ function DomainContents({ node, offset, name, accent, onSelectDomain, onSelectIn
       const boundaryPoints = `${cardX + cut},${cardY} ${cardX + cardWidth - cut},${cardY} ${cardX + cardWidth},${cardY + cardHeight / 2} ${cardX + cardWidth - cut},${cardY + cardHeight} ${cardX + cut},${cardY + cardHeight} ${cardX},${cardY + cardHeight / 2}`;
       return <g key={item.id} className={`project-graph__internal-interface-node${item.superworkBoundary ? " project-graph__boundary-interface-node" : ""}${onSelectInterface ? " project-graph__selectable" : ""}`} role={onSelectInterface ? "button" : undefined} tabIndex={onSelectInterface ? 0 : undefined} aria-label={onSelectInterface ? `选择 Interface：${item.superworkTitle}` : undefined} onClick={event => { if (!onSelectInterface) return; event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }} onKeyDown={event => { if (!onSelectInterface || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }}>
         {item.superworkBoundary
-          ? <polygon className="project-graph__boundary-interface-shape" points={boundaryPoints} style={{ stroke: accent }}/>
-          : <rect x={cardX} y={cardY} width={cardWidth} height={cardHeight} rx={4} style={{ stroke: accent }}/>}
+          ? <polygon className="project-graph__boundary-interface-shape" points={boundaryPoints} style={{ stroke: itemAccent }}/>
+          : <rect x={cardX} y={cardY} width={cardWidth} height={cardHeight} rx={4} style={{ stroke: itemAccent }}/>}
         {titleLines.map((line, index) => <text key={`title:${index}`} className="project-graph__interface-title" x={cardX + cardWidth / 2} y={lineY(index)} textAnchor="middle">{line}</text>)}
       </g>;
     })}
+  </g>;
+}
+
+function DomainContents({ node, offset, name, accent, onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
+  const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
+  return <g className="project-graph__domain-contents" onClick={event => { if (!onSelectDomain) return; event.stopPropagation(); onSelectDomain(); }}>
+    <InterfaceContents nodes={node.children || []} offset={{ x, y }} accent={accent} onSelectInterface={onSelectInterface}/>
     <g className={onSelectDomain ? "project-graph__selectable" : undefined} role={onSelectDomain ? "button" : undefined} tabIndex={onSelectDomain ? 0 : undefined} aria-label={onSelectDomain ? `选择 Domain：${name}` : undefined} onClick={onSelectDomain} onKeyDown={event => { if (!onSelectDomain || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectDomain(); }}>
       <text className="project-graph__domain-title" x={x + (node.width || 0) / 2} y={y + 17} textAnchor="middle" style={{ fill: accent }}>{name}</text>
     </g>
   </g>;
 }
 
-function EnvironmentFrame({ x, y, width, height, name, description, accent }: { x: number; y: number; width: number; height: number; name: string; description: string; accent: string }) {
-  const descriptionLines = wrapGraphLabel(description, Math.max(1, width - 28), 9).slice(0, 2);
+function EnvironmentFrame({ x, y, width, height, name, accent }: { x: number; y: number; width: number; height: number; name: string; accent: string }) {
   return <g className="project-graph__environment-frame">
     <rect x={x} y={y} width={width} height={height} rx={8} style={{ stroke: accent }}/>
     <text x={x + width - 14} y={y + 22} textAnchor="end" style={{ fill: accent }}>{name}</text>
-    {descriptionLines.map((line, index) => <text key={`${index}:${line}`} className="project-graph__environment-description" x={x + width - 14} y={y + 36 + index * 12} textAnchor="end">{line}</text>)}
   </g>;
 }
 
@@ -202,7 +206,7 @@ function ProjectDiagram({ graph, markerId, layout, onSelectEnvironment }: { grap
   </svg>;
 }
 
-function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, markerId, layout, onSelectEnvironment, onSelectDomain, onSelectInterface }: { graph: ProjectGraph; environmentId: string; environmentIntroduction?: string; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void; onSelectDomain?: (domainId: string) => void; onSelectInterface?: (interfaceId: string) => void }) {
+function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEnvironment, onSelectDomain, onSelectInterface }: { graph: ProjectGraph; environmentId: string; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void; onSelectDomain?: (domainId: string) => void; onSelectInterface?: (interfaceId: string) => void }) {
   const environment = graph.environments.find(item => item.id === environmentId);
   const frame = findLayoutNode(layout, "environment-frame");
   if (!environment || !frame) return null;
@@ -214,10 +218,6 @@ function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, mar
     return node ? [{ domain, node }] : [];
   });
   const peerNodes = (layout.children || []).filter(node => node.id?.startsWith("peer-environment:") || node.id?.startsWith("peer-external-environment:"));
-  const peerDomains = peerNodes.flatMap(peer => (peer.children || []).flatMap(raw => {
-    const domain = graph.domains.find(item => graphDomainNodeId(item.id) === raw.id);
-    return domain ? [{ peer, domain, node: raw }] : [];
-  }));
   const interfaces = new Map(graph.interfaces.map(item => [item.interfaceId, item]));
   const internalEdges = graph.communications.filter(call => {
     const caller = call.callerDomainId ? graph.domains.find(item => item.id === call.callerDomainId) : undefined;
@@ -228,7 +228,7 @@ function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, mar
   });
   const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:"));
   return <svg className="project-graph__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${environment.name} Environment 图`}>
-    <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} description={environmentIntroduction || ""} accent={environmentAccent(graph, environmentId)}/>
+    <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} accent={environmentAccent(graph, environmentId)}/>
     {peerNodes.map(node => {
       const item = node as GraphLayoutNode;
       const nodeX = node.x || 0, nodeY = node.y || 0, nodeWidth = node.width || 0, nodeHeight = node.height || 0;
@@ -242,7 +242,6 @@ function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, mar
       </g>;
     })}
     {layoutDomains.map(({ domain, node }) => <DomainSurface key={`surface:${node.id}`} node={node} offset={{ x: frameX, y: frameY }} accent={domain.accent} onSelect={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}/>) }
-    {peerDomains.map(({ peer, domain, node }) => <DomainSurface key={`peer-surface:${node.id}`} node={node} offset={{ x: peer.x || 0, y: peer.y || 0 }} accent={domain.accent} onSelect={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}/>) }
     {boundaryEdges.map(edge => {
       const targetId = edge.targets?.[0];
       return <EdgePaths key={`boundary-edge:${edge.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge"
@@ -282,13 +281,11 @@ function EnvironmentDiagram({ graph, environmentId, environmentIntroduction, mar
       onSelectDomain={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}
       onSelectInterface={onSelectInterface}
     />)}
-    {peerDomains.map(({ peer, domain, node }) => <DomainContents
-      key={`peer-contents:${domain.id}`}
-      node={node}
+    {peerNodes.map(peer => <InterfaceContents
+      key={`peer-interfaces:${peer.id}`}
+      nodes={peer.children || []}
       offset={{ x: peer.x || 0, y: peer.y || 0 }}
-      name={domain.name}
-      accent={domain.accent}
-      onSelectDomain={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}
+      accent="#8290a0"
       onSelectInterface={onSelectInterface}
     />)}
   </svg>;

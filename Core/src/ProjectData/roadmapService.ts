@@ -103,7 +103,7 @@ async function git(projectDir: string, args: string[]) {
   return execFileAsync("git", ["-C", projectDir, ...args], { encoding: "utf8", timeout: 12_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-async function fetchGitHubLaunchVersions(projectKey: string) {
+async function fetchGitHubTagRefs(projectKey: string) {
   const projectDir = await resolveProjectDirectory(projectKey);
   let remote: string;
   try {
@@ -138,7 +138,11 @@ async function fetchGitHubLaunchVersions(projectKey: string) {
       summary: "",
     };
   }).sort((left, right) => right.tag.localeCompare(left.tag, "en", { numeric: true, sensitivity: "base" }));
-  const repositoryName = `github.com/${repository.owner}/${repository.repo}`;
+  return { repository: `github.com/${repository.owner}/${repository.repo}`, versions };
+}
+
+async function fetchGitHubLaunchVersions(projectKey: string) {
+  const { repository: repositoryName, versions } = await fetchGitHubTagRefs(projectKey);
   for (let index = 0; index < versions.length; index += 6) {
     const batch = versions.slice(index, index + 6);
     await Promise.all(batch.map(async version => {
@@ -152,6 +156,62 @@ async function fetchGitHubLaunchVersions(projectKey: string) {
     }));
   }
   return { projectKey, repository: repositoryName, versions };
+}
+
+function compareVersionTags(left: string, right: string): number {
+  const parse = (tag: string) => tag.match(/^alpha-(\d+)\.(\d+)$/u)?.slice(1).map(Number);
+  const a = parse(left), b = parse(right);
+  if (!a || !b) return left.localeCompare(right, "en", { numeric: true, sensitivity: "base" });
+  return a[0] - b[0] || a[1] - b[1];
+}
+
+export async function findPreviousGitHubLaunchVersion(projectKey: string, currentTag: string) {
+  const [tagRefs, roadmap] = await Promise.all([
+    fetchGitHubTagRefs(projectKey),
+    currentTag ? Promise.resolve(null) : readProjectRoadmap(projectKey),
+  ]);
+  const { repository, versions } = tagRefs;
+  currentTag ||= roadmap?.document.launchPlans.current.tag ?? "";
+  const ordered = [...versions].sort((left, right) => compareVersionTags(right.tag, left.tag));
+  const previous = currentTag
+    ? ordered.find(version => compareVersionTags(version.tag, currentTag) < 0)
+    : ordered[0];
+  return {
+    projectKey,
+    repository,
+    version: previous,
+    hasEarlierVersions: previous ? ordered.some(version => compareVersionTags(version.tag, previous.tag) < 0) : false,
+  };
+}
+
+export async function listPreviousGitHubLaunchVersion(projectKey: string, currentTag: string) {
+  const previous = await findPreviousGitHubLaunchVersion(projectKey, currentTag);
+  if (!previous.version) return { projectKey, repository: previous.repository, versions: [], hasEarlierVersions: false };
+  try {
+    const snapshot = await readHistoricalRoadmap(projectKey, previous.version.commit, previous.repository);
+    previous.version.summary = snapshot?.launchPlans.current.summary ?? "";
+  } catch { previous.version.summary = ""; }
+  return {
+    projectKey,
+    repository: previous.repository,
+    versions: [previous.version],
+    hasEarlierVersions: previous.hasEarlierVersions,
+  };
+}
+
+export async function listEarlierGitHubLaunchVersions(projectKey: string, beforeTag: string) {
+  if (!beforeTag || beforeTag.length > 200 || /[\0\r\n]/u.test(beforeTag)) throw new RoadmapError("历史版本边界 Tag 无效", "VALIDATION_ERROR");
+  const { repository, versions } = await fetchGitHubTagRefs(projectKey);
+  const earlier = versions.filter(version => compareVersionTags(version.tag, beforeTag) < 0)
+    .sort((left, right) => compareVersionTags(right.tag, left.tag));
+  return { projectKey, repository, versions: earlier, hasEarlierVersions: false };
+}
+
+export async function findGitHubLaunchVersion(projectKey: string, tag: string) {
+  const { repository, versions } = await fetchGitHubTagRefs(projectKey);
+  const version = versions.find(item => item.tag === tag);
+  if (!version) throw new RoadmapError(`GitHub Tag「${tag}」不存在或尚未推送`, "NOT_FOUND");
+  return { repository, version };
 }
 
 export async function listGitHubLaunchVersions(projectKey: string, refresh = false) {
@@ -203,9 +263,7 @@ async function readHistoricalRoadmap(projectKey: string, commit: string, reposit
 
 export async function readGitHubLaunchPlan(projectKey: string, tag: string) {
   if (!tag || tag.length > 200 || /[\0\r\n]/u.test(tag)) throw new RoadmapError("GitHub Tag 标识无效", "VALIDATION_ERROR");
-  const { repository, versions } = await listGitHubLaunchVersions(projectKey);
-  const version = versions.find(item => item.tag === tag);
-  if (!version) throw new RoadmapError(`GitHub Tag「${tag}」不存在或尚未推送`, "NOT_FOUND");
+  const { repository, version } = await findGitHubLaunchVersion(projectKey, tag);
   const snapshot = await readHistoricalRoadmap(projectKey, version.commit, repository);
   const launchPlan = snapshot?.launchPlans.current ?? null;
   return {

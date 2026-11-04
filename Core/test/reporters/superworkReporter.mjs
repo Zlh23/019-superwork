@@ -126,7 +126,7 @@ export default async function* superworkReporter(source) {
   const tally = { total: cases.length, passed: 0, failed: 0, untested: 0 };
   for (const item of cases) tally[item.state] += 1;
   const report = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     runId: process.env.SUPERWORK_TEST_RUN_ID || randomUUID(),
     projectKey: process.env.SUPERWORK_PROJECT_KEY || "019-superwork",
     scope: JSON.parse(process.env.SUPERWORK_TEST_SCOPE || '{"kind":"project"}'),

@@ -22,6 +22,8 @@ import {colorsForDomains} from "@/ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "@/WorkspaceLayout/components/DiagnosticsConsolePanel";
 import { RoadmapPanel } from "@/WorkspaceLayout/components/RoadmapPanel";
 import type { CurrentVersionDocumentReference } from "@/ProjectData/roadmapContract";
+import type { ProjectDocumentComparisonSnapshot } from "@/ProjectData/projectDocumentComparison";
+import { compareEntity } from "@/ProjectExplorer/documentComparison";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
 function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
@@ -146,6 +148,34 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [selectedSourceId,setSelectedSourceId]=useState("");
   const [selectedSourceLine,setSelectedSourceLine]=useState<number|null>(null);
   const [selectedFeatureSelection,setSelectedFeatureSelection]=useState<FeatureSelection|null>(null);
+  const [selectedPlanVersion,setSelectedPlanVersion]=useState<{projectKey:string;value:string}>({projectKey:"",value:"current"});
+  const activePlanVersion=selectedPlanVersion.projectKey===workspace.selected?selectedPlanVersion.value:"current";
+  const [documentComparison,setDocumentComparison]=useState<{projectKey:string;targetVersion:string;enabled:boolean;loading:boolean;tag:string;snapshot:ProjectDocumentComparisonSnapshot|null;error:string}>({projectKey:"",targetVersion:"current",enabled:false,loading:false,tag:"",snapshot:null,error:""});
+  const comparisonEnabled=documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.enabled;
+  const previousEnvironments=comparisonEnabled?documentComparison.snapshot?.environments||[]:[];
+  const toggleDocumentComparison=useCallback(async()=>{
+    if(comparisonEnabled){setDocumentComparison(state=>({...state,enabled:false}));return;}
+    if(documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.snapshot){setDocumentComparison(state=>({...state,enabled:true,error:""}));return;}
+    const projectKey=workspace.selected;
+    if(!projectKey)return;
+    setDocumentComparison({projectKey,targetVersion:activePlanVersion,enabled:false,loading:true,tag:"",snapshot:null,error:""});
+    try{
+      const params=new URLSearchParams({projectKey});
+      if(activePlanVersion.startsWith("tag:"))params.set("tag",activePlanVersion.slice(4));
+      const response=await fetch(`/api/project/document-comparison?${params}`,{cache:"no-store"});
+      const body=await response.json() as {previous?:ProjectDocumentComparisonSnapshot;error?:string};
+      if(!response.ok||!body.previous)throw new Error(body.error||"读取上一版本文档失败");
+      setDocumentComparison({projectKey,targetVersion:activePlanVersion,enabled:true,loading:false,tag:body.previous.tag,snapshot:body.previous,error:""});
+    }catch(error){
+      setDocumentComparison({projectKey,targetVersion:activePlanVersion,enabled:false,loading:false,tag:"",snapshot:null,error:error instanceof Error?error.message:"读取版本文档失败"});
+    }
+  },[activePlanVersion,comparisonEnabled,documentComparison.projectKey,documentComparison.snapshot,documentComparison.targetVersion,workspace.selected]);
+  useEffect(()=>{
+    if(documentComparison.projectKey&&documentComparison.projectKey!==workspace.selected){
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Comparison snapshots are scoped to the selected project.
+      setDocumentComparison({projectKey:workspace.selected,targetVersion:"current",enabled:false,loading:false,tag:"",snapshot:null,error:""});
+    }
+  },[documentComparison.projectKey,workspace.selected]);
   const [readerMode,setReaderMode]=useState<"details"|"source">("details");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -191,6 +221,9 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   };
   const env=scopedEnvironments.find(item=>item.name===view.activeName);
   const domain=env?.domains.find(item=>item.name===view.sectionId);
+  const previousSnapshot=comparisonEnabled?documentComparison.snapshot:null;
+  const previousEnvironment=previousSnapshot?.environments.find(item=>item.id===env?.id);
+  const previousDomain=previousEnvironment?.domains.find(item=>item.id===domain?.id);
   const domainNames=scopedEnvironments.flatMap(item=>item.domains.map(entry=>entry.name));
   const domainAccents=Object.fromEntries((payload?.project.projectGraph.domains||[]).map(item=>[item.name,item.accent]));
   const domainAccent=domain?colorsForDomains(domainNames,domainAccents)[domain.name]:undefined;
@@ -200,8 +233,14 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const dataEntry=domain?.data.find(item=>item.id===(selection?.entityType==="Data"?selection.featureId:focusedFeatureId));
   const featureEntry=domain?.features.find(item=>item.id===(selection?.entityType==="Feature"?selection.featureId:focusedFeatureId));
   const interfaceEntry=domain?.interfaces.find(item=>item.id===(selection?.entityType==="Interface"?selection.featureId:view.interfaceId));
-  const currentReaderFeature:SuperworkData|SuperworkFeature|undefined=selection?.entityType==="Data"?dataEntry:selection?.entityType==="Feature"?featureEntry:!selection?dataEntry||featureEntry:undefined;
-  const currentReaderInterface:SuperworkInterface|undefined=selection?.entityType==="Interface"?interfaceEntry:!selection?interfaceEntry:undefined;
+  const previousDataEntry=previousDomain?.data.find(item=>item.id===(selection?.entityType==="Data"?selection.featureId:focusedFeatureId));
+  const previousFeatureEntry=previousDomain?.features.find(item=>item.id===(selection?.entityType==="Feature"?selection.featureId:focusedFeatureId));
+  const previousInterfaceEntry=previousDomain?.interfaces.find(item=>item.id===(selection?.entityType==="Interface"?selection.featureId:view.interfaceId));
+  const currentReaderFeature:SuperworkData|SuperworkFeature|undefined=selection?.entityType==="Data"?(dataEntry||previousDataEntry):selection?.entityType==="Feature"?(featureEntry||previousFeatureEntry):!selection?dataEntry||featureEntry||previousDataEntry||previousFeatureEntry:undefined;
+  const previousReaderFeature:SuperworkData|SuperworkFeature|undefined=selection?.entityType==="Data"?previousDataEntry:selection?.entityType==="Feature"?previousFeatureEntry:!selection?previousDataEntry||previousFeatureEntry:undefined;
+  const currentReaderInterface:SuperworkInterface|undefined=selection?.entityType==="Interface"?(interfaceEntry||previousInterfaceEntry):!selection?interfaceEntry||previousInterfaceEntry:undefined;
+  const previousReaderInterface=previousInterfaceEntry;
+  const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(interfaceEntry,previousInterfaceEntry):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
   const readerSourceFiles=currentSourceFiles;
   const readerFileStats=domain?.sourceInventory||[];
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
@@ -248,26 +287,35 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const activeWarnings=payload?.rootWarnings||[];
   const activeErrors=[...new Set([workspace.error,...(payload?.rootErrors||[])].filter(Boolean))];
   const projectGraph=payload?.project.projectGraph;
+  const selectedProjectName=workspace.projects.find(project=>project.id===workspace.selected)?.name||workspace.selected;
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} view={view} onDocsFocus={onDocsFocus}/></main>;
-  const domainPanelProps={projectGraph,environments:scopedEnvironments,view,onDocsFocus,openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
+  const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
       <section className="workbench-card workbench-roadmap-pane" aria-label="项目里程与当前 Plan">
-        {workspace.selected&&payload
-          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload.project.id} projectName={payload.project.name} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} taskToolbar={<>
+        {workspace.selected
+          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})} taskToolbar={<>
               <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
               <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
             </>}/>
-          : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>}
+          : <>
+            <header className="project-plan-column__header project-plan-roadmap-header">
+              <div className="workbench-task-toolbar" role="toolbar" aria-label="项目工具栏">
+                <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+                <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+              </div>
+            </header>
+            <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>
+          </>}
       </section>
       <WorkspaceSplit id="mainWorkbench" className="workbench-main-layout">
         <section className="workbench-card workbench-left" aria-label="项目详情与Environment">
           {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
           {projectGraph ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
             <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情">
-              <section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section>
+              <section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section>
             </section>
             {environmentContent}
           </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
@@ -297,11 +345,11 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
               <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":"workbench-reading-tab-source"}>
                 {readerMode==="details"
                   ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
-                    ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface}/>:<p className="workbench-empty">找不到所选 Interface</p>
+                    ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
                     : selection?.entityType==="Data"||(!selection&&!!dataEntry)
-                      ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature}/>:<p className="workbench-empty">找不到所选 Data</p>
+                      ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
                       : selection?.entityType==="Feature"
-                        ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature}/>:<p className="workbench-empty">找不到所选 Feature</p>
+                        ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
                         : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
                   : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
                 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -33,10 +33,17 @@ async function fixture(t) {
   await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(projectDir, item), { recursive: true })));
   const projectRecordPath = path.join(projectDir, ".Superwork/project.json");
   const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 7;
+  projectRecord.schemaVersion = 8;
   projectRecord.purposeMarkdown = "Test project for search";
   delete projectRecord.descriptionMarkdown;
   await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
+  const environmentDir = path.join(projectDir, ".Superwork/environments");
+  for (const name of await readdir(environmentDir)) {
+    const environmentPath = path.join(environmentDir, name);
+    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
+    environment.dependencies = [];
+    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
+  }
   const plan = {
     schemaVersion: 6,
     roadmap: { milestones: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
@@ -97,8 +104,8 @@ test("关键词搜索支持层级过滤、Tag 计划和源码路径，但不索�
   assert.equal(feature.results[0]?.id, "snake-ui-canvas");
   assert.equal(feature.returned, 1);
   assert.equal(feature.truncated, true);
-  const chinese = await searchProject({ projectKey: "fixture", query: "游戏快照", types: ["data"], scope: { kind: "domain", id: "snake-game-ui" } });
-  assert.ok(chinese.results.some(result => result.id === "snake-ui-game-snapshot"), "Chinese bigram matching locates documented Data");
+  const chinese = await searchProject({ projectKey: "fixture", query: "棋盘绘制", types: ["feature"], scope: { kind: "domain", id: "snake-game-ui" } });
+  assert.ok(chinese.results.some(result => result.id === "snake-ui-canvas"), "Chinese bigram matching locates documented Features");
 
   const source = await searchProject({ projectKey: "fixture", query: "app.js", types: ["source"], scope: { kind: "domain", id: "snake-game-ui" } });
   assert.ok(source.results.some(result => result.id === "Frontend/src/SnakeGameUI/app.js"));

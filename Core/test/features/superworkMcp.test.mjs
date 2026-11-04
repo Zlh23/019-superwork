@@ -59,6 +59,7 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   const names = (listPayload.result?.tools || []).map(tool => tool.name).sort();
   assert.deepEqual(names, [
     "apply_project_patch",
+    "initialize_project_documents",
     "list_project_test_runs",
     "list_projects",
     "read_current_project_test_status",

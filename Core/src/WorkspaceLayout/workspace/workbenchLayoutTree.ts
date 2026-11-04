@@ -35,8 +35,8 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
         {
           id: "environmentColumn",
           axis: "vertical",
-          sizes: [0.14, 0.86],
-          minSizes: [70, 160],
+          sizes: [0.42, 0.58],
+          minSizes: [220, 220],
           cascade: false,
           labels: ["项目详情", "Environment"],
           children: [
