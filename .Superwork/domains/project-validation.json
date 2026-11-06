@@ -452,7 +452,7 @@
       "sections": [
         {
           "title": "发布前检查",
-          "contentMarkdown": "发布检查针对将要创建 Tag 的当前提交运行类型检查、Lint 与完整自动化测试，并核对对应测试报告的提交 SHA。"
+          "contentMarkdown": "发布检查针对将要创建 Tag 的当前提交运行类型检查、Lint 与完整自动化测试，并核对对应测试报告的提交 SHA。发布门禁只接受当前测试报告契约 schemaVersion 5。"
         },
         {
           "title": "放行条件",

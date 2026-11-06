@@ -60,7 +60,7 @@
         "id": "release-preparation-confirmation",
         "title": "明确版本上传准备与确认",
         "details": "每次 GitHub Tag 发布前先同步改动代码对应的 Superwork 文档并核验发布证据。初次上传请求只进入准备阶段；用户审阅准备结果并明确确认后，才发布 Tag。",
-        "status": "completed"
+        "status": "in_progress"
       },
       {
         "id": "real-project-agent-workflow-trial",
@@ -116,7 +116,8 @@
         "on-demand-graph-layout-hints",
         "environment-interface-ordering",
         "agent-skill-role-separation",
-        "bounded-project-test-history"
+        "bounded-project-test-history",
+        "release-preparation-confirmation"
       ],
       "tasks": [
         {
@@ -491,6 +492,39 @@
             "Core MCP Interface 测试运行 3b2d3328-6e9f-439a-8778-3b76bd9c2120：1 项通过、0 失败、0 未测；实际自动化命令覆盖新增两版本窗口/滚动测试、当前状态、分页、单次报告读取及发布门禁（14 个用例通过）。最终代码对应的 ProjectValidation Domain 测试运行 7290d8f3-bf52-42e7-9f4c-912e62e9d1f1：5 项通过、0 失败、0 未测；包含报告接收与持久化测试。",
             "Core npm run typecheck、针对 Core/src/ProjectValidation/testRunService.ts 与 Core/test/features/projectTestExecutor.test.mjs 的 ESLint，以及目标文件 git diff --check 均通过。Core MCP 文档诊断 errors=0、warnings=0。",
             "主 Agent 复核并补齐边界：可识别版本窗口时拒绝无法归属的空 commit 报告；`resolveTestReview` 在队列内先清理保留窗口；本地 Tag 严格使用 alpha-数字.数字。npm run typecheck、定向 ESLint 与 git diff --check 通过；测试报告接收 Interface 文档已通过 MCP 同步该拒绝规则，ProjectValidation 诊断 0 errors、0 warnings。"
+          ]
+        },
+        {
+          "id": "align-release-gate-with-current-report-schema",
+          "title": "修正发布报告版本门禁",
+          "details": "当前 Tag 发布脚本要求测试报告 schemaVersion 4，但正式测试运行器已产出 schemaVersion 5，导致合格候选提交无法通过发布门禁。让门禁校验当前唯一支持的报告契约，并使发布前验收与报告字段一致。",
+          "milestoneIds": [
+            "release-preparation-confirmation"
+          ],
+          "acceptanceCriteria": [
+            "发布门禁接受当前正式测试运行器生成的 schemaVersion 5 完整项目报告，并校验报告绑定当前 HEAD、测试完整且全部通过。",
+            "门禁测试覆盖旧 schema 被拒绝、当前 schema 通过、报告不完整/失败/提交不匹配被拒绝；不增加旧 schema 兼容分支。",
+            "Tag 发布质量门禁 Feature 与代码契约同步，文档结构诊断通过。",
+            "使用门禁函数测试验证当前报告契约能够通过完整检查；本任务不运行 release:tag，以避免创建或推送 Tag。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Core MCP ProjectValidation 域测试运行 7bdd56f8-4c3c-45dc-a9e9-d0527b53c2dc：5/5 个项目测试目标通过，0 失败、0 未测；运行绑定 HEAD 552be1901e95de2a26bd9abd21138a265884fe43。测试报告接收/Tag 门禁文件 8/8 通过，其中 schemaVersion 5 的完整项目报告被接受、schemaVersion 4 被拒绝。",
+            "npm run typecheck 通过；npm run lint 通过；git diff --check 通过。",
+            "Core MCP 回读 Tag 发布质量门禁 Feature 后，ProjectValidation 文档诊断 errors=0、warnings=0。按任务指令未运行 release:tag，避免执行可能创建或推送 Tag 的脚本；通过同一门禁函数的测试验证报告版本契约。"
           ]
         }
       ]

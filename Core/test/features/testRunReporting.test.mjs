@@ -85,8 +85,9 @@ superworkTest(
   import.meta.url,
   "Tag gate accepts a complete passing report for the exact commit",
   () => {
-    const report = { schemaVersion: 4, scope: { kind: "project" }, commit: "a".repeat(40), complete: true, exitCode: 0, state: "passed", cases: [{ testId: "case-a", state: "passed", targetIds: ["example-interface"], sourceScopes: ["interface:example-interface"], expectedOutput: "结果通过", actualOutput: "Node.js 测试运行器报告断言通过。", requiresReview: false }] };
+    const report = { schemaVersion: 5, scope: { kind: "project" }, commit: "a".repeat(40), complete: true, exitCode: 0, state: "passed", cases: [{ testId: "case-a", state: "passed", targetIds: ["example-interface"], sourceScopes: ["interface:example-interface"], expectedOutput: "结果通过", actualOutput: "Node.js 测试运行器报告断言通过。", requiresReview: false }] };
     assert.deepEqual(checkTestRunForTag(report, "a".repeat(40)), []);
+    assert.ok(checkTestRunForTag({ ...report, schemaVersion: 4 }, report.commit).some(item => item.includes("报告格式无效")));
   },
 );
 
@@ -95,7 +96,7 @@ superworkTest(
   import.meta.url,
   "Tag gate rejects incomplete, failed, stale, empty, and unresolved-review reports",
   () => {
-    const base = { schemaVersion: 4, scope: { kind: "project" }, commit: "a".repeat(40), complete: true, exitCode: 0, state: "passed", cases: [{ testId: "case-a", state: "passed", targetIds: ["example-interface"], sourceScopes: ["interface:example-interface"], expectedOutput: "结果通过", actualOutput: "Node.js 测试运行器报告断言通过。", requiresReview: false }] };
+    const base = { schemaVersion: 5, scope: { kind: "project" }, commit: "a".repeat(40), complete: true, exitCode: 0, state: "passed", cases: [{ testId: "case-a", state: "passed", targetIds: ["example-interface"], sourceScopes: ["interface:example-interface"], expectedOutput: "结果通过", actualOutput: "Node.js 测试运行器报告断言通过。", requiresReview: false }] };
     assert.ok(checkTestRunForTag({ ...base, commit: "b".repeat(40) }, "a".repeat(40)).some(item => item.includes("commit")));
     assert.ok(checkTestRunForTag({ ...base, complete: false }, base.commit).some(item => item.includes("不完整")));
     assert.ok(checkTestRunForTag({ ...base, scope: { kind: "interface", id: "example-interface" } }, base.commit).some(item => item.includes("完整项目测试")));
