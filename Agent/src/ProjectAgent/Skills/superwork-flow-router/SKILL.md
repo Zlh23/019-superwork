@@ -1,11 +1,11 @@
 ---
 name: superwork-flow-router
-description: Selects and composes Superwork project workflows from the user's conversational request. Use for a documented Superwork repository or when the user asks to document an existing codebase that has no .Superwork project yet.
+description: Selects and composes project-maintenance workflows from the task handed to a project Agent. Use inside a project's persistent Agent conversation when implementing, reviewing, researching, or documenting that project.
 ---
 
-# Superwork Task Routing
+# Project Agent Task Routing
 
-Treat the user's current message and conversation context as the task request. Select one primary workflow and add other workflows only when the requested outcome requires them. Do not turn a discussion or design request into implementation unless the user authorizes implementation.
+Treat the delegated task and that project's conversation context as the task request. Select one primary workflow and add other workflows only when the requested outcome requires them. This Skill routes work inside the project Agent; cross-project task selection and delegation from the main conversation belong to `main-agent-project-delegation`.
 
 ## Route by intent
 

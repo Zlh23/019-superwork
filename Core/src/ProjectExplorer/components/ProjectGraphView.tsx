@@ -8,7 +8,7 @@ import { MarkdownView } from "@/ProjectExplorer/components/MarkdownView";
 import { DocumentChangeMarker } from "@/ProjectExplorer/components/DesignDescription";
 import { compareEntity, documentValueChanged } from "@/ProjectExplorer/documentComparison";
 import { fallbackElkLayout, runElkLayout } from "./elkGraphLayout";
-import { refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
+import { orderEnvironmentInterfaces, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
 import { EnvironmentDiagram, ProjectDiagram } from "./ProjectGraphDiagrams";
 import { GRAPH_LABEL_FONT_SIZE, GRAPH_LABEL_MAX_WIDTH, GRAPH_LABEL_LINE_HEIGHT, graphDomainNodeId, graphInterfaceNodeId, measureTextWidth, safeGraphId, wrapGraphLabel } from "./projectGraphUtils";
 
@@ -21,7 +21,6 @@ type GraphPointerDrag = { pointerId: number; startX: number; startY: number; pan
 const MIN_GRAPH_ZOOM = 0.35;
 const MAX_GRAPH_ZOOM = 4;
 const GRAPH_EDGE_VISIBILITY = 48;
-
 function clampPan(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -220,6 +219,66 @@ function interfaceCardLayout(title: string, maxWidth: number) {
   return { width, height: Math.max(25, titleLines.length * 12 + 8), titleLines };
 }
 
+function findNodeInTree(root: ElkNode, id: string): ElkNode | undefined {
+  if (root.id === id) return root;
+  for (const child of root.children || []) {
+    const found = findNodeInTree(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function addInterfaceFanoutJunctions(frame: ElkNode, rootEdges: ElkExtendedEdge[]) {
+  const frameEdges = [...(frame.edges || [])];
+  const originalRootEdges = [...rootEdges];
+  const groups = new Map<string, ElkExtendedEdge[]>();
+  for (const edge of [...frameEdges, ...originalRootEdges]) {
+    const sourceId = edge.sources?.[0];
+    if (!sourceId?.startsWith("interface:")) continue;
+    const group = groups.get(sourceId) || [];
+    group.push(edge);
+    groups.set(sourceId, group);
+  }
+
+  const groupedEdges = new Set<ElkExtendedEdge>();
+  const frameGeneratedEdges: ElkExtendedEdge[] = [];
+  const rootGeneratedEdges: ElkExtendedEdge[] = [];
+  for (const [sourceId, group] of groups) {
+    if (group.length < 2) continue;
+    group.forEach(edge => groupedEdges.add(edge));
+    const junctionId = `interface-junction:${sourceId.slice("interface:".length)}`;
+    frame.children = [...(frame.children || []), {
+      id: junctionId,
+      width: 6,
+      height: 6,
+      layoutOptions: { "elk.layered.layering.layerConstraint": "INTERMEDIATE" },
+    }];
+
+    const sourceIsLocal = Boolean(findNodeInTree(frame, sourceId));
+    const trunk: ElkExtendedEdge = {
+      id: `interface-fanout-trunk:${sourceId.slice("interface:".length)}`,
+      sources: [sourceId],
+      targets: [junctionId],
+    };
+    (sourceIsLocal ? frameGeneratedEdges : rootGeneratedEdges).push(trunk);
+
+    for (const edge of group) {
+      edge.sources = [junctionId];
+      const targetId = edge.targets?.[0];
+      (targetId && findNodeInTree(frame, targetId) ? frameGeneratedEdges : rootGeneratedEdges).push(edge);
+    }
+  }
+
+  frame.edges = [
+    ...frameEdges.filter(edge => !groupedEdges.has(edge)),
+    ...frameGeneratedEdges,
+  ];
+  rootEdges.splice(0, rootEdges.length,
+    ...originalRootEdges.filter(edge => !groupedEdges.has(edge)),
+    ...rootGeneratedEdges,
+  );
+}
+
 export function environmentLayoutInput(graph: ProjectGraph, environmentId: string, width: number, aspectRatio: number): ElkNode {
   const environment = graph.environments.find(item => item.id === environmentId);
   const domains = sortByName(graph.domains.filter(domain => domain.environmentId === environmentId));
@@ -240,8 +299,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
       "elk.padding": "[top=24,left=8,bottom=8,right=8]",
       "elk.spacing.nodeNode": "3",
     },
-    children: [
-      ...graph.interfaces.filter(item => item.definitionDomainId === domain.id).map(iface => {
+    children: orderEnvironmentInterfaces(graph.interfaces.filter(item => item.definitionDomainId === domain.id)).map(iface => {
       const card = interfaceCardLayout(iface.title, maxCardWidth);
       const boundaryInterface = providedBoundaryById.get(iface.interfaceId);
       return {
@@ -252,8 +310,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         superworkTitle: iface.title,
         ...(boundaryInterface ? { superworkBoundary: true } : {}),
       } as ElkNode;
-      }),
-    ],
+    }),
   }));
   const domainIds = new Set(domains.map(domain => domain.id));
   const internalEdges: ElkExtendedEdge[] = graph.communications.flatMap(call => {
@@ -284,7 +341,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
   });
   const peers = boundaryPeerNodes(graph, boundary);
   const peerNodes: ElkNode[] = peers.map(peer => {
-    const consumed = boundary.filter(item => item.direction === "CONSUMED" && item.peerNodeIds.includes(peer.id));
+    const consumed = orderEnvironmentInterfaces(boundary.filter(item => item.direction === "CONSUMED" && item.peerNodeIds.includes(peer.id)));
     const interfaceNodes: ElkNode[] = consumed.map(item => {
       const card = interfaceCardLayout(item.title, maxCardWidth);
       return {
@@ -352,6 +409,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
     children: domainChildren,
     edges: [...internalEdges, ...callbackEdges],
   };
+  addInterfaceFanoutJunctions(frame, boundaryEdges);
   return {
     id: "environment-graph",
     layoutOptions: {
@@ -419,8 +477,10 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
   const dragRef = useRef<GraphPointerDrag | null>(null);
   const suppressClickRef = useRef(false);
   const previousFitScaleRef = useRef<number | null>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
   const [viewTransform, setViewTransform] = useState<GraphViewTransform>({ zoom: 1, panX: 0, panY: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [openLayoutHint, setOpenLayoutHint] = useState<ReadyLayout | null>(null);
   const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim() || (comparisonActive && previousProjectPurpose?.trim()));
   const purposeChange = comparisonActive ? (projectPurpose !== previousProjectPurpose ? compareEntity(projectPurpose?.trim() ? { id: "purpose", value: projectPurpose } : undefined, previousProjectPurpose?.trim() ? { id: "purpose", value: previousProjectPurpose } : undefined) : undefined) : undefined;
   const environmentIntroductionChange = comparisonActive && documentValueChanged(environmentIntroduction ?? "", previousEnvironmentIntroduction ?? "")
@@ -434,6 +494,23 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
     : null, [graph, environmentId, boundsWidth, boundsAspectRatio]);
   const layoutState = useElkLayout(input, graph, environmentId, boundsWidth || 900);
   const layout = layoutState?.graph || null;
+  const layoutErrors = layoutState?.errors ?? [];
+  const layoutHintOpen = Boolean(layoutState && openLayoutHint === layoutState);
+  useEffect(() => {
+    if (!layoutHintOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!controlsRef.current?.contains(event.target as Node)) setOpenLayoutHint(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenLayoutHint(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [layoutHintOpen]);
   const baseHeight = environmentId ? 280 : 120;
   const layoutWidth = Math.max(1, layout?.width || 1);
   const layoutHeight = Math.max(1, layout?.height || baseHeight);
@@ -615,7 +692,7 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
         </div>
       </div> : null}
     </div>
-    <div className="project-graph__controls" role="group" aria-label="图表缩放控制">
+    <div ref={controlsRef} className="project-graph__controls" role="group" aria-label="图表控制">
       <button type="button" aria-label="回到中心" title="回到中心" onClick={() => setViewTransform({ zoom: fitScale ?? 1, panX: 0, panY: 0 })}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
@@ -624,10 +701,25 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
       <button type="button" aria-label="缩小图表" title="缩小" disabled={!layout || zoom <= minimumZoom} onClick={() => setZoomFromControl(zoom / 1.2)}>−</button>
       <output aria-label="缩放百分比">{Math.round(zoom * 100)}%</output>
       <button type="button" aria-label="放大图表" title="放大" disabled={!layout || zoom >= maximumZoom} onClick={() => setZoomFromControl(zoom * 1.2)}>+</button>
+      {layoutErrors.length ? <>
+        <button
+          type="button"
+          className="project-graph__hint-toggle"
+          aria-label="布局提示"
+          aria-expanded={layoutHintOpen}
+          aria-controls={`graph-layout-hint-${markerId}`}
+          onClick={() => setOpenLayoutHint(current => current === layoutState ? null : layoutState)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path className="project-graph__hint-diamond" d="M8 1.5 14.5 8 8 14.5 1.5 8 8 1.5Z" />
+            <path className="project-graph__hint-mark" d="M8 4.5v4.1M8 11.35v.15" />
+          </svg>
+        </button>
+        <section id={`graph-layout-hint-${markerId}`} className="project-graph__error" role="note" aria-label="布局提示" hidden={!layoutHintOpen}>
+          <strong>布局提示</strong>
+          <ul>{layoutErrors.map((error, index) => <li key={`${index}:${error}`}>{error}</li>)}</ul>
+        </section>
+      </> : null}
     </div>
-    {layoutState?.errors.length ? <div className="project-graph__error" role="alert" aria-live="polite">
-      <strong>布局提示</strong>
-      <ul>{layoutState.errors.map((error, index) => <li key={`${index}:${error}`}>{error}</li>)}</ul>
-    </div> : null}
   </div>;
 }

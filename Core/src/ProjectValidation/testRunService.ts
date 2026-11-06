@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
+import { readProjectRoadmap } from "@/ProjectData/roadmapService";
 import { publishProjectRealtimeEvent } from "@/ProjectData/projectEventHub";
 import { testRunReportSchema, testRunScopeSchema, type CurrentTestStatus, type TestCaseResult, type TestRunReport, type TestRunScope, type TestRunSummary } from "./testRunContract";
 import { captureTestSourceFingerprints, isTestCaseFresh, type TestSourceFingerprints } from "./testSourceState";
@@ -17,6 +18,8 @@ type TestRunIndex = {
   ignoredRunIds: string[];
   latestCases: Record<string, { runId: string; startedAt: string }>;
 };
+
+type RetainedVersionCommits = { current: Set<string>; previous: Set<string> };
 
 async function withProjectWriteQueue<T>(projectKey: string, operation: () => Promise<T>): Promise<T> {
   const previous = writeQueues.get(projectKey) ?? Promise.resolve();
@@ -289,6 +292,82 @@ function sortRunIndex(index: TestRunIndex): TestRunIndex {
   return index;
 }
 
+function gitOutput(projectDirectory: string, args: string[]): string | null {
+  const result = spawnSync("git", args, { cwd: projectDirectory, encoding: "utf8", timeout: 4000 });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function localTagCommit(projectDirectory: string, tag: string): string | null {
+  if (!/^alpha-\d+\.\d+$/u.test(tag)) return null;
+  const commit = gitOutput(projectDirectory, ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`]);
+  return commit && /^[a-f0-9]{7,40}$/iu.test(commit) ? commit : null;
+}
+
+function nearestAncestorReleaseTag(projectDirectory: string, revision: string): { tag: string; commit: string } | null {
+  const tag = gitOutput(projectDirectory, ["describe", "--tags", "--abbrev=0", "--match", "alpha-[0-9]*", revision]);
+  if (!tag || !/^alpha-\d+\.\d+$/u.test(tag)) return null;
+  const commit = localTagCommit(projectDirectory, tag);
+  return commit ? { tag, commit } : null;
+}
+
+function commitsInRange(projectDirectory: string, upper: string, lower?: string): Set<string> {
+  const args = ["rev-list", upper];
+  if (lower) args.push(`^${lower}`);
+  const output = gitOutput(projectDirectory, args);
+  return new Set((output ?? "").split(/\s+/u).filter(commit => /^[a-f0-9]{7,40}$/iu.test(commit)));
+}
+
+function containsRetainedCommit(retained: RetainedVersionCommits, commit: string): boolean {
+  if (retained.current.has(commit) || retained.previous.has(commit)) return true;
+  let matches = 0;
+  for (const candidate of [...retained.current, ...retained.previous]) {
+    if (candidate.startsWith(commit) && ++matches > 1) return false;
+  }
+  return matches === 1;
+}
+
+async function retainedVersionCommits(projectKey: string): Promise<RetainedVersionCommits | null> {
+  const projectDirectory = await resolveProjectDirectory(projectKey);
+  const head = gitOutput(projectDirectory, ["rev-parse", "HEAD"]);
+  if (!head || !/^[a-f0-9]{7,40}$/iu.test(head)) return null;
+  const roadmap = await readProjectRoadmap(projectKey);
+  const plannedTag = roadmap.document.launchPlans.current.tag ?? "";
+  const plannedCommit = localTagCommit(projectDirectory, plannedTag);
+  const headHasPlannedTag = Boolean(plannedCommit && gitOutput(projectDirectory, ["merge-base", "--is-ancestor", plannedCommit, head]) === "");
+  const currentAnchor = headHasPlannedTag
+    ? { tag: plannedTag, commit: plannedCommit! }
+    : nearestAncestorReleaseTag(projectDirectory, head);
+  if (!currentAnchor) return null;
+
+  const previousAnchor = nearestAncestorReleaseTag(projectDirectory, `${currentAnchor.tag}^`);
+  const olderPreviousAnchor = previousAnchor
+    ? nearestAncestorReleaseTag(projectDirectory, `${previousAnchor.tag}^`)
+    : null;
+  const current = commitsInRange(projectDirectory, head, headHasPlannedTag ? previousAnchor?.commit : currentAnchor.commit);
+  const previous = headHasPlannedTag
+    ? (previousAnchor ? commitsInRange(projectDirectory, previousAnchor.commit, olderPreviousAnchor?.commit) : new Set<string>())
+    : commitsInRange(projectDirectory, currentAnchor.commit, previousAnchor?.commit);
+  return { current, previous };
+}
+
+async function pruneExpiredReports(projectKey: string): Promise<void> {
+  const directory = reportDirectory(projectKey);
+  let files: string[];
+  try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
+  const retained = await retainedVersionCommits(projectKey);
+  if (!retained) return;
+  for (const file of files) {
+    let report: unknown;
+    try { report = JSON.parse(await readFile(path.join(directory, file), "utf8")); }
+    catch { await unlink(path.join(directory, file)).catch(() => undefined); continue; }
+    const runId = file.slice(0, -5);
+    const parsedReport = isReport(report) && report.projectKey === projectKey && report.runId === runId ? report : null;
+    const keep = Boolean(parsedReport?.commit && containsRetainedCommit(retained, parsedReport.commit));
+    if (!keep) await unlink(path.join(directory, file)).catch(() => undefined);
+  }
+}
+
 async function writeJsonAtomically(destination: string, value: unknown): Promise<void> {
   const temporary = `${destination}.${randomUUID()}.tmp`;
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx", mode: 0o600 });
@@ -296,6 +375,7 @@ async function writeJsonAtomically(destination: string, value: unknown): Promise
 }
 
 async function rebuildTestRunIndex(projectKey: string): Promise<TestRunIndex> {
+  await pruneExpiredReports(projectKey);
   const directory = reportDirectory(projectKey);
   let files: string[];
   try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
@@ -332,6 +412,7 @@ async function rebuildTestRunIndex(projectKey: string): Promise<TestRunIndex> {
 }
 
 async function loadTestRunIndexUnlocked(projectKey: string): Promise<TestRunIndex> {
+  await pruneExpiredReports(projectKey);
   const directory = reportDirectory(projectKey);
   let files: string[];
   try { files = (await readdir(directory)).filter(file => /^[a-zA-Z0-9-]{16,80}\.json$/u.test(file)); }
@@ -352,6 +433,14 @@ async function persistReportUnlocked(report: TestRunReport): Promise<void> {
   if (report.commit !== null && !/^[a-f0-9]{7,40}$/iu.test(report.commit)) throw new Error("commit 必须是 Git SHA 或 null");
   const directory = reportDirectory(report.projectKey);
   await mkdir(directory, { recursive: true });
+  await pruneExpiredReports(report.projectKey);
+  const retained = await retainedVersionCommits(report.projectKey);
+  if (retained && report.commit === null) {
+    throw new Error("测试报告缺少 Git commit，无法归入当前 Plan 或上一已发布版本");
+  }
+  if (report.commit !== null && retained && !containsRetainedCommit(retained, report.commit)) {
+    throw new Error("测试报告 commit 不在当前 Plan 与上一已发布版本的保留窗口内");
+  }
   const index = await loadTestRunIndexUnlocked(report.projectKey);
   const destination = path.join(directory, `${report.runId}.json`);
   await writeJsonAtomically(destination, report);
@@ -392,7 +481,7 @@ export async function listProjectTestRuns(projectKey: string, limit = 30): Promi
     .map(({ cases, ...item }) => ({ ...item, caseCount: cases.length }));
 }
 
-export async function readProjectTestRun(projectKey: string, runId: string): Promise<TestRunReport> {
+async function readTestRunReportFile(projectKey: string, runId: string): Promise<TestRunReport> {
   assertProjectKey(projectKey);
   if (!/^[a-zA-Z0-9-]{16,80}$/u.test(runId)) throw new Error("runId 格式无效");
   await resolveProjectDirectory(projectKey);
@@ -401,11 +490,19 @@ export async function readProjectTestRun(projectKey: string, runId: string): Pro
   return report;
 }
 
+export async function readProjectTestRun(projectKey: string, runId: string): Promise<TestRunReport> {
+  assertProjectKey(projectKey);
+  await withProjectWriteQueue(projectKey, () => loadTestRunIndexUnlocked(projectKey));
+  return readTestRunReportFile(projectKey, runId);
+}
+
 export async function readCurrentProjectTestStatus(projectKey: string): Promise<CurrentTestStatus> {
   assertProjectKey(projectKey);
-  const [{ fingerprints, revision }, index] = await Promise.all([
+  const projectDirectory = await resolveProjectDirectory(projectKey);
+  const [{ fingerprints, revision }, index, snapshot] = await Promise.all([
     captureTestSourceFingerprints(projectKey),
     withProjectWriteQueue(projectKey, () => loadTestRunIndexUnlocked(projectKey)),
+    loadSuperworkProject({ root: projectDirectory }),
   ]);
   const runIds = [...new Set(Object.values(index.latestCases).map(item => item.runId))];
   const reports = await Promise.all(runIds.map(async runId => {
@@ -422,10 +519,39 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
     }
   }
   const latestCases = new Map<string, { result: TestCaseResult; report: TestRunReport }>();
+  const currentSourceScopes = new Set([
+    `project:${projectKey}`,
+    ...snapshot.environments.map(environment => `environment:${environment.id}`),
+    ...snapshot.environments.flatMap(environment => environment.domains.map(domain => `domain:${domain.id}`)),
+    ...snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(contract => `interface:${contract.id}`))),
+  ]);
+  const generatedInventoryReportsByFile = new Map<string, TestRunReport>();
+  for (const report of reports) {
+    if (!report?.complete) continue;
+    for (const testCase of report.cases) {
+      if (!testCase.file || !testCase.title || testCase.testId !== `${testCase.file}#${testCase.title}`) continue;
+      const previous = generatedInventoryReportsByFile.get(testCase.file);
+      if (!previous || report.startedAt > previous.startedAt || (report.startedAt === previous.startedAt && report.runId > previous.runId)) {
+        generatedInventoryReportsByFile.set(testCase.file, report);
+      }
+    }
+  }
+  const latestGeneratedIdsByFile = new Map([...generatedInventoryReportsByFile].map(([file, report]) => [
+    file,
+    new Set(report.cases
+      .filter(testCase => testCase.file === file && testCase.title && testCase.testId === `${file}#${testCase.title}`)
+      .map(testCase => testCase.testId)),
+  ]));
   for (const report of reports) {
     if (!report) continue;
     for (const testCase of report.cases) {
       if (supersededGeneratedIds.has(testCase.testId)) continue;
+      if (testCase.sourceScopes.length > 0 && !testCase.sourceScopes.some(scope => currentSourceScopes.has(scope))) continue;
+      const generatedFile = testCase.file && testCase.title && testCase.testId === `${testCase.file}#${testCase.title}`
+        ? testCase.file
+        : null;
+      const currentIdsInFile = generatedFile ? latestGeneratedIdsByFile.get(generatedFile) : undefined;
+      if (currentIdsInFile && !currentIdsInFile.has(testCase.testId)) continue;
       const pointer = index.latestCases[testCase.testId];
       if (pointer?.runId === report.runId) latestCases.set(testCase.testId, { result: testCase, report });
     }
@@ -589,7 +715,8 @@ export async function resolveTestReview(input: {
   projectKey: string; runId: string; testId: string; decision: "accepted" | "rejected"; rationale: string; evidence: string;
 }): Promise<TestCaseResult> {
   return withProjectWriteQueue(input.projectKey, async () => {
-    const report = await readProjectTestRun(input.projectKey, input.runId);
+    await loadTestRunIndexUnlocked(input.projectKey);
+    const report = await readTestRunReportFile(input.projectKey, input.runId);
     const testCase = report.cases.find(item => item.testId === input.testId);
     if (!testCase) throw new Error("找不到指定的 testId");
     if (!testCase.requiresReview) throw new Error("此测试项不需要语义审查");

@@ -32,12 +32,6 @@
         "accent": "#D58A27"
       },
       {
-        "id": "superwork-skills",
-        "environmentId": "agent",
-        "name": "SuperworkSkills",
-        "accent": "#A95AB8"
-      },
-      {
         "id": "project-data",
         "environmentId": "core",
         "name": "ProjectData",
@@ -48,6 +42,18 @@
         "environmentId": "core",
         "name": "ProjectValidation",
         "accent": "#c45f81"
+      },
+      {
+        "id": "main-agent",
+        "environmentId": "agent",
+        "name": "MainAgent",
+        "accent": "#A95AB8"
+      },
+      {
+        "id": "project-agent",
+        "environmentId": "agent",
+        "name": "ProjectAgent",
+        "accent": "#3B9D9A"
       }
     ],
     "interfaces": [
@@ -56,7 +62,7 @@
         "definitionDomainId": "project-data",
         "callers": [
           {
-            "domainId": "superwork-skills"
+            "domainId": "project-agent"
           }
         ]
       },
@@ -102,7 +108,7 @@
         "definitionDomainId": "project-validation",
         "callers": [
           {
-            "domainId": "superwork-skills"
+            "domainId": "project-agent"
           }
         ]
       },
@@ -130,6 +136,18 @@
         "callers": [
           {
             "domainId": "workspace-layout"
+          }
+        ]
+      },
+      {
+        "interfaceId": "project-agent-conversation",
+        "definitionDomainId": "project-data",
+        "callers": [
+          {
+            "domainId": "workspace-layout"
+          },
+          {
+            "domainId": "main-agent"
           }
         ]
       }

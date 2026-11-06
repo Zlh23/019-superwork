@@ -122,33 +122,43 @@ superworkTest(
 );
 
 superworkTest(
-  { testId: "test-domain-superwork-skills", targetIds: ["superwork-skills"], requiresReview: false, expectedOutput: "Agent Skills 分成按对话意图选择的流程层与按需调用的动作层；协作、截图、测试与文档维护动作均可发现，技能引用有效。" },
+  { testId: "test-domain-agent-skills", targetIds: ["main-agent", "project-agent"], requiresReview: false, expectedOutput: "主 Agent 只持有项目委派 Skill；项目 Agent 持有完整的项目流程和动作 Skills，名称、触发描述、角色归属与引用有效。" },
   import.meta.url,
-  "Agent Skills expose routed workflows and reusable action skills",
+  "Main Agent delegates project work and Project Agent owns project workflows",
   () => {
-    const skillRoot = path.join(projectRoot, "Agent/src/SuperworkSkills");
-    const skills = readdirSync(skillRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
-    const flows = skills.filter(name => name.startsWith("superwork-flow-"));
-    const actions = skills.filter(name => name.startsWith("superwork-action-"));
+    const mainSkillRoot = path.join(projectRoot, "Agent/src/MainAgent/Skills");
+    const projectSkillRoot = path.join(projectRoot, "Agent/src/ProjectAgent/Skills");
+    const mainSkills = readdirSync(mainSkillRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const projectSkills = readdirSync(projectSkillRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    assert.deepEqual(mainSkills, ["main-agent-project-delegation"]);
+    const flows = projectSkills.filter(name => name.startsWith("superwork-flow-"));
+    const actions = projectSkills.filter(name => name.startsWith("superwork-action-"));
     for (const name of [
       "superwork-flow-router", "superwork-flow-implementation", "superwork-flow-maintenance-review",
       "superwork-flow-design-planning", "superwork-flow-ui-repair", "superwork-flow-code-quality",
       "superwork-flow-performance", "superwork-flow-release", "superwork-flow-collaboration",
-    ]) assert.ok(flows.includes(name), `missing workflow Skill ${name}`);
+    ]) assert.ok(flows.includes(name), `missing project workflow Skill ${name}`);
     for (const name of [
       "superwork-action-project-context", "superwork-action-relationship-trace", "superwork-action-document-patch",
       "superwork-action-source-change", "superwork-action-screenshot-qa", "superwork-action-test-evidence",
       "superwork-action-project-structure-diagnostics", "superwork-action-technical-research",
       "superwork-action-performance-measurement", "superwork-action-skill-maintenance",
       "superwork-action-agent-coordination", "superwork-action-github-delivery",
-    ]) assert.ok(actions.includes(name), `missing action Skill ${name}`);
-    for (const name of skills) {
-      const content = readFileSync(path.join(skillRoot, name, "SKILL.md"), "utf8");
+    ]) assert.ok(actions.includes(name), `missing project action Skill ${name}`);
+    const allSkills = [
+      ...mainSkills.map(name => ({ root: mainSkillRoot, name })),
+      ...projectSkills.map(name => ({ root: projectSkillRoot, name })),
+    ];
+    for (const { root, name } of allSkills) {
+      const content = readFileSync(path.join(root, name, "SKILL.md"), "utf8");
       assert.equal(content.match(/^name:\s*(.+)$/mu)?.[1], name);
       assert.ok(content.match(/^description:\s*\S/mu), `${name} needs a trigger description`);
+      if (root === mainSkillRoot) assert.match(content, /send_project_agent_message/u);
       for (const [, reference] of content.matchAll(/`(superwork-(?:flow|action)-[a-z0-9-]+)`/gu)) {
-        assert.ok(skills.includes(reference), `${name} references missing Skill ${reference}`);
+        assert.ok(projectSkills.includes(reference), `${name} references missing Project Agent Skill ${reference}`);
       }
     }
+    const router = readFileSync(path.join(projectSkillRoot, "superwork-flow-router/SKILL.md"), "utf8");
+    assert.match(router, /main-agent-project-delegation/u);
   },
 );

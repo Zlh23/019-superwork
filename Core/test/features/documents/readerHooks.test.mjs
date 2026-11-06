@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
-import { useDocumentScrollEdges } from '../../../src/ProjectExplorer/useDocumentScrollEdges.ts';
+import { useWorkbenchScrollEdges } from '../../../src/WorkspaceLayout/useWorkbenchScrollEdges.ts';
 import { SourceReader } from '../../../src/ProjectExplorer/components/SourceReader.tsx';
 
 function installDom(t, html = '<div id="root"></div>') {
@@ -91,7 +91,7 @@ test('SourceReader shows source body fetch errors for the selected file', async 
   assert.equal(dom.window.document.querySelector('.source-reader-body'), null);
 });
 
-test('useDocumentScrollEdges tracks vertical scroll position and removes its listener on unmount', async t => {
+test('useWorkbenchScrollEdges tracks vertical scroll position for a nested reading viewport', async t => {
   const { dom, root } = installDom(t);
   class StubResizeObserver {
     observe() {}
@@ -106,7 +106,7 @@ test('useDocumentScrollEdges tracks vertical scroll position and removes its lis
   let scroll;
   function Probe() {
     const ref = useRef(null);
-    useDocumentScrollEdges(ref);
+    useWorkbenchScrollEdges(ref);
     return React.createElement('div', { ref },
       React.createElement('div', { className: 'docs-workspace' },
         React.createElement('div', { className: 'reading-scroll', style: { overflowY: 'auto' } }, 'content')));
@@ -119,9 +119,9 @@ test('useDocumentScrollEdges tracks vertical scroll position and removes its lis
   assert.equal(scroll.getAttribute('data-scroll-edges'), '');
   await act(() => scroll.dispatchEvent(new dom.window.Event('scroll', { bubbles: true })));
   assert.equal(scroll.style.getPropertyValue('--scroll-fade-top'), '0px');
-  assert.equal(scroll.style.getPropertyValue('--scroll-fade-bottom'), '16px');
+  assert.equal(scroll.style.getPropertyValue('--scroll-fade-bottom'), '32px');
   scroll.scrollTop = 40;
   await act(() => scroll.dispatchEvent(new dom.window.Event('scroll', { bubbles: true })));
-  assert.equal(scroll.style.getPropertyValue('--scroll-fade-top'), '16px');
-  assert.equal(scroll.style.getPropertyValue('--scroll-fade-bottom'), '16px');
+  assert.equal(scroll.style.getPropertyValue('--scroll-fade-top'), '32px');
+  assert.equal(scroll.style.getPropertyValue('--scroll-fade-bottom'), '32px');
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, runProjectTests } from "../../src/ProjectValidation/testRunService.ts";
@@ -142,6 +143,167 @@ superworkTest(
     assert.equal(status.summary.untested, 0);
     assert.equal(status.cases[0].testId, "stable-identity-case");
     assert.equal((await listProjectTestRuns(projectKey)).length, 2, "both reports remain in run history");
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-retired-case-identities", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "完整测试运行更新同一文件的用例清单后，已删除或改名的旧用例不再占据当前状态；旧运行报告仍可读取。" },
+  import.meta.url,
+  "current test status retires generated identities absent from the latest complete run of a test file",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-retired-case-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `retired-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey);
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+
+    const { fingerprints } = await captureTestSourceFingerprints(projectKey);
+    const now = Date.now();
+    const file = "Runtime/test/pass.mjs";
+    const base = {
+      schemaVersion: 5,
+      projectKey,
+      scope: { kind: "project" },
+      commit: null,
+      finishedAt: new Date(now).toISOString(),
+      state: "passed",
+      exitCode: 0,
+      complete: true,
+      summary: { total: 1, passed: 1, failed: 0, untested: 0 },
+      sourceFingerprints: fingerprints,
+    };
+    const makeCase = title => ({
+      testId: `${file}#${title}`, title, file, state: "passed", expectedOutput: "Pass", actualOutput: "Pass",
+      targetIds: ["demo-api"], sourceScopes: ["interface:demo-api"], requiresReview: false,
+      review: { state: "not-required" }, events: [],
+    });
+    const oldReport = { ...base, runId: randomUUID(), startedAt: new Date(now - 1_000).toISOString(), cases: [makeCase("old title")] };
+    const currentReport = { ...base, runId: randomUUID(), startedAt: new Date(now).toISOString(), cases: [makeCase("current title")] };
+    await ingestTestRun(oldReport);
+    await ingestTestRun(currentReport);
+
+    const status = await readCurrentProjectTestStatus(projectKey);
+    assert.deepEqual(status.cases.map(testCase => testCase.testId), [currentReport.cases[0].testId]);
+    assert.equal(status.summary.untested, 0);
+    assert.equal((await listProjectTestRuns(projectKey)).length, 2, "retired identity stays available in run history");
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-removed-target-cases", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "当前状态不显示只绑定到已移除 Environment、Domain 或 Interface 的测试项；原始运行历史保持可读。" },
+  import.meta.url,
+  "current test status excludes records bound only to removed project targets",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-removed-target-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `removed-target-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey);
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+
+    const { fingerprints } = await captureTestSourceFingerprints(projectKey);
+    const now = new Date().toISOString();
+    await ingestTestRun({
+      schemaVersion: 5, runId: randomUUID(), projectKey, scope: { kind: "project" }, commit: null,
+      startedAt: now, finishedAt: now, state: "passed", exitCode: 0, complete: true,
+      summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: { ...fingerprints, "domain:removed-domain": "a".repeat(64) },
+      cases: [{ testId: "retired-domain-case", title: "Removed domain", state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["removed-domain"], sourceScopes: ["domain:removed-domain"], requiresReview: false, review: { state: "not-required" }, events: [] }],
+    });
+
+    const status = await readCurrentProjectTestStatus(projectKey);
+    assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
+    assert.equal((await listProjectTestRuns(projectKey)).length, 1, "removed target evidence stays in run history");
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-two-version-history", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "历史索引只保留当前 Plan 与紧邻上一发布版本的报告；Plan 推进后窗口滚动、旧报告文件和索引指针被清除。" },
+  import.meta.url,
+  "test history retains only current and immediately previous published version reports",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-retention-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `retention-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey);
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    const git = args => execFileSync("git", args, { cwd: fixture.projectRoot, encoding: "utf8" }).trim();
+    const commit = marker => {
+      execFileSync("git", ["add", "-A"], { cwd: fixture.projectRoot });
+      execFileSync("git", ["-c", "user.name=Retention Test", "-c", "user.email=retention@example.test", "commit", "--allow-empty", "-m", marker], { cwd: fixture.projectRoot, stdio: "ignore" });
+      return git(["rev-parse", "HEAD"]);
+    };
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+
+    await writeFile(path.join(fixture.projectRoot, ".Superwork/roadmap.json"), JSON.stringify({
+      schemaVersion: 6,
+      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "in_progress" }] },
+      launchPlans: { current: { tag: "alpha-2.1", summary: "History", overview: "Fixture", milestoneIds: ["release-history"], tasks: [] } },
+    }));
+    execFileSync("git", ["init", "--quiet", "-b", "main"], { cwd: fixture.projectRoot });
+    const ancientCommit = commit("pre-release history");
+    commit("publish alpha 1.0");
+    git(["tag", "alpha-1.0"]);
+    commit("alpha 2.0 work");
+    const previousReleaseCommit = commit("publish alpha 2.0");
+    git(["tag", "alpha-2.0"]);
+    const currentReleaseWorkCommit = commit("alpha 2.1 work");
+
+    const { fingerprints } = await captureTestSourceFingerprints(projectKey);
+    const reportAt = (runId, reportCommit, startedAt) => ({
+      schemaVersion: 5, runId, projectKey, scope: { kind: "project" }, commit: reportCommit,
+      startedAt, finishedAt: startedAt, state: "passed", exitCode: 0, complete: true,
+      summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: fingerprints,
+      cases: [{ testId: "retention-case", title: "Retention case", state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["project-validation"], sourceScopes: [`project:${projectKey}`], requiresReview: false, review: { state: "not-required" }, events: [] }],
+    });
+    const expired = reportAt(randomUUID(), ancientCommit, "2026-01-01T00:00:00.000Z");
+    const previous = reportAt(randomUUID(), previousReleaseCommit, "2026-02-01T00:00:00.000Z");
+    const current = reportAt(randomUUID(), currentReleaseWorkCommit, "2026-03-01T00:00:00.000Z");
+    await mkdir(fixture.reportDirectory, { recursive: true });
+    for (const report of [expired, previous, current]) await writeFile(path.join(fixture.reportDirectory, `${report.runId}.json`), JSON.stringify(report));
+    await writeFile(path.join(fixture.reportDirectory, "index.json"), JSON.stringify({
+      schemaVersion: 3,
+      runs: [expired, previous, current].map(report => ({ runId: report.runId, startedAt: report.startedAt })),
+      ignoredRunIds: [], latestCases: { "retention-case": { runId: expired.runId, startedAt: expired.startedAt } },
+    }));
+
+    let runs = await listProjectTestRuns(projectKey, 10);
+    assert.deepEqual(new Set(runs.map(report => report.runId)), new Set([previous.runId, current.runId]));
+    assert.deepEqual((await readdir(fixture.reportDirectory)).filter(file => file.endsWith(".json") && file !== "index.json").sort(), [`${current.runId}.json`, `${previous.runId}.json`].sort());
+    await assert.rejects(readFile(path.join(fixture.reportDirectory, `${expired.runId}.json`)), { code: "ENOENT" });
+    await assert.rejects((await import("../../src/ProjectValidation/testRunService.ts")).readProjectTestRun(projectKey, expired.runId), /找不到|ENOENT/u);
+    assert.equal((await readCurrentProjectTestStatus(projectKey)).cases[0].testId, "retention-case");
+    assert.equal((await listProjectTestRuns(projectKey, 1)).length, 1, "history pagination remains bounded after cleanup");
+
+    git(["tag", "alpha-2.1", currentReleaseWorkCommit]);
+    await writeFile(path.join(fixture.projectRoot, ".Superwork/roadmap.json"), JSON.stringify({
+      schemaVersion: 6,
+      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "in_progress" }] },
+      launchPlans: { current: { tag: "alpha-2.2", summary: "History", overview: "Fixture", milestoneIds: ["release-history"], tasks: [] } },
+    }));
+    const nextReleaseWorkCommit = commit("alpha 2.2 work");
+    const next = reportAt(randomUUID(), nextReleaseWorkCommit, "2026-04-01T00:00:00.000Z");
+    await ingestTestRun(next);
+    runs = await listProjectTestRuns(projectKey, 10);
+    assert.deepEqual(new Set(runs.map(report => report.runId)), new Set([current.runId, next.runId]));
+    await assert.rejects((await import("../../src/ProjectValidation/testRunService.ts")).readProjectTestRun(projectKey, previous.runId), /找不到|ENOENT/u);
+    const index = JSON.parse(await readFile(path.join(fixture.reportDirectory, "index.json"), "utf8"));
+    assert.equal(index.runs.some(item => item.runId === previous.runId), false, "expired report pointers are removed from the derived index");
   },
 );
 

@@ -69,7 +69,16 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
     "resolve_test_review",
     "run_project_tests",
     "search_project",
+    "send_project_agent_message",
   ]);
+
+  const invalidAgentResponse = await mcpPost(handler, {
+    jsonrpc: "2.0", id: 11, method: "tools/call",
+    params: { name: "send_project_agent_message", arguments: { projectKey: "missing-project", taskId: "plan-task", message: "test" } },
+  });
+  const invalidAgentPayload = await readJsonRpc(invalidAgentResponse);
+  assert.equal(invalidAgentPayload.result?.isError, true, "项目 Agent 委派工具应拒绝不存在的项目");
+  assert.match(invalidAgentPayload.result?.content?.[0]?.text || "", /不存在|有效的 Superwork 文档/u);
 
   const previousEmbeddingUrl = process.env.SUPERWORK_EMBEDDING_BASE_URL;
   delete process.env.SUPERWORK_EMBEDDING_BASE_URL;

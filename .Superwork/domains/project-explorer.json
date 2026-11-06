@@ -15,7 +15,7 @@
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。"
+          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。Core 的 ProjectData 边界接口中，“项目 Agent 对话”固定排在顶部，“Superwork 文档 MCP”紧随其后；对端 Environment 折叠容器保持相同顺序。"
         },
         {
           "title": "选择与呈现",
@@ -23,7 +23,7 @@
         },
         {
           "title": "图表操作",
-          "contentMarkdown": "项目图与 Environment 图共用填满各自父布局的画布；关系图按可用空间保持比例适配，不再按图内容设置视口高度。滚轮以鼠标指针位置为锚点缩放，左键拖动平移。画布右下角提供回到中心、缩小、当前缩放百分比和放大控件。项目定位卡片，以及 Environment 名称、简介和外部依赖信息均位于图外并与画布作为同一父容器中的并列内容；Environment 外框只表示图形边界。切换图表时恢复初始适配视图，普通节点点击仍可选择 Environment、Domain 或 Interface。"
+          "contentMarkdown": "项目图与 Environment 图共用填满各自父布局的画布；关系图按可用空间保持比例适配，不再按图内容设置视口高度。滚轮以鼠标指针位置为锚点缩放，左键拖动平移。画布右下角提供回到中心、缩小、当前缩放百分比和放大控件；存在布局诊断时，同一控制栏显示黄色菱形感叹号按钮，点击后才展开诊断，默认不遮挡图表。项目定位卡片，以及 Environment 名称、简介和外部依赖信息均位于图外并与画布作为同一父容器中的并列内容；Environment 外框只表示图形边界。切换图表时恢复初始适配视图，普通节点点击仍可选择 Environment、Domain 或 Interface。"
         }
       ]
     },
@@ -77,7 +77,7 @@
         },
         {
           "title": "连线与标签",
-          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。线段与箭头依据最终布局坐标生成，避免穿过本地节点。"
+          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。对一个 Interface 有多个真实调用方的情况，接口顺序按真实连接端点优化，并将主干和所有支路作为共享路由树联合评分，选择可避障、减少完整路径交叉且避免分支折返的分叉点。线段与箭头依据最终布局坐标生成，同一 Interface 共享主干后分支到各调用方，避免穿过本地节点。"
         }
       ]
     },

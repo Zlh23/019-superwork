@@ -53,9 +53,9 @@ function formatTime(value: string) {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
 }
 
-type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; testRunsRevision: number; onClose: () => void };
+type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; testRunsRevision: number; initialTarget?: TestRunScope; onClose: () => void };
 export function TestWindow(props: TestWindowProps) {
-  const { projectKey, projectId, projectName, environments, domains, testRunsRevision, onClose } = props;
+  const { projectKey, projectId, projectName, environments, domains, testRunsRevision, initialTarget, onClose } = props;
   const [runs, setRuns] = useState<TestRunSummary[]>([]);
   const [currentStatus, setCurrentStatus] = useState<CurrentTestStatus | null>(null);
   const [activeReport, setActiveReport] = useState<TestRunReport | null>(null);
@@ -142,14 +142,17 @@ export function TestWindow(props: TestWindowProps) {
     const order = { failed: 0, untested: 1, passed: 2 };
     return order[testCaseState(a)] - order[testCaseState(b)] || a.title.localeCompare(b.title);
   }), [visibleCases]);
+  const targetCases = useMemo(() => initialTarget && initialTarget.kind !== "project"
+    ? sortedCases.filter(item => item.targetIds.includes(initialTarget.id))
+    : sortedCases, [initialTarget, sortedCases]);
   const filteredCases = useMemo(() => {
     const query = caseQuery.trim().toLocaleLowerCase();
-    return sortedCases.filter(item => {
+    return targetCases.filter(item => {
       if (caseFilter !== "all" && testCaseState(item) !== caseFilter) return false;
       if (!query) return true;
       return [item.title, item.file || "", item.testId, ...item.targetIds].join(" ").toLocaleLowerCase().includes(query);
     });
-  }, [sortedCases, caseFilter, caseQuery]);
+  }, [targetCases, caseFilter, caseQuery]);
   const targetLabels = useMemo(() => {
     const labels = new Map<string, string>();
     labels.set(projectId, projectName);
@@ -162,18 +165,18 @@ export function TestWindow(props: TestWindowProps) {
     }
     return labels;
   }, [domains, environments, projectId, projectName]);
-  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, sortedCases), [domains, environments, projectId, projectName, sortedCases]);
+  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, targetCases), [domains, environments, projectId, projectName, targetCases]);
   const visibleTestIds = useMemo(() => new Set(filteredCases.map(item => item.testId)), [filteredCases]);
-  const coverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, sortedCases), [domains, environments, projectId, sortedCases]);
+  const coverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, targetCases), [domains, environments, projectId, targetCases]);
   const currentCoverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, currentStatus?.cases ?? EMPTY_TEST_CASES), [currentStatus, domains, environments, projectId]);
   const activeCase = filteredCases.find(item => item.testId === selectedTestId) || filteredCases[0] || null;
   const summaries = coverageCounts;
   const currentState = currentCoverageCounts.failed ? "failed" : currentCoverageCounts.untested || !currentStatus?.cases.length ? "untested" : "passed";
 
   const renderNode = (node: TestTreeNode) => {
-    const counts = testTreeNodeCounts(node, sortedCases);
+    const counts = testTreeNodeCounts(node, targetCases);
     const rows = node.cases.filter(item => visibleTestIds.has(item.testId));
-    const directlyCovered = node.coverageIds.some(id => sortedCases.some(item => item.targetIds.includes(id)));
+    const directlyCovered = node.coverageIds.some(id => targetCases.some(item => item.targetIds.includes(id)));
     return <details key={node.id} className="source-tree-directory" open={node.kind !== "interface"}>
       <summary className={styles.treeSummary}>
         <span className="source-tree-directory__name">{node.title}</span>
@@ -196,7 +199,7 @@ export function TestWindow(props: TestWindowProps) {
   return <div className={styles.backdrop} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={windowRef} className={styles.window} role="dialog" aria-modal="true" aria-labelledby="project-test-title" tabIndex={-1}>
         <header className={styles.header}>
-          <div className={styles.headerTitle}><h2 id="project-test-title">项目测试</h2><span className={styles.project}>{projectName}</span></div>
+          <div className={styles.headerTitle}><h2 id="project-test-title">项目测试{initialTarget ? ` · ${scopeTitle(initialTarget, targetLabels, projectName)}` : ""}</h2><span className={styles.project}>{projectName}</span></div>
           <div className={styles.headerActions}>
             {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>当前状态</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
               : activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
@@ -225,7 +228,7 @@ export function TestWindow(props: TestWindowProps) {
               {error && runs.length ? <p className={styles.inlineError}>{error} · 正在自动重试</p> : null}
             </nav>
             <section className={styles.caseList} aria-label="测试项">
-              <header className={styles.panelHeader}><h3>测试项</h3><span>{filteredCases.length}{filteredCases.length !== sortedCases.length ? ` / ${sortedCases.length}` : ""}</span></header>
+              <header className={styles.panelHeader}><h3>测试项</h3><span>{filteredCases.length}{filteredCases.length !== targetCases.length ? ` / ${targetCases.length}` : ""}</span></header>
               <div className={styles.caseFilters}>
                 <input aria-label="搜索测试项" value={caseQuery} onChange={event => setCaseQuery(event.target.value)} placeholder="搜索" />
                 <select aria-label="筛选测试状态" value={caseFilter} onChange={event => setCaseFilter(event.target.value as typeof caseFilter)}>
@@ -233,7 +236,7 @@ export function TestWindow(props: TestWindowProps) {
                 </select>
               </div>
               {renderNode(testTree)}
-              {(currentSelected ? Boolean(currentStatus) : Boolean(visibleReport)) && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{sortedCases.length ? "无匹配项" : "无测试项"}</p> : null}
+              {(currentSelected ? Boolean(currentStatus) : Boolean(visibleReport)) && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{targetCases.length ? "无匹配项" : "无测试项"}</p> : null}
               {!currentSelected && !visibleReport && activeRun && detailLoading ? <p className={styles.caseListEmpty}>读取中…</p> : null}
             </section>
             <main className={styles.detail} aria-label="测试详情">
@@ -247,7 +250,7 @@ export function TestWindow(props: TestWindowProps) {
                   {activeCase.requiresReview ? <section className={styles.reviewBox}><h4>语义审查 · {activeCase.review.state === "pending" ? "待审查" : activeCase.review.state}</h4>{activeCase.review.rationale ? <p>{activeCase.review.rationale}</p> : null}{activeCase.review.evidence ? <pre>{activeCase.review.evidence}</pre> : null}</section> : null}
                   <section className={styles.detailSection}><h4>诊断与输出</h4><div className={styles.rawEvents}>{activeCase.events.filter(event => event.type !== "test:result").length ? activeCase.events.filter(event => event.type !== "test:result").map((event, index) => <article key={`${event.type}-${index}`}><span>{event.type}</span>{event.message ? <pre>{event.message}</pre> : null}{event.error ? <pre>{JSON.stringify(event.error, null, 2)}</pre> : null}</article>) : <article><span>运行证据</span><pre>{activeCase.actualOutput}</pre></article>}</div></section>
                 </div>
-              </> : <div className={styles.detailEmpty}><strong>{currentSelected ? currentStatus ? sortedCases.length ? "无匹配项" : "当前没有测试结果" : "读取中…" : activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && sortedCases.length ? "无匹配项" : "无测试项") : "选择当前状态或历史运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}
+              </> : <div className={styles.detailEmpty}><strong>{currentSelected ? currentStatus ? targetCases.length ? "无匹配项" : "当前没有测试结果" : "读取中…" : activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && targetCases.length ? "无匹配项" : "无测试项") : "选择当前状态或历史运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}
             </main>
           </WorkspaceSplit>
         </WorkspaceSplitProvider>

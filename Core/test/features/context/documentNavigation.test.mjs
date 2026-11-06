@@ -7,7 +7,10 @@ const environments = [
     { name: 'ProjectExplorer', interfaces: [{ id: 'read-project' }] },
     { name: 'WorkspaceLayout', interfaces: [{ id: 'set-focus' }] },
   ] },
-  { name: 'Agent', domains: [{ name: 'SuperworkSkills', interfaces: [] }] },
+  { name: 'Agent', domains: [
+    { name: 'MainAgent', interfaces: [] },
+    { name: 'ProjectAgent', interfaces: [] },
+  ] },
 ];
 
 test('document navigation projects the current Environment, Domain, and valid Interface', () => {

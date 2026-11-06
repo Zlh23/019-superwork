@@ -3,7 +3,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties
 import {useDocumentFocus} from "@/WorkspaceLayout/navigation/useDocumentFocus";
 import type {FocusInput} from "@/WorkspaceLayout/navigation/model";
 import {useFocusPresentation} from "@/WorkspaceLayout/navigation/useFocusPresentation";
-import {useDocumentScrollEdges} from "@/ProjectExplorer/useDocumentScrollEdges";
+import {useWorkbenchScrollEdges} from "@/WorkspaceLayout/useWorkbenchScrollEdges";
 import {useProjectWorkspace} from "@/ProjectData/useProjectWorkspace";
 import {EnvironmentPanel,DomainPanel} from "@/ProjectExplorer/components/EnvironmentPanel";
 import {ProjectGraphView} from "@/ProjectExplorer/components/ProjectGraphView";
@@ -21,6 +21,7 @@ import {WorkspaceSplit} from "@/shared/workspaceSplit";
 import {colorsForDomains} from "@/ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "@/WorkspaceLayout/components/DiagnosticsConsolePanel";
 import { RoadmapPanel } from "@/WorkspaceLayout/components/RoadmapPanel";
+import { ProjectAgentSettingsWindow } from "@/WorkspaceLayout/components/ProjectAgentSettingsWindow";
 import type { CurrentVersionDocumentReference } from "@/ProjectData/roadmapContract";
 import type { ProjectDocumentComparisonSnapshot } from "@/ProjectData/projectDocumentComparison";
 import { compareEntity } from "@/ProjectExplorer/documentComparison";
@@ -141,6 +142,7 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
 
 function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const workspace=useProjectWorkspace(initialProjects,initialListError);
+  const [agentSettingsOpen,setAgentSettingsOpen]=useState(false);
   const payload=workspace.project;
   const scopedEnvironments=payload?.environments || [];
   const navigation=useDocumentFocus(workspace.selected,scopedEnvironments,Boolean(payload));
@@ -208,7 +210,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     window.history.replaceState(null,"",url.pathname+url.search);
   },[]);
   const clearReaderFocus=useCallback(()=>{setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
-  useFocusPresentation(rootRef,navigation.focus);useDocumentScrollEdges(rootRef);
+  useFocusPresentation(rootRef,navigation.focus);useWorkbenchScrollEdges(rootRef);
   const view=navigation.documentView;
   const onDocsFocus=(target:FocusInput)=>{
     const sameDomain=target.envName===view.activeName&&(target.domain||"")===view.sectionId;
@@ -296,15 +298,19 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
       <section className="workbench-card workbench-roadmap-pane" aria-label="项目里程与当前 Plan">
         {workspace.selected
-          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})} taskToolbar={<>
-              <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})} onOpenAgentSettings={()=>setAgentSettingsOpen(true)} taskToolbar={onOpenAgent => <>
+              <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
               <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+              <button type="button" className="project-agent-trigger" onClick={onOpenAgent} aria-label="Agent 配置">
+                Agent
+              </button>
             </>}/>
           : <>
             <header className="project-plan-column__header project-plan-roadmap-header">
               <div className="workbench-task-toolbar" role="toolbar" aria-label="项目工具栏">
-                <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+                <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
                 <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+                <button type="button" className="project-agent-trigger" onClick={()=>setAgentSettingsOpen(true)} aria-label="Agent 配置">Agent</button>
               </div>
             </header>
             <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>
@@ -360,5 +366,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       </WorkspaceSplit>
       </WorkspaceSplit>
     </WorkspaceSplit>
+    {agentSettingsOpen ? <ProjectAgentSettingsWindow onClose={()=>setAgentSettingsOpen(false)}/> : null}
   </div>;
 }

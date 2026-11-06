@@ -8,11 +8,11 @@
       "id": "test-run-report",
       "title": "测试运行报告",
       "subtitle": "TestRunReport",
-      "descriptionMarkdown": "每次测试运行后持久化的完整历史报告，保存运行范围、Git commit、各测试项源码范围指纹、汇总状态和全部用例结果。当前测试状态按每个测试项最近一次报告与当前源码指纹计算；源码变化只让受影响测试当前显示未测，不改写历史报告。",
+      "descriptionMarkdown": "每次测试运行后持久化的完整历史报告，保存运行范围、Git commit、各测试项源码范围指纹、汇总状态和全部用例结果。报告独立存储于 Core/test-results/superwork-runs/<projectKey>/<runId>.json，不写入 .Superwork 项目文档。按报告 commit 与当前 Plan、本地发布 Tag 的提交关系归属版本；仅当前 Plan 和紧邻上一已发布版本的报告保留。当前测试状态按每个保留窗口内测试项的最近报告与当前源码指纹计算；源码变化只让受影响测试当前显示未测。",
       "fields": [
         {
           "name": "schemaVersion",
-          "type": "4",
+          "type": "5",
           "required": true,
           "description": "测试运行报告结构版本。"
         },
@@ -36,9 +36,9 @@
         },
         {
           "name": "commit",
-          "type": "string",
+          "type": "string | null",
           "required": true,
-          "description": "启动运行时绑定的 Git commit。"
+          "description": "启动运行时绑定的 Git commit；无 Git 仓库时为空。"
         },
         {
           "name": "startedAt",
@@ -270,7 +270,7 @@
       "id": "test-run-history-index",
       "title": "测试运行历史索引",
       "subtitle": "TestRunIndex",
-      "descriptionMarkdown": "测试报告的派生索引，记录历史运行顺序、无效报告 ID 与每个 testId 最近一次报告位置；从有效报告重建。",
+      "descriptionMarkdown": "测试报告的派生索引，存储在 Core/test-results/superwork-runs/<projectKey>/index.json，记录保留窗口内的历史运行顺序、当前有效报告定位与每个 testId 最近一次报告位置；由保留窗口内有效报告重建。窗口之外的报告文件及其索引记录会被清理。",
       "fields": [
         {
           "name": "schemaVersion",
@@ -300,7 +300,7 @@
           "name": "ignoredRunIds",
           "type": "string[]",
           "required": true,
-          "description": "已扫描但不是当前有效报告的文件 ID；用于识别目录内容，不用于读取或删除这些历史文件。"
+          "description": "已扫描但不是有效报告的文件 ID。格式无效或窗口外的运行报告会在索引重建前删除，因此该列表通常为空。"
         },
         {
           "name": "latestCases",
@@ -402,11 +402,11 @@
         },
         {
           "title": "报告接收与持久化",
-          "contentMarkdown": "Core 校验 schemaVersion 5 报告的嵌套字段、源码范围指纹、汇总与状态一致性后原子保存，并发布该项目的测试结果变更事件。无 Git 仓库的项目可以用 null commit；当前源码新鲜度由源码指纹判定。"
+          "contentMarkdown": "Core 校验 schemaVersion 5 报告的嵌套字段、源码范围指纹、汇总与状态一致性后原子保存到 Core/test-results/superwork-runs/<projectKey>/<runId>.json，并通过 index.json 建立派生索引；这些运行数据独立于 .Superwork 项目文档。可从当前 Roadmap 的 Plan Tag 与本地祖先发布 Tag 确定保留窗口，不请求 GitHub Tags：当前 Plan Tag 已发布时，以该 Tag 和上一发布 Tag 之间至当前 HEAD 的提交归为当前版本；尚未发布时，以最近本地发布 Tag 为当前 Plan 的前一版本边界。再保留其紧邻前一发布区间。索引加载、重建和报告写入时按报告 commit 清理窗口之外的报告文件及索引引用。无 Git 仓库项目的报告可使用 null commit，源码新鲜度由源码指纹判定。"
         },
         {
           "title": "查询边界",
-          "contentMarkdown": "测试 UI 与 MCP 使用有界列表、历史报告详情、当前状态查询和语义审查操作读取证据。当前状态按测试项分别对比最近报告中的源码范围指纹与工作区指纹；受影响用例当前显示未测，历史运行仍保留。报告目标关联来自结构化测试目录或显式用例元数据。"
+          "contentMarkdown": "测试 UI 与 MCP 使用有界列表、历史报告详情、当前状态查询和语义审查操作读取保留窗口内的证据。当前状态按测试项分别对比最近报告中的源码范围指纹与工作区指纹；受影响用例当前显示未测，历史运行仍保留。项目版本窗口推进后，超窗报告文件和派生索引指针会被清理，单次报告读取也先应用当前窗口。报告目标关联来自结构化测试目录或显式用例元数据。"
         }
       ]
     },
@@ -486,7 +486,7 @@
       "id": "project-validation-test-runs",
       "title": "项目测试控制与查询 MCP",
       "subtitle": "run_project_tests / read_current_project_test_status / list_project_test_runs / read_project_test_run / resolve_test_review",
-      "descriptionMarkdown": "## 描述\nAgent 通过 Core Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测；历史报告不改写。MCP 默认分页且省略原始事件。",
+      "descriptionMarkdown": "## 描述\nAgent 通过 Core Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测。运行报告独立存储于 Core/test-results/superwork-runs/<projectKey>/<runId>.json；当前 Plan 与上一已发布版本的报告保留，版本窗口推进时旧报告和索引引用清理。MCP 默认分页且省略原始事件。",
       "operations": [
         {
           "name": "run_project_tests",
@@ -500,7 +500,7 @@
           "name": "list_project_test_runs",
           "input": "{ projectKey, limit? }",
           "output": "{ runs: TestRunSummary[] }",
-          "description": "按时间倒序读取最近测试运行的摘要；默认返回 10 项。",
+          "description": "按时间倒序读取保留窗口内的测试运行摘要；默认返回 10 项。窗口外报告及索引记录会在查询时清理。",
           "inputExample": "{ projectKey: \"019-superwork\", limit: 5 }",
           "outputExample": "{ runs: [{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, commit: \"40 位 SHA\", state: \"failed\", complete: true, summary: { total: 6, passed: 5, failed: 1, untested: 0 }, startedAt: \"…\" }] }"
         },
@@ -508,7 +508,7 @@
           "name": "read_project_test_run",
           "input": "{ projectKey, runId, testId?, offset?, limit?, includeRaw? }",
           "output": "{ run, totalCases, offset, nextOffset, cases }",
-          "description": "默认每页返回至多 5 个用例，限长输出并省略原始事件；可按 testId 读取单项。includeRaw=true 且指定 testId 时返回完整输入/输出与原始事件。",
+          "description": "分页读取保留窗口内的指定报告。默认每页至多 5 个用例，限长输出并省略原始事件；可按 testId 读取单项。includeRaw=true 且指定 testId 时返回完整输入/输出与原始事件。超窗报告在读取前清理并返回找不到指定测试运行。",
           "inputExample": "{ projectKey: \"019-superwork\", runId: \"run-uuid\", testId: \"test-project-quality-gates\" }",
           "outputExample": "{ runId: \"run-uuid\", totalCases: 1, cases: [{ testId: \"test-project-quality-gates\", state: \"failed\", actualOutput: \"报告缺少必需项\", actualOutputTruncated: false }] }"
         },
@@ -524,23 +524,24 @@
           "name": "read_current_project_test_status",
           "input": "{ projectKey, target?, offset?, limit? }",
           "output": "{ observedAt, sourceRevision, state, summary, totalCases, offset, nextOffset, cases }",
-          "description": "读取当前源码快照核对后的最新测试状态。target 可指定 Project、Environment、Domain 或 Interface；返回层级范围内的分页用例摘要。代码变化影响到的用例状态为 untested，未受影响的结果保留；历史运行仍可通过 read_project_test_run 查询。",
+          "description": "读取保留窗口内最新报告经当前源码快照核对后的测试状态。target 可指定 Project、Environment、Domain 或 Interface；返回层级范围内的分页用例摘要。代码变化影响到的用例状态为 untested，未受影响的结果保留；过期版本报告不参与当前状态。",
           "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"domain\", id: \"project-validation\" }, limit: 20 }",
           "outputExample": "{ observedAt: \"…\", sourceRevision: \"sha256…\", state: \"untested\", summary: { total: 12, passed: 9, failed: 1, untested: 2 }, totalCases: 12, offset: 0, nextOffset: null, cases: [{ testId: \"test-case-id\", state: \"untested\", sourceScopes: [\"domain:project-validation\"], expectedOutput: \"…\", actualOutput: \"源码变化，旧结果已失效。\" }] }"
         }
-      ]
+      ],
+      "scope": "external"
     },
     {
       "id": "test-report-ingress",
       "title": "测试报告接收",
       "subtitle": "POST /api/test-runs",
-      "descriptionMarkdown": "## 描述\n接收项目测试进程提交的完整运行报告，并保存到报告所属项目的运行记录。调用方是具体项目中的测试进程，`projectKey` 标识报告归属；Core 调度运行的测试由 Core 汇总并使用同一报告持久化服务。Git commit 可为空；项目当前状态依靠源码指纹判断。",
+      "descriptionMarkdown": "## 描述\n接收项目测试进程提交的完整运行报告，并保存到报告所属项目的独立运行记录。调用方是具体项目中的测试进程，`projectKey` 标识报告归属；Core 调度运行的测试由 Core 汇总并使用同一报告持久化服务。报告的 Git commit 字段可空；但当本地 Tag 能识别出当前版本保留窗口时，commit 为空或落在窗口之外的报告会被拒绝，因为无法可靠归属到当前版本或上一版本。没有可识别本地版本窗口的项目仍可提交空 commit 报告。",
       "operations": [
         {
           "name": "ingestTestRun",
           "input": "TestRunReport",
           "output": "{ runId: string; stored: true }",
-          "description": "提交一个完整测试运行报告。Core 校验报告结构、项目目录和可空 Git commit，保存后发布该项目的测试变更事件；报告超过 5 MB 时拒绝请求。",
+          "description": "提交一个完整测试运行报告。Core 校验报告结构和项目目录；如果项目存在可识别的两版本保留窗口，报告必须包含属于当前 Plan 或上一已发布版本范围的 Git commit。没有可识别版本窗口时允许 commit 为空。保存后发布该项目的测试变更事件；报告超过 5 MB 时拒绝请求。",
           "inputExample": "{ schemaVersion: 5, runId: \"12345678-1234-1234-1234-123456789012\", projectKey: \"019-superwork\", scope: { kind: \"project\" }, commit: \"40 位 Git SHA 或 null\", startedAt: \"2026-11-04T08:00:00.000Z\", finishedAt: \"2026-11-04T08:00:12.000Z\", state: \"passed\", exitCode: 0, complete: true, summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: { \"project:019-superwork\": \"64 位 SHA-256\" }, cases: [{ testId: \"test-example\", title: \"报告可保存\", state: \"passed\", expectedOutput: \"报告已保存\", actualOutput: \"报告已保存\", targetIds: [\"test-report-ingress\"], sourceScopes: [\"project:019-superwork\"], requiresReview: false, review: { state: \"not-required\" }, events: [] }] }",
           "outputExample": "HTTP 201 { runId: \"12345678-1234-1234-1234-123456789012\", stored: true }"
         }
@@ -773,6 +774,30 @@
         ],
         "workingDirectory": "Core",
         "execution": "automated"
+      },
+      {
+        "id": "test-interface-project-agent-conversation",
+        "title": "Interface 测试：项目专属 Agent 对话",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-agent-conversation"
+          }
+        ],
+        "verification": "为工作台与主对话的项目 Agent 入口验证线程创建、项目隔离、会话恢复、消息委派和对话历史；检查 Codex app-server stdio JSON-RPC 初始化、线程与轮次协议，以及 CLI 启动失败的错误路径。自动化证据：`Core/test/features/projectAgent.test.mjs`、`Core/test/features/superworkMcp.test.mjs`。",
+        "expectedOutput": "每个项目始终恢复自己的 Codex thread 与工作目录；主对话委派和工作台发送进入同一项目会话；协议错误和 CLI 不可用时返回可读错误。",
+        "files": [
+          "test/features/projectAgent.test.mjs",
+          "test/features/superworkMcp.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
       }
     ],
     "domains": [
@@ -785,13 +810,14 @@
             "id": "project-data"
           }
         ],
-        "verification": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 本地快照读取。验证混合搜索条目结构、ProjectData 持久向量缓存 Data 契约、索引哈希更新/删除清理、多 Agent 并发共享和搜索不读取源码正文、不请求 GitHub。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`、`Core/test/features/projectSearch.test.mjs`。",
+        "verification": "检查项目发现、`.Superwork` 完整快照读取、文档路径安全、错误与警告、源码按需读取、文件变更通知、MCP 文档局部写入，以及 Roadmap/Launch Plan JSON Patch、串行更新和 GitHub Tag 本地快照读取。验证混合搜索条目结构、ProjectData 持久向量缓存 Data 契约、索引哈希更新/删除清理、多 Agent 并发共享和搜索不读取源码正文、不请求 GitHub。自动化证据：`Core/test/features/localProjectWatcher.test.mjs`、`Core/test/features/projectEvents.test.mjs`、`Core/test/features/projectRoadmap.test.mjs`、`Core/test/features/projectSearch.test.mjs`。 Codex 项目 Agent 的项目注册、线程恢复与目录隔离由 `Core/test/features/projectAgent.test.mjs` 覆盖。",
         "expectedOutput": "ProjectData 是项目文档与源码读取/写入的唯一权威；文档图、Domain 清单和实体修改经过同一校验边界；源码正文只在选择文件后读取。",
         "files": [
           "test/features/localProjectWatcher.test.mjs",
           "test/features/projectEvents.test.mjs",
           "test/features/projectRoadmap.test.mjs",
-          "test/features/projectSearch.test.mjs"
+          "test/features/projectSearch.test.mjs",
+          "test/features/projectAgent.test.mjs"
         ],
         "command": [
           "node",
@@ -876,16 +902,20 @@
         "execution": "automated"
       },
       {
-        "id": "test-domain-superwork-skills",
-        "title": "Domain 测试：SuperworkSkills",
+        "id": "test-domain-agent-skills",
+        "title": "Domain 测试：Agent Skills",
         "targets": [
           {
             "kind": "domain",
-            "id": "superwork-skills"
+            "id": "main-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-agent"
           }
         ],
-        "verification": "检查维护审查 Skill 是否要求对照 ProjectValidation 目录核验接口、Domain、Environment 与项目层级，并只凭可追溯源码证据判定。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
-        "expectedOutput": "Skill 指令与当前 MCP 工具、文档结构和真实项目规则一致；发现有源码证据，报告能指出文档位置、实现证据和影响。",
+        "verification": "检查 Agent Environment 的两个 Skill Domain：主 Agent 只负责项目任务委派与结果汇报；项目 Agent 持有项目工作流路由和具体操作 Skill。核对目录、名称、触发描述及 Skill 引用。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "两个 Domain 各自拥有正确职责与源码目录；全部 Skill 有效，项目 Agent 内的 Skill 引用可解析。",
         "files": [
           "test/features/projectCoverage.test.mjs"
         ],
@@ -907,7 +937,7 @@
             "id": "workspace-layout"
           }
         ],
-        "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。",
+        "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。 Agent 工具栏入口、弹窗和项目绑定由 `Core/test/features/projectAgent.test.mjs` 覆盖。",
         "expectedOutput": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。",
         "files": [
           "test/features/context/context-state.test.mjs",
@@ -916,7 +946,8 @@
           "test/features/layout/desktopWindow.test.mjs",
           "test/features/layout/resizing.test.mjs",
           "test/layout/framework-entry.test.mjs",
-          "test/layout/workbench.test.mjs"
+          "test/layout/workbench.test.mjs",
+          "test/features/projectAgent.test.mjs"
         ],
         "command": [
           "node",
@@ -1105,6 +1136,30 @@
         "expectedOutput": "Core 首页返回 HTTP 200 和非空工作台 HTML；MCP 初始化成功并公开 read_project_map；读取结果属于 019-superwork，至少包含一个 Environment，且项目结构 errors 为空。",
         "files": [
           "test/features/projectUsability.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-project-agent-conversation-runtime",
+        "title": "项目测试：项目专属 Codex Agent",
+        "targets": [
+          {
+            "kind": "project",
+            "id": "019-superwork"
+          }
+        ],
+        "verification": "通过工作台界面与本机 Codex CLI app-server 验证每项目单一持久对话、切换项目后会话恢复、工作目录与历史隔离、主对话通过 MCP 委派、运行状态流式展示及 CLI/执行错误处理。自动化证据：`Core/test/features/projectAgent.test.mjs`、`Core/test/features/superworkMcp.test.mjs`。",
+        "expectedOutput": "工作台可打开当前项目专属对话；重复进入恢复同一 thread；不同项目不会共用历史或目录；委派返回对应项目 Agent 的结果；失败明确返回，不污染其他项目会话。",
+        "files": [
+          "test/features/projectAgent.test.mjs",
+          "test/features/superworkMcp.test.mjs"
         ],
         "command": [
           "node",

@@ -1,0 +1,24 @@
+{
+  "id": "main-agent",
+  "environmentId": "agent",
+  "name": "MainAgent",
+  "intro": "理解用户请求并委派项目 Agent。",
+  "data": [],
+  "features": [
+    {
+      "id": "main-agent-project-delegation",
+      "title": "项目 Agent 委派与结果回传",
+      "sections": [
+        {
+          "title": "委派流程",
+          "contentMarkdown": "主 Agent 通过 `Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md` 梳理请求、准备任务说明、调用项目 MCP 的 `send_project_agent_message`、等待项目 Agent 返回，并向用户汇报结果。"
+        },
+        {
+          "title": "职责边界",
+          "contentMarkdown": "主 Agent 维护用户与项目 Agent 之间的任务上下文；项目内的计划、代码、文档、测试与发布由项目 Agent 根据该项目 Skills 和规则完成。"
+        }
+      ]
+    }
+  ],
+  "interfaces": []
+}

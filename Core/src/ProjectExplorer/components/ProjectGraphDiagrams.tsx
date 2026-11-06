@@ -137,6 +137,10 @@ function environmentAccent(graph: ProjectGraph, environmentId?: string, external
 
 function graphNodeAccent(graph: ProjectGraph, nodeId?: string) {
   if (!nodeId) return "#8290a0";
+  if (nodeId.startsWith("interface-junction:")) {
+    const interfaceId = nodeId.slice("interface-junction:".length);
+    return domainAccent(graph, graph.interfaces.find(item => item.interfaceId === interfaceId)?.definitionDomainId);
+  }
   if (nodeId.startsWith("domain:")) return domainAccent(graph, nodeId.slice("domain:".length));
   if (nodeId.startsWith("interface:")) {
     const interfaceId = nodeId.slice("interface:".length);
@@ -226,7 +230,9 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
       && caller.environmentId === environmentId && definition.environmentId === environmentId
       && interfaces.has(call.interfaceId));
   });
-  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:"));
+  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:") || edge.id?.startsWith("interface-fanout-trunk:"));
+  const frameFanoutTrunks = (frame.edges || []).filter(edge => edge.id?.startsWith("interface-fanout-trunk:"));
+  const junctionNodes = (frame.children || []).filter(node => node.id?.startsWith("interface-junction:"));
   return <svg className="project-graph__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${environment.name} Environment 图`}>
     <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} accent={environmentAccent(graph, environmentId)}/>
     {peerNodes.map(node => {
@@ -244,9 +250,19 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
     {layoutDomains.map(({ domain, node }) => <DomainSurface key={`surface:${node.id}`} node={node} offset={{ x: frameX, y: frameY }} accent={domain.accent} onSelect={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}/>) }
     {boundaryEdges.map(edge => {
       const targetId = edge.targets?.[0];
-      return <EdgePaths key={`boundary-edge:${edge.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge"
+      const trunk = edge.id?.startsWith("interface-fanout-trunk:");
+      return <EdgePaths key={`boundary-edge:${edge.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge" marker={!trunk}
         targetBounds={targetId ? absoluteNodeRect(layout, targetId) : undefined}
         colors={{ source: graphNodeAccent(graph, edge.sources?.[0]), target: graphNodeAccent(graph, targetId) }}/>;
+    })}
+    {frameFanoutTrunks.map(edge => {
+      const targetId = edge.targets?.[0];
+      const interfaceId = edge.sources?.[0]?.slice("interface:".length);
+      const accent = domainAccent(graph, interfaces.get(interfaceId || "")?.definitionDomainId);
+      return <EdgePaths key={`frame-fanout-trunk:${edge.id}`} edge={edge} markerId={markerId}
+        className="project-graph__domain-edge" offset={{ x: frameX, y: frameY }} marker={false}
+        targetBounds={targetId ? absoluteNodeRect(frame, targetId) : undefined}
+        colors={{ source: accent, target: accent }}/>;
     })}
     {internalEdges.map(call => {
       const edge = findLayoutEdge(layout, `domain-interface:${call.id}`);
@@ -288,6 +304,13 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
       accent="#8290a0"
       onSelectInterface={onSelectInterface}
     />)}
+    {junctionNodes.map(node => {
+      const rect = absoluteNodeRect(layout, node.id || "");
+      if (!rect) return null;
+      return <circle key={node.id} className="project-graph__interface-junction"
+        cx={rect.x + rect.width / 2} cy={rect.y + rect.height / 2} r={3}
+        style={{ fill: graphNodeAccent(graph, node.id), stroke: "#14181e" }}/>;
+    })}
   </svg>;
 }
 

@@ -25,7 +25,7 @@ function makeSnapshot() {
         environments: [{ id: environmentId, name: "Sample Environment" }],
         externalEnvironments: [{ id: "agent", name: "Agent" }],
         domains: [{ id: domainId, environmentId, name: "Workspace", accent: "#28a9a0" }],
-        interfaces: [{ interfaceId: iface.id, definitionDomainId: domainId, callers: [{ externalEnvironmentId: "agent" }] }],
+        interfaces: [{ interfaceId: iface.id, definitionDomainId: domainId, callers: [{ externalEnvironmentId: "agent" }], title: iface.title, name: iface.subtitle }],
         callbackRelations: [], communications: [], domainRelations: [],
       },
     },

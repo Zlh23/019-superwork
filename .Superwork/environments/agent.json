@@ -2,9 +2,10 @@
   "id": "agent",
   "name": "Agent",
   "file": ".Superwork/environments/agent.json",
-  "introduction": "提供按用户对话选择的项目维护流程 Skills，并由这些流程调用覆盖项目上下文、关系审查、文档、代码、截图、测试、性能、协作和交付的动作 Skills。",
+  "introduction": "主 Agent 负责把用户的项目任务交给对应的项目 Agent，并传达结果；项目 Agent 负责在自己的项目中按相应流程完成调查、实现、记录和验证。",
   "domainIds": [
-    "superwork-skills"
+    "main-agent",
+    "project-agent"
   ],
   "dependencies": [
     "Agent Skills host",

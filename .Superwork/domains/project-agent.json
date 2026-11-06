@@ -1,0 +1,42 @@
+{
+  "id": "project-agent",
+  "environmentId": "agent",
+  "name": "ProjectAgent",
+  "intro": "根据交付给它的项目任务，选择项目工作流程，并完成项目调查、计划、文档、代码、测试和维护。",
+  "data": [],
+  "features": [
+    {
+      "id": "project-agent-workflows",
+      "title": "项目工作流选择与执行",
+      "sections": [
+        {
+          "title": "流程路由",
+          "contentMarkdown": "`Agent/src/ProjectAgent/Skills/superwork-flow-router/SKILL.md` 按项目 Agent 收到的任务选择实现、维护审查、设计规划、界面修复、质量审查、性能、协作或发布流程。"
+        },
+        {
+          "title": "项目实施闭环",
+          "contentMarkdown": "实现流程先更新当前 Plan，再按项目边界追踪关系、修改源码与文档、运行测试并回到 Plan 记录证据；项目规则由 ProjectValidation 文档维护。"
+        }
+      ]
+    },
+    {
+      "id": "project-agent-actions",
+      "title": "项目操作 Skills",
+      "sections": [
+        {
+          "title": "上下文、诊断与关系",
+          "contentMarkdown": "`superwork-action-project-context`、`superwork-action-project-structure-diagnostics` 与 `superwork-action-relationship-trace` 负责建立项目上下文、定位结构问题和追踪真实调用关系。"
+        },
+        {
+          "title": "计划、源码和文档",
+          "contentMarkdown": "`superwork-action-document-patch`、`superwork-action-source-change` 与 `superwork-action-skill-maintenance` 负责按项目计划更新文档、代码与 Skills。"
+        },
+        {
+          "title": "验证与专项操作",
+          "contentMarkdown": "测试、截图 QA、性能测量、技术研究、经授权的 Agent 协作和 GitHub 交付由对应的 `superwork-action-*` Skills 承接。"
+        }
+      ]
+    }
+  ],
+  "interfaces": []
+}

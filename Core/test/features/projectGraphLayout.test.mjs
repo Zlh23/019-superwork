@@ -81,7 +81,7 @@ superworkTest(
     testId: 'test/features/projectGraphLayout.test.mjs#跨 Environment 连线交叉时按 Interface 对端重排并重新布局',
     targetIds: ['project-explorer'],
     requiresReview: false,
-    expectedOutput: '跨 Environment Interface 根据实际对端重排；重新布局不会增加连线交叉，且不会新增避障错误。',
+    expectedOutput: '按真实端点顺序重排接口；重新布局不会增加交叉或避障诊断。',
   },
   import.meta.url,
   '跨 Environment Interface 按对端重排且不增加连线交叉',
@@ -94,9 +94,11 @@ superworkTest(
       { id: 'project-explorer', environmentId: 'core', name: 'ProjectExplorer', accent: '#4183a7' },
       { id: 'project-validation', environmentId: 'core', name: 'ProjectValidation', accent: '#c4598b' },
       { id: 'workspace-layout', environmentId: 'core', name: 'WorkspaceLayout', accent: '#e09a2d' },
-      { id: 'superwork-skills', environmentId: 'agent', name: 'SuperworkSkills', accent: '#3b9d9a' },
+      { id: 'main-agent', environmentId: 'agent', name: 'MainAgent', accent: '#A95AB8' },
+      { id: 'project-agent', environmentId: 'agent', name: 'ProjectAgent', accent: '#3b9d9a' },
     ],
     interfaces: [
+      { interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', title: '项目 Agent 对话' },
       { interfaceId: 'document-mcp', definitionDomainId: 'project-data', title: 'Superwork 文档 MCP' },
       { interfaceId: 'project-list', definitionDomainId: 'project-data', title: '本地项目目录列表' },
       { interfaceId: 'workspace-state', definitionDomainId: 'project-data', title: '项目工作区状态' },
@@ -107,13 +109,15 @@ superworkTest(
       { interfaceId: 'test-report', definitionDomainId: 'project-validation', title: '测试报告接收' },
     ],
     communications: [
+      { id: 'project-agent-conversation:workspace-layout', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '项目 Agent 对话' },
+      { id: 'project-agent-conversation:main-agent', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'main-agent', title: '项目 Agent 对话' },
       { id: 'project-data-runtime-services:project-validation', interfaceId: 'data-runtime', definitionDomainId: 'project-data', callerDomainId: 'project-validation', title: '本地项目数据服务' },
       { id: 'local-project-list:workspace-layout', interfaceId: 'project-list', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '本地项目目录列表' },
       { id: 'project-workspace-session:workspace-layout', interfaceId: 'workspace-state', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '项目工作区状态' },
       { id: 'project-explorer-component-api:workspace-layout', interfaceId: 'project-explorer-api', definitionDomainId: 'project-explorer', callerDomainId: 'workspace-layout', title: '组件接口' },
-      { id: 'superwork-mcp-api:superwork-skills', interfaceId: 'document-mcp', definitionDomainId: 'project-data', callerDomainId: 'superwork-skills', title: 'Superwork 文档 MCP' },
+      { id: 'superwork-mcp-api:project-agent', interfaceId: 'document-mcp', definitionDomainId: 'project-data', callerDomainId: 'project-agent', title: 'Superwork 文档 MCP' },
       { id: 'test-window-component:workspace-layout', interfaceId: 'test-window', definitionDomainId: 'project-validation', callerDomainId: 'workspace-layout', title: '测试浮窗' },
-      { id: 'project-validation-test-runs:superwork-skills', interfaceId: 'test-control', definitionDomainId: 'project-validation', callerDomainId: 'superwork-skills', title: '测试控制与查询 MCP' },
+      { id: 'project-validation-test-runs:project-agent', interfaceId: 'test-control', definitionDomainId: 'project-validation', callerDomainId: 'project-agent', title: '测试控制与查询 MCP' },
       { id: 'test-report-ingress:project-test-runner', interfaceId: 'test-report', definitionDomainId: 'project-validation', callerExternalEnvironmentId: 'test-runner', title: '测试报告接收' },
     ],
     callbackRelations: [],
@@ -127,9 +131,20 @@ superworkTest(
   const validation = frame.children.find(node => node.id === 'domain:project-validation');
   const order = [...validation.children].sort((a, b) => a.y - b.y).map(node => node.superworkInterfaceId);
 
+
   assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(baseline), '重新布局不能增加连线交叉');
   assert.deepEqual(order.slice(0, 2), ['test-report', 'test-control'], '对端 Environment 靠上的接口应移到上方');
   assert.deepEqual(errors, [], '重新布局不能新增避障错误');
+
+  const conversationJunction = frame.children.find(node => node.id === 'interface-junction:project-agent-conversation');
+  const conversationTrunk = frame.edges.find(edge => edge.id === 'interface-fanout-trunk:project-agent-conversation');
+  const conversationBranches = [...(frame.edges || []), ...(optimized.edges || [])]
+    .filter(edge => edge.sources?.[0] === conversationJunction?.id);
+  assert.ok(conversationJunction, '一个接口被多个 Domain 使用时要有共享分叉点');
+  assert.deepEqual(conversationTrunk?.sources, ['interface:project-agent-conversation'], '共享主干必须从已声明的真实 Interface 出发');
+  assert.equal(conversationTrunk?.targets?.[0], conversationJunction.id, '共享主干连接到路由分叉点');
+  assert.deepEqual(conversationBranches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '分叉分别连接两个真实调用方');
+  assert.ok(conversationBranches.every(edge => edge.sections?.[0]?.incomingShape === conversationJunction.id), '所有支路都必须连到同一个真实布局分叉节点');
   },
 );
 
@@ -179,6 +194,78 @@ function projectGraphWithCrossEnvironmentInterfaces() {
   };
 }
 
+function coreGraphWithAvoidableInterfaceCrossing() {
+  return {
+    environments: [{ id: 'core', name: 'Core' }, { id: 'agent', name: 'Agent' }],
+    externalEnvironments: [{ id: 'project-test-runner', name: '被测项目测试进程' }],
+    domains: [
+      { id: 'project-explorer', environmentId: 'core', name: 'ProjectExplorer', accent: '#168BC2' },
+      { id: 'workspace-layout', environmentId: 'core', name: 'WorkspaceLayout', accent: '#D58A27' },
+      { id: 'main-agent', environmentId: 'agent', name: 'MainAgent', accent: '#A95AB8' },
+      { id: 'project-agent', environmentId: 'agent', name: 'ProjectAgent', accent: '#3b9d9a' },
+      { id: 'project-data', environmentId: 'core', name: 'ProjectData', accent: '#8b79d6' },
+      { id: 'project-validation', environmentId: 'core', name: 'ProjectValidation', accent: '#c45f81' },
+    ],
+    interfaces: [
+      { interfaceId: 'superwork-mcp-api', definitionDomainId: 'project-data', title: 'Superwork 文档 MCP' },
+      { interfaceId: 'local-project-list', definitionDomainId: 'project-data', title: '本地项目目录列表' },
+      { interfaceId: 'project-workspace-session', definitionDomainId: 'project-data', title: '项目工作区状态' },
+      { interfaceId: 'project-explorer-component-api', definitionDomainId: 'project-explorer', title: '组件接口' },
+      { interfaceId: 'test-window-component', definitionDomainId: 'project-validation', title: '项目测试窗口' },
+      { interfaceId: 'project-validation-test-runs', definitionDomainId: 'project-validation', title: '项目测试控制与查询 MCP' },
+      { interfaceId: 'project-data-runtime-services', definitionDomainId: 'project-data', title: '本地项目数据服务' },
+      { interfaceId: 'test-report-ingress', definitionDomainId: 'project-validation', title: '测试报告接收' },
+      { interfaceId: 'previous-project-document-snapshot-api', definitionDomainId: 'project-data', title: '上一版本文档快照' },
+      { interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', title: '项目 Agent 对话' },
+    ],
+    communications: [
+      { id: 'superwork-mcp-api:project-agent', interfaceId: 'superwork-mcp-api', definitionDomainId: 'project-data', callerDomainId: 'project-agent', title: 'Superwork 文档 MCP' },
+      { id: 'local-project-list:workspace-layout', interfaceId: 'local-project-list', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '本地项目目录列表' },
+      { id: 'project-workspace-session:workspace-layout', interfaceId: 'project-workspace-session', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '项目工作区状态' },
+      { id: 'project-explorer-component-api:workspace-layout', interfaceId: 'project-explorer-component-api', definitionDomainId: 'project-explorer', callerDomainId: 'workspace-layout', title: '组件接口' },
+      { id: 'test-window-component:workspace-layout', interfaceId: 'test-window-component', definitionDomainId: 'project-validation', callerDomainId: 'workspace-layout', title: '项目测试窗口' },
+      { id: 'project-validation-test-runs:project-agent', interfaceId: 'project-validation-test-runs', definitionDomainId: 'project-validation', callerDomainId: 'project-agent', title: '项目测试控制与查询 MCP' },
+      { id: 'project-data-runtime-services:project-validation', interfaceId: 'project-data-runtime-services', definitionDomainId: 'project-data', callerDomainId: 'project-validation', title: '本地项目数据服务' },
+      { id: 'test-report-ingress:project-test-runner', interfaceId: 'test-report-ingress', definitionDomainId: 'project-validation', callerExternalEnvironmentId: 'project-test-runner', title: '测试报告接收' },
+      { id: 'previous-project-document-snapshot-api:workspace-layout', interfaceId: 'previous-project-document-snapshot-api', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '上一版本文档快照' },
+      { id: 'project-agent-conversation:workspace-layout', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '项目 Agent 对话' },
+      { id: 'project-agent-conversation:main-agent', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'main-agent', title: '项目 Agent 对话' },
+    ],
+    callbackRelations: [],
+  };
+}
+
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#Core 图联合调整 Domain 与 Interface 顺序以消除可避免交叉',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: 'Core 图的 Domain 和 Interface 排序消除全部可避免交叉；共享调用保留一个真实分叉，且没有路由诊断。',
+  },
+  import.meta.url,
+  'Core 图通过联合排序与真实共享分叉消除交叉',
+  async () => {
+    const input = environmentLayoutInput(coreGraphWithAvoidableInterfaceCrossing(), 'core', 900, 1.5);
+    const baseline = await runElkLayout(input);
+    refineEnvironmentGraphLayout(baseline);
+    assert.ok(edgeCrossingCount(baseline) > 0, '固定模型顺序应复现这组可避免的交叉');
+
+    const errors = [];
+    const optimized = await runOptimizedEnvironmentGraphLayout(input, errors);
+    const frame = optimized.children.find(node => node.id === 'environment-frame');
+    const junction = frame.children.find(node => node.id === 'interface-junction:project-agent-conversation');
+    const trunk = frame.edges.find(edge => edge.id === 'interface-fanout-trunk:project-agent-conversation');
+    const branches = [...frame.edges, ...optimized.edges].filter(edge => edge.sources?.[0] === junction?.id);
+
+    assert.equal(edgeCrossingCount(optimized), 0, '全图节点、Interface 顺序与共享路由树联合优化后应无交叉');
+    assert.deepEqual(errors, [], '零交叉布局不应以节点穿越或失败路线为代价');
+    assert.deepEqual(trunk?.sources, ['interface:project-agent-conversation'], '主干必须来自实际声明的 Interface');
+    assert.equal(trunk?.targets?.[0], junction?.id, '一对多关系必须共享一个分叉节点');
+    assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent']);
+    assert.ok(branches.every(edge => edge.sections?.length), '共享树的每条支路都必须连接到真实目标');
+  },
+);
+
 test('跨 Environment Interface 保留在声明方 Domain，并连接到调用方 Domain', async () => {
   const graph = projectGraphWithCrossEnvironmentInterfaces();
   const boundary = environmentBoundaryInterfaces(graph, 'agent');
@@ -221,4 +308,72 @@ test('跨 Environment Interface 保留在声明方 Domain，并连接到调用�
   assert.ok(consumedBoundaryEdge?.sections?.length, 'Core 的声明接口应有连向 Agent 调用 Domain 的路线');
   assert.ok(errors.length <= 1, '可用空间不足时最多显示一条布局诊断');
   for (const edge of layout.edges) assert.ok(edge.sections?.length, `边 ${edge.id} 应在联合布局中获得路线`);
+});
+
+test('多调用方 Interface 在 Environment 图中经真实接口共享分叉', async () => {
+  const graph = {
+    environments: [{ id: 'core', name: 'Core' }, { id: 'agent', name: 'Agent' }],
+    externalEnvironments: [],
+    domains: [
+      { id: 'project-data', environmentId: 'core', name: 'ProjectData', accent: '#2389c9' },
+      { id: 'workspace-layout', environmentId: 'core', name: 'WorkspaceLayout', accent: '#e09a2d' },
+      { id: 'agent-skills', environmentId: 'agent', name: 'AgentSkills', accent: '#ab57b8' },
+    ],
+    interfaces: [
+      { interfaceId: 'superwork-mcp-api', definitionDomainId: 'project-data', title: 'Superwork 文档 MCP' },
+      { interfaceId: 'local-project-list', definitionDomainId: 'project-data', title: '本地项目目录列表' },
+      { interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', title: '项目 Agent 对话' },
+    ],
+    communications: [
+      { id: 'agent-uses-mcp', interfaceId: 'superwork-mcp-api', definitionDomainId: 'project-data', callerDomainId: 'agent-skills', title: '文档读写' },
+      { id: 'agent-chat', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'agent-skills', title: '项目对话' },
+      { id: 'layout-uses-agent-chat', interfaceId: 'project-agent-conversation', definitionDomainId: 'project-data', callerDomainId: 'workspace-layout', title: '项目对话入口' },
+    ],
+    callbackRelations: [],
+  };
+  const coreInput = environmentLayoutInput(graph, 'core', 900, 1.5);
+  const optimizedCoreLayout = await runOptimizedEnvironmentGraphLayout(coreInput);
+  const coreFrame = findLayoutNode(optimizedCoreLayout, 'environment-frame');
+  const junction = findLayoutNode(coreFrame, 'interface-junction:project-agent-conversation');
+  const trunk = coreFrame.edges.find(edge => edge.id === 'interface-fanout-trunk:project-agent-conversation');
+  const branches = [...(coreFrame.edges || []), ...(optimizedCoreLayout.edges || [])]
+    .filter(edge => edge.sources?.[0] === junction.id);
+  assert.deepEqual(trunk.sources, ['interface:project-agent-conversation'], '分叉主干必须来自真实声明的 Interface');
+  assert.equal(trunk.targets[0], junction.id, '主干必须连接到共享分叉点');
+  assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '两条支路分别落到真实调用方');
+  assert.ok(branches.every(edge => edge.sections?.length), 'ELK 必须为每条支路生成路径');
+  const workspaceBranch = branches.find(edge => edge.targets?.[0] === 'domain:workspace-layout');
+  assert.ok(workspaceBranch, 'WorkspaceLayout 支路应存在');
+  const workspaceRoute = [workspaceBranch.sections[0].startPoint, ...(workspaceBranch.sections[0].bendPoints || []), workspaceBranch.sections[0].endPoint];
+  assert.ok(workspaceRoute.every((point, index) => index === 0 || point.x >= workspaceRoute[index - 1].x - 0.01), '通往近端 WorkspaceLayout 的支路不能先越过目标再折返');
+  assert.equal(edgeCrossingCount(optimizedCoreLayout), 0, '共享分叉树和节点顺序联合布局后不应残留交叉');
+});
+
+test('共享分叉点根据真实端点位置落在更合适的分支间隙', () => {
+  const edge = (id, source, target, start, end) => ({
+    id, sources: [source], targets: [target],
+    sections: [{ id: `section:${id}`, startPoint: start, endPoint: end, bendPoints: [] }],
+  });
+  const source = { id: 'domain:provider', x: 30, y: 160, width: 100, height: 100, children: [
+    { id: 'interface:shared', x: 20, y: 38, width: 60, height: 24 },
+  ] };
+  const firstCaller = { id: 'domain:first-caller', x: 400, y: 25, width: 100, height: 80, children: [] };
+  const secondCaller = { id: 'domain:second-caller', x: 400, y: 260, width: 100, height: 80, children: [] };
+  const junction = { id: 'interface-junction:shared', x: 250, y: 25, width: 6, height: 6 };
+  const frame = {
+    id: 'environment-frame', x: 0, y: 0, width: 600, height: 400,
+    children: [source, firstCaller, secondCaller, junction],
+    edges: [
+      edge('interface-fanout-trunk:shared', 'interface:shared', junction.id, { x: 110, y: 210 }, { x: 253, y: 28 }),
+      edge('branch:first', junction.id, firstCaller.id, { x: 253, y: 28 }, { x: 400, y: 65 }),
+      edge('branch:second', junction.id, secondCaller.id, { x: 253, y: 28 }, { x: 400, y: 300 }),
+    ],
+  };
+  const layout = { id: 'environment-graph', width: 600, height: 400, children: [frame], edges: [] };
+
+  refineEnvironmentGraphLayout(layout);
+
+  assert.ok(Math.abs(junction.x + junction.width / 2 - 450) < 1, '分叉横向位置应跟随调用方所在列');
+  assert.ok(Math.abs(junction.y + junction.height / 2 - 210) < 1, '分叉纵向位置应落在两个调用方之间');
+  assert.ok(frame.edges.every(item => item.sections?.length), '主干和各支路都应重新计算路线');
 });
