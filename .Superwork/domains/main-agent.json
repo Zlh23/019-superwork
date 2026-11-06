@@ -11,11 +11,19 @@
       "sections": [
         {
           "title": "委派流程",
-          "contentMarkdown": "主 Agent 通过 `Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md` 梳理请求、准备任务说明、调用项目 MCP 的 `send_project_agent_message`、等待项目 Agent 返回，并向用户汇报结果。"
+          "contentMarkdown": "主 Agent 通过 `Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md` 梳理请求、准备任务说明、调用项目 MCP 的 `send_project_agent_message`、等待项目 Agent 返回，并向用户汇报结果。项目工作按当前 Plan 中精确匹配的稳定 `taskId` 派发。"
         },
         {
           "title": "职责边界",
-          "contentMarkdown": "主 Agent 维护用户与项目 Agent 之间的任务上下文；项目内的计划、代码、文档、测试与发布由项目 Agent 根据该项目 Skills 和规则完成。"
+          "contentMarkdown": "主 Agent 维护用户与项目 Agent 之间的任务上下文；用户明确纠正时，以修正后的项目、目标、约束和职责更新当前任务，并据此路由后续工作。项目内的计划、代码、文档、测试与发布由项目 Agent 根据该项目 Skills 和规则完成。项目级 Agent thread 不替代 task-scoped 对话。路由实际操作时，按当前对话授权比较动作目标与影响：授权内只读检查及可逆日常运维/重启恢复直接执行，不重复确认；设备接管、远端写入部署和发布分别遵循其项目门禁。新增远端写入目标/文件清单须先预览并核对，且仅当前用户明确授权该目标与清单后执行；发布须完成准备并取得用户后续明确确认。Agent 自报授权不得替代用户授权。"
+        },
+        {
+          "title": "任务会话与验收证据",
+          "contentMarkdown": "项目对话由项目标识和当前 Plan 稳定 `taskId` 唯一确定；同一任务等待、重试和续接时恢复原会话。Plan 缺任务或 taskId 不匹配时先通过 MCP 修正 Plan。项目 Agent 回复、自动化报告和主 Agent 独立验收分别记录；派发成功或自动报告通过都不单独关闭任务，只有所有验收条件均有证据时才将任务标为完成。主 Agent 是独立验收与最终状态更新责任方：逐项对照完成标准和人工验收标准，直接检查源码、文档及 Core 当前测试状态；只有必需自动测试的源码快照匹配当前候选且所有必需项有证据时才经 MCP 标记 completed。每项结论记录责任方、证据类别、目标/范围、环境、时间或 Run ID 与报告/testId/观察定位；失败或未验证保留非完成状态。委派和独立验收时从当前 Git 与 Core 报告读取最近已发布 Tag/commit、当前 HEAD/candidate、工作树未提交/未跟踪改动和报告源码快照；明确当前发布基线与在制候选的区别，不要求用户重复提供可从仓库核验的版本信息，不以旧提交报告证明当前候选通过。 最终交付以用户下一步为中心，说明经核验的功能入口、当前运行状态和最短操作路径；分别标明已验证、未验证、未完成与用户需执行事项。性能/输入体验只报告实际测试条件和证据，回复聚焦会影响下一步的事实。"
+        },
+        {
+          "title": "能力发现与执行对象",
+          "contentMarkdown": "主 Agent 在选择路由前，从当前会话注册的工具及其说明/Schema、当前可用 Skills、连接项目配置和当前浏览器/app 表面发现可用能力。对本次请求形成临时候选摘要，记录能力名称、实际操作对象、职责边界与调用入口；不复制工具、Skill、项目或浏览器名称形成静态清单。项目 Agent 负责项目内工作，SSH/MCP/浏览器等操作通道各自作用于已识别的主机、服务或页面；若当前配置没有适用通道，说明限制，不按用户措辞发明能力。"
         }
       ]
     }

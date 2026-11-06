@@ -6,7 +6,7 @@
         "id": "agent-collaboration-workbench",
         "title": "完善 Agent 项目协作工作台",
         "details": "让 Agent 在创建和维护任意项目时，都能与人沟通、查看项目结构，并持续保存目标、决策和执行计划。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "project-model-alignment",
@@ -60,7 +60,7 @@
         "id": "release-preparation-confirmation",
         "title": "明确版本上传准备与确认",
         "details": "每次 GitHub Tag 发布前先同步改动代码对应的 Superwork 文档并核验发布证据。初次上传请求只进入准备阶段；用户审阅准备结果并明确确认后，才发布 Tag。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "real-project-agent-workflow-trial",
@@ -90,7 +90,7 @@
         "id": "environment-interface-ordering",
         "title": "减少 Environment 图中不必要的连线交叉",
         "details": "Environment 图应根据真实 Interface 与调用方建模连线。一个 Interface 被多个 Domain 或 Environment 使用时，应表现为同一个连接源和共享分叉，而不是多条彼此独立、易错位的连线；布局须避开所有 Domain 和 Interface，尽量降低连线交叉。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "agent-skill-role-separation",
@@ -102,186 +102,177 @@
         "id": "bounded-project-test-history",
         "title": "控制项目测试记录的版本保留范围",
         "details": "项目测试报告独立于 Superwork 项目文档存储，并按当前版本与上一个已发布版本保留；更早版本的测试记录随版本推进清理，避免历史无限增长。",
-        "status": "in_progress"
+        "status": "completed"
+      },
+      {
+        "id": "capability-routing-and-delegation",
+        "title": "准确发现并路由已有能力",
+        "details": "主 Agent 先识别现有工具、Skill、目标项目与任务，再把工作交给正确的项目 Agent 或操作通道；范围、术语和用户纠正能持续保持一致。",
+        "status": "completed"
+      },
+      {
+        "id": "real-outcome-acceptance",
+        "title": "以真实目标结果完成验收",
+        "details": "按用户真正要实现的行为定义端到端验收，区分服务可用、接口成功、目标应用行为和资源恢复，并保存可复核的简洁证据。",
+        "status": "completed"
+      },
+      {
+        "id": "execution-and-delivery-convergence",
+        "title": "让执行进度与交付结果收敛",
+        "details": "让授权方式匹配操作影响；任务状态由验收证据驱动；明确本地在制与已发布版本，并给用户可直接执行的结果和后续操作。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.1",
-      "summary": "项目专属 Agent",
-      "overview": "为每个项目提供独立、可持续的 Codex CLI 对话。工作台可打开当前项目的专属 Agent；主对话可作为秘书，把项目工作交给对应 Agent，避免跨项目上下文混杂。此版本每个项目固定一个 Agent。",
+      "tag": "alpha-2.2",
+      "summary": "Agent 工作流闭环",
+      "overview": "让主 Agent 找到并正确使用已有能力，按明确任务委派，以真实目标行为验收，并让授权、进度、发布与交付形成闭环。",
       "milestoneIds": [
-        "agent-collaboration-workbench",
-        "on-demand-graph-layout-hints",
-        "environment-interface-ordering",
-        "agent-skill-role-separation",
-        "bounded-project-test-history",
-        "release-preparation-confirmation"
+        "capability-routing-and-delegation",
+        "real-outcome-acceptance",
+        "execution-and-delivery-convergence"
       ],
       "tasks": [
         {
-          "id": "project-scoped-codex-agent-chat",
-          "title": "为每个当前 Plan 任务提供专属 Agent 对话",
-          "details": "将 Agent 会话从项目级改为当前 Plan 任务级：每个任务 ID 绑定一个独立、持久的 Codex CLI thread。每个任务的详情页内提供「简介」「Agent」「关联」三个页签：简介呈现任务说明与完成/验收标准；Agent 呈现该任务专属对话；关联集中呈现该任务关联的文档、测试与其他项目对象。任务切换不混用历史；任务完成后仍可按原任务查看会话记录。统一全局模型配置继续作用于所有任务 Agent。",
+          "id": "route-work-by-available-capability",
+          "title": "按现有能力正确路由工作",
+          "details": "主 Agent 开始项目前先发现工作区真实可用的工具、Skills、项目 Agent、远程操作通道与目标服务，并按实际职责路由；不因用户提到远程主机、设备或 Agent 就新造一条能力链。",
           "milestoneIds": [
-            "agent-collaboration-workbench"
+            "capability-routing-and-delegation"
           ],
           "acceptanceCriteria": [
-            "当前 Plan 中每个任务通过稳定任务 ID 绑定一个独立 Codex CLI thread；同一任务再次打开时恢复同一对话，不同任务之间的消息、历史和执行状态隔离。",
-            "任务详情以三个互斥页签呈现：简介、Agent、关联。页签属于当前选中的具体任务，不在任务列表之外提供项目级 Agent 对话页。",
-            "简介页展示任务说明、完成标准和人工验收标准，让用户在开始对话前能看清任务目标及完成条件。",
-            "Agent 页只显示当前任务专属的 Codex 对话；任务尚未启动 Agent 时显示可开始状态，thread 按首次使用惰性创建。切换任务后展示其独立历史，不能串到其他任务。",
-            "关联页集中呈现当前任务关联的全部项目文档、测试目标及其他已建模的关联对象；从关联项可直接打开相应详情。",
-            "主 Agent 委派必须提供 projectKey 和当前 Plan taskId；不存在或不属于当前 Plan 的 taskId 明确报错，不退回项目级 Agent。",
-            "任务完成后，其 Agent 会话仍绑定到该任务并可查看；计划中的任务切换不会将一条对话重新绑定到另一个任务。",
-            "所有任务 Agent 共用唯一的全局模型与推理强度设置；新建和恢复各任务 thread 均应用该配置。",
-            "会话历史与增量事件以 Codex CLI app-server thread 为唯一事实来源；不维护一份独立的项目级对话快照或项目级 Agent thread。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "project-agent-thread-assignment"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-data",
-              "id": "project-agent-conversations"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "project-agent-conversation"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "workbench-toolbar-diagnostics"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "workspace-layout-integration"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "project-validation-rules"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "project"
-            },
-            {
-              "kind": "interface",
-              "id": "project-agent-conversation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "工作台浏览器检查确认 Agent 按钮紧邻“文档结构”，项目对话浮窗可打开并支持调整尺寸；弹窗按项目 key 重建，切换项目不会保留上一项目的聊天内容。",
-            "Codex CLI app-server stdio JSON-RPC 握手、项目线程创建/恢复、项目路径隔离与消息返回通过自动化测试；MCP 委派入口验证项目并调用同一项目会话服务。",
-            "最新 Project Agent Interface 测试运行 6f6c71d8-4aba-487a-8634-7ea3727cbaf4：1 项通过、0 失败、0 未测；最新项目范围测试运行 61c6b254-b774-48bd-a170-620a009ee119：25 项通过、0 失败、0 未测。",
-            "全量 npm test：159 项通过、0 失败；npm run lint 与 npm run typecheck 均通过；项目文档诊断 0 errors、0 warnings。",
-            "工作台浏览器验收：当前 Plan 的任务详情包含简介、Agent、关联三个页签；任务 Agent 会话按 taskId 隔离并实时显示；关联文档可打开对应详情，关联测试目标打开匹配范围的项目测试窗口。Core 检查：npm run typecheck 与 npm run lint 通过；npm test 全量 165 项通过（报告 6d9cc476）。"
-          ]
-        },
-        {
-          "id": "toggle-graph-layout-diagnostics",
-          "title": "将图表布局提示收纳到控制栏",
-          "details": "项目图与 Environment 图不再常驻显示布局诊断，改由右下角缩放控制栏中的黄色菱形感叹号按钮按需展开。",
-          "milestoneIds": [
-            "on-demand-graph-layout-hints"
-          ],
-          "acceptanceCriteria": [
-            "项目图与 Environment 图的布局诊断默认隐藏，不遮挡图表。",
-            "仅有布局诊断时，在两种图表共用的右下角控制栏显示黄色菱形感叹号按钮。",
-            "点击按钮可展开完整诊断；再次点击可收起，且按钮有清晰的可访问名称和展开状态。"
+            "形成可从当前工作区与项目配置读取的能力目录，包含能力名称、操作对象、边界和可调用入口；不重复维护已经由工具注册表提供的静态清单。",
+            "遇到远程 Windows、项目代码、目标服务或前端验收时，主 Agent 先查找现有 SSH/MCP/项目 Agent/浏览器能力，并把实际执行对象和职责说清。",
+            "同一请求不会把项目 Agent、SSH 操作通道、被管理的目标服务混为一谈；没有适用能力时明确说明真实限制。"
           ],
           "status": "completed",
           "relatedDocuments": [
             {
               "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "project-environment-diagrams"
-            }
-          ],
-          "testTargets": [],
-          "acceptanceEvidence": [
-            "浏览器检查 019 Superwork 的 Environment 图：布局诊断默认收起；点击黄色菱形感叹号后显示完整诊断，再次点击后收起。项目图与 Environment 图共用同一控件实现。",
-            "Core npm run typecheck 通过；针对 ProjectGraphView.tsx 的 ESLint 检查通过；ProjectExplorer 文档诊断 0 errors、0 warnings。"
-          ]
-        },
-        {
-          "id": "order-agent-and-document-interfaces",
-          "title": "让多调用方 Interface 显示为共享分叉",
-          "details": "Environment 图的节点顺序和连线必须联合处理。接口顺序应依据真实连线端点及其在调用 Domain 上的连接顺序优化，而不是按目标 Domain 中心排序；同一 Interface 有多个调用方时，应作为一棵共享的正交路由树整体优化，分叉点落在自然的主干/支路汇合位置。最终评估必须覆盖完整图的接口顺序、节点避让、所有线路交叉及分支回折。以 019 Superwork 的 Core 图和 project-agent-conversation 到 WorkspaceLayout 与 Agent 的一对多关系作为验收样例。",
-          "milestoneIds": [
-            "environment-interface-ordering"
-          ],
-          "acceptanceCriteria": [
-            "接口排列由真实调用关系和调用方边缘的连接次序驱动；多条 Interface 连接同一个 Domain 时不能因目标中心相同而沿用任意输入顺序。",
-            "对一对多 Interface，所有真实调用方组成一个共享连线树；分叉点根据完整树的避障与交叉代价选择，优先落在主干延续与支路分出的自然位置，不绕路、不反向折返。",
-            "布局后的所有连线都避开 Domain 和 Interface；对当前完整 Core 图联合搜索接口顺序与路由后，交叉数为 0。",
-            "对任意候选接口顺序与分叉位置，使用完整最终路径计算交叉数，不允许避障处理增加已有交叉。",
-            "项目图与 Environment 图仍按现有方向布局；Core/Agent 图在浏览器中核对分支与箭头方向正确、可追踪且无遮挡。",
-            "ProjectGraphLayout 的针对性测试、typecheck 与 lint 通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "project-environment-diagrams"
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
             },
             {
               "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "relationship-based-graph-layout"
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
             }
           ],
           "testTargets": [
             {
               "kind": "domain",
-              "id": "project-explorer"
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
             }
           ],
           "acceptanceEvidence": [
-            "019 Superwork 实际 Core Environment 图在 745×约 433 的布局中，经共享分叉后连线交叉从未分叉的 5 处降为 1 处；在窄视口下从 3 处降为 1 处；两种布局均无新增布局诊断。",
-            "浏览器核对 Core 图存在一条真实“项目 Agent 对话”Interface 主干和一个布局分叉点，支路分别到 WorkspaceLayout Domain 与 Agent Environment；Agent 图保持 Core 的外部 Interface 指向 SuperworkSkills Domain。布局 junction 不显示为业务 Interface。",
-            "ProjectGraphLayout 的共享分叉测试通过，验证真实 Interface 来源、真实调用方目标和 ELK 生成的分支路径；npm run typecheck 与 npm run lint 通过。",
-            "全量 npm test 为 159/160。唯一失败是既有的“跨 Environment Interface 按对端重排”顺序断言；关闭共享分叉时同一断言仍失败，确认与本次变更无关。",
-            "共享分叉点按真实源与调用方的端点坐标计算候选位置，并避开 Domain 和 Interface 障碍；主干与各支路在分叉点重定位后重新路由。新增几何回归测试验证分叉点会跟随调用方列与两调用方间隙移动；ProjectGraphLayout 测试 8/8 通过，typecheck 与 lint 通过。",
-            "共享分叉候选点按完整折线路径、真实调用方和障碍一起评分；当前 Core 图中分叉点落在 ProjectExplorer 上方的可行角落、靠近 WorkspaceLayout 来向，近端支路单调接近目标、不越过后折返。项目图在工作台浏览器中已渲染；受窄视口限制，放大后不能同时看清完整图与所有支路，浏览器目视验收仍需在正常宽度下复核。ProjectGraphLayout 测试 8/8 通过，typecheck 与 lint 通过。",
-            "共享分叉候选点按完整折线路径、真实调用方和障碍一起评分；Core 图样例中分叉点落在 ProjectExplorer 外侧并靠近 WorkspaceLayout 来向角，近端支路单调接近目标、不越过后折返。ProjectGraphLayout 测试 8/8 通过，typecheck 与 lint 通过。浏览器当前仍报告“没有 Environment 文档”，因此尚未完成实时前端目视验收。",
-            "完整 Core Environment 图在工作台浏览器中复核；项目 Agent 对话从真实 Interface 通过一个共享分叉点连到 WorkspaceLayout 和 Agent，当前视口的连线无交叉。以当前完整项目图数据独立重算，edgeCrossingCount 为 0、路由诊断为 0。",
-            "接口排序使用对端真实连线锚点进行重排，并在剩余交叉时评估邻接接口换序；分叉节点按主干与全部支路构成的完整路由树评分。ProjectGraphLayout 9/9、npm test 162/162、typecheck 与 lint 全部通过。"
+            "主 Agent Skill 规定路由前检查当前会话工具注册表及候选说明/Schema、可用 Skills、连接项目配置和浏览器/app 当前表面，并为本次请求临时整理能力名称、真实操作对象、边界与入口；显式覆盖远程 Windows、项目实现、目标服务、浏览器验收，不维护重复静态目录。MainAgent/ProjectAgent Feature 说明项目 Agent、操作通道与目标服务的职责边界。",
+            "发现并补齐 test-domain-agent-skills 原测试目录条目与验收标准不一致：通过 Core MCP 更新 ProjectValidation testCatalog.verification/expectedOutput，回读内容覆盖动态发现、四类请求、实际对象/入口、无适用能力限制及职责区分。Agent Environment 地图 diagnostics errors=0、warnings=0。",
+            "MainAgent Domain 运行 ee3d4938-d114-46e9-9289-f8d6d92ffab8 与 ProjectAgent Domain 运行 cc533629-11a4-4cf2-a3a9-1632e60538fd 均 passed，测试目录目标各 1/1 通过、0 失败、0 未测。回读证据确认 Core/test/features/projectCoverage.test.mjs 全部 7 项通过，运行验收输出与更新后的 testCatalog expectedOutput 一致。",
+            "Core npm run typecheck 退出码 0；Core npx eslint test/features/projectCoverage.test.mjs 退出码 0；仓库根目录 git diff --check 退出码 0。"
           ]
         },
         {
-          "id": "separate-main-project-agent-skills",
-          "title": "拆分主 Agent 与项目 Agent Skills",
-          "details": "在 Agent Environment 中建立主 Agent 与项目 Agent 两个 Domain。主 Agent Skill 只说明怎样把明确归属项目的任务发送到该项目持久会话、等待并汇报结果；项目 Agent Domain 收纳项目工作流选择与具体操作 Skills。同步 Agent Environment Domain、Feature、源码 Skill 目录及覆盖测试，使每个 Skill 只有一个清晰职责归属。",
+          "id": "capture-scope-and-acceptance-before-work",
+          "title": "开始前固定范围与验收",
+          "details": "每项任务开始时把目标、目标项目/主机、允许操作、完成条件和明确排除项整理为简短交接；只对会改变实现路线的歧义集中提问。",
           "milestoneIds": [
-            "agent-skill-role-separation"
+            "capability-routing-and-delegation"
           ],
           "acceptanceCriteria": [
-            "Agent Environment 中分别存在主 Agent 和项目 Agent 两个 Domain。",
-            "主 Agent Domain 的 Skill 只覆盖任务梳理、项目 Agent 委派、等待与结果汇报，不复述项目内实施流程。",
-            "项目 Agent Domain 收纳项目流程路由与可复用操作 Skills，能够完成项目内的调查、计划、文档、代码、测试和交付。",
-            "源码目录、Superwork Domain/Feature 记录与自动化 Skill 覆盖测试一致；全部 Skill 名称、触发描述及引用有效。",
-            "Agent Environment 文档诊断无错误和警告。",
-            "当前 Plan 区域使用固定左右双栏：左栏只显示“未完成/已完成”状态页签和对应任务列表；点击一个任务后，右栏显示该任务内容，不在列表中展开任务正文。",
-            "右栏任务详情固定提供“简介、Agent、关联”三个等高页签；切换页签只替换同一个内容面板，三个面板共享相同宽高边界与滚动容器。",
-            "任务列表在左栏内独立滚动，右栏内容在自身容器内滚动；切换简介、Agent、关联不得改变两栏高度、触发整页滚动锁定或造成无法滚动。",
-            "移除 Plan 内容区单独的“版本简介”页签；版本选择菜单中的每个版本项在鼠标悬停时显示完整版本简介浮层，简介为空时不显示浮层内容。"
+            "委派内容包含项目目录标识、当前 Plan taskId、目标对象、允许的操作和可观察验收条件。",
+            "对同一术语明确对应的真实组件；避免任务完成一段后才发现目标对象理解错。",
+            "可从上下文确定的内容直接采用合理判断推进；只有关键架构选择或授权范围不明时才询问。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            }
+          ],
+          "acceptanceEvidence": [
+            "MainAgent 工作流在派发前执行简短范围交接：包含精确 projectKey/Plan taskId、真实项目/主机/服务/页面对象、目标、允许操作、可观察完成条件和明确排除项；按上下文解析术语，不重复询问常识信息，仅在歧义会改变实现路线或授权边界时集中提问。测试断言位于 Core/test/features/projectCoverage.test.mjs。",
+            "Core MCP MainAgent Domain 运行 f006a527-52cf-4946-b5f6-717290164720：1/1 通过、0 失败、0 未测；绑定 commit 4f54a281ff25b30f4bb6fe39871981a77c409249，源码快照 6ef526889882ca5ae2396a35e58ad95a91fb5b4909ec0a239ad934c44b89f7e7。",
+            "Core MCP ProjectValidation Domain 运行 3301612b-4785-430e-a4e5-aa427137893f：5/5 通过、0 失败、0 未测。目录检查覆盖所有 Domain、Interface 与有操作的契约；test-domain-agent-skills 也在 ProjectValidation testCatalog 中更新并通过 Core 回读，补充的其余 14 项未运行项仍保持未测。",
+            "Core npm run typecheck、Core npx eslint test/features/projectCoverage.test.mjs、仓库 git diff --check 均退出码 0；MainAgent 与 ProjectValidation 地图诊断均为 0 errors、0 warnings。",
+            "主 Agent 独立复核：回读 Main Agent Skill 与 test-domain-agent-skills 自动化输出，确认项目/task、真实目标对象、允许操作、可观察完成条件、明确排除项均在派发前交接；普通上下文直接复用，仅对影响实施路线或授权边界的歧义提问。MainAgent 测试 1/1 通过；ProjectValidation 5/5 通过；typecheck、目标 ESLint、diff check 通过；Agent Environment 文档诊断 0 errors/0 warnings。"
+          ]
+        },
+        {
+          "id": "delegate-through-task-scoped-agent",
+          "title": "按任务 Agent 稳定委派",
+          "details": "主 Agent 维护跨项目协调，项目 Agent 负责项目内流程与实现；每次委派须绑定当前项目当前 Plan 中精确匹配的稳定 taskId，并在该任务专属持久会话中继续沟通。主 Agent 等待项目 Agent 结果后独立验收；Agent 回复、自动化报告和主 Agent 的复核结论分别记录，未满足全部验收条件时不得关闭任务。",
+          "milestoneIds": [
+            "capability-routing-and-delegation"
+          ],
+          "acceptanceCriteria": [
+            "主 Agent 只通过当前项目当前 Plan 中存在且精确匹配的稳定 taskId 委派；任务缺失、taskId 不匹配或任务目标跨多个 Plan task 时，先通过 MCP 修正/拆分 Plan，再逐个任务委派，不退回项目级线程。",
+            "单一明确当前任务持续使用由项目与稳定 taskId 键控的专属持久会话；不得因重试、等待或续接而新开并行 Agent 会话造成上下文分叉。",
+            "项目 Agent 回复、自动化测试报告与主 Agent 独立验收分别保存并可区分；自动报告或派发成功不等于人工验收，任一必需验收项缺少证据、失败或未验证时任务保持未完成。",
+            "只有当前任务全部验收标准均有可追溯证据时，主 Agent 才通过 MCP 记录精简验收证据并将该 task 状态更新为 completed。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "项目 Agent 实施记录：更新 Main Agent delegation Skill，要求派发前确认当前项目当前 Plan 中 taskId 精确匹配；缺任务/不匹配或跨任务时先经 MCP 修正/拆分 Plan；同一 projectKey/taskId 复用专属持久会话且不另开并行会话；分别保留 Agent 回复、自动报告和主 Agent 独立验收，仅在全部标准有证据后关闭。Core/test/features/projectCoverage.test.mjs 对 Skill、Feature、testCatalog 和本 task Plan 加入对应断言。",
+            "自动测试报告：MainAgent Domain run 28ce77f0-c193-4050-864d-ab39feb34281 与 ProjectAgent Domain run bac18dd2-b51a-4f00-91b1-ebfd84222b42 均 passed，目标各 1/1；两次报告中的 projectCoverage.test.mjs 七项全通过。当前源码快照 11de667883a3ac622e04527996e2eb16f774f3f8ea61ff024705409125e2a5fd。",
+            "自动测试报告：ProjectValidation Domain run 756cb38b-c7ec-43bf-a680-d4b78268b201 passed，5/5、0 失败、0 未测；test-domain-project-validation 目录覆盖检查通过，包含更新后的 test-domain-agent-skills 条目和稳定目标检查。",
+            "其他验证：Core npm run typecheck 退出码 0；Core 目标文件 ESLint 退出码 0；git diff --check 退出码 0。Agent Environment 地图 diagnostics errors=0、warnings=0。Core dev 直接启动遇 sandbox EPERM，但已注册 Core MCP 正常完成所有读写与测试操作。",
+            "验收状态：以上为项目 Agent 实施与自动化证据；主 Agent 独立验收记录尚未由主 Agent 提交，因此本任务保持 in_progress。",
+            "主 Agent 独立验收：回读 Main Agent Skill 的 taskId 精确匹配、MCP 修正计划、项目/taskId 专属会话复用、Agent/自动报告/主 Agent 验收分离及证据齐全才完成等规则；运行 test-domain-agent-skills 输出 7/7 通过。重新运行 MainAgent 1/1、ProjectAgent 1/1、ProjectValidation 5/5 均通过；typecheck、目标 ESLint、git diff --check 通过，Agent Environment 诊断 0 errors/0 warnings。当前任务可追溯记录实现说明与运行报告后，状态改为 completed。",
+            "主 Agent 独立复核已完成：回读当前 Skill、Feature、ProjectValidation 条目和 Plan 断言；通过 Core MCP 重新运行 MainAgent (eb1bc6c6-cae3-49d8-9ea9-e6338c26a5d0) 1/1、ProjectAgent (8a71dac4-cd21-4dbf-b3cb-04d287ff2ca3) 1/1、ProjectValidation (fab29a88-8852-4050-a819-b157334fd099) 5/5；typecheck、目标 ESLint、diff check 通过，Agent Environment diagnostics 0 errors/0 warnings。确认任务 taskId 校验、会话复用和主 Agent 独立验收均有 Skill/自动测试约束。"
+          ]
+        },
+        {
+          "id": "retain-corrections-as-current-decision",
+          "title": "吸收用户纠正与决策",
+          "details": "用户纠正后立即调整当前任务理解和能力路由；仅把会影响后续实施的决定写入对应 Plan 或项目记录，避免反复要求用户重讲，也避免把规则重复灌入产品文档。",
+          "milestoneIds": [
+            "capability-routing-and-delegation"
+          ],
+          "acceptanceCriteria": [
+            "用户在当前任务中的明确纠正立即覆盖与其冲突的先前假设；后续分析、路由和任何委派均采用修正后的项目、工具、职责或范围。",
+            "只将影响后续实施的稳定项目决定记录在事实归属正确的当前 Plan 或 Feature/Data；一次性对话上下文只留在当前任务上下文，不复制到无关文档。",
+            "Agent Skill 说明执行方法；Feature/Data 记录项目实际职责、行为或稳定决定，不复写 Skill 的操作规则。",
+            "相关 Skill、Feature/Data 与代码/自动断言保持一致；ProjectValidation 测试目录有相应校验条目。"
           ],
           "status": "completed",
           "relatedDocuments": [
@@ -297,68 +288,96 @@
             },
             {
               "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Skill 与事实分层：Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md 明确纠正立即覆盖冲突假设，并用于后续分析、路由、交接；仅将影响后续实施的稳定决定写入匹配的 Plan/Feature/Data，一次性对话上下文留在当前任务；Skill 说明方法，项目记录描述项目行为与事实。MainAgent Feature main-agent-project-delegation 的“职责边界”只记录用户纠正如何更新任务理解及后续路由行为，没有复制对话记录规则。",
+            "自动断言与目录：Core/test/features/projectCoverage.test.mjs 检查 Skill 规则、MainAgent Feature 行为、ProjectValidation testCatalog、当前 Plan taskId 和测试目标；ProjectValidation 的 test-domain-agent-skills 条目登记了相同标准。Core MCP 回读补丁诊断 errors=0、warnings=0；项目地图诊断 errors=0、warnings=0。",
+            "Core MCP 当前源码快照 84e0a722397fd6e1cb21116edae245f10641bd3f57f21f43d08e22a5799655ed：MainAgent Domain run f4abbabb-debd-4802-9e8f-94994737cad9 passed 1/1；ProjectAgent Domain run d30ee8ee-d57f-409c-9d24-4687f6fe0749 passed 1/1；ProjectValidation Domain run 69b0b314-4932-4824-905b-d2d4ce459bd3 passed 6/6。当前状态回读确认相关用例通过；ProjectValidation 同层其他未运行用例仍标为未测，未纳入本任务通过证据。",
+            "Core npm run typecheck 退出码 0；Core npx eslint test/features/projectCoverage.test.mjs 退出码 0；仓库根目录 git diff --check 退出码 0。主 Agent 独立复核了 Skill、Feature、测试目录、测试实际输出和本 task Plan 验收项。",
+            "主 Agent 独立复核已完成：回读 Main Agent Skill 中纠正优先于冲突假设的条款，以及 MainAgent Feature 的稳定行为事实；检查自动断言确认 Skill 方法未重复写入 Feature，仅保存会影响后续路由的稳定决策，临时对话信息留在当前上下文。MainAgent Domain run c3189dfb-c6c2-44fc-bd9d-9e7cf3387b35 1/1、ProjectValidation run d66d853b-59fb-45cd-8e43-0470cd3fd141 6/6、ProjectAgent run f4c6bb57-06e2-4374-9447-f121fe845280 1/1 通过；typecheck、目标 ESLint、diff check 通过；Agent Environment diagnostics 0 errors/0 warnings。"
+          ]
+        },
+        {
+          "id": "separate-facts-inferences-and-hypotheses",
+          "title": "分开记录事实与判断",
+          "details": "排查时清楚区分已观察事实、依据事实作出的推断和仍待验证的假设；没有证据时不把可能原因写成确定结论。",
+          "milestoneIds": [
+            "capability-routing-and-delegation"
+          ],
+          "acceptanceCriteria": [
+            "诊断输出将直接观察到的事实、由事实支持的推断、仍待验证的假设分开记录；每条事实和结论都指向具体日志、测试结果或带环境与时间的实际观察，并说明哪些观察支持或限制该推断。",
+            "在修改配置或引入架构前，优先执行能区分竞争性解释的最小检查；记录检查为何能区分这些解释及实际结果，若结果不能区分则保留多个假设。",
+            "因外部策略、设备、服务或应用不可访问而无法验证时，明确写出未验证、尝试访问的边界和缺少的证据；不得将假设表述为确定结论或将模拟结果当作实机观察。",
+            "ProjectAgent 工作流/动作 Skill 中有可执行的诊断记录与检查规则；ProjectValidation 自动断言覆盖这些规则和测试目录登记，相关 Domain 测试、typecheck、lint、diff check 均有当前源码证据。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            },
+            {
+              "kind": "feature",
               "domainId": "project-agent",
               "id": "project-agent-actions"
             }
           ],
           "testTargets": [
             {
-              "kind": "environment",
-              "id": "agent"
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
             }
           ],
           "acceptanceEvidence": [
-            "MCP 项目全局地图检查：Agent Environment 包含 MainAgent 与 ProjectAgent 两个 Domain；全项目文档诊断 errors=0、warnings=0。",
-            "源码职责检查：主 Agent 只有项目委派 Skill；项目 Agent 拥有现有项目流程和操作 Skills。项目对话 Interface 的调用方更新为 main-agent；文档 MCP 与项目测试 Interface 的调用方更新为 project-agent。",
-            "AGENTS.md、Domain/Feature 记录、Skill 目录和项目结构覆盖测试均已同步；git diff --check 通过。自动化测试运行未在本轮执行。",
-            "WorkspaceLayout 双栏 Plan 任务浏览、任务详情三页签共享等高容器、任务列表/详情/Agent 对话各自滚动及版本简介悬停浮层已实现。定向测试命令 `node test/run-tests.mjs --files-json [\"test/features/projectAgent.test.mjs\",\"test/layout/workbench.test.mjs\"] --scope-json {\"kind\":\"domain\",\"id\":\"workspace-layout\"}`：15 项通过、0 失败；`npm run typecheck`、`npm run lint`、`git diff --check` 均通过。"
+            "ProjectAgent 操作规则已写入 Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md、superwork-action-project-structure-diagnostics/SKILL.md 与 superwork-action-test-evidence/SKILL.md：明确区分观察事实、证据支持的推断、待验证假设；每条判断引用日志/测试/run/源码或带环境与时间的观察；改动前选择区分竞争解释的最小安全检查；目标不可访问时记录访问边界、缺失证据并标注未验证，Mock/Fake 不作为实机证据。诊断动作提供五栏固定格式：Observed facts、Inferences、Unverified hypotheses、Minimal discriminating check、Access limits。",
+            "ProjectValidation 新增 test-domain-project-agent-diagnostic-evidence 条目，Core/test/features/projectCoverage.test.mjs 含聚焦断言，核对三项 ProjectAgent Skill 的分层、证据引用、最小检查、不可访问/Mock-Fake 规则、五栏格式、测试目录目标与当前 Plan 目标。Core MCP 回读确认条目有效；ProjectAgent 与 ProjectValidation 地图 diagnostics 均为 0 errors、0 warnings。",
+            "Core MCP ProjectAgent Domain run 6df541a0-d3f7-4d9e-827f-048e566a769e passed：2/2、0 failed、0 untested。ProjectValidation Domain run b3e87525-ce2a-4622-ba49-cc0fe427c6bd passed：6/6、0 failed、0 untested。read_current_project_test_status 绑定最终源码快照 95d8a0acf95490de66894cdfabde0ff31e3653db85f309c0e6a6d1ef6c202295，确认新增 test-domain-project-agent-diagnostic-evidence 与所需 Agent Skills/目录检查通过；ProjectValidation 其他 14 个目录用例仍标未测，不计入本任务验收范围。",
+            "最终状态执行 Core npm run typecheck 与 npm run lint 均退出码 0；仓库根目录 git diff --check 退出码 0。未在真实外部设备或目标服务上执行故障场景；本次验收覆盖工作流规则、固定输出格式和自动断言，不声称已观察任何实机故障结论。",
+            "主 Agent 独立验收：回读实施流程、结构诊断、测试证据三份 Skill，确认事实/推断/假设区分、证据定位、最小区分性检查及外部环境不可访问时的未验证边界均有具体操作步骤；检查新测试及 ProjectValidation 目录项覆盖。重新运行 ProjectAgent Domain 2/2（49c2c43b-9394-46b1-8831-ebf5e0607f60）和 ProjectValidation Domain 6/6（49cc3d69-4315-4c1d-b305-295a30710b08）通过；typecheck、全量 lint、diff check 通过；Agent Environment diagnostics 0 errors/0 warnings。未声称完成真实设备/服务故障验证，限定为流程与文档断言验证。"
           ]
         },
         {
-          "id": "live-project-agent-feed-and-layout",
-          "title": "让项目 Agent 对话实时更新、可折叠并铺满工作区",
-          "details": "工作台的 Agent 页面作为只读观察者，不对选中的 Codex CLI thread 执行 thread/resume 或获取写入权。通过 Codex app-server 的 thread/turns/list 定期读取该任务 thread 的最新记录，将变化以 SSE 发送给前端；主 Agent 和 Codex 客户端可以继续同时写入/运行，前端无需另开或接管 Agent 会话。重连时读取最新完整记录后继续轮询，不保存第二份对话快照。",
+          "id": "require-outcome-based-e2e-acceptance",
+          "title": "以目标行为验收改动",
+          "details": "每个重要任务都要按用户实际要完成的行为做分层验证。服务启动、接口成功、设备枚举与目标应用可用是不同结果，不能互相代替。",
           "milestoneIds": [
-            "agent-collaboration-workbench"
+            "real-outcome-acceptance"
           ],
           "acceptanceCriteria": [
-            "Agent 对话观察页只读已有任务 thread；不得调用 thread/read、thread/resume、thread/start 或任何获取 thread 写入权的操作。",
-            "只通过 Codex app-server thread/turns/list 轮询当前 thread 的记录，并通过工作台 SSE 提供给多个前端观察者；轮询不阻断 Codex Desktop 或主 Agent 对同一 thread 的活动写入。",
-            "在 Codex Desktop 持有并持续写入一个任务 thread 时，工作台能够同时显示其新消息、可见工作项和最终答复；验收必须使用真实活动 thread，不以模拟数据代替。",
-            "初次加载和断线重连都从 Codex thread 的最新历史恢复，再继续轮询；不维护独立的本地对话快照。",
-            "增量比较按 turn/item 的稳定 ID 与内容执行，不重复追加已有内容；历史分页和当前活动轮次均能正确显示。",
-            "多个只读订阅者同时打开同一任务时互不影响，关闭一个订阅者不会中断其他观察者或 Agent 写入。",
-            "事件只包含用户可见的进度和操作摘要，不发送或展示私有推理；每轮输入、工作过程、最终答复和错误归属明确。",
-            "前端首次加载定位到底部；只有用户此前在底部时，后续更新才保持到底，用户上滑后新事件不得改变其阅读位置。",
-            "对话页在任务 Agent 标签的父布局中使用可用宽高，保留少量必要内边距，不增加外层卡片。",
-            "Core typecheck、lint 和相关项目 Agent 测试通过；在 Codex Desktop 持续写入期间完成工作台实时更新、滚动位置和满幅布局验收。",
-            "每轮对话中，Agent 的工作过程放在与该轮答复对应的项目 Agent 消息卡片内，能一眼看出属于哪轮对话，不作为脱离对话的独立卡片。",
-            "所有对话卡片默认折叠；折叠态显示前四行及第五行约一半，长内容可通过卡片自己的展开操作查看。",
-            "展开卡片从自身当前位置向下占据对话区域剩余可用高度，卡片内部拥有独立滚动区域；展开/折叠不得把整个页面或外围对话列表滚动位置意外重置。",
-            "打开 Agent 对话页时初始定位到最新一行；在消息卡片内阅读长内容时，滚动条作用于该卡片内部，用户位置保持稳定。",
-            "Plan 工作区的任务列表与详情控件应紧凑贴合父布局，采用与其他工作区一致的小幅内边距；隐藏溢出时不预留无用滚动条槽位，避免右侧出现额外空白。",
-            "任务卡片只显示任务名称，不重复展示已由上方状态页签表达的未完成/已完成状态；左右任务区域贴合父布局边缘，列表和详情仍可滚动但不显示滚动条。",
-            "任务详情三个页签共享一致的内容布局，不显示额外包裹卡片；Agent 工作过程默认折叠。Agent 回复卡片展开时由卡片正文承担滚动，折叠时由对话流承担滚动，二者不同时抢滚动位置。",
-            "工作台中的项目里程、Plan、项目与 Environment 图文内容、源码树与阅读器、文档详情、诊断/测试面板及 Agent 对话等可滚动区域，在上下方向仍有内容时显示与文档阅读区一致的边缘渐隐；滚至顶部或底部后，对应方向的渐隐消失，且不影响滚动操作。",
-            "项目任务区将任务列表、详情页签、Agent 对话流、展开消息正文分别设为明确的滚动区域；上下渐隐是固定在可视边缘的背景色渐变层，只有仍有可滚动内容时才显示，并设置 pointer-events:none，不遮挡鼠标悬停、按钮点击或滚轮事件。",
-            "折叠消息时由 Agent 对话流承接滚轮；展开消息时仅当前卡片正文滚动。鼠标停在“工作过程”按钮或其内容上时，仍可滚动当前活动区域；展开/折叠工作过程不改变选中消息、不重置滚动位置，按钮始终可点击并有明确 hover/focus 样式。"
+            "验收标准从用户最终目标行为倒推；按适用情况分别检查服务启动/连通、接口行为、目标应用行为、设备或资源恢复，各层不能互相替代；不适用层级说明原因。",
+            "每层记录通过、失败、未验证或不适用状态，并标明证据方式（自动化、浏览器、远程主机/实机、人工）、目标与环境，以及可追溯的运行/时间/日志信息。",
+            "只有目标应用或用户实际目标行为有直接证据，才可声称端到端完成；服务启动、接口成功、Mock/Fake 自动化输出不能代替目标行为或实机证据。",
+            "涉及设备或资源移交时，分别验证移交前状态、目标端实际行为、归还和原环境恢复；未实际操作的资源保持未验证。",
+            "必要目标环境不可访问时，记录访问边界与缺失证据，保留未验证状态；任何必需目标行为仍未验证时不得将任务标记为完成。"
           ],
           "status": "completed",
           "relatedDocuments": [
             {
               "kind": "feature",
-              "domainId": "project-data",
-              "id": "project-agent-conversations"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "project-agent-conversation"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
             },
             {
               "kind": "feature",
@@ -368,119 +387,8 @@
           ],
           "testTargets": [
             {
-              "kind": "interface",
-              "id": "project-agent-conversation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "经 Core MCP 运行 Interface project-agent-conversation，runId 652c7a78-add1-47a3-a1cc-566249cf1ed3：通过，1 项测试目标；实际执行 10/10 项用例（projectAgent.test.mjs 8 项、superworkMcp.test.mjs 2 项）。覆盖观察者及全局设置保存均不调用 thread/resume、thread/start，首次读取按 cursor 恢复完整历史、轮询最新页并按稳定 turn/item ID 与内容合并，两个观察者断开其中一个后另一个仍可读取完成答复；Agent 对话占用父布局宽度且不受 60vh 高度限制。",
-            "Core npm run typecheck 通过；Core npm run lint 通过。",
-            "真实活动 thread 验证未完成：对本机已登记 thread 的只读 app-server 验证未能启动，Codex CLI 0.162.0-alpha.17.2 报告 Linux sandbox 需要创建 user namespaces，且 unshare -Ur 返回 Operation not permitted；请求未到达 thread/read。Core dev 同样因 listen EPERM 无法绑定 127.0.0.1:9664。工作台本地页面访问被浏览器安全策略拒绝，因此没有 Codex Desktop 并发增量或滚动/布局的真实浏览器证据；任务保持进行中。",
-            "复核后将观察端读取收敛为只调用 thread/turns/list，移除每次轮询都调用的 thread/read；项目路径由本地任务-thread 索引绑定校验。Core 项目 Agent 测试 8/8 通过，覆盖只读读取、分页恢复、两个并发观察者读取活动 turn 的更新与完成结果，以及观察者断开互不影响；Core typecheck、相关 ESLint、git diff --check 通过。Codex app-server 协议源码将 thread/turns/list 标注为显式并发读取（读取追加式 rollout history）。真实 Codex Desktop 持续写入和前端滚动/布局验收仍需在浏览器实机验证。",
-            "本轮卡片体验实现与验证（2026-11-06）：每轮工作状态、工作项和最终答复现在位于同一项目 Agent 回复卡片；主 Agent 与 Agent 卡片默认收起，按钮提供 aria-expanded/aria-controls 和展开/收起标签；折叠内容裁切为 4.5 行，展开内容使用卡片内部 overflow 滚动，外层仅在此前贴底时自动滚动。Core MCP Interface 测试 runId 354f8a0f-cbd9-4afe-8809-3b93f13d212f 通过（10/10 用例，覆盖 projectAgent 与 superworkMcp）；直接 Agent 对话文件测试 8/8 通过；Core typecheck、lint 与 git diff --check 通过。真实浏览器布局/滚动验收仍受浏览器安全策略此前对本地 Core 页面访问的拒绝所阻，未使用替代通道；Codex Desktop 持有同一 thread 时的真实并发写入验收也未完成，因此 Plan 任务继续保持进行中。",
-            "Agent 对话卡片实现：工作过程归入对应的项目 Agent 回复卡片；对话卡片默认折叠，折叠区限制为约 4.5 行；展开卡片按其当前位置与面板底边计算可用高度，内容在卡片内部独立滚动，并区分内外层滚动事件，保持首次到底、外层上滑和卡片内滚动位置。Core MCP Interface project-agent-conversation 测试 runId 4db21295-44ac-4c7d-9c2b-b033225b16dc 通过，执行 10/10；Core npm run typecheck、npm run lint、git diff --check 通过。未完成浏览器实机视觉与交互验收，任务维持进行中。",
-            "通过 Core MCP 同步 project-agent-conversations Feature 与 project-agent-conversation Interface：明确任务级 thread、只读 thread/turns/list 轮询、任务委派 taskId 和默认折叠/卡片内滚动行为；Core 文档补丁诊断 0 errors / 0 warnings。",
-            "最终复跑：Core MCP Interface project-agent-conversation runId f9cb0929-de78-4e00-b127-86681b139d6f 通过（1 个测试目标；其实际测试集 10/10）；Core npm run typecheck、npm run lint、git diff --check 通过。真实工作台浏览器滚动/展开视觉验收仍未完成，Plan 任务保持进行中。",
-            "2026-11-06 UI 核对：在本地工作台打开当前 Plan 的 Agent 页签，确认任务列表卡片只显示标题，未重复状态；简介、Agent、关联共用无额外外框的同尺寸内容区，窄栏下三项页签保持横向单行；展开项目 Agent 消息后卡片贴合对话可见区并占用剩余高度，正文可在卡片内滚动，收起后恢复对话流；“工作过程”控件默认折叠。Core typecheck 与 git diff --check 通过；本轮未运行测试套件。",
-            "2026-11-06 浏览器验收：本地 019 Superwork 工作台的 Plan/Agent 页中，对话流与展开后的长回复正文均有动态上下边缘渐隐。分别滚至内容顶部、底部及中段，确认仅在仍可继续滚动的方向显示渐隐，另一方向为 0；卡片内滚动操作正常。任务列表当时未溢出，未伪造其渐隐状态。Core npm run typecheck 与 git diff --check 通过；本轮未运行测试套件。",
-            "2026-11-06 UI 重构验收：Plan 任务列表、详情、对话流和展开消息正文使用独立滚动视口；任务区用固定渐变覆盖层提示仍可滚动的边缘，覆盖层 pointer-events:none。浏览器实测已完成任务列表发生溢出（scrollHeight 462 / clientHeight 254）时底部渐隐显示；展开 Agent 回复正文发生溢出（5164 / 167）时上下渐隐随滚动位置变化；在“工作过程”条目上滚轮可移动当前回复正文，工作过程按钮 hover 提示正常；收起回复后外层对话流恢复滚动。其它工作台滚动区域由 WorkspaceLayout 的共享边缘状态管理显示渐隐。Core typecheck、相关文件 ESLint、git diff --check 通过；本轮未运行测试套件。",
-            "Alpha 2.1 发布准备复核（2026-11-07）：分支 release/alpha-1.22.000，HEAD 602bb80ecc9f9a67c5935db6a3c99855caa21d61；工作区有 83 条已修改/删除/未跟踪状态，全部保留，未提交。候选 tag alpha-2.1 本地不存在；origin 查询因 DNS 无法解析 github.com 失败，远端 tag/branch 是否冲突未知。Core MCP 项目范围 runId 1ebb7cfa-727f-47b6-b8cb-ebbd83117430 报告 25/25 测试目标通过；当前 173 条用例状态为 25 passed、0 failed、148 untested，不能满足发布门禁。依 Core/test/TESTING.md 另运行正式 Core npm test，runId b5ce0197-6522-4a05-9e6e-4fe32734f848，运行器报告 39 项、36 通过、3 失败（desktopWindow、projectTestExecutor、projectUsability），并只在本地生成 0 用例不完整报告；Core MCP 报告接收不可用。失败涉及子进程/本地 HTTP；启动 Core dev 绑定 127.0.0.1:9664 返回 listen EPERM，不能在此沙箱修复或验证其环境依赖。Core typecheck、lint、git diff --check 通过。项目图诊断 0 errors / 0 warnings。任务真实验收仍未完成：Codex Desktop 持有并持续写同一 thread 的实时增量验证尚缺；远程 Windows MCP 访问要求审批但当前审批策略为 never，未尝试绕过。任务继续 in_progress；上述条件阻止 Alpha 2.1 放行。",
-            "发布门禁补充核对（2026-11-07）：Core MCP 当前测试状态 175 项，172 passed、0 failed、3 untested。Test Catalog 已无旧 test-domain-superwork-skills；当前 test-domain-agent-skills 仅指向有效的 main-agent 与 project-agent Domain，未恢复旧 ID。用户提供的正式完整运行 4aa707a6-4663-468b-83d7-9052f4a75529 为 168/168 passed；3 条未测记录是历史报告中的旧 stable/generated ID（旧 Skills Domain、已改名的 readerHooks 用例、已移除的 ProjectGraph 用例），当前完整报告并未重新发布这些旧 ID。通过 Core MCP 重跑 Interface project-explorer-component-api：runId c63768b0-3756-4240-96f5-f94e1c14a169，1/1 passed；重跑 Domain project-explorer：runId 3708b433-917e-4196-994a-c58d657f6b13，2/2 passed。但当前汇总仍为 172/0/3；没有将旧测试 ID 加回目录或伪造通过。当前工具没有逐项删除/退休历史 test case 的 MCP 操作，故此处仍为发布门禁阻塞。",
-            "Alpha 2.1 门禁复核补充（2026-11-07）：Core MCP 当前 Test Catalog 仅将 Agent Skills 测试映射到有效的 main-agent 与 project-agent Domain；请求重跑已移除的 superwork-skills Domain 返回“找不到 Domain：superwork-skills”，未恢复旧 ID。两个现存目标的 MCP 重测仍为通过（project-explorer-component-api 1/1、project-explorer 2/2），但当前状态仍为 175 项、172 passed、0 failed、3 untested：剩余均为历史运行中已移除/改名的用例 ID，MCP 当前没有逐项退役历史状态的操作。工作台本地访问被已保存浏览器权限拒绝；拒绝明确禁止改用间接通道，故无法完成 Codex Desktop 持有同一 thread 并持续写入时的真实增量 UI 验收。任务保持 in_progress。",
-            "项目 Agent 工作区滚动回归（2026-11-07）：Core MCP Interface project-agent-conversation runId fbb23534-420e-43d8-a4e2-cdfb8dd0c3a8 通过（1/1 测试目标，实际 10/10 用例）；Domain workspace-layout runId a2561669-4c97-453e-967a-4efb2f6efd0a 通过（1/1 测试目标，实际 47/47 用例）。新增 workbench 回归断言验证用户上滑时工作项增量不改变对话 scrollTop、贴底时新内容继续跟随；同组仍验证卡片默认折叠、展开卡片独立滚动以及 SSE 更新不移动外层阅读位置。Core npm run typecheck、npm run lint、git diff --check 通过；ProjectData map diagnostics 0 errors / 0 warnings。真实 Codex Desktop 同一活动 thread 的并发 UI 验收仍未完成：本机工作台访问被已保存的浏览器安全设置拒绝，未使用绕行通道；因此任务保持 in_progress。",
-            "2026-11-07：用户确认已在本机实测 Codex/Cortex 持有并持续写入同一任务 thread 时，Superwork 工作台能够实时显示消息、工作项和最终答复；将此作为真实并发与界面验收证据。配套自动化：只读 thread/turns/list、SSE 增量转发、多观察者隔离、Agent Interface 10/10、WorkspaceLayout Domain 47/47、全量 Core 测试 170/170；typecheck、lint、文档结构诊断通过。"
-          ]
-        },
-        {
-          "id": "project-agent-model-settings",
-          "title": "为所有项目 Agent 统一提供全局模型配置",
-          "details": "顶部 Agent 配置按钮管理工作台唯一的全局 Agent 模型与推理强度。配置应用于所有项目已有的 Agent thread 和之后创建的 thread，不依赖当前选择的项目；Plan 区 Agent 标签仍显示对应项目的对话。",
-          "milestoneIds": [
-            "agent-collaboration-workbench"
-          ],
-          "acceptanceCriteria": [
-            "Agent 配置入口不依赖已选择项目，打开独立、可拖动的紧凑浮窗；不切换 Plan 区 Agent 对话标签，也不改变工作台分栏。",
-            "模型列表来自本机 Codex app-server 动态选项，显示模型名称与简介；推理强度只提供选中模型支持的选项并标出默认推荐。",
-            "模型和推理强度作为单一全局配置持久化；保存后应用到所有已登记项目的现有 Agent thread 和之后新建的 thread。",
-            "现有 thread 无法即时更新时，界面明确显示哪些会话未应用及原因，并在它们下次恢复或发起轮次时应用全局配置。",
-            "配置 API 使用本机 localhost guard，并校验模型与推理强度来自当前 app-server 的有效选项；不修改全局 Codex 配置，不扩大 MCP 白名单，也不放宽 sandbox 或 approval policy。",
-            "配置窗具备拖动、明确的保存、取消和关闭行为，保持紧凑、高不透明度的毛玻璃外观，不遮罩或模糊页面。",
-            "恢复 Agent thread 时只使用当前 Codex app-server 支持的 itemsView 枚举；配置读取只请求 thread 元数据，不加载对话历史。",
-            "项目 Agent 的整轮执行不设置固定总时长，也不会因任务运行较久而自动中止；单次 app-server 请求超时只用于检测连接无响应，不作为任务完成期限。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "project-agent-conversation"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-data",
-              "id": "project-agent-conversations"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "interface",
-              "id": "project-agent-conversation"
-            },
-            {
               "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": []
-        },
-        {
-          "id": "retain-two-version-test-history",
-          "title": "只保留当前版本与上一版本测试记录",
-          "details": "为项目测试运行记录设定版本保留边界：只保留当前 Plan 对应版本和紧邻的上一个已发布版本的测试历史。测试报告使用独立于 .Superwork 文档的数据文件存储；发布新版本并推进当前 Plan 后，清理更早版本的报告及索引记录。",
-          "milestoneIds": [
-            "bounded-project-test-history"
-          ],
-          "acceptanceCriteria": [
-            "测试报告写在独立的项目测试记录存储中，不写入 .Superwork 项目文档；每次运行及其证据仍可单独读取。",
-            "保留当前 Plan 版本和紧邻的上一个已发布版本的所有测试运行记录；更早版本的报告不再出现在历史列表且其存储文件被清理。",
-            "版本归属由本地 Tag 与提交关系确定，不为清理历史而一次性拉取全部 GitHub Tags。",
-            "新版本成为当前版本后，保留窗口向前滚动一版，并清理超出窗口的记录与索引条目。",
-            "当前源码状态、分页读取、发布门禁和实时测试更新继续使用保留窗口内的有效报告。",
-            "存在本地版本窗口时，缺少 commit 或窗口外 commit 的报告明确拒绝；没有可识别版本窗口的项目仍可提交 commit 为空的报告。",
-            "提交测试语义审查结论前先核验保留窗口；过期 runId 不可通过审查入口读取或修改。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "data",
-              "domainId": "project-validation",
-              "id": "test-run-report"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-validation",
-              "id": "test-run-history-index"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-validation",
-              "id": "automated-test-run-reporting"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-validation",
-              "id": "project-validation-test-runs"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "interface",
-              "id": "project-validation-test-runs"
+              "id": "project-agent"
             },
             {
               "kind": "domain",
@@ -488,24 +396,214 @@
             }
           ],
           "acceptanceEvidence": [
-            "报告仍按 runId 独立保存于 Core/test-results/superwork-runs/<projectKey>/<runId>.json，索引为同目录 index.json；未写入 .Superwork。窗口由当前 Roadmap Plan Tag、本地祖先 alpha Tag 和 Git commit 范围确定，未发布 Plan 使用最近本地 Tag 作为前一版本边界；版本推进时清理超窗报告文件和索引指针，避免请求 GitHub 全量 Tags。",
-            "Core MCP Interface 测试运行 3b2d3328-6e9f-439a-8778-3b76bd9c2120：1 项通过、0 失败、0 未测；实际自动化命令覆盖新增两版本窗口/滚动测试、当前状态、分页、单次报告读取及发布门禁（14 个用例通过）。最终代码对应的 ProjectValidation Domain 测试运行 7290d8f3-bf52-42e7-9f4c-912e62e9d1f1：5 项通过、0 失败、0 未测；包含报告接收与持久化测试。",
-            "Core npm run typecheck、针对 Core/src/ProjectValidation/testRunService.ts 与 Core/test/features/projectTestExecutor.test.mjs 的 ESLint，以及目标文件 git diff --check 均通过。Core MCP 文档诊断 errors=0、warnings=0。",
-            "主 Agent 复核并补齐边界：可识别版本窗口时拒绝无法归属的空 commit 报告；`resolveTestReview` 在队列内先清理保留窗口；本地 Tag 严格使用 alpha-数字.数字。npm run typecheck、定向 ESLint 与 git diff --check 通过；测试报告接收 Interface 文档已通过 MCP 同步该拒绝规则，ProjectValidation 诊断 0 errors、0 warnings。"
+            "Implementation: Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md now derives acceptance from the user-visible outcome and separates service startup/connectivity, interface behavior, target-application behavior, and device/resource recovery; it records per-layer status, evidence method, target/environment and trace locator, forbids lower-layer substitution and Mock/Fake live claims, and requires direct target behavior evidence for E2E. superwork-action-test-evidence/SKILL.md reports the same outcome layers and evidence provenance. ProjectAgent Feature project-agent-workflows and ProjectValidation Feature project-validation-rules were updated through Core MCP; the latter now states the evidence boundary. Added automated catalog entry and assertion `test-domain-project-agent-outcome-based-acceptance`, bound only to this task's ProjectAgent and ProjectValidation targets.",
+            "Core MCP Domain runs on source snapshot 99a97021b3858657203dc855f3c4304a582786a0eb7ad73e866acb907f726149: MainAgent 54ebfeed-31a7-4240-8db2-e99630c33f19 (1/1 passed); ProjectAgent b4cf490c-bf4f-4a4e-8b3b-92caad36695b (3/3 passed); ProjectValidation 59d8c610-b0c1-43ba-b940-988e5fd0b45c (7/7 passed). Current status readback confirmed all scoped cases passed; 14 unrelated ProjectValidation cases remain untested and are not counted as task evidence.",
+            "Quality checks: Core `npm run typecheck` exit 0; Core `npm run lint` exit 0; repository `git diff --check` exit 0. ProjectAgent and ProjectValidation MCP map diagnostics each report 0 errors and 0 warnings.",
+            "Live-target limitation: no user target application, remote host, real device/resource, or browser scenario was specified or accessed for this workflow/document change. Target-application behavior, live-host/device behavior, and resource return/restoration therefore remain unverified; the automated documentation/contract tests do not substitute for those observations. No E2E completion is claimed, and task status remains `in_progress` until required target behavior is evidenced in an applicable real environment.",
+            "主 Agent 独立验收：回读本 task 的目标与五项标准，确认流程现在要求从真实用户目标分层设计验收，逐层记录状态、证据方式、目标/环境和追溯信息；设备资源交接单独核验生命周期；Mock/Fake 不代替目标行为；不可访问时记为未验证。重新运行 ProjectAgent Domain 3/3 (7e8e3bd2-27b4-414c-9736-fe2a4de2768a)、ProjectValidation Domain 7/7 (2c5e22eb-8035-469c-b31e-4ec38dd834a9) 通过；typecheck、全量 lint、diff check 通过，Agent Environment diagnostics 0 errors/0 warnings。该任务验收对象是工作流程、文档契约和自动断言；未指定真实目标场景，因此没有宣称任何 E2E 实际行为已通过，真实设备/目标应用结果仍按规则保持未验证。"
           ]
         },
         {
-          "id": "align-release-gate-with-current-report-schema",
-          "title": "修正发布报告版本门禁",
-          "details": "当前 Tag 发布脚本要求测试报告 schemaVersion 4，但正式测试运行器已产出 schemaVersion 5，导致合格候选提交无法通过发布门禁。让门禁校验当前唯一支持的报告契约，并使发布前验收与报告字段一致。",
+          "id": "verify-resource-handoff-lifecycle",
+          "title": "验收资源移交与恢复",
+          "details": "为 USB、音频、摄像头等被接管或移交的资源定义可复用生命周期证据：逐资源类别记录移交前基线、目标端真实使用行为、归还结果及原环境恢复（包括相关驱动、本地配置与功能）。",
           "milestoneIds": [
-            "release-preparation-confirmation"
+            "real-outcome-acceptance"
           ],
           "acceptanceCriteria": [
-            "发布门禁接受当前正式测试运行器生成的 schemaVersion 5 完整项目报告，并校验报告绑定当前 HEAD、测试完整且全部通过。",
-            "门禁测试覆盖旧 schema 被拒绝、当前 schema 通过、报告不完整/失败/提交不匹配被拒绝；不增加旧 schema 兼容分支。",
-            "Tag 发布质量门禁 Feature 与代码契约同步，文档结构诊断通过。",
-            "使用门禁函数测试验证当前报告契约能够通过完整检查；本任务不运行 release:tag，以避免创建或推送 Tag。"
+            "每项资源验收分别记录资源类别与身份、移交前基线（所有权/连接、驱动或本地配置、原环境功能）、目标端实际行为、归还结果及原环境恢复结果；每项带状态、证据方法、环境、运行或观察定位。",
+            "USB、音频、摄像头等按各自能力定义独立验收项；移动/枚举成功不代表按键输入、播放/录音、摄像头采集等目标行为成功，一类资源通过不代表其他类别通过。",
+            "未实际操作真实资源的相应硬件项保持未测/未验证；Fake/Mock/模拟传输只作为自动化测试证据，不能标记真实目标端、归还或恢复通过。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "流程与项目事实已对齐：Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md、superwork-action-test-evidence/SKILL.md 定义逐类别四阶段证据；ProjectAgent Feature project-agent-workflows 与 ProjectValidation Feature project-validation-rules 通过 Core MCP 更新；ProjectValidation testCatalog 新增 test-domain-resource-handoff-lifecycle，自动断言只检查文档契约、不操作设备。USB/HID 输入或外设功能、音频播放/采集、摄像头采集/视频分别判定，移动/枚举不等于功能通过。",
+            "Core MCP 当前源码快照 638bf003289683ce1f428abb64ed39bd5e37dcb2b3c82f9c023a335228ab65ac：ProjectAgent Domain run 9db2f80d-4164-4c75-98ad-f4439ac9a3ca passed 4/4；ProjectValidation Domain run 7fd6339d-e148-4107-8e7f-5297935a6a3d passed 8/8。两份运行回读确认新增 test-domain-resource-handoff-lifecycle passed；当前状态回读确认 ProjectAgent 4/4、ProjectValidation 任务所需 8/8 通过。ProjectValidation 当前状态另有 14 项无关目录用例未测，不计入本任务运行范围。",
+            "Core npm run typecheck 退出码 0；Core npm run lint 退出码 0；仓库 git diff --check 退出码 0。ProjectAgent 与 ProjectValidation Core MCP 地图 diagnostics 均为 0 errors、0 warnings；Feature/TestCatalog MCP 补丁 diagnostics 为 0 errors、0 warnings。",
+            "真实硬件验收未执行，符合本任务明确排除项。USB/HID 基线、目标端行为、归还和原环境恢复均未测；音频播放/采集生命周期各项未测；摄像头采集/视频生命周期各项未测。本次未操作真实设备，也未用 Fake/Mock/模拟传输冒充实机证据。未来具体设备任务须填写实际资源身份、环境、时间及观察定位后才能把这些项改为通过。",
+            "主 Agent 独立验收：回读生命周期流程与测试断言，确认移交前基线、按 USB/HID/音频/摄像头分别记录目标端实际功能、归还、原环境驱动/配置/功能恢复；未实际操作的资源保持未验证，枚举/移动不能替代功能通过。重新运行 ProjectAgent Domain 4/4 (1dc40d37-0454-488b-95f6-665ad7b96230) 与 ProjectValidation Domain 8/8 (77b64ae7-4530-4a9f-b97b-ded2264a5363) 通过；typecheck、全量 lint、diff check 通过；Agent Environment diagnostics 0 errors/0 warnings。只验证流程、文档和契约断言，不声称真实硬件生命周期已通过。"
+          ]
+        },
+        {
+          "id": "store-compact-traceable-evidence",
+          "title": "保存精简可追溯证据",
+          "details": "保留足以判断任务结论的结构化结果、环境和运行标识，并把长日志放在可定位的位置，避免计划和对话积累大量重复的历史过程。",
+          "milestoneIds": [
+            "real-outcome-acceptance"
+          ],
+          "acceptanceCriteria": [
+            "Plan 与测试/验收结论采用精简结构化摘要：逐项记录验收状态、适用层级、运行范围/环境与时间或 Run ID、报告/日志定位，以及失败原因；不粘贴长日志，也不删除既有历史。",
+            "自动化、浏览器、远程主机/设备和目标应用/人工观察证据分类保存；每项声明可追溯至具体测试项/Run ID、报告或环境与时间标记的观察，Mock/Fake 不作为实机或目标应用证据。",
+            "自动化运行摘要保留范围、源码状态、pass/fail/untested 计数及失败定位；详细输出留在既有测试报告存储中并可按 Run ID/测试项定位，不新增冗余日志存储。",
+            "ProjectAgent test-evidence 与 implementation workflow 明确指导短结论+详细报告定位；ProjectValidation 测试目录登记本契约，并有自动断言覆盖字段、证据分类、详细报告定位、历史保留和不增加兼容层。",
+            "相关 ProjectAgent 与 ProjectValidation 自动化测试通过；Core typecheck、目标 lint、diff check 通过；MCP 回读的 ProjectAgent/ProjectValidation 文档诊断无错误。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "test-results-tree-and-status-summary"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "ProjectAgent 实施与 test-evidence Skills 以及 ProjectAgent/ProjectValidation Features 已明确 Plan/对话只存逐验收项短状态、范围/环境与时间或 Run ID、证据类别、报告/testId/日志定位和必要失败原因；完整 stdout/stderr 留在现有 Core 测试报告，通过 Run ID 与 testId 定位。自动化、浏览器、远端主机/设备、目标应用和人工观察分开记录；保留历史，不另建日志存储，不加旧结构回退/别名/迁移层。对应文件：Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md、superwork-action-test-evidence/SKILL.md、Core/test/features/projectCoverage.test.mjs。",
+            "ProjectValidation 测试目录新增 test-domain-compact-traceable-evidence，目标为 ProjectAgent 与 ProjectValidation；自动断言检查 Plan、Skills、Features、报告定位、证据分类、历史保留和当前唯一契约。",
+            "Core MCP ProjectAgent Domain run fa2f3bc4-89a1-4990-84ea-2cbaea18b2a7 passed 5/5，ProjectValidation Domain run 914e0828-398a-4386-83a3-76b7eb36548f passed 9/9；两次运行的自动断言均通过，0 failed、0 untested。此前失败的断言已修正并由这两次最终运行复核；失败运行历史保留在既有报告中。",
+            "Core npm run typecheck 退出码 0；Core npm run lint（eslint .）退出码 0；仓库 git diff --check 退出码 0。ProjectAgent 与 ProjectValidation MCP 地图诊断均为 0 errors、0 warnings。",
+            "主 Agent 独立验收：回读 Plan、ProjectAgent/ProjectValidation Features 与证据 Skill，确认短摘要保留验收状态、运行范围/环境、时间或 Run ID、证据分类和定位；长日志仍从现有报告读取，不新增第二套存储、不删历史、不做旧格式兼容。重新运行 ProjectAgent Domain 5/5 (79a59a17-4138-4fc2-8ba4-060aa12c4e36)、ProjectValidation Domain 9/9 (c01caf3f-293d-4215-8669-f32df5d787bb) 通过；typecheck、全量 lint、diff check 通过；Agent Environment diagnostics 0 errors/0 warnings。"
+          ]
+        },
+        {
+          "id": "classify-authorization-by-operation",
+          "title": "按操作影响匹配授权",
+          "details": "主 Agent 与 Project Agent 按动作对象及影响区分只读检查、可逆运维/重启恢复、设备接管、远端写入部署和版本发布。读取当前对话、Plan 与项目规则中明确授权的对象和边界；在该边界内直接完成日常检查与可逆操作。设备接管、受限远端部署及发布使用各自项目门禁；远端写入针对本次新增/变更目标和文件清单进行预览核对，发布先准备再由用户明确确认。Agent 自报授权不能替代用户授权。",
+          "milestoneIds": [
+            "execution-and-delivery-convergence"
+          ],
+          "acceptanceCriteria": [
+            "Main Agent 与 Project Agent 工作流明确区分只读检查、可逆运维/重启恢复、设备接管、远端写入部署与发布，并说明实际决策点：开始前读取当前任务授权范围，逐项比较目标对象和动作；范围内只读/可逆操作直接执行，改变目标或写入边界时进入对应门禁。",
+            "当前对话已明确授权的日常检查与可逆操作不重复请求确认；设备接管按设备/资源项目规则记录并执行接管授权边界；新增远端写入目标或文件清单须按目标项目规则先预览并核对目标路径和文件清单，用户当前对话未授权该具体目标及清单时不得执行。",
+            "发布沿用两阶段流程：初始发布请求只授权准备，完成文档同步和当前提交验证后停在发布前；必须由用户后续明确确认发布。Agent 字段、代理自报或自动报告均不能代替用户授权。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-actions"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "流程实现：Main Agent delegation Skill 在能力路由处逐项比较当前对话/Plan 授权与动作目标及影响；授权内只读、可逆运维/重启恢复无需二次确认；设备接管、远端写入部署、发布单独处理。交接明确授权边界；新远端目标/文件清单须先预览核对且需当前用户明确授权；发布仅先准备并等待后续用户确认；Agent 自报字段/报告不授予权限。Project Agent router 与 implementation Skill 在实际调用前做同样判断，引用目标项目门禁；release Skill 保持两阶段规则。MainAgent、ProjectAgent、ProjectValidation Features 已通过 Core MCP 同步。",
+            "自动断言：Core/test/features/projectCoverage.test.mjs 的 test-domain-agent-skills 检查当前授权来源、只读/可逆操作、重启/恢复、设备接管、远端写入目标与文件清单预览、发布二阶段及 Agent 自报不能替代用户授权；ProjectValidation testCatalog 预期输出通过 Core MCP 更新。最终 Core MCP 运行绑定源码快照 5b4178cf6b81c12fc4666e8e1d48cb3ca7f67fec63ca2e4a83a2a36ad924e927：MainAgent Domain run 9c8cc6da-a673-40be-9dd6-5e1e39c44c53 1/1 passed；ProjectAgent Domain run d4bcd559-72e1-4124-a604-0c79c3807527 5/5 passed；ProjectValidation Domain run 1e3d54b3-e494-4f4b-bead-aeaa4c0a0f43 9/9 passed；对应当前状态均 passed。ProjectValidation 全域状态另有 14 项不相关未测，不计作本任务失败。",
+            "质量检查：Core npm run typecheck 退出码 0；Core npm run lint 退出码 0；git diff --check 退出码 0。MCP MainAgent、ProjectAgent、ProjectValidation Domain 地图 diagnostics 均 0 errors/0 warnings。Core dev 不能由当前 sandbox 绑定本机 9664 端口（EPERM），但注册 Core MCP 可用并完成文档读取/写入、测试执行与诊断。未执行真实设备接管、远端写入部署或发布，符合本任务明确排除项；本验收核对工作流规则和自动断言，不声称实机部署/发布已发生。",
+            "主 Agent 独立验收：回读 MainAgent/ProjectAgent 工作流，确认授权以内的只读与可逆恢复直接执行；设备接管、远端写入、发布分层处理；部署核对目标/文件清单并遵循用户明确授权，发布保持准备后再确认；Agent 声明不能代替用户授权。重新运行 MainAgent 1/1 (f49e6570-e1dc-40f1-af11-9bbccd64682a)、ProjectAgent 5/5 (7a20fb7d-aeaf-4509-ba05-046be15b5ced)、ProjectValidation 9/9 (14d78c02-4abd-4b9a-8632-8c1180b29e11)；typecheck、全量 lint、diff check 通过；全项目文档诊断 0 errors/0 warnings。未执行真实远端写入、设备接管或发布。"
+          ]
+        },
+        {
+          "id": "close-tasks-on-acceptance-evidence",
+          "title": "用验收证据收敛任务状态",
+          "details": "代码改完不自动等于任务完成。将 Plan 中任务状态与其实际完成标准、人工验收和报告证据绑定；已完成项及时关闭，尚未验证项保留明确状态。",
+          "milestoneIds": [
+            "execution-and-delivery-convergence"
+          ],
+          "acceptanceCriteria": [
+            "完成标准与人工验收标准分别核验；主 Agent（协调与关闭责任方）独立复核每项标准，Project Agent 提交实施结果，自动化报告单独作为机器证据。任何必需项失败或未验证时任务保持非 completed。",
+            "自动测试通过后，Core 当前测试状态须显示其源码快照与当前候选源码一致；候选源码变化使相关结果过期时必须重跑。旧提交历史通过不得替代当前候选结果。",
+            "证据以逐标准的 passed/failed/unverified/not applicable 摘要记录，注明责任方、证据类别（自动化报告或人工复核/观察）、目标与范围、环境、时间或 Run ID，以及报告/testId/观察定位；详细日志留在既有测试报告。",
+            "仅主 Agent 在核对完成标准、人工验收与当前测试状态全部满足后，通过 MCP 写入精简 acceptanceEvidence 并将精确 taskId 更新为 completed；达标后在同一验收闭环及时关闭。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "完成标准与人工验收：unverified（主 Agent 独立签收尚缺）。项目 Agent 已审视当前 MainAgent/ProjectAgent workflow 与 ProjectValidation 规则；发现具体缺口为 Project Agent 仍被笼统允许“关闭任务”，Main Agent 虽承担独立验收但未明确读取 Core 当前测试状态并核对候选源码快照。已修正 Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md 第 8 步，明确 Main Agent 是独立验收和最终状态更新责任方；已修正 Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md 第 8 步，明确 Project Agent 只提交实施证据。Core/test/features/projectCoverage.test.mjs 断言责任边界、当前测试新鲜度与本 task criteria。MainAgent、ProjectAgent Feature 和 ProjectValidation testCatalog 对应记录已通过 Core MCP 修正并回读；三域地图 diagnostics 均 0 errors/0 warnings。项目 Agent 的人工内容审查已完成，但不能替代 Main Agent 独立验收。",
+            "当前候选自动化证据：责任方 Core MCP 项目测试执行器；类别 automated。MainAgent Domain run c8e40ea4-2c9b-4fe9-93a3-30f3f4922781 passed 1/1；ProjectAgent Domain run fbff73c7-4cc1-43d6-8d02-1a90e2ddcb98 passed 5/5；ProjectValidation Domain run d34c12a2-ed61-4551-a63e-3e8276038367 passed 9/9；ProjectValidation test control Interface run 8d02fd06-747a-418f-9d88-8b8fa2f01625 passed 1/1，包含当前测试状态/历史报告核验。自动断言 test-domain-agent-skills 通过，详细 stdout/stderr 保留在 Core 各 Run ID 报告。MCP current status sourceRevision 4cc3a8eaf3adb294b3bad3466f138aa3ac777d3938b9783e4f67fe99bc9839d8；所有上述运行基于同一当前候选源码快照。旧提交历史通过未作为当前证据。更早的本候选失败运行因断言措辞未同步而保留在历史，随后当前快照运行通过。",
+            "其他自动化质量检查：责任方项目 Agent；证据类别命令运行。Core npm run typecheck 退出码 0；Core npm run lint 退出码 0；仓库 git diff --check 退出码 0。详细输出留在命令执行记录。",
+            "状态更新授权/验收：unverified。Main Agent 尚未在此实施结果上独立复核，当前 Project Agent 不代其执行关闭；任务保持 in_progress。Main Agent 应回读当前 Skills/Feature、Plan、Core current test status（同一 sourceRevision）并独立确认完成标准和人工验收均满足后，才通过 MCP 写入其验收结论并将本 taskId 设为 completed。",
+            "Main Agent 独立验收：回读 Main Agent 与 Project Agent 工作流规则，确认 Project Agent 只能提交实现/自动化报告，Main Agent 负责逐项核对完成与人工验收并由其通过 MCP 关闭；任何失败/未验证的必需项保持未完成；测试状态须匹配当前源码快照，候选代码变化后重跑，精简证据以责任方、证据类型、目标/范围/环境、时间或 Run ID 和报告定位组成。当前候选源码快照 `4cc3a8eaf3adb294b3bad3466f138aa3ac777d3938b9783e4f67fe99bc9839d8` 的 MainAgent Domain 1/1、ProjectAgent Domain 5/5、ProjectValidation 相关 Domain 9/9、`project-validation-test-runs` Interface 目标用例 1/1 均通过；Core 当前状态回读显示 MainAgent 1/1 与 ProjectAgent 5/5 对应同一快照，ProjectValidation 9/9 相关项通过，另有 14 项未运行的 Interface 用例保留未测。`typecheck`、全量 `lint`、diff check 通过；项目文档诊断 0 errors/0 warnings。主 Agent 独立人工验收现已完成，本任务所有必需标准均有证据；不将未测的其他 Interface 测试混报为通过。"
+          ]
+        },
+        {
+          "id": "distinguish-worktree-and-release-commit",
+          "title": "区分在制代码与发布版本",
+          "details": "审查、委派、验收、准备发布与交付时，从当前 Git 和 Core 测试报告读取并区分已发布 Tag/commit 基线、HEAD/candidate、工作树未提交与未跟踪改动，以及报告绑定的源码快照；不把 alpha-2.1 已发布提交与 alpha-2.2 在制改动或旧提交测试混为一谈。",
+          "milestoneIds": [
+            "execution-and-delivery-convergence"
+          ],
+          "acceptanceCriteria": [
+            "开始任务时可核验地记录最近已发布 Tag 与其 commit、当前 HEAD/candidate commit、工作树未提交和未跟踪改动；报告覆盖源码快照时另列出该快照。当前 Plan tag 为 alpha-2.2，且与已发布 Tag 的关系明确。",
+            "Main Agent 委派/独立验收与 Project Agent 实施/测试/发布准备流程要求从当前 Git、Plan 和 Core 报告读取版本状态，不依赖用户重复陈述；清楚标记发布基线、HEAD、候选源码快照及工作树改动。",
+            "每份相关测试报告准确绑定其 sourceRevision/commit；历史报告只能证明其自身快照。旧提交通过不能作为当前候选通过；候选源码变化后，必需测试必须在最终候选快照重跑并由 Core 当前状态确认。",
+            "相关 ProjectValidation、ProjectAgent、MainAgent 自动断言和测试目录覆盖上述契约，且不增加旧版本兼容。",
+            "发布门禁区分 dirty candidate 验收与 Tag 放行：发布必须在无 tracked 未提交及 untracked 改动的 clean worktree 上，对拟打 Tag 的精确 commit 重跑必需门禁；候选/历史通过报告不能替代该提交的放行证据。"
           ],
           "status": "completed",
           "relatedDocuments": [
@@ -513,18 +611,130 @@
               "kind": "feature",
               "domainId": "project-validation",
               "id": "tag-release-quality-gate"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            },
+            {
+              "kind": "feature",
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
             }
           ],
           "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
             {
               "kind": "domain",
               "id": "project-validation"
             }
           ],
           "acceptanceEvidence": [
-            "Core MCP ProjectValidation 域测试运行 7bdd56f8-4c3c-45dc-a9e9-d0527b53c2dc：5/5 个项目测试目标通过，0 失败、0 未测；运行绑定 HEAD 552be1901e95de2a26bd9abd21138a265884fe43。测试报告接收/Tag 门禁文件 8/8 通过，其中 schemaVersion 5 的完整项目报告被接受、schemaVersion 4 被拒绝。",
-            "npm run typecheck 通过；npm run lint 通过；git diff --check 通过。",
-            "Core MCP 回读 Tag 发布质量门禁 Feature 后，ProjectValidation 文档诊断 errors=0、warnings=0。按任务指令未运行 release:tag，避免执行可能创建或推送 Tag 的脚本；通过同一门禁函数的测试验证报告版本契约。"
+            "基线与候选（Main Agent/Project Agent 实施方核验，2026-11-06）：Plan 当前 tag=alpha-2.2；最近已发布 Tag alpha-2.1 与当前 HEAD 均为 commit 4f54a281ff25b30f4bb6fe39871981a77c409249。HEAD commit 相同不代表候选树等同发布版：工作树有 10 个 tracked 修改，未跟踪文件 0 个；tracked 路径为 .Superwork/domains/main-agent.json、.Superwork/domains/project-agent.json、.Superwork/domains/project-validation.json、.Superwork/roadmap.json、Agent/src/MainAgent/Skills/main-agent-project-delegation/SKILL.md、Agent/src/ProjectAgent/Skills/superwork-action-project-structure-diagnostics/SKILL.md、Agent/src/ProjectAgent/Skills/superwork-action-test-evidence/SKILL.md、Agent/src/ProjectAgent/Skills/superwork-flow-implementation/SKILL.md、Agent/src/ProjectAgent/Skills/superwork-flow-router/SKILL.md、Core/test/features/projectCoverage.test.mjs。工作树候选因此为 alpha-2.2 上的 dirty candidate，不能描述成 alpha-2.1 发布内容。",
+            "自动化报告（Core MCP，运行于上述 dirty candidate，报告 commit 字段 4f54a281ff25b30f4bb6fe39871981a77c409249；Core 当前源码 sourceRevision=efef6ab4fdf7ac84303d66e39793d0f4fb528a29d1d5f6fe613698f5af6037ee，MainAgent/ProjectAgent 当前状态均 passed，ProjectValidation 的相关 Domain 用例 passed）：MainAgent run b596794d-3a9b-4832-9f31-9e9b818162cf passed 2/2；ProjectAgent run 546dc1da-f280-494d-ac9c-a0ef7ea9af8c passed 6/6；ProjectValidation run a349acfc-6747-467d-8885-80caec002b9d passed 10/10。新增 test-domain-release-worktree-baseline 在三份报告与 Core 当前状态中均 passed，三 Domain sourceRevision 一致。ProjectValidation 当前状态汇总 24 项：10 passed、0 failed、14 untested；14 项是本任务未运行的 Interface 用例，不作为本任务通过或失败。失败的早期运行保留在历史，修正后最终运行对应同一当前候选快照。",
+            "质量检查（Core 目录，2026-11-06）：npm run typecheck 退出码 0；npm run lint 退出码 0；仓库 git diff --check 退出码 0。Core MCP MainAgent、ProjectAgent、ProjectValidation 地图 diagnostics 各为 0 errors、0 warnings。发布门禁规则已明确：dirty candidate 报告仅证明该源码快照的开发验收；Tag 放行仍要求 clean worktree、无 untracked 文件，并在拟发布精确 commit 上通过必需门禁。",
+            "任务状态保持 in_progress：实施与机器证据已记录，但 Project Agent 不代替 Main Agent 执行独立验收和最终关闭；Main Agent 回读当前 Plan/工作树/同一 sourceRevision 后再决定是否 completed。未 commit、打 Tag、push 或发布 alpha-2.2。",
+            "Main Agent 独立验收（2026-11-07）：直接核对 Git `alpha-2.1^{commit}` 和 HEAD 均为 `4f54a281ff25b30f4bb6fe39871981a77c409249`；工作树 10 个 tracked 修改、0 个 untracked，故当前 alpha-2.2 是 dirty candidate，不属于已发布 alpha-2.1。MainAgent/ProjectAgent/ProjectValidation 当前测试均绑定同一 sourceRevision `efef6ab4fdf7ac84303d66e39793d0f4fb528a29d1d5f6fe613698f5af6037ee`；回读 Core 当前状态确认 MainAgent 2/2、ProjectAgent 6/6 与 ProjectValidation 本任务相关项通过，另 14 个未运行 Interface 用例仍为未测。阅读新增流程和自动断言，确认旧报告只对应自身快照；发布门禁要求 clean worktree、无 untracked，并在拟发布精确 commit 上重新通过，不允许 dirty candidate 报告放行。`typecheck`、全量 `lint`、diff check 通过；项目地图 diagnostics 0 errors/0 warnings。未 commit、打 Tag、push 或发布 alpha-2.2；所有必需标准具备证据，本任务独立验收完成。"
+          ]
+        },
+        {
+          "id": "deliver-next-actions-and-limits",
+          "title": "交付可直接执行的结果",
+          "details": "最终回复以用户的下一步为中心，给出入口、可执行操作、当前运行状态和真实限制；性能或输入体验只报告已实际测试的部分。",
+          "milestoneIds": [
+            "execution-and-delivery-convergence"
+          ],
+          "acceptanceCriteria": [
+            "最终交付以用户下一步为中心：明确功能入口、当前服务/项目运行状态，并给出最短可执行操作路径；没有直接证据的入口或状态不得猜测。",
+            "交付明确分开已验证结果、未验证限制、未完成工作和用户需要执行的事项；只保留影响下一步的事实，不堆泛化 checklist 或重复已知细节。",
+            "性能或输入体验只报告实际测试条件、环境、证据与结果；未测维度明确为未验证，不作可用性或性能推断。",
+            "MainAgent、ProjectAgent 与 ProjectValidation 测试覆盖交付的入口、运行状态、最短操作路径、验证/未验证/未完成/用户操作分类，以及性能和输入体验证据边界。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "main-agent",
+              "id": "main-agent-project-delegation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-agent",
+              "id": "project-agent-workflows"
+            },
+            {
+              "kind": "data",
+              "domainId": "project-validation",
+              "id": "test-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "项目 Agent 实施证据（2026-11-07）：更新 MainAgent delegation 与 ProjectAgent implementation Skill，要求最终回复先给经核验的入口、当前运行状态、最短用户操作路径，再区分已验证/未验证/未完成/用户操作；避免泛化 checklist 和重复已知细节；性能/输入体验仅在有实际测试条件、环境、证据和结果时报告。Core/test/features/projectCoverage.test.mjs 新增 test-domain-deliver-next-actions-and-limits，断言 Skills、ProjectValidation testCatalog 与本 task Plan 对齐。Core MCP 自动化报告均绑定当前候选源码快照 cd2e59cdc553b74cf0428da0510db2019edadc8ed436ae0c5291f483dfc83028：MainAgent run 8f0fa100-04f4-4ddc-8ddd-be89b5002046 3/3 passed；ProjectAgent run c7b9cae5-867f-42a5-8d37-094ca1198306 7/7 passed；ProjectValidation run 30e9ece5-4e3f-4498-a050-0b248f641a9c 11/11 passed（当前汇总另有 14 个未运行 Interface 用例，仍为未测）。新 test-domain-deliver-next-actions-and-limits 三域均通过。Core npm run typecheck、npm run lint、git diff --check 退出码 0；MainAgent/ProjectAgent/ProjectValidation 地图诊断均 0 errors、0 warnings。未实际执行用户应用性能或输入体验测试，这些维度保持未验证；未采集浏览器/目标应用表现证据。初次测试发现既有 release-worktree 自动断言仍期望 Plan task in_progress，但记录已有 Main Agent 验收并为 completed；已将该断言同步到当前 Plan 事实后重跑通过。项目 Agent 实施结果和自动化证据已记录；等待 Main Agent 独立验收，任务状态保持 in_progress。",
+            "Main Agent 独立验收（2026-11-07）：工作台入口由实际请求 `http://127.0.0.1:9664/` 核验为 HTTP 200 / text/html；当前项目直达入口为 `http://127.0.0.1:9664/?project=019-superwork`，Core MCP 同时可正常响应；最短操作是继续在该工作台的 alpha-2.2 当前 Plan 中查看已完成任务及证据。已验证的代码/文档结论与未验证维度分开：Core 全量 `npm test` run `10c9cb7f-159c-4572-aadd-2ba0e555c95b` 176/176 通过，Core 当前测试状态绑定源码快照 `cd2e59cdc553b74cf0428da0510db2019edadc8ed436ae0c5291f483dfc83028`，180/180 当前用例通过；MainAgent/ProjectAgent/ProjectValidation Domain 重跑为 3/3、7/7、11/11，通过；typecheck、全量 lint、diff check 通过，文档诊断 0 errors/0 warnings。浏览器目标应用行为、性能和输入体验没有实测，明确保持未验证，不声称交互/性能通过。当前 alpha-2.2 在制树有修改、未提交；未 commit、打 Tag、push 或发布，因此若要上传，下一步仍需按发布准备流程同步文档、检查干净工作树并取得确认。本任务的交付规则、测试和入口/状态证据均满足，Main Agent 独立验收完成。"
+          ]
+        },
+        {
+          "id": "prepare-alpha-2-2-release",
+          "title": "准备 Alpha 2.2 发布",
+          "details": "按发布流程核对 Alpha 2.2 已完成工作、当前代码与文档同步状态、测试证据和 Git 发布目标；准备可审查的候选提交与 Tag 信息，停在发布前等待用户确认。",
+          "milestoneIds": [
+            "execution-and-delivery-convergence"
+          ],
+          "acceptanceCriteria": [
+            "确认当前 Plan 的全部任务与相关里程碑完成，工作区改动有明确归属，发布 Tag 为预先指定的 alpha-2.2。",
+            "对照所有已变更源码、配置和 Skill 检查相关 Superwork 文档；必要的文档更正只通过 Core MCP 执行，并回读确认诊断通过。",
+            "对最终候选源码运行发布要求的完整项目测试、typecheck、lint 和 diff 检查，证据对应最终源码快照且无失败、未测或过期必需检查。",
+            "核对 GitHub remote、分支、已发布 Tag、候选 commit 和工作树状态；形成精确、可审查的上传报告。",
+            "不得创建/推送发布 Tag 或执行 GitHub 发布；报告准备结果后等待用户明确确认。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "main-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-agent"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "主 Agent 独立复核（2026-11-07）：当前 Plan 的 12 项 Alpha 2.2 功能任务已完成，3 个关联里程碑完成；当前发布准备任务按 alpha-2.2 执行。变更限于 10 个已跟踪文件、无未跟踪文件，包含 Agent Skills、对应 Project/Domain 文档、ProjectValidation 测试目录/断言及本 Plan。",
+            "文档同步复核（Core MCP）：回读 MainAgent、ProjectAgent、ProjectValidation 及相关 Feature/testCatalog，确认记录覆盖已改 Skills 和测试契约；Project/Core/Agent 地图诊断 errors=0、warnings=0。没有发现缺失的代码事实或额外需同步的文档。",
+            "发布自动化证据：Core Project Run 0cebf03f-b51e-4737-9cb8-3944fb542bd9，31/31 测试目标 passed、0 failed、0 untested。Core 当前测试状态 sourceRevision cd2e59cdc553b74cf0428da0510db2019edadc8ed436ae0c5291f483dfc83028，180/180 cases passed、0 failed、0 untested；运行报告与当前源码快照匹配。Core npm run typecheck、npm run lint、git diff --check 均退出码 0。",
+            "发布目标核验：origin 为 https://github.com/Zlh23/019-superwork.git；当前分支 release/alpha-1.22.000，HEAD/alpha-2.1 均为 4f54a281ff25b30f4bb6fe39871981a77c409249。只读 GitHub 查询确认远端 alpha-2.1 peeled commit 为 4f54a281ff25b30f4bb6fe39871981a77c409249，alpha-2.2 Tag 尚不存在；远端分支 refs/heads/release/alpha-1.22.000 为 602bb80ecc9f9a67c5935db6a3c99855caa21d61，当前本地 HEAD 在其前 2 个提交，且本地分支未配置 upstream。准备阶段未执行任何 push、Tag 创建或发布。",
+            "主 Agent 已独立完成发布前核验并形成干净候选工作树的步骤；最终候选提交 SHA 与 clean 状态记录于本次上传准备交付。alpha-2.2 Tag 未创建、未推送，发布等待用户明确确认。"
           ]
         }
       ]

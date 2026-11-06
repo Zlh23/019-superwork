@@ -388,7 +388,7 @@
         },
         {
           "title": "测试与交付判定",
-          "contentMarkdown": "测试按 Interface、Domain、Environment、Project 分层登记，自动运行必须有预期输出与实际诊断；语义检查由 Agent 按项目事实审查。发布 Tag 前要求当前提交的必需检查通过，失败或缺少证据时不得判定达标。"
+          "contentMarkdown": "测试按 Interface、Domain、Environment 和 Project 分层登记，自动运行必须有预期输出与实际诊断；语义检查由 Agent 按项目事实审查。端到端验收从用户目标行为倒推，按适用情况区分服务启动/连通、接口行为、目标应用行为及设备或资源恢复；各层报告通过、失败、未验证或不适用及其原因，并标明自动化、浏览器、远程主机/实机或人工证据的目标、环境和可追溯位置。低层服务或接口通过不能替代目标应用行为；Mock/Fake 结果不证明实机行为。设备或资源移交分别记录资源类别/身份、移交前所有权/连接、相关驱动或本地配置与原环境功能基线、目标端实际能力行为、归还结果及原环境驱动/配置/功能恢复。USB/HID 输入或外设功能、音频播放/采集、摄像头采集/视频按类别独立验收；移动或枚举成功不是功能验收，一类资源成功不能证明另一类通过。未实际操作的真实资源项保持未测/未验证，Fake/Mock/模拟传输不能记作实机目标、归还或恢复通过。没有目标行为证据时不得声称 E2E 完成，必要目标不可访问时保持未验证。操作授权依据当前用户对话的明确范围判断：只读检查与授权内可逆运维/重启恢复不重复确认；设备接管遵循项目资源规则；新增远端写入目标与文件清单必须按目标项目规则先预览核对，并由当前用户明确授权该目标及清单后才能写入；部署预览不阻断无关诊断。发布采用准备和发布两阶段，初次请求只授权准备，只有用户后续明确确认才可发布；Agent 自报授权或自动报告不构成用户授权。发布 Tag 前要求当前提交的必需检查通过，失败或缺少证据时不得判定达标。结果记录采用精简摘要：逐验收项标 passed/failed/unverified/not applicable（不适用附原因），并记录范围、环境、时间或 Run ID、证据类别及稳定报告/测试项/日志定位；失败只写必要原因。长 stdout/stderr 与原始事件保留在既有 Core 测试报告中，通过 Run ID 与 testId 分页读取，不复制进 Plan/对话，也不新建日志存储。自动化、浏览器、远程主机/设备、目标应用与人工观察分开记录；自动化报告保留源码状态和 pass/fail/untested 计数，人工/实机状态独立。只按当前报告契约读取和写入，不添加旧结构回退、别名或迁移层。"
         }
       ]
     },
@@ -398,7 +398,7 @@
       "sections": [
         {
           "title": "运行与报告",
-          "contentMarkdown": "Core 根据被选项目的 ProjectValidation 测试目录启动每个 automated 条目的原生测试命令。命令以 argv 数组和项目内工作目录声明，不经过 shell；测试文件路径相对该工作目录解析。Core 限定工作目录与测试文件留在项目根目录内，为每条测试设置执行时限与有界输出采集，并记录退出状态、stdout/stderr、预期结果、项目提交（若有）和源码范围指纹，按目录条目生成结构化报告。"
+          "contentMarkdown": "Core 根据被选项目的 ProjectValidation 测试目录启动每个 automated 条目的原生测试命令。命令以 argv 数组和项目内工作目录声明，不经过 shell；测试文件路径相对该工作目录解析。Core 限定工作目录与测试文件留在项目根目录内，为每条测试设置执行时限与有界输出采集，并记录退出状态、stdout/stderr、预期结果、项目提交（若有）和源码范围指纹，按目录条目生成结构化报告。 Plan 与对话只需记录范围、源码状态、pass/fail/untested 计数、环境/时间或 Run ID、失败原因和报告定位；完整 stdout/stderr 留在既有 <projectKey>/<runId>.json 报告，通过 Run ID 与 testId 读取，不复制长日志，也不创建第二份日志存储。报告中的 automated 结果与浏览器、远端主机/设备、目标应用及人工观察状态分开。"
         },
         {
           "title": "报告接收与持久化",
@@ -442,7 +442,7 @@
         },
         {
           "title": "结果证据",
-          "contentMarkdown": "每条自动化用例必须展示预期输出、实际输出和诊断；人工验证条目不混入运行报告树，避免将未执行项误认为一次运行结果。项目测试入口和文档结构诊断入口分离。"
+          "contentMarkdown": "每条自动化用例必须展示预期输出、实际输出和诊断；人工验证条目不混入运行报告树，避免将未执行项误认为一次运行结果。项目测试入口和文档结构诊断入口分离。 面向 Plan/对话的结论可压缩为验收项状态、范围/环境/时间或 Run ID、证据类别、失败原因和指向该报告/日志及 testId 的定位；详细实际输出与诊断继续由现有报告详情分页提供。浏览器、远端目标/设备和人工观察须标为独立证据，不能并入 automated 运行状态。"
         }
       ]
     },
@@ -452,11 +452,11 @@
       "sections": [
         {
           "title": "发布前检查",
-          "contentMarkdown": "发布检查针对将要创建 Tag 的当前提交运行类型检查、Lint 与完整自动化测试，并核对对应测试报告的提交 SHA。发布门禁只接受当前测试报告契约 schemaVersion 5。"
+          "contentMarkdown": "发布检查先从当前 Git 与 Plan 读取最近已发布 Tag 及 commit、当前 Plan tag、HEAD/candidate commit 和工作树状态（tracked 未提交改动及 untracked 文件），再针对拟发布的精确 commit 执行类型检查、Lint 与完整自动化测试。报告必须记录实际 sourceRevision/精确 commit；已发布基线报告只证明对应旧快照，不能替代当前候选结果。开发中的 dirty candidate 可以按 Core 当前源码快照运行并用于候选迭代验收，但不能作为 Tag 发布门禁证据；发布门禁必须在 clean worktree 上针对拟打 Tag 的精确 commit 运行。报告契约使用当前 schemaVersion 5。"
         },
         {
           "title": "放行条件",
-          "contentMarkdown": "只有所有必需检查成功、报告完整且没有失败或未测用例时才允许创建 Tag。工作区存在未提交改动、测试结果对应其他提交或缺少报告时均不得放行。"
+          "contentMarkdown": "只有工作树没有 tracked 未提交改动和 untracked 文件、所有必需检查成功、报告完整且没有失败或未测用例，并且每份发布门禁报告的 commit 与拟打 Tag 的 commit 完全一致时才允许创建 Tag。dirty candidate 报告、报告绑定其他提交/快照或缺少报告均不得放行；旧提交通过不能替代当前拟发布提交的检查。"
         },
         {
           "title": "发布证据",
@@ -912,10 +912,14 @@
           {
             "kind": "domain",
             "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
           }
         ],
-        "verification": "检查 Agent Environment 的两个 Skill Domain：主 Agent 只负责项目任务委派与结果汇报；项目 Agent 持有项目工作流路由和具体操作 Skill。核对目录、名称、触发描述及 Skill 引用。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
-        "expectedOutput": "两个 Domain 各自拥有正确职责与源码目录；全部 Skill 有效，项目 Agent 内的 Skill 引用可解析。",
+        "verification": "检查 Agent Environment 的两个 Skill Domain：验证主 Agent 在用户明确纠正时立即以修正内容覆盖冲突假设，并将其用于后续分析、路由和委派；检查稳定项目决定仅记录在事实归属正确的 Plan 或 Feature/Data，一次性对话信息保留在当前上下文，Skill 讲方法而项目文档只记项目行为/事实。继续核对当前 Plan 中精确匹配的 taskId，缺失时先经 MCP 修正 Plan；同一任务使用专属持久会话；项目 Agent 回复、自动化报告和主 Agent 独立验收分别记录，未满足全部验收标准时保持未完成。确认能力动态发现、真实对象路由及项目 Agent/操作通道职责边界。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "主 Agent 从当前工作区发现能力并按真实对象路由；开始前交接包含项目/task、目标对象、允许操作、完成条件和排除项；在当前用户授权范围内直接执行只读检查及可逆日常运维/重启恢复，设备接管、远端写入部署、发布分别应用其门禁；新远端目标/文件清单先预览核对并须当前用户精确授权，发布准备后须用户后续明确确认，Agent 自报授权不替代用户授权；用户纠正立即覆盖冲突假设；稳定决定仅记入对应项目记录；项目 Agent 工作流角色边界与引用有效。",
         "files": [
           "test/features/projectCoverage.test.mjs"
         ],
@@ -948,6 +952,172 @@
           "test/layout/framework-entry.test.mjs",
           "test/layout/workbench.test.mjs",
           "test/features/projectAgent.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-project-agent-diagnostic-evidence",
+        "title": "Domain 测试：ProjectAgent 诊断证据与假设分层",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          }
+        ],
+        "verification": "检查 ProjectAgent 的实施流程、维护审查、结构诊断和测试证据 Skills 是否要求把直接观察事实、事实支持的推断、待验证假设分开记录；每项判断链接到具体日志、测试结果或带环境/时间的观察；输出含 Observed facts、Inferences、Unverified hypotheses、Minimal discriminating check 和 Access limits 栏目；修改前优先选择能区分竞争解释的最小检查；环境不可访问时明确未验证边界且不把模拟结果当作实机事实。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "相关 Skills 含可执行的分层记录、证据引用、固定诊断记录栏目、最小区分性检查和环境不可访问标记规则；ProjectValidation 自动断言覆盖这些规则及当前 Plan 测试目标登记。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-project-agent-outcome-based-acceptance",
+        "title": "Domain 测试：ProjectAgent 目标行为验收与证据边界",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "verification": "检查实施流程与测试证据 Skill 是否要求从用户目标行为倒推适用验收层级，分别检查服务启动/连通、接口行为、目标应用行为及设备或资源恢复；逐层记录通过/失败/未验证/不适用、证据方式、目标与环境及运行/时间/日志定位。检查服务或接口通过不能代替目标应用行为，Mock/Fake 不能作为实机证据；资源移交、目标端使用、归还与恢复分别验收；目标环境不可访问时保持未验证且不得声称 E2E 完成。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "ProjectAgent 工作流与 ProjectValidation 规则明确区分目标行为验收层级和自动化、浏览器、实机、人工证据；E2E 需要直接目标行为证据；Mock/Fake 不证明实机行为；资源恢复独立验收；缺失实机或目标应用证据时保持未验证。测试目录绑定当前 Plan taskId 及 ProjectAgent、ProjectValidation 两个 Domain。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-resource-handoff-lifecycle",
+        "title": "Domain 测试：资源移交生命周期证据",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "verification": "检查 ProjectAgent 实施与测试证据 Skills、ProjectAgent/ProjectValidation Features、当前 Plan 与本测试目录是否共同要求逐资源类别记录移交前身份/所有权/连接、驱动或本地配置及原环境功能基线、目标端实际能力行为、归还结果和原环境恢复。覆盖 USB/HID 输入或外设功能、音频播放/采集、摄像头采集/视频的独立验收；移动/枚举不等于功能通过，一类资源不能替另一类通过。确认未操作真实设备时硬件项保持未测/未验证，Fake/Mock/模拟传输仅为自动化证据。自动化断言不操作任何真实设备。自动化证据：`Core/test/features/projectCoverage.test.mjs`。",
+        "expectedOutput": "Skill、Feature、Plan、测试目录与自动断言对资源生命周期和证据边界一致；资源类别与能力独立验收；假设备据不能标记真实硬件行为、归还或恢复通过。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-compact-traceable-evidence",
+        "title": "Domain 测试：精简可追溯证据",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "verification": "检查 ProjectAgent 的 test-evidence/implementation Skills 与 Feature，以及 ProjectValidation Feature、当前 Plan 和测试目录，确保短结论含验收项状态、范围/环境/时间或 Run ID、证据类别、报告/日志与 testId 定位及必要失败原因；自动化、浏览器、远端主机/设备、目标应用和人工项状态独立；详细输出留在既有报告中，不新建冗余日志存储、不删历史且不加旧结构兼容层。自动断言：Core/test/features/projectCoverage.test.mjs。",
+        "expectedOutput": "计划/对话使用精简验收摘要，Run ID/testId 可定位既有详细报告；自动/浏览器/远端设备/目标应用/人工证据不混淆；历史保留；无需额外日志存储或兼容解析。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-release-worktree-baseline",
+        "title": "Domain 测试：发布基线与候选工作树区分",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "main-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "verification": "检查 MainAgent 委派、ProjectAgent 实施/测试/发布准备 Skills、三个相关 Feature、当前 Plan 与自动断言是否要求从实时 Git/Plan/Core 报告读取最近发布 Tag/commit、当前 HEAD/candidate、tracked 未提交改动、untracked 文件及报告绑定源码快照。确认 alpha-2.1 发布提交与 alpha-2.2 候选状态区分；历史测试只证明其 sourceRevision，候选变化后必需测试重跑并由 Core 当前状态确认，发布放行仍要求 clean worktree 和精确 commit；dirty candidate 报告只用于当前候选验收，不增加旧版回退或兼容。自动化证据：Core/test/features/projectCoverage.test.mjs。",
+        "expectedOutput": "MainAgent、ProjectAgent、ProjectValidation Skills/Feature/Plan 与自动断言明确区分已发布 Tag/commit、HEAD/candidate、工作树 tracked/untracked 改动和报告源码快照；旧提交测试不证明当前候选；dirty candidate 报告不能放行 Tag，发布需要 clean worktree 和精确 commit；目录覆盖本任务精确 taskId 和三个 Domain。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Core",
+        "execution": "automated"
+      },
+      {
+        "id": "test-domain-deliver-next-actions-and-limits",
+        "title": "Domain 测试：交付下一步与证据限制",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "main-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-agent"
+          },
+          {
+            "kind": "domain",
+            "id": "project-validation"
+          }
+        ],
+        "verification": "检查 MainAgent delegation Skill 与 ProjectAgent implementation Skill：交付先给可核验的功能入口、当前服务/项目运行状态和最短可执行用户操作路径；已验证、未验证、未完成和用户需执行事项分开，避免推测、泛化 checklist 和重复用户已知细节。性能或输入体验只在有实际测试条件、环境、证据及结果时报告，未测项保留未验证。自动断言位于 Core/test/features/projectCoverage.test.mjs。",
+        "expectedOutput": "最终交付给出可核验的入口、当前运行状态和最短用户操作路径；已验证、未验证、未完成和用户操作项分别表达；性能/输入体验仅在注明实际测试条件与证据时报告；不填补证据空白或重复已知细节。",
+        "files": [
+          "test/features/projectCoverage.test.mjs"
         ],
         "command": [
           "node",
