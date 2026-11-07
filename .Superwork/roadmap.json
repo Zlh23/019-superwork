@@ -710,7 +710,7 @@
             "核对 GitHub remote、分支、已发布 Tag、候选 commit 和工作树状态；形成精确、可审查的上传报告。",
             "尊重当前请求的授权边界：仅请求上传准备时，只形成可审查候选并等待用户确认；用户明确授权准备后发布时，只有其余发布标准全部满足才创建并推送预先指定的 Tag，并回读核对 GitHub Tag 指向精确候选提交。任何必要任务、文档诊断、测试、工作树或目标核对未通过时均不得发布；不得把过往授权扩展到未指定版本。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "domain",
@@ -736,7 +736,8 @@
             "发布自动化证据：Core Project Run 0cebf03f-b51e-4737-9cb8-3944fb542bd9，31/31 测试目标 passed、0 failed、0 untested。Core 当前测试状态 sourceRevision cd2e59cdc553b74cf0428da0510db2019edadc8ed436ae0c5291f483dfc83028，180/180 cases passed、0 failed、0 untested；运行报告与当前源码快照匹配。Core npm run typecheck、npm run lint、git diff --check 均退出码 0。",
             "发布目标核验：origin 为 https://github.com/Zlh23/019-superwork.git；当前分支 release/alpha-1.22.000，HEAD/alpha-2.1 均为 4f54a281ff25b30f4bb6fe39871981a77c409249。只读 GitHub 查询确认远端 alpha-2.1 peeled commit 为 4f54a281ff25b30f4bb6fe39871981a77c409249，alpha-2.2 Tag 尚不存在；远端分支 refs/heads/release/alpha-1.22.000 为 602bb80ecc9f9a67c5935db6a3c99855caa21d61，当前本地 HEAD 在其前 2 个提交，且本地分支未配置 upstream。准备阶段未执行任何 push、Tag 创建或发布。",
             "主 Agent 已独立完成发布前核验并形成干净候选工作树的步骤；最终候选提交 SHA 与 clean 状态记录于本次上传准备交付。alpha-2.2 Tag 未创建、未推送，发布等待用户明确确认。",
-            "主 Agent 重新进行上传准备核对（2026-11-07）：候选 Tag 为 alpha-2.2；远端尚无该 Tag，本地发布分支相对 origin/release/alpha-1.22.000 ahead 3；HEAD 22dce33 为本地候选提交，但其后仍有 10 个路径未提交，因此当前不是干净、可发布候选。Core `npm test` 178/178、typecheck、lint、git diff --check 通过；Core MCP 当前项目测试状态报告 182/182 passed，sourceRevision b85a05ac53eebf03493078e294cfdf52f9fb0e9d2e515d3dfbf16df80e3553b1；Project MCP 文档诊断 0 errors/0 warnings。Environment 分支水平对齐与 Agent 重复消息的两项任务仍为 in_progress，且当前浏览器验收证据未完整满足。未创建/推送 alpha-2.2 Tag；发布准备须在完成两项验收并将最终改动形成干净候选后重新核验。"
+            "主 Agent 重新进行上传准备核对（2026-11-07）：候选 Tag 为 alpha-2.2；远端尚无该 Tag，本地发布分支相对 origin/release/alpha-1.22.000 ahead 3；HEAD 22dce33 为本地候选提交，但其后仍有 10 个路径未提交，因此当前不是干净、可发布候选。Core `npm test` 178/178、typecheck、lint、git diff --check 通过；Core MCP 当前项目测试状态报告 182/182 passed，sourceRevision b85a05ac53eebf03493078e294cfdf52f9fb0e9d2e515d3dfbf16df80e3553b1；Project MCP 文档诊断 0 errors/0 warnings。Environment 分支水平对齐与 Agent 重复消息的两项任务仍为 in_progress，且当前浏览器验收证据未完整满足。未创建/推送 alpha-2.2 Tag；发布准备须在完成两项验收并将最终改动形成干净候选后重新核验。",
+            "主 Agent 完成 Alpha 2.2 发布前核验（2026-11-07），并按用户本轮“达到可发布状态后并发布”的明确授权继续执行发布。候选提交 `6954ad9deb82f72e2256e102cf4a07904c56a26d`，预设 Tag `alpha-2.2`；origin 为 `https://github.com/Zlh23/019-superwork.git`，分支 `release/alpha-1.22.000`，比远端 ahead 4，发布前工作树 clean；本地与远端均不存在 alpha-2.2 Tag。Alpha 2.2 的所有 14 项当前任务与关联里程碑已完成，图分支对齐及重复 Agent 消息均经主 Agent 独立验收；项目图与 Agent 文档经 Core MCP 回读，地图诊断 0 errors/0 warnings。候选提交 Project Run `85f025b7-7422-424d-8504-427e51373953` 完整通过 31/31、0 failed/untested；Core `npm test` 178/178、当前 Project Test 状态 182/182 通过（sourceRevision `b85a05ac53eebf03493078e294cfdf52f9fb0e9d2e515d3dfbf16df80e3553b1`）；typecheck、lint、diff check 均通过。准备标准已满足，用户明确授权发布；Tag 仍未创建/推送，下一步执行精确候选的 GitHub Tag 发布并回读验证。"
           ]
         },
         {
