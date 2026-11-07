@@ -77,7 +77,7 @@
         },
         {
           "title": "连线与标签",
-          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。对一个 Interface 有多个真实调用方的情况，接口顺序按真实连接端点优化，并将主干和所有支路作为共享路由树联合评分，选择可避障、减少完整路径交叉且避免分支折返的分叉点。线段与箭头依据最终布局坐标生成，同一 Interface 共享主干后分支到各调用方，避免穿过本地节点。"
+          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。对一个 Interface 有多个真实调用方的情况，接口顺序按真实连接端点优化，并将主干和所有支路作为共享路由树联合评分，选择可避障、减少完整路径交叉且避免分支折返的分叉点。共享分支经过坐标归一化后，所有仍连续的水平/垂直线段保持同一直线；边界接口、分叉点及调用方端点语义不变。线段与箭头依据最终布局坐标生成，同一 Interface 共享主干后分支到各调用方，避免穿过本地节点。"
         }
       ]
     },

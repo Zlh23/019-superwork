@@ -349,6 +349,49 @@ test('多调用方 Interface 在 Environment 图中经真实接口共享分叉',
   assert.equal(edgeCrossingCount(optimizedCoreLayout), 0, '共享分叉树和节点顺序联合布局后不应残留交叉');
 });
 
+test('共享分支在 Environment 内部路线归一化后仍与主干水平连续', () => {
+  const edge = (id, source, target, start, end) => ({
+    id, sources: [source], targets: [target],
+    sections: [{ id: `section:${id}`, startPoint: start, endPoint: end, bendPoints: [] }],
+  });
+  const provider = { id: 'domain:provider', x: 0, y: 0, width: 40, height: 12, children: [
+    { id: 'interface:shared', x: 0, y: 0, width: 10, height: 4 },
+  ] };
+  const localCaller = { id: 'domain:local-caller', x: 150, y: 0, width: 50, height: 4, children: [] };
+  const peerCaller = { id: 'peer-environment:peer', x: 360, y: 30, width: 70, height: 4, children: [] };
+  const junction = { id: 'interface-junction:shared', x: 100, y: 0, width: 6, height: 6 };
+  const frame = {
+    id: 'environment-frame', x: 20, y: 30, width: 480, height: 180,
+    children: [provider, localCaller, junction],
+    edges: [
+      edge('interface-fanout-trunk:shared', 'interface:shared', junction.id, { x: 10, y: 2 }, { x: 103, y: 3 }),
+      edge('branch:local', junction.id, localCaller.id, { x: 103, y: 3 }, { x: 150, y: 15 }),
+    ],
+  };
+  const peerBranch = edge('branch:peer', junction.id, peerCaller.id,
+    { x: frame.x + 103, y: frame.y + 3 }, { x: 360, y: 20 });
+  const layout = { id: 'environment-graph', width: 560, height: 260, children: [peerCaller, frame], edges: [peerBranch] };
+
+  const routeErrors = [];
+  refineEnvironmentGraphLayout(layout, routeErrors);
+
+  const trunk = frame.edges.find(item => item.id === 'interface-fanout-trunk:shared').sections[0];
+  const externalBranch = layout.edges[0].sections[0];
+  const trunkEnd = trunk.endPoint.y + frame.y;
+  assert.ok(Math.abs(trunkEnd - externalBranch.startPoint.y) <= 0.5,
+    `分叉前后的水平主干和跨层支路应共享同一 y 坐标（绘制容差 0.5px）；主干 ${trunkEnd}，支路 ${externalBranch.startPoint.y}`);
+  const finalJunction = { x: frame.x + junction.x, y: frame.y + junction.y, width: junction.width, height: junction.height };
+  const branchStart = externalBranch.startPoint;
+  const onFinalJunctionBorder = (Math.abs(branchStart.x - finalJunction.x) <= 0.5
+      || Math.abs(branchStart.x - finalJunction.x - finalJunction.width) <= 0.5)
+    && branchStart.y >= finalJunction.y - 0.5 && branchStart.y <= finalJunction.y + finalJunction.height + 0.5
+    || (Math.abs(branchStart.y - finalJunction.y) <= 0.5
+      || Math.abs(branchStart.y - finalJunction.y - finalJunction.height) <= 0.5)
+      && branchStart.x >= finalJunction.x - 0.5 && branchStart.x <= finalJunction.x + finalJunction.width + 0.5;
+  assert.ok(onFinalJunctionBorder, '根图层支路端点必须连接归一化后的真实分叉点');
+  assert.deepEqual(routeErrors, [], '跨层共享分支重新路由不应产生新的避障诊断');
+});
+
 test('共享分叉点根据真实端点位置落在更合适的分支间隙', () => {
   const edge = (id, source, target, start, end) => ({
     id, sources: [source], targets: [target],

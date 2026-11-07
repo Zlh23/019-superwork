@@ -1067,7 +1067,10 @@ function refineEnvironmentGraphLayoutInPlace(layout: ElkNode, errors: string[] =
   frame.height = Math.max((frame.height || 1) + frameOffset.y, shiftedFrameExtents.bottom);
 
   const rootNodes = childrenWithin(layout);
-  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:") || edge.id?.startsWith("interface-fanout-trunk:"));
+  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:")
+    || edge.id?.startsWith("interface-fanout-trunk:")
+    || edge.sources?.[0]?.startsWith("interface-junction:")
+    || edge.targets?.[0]?.startsWith("interface-junction:"));
   const frameOrigin = { x: frame.x || 0, y: frame.y || 0 };
   // Boundary routes live in the root graph while Domain-to-Domain routes live
   // inside the Environment frame. Convert the latter to root coordinates and

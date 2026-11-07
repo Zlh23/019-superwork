@@ -29,6 +29,13 @@ type AgentEvent = {
 
 const BOTTOM_THRESHOLD_PX = 24;
 
+export function mergeAgentTurns(current: AgentTurn[], incoming: AgentTurn[]): AgentTurn[] {
+  const merged = new Map<string, AgentTurn>();
+  for (const turn of current) merged.set(turn.id, turn);
+  for (const turn of incoming) merged.set(turn.id, turn);
+  return [...merged.values()];
+}
+
 export function isConversationAtBottom(element: Pick<HTMLElement, "scrollHeight" | "scrollTop" | "clientHeight">, threshold = BOTTOM_THRESHOLD_PX): boolean {
   return element.scrollHeight - element.clientHeight - element.scrollTop <= threshold;
 }
@@ -37,21 +44,20 @@ export function scrollConversationToBottom(element: Pick<HTMLElement, "scrollHei
   element.scrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
 }
 
-function updateActiveTurn(turns: AgentTurn[], update: (turn: AgentTurn) => AgentTurn): AgentTurn[] {
-  let index = turns.findLastIndex(turn => turn.status === "inProgress");
+function updateActiveTurn(turns: AgentTurn[], update: (turn: AgentTurn) => AgentTurn, turnId?: string | null): AgentTurn[] {
+  let index = turnId ? turns.findIndex(turn => turn.id === turnId) : -1;
+  if (index < 0) index = turns.findLastIndex(turn => turn.status === "inProgress");
   if (index < 0) index = turns.length - 1;
   if (index < 0) return turns;
   return turns.map((turn, turnIndex) => turnIndex === index ? update(turn) : turn);
 }
 
 function applyAgentEvent(turns: AgentTurn[], event: AgentEvent): AgentTurn[] {
+  turns = mergeAgentTurns([], turns);
   switch (event.type) {
     case "turn": {
       if (!event.turn) return turns;
-      const index = turns.findIndex(turn => turn.id === event.turn?.id);
-      return index < 0
-        ? [...turns, event.turn]
-        : turns.map((turn, i) => i === index ? event.turn! : turn);
+      return mergeAgentTurns(turns, [event.turn]);
     }
     case "status":
       return updateActiveTurn(turns, turn => ({ ...turn, statusText: event.status }));
@@ -77,14 +83,14 @@ function applyAgentEvent(turns: AgentTurn[], event: AgentEvent): AgentTurn[] {
       if (!event.text) return turns;
       return updateActiveTurn(turns, turn => ({ ...turn, finalAnswer: turn.finalAnswer + event.text }));
     case "done":
-      return updateActiveTurn(turns, turn => ({
+      return mergeAgentTurns([], updateActiveTurn(turns, turn => ({
         ...turn,
         id: event.turnId || turn.id,
         status: "completed",
         statusText: undefined,
         workItems: turn.workItems.map(item => item.status === "running" ? { ...item, status: "completed" } : item),
         finalAnswer: event.reply || turn.finalAnswer,
-      }));
+      }), event.turnId));
     case "error":
       if (!turns.some(turn => turn.status === "inProgress")) return turns;
       return updateActiveTurn(turns, turn => ({
@@ -213,7 +219,7 @@ export function ProjectAgentPanel({ projectKey, projectName, taskId, taskTitle }
           setSnapshotReady(true);
         }
         activeTurnId.current = nextTurns.findLast(turn => turn.status === "inProgress")?.id ?? null;
-        setTurns(nextTurns);
+        setTurns(current => mergeAgentTurns(current, nextTurns));
         setLoading(false);
         setError("");
         return;

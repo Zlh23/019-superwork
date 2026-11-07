@@ -191,11 +191,20 @@ superworkTest({
   await writer.sendMessage("one", "task-one", "first historical turn");
   await writer.sendMessage("one", "task-one", "second historical turn");
   await writer.sendMessage("one", "task-one", "latest historical turn");
+  const storedTurns = fake.threads.get("thread-1").turns;
+  storedTurns.unshift({
+    ...storedTurns[2],
+    items: storedTurns[2].items.map(item => item.type === "agentMessage" && item.phase === "final_answer"
+      ? { ...item, text: "stale duplicate answer" }
+      : item),
+  });
   const reader = createProjectAgentService(dependencies);
   const conversation = await reader.readConversation("one", "task-one");
   assert.deepEqual(conversation.turns.map(turn => turn.userMessages[0].text), [
     "first historical turn", "second historical turn", "latest historical turn",
   ]);
+  assert.equal(conversation.turns.filter(turn => turn.id === "turn-3").length, 1, "重叠历史页按稳定 turn ID 去重");
+  assert.equal(conversation.turns.at(-1).finalAnswer, "Project answer: latest historical turn", "降序历史页优先保留较新的同 ID 内容");
   const readerId = Math.max(...fake.requests.map(request => request.clientId));
   assert.equal(fake.requests.filter(request => request.clientId === readerId && request.method === "thread/turns/list").length, 2);
   assert.ok(!fake.requests.filter(request => request.clientId === readerId).some(request => ["thread/read", "thread/resume", "thread/start"].includes(request.method)));

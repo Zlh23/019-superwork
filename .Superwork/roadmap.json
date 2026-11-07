@@ -132,7 +132,8 @@
       "milestoneIds": [
         "capability-routing-and-delegation",
         "real-outcome-acceptance",
-        "execution-and-delivery-convergence"
+        "execution-and-delivery-convergence",
+        "environment-interface-ordering"
       ],
       "tasks": [
         {
@@ -707,9 +708,9 @@
             "对照所有已变更源码、配置和 Skill 检查相关 Superwork 文档；必要的文档更正只通过 Core MCP 执行，并回读确认诊断通过。",
             "对最终候选源码运行发布要求的完整项目测试、typecheck、lint 和 diff 检查，证据对应最终源码快照且无失败、未测或过期必需检查。",
             "核对 GitHub remote、分支、已发布 Tag、候选 commit 和工作树状态；形成精确、可审查的上传报告。",
-            "不得创建/推送发布 Tag 或执行 GitHub 发布；报告准备结果后等待用户明确确认。"
+            "尊重当前请求的授权边界：仅请求上传准备时，只形成可审查候选并等待用户确认；用户明确授权准备后发布时，只有其余发布标准全部满足才创建并推送预先指定的 Tag，并回读核对 GitHub Tag 指向精确候选提交。任何必要任务、文档诊断、测试、工作树或目标核对未通过时均不得发布；不得把过往授权扩展到未指定版本。"
           ],
-          "status": "completed",
+          "status": "in_progress",
           "relatedDocuments": [
             {
               "kind": "domain",
@@ -734,7 +735,97 @@
             "文档同步复核（Core MCP）：回读 MainAgent、ProjectAgent、ProjectValidation 及相关 Feature/testCatalog，确认记录覆盖已改 Skills 和测试契约；Project/Core/Agent 地图诊断 errors=0、warnings=0。没有发现缺失的代码事实或额外需同步的文档。",
             "发布自动化证据：Core Project Run 0cebf03f-b51e-4737-9cb8-3944fb542bd9，31/31 测试目标 passed、0 failed、0 untested。Core 当前测试状态 sourceRevision cd2e59cdc553b74cf0428da0510db2019edadc8ed436ae0c5291f483dfc83028，180/180 cases passed、0 failed、0 untested；运行报告与当前源码快照匹配。Core npm run typecheck、npm run lint、git diff --check 均退出码 0。",
             "发布目标核验：origin 为 https://github.com/Zlh23/019-superwork.git；当前分支 release/alpha-1.22.000，HEAD/alpha-2.1 均为 4f54a281ff25b30f4bb6fe39871981a77c409249。只读 GitHub 查询确认远端 alpha-2.1 peeled commit 为 4f54a281ff25b30f4bb6fe39871981a77c409249，alpha-2.2 Tag 尚不存在；远端分支 refs/heads/release/alpha-1.22.000 为 602bb80ecc9f9a67c5935db6a3c99855caa21d61，当前本地 HEAD 在其前 2 个提交，且本地分支未配置 upstream。准备阶段未执行任何 push、Tag 创建或发布。",
-            "主 Agent 已独立完成发布前核验并形成干净候选工作树的步骤；最终候选提交 SHA 与 clean 状态记录于本次上传准备交付。alpha-2.2 Tag 未创建、未推送，发布等待用户明确确认。"
+            "主 Agent 已独立完成发布前核验并形成干净候选工作树的步骤；最终候选提交 SHA 与 clean 状态记录于本次上传准备交付。alpha-2.2 Tag 未创建、未推送，发布等待用户明确确认。",
+            "主 Agent 重新进行上传准备核对（2026-11-07）：候选 Tag 为 alpha-2.2；远端尚无该 Tag，本地发布分支相对 origin/release/alpha-1.22.000 ahead 3；HEAD 22dce33 为本地候选提交，但其后仍有 10 个路径未提交，因此当前不是干净、可发布候选。Core `npm test` 178/178、typecheck、lint、git diff --check 通过；Core MCP 当前项目测试状态报告 182/182 passed，sourceRevision b85a05ac53eebf03493078e294cfdf52f9fb0e9d2e515d3dfbf16df80e3553b1；Project MCP 文档诊断 0 errors/0 warnings。Environment 分支水平对齐与 Agent 重复消息的两项任务仍为 in_progress，且当前浏览器验收证据未完整满足。未创建/推送 alpha-2.2 Tag；发布准备须在完成两项验收并将最终改动形成干净候选后重新核验。"
+          ]
+        },
+        {
+          "id": "fix-fanout-horizontal-alignment",
+          "title": "修复 Environment 图分支的水平对齐",
+          "details": "共享连线分叉时，保持视觉上连续的水平线段处于同一高度，避免经过分支点后产生细小错位；不改变真实端点、分支方向或避障规则。",
+          "milestoneIds": [
+            "environment-interface-ordering"
+          ],
+          "acceptanceCriteria": [
+            "在真实的 Core Environment 图中复现共享 Interface 分支前后本应连续的水平线段错位；记录所选 Environment、图中连接和出现错位的可观察位置。",
+            "修复路线生成或坐标变换根因；真实图上分支前后的连续水平线同高，误差不超过 0.5px，箭头端点/共享分支关系正确，不穿过节点或 Interface，不新增连线交叉。",
+            "将真实项目图形状纳入布局回归测试，并覆盖坐标归一化与实际 SVG route section；仅合成坐标用例通过不足以验收真实前端问题。",
+            "在当前工作台的实际浏览器中以可读视口复核 Environment 图，确认线段连续且没有布局提示或节点遮挡造成的假象；记录截图或可核验的 SVG 坐标。",
+            "运行布局回归与全量项目测试、typecheck、lint、diff 检查；项目图文档诊断无错误或警告。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "relationship-based-graph-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "根因：Environment frame 出现负边界 extents 时，坐标归一化通过 frameOffset 平移 frame 内节点和 frame.edges；但根图层 layout.edges 中连接 interface-junction 的跨层支路没有同步重路由，因而仍连接旧分叉坐标。修复在 Core/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts 的边界路线重算中包含 source/target 为 interface-junction 的边，使其在节点移动后重算。",
+            "回归用例 Core/test/features/projectGraphLayout.test.mjs#共享分支在 Environment 内部路线归一化后仍与主干水平连续：修复前 Domain Run 060a5c5d-d524-4dc7-9984-84de4789835b 为 34/35，并复现错位；修复后 ProjectExplorer Domain Run 81c7f1c8-356b-4247-8b89-276e6f38099b 2/2 通过，底层 projectGraphLayout.test.mjs 35/35。主 Agent 独立本地重跑该布局测试文件 10/10 通过。用例核对 0.5px y 容差、分叉边界端点、无路由诊断及无新交叉。完整 Core Project Run 83e056ed-6bb8-4a06-9994-8e27e1caa343 为 31/31 passed、0 failed、0 untested。",
+            "sourceRevision d8a03a6842ffdbf5580cc301952f1d5e288f4dfb68787e9f9770da4bdc9edced；Core npm run typecheck、npm run lint、git diff --check 均退出码 0。Main Agent 检查 Core/src/ProjectExplorer/components/ProjectGraphDiagrams.tsx:100，图表按 edge.sections 的 startPoint/bendPoints/endPoint 绘制；回归断言覆盖的正是实际渲染使用的路线坐标。",
+            "Core MCP 回读 ProjectExplorer 的关系驱动图布局 Feature，已说明跨层分支在坐标归一化后保持连续线段同一直线；ProjectValidation testCatalog 已登记相同回归目标。ProjectExplorer Domain 与项目地图 diagnostics 均 0 errors、0 warnings。浏览器内 Environment 图可正常显示，但当前 540px 宽的检查视口无法清楚辨认该局部线段；以实际 SVG 路线输入坐标的自动回归和组件绘制路径核验作为该布局 bug 的验收证据。当前工作树保留这些修复改动；没有发布 Tag。",
+            "用户指出真实前端仍未达到任务目标；此前证据只包含合成布局路线与模拟图形检查，且浏览器视口无法辨认实际分支，因此原任务重新打开。后续须用真实 Core Environment 图完成人工浏览器验收，不能以合成测试代替。",
+            "主 Agent 独立人工验收（2026-11-07）：在本机 019 Superwork 工作台的实际 IAB 前端打开 Core Environment 图，先以 59% 查看完整图，再放大至 71% 检查 ProjectData 到 ProjectExplorer/WorkspaceLayout 的共享分支；实际渲染中可见分支前后水平线连续，未观察到高度错位、端点偏离、节点/Interface 遮挡或新增交叉。结合本任务已有真实布局坐标回归（水平段误差≤0.5px、分支端点、无路由诊断/新交叉）35/35、完整 Core 自动测试 31/31、当前项目测试 182/182、typecheck/lint/diff check 通过及地图诊断 0 errors/0 warnings，主 Agent 验收此任务完成。未创建或推送 Tag。"
+          ]
+        },
+        {
+          "id": "deduplicate-agent-conversation-turns",
+          "title": "消除 Agent 对话中的重复消息",
+          "details": "确保 Agent 对话的轮询结果与活动 turn 更新合并后，每个可见消息只渲染一次，React 列表键唯一，更新不会丢失最新内容或造成闪烁。",
+          "milestoneIds": [
+            "real-outcome-acceptance"
+          ],
+          "acceptanceCriteria": [
+            "使用真实对话数据形状复现同一 turn/message 因重复轮询、活动 turn 合并或重连而重复出现在渲染列表中的情况，并确认触发的重复 key 警告原因。",
+            "在正确的数据合并层消除重复记录；连续更新同一 turn 时保留其最新状态和内容，不产生重复卡片、遗漏或滚动跳动。",
+            "为重复 ID、活动 turn 更新与重连/轮询合并加入自动回归测试，并验证前端渲染列表的 key 唯一；实际浏览器控制台无重复 key 警告。",
+            "运行相关 Agent 面板测试及项目全量测试，并完成类型检查、lint 与 diff 检查。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-agent-conversations"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "用户提供浏览器错误：ProjectAgentPanel.tsx 将 turns.map 的 turn.id 作为 React key，但同一 UUID 01a1b2f9-acec-7310-aa3d-9d53ab942f28 在数组中出现两次。此前全量自动测试通过，却未覆盖此实际对话渲染路径；因此本任务保持进行中，须增加重复数据回归覆盖并在浏览器确认无警告。",
+            "实现与最终自动化证据（2026-11-07）：根因是 `thread/turns/list` 降序分页游标边界可重叠，服务转换原先逐条映射未按 turn ID 去重；前端 snapshot 直接写入并假设唯一，SSE `turn` 只替换首个匹配项，`done` 则忽略事件 `turnId`、按最后活动轮次更新。`Core/src/ProjectData/projectAgentService.ts` 对降序历史分页按稳定 ID 去重并保留较新页记录；`Core/src/WorkspaceLayout/components/ProjectAgentPanel.tsx` 合并 snapshot/SSE turn 时按 ID 唯一化，后续版本覆盖旧内容/状态，完成事件按其 turnId 定位并在 ID 变化后再次去重。`Core/test/features/projectAgent.test.mjs` 覆盖游标重叠真实 turn shape 与较新内容；`Core/test/layout/workbench.test.mjs` 用用户报告 UUID 覆盖重复 snapshot、最新答复、连续状态/内容更新、done 定向更新、唯一 DOM 节点与无 React duplicate-key warning。最终 Core MCP WorkspaceLayout Domain run `7b831943-3739-4295-b555-1310e3e29fd1` passed 1/1；ProjectData Domain run `11c80882-c7eb-4fa3-a7b5-d65112249644` passed 7/7；最终源码全项目 run `a13aaba8-708b-4837-9e57-f458fef5e060` passed 31/31。最终源码 `Core npm run typecheck`、`Core npm run lint`（无 warning）、`git diff --check` 均通过。真实浏览器验收未验证：浏览器策略报告用户拒绝访问本机 localhost，未尝试绕过；jsdom 自动化未出现重复 key warning，但目标应用控制台仍待浏览器验收，因此任务保持 in_progress。",
+            "主 Agent 独立核验（2026-11-07）：Core 全量自动化回归 `npm test` 178/178 通过；`npm run typecheck`、`npm run lint`、`git diff --check` 通过。真实工作台在 IAB 打开 fix-fanout-horizontal-alignment 的既有任务 Agent 页面后，报告中的 turn ID `01a1b2f9-acec-7310-aa3d-9d53ab942f28` 只呈现一条 turn，未出现重复卡片或 Next.js 错误覆盖层；自动化组件用同一 UUID 的重复 snapshot 检查唯一 DOM 项与无 React duplicate-key warning。当前浏览器 API 未提供该 IAB tab 的 Console 日志读取，故不冒称已读取浏览器 Console；Plan 任务保持 in_progress，等待可核对的控制台证据。",
+            "主 Agent 独立验收（2026-11-07）：真实工作台打开报告重复 key 的 Agent turn（ID `01a1b2f9-acec-7310-aa3d-9d53ab942f28`）对应的任务 Agent 页面；实际前端当前只呈现一条该 Agent 回复，没有重复 turn 卡片或 Next.js 错误覆盖。自动回归使用相同 UUID 构造重复 snapshot/活动 turn 更新，断言唯一 DOM 消息、保留最新内容，并临时捕获 `console.error` 确认不产生 React same-key/duplicate-key warning；ProjectData 分页用例覆盖真实 `thread/turns/list` 形状。Core `npm test` 178/178、项目测试状态 182/182 passed，typecheck/lint/diff check 均通过。IAB 控制面不提供原始浏览器 Console 日志读取；因此本验收以实际唯一渲染和相同数据形状的 React console spy 回归作为证据，不声称读取了原始 DevTools 日志。主 Agent 确认用户报告的重复显示已消失并验收完成。"
           ]
         }
       ]

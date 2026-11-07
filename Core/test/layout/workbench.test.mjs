@@ -6,12 +6,23 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createRoot} from 'react-dom/client';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {DocumentWorkbench} from '../../src/WorkspaceLayout/components/DocumentWorkbench.tsx';
+import {mergeAgentTurns} from '../../src/WorkspaceLayout/components/ProjectAgentPanel.tsx';
 import {ResizeDivider} from '../../src/shared/ResizeDivider.tsx';
 import {InterfaceFeaturePane} from '../../src/ProjectExplorer/components/InterfaceFeaturePane.tsx';
 import {readPersistedLayout,writePersistedLayout} from '../../src/WorkspaceLayout/layoutSettings.ts';
 import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../src/WorkspaceLayout/workspace/workbenchLayoutTree.ts';
 import {WorkspaceLayoutProvider} from '../../src/WorkspaceLayout/workspace/WorkspaceLayout.tsx';
 const projectSnapshot={project:{id:'sample',name:'sample',purposeMarkdown:'A sample workbench.',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};
+test('Agent turn merge deduplicates repeated snapshots and keeps the latest turn revision',()=>{
+ const id='01a1b2f9-acec-7310-aa3d-9d53ab942f28';
+ const initial={id,timestamp:1800000000,status:'inProgress',userMessages:[{id:'user-1',text:'处理任务'}],workItems:[],finalAnswer:'旧内容'};
+ const latest={...initial,status:'completed',finalAnswer:'最新答复'};
+ const model=mergeAgentTurns([initial],[latest,latest]);
+ assert.equal(model.length,1);
+ assert.deepEqual(model.map(turn=>turn.id),[id]);
+ assert.equal(model[0].status,'completed');
+ assert.equal(model[0].finalAnswer,'最新答复');
+});
 test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});
  const saved={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch,Element:globalThis.Element,MutationObserver:globalThis.MutationObserver,ResizeObserver:globalThis.ResizeObserver,getComputedStyle:globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,act:globalThis.IS_REACT_ACT_ENVIRONMENT};
@@ -88,10 +99,16 @@ test('workbench toolbar does not expose a page refresh control',async t=>{
  let contentHeight=1200;
  Object.defineProperties(conversation,{scrollHeight:{configurable:true,get:()=>contentHeight},clientHeight:{configurable:true,value:300}});
  const snapshotTurns=[
-  {id:'completed-turn',timestamp:1800000000,status:'completed',userMessages:[{id:'user-1',text:'完成项目维护'}],workItems:[{id:'work-1',text:'读取当前项目计划',status:'completed'}],finalAnswer:'已完成维护。'},
+  {id:'01a1b2f9-acec-7310-aa3d-9d53ab942f28',timestamp:1800000000,status:'completed',userMessages:[{id:'user-1',text:'完成项目维护'}],workItems:[{id:'work-1',text:'读取当前项目计划',status:'completed'}],finalAnswer:'已完成维护。'},
   {id:'running-turn',timestamp:1800000001,status:'inProgress',statusText:'正在执行项目任务',userMessages:[{id:'user-2',text:'正在进行第二项工作'}],workItems:[{id:'work-2',text:'正在调用项目工具',status:'running'}],finalAnswer:''},
+  {id:'01a1b2f9-acec-7310-aa3d-9d53ab942f28',timestamp:1800000000,status:'inProgress',statusText:'正在恢复后继续',userMessages:[{id:'user-1-latest',text:'完成项目维护'}],workItems:[{id:'work-1',text:'读取并更新当前项目计划',status:'running'}],finalAnswer:'已完成维护并提交最新答复。'},
  ];
- await act(async()=>{agentStream.emit({type:'snapshot',conversation:{turns:snapshotTurns}});await flush();});
+ const originalConsoleError=console.error;
+ const reactWarnings=[];
+ console.error=(...args)=>{reactWarnings.push(args.join(' '));originalConsoleError(...args);};
+ try { await act(async()=>{agentStream.emit({type:'snapshot',conversation:{turns:snapshotTurns}});await flush();}); }
+ finally { console.error=originalConsoleError; }
+ assert.equal(reactWarnings.some(message=>/same key|duplicate key/i.test(message)),false,'重复历史 ID 不产生 React key warning');
  assert.equal(conversation.scrollTop,900,'首次加载定位到对话底部');
  conversation.scrollTop=400;
  conversation.dispatchEvent(new dom.window.Event('scroll',{bubbles:true}));
@@ -107,6 +124,16 @@ test('workbench toolbar does not expose a page refresh control',async t=>{
  assert.equal(conversation.textContent.includes('项目专属对话'),false);
  assert.equal(conversation.textContent.includes('只读'),false);
  assert.equal(conversation.querySelectorAll('.project-agent-turn').length,2);
+ assert.equal(conversation.querySelectorAll('[data-message-id="01a1b2f9-acec-7310-aa3d-9d53ab942f28:agent"]').length,1);
+ assert.match(conversation.textContent,/已完成维护并提交最新答复/,'重复 ID 的最新答复内容被渲染');
+ await act(async()=>{agentStream.emit({type:'turn',turn:{...snapshotTurns[2],status:'inProgress',statusText:'正在恢复后继续',finalAnswer:'连续更新后的答复'}});await flush();});
+ assert.equal(conversation.querySelectorAll('[data-message-id="01a1b2f9-acec-7310-aa3d-9d53ab942f28:agent"]').length,1);
+ assert.match(conversation.textContent,/连续更新后的答复/);
+ assert.equal(conversation.querySelector('[data-turn-status="inProgress"] .project-agent-status')?.textContent,'正在恢复后继续');
+ await act(async()=>{agentStream.emit({type:'done',turnId:'01a1b2f9-acec-7310-aa3d-9d53ab942f28',reply:'完成事件确认的最终答复'});await flush();});
+ assert.equal(conversation.querySelectorAll('[data-message-id="01a1b2f9-acec-7310-aa3d-9d53ab942f28:agent"]').length,1,'完成事件更新也保持稳定 ID 唯一');
+ assert.match(conversation.textContent,/完成事件确认的最终答复/);
+ assert.equal(conversation.querySelector('[data-message-id="01a1b2f9-acec-7310-aa3d-9d53ab942f28:agent"]')?.closest('.project-agent-turn')?.getAttribute('data-turn-status'),'completed');
  const messageCards=[...conversation.querySelectorAll('.project-agent-message')];
  assert.ok(messageCards.length>=3);
  assert.ok(!messageCards[0].querySelector('.project-agent-card__body').classList.contains('is-expanded'),'对话消息默认收起');

@@ -680,7 +680,7 @@
         },
         {
           "title": "工作台与项目委派",
-          "contentMarkdown": "当前 Plan 的每个任务详情提供独立 Agent 页签。工作台从任务 thread 读取完整历史，并每秒通过 thread/turns/list 轮询新增内容，经 SSE 更新多个只读观察者；外部 Codex 客户端可继续写入同一 thread。工作过程归入该轮对应的项目 Agent 回复卡片；对话卡片默认折叠，约显示 4.5 行，展开卡片占据当前位置下方的剩余可用高度，并在卡片内部滚动。初次打开定位到最新内容；外层对话列表和卡片内部滚动分别保持自己的阅读位置，用户离开底部后不因新内容跳动。私有推理和原始工具输出不进入事件流。Superwork MCP 的 send_project_agent_message 接收 projectKey 与 taskId，将主对话的具体任务送入对应 thread 并等待本轮答复。"
+          "contentMarkdown": "当前 Plan 的每个任务详情提供独立 Agent 页签。工作台从任务 thread 读取完整历史，并每秒通过 thread/turns/list 轮询新增内容，经 SSE 更新多个只读观察者；外部 Codex 客户端可继续写入同一 thread。历史分页在游标边界出现重复 turn ID 时只保留较新页中的记录；工作台合并 snapshot 与 SSE turn 更新时按稳定 turn ID 唯一化，并以同 ID 的最新内容和状态覆盖旧记录。工作过程归入该轮对应的项目 Agent 回复卡片；对话卡片默认折叠，约显示 4.5 行，展开卡片占据当前位置下方的剩余可用高度，并在卡片内部滚动。初次打开定位到最新内容；外层对话列表和卡片内部滚动分别保持自己的阅读位置，用户离开底部后不因新内容跳动。私有推理和原始工具输出不进入事件流。Superwork MCP 的 send_project_agent_message 接收 projectKey 与 taskId，将主对话的具体任务送入对应 thread 并等待本轮答复。"
         }
       ]
     }

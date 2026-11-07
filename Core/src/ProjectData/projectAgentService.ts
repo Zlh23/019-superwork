@@ -173,8 +173,16 @@ function conversationTurns(thread: unknown): ProjectAgentTurn[] {
   const page = isRecord(thread.initialTurnsPage) && Array.isArray(thread.initialTurnsPage.data)
     ? thread.initialTurnsPage.data
     : Array.isArray(thread.turns) ? thread.turns : [];
+  // History pages are newest-first and can overlap at a cursor boundary.
+  // Keep the first occurrence so the most recent persisted revision wins.
+  const uniqueTurns = new Map<string, unknown>();
+  for (const [index, turn] of page.entries()) {
+    if (!isRecord(turn)) continue;
+    const id = typeof turn.id === "string" ? turn.id : `__missing-id-${index}`;
+    if (!uniqueTurns.has(id)) uniqueTurns.set(id, turn);
+  }
   const turns: ProjectAgentTurn[] = [];
-  for (const [turnIndex, turn] of [...page].reverse().entries()) {
+  for (const [turnIndex, turn] of [...uniqueTurns.values()].reverse().entries()) {
     if (!isRecord(turn) || !Array.isArray(turn.items)) continue;
     const timestamp = typeof turn.startedAt === "number" ? turn.startedAt : null;
     const id = typeof turn.id === "string" ? turn.id : `turn-${turnIndex}`;
