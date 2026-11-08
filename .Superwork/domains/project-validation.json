@@ -559,7 +559,7 @@
             "id": "local-project-list"
           }
         ],
-        "verification": "检查项目发现结果是否只包含可读取的有效项目目录，显示名称与目录标识保持对应，并验证下拉选择器展示加载和失败状态。自动化证据：`Core/test/features/context/projectDockBar.test.mjs`、`Core/test/features/localWorkspaceData.test.mjs`。",
+        "verification": "检查项目发现结果是否只包含可读取的有效项目目录，显示名称与目录标识保持对应，并验证下拉选择器展示加载和失败状态。自动化证据：`Core/test/features/context/projectDockBar.test.mjs`、`Core/test/features/localWorkspaceData.test.mjs`。\nUI 测试依赖 @021/frontend-engine-ui 的 CSS module；运行命令需加载 Core/test/support/css-module-loader.mjs，hook 仅提供样式映射，不屏蔽测试错误。",
         "expectedOutput": "有效项目可被发现并选择；坏目录不会伪装成有效项目；列表失败时界面保留明确状态。",
         "files": [
           "test/features/context/projectDockBar.test.mjs",
@@ -569,6 +569,8 @@
           "node",
           "--import",
           "tsx/esm",
+          "--import",
+          "./test/support/css-module-loader.mjs",
           "--test"
         ],
         "workingDirectory": "Core",
@@ -607,7 +609,7 @@
             "id": "project-explorer-component-api"
           }
         ],
-        "verification": "根据每个操作行的 Props 检查调用方、渲染输出和回调；选择 Environment、Domain、Feature、Interface 或源码时，确认焦点落到对应稳定 ID/路径。自动化证据：`Core/test/features/documents/workbenchDetailReader.test.mjs`、`Core/test/features/documents/readerHooks.test.mjs`、`Core/test/features/documents/sourceTree.test.mjs`、`Core/test/features/context/projectDockBar.test.mjs`。\n\n补充自动化证据：`Core/test/features/documents/feature-focus.test.mjs`、`Core/test/features/documents/featureCardSurface.test.mjs`、`Core/test/features/documents/interfaceContract.test.mjs`。",
+        "verification": "根据每个操作行的 Props 检查调用方、渲染输出和回调；选择 Environment、Domain、Feature、Interface 或源码时，确认焦点落到对应稳定 ID/路径。自动化证据：`Core/test/features/documents/workbenchDetailReader.test.mjs`、`Core/test/features/documents/readerHooks.test.mjs`、`Core/test/features/documents/sourceTree.test.mjs`、`Core/test/features/context/projectDockBar.test.mjs`。\n\n补充自动化证据：`Core/test/features/documents/feature-focus.test.mjs`、`Core/test/features/documents/featureCardSurface.test.mjs`、`Core/test/features/documents/interfaceContract.test.mjs`。\nUI 测试依赖 @021/frontend-engine-ui 的 CSS module；运行命令需加载 Core/test/support/css-module-loader.mjs，hook 仅提供样式映射，不屏蔽测试错误。",
         "expectedOutput": "所有操作行都有真实组件和调用点；输入 Props、选择行为和回调契约与 Interface 一致；不能凭组件导出或 TypeScript 类型臆造跨 Domain 关系。",
         "files": [
           "test/features/context/projectDockBar.test.mjs",
@@ -622,6 +624,8 @@
           "node",
           "--import",
           "tsx/esm",
+          "--import",
+          "./test/support/css-module-loader.mjs",
           "--test"
         ],
         "workingDirectory": "Core",
@@ -941,7 +945,7 @@
             "id": "workspace-layout"
           }
         ],
-        "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。 Agent 工具栏入口、弹窗和项目绑定由 `Core/test/features/projectAgent.test.mjs` 覆盖。\n重复 Plan task turn 的前端回归在 `Core/test/layout/workbench.test.mjs` 覆盖真实 snapshot 重复 UUID、连续 SSE turn 更新、唯一渲染节点、最新内容/状态及无 React duplicate-key warning；历史游标重叠覆盖在 `Core/test/features/projectAgent.test.mjs`。",
+        "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Core/test/layout/workbench.test.mjs`、`Core/test/features/layout/resizing.test.mjs`、`Core/test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Core/test/features/layout/colorManagementIntegration.test.mjs`、`Core/test/features/layout/colors.test.mjs`、`Core/test/features/layout/desktopWindow.test.mjs`、`Core/test/layout/framework-entry.test.mjs`。 Agent 工具栏入口、弹窗和项目绑定由 `Core/test/features/projectAgent.test.mjs` 覆盖。\n重复 Plan task turn 的前端回归在 `Core/test/layout/workbench.test.mjs` 覆盖真实 snapshot 重复 UUID、连续 SSE turn 更新、唯一渲染节点、最新内容/状态及无 React duplicate-key warning；历史游标重叠覆盖在 `Core/test/features/projectAgent.test.mjs`。\n工作台 UI 测试依赖 @021/frontend-engine-ui 的 CSS module；运行命令需加载 Core/test/support/css-module-loader.mjs，hook 仅提供样式映射，不屏蔽测试错误。",
         "expectedOutput": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。；分页重叠历史及重复 snapshot 按 turn ID 唯一化，连续更新保留最新状态和内容，前端渲染 key 唯一且无 React duplicate-key warning。",
         "files": [
           "test/features/context/context-state.test.mjs",
@@ -957,6 +961,8 @@
           "node",
           "--import",
           "tsx/esm",
+          "--import",
+          "./test/support/css-module-loader.mjs",
           "--test"
         ],
         "workingDirectory": "Core",
@@ -1127,6 +1133,24 @@
         ],
         "workingDirectory": "Core",
         "execution": "automated"
+      },
+      {
+        "id": "test-domain-vendor-submodule-graph",
+        "title": "Domain 测试：Vendor 子模块归属与图示",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-explorer"
+          },
+          {
+            "kind": "domain",
+            "id": "workspace-layout"
+          }
+        ],
+        "verification": "检查 Core Environment 图：vendor/ 下每个直接文件或文件夹都由至少一个使用它的 Domain 在 vendorModules 中登记；ProjectExplorer 与 WorkspaceLayout 对 021-FAE 的登记分别对应源码中的 SelectMenu 和 ScrollFadeViewport 使用。图中八边形标签贴在各自使用模块的 Domain 内，悬停或键盘聚焦会浮动显示模块用途与该 Domain 的使用方式。确认未登记使用、未被使用的子模块和无效模块引用都会进入结构错误，且子模块内部源码不计入 019 的源码树与 Domain 统计。",
+        "expectedOutput": "每个已使用的外部模块由对应 Domain 明确登记并显示为贴附于该 Domain 的八边形标签；用途与使用方式可通过浮动提示查看。未声明的实际使用、孤立子模块及无效引用均报告结构错误；没有 Vendor Domain 或独立 Vendor 连线。",
+        "files": [],
+        "execution": "manual"
       }
     ],
     "environments": [

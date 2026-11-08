@@ -1,28 +1,14 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { loadSuperworkProject, readProjectSource } from "../../src/ProjectData/localWorkspaceData.ts";
-
-const snakeRoot = path.resolve(process.cwd(), "../../Test Snake");
+import { createTestSnakeProject } from "../support/test-snake-project.mjs";
 
 async function copyTestProject() {
   const root = await mkdtemp(path.join(os.tmpdir(), "test-snake-data-"));
-  await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true })));
-  const projectRecordPath = path.join(root, ".Superwork/project.json");
-  const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 8;
-  projectRecord.purposeMarkdown ||= "A project workbench.";
-  delete projectRecord.descriptionMarkdown;
-  await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
-  const environmentDir = path.join(root, ".Superwork/environments");
-  for (const name of await readdir(environmentDir)) {
-    const environmentPath = path.join(environmentDir, name);
-    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
-    environment.dependencies = [];
-    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
-  }
+  await createTestSnakeProject(root);
   return root;
 }
 
@@ -64,7 +50,7 @@ test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {
 test("源码路径越界或指向根目录外的符号链接时拒绝读取", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));
-  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "../../etc/passwd" }), /不在任何 Environment\/src\/<Domain> 文件夹中/);
+  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "../../etc/passwd" }), /源码不在任何受管理的 Domain 源码清单中/);
   await symlink("/etc/passwd", path.join(root, "Frontend/src/SnakeGameUI/escape.mjs"));
-  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /不在任何 Environment\/src\/<Domain> 文件夹中/);
+  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /源码不在任何受管理的 Domain 源码清单中/);
 });

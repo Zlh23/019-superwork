@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "@/ProjectData/localWorkspaceData";
 import { readProjectRoadmap } from "@/ProjectData/roadmapService";
@@ -46,6 +46,43 @@ function isTestRunScope(value: unknown): value is TestRunScope {
 
 function isReport(value: unknown): value is TestRunReport {
   return testRunReportSchema.safeParse(value).success;
+}
+
+function isWithinDirectory(root: string, candidate: string): boolean {
+  return candidate === root || candidate.startsWith(`${root}${path.sep}`);
+}
+
+export async function isGeneratedTestFilePresent(projectDirectory: string, file: string, workingDirectories: string[]): Promise<boolean> {
+  const root = await realpath(projectDirectory);
+  const normalizedFile = file.replaceAll("\\", "/");
+  if (!normalizedFile || path.isAbsolute(normalizedFile) || normalizedFile.split("/").includes("..")) return false;
+
+  const bases = [root];
+  for (const workingDirectory of workingDirectories) {
+    const normalizedWorkingDirectory = workingDirectory.replaceAll("\\", "/");
+    if (path.isAbsolute(normalizedWorkingDirectory) || normalizedWorkingDirectory.split("/").includes("..")) continue;
+    const candidate = path.resolve(root, normalizedWorkingDirectory);
+    if (!isWithinDirectory(root, candidate)) continue;
+    try {
+      const resolved = await realpath(candidate);
+      if (isWithinDirectory(root, resolved)) bases.push(resolved);
+    } catch (error) {
+      if (!error || typeof error !== "object" || !("code" in error) || !["ENOENT", "ENOTDIR"].includes(String(error.code))) throw error;
+    }
+  }
+
+  for (const base of new Set(bases)) {
+    const candidate = path.resolve(base, normalizedFile);
+    if (!isWithinDirectory(root, candidate)) continue;
+    try {
+      const resolved = await realpath(candidate);
+      if (!isWithinDirectory(root, resolved)) continue;
+      if ((await stat(resolved)).isFile()) return true;
+    } catch (error) {
+      if (!error || typeof error !== "object" || !("code" in error) || !["ENOENT", "ENOTDIR"].includes(String(error.code))) throw error;
+    }
+  }
+  return false;
 }
 
 type ResolvedCatalogEntry = NonNullable<ReturnType<typeof testCatalogEntries>[number]>;
@@ -510,12 +547,38 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
     catch { return null; }
   }));
   const supersededGeneratedIds = new Set<string>();
+  const retiredGeneratedIds = new Set<string>();
+  const generatedFilePresence = new Map<string, Promise<boolean>>();
+  const validationDomain = snapshot.environments.flatMap(environment => environment.domains).find(domain => domain.id === "project-validation");
+  const catalogEntries = validationDomain?.testCatalog
+    ? [...validationDomain.testCatalog.interfaces, ...validationDomain.testCatalog.domains, ...validationDomain.testCatalog.environments, ...validationDomain.testCatalog.project]
+    : [];
+  const currentCatalogIds = new Set(catalogEntries.map(entry => entry.id));
+  const currentGeneratedFiles = new Set(catalogEntries
+    .filter(entry => entry.execution === "automated")
+    .flatMap(entry => entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file).replace(/^\.\//u, ""))));
+  const isCurrentCatalogCase = (testCase: TestCaseResult): boolean => {
+    if (currentCatalogIds.has(testCase.testId)) return true;
+    if (!testCase.file || !testCase.title || testCase.testId !== `${testCase.file}#${testCase.title}`) return false;
+    return [...currentGeneratedFiles].some(registeredFile => registeredFile === testCase.file
+      || registeredFile.endsWith(`/${testCase.file}`)
+      || testCase.file!.endsWith(`/${registeredFile}`));
+  };
+  const currentWorkingDirectories = [...new Set(catalogEntries
+    .filter(entry => entry.execution === "automated")
+    .map(entry => entry.workingDirectory))];
   for (const report of reports) {
     if (!report) continue;
     for (const testCase of report.cases) {
       if (!testCase.file || !testCase.title) continue;
-      const generatedId = `${testCase.file}#${testCase.title}`;
-      if (testCase.testId !== generatedId) supersededGeneratedIds.add(generatedId);
+      const generatedIdForCase = `${testCase.file}#${testCase.title}`;
+      if (testCase.testId !== generatedIdForCase) supersededGeneratedIds.add(generatedIdForCase);
+      else {
+        if (!generatedFilePresence.has(testCase.file)) {
+          generatedFilePresence.set(testCase.file, isGeneratedTestFilePresent(projectDirectory, testCase.file, currentWorkingDirectories));
+        }
+        if (!await generatedFilePresence.get(testCase.file)) retiredGeneratedIds.add(testCase.testId);
+      }
     }
   }
   const latestCases = new Map<string, { result: TestCaseResult; report: TestRunReport }>();
@@ -545,7 +608,9 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   for (const report of reports) {
     if (!report) continue;
     for (const testCase of report.cases) {
+      if (!isCurrentCatalogCase(testCase)) continue;
       if (supersededGeneratedIds.has(testCase.testId)) continue;
+      if (retiredGeneratedIds.has(testCase.testId)) continue;
       if (testCase.sourceScopes.length > 0 && !testCase.sourceScopes.some(scope => currentSourceScopes.has(scope))) continue;
       const generatedFile = testCase.file && testCase.title && testCase.testId === `${testCase.file}#${testCase.title}`
         ? testCase.file

@@ -110,8 +110,8 @@
 .project-plan-version-select__trigger:focus-visible,.project-plan-version-select__option:focus-visible {outline:2px solid #7898b8;outline-offset:1px;}
 .project-plan-version-select__trigger > span:first-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .project-plan-version-select__trigger > span:last-child {flex:none;color:#91a3b6;}
-.project-plan-version-select__menu {position:fixed;z-index:1000;display:flex;width:min(420px,calc(100vw - 24px));max-height:min(340px,calc(100vh - 48px));flex-direction:column;overflow:auto;border:1px solid #435366;border-radius:6px;background:#1a222b;box-shadow:0 10px 28px #0009;}
-.project-plan-version-select__option {display:flex;min-width:0;align-items:center;gap:12px;padding:8px 10px;border:0;border-bottom:1px solid #2d3946;background:transparent;color:#cbd8e5;text-align:left;cursor:pointer;}
+.project-plan-version-select__menu {position:fixed;z-index:2147483646;display:flex;width:min(420px,calc(100vw - 24px));max-height:min(340px,calc(100vh - 48px));flex-direction:column;overflow:auto;border:1px solid #435366;border-radius:6px;background:#1a222b;box-shadow:0 10px 28px #0009;}
+.project-plan-version-select__option {display:flex;box-sizing:border-box;width:100%;min-width:0;align-items:center;gap:12px;padding:8px 10px;border:0;border-bottom:1px solid #2d3946;background:transparent;color:#cbd8e5;text-align:left;cursor:pointer;}
 .project-plan-version-select__option:last-of-type {border-bottom:0;}
 .project-plan-version-select__option:hover,.project-plan-version-select__option[aria-selected="true"] {background:#263545;}
 .project-plan-version-select__option-heading {display:flex;flex:none;max-width:45%;align-items:center;gap:8px;}
@@ -492,6 +492,7 @@
 /* Project Agent conversation window */
 .project-plan-scroll-region {position:relative;display:flex;min-width:0;min-height:0;flex:1 1 auto;overflow:hidden;--project-plan-scroll-edge:#151a21;}
 .project-plan-scroll-region__viewport {box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;}
+.project-plan-scroll-region__content {display:contents;}
 .project-plan-scroll-region__edge {position:absolute;z-index:4;right:0;left:0;height:34px;opacity:0;pointer-events:none;transition:opacity 100ms linear;}
 .project-plan-scroll-region__edge--top {top:0;background:linear-gradient(to bottom,var(--project-plan-scroll-edge) 0%,color-mix(in srgb,var(--project-plan-scroll-edge) 92%,transparent) 58%,transparent 100%);}
 .project-plan-scroll-region__edge--bottom {bottom:0;background:linear-gradient(to top,var(--project-plan-scroll-edge) 0%,color-mix(in srgb,var(--project-plan-scroll-edge) 92%,transparent) 58%,transparent 100%);}

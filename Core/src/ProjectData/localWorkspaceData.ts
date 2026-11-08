@@ -1,7 +1,7 @@
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, realpath, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData, TestCatalog, TestCatalogEntry, TestCatalogTargetKind } from "@/ProjectData/localWorkspaceContract";
+import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData, SuperworkVendorModule, TestCatalog, TestCatalogEntry, TestCatalogTargetKind } from "@/ProjectData/localWorkspaceContract";
 import type { LocalProjectOption } from "@/ProjectData/localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "@/shared/interfaceContract";
 
@@ -88,7 +88,8 @@ function validateProjectGraph(value: unknown, source: string): ProjectGraph {
     if (!isRecord(item)) throw new Error(`${itemSource} 格式无效`);
     const accent = requiredString(item, "accent", itemSource);
     if (!/^#[0-9a-f]{6}$/i.test(accent)) throw new Error(`${itemSource}: accent 必须是六位十六进制颜色`);
-    return { id: requiredString(item, "id", itemSource), environmentId: requiredString(item, "environmentId", itemSource), name: requiredString(item, "name", itemSource), accent };
+    const vendorModules = item.vendorModules === undefined ? undefined : validateVendorModuleReferences(item.vendorModules, itemSource);
+    return { id: requiredString(item, "id", itemSource), environmentId: requiredString(item, "environmentId", itemSource), name: requiredString(item, "name", itemSource), accent, ...(vendorModules ? { vendorModules } : {}) };
   });
   const interfaces = interfaceRecords.map(item => {
     if (!isRecord(item)) return { interfaceId: "", definitionDomainId: "", callers: [], title: "", name: "" };
@@ -333,6 +334,7 @@ function validateDomain(value: unknown, relative: string, contractErrors: string
     environmentId: requiredString(value, "environmentId", relative),
     name: requiredString(value, "name", relative),
     intro: requiredString(value, "intro", relative),
+    ...(value.vendorModules === undefined ? {} : { vendorModules: validateVendorModuleReferences(value.vendorModules, relative) }),
     data: value.data.map((item, index) => validateData(item, `${relative}:data[${index}]`)),
     features: value.features.map((item, index) => validateFeature(item, `${relative}:features[${index}]`)),
     interfaces: value.interfaces.map((item, index) => validateInterface(item, `${relative}:interfaces[${index}]`, contractErrors)),
@@ -342,6 +344,25 @@ function validateDomain(value: unknown, relative: string, contractErrors: string
   if (domain.id !== "project-validation" && domain.testCatalog) throw new Error(`${relative}: testCatalog 只能由 ProjectValidation Domain 持有`);
   validateEntityIds(domain, relative);
   return domain;
+}
+
+function validateVendorModuleReferences(value: unknown, relative: string): SuperworkVendorModule[] {
+  if (!Array.isArray(value)) throw new Error(`${relative}: vendorModules 必须是数组`);
+  const names = new Set<string>();
+  return value.map((item, index) => {
+    const source = `${relative}:vendorModules[${index}]`;
+    if (!isRecord(item)) throw new Error(`${source} 格式无效`);
+    const name = requiredString(item, "name", source);
+    if (names.has(name)) throw new Error(`${source}: 子模块「${name}」重复`);
+    names.add(name);
+    return {
+      name,
+      descriptionMarkdown: requiredString(item, "descriptionMarkdown", source),
+      usageMarkdown: requiredString(item, "usageMarkdown", source),
+      path: "",
+      entryType: "directory",
+    };
+  });
 }
 
 async function listDomainSources(root: string, directory: string, includeLineCounts = true): Promise<SuperworkDomainSourceFile[]> {
@@ -363,6 +384,41 @@ async function listDomainSources(root: string, directory: string, includeLineCou
   };
   await visit(directory);
   return files.sort((left, right) => left.path.localeCompare(right.path));
+}
+
+async function listVendorModules(root: string, directory: string): Promise<SuperworkVendorModule[]> {
+  const absoluteDirectory = await resolveContainedPath(root, directory);
+  const entries = await readdir(absoluteDirectory, { withFileTypes: true });
+  return entries.flatMap(entry => {
+    if (entry.isSymbolicLink() || (!entry.isFile() && !entry.isDirectory())) return [];
+    return [{
+      name: entry.name,
+      path: `${directory}/${entry.name}`,
+      entryType: entry.isDirectory() ? "directory" as const : "file" as const,
+      descriptionMarkdown: "",
+      usageMarkdown: "",
+    }];
+  }).sort((left, right) => left.name.localeCompare(right.name, "zh-CN"));
+}
+
+async function vendorPackageReferences(root: string, environmentName: string, modules: SuperworkVendorModule[]): Promise<Map<string, string>> {
+  const packagePath = path.join(root, environmentName, "package.json");
+  let packageDocument: unknown;
+  try { packageDocument = JSON.parse(await readFile(packagePath, "utf8")); } catch { return new Map(); }
+  if (!isRecord(packageDocument)) return new Map();
+  const result = new Map<string, string>();
+  for (const group of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    const dependencies = packageDocument[group];
+    if (!isRecord(dependencies)) continue;
+    for (const [packageName, target] of Object.entries(dependencies)) {
+      if (typeof target !== "string") continue;
+      const vendorModule = modules.find(item => target.replaceAll("\\", "/").includes(`vendor/${item.name}/`)
+        || target.replaceAll("\\", "/").includes(`vendor/${item.name}`)
+        || target.replaceAll("\\", "/").includes(`${environmentName}/vendor/${item.name}`));
+      if (vendorModule) result.set(packageName, vendorModule.name);
+    }
+  }
+  return result;
 }
 
 async function readSource(root: string, relative: string): Promise<string> {
@@ -464,13 +520,35 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   if (options.environmentName && !selectedEnvironment) throw new Error(`Environment 不存在: ${options.environmentName}`);
 
   const environmentData: SuperworkEnvironment[] = [];
+  const vendorModulesByEnvironment = new Map<string, SuperworkVendorModule[]>();
+  for (const environment of environments) {
+    try {
+      const modules = await listVendorModules(projectDir, `${environment.name}/vendor`);
+      vendorModulesByEnvironment.set(environment.id, modules);
+    } catch {
+      vendorModulesByEnvironment.set(environment.id, []);
+    }
+  }
+  const moduleDeclarations = new Map<string, Set<string>>();
   for (const environment of selectedEnvironment ? [selectedEnvironment] : environments) {
+    const modules = vendorModulesByEnvironment.get(environment.id) || [];
+    const modulesByName = new Map(modules.map(module => [module.name, module]));
     const domains: SuperworkDomain[] = await Promise.all(environment.domainIds.map(async id => {
       const relative = `domains/${id}.json`;
       const domain = validateDomain(await readJson<unknown>(dataDir, relative), `.Superwork/${relative}`, interfaceErrors);
       if (domain.id !== id || domain.environmentId !== environment.id) throw new Error(`Domain 引用 ${id} 的 ID 或 Environment 归属不一致`);
       if (project.projectGraph.domains.find(graphDomain => graphDomain.id === domain.id)?.name !== domain.name) throw new Error(`Domain「${domain.id}」在项目图中的名称与 Domain 文档不一致`);
       const expectedDomainDirectory = `${environment.name}/src/${domain.name}`;
+      const vendorModules: SuperworkVendorModule[] = [];
+      for (const reference of domain.vendorModules || []) {
+        const vendorModule = modulesByName.get(reference.name);
+        if (!vendorModule) {
+          interfaceErrors.push(`Domain「${domain.name}」声明了不存在的 Vendor 子模块「${reference.name}」`);
+          continue;
+        }
+        moduleDeclarations.set(`${environment.id}/${reference.name}`, new Set([...(moduleDeclarations.get(`${environment.id}/${reference.name}`) || []), domain.id]));
+        vendorModules.push({ ...vendorModule, descriptionMarkdown: reference.descriptionMarkdown, usageMarkdown: reference.usageMarkdown });
+      }
       try {
         const domainDirectoryPath = await resolveContainedPath(projectDir, expectedDomainDirectory);
         const domainDirectoryEntries = await readdir(domainDirectoryPath);
@@ -479,7 +557,9 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         rootWarnings.push(`Domain「${domain.name}」的源码必须存放在「${expectedDomainDirectory}」目录下`);
       }
       let sourceInventory: SuperworkDomainSourceFile[] = [];
-      try { sourceInventory = await listDomainSources(projectDir, expectedDomainDirectory, options.includeSourceLineCounts !== false); }
+      try {
+        sourceInventory = await listDomainSources(projectDir, expectedDomainDirectory, options.includeSourceLineCounts !== false);
+      }
       catch (error) {
         if (!rootWarnings.some(warning => warning.includes(`Domain「${domain.name}」的源码必须存放`))) {
           rootWarnings.push(`读取 Domain「${domain.name}」源码目录失败：${error instanceof Error ? error.message : String(error)}`);
@@ -491,11 +571,31 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       if (domain.features.length === 0 && sourceInventory.length > 0) {
         rootWarnings.push(`Domain「${domain.name}」有源码文件但没有 Feature 文档，无法从项目文档了解其行为能力`);
       }
+      if (sourceInventory.length > 0 && vendorModules.length > 0) {
+        const packageReferences = await vendorPackageReferences(projectDir, environment.name, modules);
+        for (const sourceFile of sourceInventory) {
+          let content = "";
+          try { content = await readSource(projectDir, sourceFile.path); } catch { continue; }
+          for (const [packageName, moduleName] of packageReferences) {
+            const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            if (new RegExp(`(?:from\\s*|import\\s*\\(|require\\s*\\()(['\"])${escaped}(?:/[^'\"]*)?\\1`).test(content)
+              && !domain.vendorModules?.some(reference => reference.name === moduleName)) {
+              interfaceErrors.push(`Domain「${domain.name}」源码使用 Vendor 子模块「${moduleName}」(${packageName})，但未在 Domain 文档的 vendorModules 中登记`);
+            }
+          }
+          for (const vendorModule of modules) {
+            if (content.includes(`vendor/${vendorModule.name}`) && !domain.vendorModules?.some(reference => reference.name === vendorModule.name)) {
+              interfaceErrors.push(`Domain「${domain.name}」源码引用 Vendor 子模块「${vendorModule.name}」，但未在 Domain 文档的 vendorModules 中登记`);
+            }
+          }
+        }
+      }
       return {
         id: domain.id,
         environmentId: domain.environmentId,
         name: domain.name,
         intro: domain.intro,
+        ...(domain.vendorModules ? { vendorModules } : {}),
         sourceInventory,
         data: domain.data,
         features: domain.features,
@@ -503,9 +603,18 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       } satisfies SuperworkDomain;
     }));
+    for (const vendorModule of modules) {
+      if (!moduleDeclarations.has(`${environment.id}/${vendorModule.name}`)) {
+        interfaceErrors.push(`Environment「${environment.name}」的 Vendor 子模块「${vendorModule.name}」未被任何 Domain 使用或登记`);
+      }
+    }
     environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+  project.projectGraph.domains = project.projectGraph.domains.map(graphDomain => {
+    const domain = domainById.get(graphDomain.id);
+    return domain?.vendorModules ? { ...graphDomain, vendorModules: domain.vendorModules } : graphDomain;
+  });
   const validationCatalog = domainById.get("project-validation")?.testCatalog;
   if (validationCatalog) {
     for (const entry of [...validationCatalog.interfaces, ...validationCatalog.domains, ...validationCatalog.environments, ...validationCatalog.project]) {
@@ -637,7 +746,7 @@ export async function readProjectSource(options: { projectName?: string; path: s
   if (!options.projectName && !options.root) throw new Error("必须指定项目目录名");
   const snapshot = await loadSuperworkProject({ root: options.root, projectName: options.projectName });
   const allowedPaths = new Set(snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.sourceInventory.map(source => source.path))));
-  if (!allowedPaths.has(options.path)) throw new Error(`源码不在任何 Environment/src/<Domain> 文件夹中: ${options.path}`);
+  if (!allowedPaths.has(options.path)) throw new Error(`源码不在任何受管理的 Domain 源码清单中: ${options.path}`);
   const projectDir = options.root ? path.resolve(options.root) : await resolveProjectDirectory(options.projectName!, process.env.SUPERWORK_PROJECTS_ROOT);
   return readSource(projectDir, options.path);
 }
@@ -667,12 +776,23 @@ export function createLocalProjectWatcher(onChange: (paths: string[]) => void, r
       }
     }
   };
+  const isGitRepositoryRoot = async (directory: string) => {
+    try {
+      await stat(path.join(directory, ".git"));
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const scanDirectory = async (directory: string): Promise<void> => {
     try {
       const entries = await readdir(directory, { withFileTypes: true });
       const ignoredDirectories = new Set(["node_modules", ".git", ".next", "dist", "build", "coverage", ".cache", "target", "test-results"]);
-      const childDirectories = new Set(entries.filter(entry => entry.isDirectory() && !entry.name.startsWith(".") && !ignoredDirectories.has(entry.name))
-        .map(entry => path.join(directory, entry.name)));
+      const candidates = entries.filter(entry => entry.isDirectory() && !entry.name.startsWith(".") && !ignoredDirectories.has(entry.name));
+      const childDirectories = new Set((await Promise.all(candidates.map(async entry => {
+        const child = path.join(directory, entry.name);
+        return await isGitRepositoryRoot(child) ? null : child;
+      }))).filter((child): child is string => child !== null));
       await Promise.all([...childDirectories].map(watchTree));
       for (const watchedPath of watchers.keys()) {
         if (path.dirname(watchedPath) === directory && !childDirectories.has(watchedPath)) closeTree(watchedPath);

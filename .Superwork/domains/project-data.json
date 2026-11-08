@@ -207,6 +207,12 @@
           "type": "SuperworkInterface[]",
           "required": true,
           "description": "该 Domain 定义的调用契约。"
+        },
+        {
+          "name": "kind",
+          "type": "\"vendor\"",
+          "required": false,
+          "description": "特殊 Domain 类型标记；vendor 表示该 Domain 管理 Environment/vendor 下的子模块。"
         }
       ]
     },
@@ -472,7 +478,7 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
+          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。特殊 Vendor Domain 将 Environment/vendor/ 下的直接文件或文件夹作为子模块条目读取，不展开子仓库内部；若目录存在子项但文档未声明 Vendor Domain，会报告结构警告。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
         },
         {
           "title": "结构校验",
@@ -504,11 +510,11 @@
       "sections": [
         {
           "title": "源码目录",
-          "contentMarkdown": "每个 Domain 的源码清单从 `<Environment>/src/<Domain>/` 递归扫描，清单包含相对路径与行数。文件正文由源码 API 在选择文件后读取；隐藏文件和符号链接不进入清单。"
+          "contentMarkdown": "普通 Domain 的源码清单从 `<Environment>/src/<Domain>/` 递归扫描，包含相对路径与行数。Vendor Domain 特殊映射到 `<Environment>/vendor/`，只枚举其直接子项作为独立子模块，不扫描子模块内部源码。文件正文由源码 API 在选择文件后读取；普通源码扫描跳过隐藏文件和符号链接。"
         },
         {
           "title": "路径约束",
-          "contentMarkdown": "源码 API 只允许读取当前项目快照登记在 Domain 清单中的相对路径；拒绝绝对路径、父目录跳转、盘符形式以及 `.Superwork` 和 `.git` 路径。解析后的真实路径必须留在项目根目录内。"
+          "contentMarkdown": "源码 API 只允许读取当前项目快照登记在普通 Domain 源码清单中的相对路径；Vendor 子模块及其内部文件不属于父项目的源码清单，也不能经此入口读取。拒绝绝对路径、父目录跳转、盘符形式以及 `.Superwork` 和 `.git` 路径。解析后的真实路径必须留在项目根目录内。"
         },
         {
           "title": "现状差异",
@@ -530,7 +536,7 @@
         },
         {
           "title": "监听范围",
-          "contentMarkdown": "监听项目目录清单、项目根目录、.Superwork 文档及 Environment 源码目录；Core 的 test-results 运行报告目录属于生成数据，不参与项目快照文件监视。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入通过 ProjectValidation 显式发布 tests 范围事件。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
+          "contentMarkdown": "监听项目目录清单、项目根目录、.Superwork 文档及 Environment 源码目录；递归监听在嵌套 Git 子仓库边界停止，Vendor 根目录仍监听直接子项增删。Core 的 test-results 运行报告目录属于生成数据，不参与项目快照文件监视。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入通过 ProjectValidation 显式发布 tests 范围事件。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
         },
         {
           "title": "运行边界",

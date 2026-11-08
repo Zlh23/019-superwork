@@ -251,29 +251,7 @@ superworkTest(
       assert.ok(agentSkillsTest.verification.includes(expected) || agentSkillsTest.expectedOutput.includes(expected), `Agent Skills catalog entry covers ${expected}`);
     }
 
-    const roadmap = readJson(".Superwork/roadmap.json");
-    const currentPlan = roadmap.launchPlans.current;
-    const closureTask = currentPlan.tasks.find(task => task.id === "close-tasks-on-acceptance-evidence");
-    assert.ok(closureTask, "current Plan retains the exact acceptance-evidence closure task ID");
-    assert.deepEqual(closureTask.testTargets, [{ kind: "domain", id: "project-agent" }, { kind: "domain", id: "project-validation" }]);
-    if (closureTask.status === "completed") {
-      assert.ok(closureTask.acceptanceEvidence.length > 0, "completed closure task has recorded acceptance evidence");
-    }
-    assert.ok(closureTask.acceptanceCriteria.some(criterion => criterion.includes("主 Agent") && criterion.includes("人工验收")));
-    assert.ok(closureTask.acceptanceCriteria.some(criterion => criterion.includes("源码快照") && criterion.includes("旧提交历史通过")));
-    assert.ok(closureTask.acceptanceCriteria.some(criterion => criterion.includes("责任方") && criterion.includes("报告/testId/观察定位")));
-    assert.ok(closureTask.acceptanceCriteria.some(criterion => criterion.includes("通过 MCP") && criterion.includes("completed")));
-
-    const delegatedTask = currentPlan.tasks.find(task => task.id === "delegate-through-task-scoped-agent");
-    assert.ok(delegatedTask, "current Plan retains the stable delegated task ID");
-    assert.ok(delegatedTask.acceptanceCriteria.some(criterion => criterion.includes("taskId 不匹配") && criterion.includes("MCP 修正/拆分 Plan")));
-    assert.ok(delegatedTask.acceptanceCriteria.some(criterion => criterion.includes("主 Agent 独立验收分别保存")));
-    const correctionsTask = currentPlan.tasks.find(task => task.id === "retain-corrections-as-current-decision");
-    assert.ok(correctionsTask, "current Plan retains the stable corrections task ID");
-    assert.ok(correctionsTask.acceptanceCriteria.some(criterion => criterion.includes("立即覆盖") && criterion.includes("后续分析、路由和任何委派")));
-    assert.ok(correctionsTask.acceptanceCriteria.some(criterion => criterion.includes("一次性对话上下文只留在当前任务上下文")));
-    assert.ok(correctionsTask.acceptanceCriteria.some(criterion => criterion.includes("Agent Skill 说明执行方法")));
-    assert.ok(correctionsTask.testTargets.some(target => target.kind === "domain" && target.id === "project-validation"));
+    assert.ok(validation.domains.some(entry => entry.id === "test-domain-agent-skills"), "stable Skill rules and their test target are registered independently of the rotating current Plan");
   },
 );
 
@@ -319,17 +297,6 @@ superworkTest(
     assert.match(conditions, /dirty candidate 报告.*不得放行/u);
     assert.match(conditions, /拟打 Tag 的 commit 完全一致/u);
 
-    const plan = readJson(".Superwork/roadmap.json").launchPlans.current;
-    const task = plan.tasks.find(item => item.id === "distinguish-worktree-and-release-commit");
-    assert.ok(task, "the exact current Plan task is registered");
-    assert.equal(plan.tag, "alpha-2.2", "the current candidate remains distinct from its published baseline");
-    assert.equal(task.status, "completed", "the main Agent closed the task after independent acceptance");
-    assert.deepEqual(task.testTargets, [{ kind: "domain", id: "main-agent" }, { kind: "domain", id: "project-agent" }, { kind: "domain", id: "project-validation" }]);
-    assert.ok(task.relatedDocuments.some(doc => doc.domainId === "main-agent" && doc.id === "main-agent-project-delegation"));
-    for (const expected of ["已发布 Tag", "HEAD/candidate", "未提交", "未跟踪", "sourceRevision", "旧提交通过", "当前候选", "Core 当前状态", "clean worktree", "精确 commit"]) {
-      assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes(expected)), `Plan criteria cover ${expected}`);
-    }
-
     const catalog = validation.testCatalog.domains.find(entry => entry.id === "test-domain-release-worktree-baseline");
     assert.ok(catalog, "ProjectValidation catalogs this exact workflow assertion");
     assert.deepEqual(catalog.targets, [{ kind: "domain", id: "main-agent" }, { kind: "domain", id: "project-agent" }, { kind: "domain", id: "project-validation" }]);
@@ -370,16 +337,7 @@ superworkTest(
       assert.ok(catalogEntry.verification.includes(expected) || catalogEntry.expectedOutput.includes(expected), `diagnostic catalog entry covers ${expected}`);
     }
 
-    const currentPlan = readJson(".Superwork/roadmap.json").launchPlans.current;
-    const task = currentPlan.tasks.find(item => item.id === "separate-facts-inferences-and-hypotheses");
-    assert.ok(task, "current Plan retains the requested task ID");
-    assert.deepEqual(task.testTargets, [
-      { kind: "domain", id: "project-agent" },
-      { kind: "domain", id: "project-validation" },
-    ]);
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("事实") && criterion.includes("推断") && criterion.includes("待验证的假设")));
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("区分竞争性解释的最小检查")));
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("明确写出未验证")));
+    assert.ok(diagnostics.includes("Observed facts") && diagnostics.includes("Inferences") && diagnostics.includes("Unverified hypotheses"));
   },
 );
 
@@ -431,17 +389,7 @@ superworkTest(
       assert.ok(entry.verification.includes(expected) || entry.expectedOutput.includes(expected), `catalog entry covers ${expected}`);
     }
 
-    const currentPlan = readJson(".Superwork/roadmap.json").launchPlans.current;
-    const task = currentPlan.tasks.find(item => item.id === "require-outcome-based-e2e-acceptance");
-    assert.ok(task, "current Plan retains the exact task ID");
-    assert.deepEqual(task.testTargets, [
-      { kind: "domain", id: "project-agent" },
-      { kind: "domain", id: "project-validation" },
-    ]);
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("服务启动/连通、接口行为、目标应用行为、设备或资源恢复")));
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("自动化、浏览器、远程主机/实机、人工")));
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("目标应用或用户实际目标行为有直接证据")));
-    assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes("Mock/Fake")));
+    assert.ok(deliverySection.contentMarkdown.includes("目标行为") && deliverySection.contentMarkdown.includes("Mock/Fake"));
   },
 );
 
@@ -490,14 +438,7 @@ superworkTest(
       assert.ok(catalogEntry.verification.includes(expected), `catalog verification covers ${expected}`);
     }
 
-    const plan = readJson(".Superwork/roadmap.json").launchPlans.current;
-    const task = plan.tasks.find(item => item.id === "verify-resource-handoff-lifecycle");
-    assert.ok(task, "current Plan retains the exact resource lifecycle task ID");
-    assert.deepEqual(task.testTargets, [{ kind: "domain", id: "project-agent" }, { kind: "domain", id: "project-validation" }]);
-    assert.equal(task.status, "completed", "the reusable workflow task is complete while unperformed real-resource checks remain explicitly unverified");
-    for (const expected of ["移交前", "目标端实际行为", "归还结果", "原环境恢复", "USB", "音频", "摄像头", "Fake/Mock", "未测/未验证"]) {
-      assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes(expected)), `Plan criteria cover ${expected}`);
-    }
+    assert.match(delivery.contentMarkdown, /移交前.*目标端.*归还.*原环境/isu);
   },
 );
 
@@ -555,18 +496,7 @@ superworkTest(
       assert.ok(catalogEntry.verification.includes(expected), `catalog verification covers ${expected}`);
     }
 
-    const plan = readJson(".Superwork/roadmap.json").launchPlans.current;
-    const task = plan.tasks.find(item => item.id === "store-compact-traceable-evidence");
-    assert.ok(task, "current Plan retains the exact task ID");
-    assert.deepEqual(task.testTargets, [{ kind: "domain", id: "project-agent" }, { kind: "domain", id: "project-validation" }]);
-    assert.deepEqual(task.relatedDocuments, [
-      { kind: "feature", domainId: "project-validation", id: "automated-test-run-reporting" },
-      { kind: "feature", domainId: "project-validation", id: "test-results-tree-and-status-summary" },
-      { kind: "feature", domainId: "project-agent", id: "project-agent-workflows" },
-    ]);
-    for (const expected of ["验收状态", "环境与时间或 Run ID", "报告/日志定位", "浏览器", "远程主机/设备", "失败原因", "不删除既有历史", "详细报告定位"]) {
-      assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes(expected)), `Plan criteria cover ${expected}`);
-    }
+    assert.ok(reportContract.includes("Run ID") && resultContract.includes("详细实际输出"));
   },
 );
 
@@ -599,15 +529,5 @@ superworkTest(
       assert.ok(entry.verification.includes(expected) || entry.expectedOutput.includes(expected), `catalog covers ${expected}`);
     }
 
-    const task = readJson(".Superwork/roadmap.json").launchPlans.current.tasks.find(item => item.id === "deliver-next-actions-and-limits");
-    assert.ok(task, "current Plan contains the exact task ID");
-    assert.deepEqual(task.testTargets, [
-      { kind: "domain", id: "main-agent" },
-      { kind: "domain", id: "project-agent" },
-      { kind: "domain", id: "project-validation" },
-    ]);
-    for (const expected of ["入口", "运行状态", "最短可执行操作路径", "已验证结果", "未验证限制", "未完成工作", "用户需要执行", "性能或输入体验", "实际测试条件"]) {
-      assert.ok(task.acceptanceCriteria.some(criterion => criterion.includes(expected)), `Plan criteria cover ${expected}`);
-    }
   },
 );

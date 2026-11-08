@@ -15,6 +15,7 @@
     "test": "node test/run-tests.mjs"
   },
   "dependencies": {
+    "@021/frontend-engine-ui": "file:vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui",
     "@modelcontextprotocol/server": "^2.4.0",
     "elkjs": "^0.12.1",
     "mcp-handler": "^2.3.0",

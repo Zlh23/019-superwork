@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 import { clearProjectSearchCachesForTests, searchProject } from "../../src/ProjectData/projectSearch.ts";
 import { loadSuperworkProject } from "../../src/ProjectData/localWorkspaceData.ts";
+import { createTestSnakeProject } from "../support/test-snake-project.mjs";
 
 const execFileAsync = promisify(execFile);
-const snakeRoot = path.resolve(process.cwd(), "../../Test Snake");
-
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "superwork-project-search-"));
   const projectDir = path.join(root, "fixture");
@@ -30,34 +29,17 @@ async function fixture(t) {
   delete process.env.SUPERWORK_EMBEDDING_API_KEY;
   clearProjectSearchCachesForTests();
   await mkdir(projectDir, { recursive: true });
-  await Promise.all([".Superwork", "Frontend", "Backend"].map(item => cp(path.join(snakeRoot, item), path.join(projectDir, item), { recursive: true })));
-  const projectRecordPath = path.join(projectDir, ".Superwork/project.json");
-  const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 8;
-  projectRecord.purposeMarkdown = "Test project for search";
-  delete projectRecord.descriptionMarkdown;
-  await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
-  const environmentDir = path.join(projectDir, ".Superwork/environments");
-  for (const name of await readdir(environmentDir)) {
-    const environmentPath = path.join(environmentDir, name);
-    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
-    environment.dependencies = [];
-    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
-  }
-  const plan = {
-    schemaVersion: 6,
-    roadmap: { milestones: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
-    launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", milestoneIds: ["fixture-roadmap-task"], tasks: [{ id: "fixture-launch-task", title: "Fixture launch task", details: "Version-specific searchable details.", milestoneIds: ["fixture-roadmap-task"], acceptanceCriteria: ["The local snapshot is searchable."], status: "planned", relatedDocuments: [], testTargets: [], acceptanceEvidence: [] }] } },
-  };
-  await writeFile(path.join(projectDir, ".Superwork/roadmap.json"), `${JSON.stringify(plan, null, 2)}\n`);
+  await createTestSnakeProject(projectDir);
   await execFileAsync("git", ["init", "-q"], { cwd: projectDir });
   await execFileAsync("git", ["config", "user.email", "search-test@example.invalid"], { cwd: projectDir });
   await execFileAsync("git", ["config", "user.name", "Search Test"], { cwd: projectDir });
   await execFileAsync("git", ["add", "."], { cwd: projectDir });
   await execFileAsync("git", ["commit", "-qm", "fixture"], { cwd: projectDir });
   await execFileAsync("git", ["tag", "v-search-fixture"], { cwd: projectDir });
+  const planPath = path.join(projectDir, ".Superwork/roadmap.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8"));
   plan.launchPlans.current.overview = "The current plan has a distinct searchable overview.";
-  await writeFile(path.join(projectDir, ".Superwork/roadmap.json"), `${JSON.stringify(plan, null, 2)}\n`);
+  await writeFile(planPath, `${JSON.stringify(plan, null, 2)}\n`);
   t.after(async () => {
     clearProjectSearchCachesForTests();
     globalThis.fetch = previous.fetch;

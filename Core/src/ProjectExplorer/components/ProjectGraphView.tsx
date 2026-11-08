@@ -15,7 +15,7 @@ import { GRAPH_LABEL_FONT_SIZE, GRAPH_LABEL_MAX_WIDTH, GRAPH_LABEL_LINE_HEIGHT, 
 type GraphBounds = { width: number; height: number; aspectRatio: number };
 type ReadyLayout = { graph: ElkNode; errors: string[] };
 type ReadyGraphLayout = { graphData: ProjectGraph; environmentId?: string; layout: ReadyLayout };
-type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string };
+type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
 type GraphViewTransform = { zoom: number; panX: number; panY: number };
 type GraphPointerDrag = { pointerId: number; startX: number; startY: number; panX: number; panY: number; moved: boolean; minPanX: number; maxPanX: number; minPanY: number; maxPanY: number };
 const MIN_GRAPH_ZOOM = 0.35;
@@ -299,7 +299,8 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
       "elk.padding": "[top=24,left=8,bottom=8,right=8]",
       "elk.spacing.nodeNode": "3",
     },
-    children: orderEnvironmentInterfaces(graph.interfaces.filter(item => item.definitionDomainId === domain.id)).map(iface => {
+    children: [
+      ...orderEnvironmentInterfaces(graph.interfaces.filter(item => item.definitionDomainId === domain.id)).map(iface => {
       const card = interfaceCardLayout(iface.title, maxCardWidth);
       const boundaryInterface = providedBoundaryById.get(iface.interfaceId);
       return {
@@ -310,7 +311,8 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         superworkTitle: iface.title,
         ...(boundaryInterface ? { superworkBoundary: true } : {}),
       } as ElkNode;
-    }),
+      }),
+    ],
   }));
   const domainIds = new Set(domains.map(domain => domain.id));
   const internalEdges: ElkExtendedEdge[] = graph.communications.flatMap(call => {

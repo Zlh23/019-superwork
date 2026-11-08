@@ -163,6 +163,7 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
       <div role="listbox" aria-label="版本">
         {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)} onPointerEnter={event => showVersionSummary(event, [option.summary, option.overview].filter(Boolean).join("\n\n"))} onPointerLeave={() => setHoveredSummary(null)} onFocus={event => showVersionSummary(event, [option.summary, option.overview].filter(Boolean).join("\n\n"))} onBlur={() => setHoveredSummary(null)}>
           <span className="project-plan-version-select__option-heading"><strong>{option.version}</strong>{option.isNew ? <small>New</small> : null}</span>
+          <span className="project-plan-version-select__option-summary">{option.summary}</span>
         </button>)}
       </div>
       {versionsLoading ? <p className="project-plan-version-select__message">正在读取上一版本…</p>

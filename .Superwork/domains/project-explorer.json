@@ -87,11 +87,25 @@
       "sections": [
         {
           "title": "组件契约",
-          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。"
+          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，供任务内容和 Agent 记录区域复用，019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Core/vendor/021-FAE 锁定在提交 5aa3b54，npm 包从该锁定源码路径引入。通用交互能力归 FAE，项目状态、文案与样式归 019。"
         },
         {
           "title": "组件回调契约",
           "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记一条 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。"
+        }
+      ]
+    },
+    {
+      "id": "vendor-submodule-diagram",
+      "title": "Vendor 子模块图示",
+      "sections": [
+        {
+          "title": "Vendor 子模块登记与边界",
+          "contentMarkdown": "外部子模块固定放在所属 Environment 的 `vendor/` 目录下；其中每个直接文件或文件夹代表一个子模块。只识别直接子项名称与类型，不遍历子模块内部，因此子模块源码不计入 019 的 Domain 源码清单。\n\n每个实际使用子模块的 Domain 都在自己的文档中通过 `vendorModules` 登记模块名称、用途说明和使用方式。源码或依赖配置中发现了模块使用，但 Domain 没有登记时属于文档结构错误；`vendor/` 中没有被任何 Domain 登记使用的模块也属于文档结构错误。"
+        },
+        {
+          "title": "Environment 图呈现",
+          "contentMarkdown": "Environment 图不创建 Vendor Domain、Vendor 外框或独立连线。每个 Domain 在框内显示其 `vendorModules` 中实际使用的子模块八边形标签；标签贴在使用它的 Domain 上，多个 Domain 使用同一模块时各自显示该标签。\n\n悬停或键盘聚焦标签时，使用全局浮动提示显示模块用途和该 Domain 的使用方式。标签不展示子模块内部实现，也不改变普通 Domain、Interface 的关系连线。"
         }
       ]
     }
@@ -184,6 +198,13 @@
           "outputExample": "<div className=\"source-reader\"><header><h3>Core/src/ProjectExplorer/ProjectGraphView.tsx</h3></header><pre><code><span data-source-line=\"42\">…</span></code></pre></div>"
         }
       ]
+    }
+  ],
+  "vendorModules": [
+    {
+      "name": "021-FAE",
+      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Core/vendor/021-FAE Git 子模块固定版本。",
+      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；项目列表、当前选择、加载状态与行为由 ProjectExplorer 提供。"
     }
   ]
 }

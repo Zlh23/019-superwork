@@ -1,5 +1,5 @@
 import type { ElkExtendedEdge, ElkNode } from "elkjs";
-import type { ProjectGraph } from "@/ProjectData/localWorkspaceContract";
+import type { ProjectGraph, SuperworkVendorModule } from "@/ProjectData/localWorkspaceContract";
 import { sortByName } from "@/ProjectExplorer/nameOrder";
 import { DISTRIBUTION_PALETTE } from "@/ProjectExplorer/domainColors";
 import { edgePath, findLayoutEdge, findLayoutNode, labelPosition } from "./elkGraphLayout";
@@ -13,7 +13,7 @@ import {
   type Point,
 } from "./projectGraphUtils";
 
-type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string };
+type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
 type EdgeColors = { source: string; target: string };
 
 function ProjectCommunicationLabel({ x, y, width, label }: { x: number; y: number; width: number; label: string }) {
@@ -59,10 +59,34 @@ function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes
   </g>;
 }
 
-function DomainContents({ node, offset, name, accent, onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
+function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkVendorModule[]; domain: { x: number; y: number; width: number; height: number }; accent: string }) {
+  return <g className="project-graph__vendor-modules">
+    {modules.map((module, index) => {
+      const title = module.name;
+      const tagWidth = (name: string) => Math.max(56, Math.min(128, measureTextWidth(name, GRAPH_LABEL_FONT_SIZE) + 16));
+      const width = tagWidth(title), height = 18;
+      const x = domain.x + 8 + modules.slice(0, index).reduce((sum, item) => sum + tagWidth(item.name) + 4, 0);
+      const y = domain.y - height + 4;
+      const cut = Math.min(8, width * .16, height * .3);
+      const points = [
+        [x + cut, y], [x + width - cut, y], [x + width, y + cut], [x + width, y + height - cut],
+        [x + width - cut, y + height], [x + cut, y + height], [x, y + height - cut], [x, y + cut],
+      ].map(([pointX, pointY]) => `${pointX},${pointY}`).join(" ");
+      const tooltip = `${module.descriptionMarkdown}\n\n使用方式：\n${module.usageMarkdown}`;
+      return <g key={`${module.name}:${module.path}`} className="project-graph__vendor-module-node" aria-label={`外部模块：${title}`} tabIndex={0} data-hover-tooltip={tooltip}>
+        <polygon points={points} style={{ fill: `${accent}20`, stroke: accent, strokeWidth: 1.4 }}/>
+        <text className="project-graph__interface-title" x={x + width / 2} y={y + 12} textAnchor="middle">{title}</text>
+      </g>;
+    })}
+  </g>;
+}
+
+function DomainContents({ node, offset, name, accent, vendorModules = [], onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; vendorModules?: SuperworkVendorModule[]; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
   const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
+  const interfaces = (node.children || []).filter(child => child.id?.startsWith("interface:"));
   return <g className="project-graph__domain-contents" onClick={event => { if (!onSelectDomain) return; event.stopPropagation(); onSelectDomain(); }}>
-    <InterfaceContents nodes={node.children || []} offset={{ x, y }} accent={accent} onSelectInterface={onSelectInterface}/>
+    <InterfaceContents nodes={interfaces} offset={{ x, y }} accent={accent} onSelectInterface={onSelectInterface}/>
+    <VendorModuleContents modules={vendorModules} domain={{ x, y, width: node.width || 0, height: node.height || 0 }} accent={accent}/>
     <g className={onSelectDomain ? "project-graph__selectable" : undefined} role={onSelectDomain ? "button" : undefined} tabIndex={onSelectDomain ? 0 : undefined} aria-label={onSelectDomain ? `选择 Domain：${name}` : undefined} onClick={onSelectDomain} onKeyDown={event => { if (!onSelectDomain || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectDomain(); }}>
       <text className="project-graph__domain-title" x={x + (node.width || 0) / 2} y={y + 17} textAnchor="middle" style={{ fill: accent }}>{name}</text>
     </g>
@@ -294,6 +318,7 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
       offset={{ x: frameX, y: frameY }}
       name={domain.name}
       accent={domain.accent}
+      vendorModules={domain.vendorModules}
       onSelectDomain={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}
       onSelectInterface={onSelectInterface}
     />)}

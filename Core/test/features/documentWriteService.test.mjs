@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, readdir, realpath as fsRealpath, rename as fsRename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath as fsRealpath, rename as fsRename, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -19,6 +19,7 @@ import {
 import { assertLocalhostMcpRequest } from "../../src/ProjectData/localhostGuard.ts";
 import { loadSuperworkProject } from "../../src/ProjectData/localWorkspaceData.ts";
 import { GET as getProjectRoute } from "../../app/api/project/route.ts";
+import { createTestSnakeProject } from "../support/test-snake-project.mjs";
 
 function deferred() {
   let resolve;
@@ -30,29 +31,13 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-const snakeRoot = path.resolve(process.cwd(), "../../Test Snake");
 const projectsRoot = path.resolve(process.cwd(), "../..");
 
 async function copySnakeUnderCatalog() {
   const catalog = await mkdtemp(path.join(os.tmpdir(), "superwork-catalog-"));
   const projectKey = "tmp-snake-docs";
   const root = path.join(catalog, projectKey);
-  await Promise.all([".Superwork", "Frontend", "Backend"].map(item =>
-    cp(path.join(snakeRoot, item), path.join(root, item), { recursive: true }),
-  ));
-  const projectRecordPath = path.join(root, ".Superwork/project.json");
-  const projectRecord = JSON.parse(await readFile(projectRecordPath, "utf8"));
-  projectRecord.schemaVersion = 8;
-  projectRecord.purposeMarkdown ||= "A project workbench.";
-  delete projectRecord.descriptionMarkdown;
-  await writeFile(projectRecordPath, JSON.stringify(projectRecord, null, 2));
-  const environmentDir = path.join(root, ".Superwork/environments");
-  for (const name of await readdir(environmentDir)) {
-    const environmentPath = path.join(environmentDir, name);
-    const environment = JSON.parse(await readFile(environmentPath, "utf8"));
-    environment.dependencies = [];
-    await writeFile(environmentPath, JSON.stringify(environment, null, 2));
-  }
+  await createTestSnakeProject(root);
   await writeFile(path.join(root, "AGENTS.md"), "# test\n");
   return { catalog, projectKey, root };
 }

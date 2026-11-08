@@ -15,7 +15,9 @@ const nextCli = fileURLToPath(new URL("../node_modules/next/dist/bin/next", impo
 const uiPort = Number(process.env.UI_PORT || "9664");
 const hostname = process.env.UI_HOST || "127.0.0.1";
 
-const child = spawn(process.execPath, [nextCli, "dev", "--hostname", hostname, "--port", String(uiPort)], { env, stdio: "inherit" });
+// Keep a long-lived Turbopack dev session from consuming most of the workstation
+// after repeated project edits. Typechecking and tests run in their own processes.
+const child = spawn(process.execPath, ["--max-old-space-size=4096", nextCli, "dev", "--hostname", hostname, "--port", String(uiPort)], { env, stdio: "inherit" });
 child.once("error", (error) => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });
 child.once("exit", (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); });
 process.once("SIGINT", () => child.kill("SIGINT"));

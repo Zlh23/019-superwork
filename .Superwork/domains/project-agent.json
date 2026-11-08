@@ -11,7 +11,7 @@
       "sections": [
         {
           "title": "流程路由",
-          "contentMarkdown": "`Agent/src/ProjectAgent/Skills/superwork-flow-router/SKILL.md` 按项目 Agent 收到的任务选择实现、维护审查、设计规划、界面修复、质量审查、性能、协作或发布流程。"
+          "contentMarkdown": "`Agent/src/ProjectAgent/Skills/superwork-flow-router/SKILL.md` 按项目 Agent 收到的任务选择实现、维护审查、设计规划、界面修复、质量审查、性能、协作或发布流程。 `superwork-flow-maintenance-review` 承接普通 Plan 任务中的只读项目审查：复用现有项目上下文、文档结构诊断、关系追踪与测试证据动作，结果回报在该任务对话中；审查时不修改项目。"
         },
         {
           "title": "项目实施闭环",

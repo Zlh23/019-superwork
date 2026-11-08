@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { checkTestRunForTag } from "../../scripts/test-run-gate.mjs";
-import { previewTestOutput, readProjectTestRun, resolveCurrentTestCase, resolveTestScopeFiles, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "../../src/ProjectValidation/testRunService.ts";
+import { isGeneratedTestFilePresent, previewTestOutput, readProjectTestRun, resolveCurrentTestCase, resolveTestScopeFiles, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "../../src/ProjectValidation/testRunService.ts";
 import { POST as receiveTestRun } from "../../app/api/test-runs/route.ts";
 import { superworkTest } from "../testKit.mjs";
 
@@ -215,6 +215,25 @@ superworkTest(
     assert.equal(failures.omittedNonPassingCases, 3);
     assert.ok(failures.nonPassingCases.every(item => item.expectedOutput.length <= 400 && item.actualOutput.length <= 400));
     assert.throws(() => selectProjectTestRunDetails(report, { testId: "missing" }), /找不到测试项/u);
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-retired-generated-cases", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "已删除测试文件产生的旧自动生成用例不进入当前有效测试状态；有效文件仍可映射到登记的测试工作目录，历史报告保持可读。" },
+  import.meta.url,
+  "removed generated test files are absent from current test inventory",
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "superwork-retired-test-file-"));
+    try {
+      const existingFile = path.join(root, "Core", "test", "kept.test.mjs");
+      await mkdir(path.dirname(existingFile), { recursive: true });
+      await writeFile(existingFile, "export {};\n", "utf8");
+      assert.equal(await isGeneratedTestFilePresent(root, "test/kept.test.mjs", ["Core"]), true);
+      assert.equal(await isGeneratedTestFilePresent(root, "test/removed.test.mjs", ["Core"]), false);
+      assert.equal(await isGeneratedTestFilePresent(root, "../../outside.test.mjs", ["Core"]), false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   },
 );
 
