@@ -1,6 +1,6 @@
 {
   "id": "project-explorer",
-  "environmentId": "core",
+  "environmentId": "frontend",
   "name": "ProjectExplorer",
   "intro": "负责项目与 Environment/Domain 的关系图、文档详情、源码树和源码阅读器。WorkspaceLayout 使用 ProjectExplorer 的聚合“组件接口”，每个组件在接口表格中作为独立操作行；组件可接收调用方注册的回调并在交互时触发，因此该接口关系以双向箭头表示。项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
   "data": [],
@@ -15,7 +15,7 @@
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。Core 的 ProjectData 边界接口中，“项目 Agent 对话”固定排在顶部，“Superwork 文档 MCP”紧随其后；对端 Environment 折叠容器保持相同顺序。"
+          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。Backend 的 ProjectData 边界接口中，“项目 Agent 对话”固定排在顶部，“Superwork 文档 MCP”紧随其后；对端 Environment 折叠容器保持相同顺序。"
         },
         {
           "title": "选择与呈现",
@@ -87,7 +87,7 @@
       "sections": [
         {
           "title": "组件契约",
-          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，供任务内容和 Agent 记录区域复用，019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Core/vendor/021-FAE 锁定在提交 5aa3b54，npm 包从该锁定源码路径引入。通用交互能力归 FAE，项目状态、文案与样式归 019。"
+          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，供任务内容和 Agent 记录区域复用，019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Frontend/vendor/021-FAE 锁定在提交 5aa3b54，npm 包从该锁定源码路径引入。通用交互能力归 FAE，项目状态、文案与样式归 019。"
         },
         {
           "title": "组件回调契约",
@@ -114,88 +114,56 @@
     {
       "id": "project-explorer-component-api",
       "title": "组件接口",
-      "subtitle": "组件 API",
-      "descriptionMarkdown": "## 描述\nWorkspaceLayout 使用的 ProjectExplorer 聚合组件契约。每一行对应一个组件及其 props、渲染结果与示例。组件接收调用方注册的回调并在交互时触发，因此项目图中该 Interface 与调用 Domain 之间使用双向箭头表示完整契约。",
+      "subtitle": "Environment 与 Domain 视图 / 源码与文档呈现",
+      "descriptionMarkdown": "## 描述\nProjectExplorer 提供项目关系图、Environment/Domain 文档视图、源码目录与详情组件。WorkspaceLayout 组合这些组件并传递选择回调；本接口同时记录跨 Domain 调用的项目展示辅助函数。",
       "operations": [
         {
           "name": "EnvironmentPanel(props)",
-          "input": "{ projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; view: DocumentNavigation; onDocsFocus(target: FocusInput): void }",
+          "input": "EnvironmentPanelProps",
           "output": "ReactElement",
-          "description": "呈现 Environment 选择、关系图与简介；选择环境或图节点时通过 onDocsFocus 导航。",
+          "description": "呈现 Environment 选择器、关系图和环境内 Domain 内容。",
           "inputExample": "<EnvironmentPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} />",
           "outputExample": "<div className=\"env-panel\"><EnvironmentSelector /><EnvironmentDiagram /></div>"
         },
         {
           "name": "DomainPanel(props)",
-          "input": "{ projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; view: DocumentNavigation; onDocsFocus(target: FocusInput): void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (items: FeatureFocus[]) => void; onSelectFeature?: (domainId, kind, feature) => void; onSelectInterface?: (domainId, feature) => void; part?: PanelPart }",
+          "input": "DomainPanelProps",
           "output": "ReactElement",
-          "description": "呈现当前 Domain 的简介、Data、Feature 与 Interface 列表；文档导航、展开项及实体选择由调用方回调控制。",
-          "inputExample": "<DomainPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} openFeatures={openFeatures} onOpenFeaturesChange={saveOpenFeatures} onSelectFeature={showFeature} onSelectInterface={showInterface} part=\"content\" />",
+          "description": "呈现 Domain 概览、Data、Feature 和 Interface 列表。",
+          "inputExample": "<DomainPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} part=\"content\" />",
           "outputExample": "<section className=\"domain-panel\"><DomainOverview /><DataList /><FeatureList /><InterfaceList /></section>"
         },
         {
-          "name": "MarkdownView(props)",
-          "input": "{ markdown: string; className?: string }",
-          "output": "ReactElement",
-          "description": "将 Markdown 渲染为阅读样式的富文本，支持 GFM 表格、列表与任务清单。",
-          "inputExample": "<MarkdownView markdown=\"## 标题\\n\\n- 条目\" className=\"project-description\" />",
-          "outputExample": "<div className=\"markdown-content project-description\"><h2>标题</h2><ul><li>条目</li></ul></div>"
-        },
-        {
           "name": "ProjectGraphView(props)",
-          "input": "{ graph: ProjectGraph; projectPurpose?: string; environmentId?: string; onSelectEnvironment?: (name: string) => void; onSelectDomain?: (id: string) => void; onSelectInterface?: (id: string) => void }",
+          "input": "ProjectGraphViewProps",
           "output": "ReactElement",
-          "description": "渲染项目关系图或指定 Environment 图；项目关系图可在图面上方显示 Roadmap 项目定位卡片，图节点交互回调将选择交给调用方。",
+          "description": "呈现项目定位与 Environment 间的关系图。",
           "inputExample": "<ProjectGraphView graph={graph} projectPurpose={roadmap.purpose} onSelectEnvironment={openEnvironment} />",
-          "outputExample": "<div aria-label=\"项目图\"><section aria-label=\"项目定位\"><h3>项目定位</h3><p>为 Agent 提供项目协作工作台。</p></section><svg><EnvironmentNodes /><CommunicationEdges /></svg></div>"
+          "outputExample": "<div aria-label=\"项目图\"><section aria-label=\"项目定位\">...</section><svg><EnvironmentNodes /><CommunicationEdges /></svg></div>"
         },
         {
-          "name": "InterfaceFeatureDetails(props)",
-          "input": "{ feature: SuperworkInterface }",
-          "output": "ReactElement",
-          "description": "呈现 Interface 简介和“名称、输入、输出”操作表格；悬停操作名称时以浮动提示显示详情，输入与输出也以浮动提示显示示例，列宽可拖动调整。",
-          "inputExample": "<InterfaceFeatureDetails feature={selectedInterface} />",
-          "outputExample": "<section><Description /><table><thead><tr><th>名称</th><th>输入</th><th>输出</th></tr></thead><tbody><tr><td><Title title=\"operation detail tooltip\" /></td><td><Input title=\"input example tooltip\" /></td><td><Output title=\"output example tooltip\" /></td></tr></tbody></table></section>"
+          "name": "buildSourceTree",
+          "input": "(files: string[], lineCounts?: Map<string, number>)",
+          "output": "SourceTreeNode",
+          "description": "把源码路径和行数映射为可折叠的目录树。",
+          "inputExample": "buildSourceTree([\"Backend/src/ProjectData/roadmapService.ts\"], new Map([[\"Backend/src/ProjectData/roadmapService.ts\", 10]]))",
+          "outputExample": "{ name: \"Backend\", children: [{ name: \"src\", children: [...] }] }"
         },
         {
-          "name": "DataDetails(props)",
-          "input": "{ data: SuperworkData }",
-          "output": "ReactElement",
-          "description": "呈现 Data 标题、字段表格和 Markdown 说明。",
-          "inputExample": "<DataDetails data={selectedData} />",
-          "outputExample": "<section aria-label=\"Data 详情\"><header><h2>GridPosition</h2></header><table><tbody><tr><th>row</th><td>number</td><td>是</td><td>行索引</td></tr></tbody></table><MarkdownDescription /></section>"
+          "name": "colorsForDomains",
+          "input": "(names: string[], accents?: Record<string, string>)",
+          "output": "Record<string, string>",
+          "description": "按 Domain 名称和 accent 配置生成稳定颜色映射。",
+          "inputExample": "colorsForDomains([\"ProjectData\", \"ProjectValidation\"], accents)",
+          "outputExample": "{ \"ProjectData\": \"#7c6bd1\", \"ProjectValidation\": \"#d05b83\" }"
         },
         {
-          "name": "FeatureDetails(props)",
-          "input": "{ feature: SuperworkFeature }",
-          "output": "ReactElement",
-          "description": "将 Feature 的限制分节渲染为可独立展开的标题与 Markdown 内容。",
-          "inputExample": "<FeatureDetails feature={selectedFeature} />",
-          "outputExample": "<div className=\"feature-details\"><details><summary>输入边界</summary><MarkdownContent /></details></div>"
-        },
-        {
-          "name": "SourceTree(props)",
-          "input": "{ node: SourceTreeNode; maxLines?: number; selectedPath?: string | null; onFileSelect?: (path: string) => void }",
-          "output": "ReactElement",
-          "description": "递归展示源码目录与文件、行数和选中状态；用户选择文件时调用 onFileSelect。",
-          "inputExample": "<SourceTree node={tree} maxLines={120} selectedPath=\"Core/src/ProjectExplorer/ProjectGraphView.tsx\" onFileSelect={selectSource} />",
-          "outputExample": "<details open><summary>ProjectExplorer</summary><button>ProjectGraphView.tsx · 530 行</button></details>"
-        },
-        {
-          "name": "ProjectDockBar(props)",
-          "input": "{ projects: LocalProjectOption[]; selected: string; loading: boolean; listError?: string; onRefreshProjects(): void; onSelect(id: string): void }",
-          "output": "ReactElement",
-          "description": "展示项目选择、加载与错误状态；刷新或选择项目时调用对应回调。",
-          "inputExample": "<ProjectDockBar projects={projects} selected=\"019-superwork\" loading={false} onRefreshProjects={refresh} onSelect={selectProject} />",
-          "outputExample": "<div role=\"group\" aria-label=\"选择项目\"><button aria-haspopup=\"listbox\">019 Superwork</button></div>"
-        },
-        {
-          "name": "SourceReader(props)",
-          "input": "{ refreshKey?: number; currentSourceFiles?: string[]; selectedFilePath?: string; sourceProject?: string; readCurrentSource?: boolean; targetSourceLine?: number | null; onDiagnosticError?: (message: string) => void }",
-          "output": "ReactElement",
-          "description": "选中文件后按需读取源码，提供语法高亮并定位指定行；读取失败时通过 onDiagnosticError 报告。",
-          "inputExample": "<SourceReader currentSourceFiles={files} selectedFilePath=\"Core/src/ProjectExplorer/ProjectGraphView.tsx\" sourceProject=\"019-superwork\" readCurrentSource targetSourceLine={42} onDiagnosticError={setError} />",
-          "outputExample": "<div className=\"source-reader\"><header><h3>Core/src/ProjectExplorer/ProjectGraphView.tsx</h3></header><pre><code><span data-source-line=\"42\">…</span></code></pre></div>"
+          "name": "compareEntity",
+          "input": "(current?: { id: string }, previous?: { id: string })",
+          "output": "DocumentChange | undefined",
+          "description": "比较当前与上一版本的单个实体，返回新增、删除、修改或无变化。",
+          "inputExample": "compareEntity(currentFeature, previousFeature)",
+          "outputExample": "{ kind: \"modified\", changedFields: [\"sections\"] }"
         }
       ]
     }
@@ -203,7 +171,9 @@
   "vendorModules": [
     {
       "name": "021-FAE",
-      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Core/vendor/021-FAE Git 子模块固定版本。",
+      "path": "Frontend/vendor/021-FAE",
+      "entryType": "directory",
+      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
       "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；项目列表、当前选择、加载状态与行为由 ProjectExplorer 提供。"
     }
   ]

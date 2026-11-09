@@ -1,0 +1,50 @@
+{
+  "name": "019-superwork-frontend",
+  "version": "1.9.0-alpha",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/prepare-environments.mjs",
+    "dev": "node scripts/dev.mjs",
+    "predesktop:dev": "node scripts/prepare-environments.mjs",
+    "desktop:dev": "node src/WorkspaceLayout/Desktop/desktop-dev.mjs",
+    "desktop:install-launcher": "node scripts/install-desktop-launcher.mjs",
+    "prebuild": "node scripts/prepare-environments.mjs",
+    "build": "node scripts/build.mjs",
+    "prestart": "node scripts/prepare-environments.mjs",
+    "start": "node scripts/dev.mjs start",
+    "release:tag": "node scripts/release-tag.mjs",
+    "prelint": "node scripts/prepare-environments.mjs",
+    "lint": "eslint .",
+    "pretypecheck": "node scripts/prepare-environments.mjs",
+    "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/prepare-environments.mjs",
+    "test": "node test/run-tests.mjs"
+  },
+  "dependencies": {
+    "@021/frontend-engine-ui": "file:vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "elkjs": "^0.12.1",
+    "mcp-handler": "^2.3.0",
+    "next": "16.3.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "electron": "^45.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.5",
+    "jsdom": "^30.1.3",
+    "tailwindcss": "^4",
+    "tsx": "^4.20.0",
+    "typescript": "^5"
+  }
+}

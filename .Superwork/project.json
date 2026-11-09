@@ -2,44 +2,49 @@
   "schemaVersion": 8,
   "id": "019-superwork",
   "name": "019 Superwork",
-  "startupInstructionsMarkdown": "需要 Node.js 和 npm。在项目根目录运行 `npm --prefix Core install`，然后运行 `npm --prefix Core run dev`。Core 默认只绑定本机 `127.0.0.1:9664`：UI 为 `http://127.0.0.1:9664`，共享 MCP Streamable HTTP 端点为 `http://127.0.0.1:9664/api/mcp`。桌面开发入口为 `npm --prefix Core run desktop:dev`，需要可用的 Linux 图形桌面会话。\n\n## Codex / Cursor 共用 MCP\n\n1. 先启动 Core（上一节的 `npm --prefix Core run dev`）。\n2. 在 Cursor 的 MCP 配置或 Codex 的 MCP 配置中添加同一 Streamable HTTP URL（不要使用 stdio 或旧版 HTTP+SSE）：\n\n```json\n{\n  \"mcpServers\": {\n    \"019-superwork\": {\n      \"url\": \"http://127.0.0.1:9664/api/mcp\"\n    }\n  }\n}\n```\n\n3. 两个客户端各自建立连接，读写都进入同一 Core 进程。Core 按项目串行处理补丁：每个补丁都在最新文档上应用、校验并原子提交，不需要 Agent 传 revision。修改不同字段的并发补丁会依次合并；写入同一字段时，后执行的补丁生效。\n4. 可用工具：`list_projects` 列出项目，`read_project_map` 读取精简索引，`read_entity` 读取一个实体，`apply_project_patch` 按稳定 ID 提交局部变更。编辑现有实体时优先用 `set_field`，只发送变化的字段；新增实体再使用完整实体。写入不接收整份 JSON；Interface 定义和项目图绑定在同一补丁中同步。\n\n## Agent 使用 Skill\n\n使用 Agent 处理本项目时，先阅读 `Agent/src/SuperworkSkills/superwork-project-workflow/SKILL.md`。其中说明了如何读取项目与 Domain 文档、定位 Environment 源码、准确维护 Interface 关系，以及通过 MCP 安全更新 Superwork 文档。",
+  "startupInstructionsMarkdown": "首次使用时分别安装两套依赖：`npm --prefix Backend install` 与 `npm --prefix Frontend install`。在仓库根目录运行 `npm --prefix Frontend run dev`，启动协调器会先启动或复用 Backend（`127.0.0.1:9666`），再启动 Next.js Frontend（`127.0.0.1:9664`）；打开 http://127.0.0.1:9664。桌面入口使用 `npm --prefix Frontend run desktop:dev`，同样会启动或复用 Backend，然后打开 Electron 窗口。需要独立运行时，可执行 `npm --prefix Backend run dev`，再执行 `npm --prefix Frontend run dev`。Backend 持有 `Backend/.env.local`，并负责项目文档读写、校验、搜索、测试、Agent/MCP 和本机 API；Frontend 通过同源路由代理向 Backend 发 HTTP 请求。质量检查：`npm --prefix Backend run typecheck`、`npm --prefix Frontend run typecheck`、`npm --prefix Frontend run lint`、`npm --prefix Frontend test`。完整项目测试要求 Frontend 与 Backend 均在线，以便检查 HTTP 边界并上报结果。项目文档只通过本机 Streamable HTTP MCP 更新。",
   "environmentIds": [
-    "core",
-    "agent"
+    "agent",
+    "frontend",
+    "backend"
   ],
   "projectGraph": {
     "environments": [
       {
-        "id": "core",
-        "name": "Core"
-      },
-      {
         "id": "agent",
         "name": "Agent"
+      },
+      {
+        "id": "frontend",
+        "name": "Frontend"
+      },
+      {
+        "id": "backend",
+        "name": "Backend"
       }
     ],
     "domains": [
       {
         "id": "project-explorer",
-        "environmentId": "core",
+        "environmentId": "frontend",
         "name": "ProjectExplorer",
         "accent": "#168BC2"
       },
       {
         "id": "workspace-layout",
-        "environmentId": "core",
+        "environmentId": "frontend",
         "name": "WorkspaceLayout",
         "accent": "#D58A27"
       },
       {
         "id": "project-data",
-        "environmentId": "core",
+        "environmentId": "backend",
         "name": "ProjectData",
         "accent": "#8b79d6"
       },
       {
         "id": "project-validation",
-        "environmentId": "core",
+        "environmentId": "backend",
         "name": "ProjectValidation",
         "accent": "#c45f81"
       },
@@ -54,6 +59,12 @@
         "environmentId": "agent",
         "name": "ProjectAgent",
         "accent": "#3B9D9A"
+      },
+      {
+        "id": "project-test-view",
+        "environmentId": "frontend",
+        "name": "ProjectTestView",
+        "accent": "#d88324"
       }
     ],
     "interfaces": [
@@ -67,24 +78,6 @@
         ]
       },
       {
-        "interfaceId": "local-project-list",
-        "definitionDomainId": "project-data",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          }
-        ]
-      },
-      {
-        "interfaceId": "project-workspace-session",
-        "definitionDomainId": "project-data",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          }
-        ]
-      },
-      {
         "interfaceId": "project-explorer-component-api",
         "definitionDomainId": "project-explorer",
         "callers": [
@@ -93,15 +86,6 @@
           }
         ],
         "bidirectional": true
-      },
-      {
-        "interfaceId": "test-window-component",
-        "definitionDomainId": "project-validation",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          }
-        ]
       },
       {
         "interfaceId": "project-validation-test-runs",
@@ -131,15 +115,6 @@
         ]
       },
       {
-        "interfaceId": "previous-project-document-snapshot-api",
-        "definitionDomainId": "project-data",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          }
-        ]
-      },
-      {
         "interfaceId": "project-agent-conversation",
         "definitionDomainId": "project-data",
         "callers": [
@@ -150,6 +125,45 @@
             "domainId": "main-agent"
           }
         ]
+      },
+      {
+        "interfaceId": "test-window-component",
+        "definitionDomainId": "project-test-view",
+        "callers": [
+          {
+            "domainId": "workspace-layout"
+          }
+        ]
+      },
+      {
+        "interfaceId": "frontend-backend-http-api",
+        "definitionDomainId": "project-data",
+        "callers": [
+          {
+            "domainId": "workspace-layout"
+          },
+          {
+            "domainId": "project-test-view"
+          }
+        ]
+      },
+      {
+        "interfaceId": "codex-cli-app-server",
+        "definitionDomainId": "project-data",
+        "callers": [],
+        "providerExternalEnvironmentId": "codex-cli-app-server"
+      },
+      {
+        "interfaceId": "github-history-access",
+        "definitionDomainId": "project-data",
+        "callers": [],
+        "providerExternalEnvironmentId": "github-history-provider"
+      },
+      {
+        "interfaceId": "optional-embedding-http-api",
+        "definitionDomainId": "project-data",
+        "callers": [],
+        "providerExternalEnvironmentId": "project-embedding-provider"
       }
     ],
     "callbackRelations": [],
@@ -157,8 +171,20 @@
       {
         "id": "project-test-runner",
         "name": "被测项目测试进程"
+      },
+      {
+        "id": "codex-cli-app-server",
+        "name": "Codex CLI app-server"
+      },
+      {
+        "id": "github-history-provider",
+        "name": "GitHub 历史版本服务"
+      },
+      {
+        "id": "project-embedding-provider",
+        "name": "Embedding HTTP 服务（可选）"
       }
     ]
   },
-  "purposeMarkdown": "019 Superwork 帮助人和 Agent 一起规划、推进项目。它把项目目标、重要决定和阶段任务整理在一处，让双方看清项目要做什么、进展如何，以及下一步该完成什么。"
+  "purposeMarkdown": "019 Superwork 是人和 Agent 共同规划、执行并核验项目工作的工作台。项目目标、里程碑、当前任务、决策和文档结构集中保存；Agent 可按任务协作，人员可查看进度、项目关系与测试证据。"
 }

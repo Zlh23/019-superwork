@@ -1,0 +1,17 @@
+{
+  "id": "frontend",
+  "name": "Frontend",
+  "file": "environments/frontend.json",
+  "introduction": "为人和 Agent 提供项目工作台、关系图、文档阅读、项目测试界面及桌面入口。Frontend 通过独立的 Backend HTTP 服务读取项目数据与提交操作。",
+  "dependencies": [
+    "Node.js",
+    "Next.js",
+    "React",
+    "021 Frontend Architecture Engine"
+  ],
+  "domainIds": [
+    "project-explorer",
+    "workspace-layout",
+    "project-test-view"
+  ]
+}

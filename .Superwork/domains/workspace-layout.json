@@ -1,6 +1,6 @@
 {
   "id": "workspace-layout",
-  "environmentId": "core",
+  "environmentId": "frontend",
   "name": "WorkspaceLayout",
   "intro": "作为工作台组合入口，管理分栏结构、已保存比例、文档焦点导航与项目任务/Plan；消费 ProjectData 的项目状态和计划数据，并组合 ProjectExplorer 的图表、详情、源码视图及 ProjectValidation 的测试浮窗。项目定位由项目任务数据提供，在项目图上方展示。",
   "data": [
@@ -120,7 +120,7 @@
       "sections": [
         {
           "title": "启动方式",
-          "contentMarkdown": "`desktop:dev` 检查 Linux 图形桌面与依赖，复用或启动 Next.js UI，再启动 Electron 窗口。UI 与 Electron 运行在本机；项目数据由 Core 的 Node.js API 提供。"
+          "contentMarkdown": "`desktop:dev` 检查 Linux 图形桌面与依赖，复用或启动 Next.js UI，再启动 Electron 窗口。UI 与 Electron 运行在本机；项目数据由 Backend 的 Node.js API 提供。"
         },
         {
           "title": "生命周期",
@@ -228,7 +228,7 @@
       "sections": [
         {
           "title": "字号角色",
-          "contentMarkdown": "Core 界面文本统一使用全局五档字号变量：20px 用于主标题，16px 用于区块标题，14px 用于正文，12px 用于辅助信息，10px 用于紧凑信息。项目里程、Plan、关系图、Environment/Domain 文档、测试窗口、工具栏和源码阅读器按内容角色选择，不为单个控件临时创建字号。"
+          "contentMarkdown": "Backend 界面文本统一使用全局五档字号变量：20px 用于主标题，16px 用于区块标题，14px 用于正文，12px 用于辅助信息，10px 用于紧凑信息。项目里程、Plan、关系图、Environment/Domain 文档、测试窗口、工具栏和源码阅读器按内容角色选择，不为单个控件临时创建字号。"
         },
         {
           "title": "图标与图表",
@@ -241,7 +241,9 @@
   "vendorModules": [
     {
       "name": "021-FAE",
-      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Core/vendor/021-FAE Git 子模块固定版本。",
+      "path": "Frontend/vendor/021-FAE",
+      "entryType": "directory",
+      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
       "usageMarkdown": "ScrollFadeViewport 适配器使用 @021/frontend-engine-ui/ScrollFadeViewport 承载任务内容与 Agent 记录区域；工作台布局、尺寸与视觉样式由 WorkspaceLayout 提供。"
     }
   ]

@@ -20,21 +20,46 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: Core/package-lock.json
+          cache-dependency-path: |
+            Frontend/package-lock.json
+            Backend/package-lock.json
+      - name: Install Backend dependencies
+        run: npm ci
+        working-directory: Backend
       - name: Install dependencies
         run: npm ci
-        working-directory: Core
-      - name: Typecheck
+        working-directory: Frontend
+      - name: Start workbench services
+        run: |
+          setsid npm --prefix Frontend run dev > /tmp/019-superwork.log 2>&1 &
+          echo $! > /tmp/019-superwork.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:9666/health > /dev/null && curl --fail --silent http://127.0.0.1:9664/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/019-superwork.log
+          exit 1
+      - name: Typecheck Backend
         run: npm run typecheck
-        working-directory: Core
+        working-directory: Backend
+      - name: Typecheck Frontend
+        run: npm run typecheck
+        working-directory: Frontend
       - name: Lint
         run: npm run lint
-        working-directory: Core
+        working-directory: Frontend
       - name: Run full test suite
         run: npm test
-        working-directory: Core
+        working-directory: Frontend
+      - name: Stop workbench services
+        if: always()
+        run: if [ -f /tmp/019-superwork.pid ]; then kill -- "-$(cat /tmp/019-superwork.pid)" || true; fi

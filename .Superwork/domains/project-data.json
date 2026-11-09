@@ -1,8 +1,8 @@
 {
   "id": "project-data",
-  "environmentId": "core",
+  "environmentId": "backend",
   "name": "ProjectData",
-  "intro": "负责本地项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Launch Plan，通过本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。比较模式开启时按需读取上一已发布 Tag 的不可变文档快照，供工作台比较右侧文档；不读取源码正文用于版本比较。向 WorkspaceLayout 提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
+  "intro": "负责本机项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Plan，通过 Backend HTTP API 与本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。比较模式开启时按需读取上一已发布 Tag 的不可变文档快照，供工作台比较右侧文档；不读取源码正文用于版本比较。向 Frontend 工作台提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
   "data": [
     {
       "id": "local-project-catalog",
@@ -46,7 +46,7 @@
           "name": "schemaVersion",
           "type": "number",
           "required": true,
-          "description": "当前项目记录结构版本（7）；读取时必须与 Core 当前契约完全一致。"
+          "description": "当前项目记录结构版本（7）；读取时必须与 Backend 当前契约完全一致。"
         },
         {
           "name": "id",
@@ -330,7 +330,7 @@
       "id": "project-search-embedding-cache",
       "title": "项目搜索向量缓存",
       "subtitle": "Embedding 文档向量",
-      "descriptionMarkdown": "持久化的语义搜索文档向量记录。文档原文不写入向量缓存；条目键、内容哈希和模型契约用于判断向量能否复用。",
+      "descriptionMarkdown": "持久化的语义搜索文档向量记录。文档原文不写入向量缓存；条目键、内容哈希和模型契约用于判断向量能否复用。通过 `SUPERWORK_EMBEDDING_CACHE_DIR` 指定缓存根目录；未设置时写入 `$XDG_CACHE_HOME/superwork/embeddings/`，或默认 `~/.cache/superwork/embeddings/`。其下按项目、端点、模型和维度生成 namespace 子目录，每个向量以条目键哈希命名为 JSON 文件。",
       "fields": [
         {
           "name": "schemaVersion",
@@ -430,7 +430,7 @@
       "id": "project-agent-thread-assignment",
       "title": "项目 Agent 会话索引",
       "subtitle": "projectKey → projectPath + taskId → Codex threadId",
-      "descriptionMarkdown": "Core 用户状态目录中的任务级索引，不写入源码仓库或项目文档。每个 projectKey 对应已验证的项目根目录 projectPath，并以当前 Plan 的稳定 taskId 为键保存 threadId 与最近成功创建/恢复时间；不同任务拥有独立 Codex thread。索引不保存对话内容、提示词或源码，对话历史由 Codex app-server 持久化。",
+      "descriptionMarkdown": "Backend 用户状态目录中的任务级索引文件 `project-agent-task-threads.json`，不写入源码仓库或项目文档。Windows 路径为 `%LOCALAPPDATA%/019 Superwork/state/019-superwork/project-agent-task-threads.json`；其他平台使用 `$XDG_STATE_HOME/019-superwork/project-agent-task-threads.json`，未设置时为 `~/.local/state/019-superwork/project-agent-task-threads.json`。每个 projectKey 对应已验证的项目根目录 projectPath，并以当前 Plan 的稳定 taskId 为键保存 threadId 与最近成功创建/恢复时间；不同任务拥有独立 Codex thread。索引不保存对话内容、提示词或源码，对话历史由 Codex app-server 持久化。",
       "fields": [
         {
           "name": "schemaVersion",
@@ -469,6 +469,32 @@
           "description": "该任务 thread 最近一次成功登记或更新的时间。"
         }
       ]
+    },
+    {
+      "id": "global-project-agent-configuration",
+      "title": "全局项目 Agent 配置",
+      "subtitle": "schemaVersion · model · reasoningEffort",
+      "descriptionMarkdown": "Backend 用户状态目录中的独立全局配置文件，与按项目/任务保存的 thread 索引分开。配置应用于现有和新建的所有项目 Agent thread。文件由临时文件原子替换写入并使用受限文件权限。\n\n文件名为 `project-agent-threads.json.agent-configuration.json`，位于 Backend 状态目录下的 `019-superwork/`：Windows 使用 `%LOCALAPPDATA%/019 Superwork/state/019-superwork/`；其他平台使用 `$XDG_STATE_HOME/019-superwork/`，未设置 XDG_STATE_HOME 时为 `~/.local/state/019-superwork/`。",
+      "fields": [
+        {
+          "name": "schemaVersion",
+          "type": "number",
+          "required": true,
+          "description": "配置结构版本，当前为 1。"
+        },
+        {
+          "name": "configuration.model",
+          "type": "string",
+          "required": true,
+          "description": "当前 Codex app-server 可用模型列表中的模型 ID。"
+        },
+        {
+          "name": "configuration.reasoningEffort",
+          "type": "string",
+          "required": true,
+          "description": "所选模型支持的推理强度。"
+        }
+      ]
     }
   ],
   "features": [
@@ -478,7 +504,7 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择后，Core 读取项目、Environment 与 Domain 文档生成工作台快照。特殊 Vendor Domain 将 Environment/vendor/ 下的直接文件或文件夹作为子模块条目读取，不展开子仓库内部；若目录存在子项但文档未声明 Vendor Domain，会报告结构警告。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
+          "contentMarkdown": "项目选择后，Backend 读取项目、Environment 与 Domain 文档生成工作台快照。特殊 Vendor Domain 将 Environment/vendor/ 下的直接文件或文件夹作为子模块条目读取，不展开子仓库内部；若目录存在子项但文档未声明 Vendor Domain，会报告结构警告。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
         },
         {
           "title": "结构校验",
@@ -518,7 +544,7 @@
         },
         {
           "title": "现状差异",
-          "contentMarkdown": "Core 的业务源码按 `src/<Domain>/` 存放。Next.js 的 `app/api` 只提供 HTTP 路由入口；本地项目发现、文档校验、源码清单与正文读取、文件监听逻辑位于 `src/ProjectData/`。"
+          "contentMarkdown": "Backend 的业务源码按 `src/<Domain>/` 存放。Next.js 的 `app/api` 只提供 HTTP 路由入口；本地项目发现、文档校验、源码清单与正文读取、文件监听逻辑位于 `src/ProjectData/`。"
         },
         {
           "title": "文件读取入口",
@@ -532,11 +558,11 @@
       "sections": [
         {
           "title": "事件传递",
-          "contentMarkdown": "Core 事件流在每次连接或重连时先发送当前快照提示，再发送带项目标识、单调递增修订号与受影响数据范围的变更事件。客户端据范围更新工作台快照、Roadmap、测试记录或项目列表；事件丢失时通过新连接的快照补齐，不依赖手动刷新。"
+          "contentMarkdown": "Backend 事件流在每次连接或重连时先发送当前快照提示，再发送带项目标识、单调递增修订号与受影响数据范围的变更事件。客户端据范围更新工作台快照、Roadmap、测试记录或项目列表；事件丢失时通过新连接的快照补齐，不依赖手动刷新。"
         },
         {
           "title": "监听范围",
-          "contentMarkdown": "监听项目目录清单、项目根目录、.Superwork 文档及 Environment 源码目录；递归监听在嵌套 Git 子仓库边界停止，Vendor 根目录仍监听直接子项增删。Core 的 test-results 运行报告目录属于生成数据，不参与项目快照文件监视。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入通过 ProjectValidation 显式发布 tests 范围事件。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
+          "contentMarkdown": "监听项目目录清单、项目根目录、.Superwork 文档及 Environment 源码目录；递归监听在嵌套 Git 子仓库边界停止，Vendor 根目录仍监听直接子项增删。Backend 的 test-results 运行报告目录属于生成数据，不参与项目快照文件监视。Roadmap 文件变化标记规划数据，项目和源码变化标记工作台快照；测试报告写入通过 ProjectValidation 显式发布 tests 范围事件。短时间内的重复文件事件会合并，SSE 每 20 秒发送 keep-alive。"
         },
         {
           "title": "运行边界",
@@ -580,7 +606,7 @@
       "sections": [
         {
           "title": "写入权威",
-          "contentMarkdown": "Core 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 与 MCP 共用解析、校验和持久化逻辑；Agent 不直接编辑项目的 `.Superwork` 文档文件。"
+          "contentMarkdown": "Backend 进程内的文档服务是 `.Superwork` 的唯一写入权威。UI 与 MCP 共用解析、校验和持久化逻辑；Agent 不直接编辑项目的 `.Superwork` 文档文件。"
         },
         {
           "title": "局部补丁与并发",
@@ -588,7 +614,7 @@
         },
         {
           "title": "首次初始化",
-          "contentMarkdown": "对已有项目目录中尚无 `.Superwork/project.json` 的情况，`initialize_project_documents` 串行生成 Project、Environment、Domain 文档和空 Roadmap，在临时目录用 Core 当前结构校验后一次提交；发现已初始化文档时拒绝覆盖。初始化必须为每个 Environment 提供 `dependencies` 字符串列表；不需要外部前提时传空列表。初始化不猜测 Data、Feature、Interface，理解源码后再用局部补丁逐项登记。"
+          "contentMarkdown": "对已有项目目录中尚无 `.Superwork/project.json` 的情况，`initialize_project_documents` 串行生成 Project、Environment、Domain 文档和空 Roadmap，在临时目录用 Backend 当前结构校验后一次提交；发现已初始化文档时拒绝覆盖。初始化必须为每个 Environment 提供 `dependencies` 字符串列表；不需要外部前提时传空列表。初始化不猜测 Data、Feature、Interface，理解源码后再用局部补丁逐项登记。"
         },
         {
           "title": "边界",
@@ -628,7 +654,7 @@
         },
         {
           "title": "访问与更新",
-          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Core MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 和 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
+          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Backend MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 和 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
         }
       ]
     },
@@ -646,7 +672,7 @@
         },
         {
           "title": "增量索引与缓存",
-          "contentMarkdown": "每次搜索从当前 Superwork 文档及 Roadmap 构建稳定条目摘要；相同内容复用进程内索引与文档向量，文档文本哈希变化时只重算受影响条目，删除条目时清理失效向量。向量缓存同时使用进程内和受限权限的本地持久缓存，按项目命名空间、模型、revision 和维度隔离，写入采用原子替换。缓存目录可通过 `SUPERWORK_EMBEDDING_CACHE_DIR` 指定，默认位于用户缓存目录下的 `superwork/embeddings`；缓存记录不保存原始文档正文。多 Agent 共用一个 Core 进程时共享同一索引与请求去重。"
+          "contentMarkdown": "每次搜索从当前 Superwork 文档及 Roadmap 构建稳定条目摘要；相同内容复用进程内索引与文档向量，文档文本哈希变化时只重算受影响条目，删除条目时清理失效向量。向量缓存同时使用进程内和受限权限的本地持久缓存，按项目命名空间、模型、revision 和维度隔离，写入采用原子替换。缓存目录可通过 `SUPERWORK_EMBEDDING_CACHE_DIR` 指定，默认位于用户缓存目录下的 `superwork/embeddings`；缓存记录不保存原始文档正文。多 Agent 共用一个 Backend 进程时共享同一索引与请求去重。"
         },
         {
           "title": "结果与运行边界",
@@ -678,11 +704,11 @@
       "sections": [
         {
           "title": "项目会话",
-          "contentMarkdown": "每个当前 Plan 任务分别绑定自己的 Codex thread；一个项目可以有多个任务对话，但一个任务在同一时刻只对应一个 thread。项目目录 ID 与 taskId 到 threadId 的映射保存在 Core 用户状态目录，不写入源码仓库或项目文档。执行任务时以已校验的项目根目录作为工作目录，切换任务不会混用对话历史。"
+          "contentMarkdown": "每个当前 Plan 任务分别绑定自己的 Codex thread；一个项目可以有多个任务对话，但一个任务在同一时刻只对应一个 thread。项目目录 ID 与 taskId 到 threadId 的映射保存在 Backend 用户状态目录，不写入源码仓库或项目文档。执行任务时以已校验的项目根目录作为工作目录，切换任务不会混用对话历史。"
         },
         {
           "title": "Codex CLI 运行",
-          "contentMarkdown": "Core 通过 Codex CLI app-server 管理每个任务的持久对话。发送任务消息时由写入连接创建或恢复对应 thread 并启动 turn；查看对话的连接保持只读，只使用 thread/turns/list 读取历史，不调用 thread/read、thread/resume 或 thread/start。每轮对话保留完整历史；Agent turn 不设整体执行超时。唯一的全局模型与推理强度配置从 app-server 动态模型选项校验后持久化，并应用于所有登记的任务 thread；应用失败会向配置界面报告并在后续恢复或发送时重试。CLI 不可用、协议请求失败或本轮执行失败时返回明确状态。"
+          "contentMarkdown": "Backend 通过 Codex CLI app-server 管理每个任务的持久对话。发送任务消息时由写入连接创建或恢复对应 thread 并启动 turn；查看对话的连接保持只读，只使用 thread/turns/list 读取历史，不调用 thread/read、thread/resume 或 thread/start。每轮对话保留完整历史；Agent turn 不设整体执行超时。唯一的全局模型与推理强度配置从 app-server 动态模型选项校验后持久化，并应用于所有登记的任务 thread；应用失败会向配置界面报告并在后续恢复或发送时重试。CLI 不可用、协议请求失败或本轮执行失败时返回明确状态。"
         },
         {
           "title": "工作台与项目委派",
@@ -695,8 +721,8 @@
     {
       "id": "superwork-mcp-api",
       "title": "Superwork 文档 MCP",
-      "subtitle": "POST /api/mcp",
-      "descriptionMarkdown": "## 描述\nCore 本机 Streamable HTTP MCP 为 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Launch Plan 更新及项目混合搜索。新项目先用 initialize_project_documents 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中文/英文关键词与语义召回，返回紧凑的可定位摘录；源码按需读取，搜索本身不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Core 串行校验并提交文档。",
+      "subtitle": "POST /api/mcp · Backend HTTP",
+      "descriptionMarkdown": "## 描述\nBackend 在 `127.0.0.1:9666/api/mcp` 提供本机 Streamable HTTP MCP，为 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Plan 更新、测试控制与项目混合搜索。Frontend 不承载 MCP 业务逻辑，只代理 `/api/mcp` 到 Backend。新项目先用 `initialize_project_documents` 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中英文关键词与语义召回，返回可定位摘录；源码按需读取，搜索不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Backend 串行校验并提交文档。\n\n## 输入\nStreamable HTTP JSON-RPC 请求；方法为 `initialize`、`tools/list` 或 `tools/call`。工具调用输入由当次 MCP Schema 定义，包括 `projectKey`、目标实体与局部补丁。\n\n## 输出\nMCP JSON-RPC 响应封装的工具结果；读取操作返回紧凑项目数据，写入操作返回变更项与结构诊断。无效参数或文档校验失败会返回工具错误，不提交无效文档。\n\n## 输入示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": { \"name\": \"read_project_map\", \"arguments\": { \"projectKey\": \"019-superwork\", \"includeDiagnostics\": true } } }\n```\n\n## 输出示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"result\": { \"content\": [{ \"type\": \"text\", \"text\": \"{\\\"project\\\":{\\\"id\\\":\\\"019-superwork\\\"},\\\"diagnostics\\\":{\\\"errors\\\":[],\\\"warnings\\\":[]}}\" }] } }\n```",
       "operations": [
         {
           "name": "list_projects",
@@ -710,9 +736,9 @@
           "name": "read_project_map",
           "input": "{ projectKey, scope?, includeGraph?, includeDiagnostics? }",
           "output": "ProjectMap",
-          "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引，includeGraph/includeDiagnostics 按需展开关系与诊断。",
+          "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引。includeGraph 返回调用方、定义 Domain 和 providerExternalEnvironmentId；includeDiagnostics 按需展开诊断。",
           "inputExample": "{ projectKey: \"019-superwork\", scope: { kind: \"domain\", id: \"project-data\" }, includeGraph: true, includeDiagnostics: false }",
-          "outputExample": "{ environments: [{ id: \"core\", domains: [{ id: \"project-data\", features: [...], interfaces: [...] }] }], diagnostics: { errors: 0, warnings: 2 } }"
+          "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"codex-cli-app-server\" }], \"interfaces\": [{ \"interfaceId\": \"codex-cli-app-server\", \"definitionDomainId\": \"project-data\", \"callers\": [], \"providerExternalEnvironmentId\": \"codex-cli-app-server\" }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
         },
         {
           "name": "read_entity",
@@ -726,15 +752,15 @@
           "name": "apply_project_patch",
           "input": "{ projectKey, changes }",
           "output": "{ ok, changed, operations, diagnostics: { errors, warnings } }",
-          "description": "在 Core 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields；相关项目图绑定随 Interface、Domain 更新。无需客户端 revision。",
-          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_field\", target: { kind: \"domain\", id: \"project-data\" }, field: \"intro\", value: \"维护项目文档与源码数据。\" }] }",
+          "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields；接口关系可登记 Domain 调用方，或登记 providerExternalEnvironmentId 表示本地定义方调用外部提供方。Environment 与 Domain 调整会同步校验关系和 Interface 绑定。无需客户端 revision。",
+          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"upsert_entity\", domainId: \"project-data\", entityKind: \"interface\", entity: { id: \"codex-cli-app-server\", title: \"Codex CLI app-server JSON-RPC\", operations: [...] }, interfaceBinding: { definitionDomainId: \"project-data\", callers: [], providerExternalEnvironmentId: \"codex-cli-app-server\" } }] }",
           "outputExample": "{ ok: true, changed: [{ kind: \"domain\", id: \"project-data\" }], operations: 1, diagnostics: { errors: 0, warnings: 0 } }"
         },
         {
           "name": "initialize_project_documents",
           "input": "{ projectKey, name, purposeMarkdown, startupInstructionsMarkdown, environments: [{ id, name, introduction, domains: [{ id, name, intro, accent }] }], externalEnvironments? }",
           "output": "{ projectKey, created: string[], diagnostics: { errors, warnings } }",
-          "description": "为已有项目目录中尚无 .Superwork/project.json 的项目创建当前 schema 的 Project、Environment、Domain 文档和空 Roadmap。Core 串行处理，在临时目录校验后原子提交；已初始化项目拒绝覆盖。Data、Feature、Interface 随后通过 apply_project_patch 添加。",
+          "description": "为已有项目目录中尚无 .Superwork/project.json 的项目创建当前 schema 的 Project、Environment、Domain 文档和空 Roadmap。Backend 串行处理，在临时目录校验后原子提交；已初始化项目拒绝覆盖。Data、Feature、Interface 随后通过 apply_project_patch 添加。",
           "inputExample": "{ projectKey: \"Test Snake\", name: \"Test Snake\", purposeMarkdown: \"浏览器贪吃蛇游戏。\", startupInstructionsMarkdown: \"分别启动 Frontend 与 Backend。\", environments: [{ id: \"backend\", name: \"Backend\", introduction: \"游戏服务。\", domains: [{ id: \"snake-service\", name: \"SnakeService\", intro: \"管理对局。\", accent: \"#3698d4\" }] }] }",
           "outputExample": "{ projectKey: \"Test Snake\", created: [\".Superwork/project.json\", \".Superwork/roadmap.json\", \".Superwork/environments/backend.json\", \".Superwork/domains/snake-service.json\"], diagnostics: { errors: 0, warnings: 0 } }"
         },
@@ -750,7 +776,7 @@
           "name": "apply_project_roadmap_patch",
           "input": "{ projectKey: string, patches: JsonPatch[] }",
           "output": "{ projectKey, path, applied: string[] }",
-          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Core 按项目串行校验并提交，无需 revision。使用 `/launchPlans/current/tag` 在发布前指定 alpha-数字.数字 格式的 Tag。",
+          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Backend 按项目串行校验并提交，无需 revision。使用 `/launchPlans/current/tag` 在发布前指定 alpha-数字.数字 格式的 Tag。",
           "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/tag\", value: \"alpha-2.0\" }] }",
           "outputExample": "{ projectKey: \"019-superwork\", path: \".Superwork/roadmap.json\", applied: [\"replace\"] }"
         },
@@ -758,7 +784,7 @@
           "name": "list_project_launch_versions",
           "input": "{ projectKey: string, refresh?: boolean }",
           "output": "{ repository, versions: LaunchVersion[] }",
-          "description": "列出已发布 Tags 与概述；Core 内存缓存，refresh=true 强制更新。",
+          "description": "列出已发布 Tags 与概述；Backend 进程内存缓存，refresh=true 强制更新。",
           "inputExample": "{ projectKey: \"019-superwork\", refresh: true }",
           "outputExample": "{ repository: \"github.com/owner/repo\", versions: [{ tag: \"alpha-2.0\", commit: \"…\", url: \"https://github.com/owner/repo/tree/alpha-2.0\", summary: \"真实项目试用\" }] }"
         },
@@ -776,48 +802,16 @@
           "output": "SearchResponse",
           "description": "对项目文档和计划执行中文/英文加权关键词及 Embedding 语义混合检索，RRF 合并排序。默认搜索全部当前文档与本地 Tag 快照；可按实体类型、Environment/Domain 和计划范围过滤。向量增量缓存，返回有限摘录和实体路径。只索引源码路径，不读取源码正文；只读取本地 Tag 快照，不请求 GitHub。语义服务不可用时返回关键词结果及诊断。",
           "inputExample": "{ projectKey: \"019-superwork\", query: \"项目目录清单如何被读取\", types: [\"feature\", \"operation\", \"source\"], scope: { kind: \"domain\", id: \"project-data\" }, planScope: \"all\", limit: 8 }",
-          "outputExample": "{ retrievalMode: \"hybrid\", total: 3, returned: 3, truncated: false, results: [{ type: \"operation\", id: \"read_entity\", path: \"Core / ProjectData / Superwork 文档 MCP\", matchedField: \"description\", excerpt: \"按 ID 读取实体…\" }] }"
+          "outputExample": "{ \"retrievalMode\": \"hybrid\", \"total\": 1, \"returned\": 1, \"truncated\": false, \"results\": [{ \"type\": \"operation\", \"id\": \"read_entity\", \"path\": \"Backend / ProjectData / Superwork 文档 MCP\", \"matchedField\": \"description\", \"excerpt\": \"按 ID 读取实体…\" }] }"
         }
       ],
       "scope": "external"
     },
     {
-      "id": "local-project-list",
-      "title": "本地项目目录列表",
-      "subtitle": "listLocalProjects",
-      "descriptionMarkdown": "## 描述\n扫描配置的项目根目录，返回含有效 Superwork 文档的项目目录。",
-      "operations": [
-        {
-          "name": "listLocalProjects",
-          "input": "{ root? }",
-          "output": "ProjectOption[]",
-          "description": "root 可覆盖默认项目根目录；无效目录会跳过。",
-          "inputExample": "{\"root\":\"/work\"}",
-          "outputExample": "[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]"
-        }
-      ]
-    },
-    {
-      "id": "project-workspace-session",
-      "title": "项目工作区状态",
-      "subtitle": "useProjectWorkspace",
-      "descriptionMarkdown": "## 描述\n向工作台提供项目列表、当前文档快照、加载状态和刷新操作；内部负责加载、SSE 订阅与更新后刷新。",
-      "operations": [
-        {
-          "name": "useProjectWorkspace",
-          "input": "{ projects }",
-          "output": "WorkspaceState",
-          "description": "提供项目选择、快照读取、目录刷新与加载状态。",
-          "inputExample": "{\"projects\":[{\"id\":\"019-superwork\",\"name\":\"019 Superwork\"}]}",
-          "outputExample": "{\"selected\":\"019-superwork\",\"loading\":false,\"error\":null}"
-        }
-      ]
-    },
-    {
       "id": "project-data-runtime-services",
       "title": "本地项目数据服务",
-      "subtitle": "resolveProjectDirectory / loadSuperworkProject / publishProjectRealtimeEvent",
-      "descriptionMarkdown": "## 描述\nProjectData 向 ProjectValidation 提供受校验的项目目录解析、Superwork 快照读取和项目变更事件发布能力。测试运行服务使用这些操作解析测试目标、检查目标索引，并在结果写入后通知工作台。",
+      "subtitle": "resolveProjectDirectory / loadSuperworkProject / readProjectRoadmap / publishProjectRealtimeEvent",
+      "descriptionMarkdown": "## 描述\nProjectData 向 ProjectValidation 提供项目目录解析、文档快照读取、Roadmap 读取和变更事件发布能力。测试运行服务使用这些操作解析并校验测试目标，并在报告落盘后通知工作台刷新。",
       "operations": [
         {
           "name": "resolveProjectDirectory",
@@ -831,33 +825,25 @@
           "name": "loadSuperworkProject",
           "input": "{ root: absoluteProjectDirectoryPath }",
           "output": "Promise<SuperworkProjectData>",
-          "description": "读取并校验项目索引、Environment、Domain、Feature、Interface 与关系图；供测试运行校验目标 ID。",
+          "description": "读取并校验项目索引、Environment、Domain、Feature、Interface 与关系图，供测试目标索引校验。",
           "inputExample": "await loadSuperworkProject({ root: projectDirectory })",
           "outputExample": "{ project: { id: \"019-superwork\" }, environments: [...], rootErrors: [], rootWarnings: [] }"
+        },
+        {
+          "name": "readProjectRoadmap",
+          "input": "{ projectKey: string }",
+          "output": "Promise<{ projectKey: string, path: \".Superwork/roadmap.json\", document: RoadmapDocument }>",
+          "description": "读取并校验项目里程及当前 Plan；ProjectValidation 在测试运行目标解析、当前 Tag 范围校验时调用。",
+          "inputExample": "await readProjectRoadmap(\"019-superwork\")",
+          "outputExample": "{ projectKey: \"019-superwork\", path: \".Superwork/roadmap.json\", document: { launchPlans: { current: { tag: \"alpha-2.4\", tasks: [] } } } }"
         },
         {
           "name": "publishProjectRealtimeEvent",
           "input": "{ projectKey: string, areas: [\"tests\"] }",
           "output": "void",
-          "description": "测试运行报告落盘后向项目实时事件流发布 tests 变更，通知工作台刷新测试摘要。",
+          "description": "测试结果持久化后发布 tests 变更事件，通知工作台刷新测试摘要。",
           "inputExample": "publishProjectRealtimeEvent(\"019-superwork\", [\"tests\"])",
           "outputExample": "undefined"
-        }
-      ]
-    },
-    {
-      "id": "previous-project-document-snapshot-api",
-      "title": "上一版本文档快照",
-      "subtitle": "GET /api/project/document-comparison",
-      "descriptionMarkdown": "## 描述\n为比较模式读取一个历史 Tag 对应的不可变 Superwork 文档快照。省略 `tag` 时依据当前 Plan 的预分配 Tag 定位紧邻的上一已发布 Tag；提供 `tag` 时读取该历史 Tag。该接口按需读取项目、Environment 和 Domain JSON，并返回项目图、项目里程及 Launch Plan 快照。比较模式只呈现右侧项目文档差异，不比较项目里程、当前 Plan 或源码正文。历史 Tag 不存在，或文档缺失、无效、超出大小限制时返回错误。",
-      "operations": [
-        {
-          "name": "readPreviousProjectDocumentSnapshot",
-          "input": "{ projectKey: string, tag?: string }",
-          "output": "{ previous: ProjectDocumentComparisonSnapshot }",
-          "description": "projectKey 是本地项目目录 ID。省略 tag 时返回上一已发布 Tag；指定 tag 时返回该 Tag，用于将所选历史版本与当前工作区比较。成功时返回基准 Tag、提交 SHA、项目记录及 Environment/Domain 文档；缺少项目标识返回 400，无法读取有效历史快照返回 502。",
-          "inputExample": "{\"projectKey\":\"019-superwork\",\"tag\":\"alpha-1.29\"}",
-          "outputExample": "{\"previous\":{\"tag\":\"alpha-1.29\",\"commit\":\"05e20a5b8c342f71e81f96fdcc3ef5be9f38c738\",\"project\":{\"id\":\"019-superwork\",\"name\":\"019 Superwork\",\"purposeMarkdown\":\"帮助 Agent 与人协作推进项目\",\"startupInstructionsMarkdown\":\"\",\"projectGraph\":{\"environments\":[{\"id\":\"core\",\"name\":\"Core\"}],\"externalEnvironments\":[],\"domains\":[],\"interfaces\":[],\"domainRelations\":[],\"callbackRelations\":[],\"communications\":[]}},\"environments\":[{\"id\":\"core\",\"name\":\"Core\",\"file\":\".Superwork/environments/core.json\",\"introduction\":\"\",\"domains\":[]}],\"roadmap\":[{\"id\":\"version-document-diff\",\"title\":\"查看版本间的文档差异\",\"details\":\"在工作台比较当前工作区文档与上一已发布版本\",\"status\":\"in_progress\"}],\"launchPlan\":{\"tag\":\"alpha-1.29\",\"summary\":\"文档差异\",\"overview\":\"\",\"milestoneIds\":[\"version-document-diff\"],\"tasks\":[]}}}"
         }
       ]
     },
@@ -865,7 +851,7 @@
       "id": "project-agent-conversation",
       "title": "项目 Agent 对话",
       "subtitle": "GET/PUT /api/project/agent · SSE · send_project_agent_message",
-      "descriptionMarkdown": "## 描述\n为工作台、主 Agent 和全局配置窗口提供任务级 Codex 对话能力。Core 只接受已登记项目目录与当前 Plan taskId，并将每个 thread 固定绑定到解析后的项目根目录。工作台读取和订阅保持只读：thread/turns/list 轮询历史并经 SSE 发布可见输入、工作摘要、最终答复和错误，不恢复或启动 thread。主 Agent 委派通过独立写入路径执行并返回最终结果。全局模型配置与任务会话共享此本机 localhost-guarded API。",
+      "descriptionMarkdown": "## 描述\n为工作台、主 Agent 和全局配置窗口提供任务级 Codex 对话能力。Backend 只接受已登记项目目录与当前 Plan taskId，并将每个 thread 固定绑定到解析后的项目根目录。工作台读取和订阅保持只读：thread/turns/list 轮询历史并经 SSE 发布可见输入、工作摘要、最终答复和错误，不恢复或启动 thread。主 Agent 委派通过独立写入路径执行并返回最终结果。全局模型配置与任务会话通过本机 HTTP API 共享。\n\n## 输入\n读取使用 `{ projectKey, taskId }`，实时订阅附加 `events=1`；模型设置使用 JSON `{ model, reasoningEffort }`。\n\n## 输出\n读取返回会话状态和 turns；订阅返回 text/event-stream；配置更新返回已保存的全局模型配置。无效任务返回 400，Codex CLI 不可用返回 503。\n\n## 输入示例\n```json\n{ \"method\": \"GET\", \"path\": \"/api/project/agent?projectKey=019-superwork&taskId=split-core-frontend-backend-environments\" }\n```\n\n## 输出示例\n```json\n{ \"threadReady\": true, \"turns\": [{ \"id\": \"turn-1\", \"status\": \"completed\" }] }\n```",
       "operations": [
         {
           "name": "读取项目对话",
@@ -909,6 +895,284 @@
         }
       ],
       "scope": "external"
+    },
+    {
+      "id": "frontend-backend-http-api",
+      "title": "Frontend–Backend HTTP API",
+      "subtitle": "HTTP · 127.0.0.1:9666",
+      "descriptionMarkdown": "## 描述\nFrontend 通过本机 HTTP API 请求 Backend 的项目、源码、计划、测试状态与测试报告；ProjectTestView 通过测试查询路由读取报告。SSE 路由只推送项目变更通知。",
+      "parsedContract": {
+        "input": "",
+        "output": "",
+        "description": "Frontend 通过本机 HTTP API 请求 Backend 的项目、源码、计划、测试状态与测试报告；ProjectTestView 通过测试查询路由读取报告。SSE 路由只推送项目变更通知。",
+        "inputExample": "",
+        "outputExample": "",
+        "issues": [
+          "缺少「输入」区块",
+          "缺少「输出」区块",
+          "缺少「输入示例」区块",
+          "缺少「输出示例」区块"
+        ]
+      },
+      "operations": [
+        {
+          "name": "listProjects",
+          "input": "GET /api/projects",
+          "output": "{ projects: ProjectSummary[] }",
+          "description": "列出工作区可见的项目。",
+          "inputExample": "GET /api/projects",
+          "outputExample": "{ \"projects\": [{ \"id\": \"019-superwork\", \"name\": \"019 Superwork\" }] }"
+        },
+        {
+          "name": "readWorkspace",
+          "input": "GET /api/project?name={projectKey}",
+          "output": "ProjectSnapshot",
+          "description": "读取选中项目的文档快照与源码清单。",
+          "inputExample": "GET /api/project?name=019-superwork",
+          "outputExample": "{ \"project\": { \"id\": \"019-superwork\" }, \"environments\": [...] }"
+        },
+        {
+          "name": "readSource",
+          "input": "GET /api/project/source?name={projectKey}&path={path}",
+          "output": "{ path: string, content: string }",
+          "description": "按已选择的路径读取单个源码文件正文。",
+          "inputExample": "GET /api/project/source?name=019-superwork&path=Backend/src/server.ts",
+          "outputExample": "{ \"path\": \"Backend/src/server.ts\", \"content\": \"import ...\" }"
+        },
+        {
+          "name": "watchProjectEvents",
+          "input": "GET /api/project/events?name={projectKey} (text/event-stream)",
+          "output": "ProjectEvent stream",
+          "description": "订阅项目、文档或测试数据发生变化的通知。",
+          "inputExample": "GET /api/project/events?name=019-superwork",
+          "outputExample": "event: projects\\ndata: {\"revision\":18}\\n\\nevent: tests\\ndata: {\"revision\":7}"
+        },
+        {
+          "name": "readRoadmapOrLaunchPlan",
+          "input": "GET /api/roadmap?projectKey={projectKey}[&tag={tag}]",
+          "output": "Roadmap and selected Launch Plan",
+          "description": "读取本地 Roadmap/当前 Plan，或指定 Tag 的版本计划。",
+          "inputExample": "GET /api/roadmap?projectKey=019-superwork&tag=alpha-2.3",
+          "outputExample": "{ \"roadmap\": { \"milestones\": [] }, \"launchPlan\": { \"summary\": \"拆分 Backend 运行环境\", \"tasks\": [] } }"
+        },
+        {
+          "name": "readTestRuns",
+          "input": "GET /api/test-runs?projectKey={projectKey}&limit={limit}",
+          "output": "{ runs: TestRunSummary[] }",
+          "description": "读取项目测试运行历史列表。",
+          "inputExample": "GET /api/test-runs?projectKey=019-superwork&limit=20",
+          "outputExample": "{ \"runs\": [] }"
+        },
+        {
+          "name": "readCurrentTestStatus",
+          "input": "GET /api/test-runs/current?projectKey={projectKey}",
+          "output": "CurrentTestStatus",
+          "description": "读取最新测试状态和按层级汇总。",
+          "inputExample": "GET /api/test-runs/current?projectKey=019-superwork",
+          "outputExample": "{ \"projectKey\": \"019-superwork\", \"state\": \"untested\", \"summary\": { \"total\": 0, \"passed\": 0, \"failed\": 0, \"untested\": 0 }, \"cases\": [] }"
+        },
+        {
+          "name": "readTestRun",
+          "input": "GET /api/test-runs/{runId}?projectKey={projectKey}&limit={limit}&offset={offset}",
+          "output": "{ runId: string, cases: TestCaseResult[] }",
+          "description": "分页读取某次项目测试运行的结果。",
+          "inputExample": "GET /api/test-runs/740d8a5b-3a63-4675-94f3-b217caac9f41?projectKey=019-superwork&limit=100&offset=0",
+          "outputExample": "{ \"runId\": \"740d8a5b-3a63-4675-94f3-b217caac9f41\", \"cases\": [] }"
+        },
+        {
+          "name": "readLaunchVersionOptions",
+          "input": "GET /api/roadmap?projectKey={projectKey}&versions=1 | &previous=1&currentTag={tag} | &earlier=1&beforeTag={tag}",
+          "output": "Launch version options",
+          "description": "读取已缓存的 GitHub Tag 概览；需要显式刷新时传 refresh=1，并支持只读上一个版本或更早版本列表。",
+          "inputExample": "GET /api/roadmap?projectKey=019-superwork&versions=1",
+          "outputExample": "{ \"versions\": [{ \"tag\": \"alpha-2.3\", \"summary\": \"拆分运行环境\" }] }"
+        },
+        {
+          "name": "readDocumentComparison",
+          "input": "GET /api/project/document-comparison?projectKey={projectKey}[&tag={tag}]",
+          "output": "Previous project document snapshot",
+          "description": "读取当前版本或所选历史 Tag 的上一版本文档快照。",
+          "inputExample": "GET /api/project/document-comparison?projectKey=019-superwork&tag=alpha-2.3",
+          "outputExample": "{ \"previous\": { \"project\": {}, \"environments\": [] } }"
+        },
+        {
+          "name": "readAgentConversation",
+          "input": "GET /api/project/agent?projectKey={projectKey}&taskId={taskId}",
+          "output": "Project task Agent conversation",
+          "description": "只读读取指定 Plan 任务的 Codex thread 对话快照。",
+          "inputExample": "GET /api/project/agent?projectKey=019-superwork&taskId=consolidate-project-interface-contracts",
+          "outputExample": "{ \"threadReady\": true, \"turns\": [] }"
+        },
+        {
+          "name": "watchAgentConversation",
+          "input": "GET /api/project/agent?projectKey={projectKey}&taskId={taskId}&events=1 (text/event-stream)",
+          "output": "Project task Agent event stream",
+          "description": "订阅指定 Plan 任务对话快照与增量事件。",
+          "inputExample": "GET /api/project/agent?projectKey=019-superwork&taskId=consolidate-project-interface-contracts&events=1",
+          "outputExample": "data: {\"type\":\"snapshot\",\"conversation\":{\"turns\":[]}}"
+        },
+        {
+          "name": "readGlobalAgentSettings",
+          "input": "GET /api/project/agent?settings=1",
+          "output": "Global Agent settings",
+          "description": "读取作用于所有项目任务 Agent 的全局模型与推理强度配置。",
+          "inputExample": "GET /api/project/agent?settings=1",
+          "outputExample": "{ \"model\": \"model-id\", \"reasoningEffort\": \"high\" }"
+        },
+        {
+          "name": "saveGlobalAgentSettings",
+          "input": "PUT /api/project/agent",
+          "output": "Saved global Agent settings",
+          "description": "保存全局模型与推理强度，并将配置应用到项目 Agent threads。",
+          "inputExample": "PUT /api/project/agent { \"model\": \"model-id\", \"reasoningEffort\": \"high\" }",
+          "outputExample": "{ \"model\": \"model-id\", \"reasoningEffort\": \"high\" }"
+        },
+        {
+          "name": "receiveTestRunReport",
+          "input": "POST /api/test-runs",
+          "output": "Test run ingestion result",
+          "description": "接收被测项目测试包提交的结构化测试报告。",
+          "inputExample": "POST /api/test-runs { \"projectKey\": \"test-snake\", \"runId\": \"run-id\", \"cases\": [] }",
+          "outputExample": "{ \"runId\": \"run-id\", \"stored\": true }"
+        }
+      ],
+      "scope": "external"
+    },
+    {
+      "id": "codex-cli-app-server",
+      "title": "Codex CLI app-server JSON-RPC",
+      "subtitle": "stdio · newline-delimited JSON-RPC",
+      "descriptionMarkdown": "## 描述\nProjectData 通过本机 `codex app-server --stdio` 启动 Codex CLI 子进程，以换行分隔的 JSON-RPC 消息完成模型发现、thread 恢复与设置更新、轮询读取和 turn 启动。ProjectData 是调用方，Codex CLI app-server 是外部提供方。",
+      "operations": [
+        {
+          "name": "initialize",
+          "input": "JSON-RPC initialize request",
+          "output": "initialize result",
+          "description": "初始化 app-server 协议会话。",
+          "inputExample": "client.request(\"initialize\", { clientInfo, capabilities })",
+          "outputExample": "{ \"userAgent\": \"codex-cli\" }"
+        },
+        {
+          "name": "model/list",
+          "input": "model/list params",
+          "output": "{ data: Model[] }",
+          "description": "查询可用模型及各模型支持的推理强度。",
+          "inputExample": "client.request(\"model/list\", { includeHidden: false, limit: 100 })",
+          "outputExample": "{ \"data\": [{ \"model\": \"model-id\", \"supportedReasoningEfforts\": [\"medium\"] }] }"
+        },
+        {
+          "name": "thread/start",
+          "input": "thread/start params",
+          "output": "{ thread: Thread }",
+          "description": "为任务创建 Codex thread。",
+          "inputExample": "client.request(\"thread/start\", { cwd, approvalPolicy: \"never\", sandbox: \"workspace-write\" })",
+          "outputExample": "{ \"thread\": { \"id\": \"thread-id\", \"cwd\": \"/project\" } }"
+        },
+        {
+          "name": "thread/resume",
+          "input": "thread/resume params",
+          "output": "{ thread, initialTurnsPage }",
+          "description": "恢复已有 thread 并读取初始历史页。",
+          "inputExample": "client.request(\"thread/resume\", { threadId, cwd, initialTurnsPage })",
+          "outputExample": "{ \"thread\": { \"id\": \"thread-id\" }, \"initialTurnsPage\": { \"data\": [] } }"
+        },
+        {
+          "name": "thread/settings/update",
+          "input": "{ threadId, model, effort }",
+          "output": "updated result",
+          "description": "将全局 Agent 模型与推理强度应用到 thread。",
+          "inputExample": "client.request(\"thread/settings/update\", { threadId, model, effort })",
+          "outputExample": "{}"
+        },
+        {
+          "name": "thread/turns/list",
+          "input": "{ threadId, limit, sortDirection, itemsView }",
+          "output": "{ data: Turn[] }",
+          "description": "只读轮询 thread 历史，不获取独占写入权。",
+          "inputExample": "client.request(\"thread/turns/list\", { threadId, limit: 50, sortDirection: \"desc\", itemsView: \"full\" })",
+          "outputExample": "{ \"data\": [{ \"id\": \"turn-id\", \"status\": \"completed\", \"items\": [] }], \"nextCursor\": null }"
+        },
+        {
+          "name": "turn/start",
+          "input": "{ threadId, input: UserInput[] }",
+          "output": "{ turn: Turn }",
+          "description": "向项目任务 Agent 的 thread 发送新用户消息。",
+          "inputExample": "client.request(\"turn/start\", { threadId, input: [{ type: \"text\", text: message, text_elements: [] }] })",
+          "outputExample": "{ \"turn\": { \"id\": \"turn-id\", \"status\": \"inProgress\" } }"
+        },
+        {
+          "name": "turn notifications",
+          "input": "JSON-RPC notifications received on stdout",
+          "output": "notification events",
+          "description": "接收 turn 更新通知并转发到项目事件流，供只读工作台订阅。",
+          "inputExample": "client.onNotification(({ method, params }) => handle(method, params))",
+          "outputExample": "{ \"method\": \"turn/completed\", \"params\": { \"threadId\": \"thread-id\", \"turn\": { \"status\": \"completed\" } } }"
+        }
+      ]
+    },
+    {
+      "id": "github-history-access",
+      "title": "GitHub 历史 Tag 与 Roadmap",
+      "subtitle": "git ls-remote · HTTPS raw content",
+      "descriptionMarkdown": "## 描述\nProjectData 读取 GitHub origin 的 Tag 列表，并按提交 ID 读取历史 `.Superwork/roadmap.json` 与项目文档快照。历史 Tag 与 Raw Content 服务为外部提供方；读取结果仅用于比较和版本列表展示。",
+      "operations": [
+        {
+          "name": "listRemoteTags",
+          "input": "git ls-remote --tags origin",
+          "output": "{ repository, versions: [{ tag, commit, url, summary }] }",
+          "description": "列出远端 Tag 和其提交 ID。",
+          "inputExample": "git -C projectDirectory ls-remote --tags origin",
+          "outputExample": "{ \"versions\": [{ \"tag\": \"alpha-2.3\", \"commit\": \"<commit-sha>\" }] }"
+        },
+        {
+          "name": "readRemoteRoadmap",
+          "input": "GET raw.githubusercontent.com/{owner}/{repo}/{commit}/.Superwork/roadmap.json",
+          "output": "RoadmapDocument | null",
+          "description": "按提交 ID 读取该 Tag 的 Roadmap 和计划。",
+          "inputExample": "GET https://raw.githubusercontent.com/owner/repo/<commit>/.Superwork/roadmap.json",
+          "outputExample": "{ \"schemaVersion\": 6, \"launchPlans\": { \"current\": { \"tag\": \"alpha-2.3\" } } }"
+        },
+        {
+          "name": "readRemoteDocument",
+          "input": "GET raw.githubusercontent.com/{owner}/{repo}/{commit}/.Superwork/{documentPath}",
+          "output": "Document JSON | null",
+          "description": "按提交 ID 读取项目、Environment 或 Domain 文档，用于文档比较。",
+          "inputExample": "GET https://raw.githubusercontent.com/owner/repo/<commit>/.Superwork/project.json",
+          "outputExample": "{ \"id\": \"019-superwork\", \"environmentIds\": [\"frontend\", \"backend\"] }"
+        }
+      ]
+    },
+    {
+      "id": "optional-embedding-http-api",
+      "title": "可选 Embedding HTTP API",
+      "subtitle": "HTTP(S) · configurable base URL",
+      "descriptionMarkdown": "## 描述\n当 `SUPERWORK_EMBEDDING_BASE_URL` 已配置时，ProjectData 调用配置的 Embedding 服务检查健康状态、读取模型信息并生成查询或文档向量。未配置或服务不可用时，语义检索退化为关键词检索；外部 Embedding HTTP 服务是提供方。",
+      "operations": [
+        {
+          "name": "GET /health",
+          "input": "GET {baseUrl}/health",
+          "output": "{ ready: boolean }",
+          "description": "检查 Embedding 服务是否就绪。",
+          "inputExample": "GET http://embedding.local/health",
+          "outputExample": "{ \"ready\": true }"
+        },
+        {
+          "name": "GET /info",
+          "input": "GET {baseUrl}/info",
+          "output": "{ model: string, revision: string, dimensions: number }",
+          "description": "读取模型与向量维数，校验缓存向量是否匹配。",
+          "inputExample": "GET http://embedding.local/info",
+          "outputExample": "{ \"model\": \"Qwen/Qwen3-Embedding-4B\", \"revision\": \"r1\", \"dimensions\": 2560 }"
+        },
+        {
+          "name": "POST /v1/embeddings",
+          "input": "{ model, input, input_type: \"query\" | \"document\" }",
+          "output": "{ data: [{ index, embedding: number[] }] }",
+          "description": "生成查询或文档向量，用于混合搜索。",
+          "inputExample": "POST http://embedding.local/v1/embeddings { \"model\": \"Qwen/Qwen3-Embedding-4B\", \"input\": \"项目定位\", \"input_type\": \"query\" }",
+          "outputExample": "{ \"data\": [{ \"index\": 0, \"embedding\": [0.01, -0.02] }] }"
+        }
+      ]
     }
   ]
 }

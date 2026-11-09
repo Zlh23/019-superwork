@@ -2,8 +2,10 @@
 
 # dependencies
 /Backend ENV/node_modules
-/Core/node_modules
-/Core/test-results
+/Backend/node_modules
+/node_modules
+/Frontend/node_modules
+/Frontend/test-results
 /.pnp
 .pnp.*
 .yarn/*
@@ -43,4 +45,4 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-/Core/.next-layout-check
+/Frontend/.next-layout-check
