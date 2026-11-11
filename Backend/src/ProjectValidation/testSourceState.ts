@@ -43,6 +43,9 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
       for (const contract of domain.interfaces) scopes.push(`interface:${contract.id}`);
     }
   }
+  for (const externalEnvironment of snapshot.project.projectGraph.externalEnvironments) {
+    for (const contract of externalEnvironment.interfaces) scopes.push(`interface:${contract.id}`);
+  }
   for (const scope of scopes) filesByScope.set(scope, new Set());
 
   addPaths(filesByScope.get(`project:${snapshot.project.id}`)!, allSourceFiles);
@@ -62,6 +65,24 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
         const interfaceFiles = filesByScope.get(`interface:${contract.id}`)!;
         addPaths(interfaceFiles, domain.sourceInventory.map(file => file.path));
         addPaths(interfaceFiles, [domainDocument, environmentDocument]);
+      }
+    }
+  }
+
+  const domainsById = new Map(snapshot.environments.flatMap(environment => environment.domains.map(domain => [domain.id, { environment, domain }] as const)));
+  for (const externalEnvironment of snapshot.project.projectGraph.externalEnvironments) {
+    for (const contract of externalEnvironment.interfaces) {
+      const interfaceFiles = filesByScope.get(`interface:${contract.id}`)!;
+      addPaths(interfaceFiles, [".Superwork/project.json"]);
+      for (const caller of contract.callers) {
+        const owner = domainsById.get(caller.domainId);
+        if (!owner) continue;
+        const domainDocument = `.Superwork/domains/${owner.domain.id}.json`;
+        const environmentDocument = owner.environment.file.startsWith(".Superwork/")
+          ? owner.environment.file
+          : `.Superwork/environments/${owner.environment.file}`;
+        addPaths(interfaceFiles, [domainDocument, environmentDocument]);
+        addPaths(interfaceFiles, owner.domain.sourceInventory.map(file => file.path));
       }
     }
   }

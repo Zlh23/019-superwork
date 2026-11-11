@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceSplit } from "../../shared/workspaceSplit";
@@ -61,7 +61,6 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number } | null>(null);
-  const [hoveredSummary, setHoveredSummary] = useState<{ text: string; top: number; left: number; width: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +84,7 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
       setMenuPosition({ top: rect.bottom + 4, left, width });
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) { setIsOpen(false); setHoveredSummary(null); }
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setIsOpen(false);
     };
     updateMenuPosition();
     document.addEventListener("pointerdown", closeOnOutsidePointer);
@@ -104,13 +103,12 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
 
   const openMenu = () => setIsOpen(true);
   const toggleMenu = () => {
-    if (isOpen) { setIsOpen(false); setHoveredSummary(null); }
+    if (isOpen) setIsOpen(false);
     else setIsOpen(true);
   };
   const choose = (value: string) => {
     onSelect(value);
     setIsOpen(false);
-    setHoveredSummary(null);
     triggerRef.current?.focus();
   };
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -123,7 +121,6 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
     if (event.key === "Escape") {
       event.preventDefault();
       setIsOpen(false);
-      setHoveredSummary(null);
       triggerRef.current?.focus();
       return;
     }
@@ -143,25 +140,16 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
       }
     }
   };
-  const showVersionSummary = (event: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>, text: string) => {
-    if (!text.trim()) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = Math.min(340, window.innerWidth - 24);
-    const left = rect.right + width + 12 <= window.innerWidth ? rect.right + 8 : Math.max(12, rect.left - width - 8);
-    const top = Math.max(12, Math.min(rect.top, window.innerHeight - 180));
-    setHoveredSummary({ text, top, left, width });
-  };
-
   return <div className="project-plan-version-select" ref={rootRef} onBlur={event => {
     const nextTarget = event.relatedTarget;
-    if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget) && !menuRef.current?.contains(nextTarget)) { setIsOpen(false); setHoveredSummary(null); }
+    if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget) && !menuRef.current?.contains(nextTarget)) setIsOpen(false);
   }}>
     <button type="button" className="project-plan-version-select__trigger" ref={triggerRef} aria-label={`选择版本，当前为 ${triggerLabel}`} aria-haspopup="listbox" aria-expanded={isOpen} onClick={toggleMenu} onKeyDown={handleTriggerKeyDown}>
       <span>{triggerLabel}</span><span aria-hidden="true">⌄</span>
     </button>
     {isOpen && menuPosition ? createPortal(<div ref={menuRef} className="project-plan-version-select__menu" style={menuPosition} role="dialog" aria-label="选择版本" onKeyDown={handleMenuKeyDown}>
       <div role="listbox" aria-label="版本">
-        {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)} onPointerEnter={event => showVersionSummary(event, [option.summary, option.overview].filter(Boolean).join("\n\n"))} onPointerLeave={() => setHoveredSummary(null)} onFocus={event => showVersionSummary(event, [option.summary, option.overview].filter(Boolean).join("\n\n"))} onBlur={() => setHoveredSummary(null)}>
+        {options.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={selected === option.value} tabIndex={-1} className="project-plan-version-select__option" ref={node => { optionRefs.current[index] = node; }} onClick={() => choose(option.value)} data-hover-window={[option.summary, option.overview].filter(Boolean).join("\n\n")}>
           <span className="project-plan-version-select__option-heading"><strong>{option.version}</strong>{option.isNew ? <small>New</small> : null}</span>
           <span className="project-plan-version-select__option-summary">{option.summary}</span>
         </button>)}
@@ -174,7 +162,6 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
       </button> : null}
       {earlierVersionsError ? <p className="project-plan-version-select__message" role="status">更早版本读取失败</p> : null}
     </div>, document.body) : null}
-    {hoveredSummary ? createPortal(<div className="project-plan-version-summary-tooltip" role="tooltip" style={{ top: hoveredSummary.top, left: hoveredSummary.left, width: hoveredSummary.width }}>{hoveredSummary.text}</div>, document.body) : null}
   </div>;
 }
 
@@ -343,7 +330,7 @@ function LaunchPlanView({ plan, milestones, testTree, hasTestRun, testCommit, pr
   </div>;
 }
 
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, onOpenAgentSettings, taskToolbar }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; onOpenAgentSettings?: () => void; taskToolbar: ReactNode | ((onOpenAgent: () => void) => ReactNode) }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
@@ -506,7 +493,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
     <WorkspaceSplit id="roadmapPlanSections" className="project-plan-layout" style={{ "--domain-accent": "#7598b8" } as CSSProperties}>
       <section className="project-plan-column project-plan-global" aria-label="项目里程">
             <header className="project-plan-column__header project-plan-roadmap-header">
-              <div className="workbench-task-toolbar" role="toolbar" aria-label="项目工具栏">{typeof taskToolbar === "function" ? taskToolbar(() => onOpenAgentSettings?.()) : taskToolbar}</div>
               <div className="project-plan-roadmap-tasks__heading"><h3>项目里程</h3><span>{roadmapContent ? `${roadmapContent.milestones.length} 项` : loading ? "…" : "0 项"}</span></div>
             </header>
             <ScrollFadeViewport className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">

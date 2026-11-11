@@ -472,9 +472,10 @@ superworkTest({
   const panel = await readFile(new URL("../../../Frontend/src/WorkspaceLayout/components/ProjectAgentPanel.tsx", import.meta.url), "utf8");
   const route = await readFile(new URL("../../../Backend/src/http/routes/project/agent/route.ts", import.meta.url), "utf8");
   const styles = await readFile(new URL("../../../Frontend/src/WorkspaceLayout/layout.css", import.meta.url), "utf8");
+  const globalStyles = await readFile(new URL("../../../Frontend/app/globals.css", import.meta.url), "utf8");
+  const hoverWindow = await readFile(new URL("../../../Frontend/src/WorkspaceLayout/components/GlobalHoverWindow.tsx", import.meta.url), "utf8");
   assert.match(workbench, /project-agent-trigger/);
-  assert.match(workbench, /taskToolbar=\{onOpenAgent =>/);
-  assert.match(workbench, /onClick=\{onOpenAgent\}/);
+  assert.match(roadmap, /ProjectAgentPanel key=\{`\$\{projectKey\}:\$\{task\.id\}`\}/);
   assert.match(roadmap, /aria-label=\{`\$\{task\.title\} 任务详情`\}/);
   assert.match(roadmap, /\[\["summary", "简介"\], \["agent", "Agent"\], \["related", "关联"\]\]/);
   assert.match(roadmap, /taskId=\{task\.id\}/);
@@ -516,7 +517,7 @@ superworkTest({
   assert.equal((route.match(/assertLocalhostMcpRequest\(request\)/gu) || []).length, 2);
   assert.doesNotMatch(route, /export async function POST/);
   assert.match(workbench, /ProjectAgentSettingsWindow/);
-  assert.match(workbench, /onOpenAgentSettings=\{\(\)=>setAgentSettingsOpen\(true\)\}/);
+  assert.match(workbench, /className="project-agent-trigger" onClick=\{\(\)=>setAgentSettingsOpen\(true\)\}/);
   assert.match(styles, /\.project-plan-task-detail-tabs/);
   assert.match(styles, /\.project-plan-task-detail-content\[role="tabpanel"\]\s*\{[^}]*flex:\s*1 1 auto[^}]*overflow:\s*hidden/s);
   assert.match(styles, /\.project-agent-card__body\s*\{[^}]*max-height:\s*7\.425em[^}]*overflow:\s*hidden/s);
@@ -529,7 +530,10 @@ superworkTest({
   assert.match(styles, /\.project-plan-pane__body:has\(\.project-plan-launch\)\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(styles, /\.project-plan-task-browser__list\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(styles, /\.project-plan-task-detail-panel\s*\{[^}]*overflow-y:\s*auto/s);
-  assert.match(styles, /\.project-plan-version-summary-tooltip\s*\{[^}]*position:\s*fixed/s);
+  assert.match(roadmap, /data-hover-window=\{\[option\.summary, option\.overview\]/, "版本简介使用统一 Hover Window");
+  assert.match(hoverWindow, /const SHOW_DELAY_MS = 450/);
+  assert.match(hoverWindow, /const PIN_DELAY_MS = 450/);
+  assert.match(globalStyles, /\.global-hover-window\s*\{[^}]*pointer-events:\s*auto/s);
   assert.match(styles, /\.project-agent-work/);
   assert.match(styles, /\.project-agent-settings-window\s*\{[^}]*backdrop-filter:\s*blur/s);
   assert.match(styles, /\.project-agent-settings-window\s*\{[^}]*rgba\(17,23,31,\.94\)/);

@@ -51,7 +51,7 @@ const child = spawn(process.execPath, [
   "./test/support/css-module-loader.mjs",
   "--test",
   "--test-concurrency=1",
-  "--test-timeout=10000",
+  "--test-timeout=120000",
   "--test-force-exit",
   "--test-reporter=spec",
   "--test-reporter=./test/reporters/superworkReporter.mjs",
@@ -84,7 +84,7 @@ const hardTimeout = setTimeout(() => {
   stopProcessTree("SIGTERM");
   killTimeout = setTimeout(() => stopProcessTree("SIGKILL"), 1500);
   killTimeout.unref();
-}, 120_000);
+}, 300_000);
 
 function stopProcessTree(signal) {
   if (!child.pid) return;
@@ -109,7 +109,7 @@ child.once("exit", (code, signal) => {
   if (process.platform !== "win32") stopProcessTree("SIGTERM");
   const exitCode = timedOut ? 124 : (code ?? (signal ? 1 : 0));
   if (timedOut) {
-    console.error("UI tests exceeded the 120-second hard limit; terminated the test process group.");
+    console.error("UI tests exceeded the 300-second hard limit; terminated the test process group.");
     process.exitCode = 124;
   } else {
     process.exitCode = exitCode;

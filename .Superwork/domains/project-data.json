@@ -736,9 +736,9 @@
           "name": "read_project_map",
           "input": "{ projectKey, scope?, includeGraph?, includeDiagnostics? }",
           "output": "ProjectMap",
-          "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引。includeGraph 返回调用方、定义 Domain 和 providerExternalEnvironmentId；includeDiagnostics 按需展开诊断。",
+          "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引。includeGraph 中，Domain 定义的 Interface 与调用方关系列在 graph.interfaces；外部 Environment 自己提供的 Interface 连同调用方列在对应 externalEnvironments.interfaces。includeDiagnostics 按需展开诊断。",
           "inputExample": "{ projectKey: \"019-superwork\", scope: { kind: \"domain\", id: \"project-data\" }, includeGraph: true, includeDiagnostics: false }",
-          "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"codex-cli-app-server\" }], \"interfaces\": [{ \"interfaceId\": \"codex-cli-app-server\", \"definitionDomainId\": \"project-data\", \"callers\": [], \"providerExternalEnvironmentId\": \"codex-cli-app-server\" }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
+          "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"codex-cli-app-server\", \"interfaces\": [{ \"id\": \"codex-cli-app-server\", \"callers\": [{ \"domainId\": \"project-agent\" }] }] }], \"interfaces\": [{ \"interfaceId\": \"superwork-mcp-api\", \"definitionDomainId\": \"project-data\", \"callers\": [{ \"domainId\": \"project-agent\" }] }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
         },
         {
           "name": "read_entity",
@@ -752,8 +752,8 @@
           "name": "apply_project_patch",
           "input": "{ projectKey, changes }",
           "output": "{ ok, changed, operations, diagnostics: { errors, warnings } }",
-          "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields；接口关系可登记 Domain 调用方，或登记 providerExternalEnvironmentId 表示本地定义方调用外部提供方。Environment 与 Domain 调整会同步校验关系和 Interface 绑定。无需客户端 revision。",
-          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"upsert_entity\", domainId: \"project-data\", entityKind: \"interface\", entity: { id: \"codex-cli-app-server\", title: \"Codex CLI app-server JSON-RPC\", operations: [...] }, interfaceBinding: { definitionDomainId: \"project-data\", callers: [], providerExternalEnvironmentId: \"codex-cli-app-server\" } }] }",
+          "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields。Domain 定义的 Interface 用 upsert_entity 并绑定实际调用方；外部服务提供的 Interface 直接写在 set_external_environments 对应 Environment 的 interfaces 数组中，并列出调用方 Domain。",
+          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_external_environments\", externalEnvironments: [{ id: \"codex-cli-app-server\", name: \"Codex CLI app-server\", interfaces: [{ id: \"codex-cli-app-server\", title: \"Codex CLI app-server JSON-RPC\", subtitle: \"stdio · newline-delimited JSON-RPC\", descriptionMarkdown: \"## 描述\\n由 Codex CLI app-server 提供。\", operations: [...], callers: [{ domainId: \"project-agent\" }] }] }] }] }",
           "outputExample": "{ ok: true, changed: [{ kind: \"domain\", id: \"project-data\" }], operations: 1, diagnostics: { errors: 0, warnings: 0 } }"
         },
         {
@@ -1037,142 +1037,6 @@
         }
       ],
       "scope": "external"
-    },
-    {
-      "id": "codex-cli-app-server",
-      "title": "Codex CLI app-server JSON-RPC",
-      "subtitle": "stdio · newline-delimited JSON-RPC",
-      "descriptionMarkdown": "## 描述\nProjectData 通过本机 `codex app-server --stdio` 启动 Codex CLI 子进程，以换行分隔的 JSON-RPC 消息完成模型发现、thread 恢复与设置更新、轮询读取和 turn 启动。ProjectData 是调用方，Codex CLI app-server 是外部提供方。",
-      "operations": [
-        {
-          "name": "initialize",
-          "input": "JSON-RPC initialize request",
-          "output": "initialize result",
-          "description": "初始化 app-server 协议会话。",
-          "inputExample": "client.request(\"initialize\", { clientInfo, capabilities })",
-          "outputExample": "{ \"userAgent\": \"codex-cli\" }"
-        },
-        {
-          "name": "model/list",
-          "input": "model/list params",
-          "output": "{ data: Model[] }",
-          "description": "查询可用模型及各模型支持的推理强度。",
-          "inputExample": "client.request(\"model/list\", { includeHidden: false, limit: 100 })",
-          "outputExample": "{ \"data\": [{ \"model\": \"model-id\", \"supportedReasoningEfforts\": [\"medium\"] }] }"
-        },
-        {
-          "name": "thread/start",
-          "input": "thread/start params",
-          "output": "{ thread: Thread }",
-          "description": "为任务创建 Codex thread。",
-          "inputExample": "client.request(\"thread/start\", { cwd, approvalPolicy: \"never\", sandbox: \"workspace-write\" })",
-          "outputExample": "{ \"thread\": { \"id\": \"thread-id\", \"cwd\": \"/project\" } }"
-        },
-        {
-          "name": "thread/resume",
-          "input": "thread/resume params",
-          "output": "{ thread, initialTurnsPage }",
-          "description": "恢复已有 thread 并读取初始历史页。",
-          "inputExample": "client.request(\"thread/resume\", { threadId, cwd, initialTurnsPage })",
-          "outputExample": "{ \"thread\": { \"id\": \"thread-id\" }, \"initialTurnsPage\": { \"data\": [] } }"
-        },
-        {
-          "name": "thread/settings/update",
-          "input": "{ threadId, model, effort }",
-          "output": "updated result",
-          "description": "将全局 Agent 模型与推理强度应用到 thread。",
-          "inputExample": "client.request(\"thread/settings/update\", { threadId, model, effort })",
-          "outputExample": "{}"
-        },
-        {
-          "name": "thread/turns/list",
-          "input": "{ threadId, limit, sortDirection, itemsView }",
-          "output": "{ data: Turn[] }",
-          "description": "只读轮询 thread 历史，不获取独占写入权。",
-          "inputExample": "client.request(\"thread/turns/list\", { threadId, limit: 50, sortDirection: \"desc\", itemsView: \"full\" })",
-          "outputExample": "{ \"data\": [{ \"id\": \"turn-id\", \"status\": \"completed\", \"items\": [] }], \"nextCursor\": null }"
-        },
-        {
-          "name": "turn/start",
-          "input": "{ threadId, input: UserInput[] }",
-          "output": "{ turn: Turn }",
-          "description": "向项目任务 Agent 的 thread 发送新用户消息。",
-          "inputExample": "client.request(\"turn/start\", { threadId, input: [{ type: \"text\", text: message, text_elements: [] }] })",
-          "outputExample": "{ \"turn\": { \"id\": \"turn-id\", \"status\": \"inProgress\" } }"
-        },
-        {
-          "name": "turn notifications",
-          "input": "JSON-RPC notifications received on stdout",
-          "output": "notification events",
-          "description": "接收 turn 更新通知并转发到项目事件流，供只读工作台订阅。",
-          "inputExample": "client.onNotification(({ method, params }) => handle(method, params))",
-          "outputExample": "{ \"method\": \"turn/completed\", \"params\": { \"threadId\": \"thread-id\", \"turn\": { \"status\": \"completed\" } } }"
-        }
-      ]
-    },
-    {
-      "id": "github-history-access",
-      "title": "GitHub 历史 Tag 与 Roadmap",
-      "subtitle": "git ls-remote · HTTPS raw content",
-      "descriptionMarkdown": "## 描述\nProjectData 读取 GitHub origin 的 Tag 列表，并按提交 ID 读取历史 `.Superwork/roadmap.json` 与项目文档快照。历史 Tag 与 Raw Content 服务为外部提供方；读取结果仅用于比较和版本列表展示。",
-      "operations": [
-        {
-          "name": "listRemoteTags",
-          "input": "git ls-remote --tags origin",
-          "output": "{ repository, versions: [{ tag, commit, url, summary }] }",
-          "description": "列出远端 Tag 和其提交 ID。",
-          "inputExample": "git -C projectDirectory ls-remote --tags origin",
-          "outputExample": "{ \"versions\": [{ \"tag\": \"alpha-2.3\", \"commit\": \"<commit-sha>\" }] }"
-        },
-        {
-          "name": "readRemoteRoadmap",
-          "input": "GET raw.githubusercontent.com/{owner}/{repo}/{commit}/.Superwork/roadmap.json",
-          "output": "RoadmapDocument | null",
-          "description": "按提交 ID 读取该 Tag 的 Roadmap 和计划。",
-          "inputExample": "GET https://raw.githubusercontent.com/owner/repo/<commit>/.Superwork/roadmap.json",
-          "outputExample": "{ \"schemaVersion\": 6, \"launchPlans\": { \"current\": { \"tag\": \"alpha-2.3\" } } }"
-        },
-        {
-          "name": "readRemoteDocument",
-          "input": "GET raw.githubusercontent.com/{owner}/{repo}/{commit}/.Superwork/{documentPath}",
-          "output": "Document JSON | null",
-          "description": "按提交 ID 读取项目、Environment 或 Domain 文档，用于文档比较。",
-          "inputExample": "GET https://raw.githubusercontent.com/owner/repo/<commit>/.Superwork/project.json",
-          "outputExample": "{ \"id\": \"019-superwork\", \"environmentIds\": [\"frontend\", \"backend\"] }"
-        }
-      ]
-    },
-    {
-      "id": "optional-embedding-http-api",
-      "title": "可选 Embedding HTTP API",
-      "subtitle": "HTTP(S) · configurable base URL",
-      "descriptionMarkdown": "## 描述\n当 `SUPERWORK_EMBEDDING_BASE_URL` 已配置时，ProjectData 调用配置的 Embedding 服务检查健康状态、读取模型信息并生成查询或文档向量。未配置或服务不可用时，语义检索退化为关键词检索；外部 Embedding HTTP 服务是提供方。",
-      "operations": [
-        {
-          "name": "GET /health",
-          "input": "GET {baseUrl}/health",
-          "output": "{ ready: boolean }",
-          "description": "检查 Embedding 服务是否就绪。",
-          "inputExample": "GET http://embedding.local/health",
-          "outputExample": "{ \"ready\": true }"
-        },
-        {
-          "name": "GET /info",
-          "input": "GET {baseUrl}/info",
-          "output": "{ model: string, revision: string, dimensions: number }",
-          "description": "读取模型与向量维数，校验缓存向量是否匹配。",
-          "inputExample": "GET http://embedding.local/info",
-          "outputExample": "{ \"model\": \"Qwen/Qwen3-Embedding-4B\", \"revision\": \"r1\", \"dimensions\": 2560 }"
-        },
-        {
-          "name": "POST /v1/embeddings",
-          "input": "{ model, input, input_type: \"query\" | \"document\" }",
-          "output": "{ data: [{ index, embedding: number[] }] }",
-          "description": "生成查询或文档向量，用于混合搜索。",
-          "inputExample": "POST http://embedding.local/v1/embeddings { \"model\": \"Qwen/Qwen3-Embedding-4B\", \"input\": \"项目定位\", \"input_type\": \"query\" }",
-          "outputExample": "{ \"data\": [{ \"index\": 0, \"embedding\": [0.01, -0.02] }] }"
-        }
-      ]
     }
   ]
 }

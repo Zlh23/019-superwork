@@ -39,7 +39,7 @@ export function SourceReader({ refreshKey = 0, currentSourceFiles = [], selected
     return () => controller.abort();
   }, [sourceReadKey, selectedFilePath, sourceProject]);
 
-  if (!selectedFilePath) return <p className="source-reader-message">从上方源码列表选择文件以查看源码。</p>;
+  if (!selectedFilePath) return <p className="source-reader-message">从 Domain 选择栏的源码文件浮窗中选择文件以查看源码。</p>;
   return <div className="source-reader">
     <header className="source-reader__header"><h3>{selectedFilePath}</h3></header>
     {!currentSourceFiles.includes(selectedFilePath) ? <p className="source-reader-message">该文件不在当前工作区中。</p>

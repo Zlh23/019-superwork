@@ -20,26 +20,29 @@ export function projectEnvironmentRelations(graph: ProjectGraph): ProjectEnviron
   const relations = new Map<string, ProjectEnvironmentRelation>();
 
   for (const communication of graph.communications) {
-    const definition = domains.get(communication.definitionDomainId);
-    if (!definition || !environments.has(definition.environmentId)) continue;
-
-    const sourceNodeId = `environment:${definition.environmentId}`;
-    if (communication.providerExternalEnvironmentId) {
-      if (!externalEnvironments.has(communication.providerExternalEnvironmentId)) continue;
-      const sourceNodeId = `external-environment:${communication.providerExternalEnvironmentId}`;
-      const targetNodeId = `environment:${definition.environmentId}`;
+    if (communication.interfaceOwnerExternalEnvironmentId) {
+      const caller = communication.callerDomainId ? domains.get(communication.callerDomainId) : undefined;
+      const externalId = communication.interfaceOwnerExternalEnvironmentId;
+      if (!caller || !externalEnvironments.has(externalId) || !environments.has(caller.environmentId)) continue;
+      const sourceNodeId = `external-environment:${externalId}`;
+      const targetNodeId = `environment:${caller.environmentId}`;
       const key = `${sourceNodeId}\u0000${targetNodeId}`;
       if (!relations.has(key)) relations.set(key, {
         id: `project-relation:${encodeURIComponent(sourceNodeId)}:${encodeURIComponent(targetNodeId)}`,
         sourceNodeId,
         targetNodeId,
-        sourceEnvironmentId: communication.providerExternalEnvironmentId,
-        targetEnvironmentId: definition.environmentId,
+        sourceEnvironmentId: externalId,
+        targetEnvironmentId: caller.environmentId,
         sourceExternal: true,
         targetExternal: false,
       });
       continue;
     }
+    if (!communication.definitionDomainId) continue;
+    const definition = domains.get(communication.definitionDomainId);
+    if (!definition || !environments.has(definition.environmentId)) continue;
+
+    const sourceNodeId = `environment:${definition.environmentId}`;
     const caller = communication.callerDomainId ? domains.get(communication.callerDomainId) : undefined;
     const targetEnvironmentId = caller?.environmentId || communication.callerExternalEnvironmentId;
     if (!targetEnvironmentId) continue;

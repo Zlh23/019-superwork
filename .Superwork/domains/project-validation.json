@@ -384,7 +384,7 @@
         },
         {
           "title": "关系与契约规则",
-          "contentMarkdown": "跨 Domain 调用必须声明由提供方定义的 Interface 并绑定实际调用 Domain。项目调用外部服务时，调用方 Domain 定义本地 Interface 契约，并通过项目图 Interface 的 `providerExternalEnvironmentId` 连接外部提供方 Environment；外部 Environment 只能在其实际发起对本项目 Interface 的调用时列为 caller。Environment 外部调用均须保留真实协议、调用方和可选性。只有同一 Domain 内部协作不单独建 Interface，归入对应 Feature。"
+          "contentMarkdown": "跨 Domain 调用必须声明 Interface 并绑定实际调用 Domain。由本项目 Domain 提供的 Interface 放在提供方 Domain 中；由外部服务提供的 Interface 放在对应外部 Environment 的 interfaces 中，并列出本项目的调用方 Domain。外部 Environment 只能在其接口实际参与连接时保留。Environment 外部调用均须记录真实协议、调用方和可选性。只有同一 Domain 内部协作不单独建 Interface，归入对应 Feature。"
         },
         {
           "title": "测试与交付判定",
@@ -398,7 +398,7 @@
       "sections": [
         {
           "title": "运行与报告",
-          "contentMarkdown": "Backend 根据被选项目的 ProjectValidation 测试目录启动每个 automated 条目的原生测试命令。命令以 argv 数组和项目内工作目录声明，不经过 shell；测试文件路径相对该工作目录解析。Backend 限定工作目录与测试文件留在项目根目录内，为每条测试设置执行时限与有界输出采集，并记录退出状态、stdout/stderr、预期结果、项目提交（若有）和源码范围指纹，按目录条目生成结构化报告。 Plan 与对话只需记录范围、源码状态、pass/fail/untested 计数、环境/时间或 Run ID、失败原因和报告定位；完整 stdout/stderr 留在既有 <projectKey>/<runId>.json 报告，通过 Run ID 与 testId 读取，不复制长日志，也不创建第二份日志存储。报告中的 automated 结果与浏览器、远端主机/设备、目标应用及人工观察状态分开。"
+          "contentMarkdown": "Backend 根据被选项目的 ProjectValidation 测试目录启动每个 automated 条目的原生测试命令。命令以 argv 数组和项目内工作目录声明，不经过 shell；测试文件路径相对该工作目录解析。Backend 限定工作目录与测试文件留在项目根目录内，为每条测试设置执行时限与有界输出采集，并记录退出状态、stdout/stderr、预期结果、项目提交（若有）和源码范围指纹，按目录条目生成结构化报告。 Plan 与对话只需记录范围、源码状态、pass/fail/untested 计数、环境/时间或 Run ID、失败原因和报告定位；完整 stdout/stderr 留在既有 <projectKey>/<runId>.json 报告，通过 Run ID 与 testId 读取，不复制长日志，也不创建第二份日志存储。报告中的 automated 结果与浏览器、远端主机/设备、目标应用及人工观察状态分开。\n\nInterface 源码范围按所有权建立：Domain 内的 Interface 纳入定义 Domain 的源码与文档；由外部 Environment 提供的 Interface 纳入项目关系文档及内部调用 Domain 的源码与文档。测试目录可以直接把外部 Interface 作为目标，源码快照会覆盖其协议与真实调用方。"
         },
         {
           "title": "报告接收与持久化",

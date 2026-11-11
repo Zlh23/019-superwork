@@ -13,7 +13,7 @@ import {
   type Point,
 } from "./projectGraphUtils";
 
-type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
+type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkSubtitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
 type EdgeColors = { source: string; target: string };
 
 function DomainSurface({ node, offset, accent, onSelect }: { node: ElkNode; offset: Point; accent: string; onSelect?: () => void }) {
@@ -36,7 +36,7 @@ function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes
         + (index - (titleLines.length - 1) / 2) * 12 + 4;
       const cut = Math.min(8, cardHeight * .28);
       const boundaryPoints = `${cardX + cut},${cardY} ${cardX + cardWidth - cut},${cardY} ${cardX + cardWidth},${cardY + cardHeight / 2} ${cardX + cardWidth - cut},${cardY + cardHeight} ${cardX + cut},${cardY + cardHeight} ${cardX},${cardY + cardHeight / 2}`;
-      return <g key={item.id} className={`project-graph__internal-interface-node${item.superworkBoundary ? " project-graph__boundary-interface-node" : ""}${onSelectInterface ? " project-graph__selectable" : ""}`} role={onSelectInterface ? "button" : undefined} tabIndex={onSelectInterface ? 0 : undefined} aria-label={onSelectInterface ? `选择 Interface：${item.superworkTitle}` : undefined} onClick={event => { if (!onSelectInterface) return; event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }} onKeyDown={event => { if (!onSelectInterface || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }}>
+      return <g key={item.id} className={`project-graph__internal-interface-node${item.superworkBoundary ? " project-graph__boundary-interface-node" : ""}${onSelectInterface ? " project-graph__selectable" : ""}`} role={onSelectInterface ? "button" : undefined} tabIndex={onSelectInterface ? 0 : undefined} aria-label={onSelectInterface ? `选择 Interface：${item.superworkTitle}` : undefined} data-hover-window={item.superworkSubtitle?.trim() || undefined} onClick={event => { if (!onSelectInterface) return; event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }} onKeyDown={event => { if (!onSelectInterface || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectInterface(item.superworkInterfaceId || ""); }}>
         {item.superworkBoundary
           ? <polygon className="project-graph__boundary-interface-shape" points={boundaryPoints} style={{ stroke: itemAccent }}/>
           : <rect x={cardX} y={cardY} width={cardWidth} height={cardHeight} rx={4} style={{ stroke: itemAccent }}/>}
@@ -59,8 +59,8 @@ function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkV
         [x + cut, y], [x + width - cut, y], [x + width, y + cut], [x + width, y + height - cut],
         [x + width - cut, y + height], [x + cut, y + height], [x, y + height - cut], [x, y + cut],
       ].map(([pointX, pointY]) => `${pointX},${pointY}`).join(" ");
-      const tooltip = `${module.descriptionMarkdown}\n\n使用方式：\n${module.usageMarkdown}`;
-      return <g key={`${module.name}:${module.path}`} className="project-graph__vendor-module-node" aria-label={`外部模块：${title}`} tabIndex={0} data-hover-tooltip={tooltip}>
+      const hoverWindow = `${module.descriptionMarkdown}\n\n使用方式：\n${module.usageMarkdown}`;
+      return <g key={`${module.name}:${module.path}`} className="project-graph__vendor-module-node" aria-label={`外部模块：${title}`} tabIndex={0} data-hover-window={hoverWindow}>
         <polygon points={points} style={{ fill: `${accent}20`, stroke: accent, strokeWidth: 1.4 }}/>
         <text className="project-graph__interface-title" x={x + width / 2} y={y + 12} textAnchor="middle">{title}</text>
       </g>;
@@ -71,11 +71,21 @@ function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkV
 function DomainContents({ node, offset, name, accent, vendorModules = [], onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; vendorModules?: SuperworkVendorModule[]; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
   const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
   const interfaces = (node.children || []).filter(child => child.id?.startsWith("interface:"));
+  const titleWidth = measureTextWidth(name, 12);
+  const badgeRadius = 7;
+  const badgeGap = 5;
+  const titleAndBadgeWidth = titleWidth + badgeGap + badgeRadius * 2;
+  const titleStartX = x + ((node.width || 0) - titleAndBadgeWidth) / 2;
+  const badgeCenterX = titleStartX + titleWidth + badgeGap + badgeRadius;
   return <g className="project-graph__domain-contents" onClick={event => { if (!onSelectDomain) return; event.stopPropagation(); onSelectDomain(); }}>
     <InterfaceContents nodes={interfaces} offset={{ x, y }} accent={accent} onSelectInterface={onSelectInterface}/>
     <VendorModuleContents modules={vendorModules} domain={{ x, y, width: node.width || 0, height: node.height || 0 }} accent={accent}/>
     <g className={onSelectDomain ? "project-graph__selectable" : undefined} role={onSelectDomain ? "button" : undefined} tabIndex={onSelectDomain ? 0 : undefined} aria-label={onSelectDomain ? `选择 Domain：${name}` : undefined} onClick={onSelectDomain} onKeyDown={event => { if (!onSelectDomain || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); event.stopPropagation(); onSelectDomain(); }}>
-      <text className="project-graph__domain-title" x={x + (node.width || 0) / 2} y={y + 17} textAnchor="middle" style={{ fill: accent }}>{name}</text>
+      <text className="project-graph__domain-title" x={titleStartX + titleWidth / 2} y={y + 17} textAnchor="middle" style={{ fill: accent }}>{name}</text>
+      <g className="project-graph__domain-interface-count" aria-label={`${interfaces.length} 个 Interface`}>
+        <circle cx={badgeCenterX} cy={y + 13} r={badgeRadius} style={{ stroke: accent }}/>
+        <text x={badgeCenterX} y={y + 16} textAnchor="middle">{interfaces.length}</text>
+      </g>
     </g>
   </g>;
 }
@@ -150,7 +160,8 @@ function graphNodeAccent(graph: ProjectGraph, nodeId?: string) {
   if (!nodeId) return "#8290a0";
   if (nodeId.startsWith("interface-junction:")) {
     const interfaceId = nodeId.slice("interface-junction:".length);
-    return domainAccent(graph, graph.interfaces.find(item => item.interfaceId === interfaceId)?.definitionDomainId);
+    const owner = graph.interfaces.find(item => item.interfaceId === interfaceId)?.definitionDomainId;
+    return owner ? domainAccent(graph, owner) : "#a95ab8";
   }
   if (nodeId.startsWith("external-provider-interface:")) {
     const externalEnvironmentId = decodeURIComponent(nodeId.slice("external-provider-interface:".length).split(":", 1)[0]);
@@ -159,7 +170,8 @@ function graphNodeAccent(graph: ProjectGraph, nodeId?: string) {
   if (nodeId.startsWith("domain:")) return domainAccent(graph, nodeId.slice("domain:".length));
   if (nodeId.startsWith("interface:")) {
     const interfaceId = nodeId.slice("interface:".length);
-    return domainAccent(graph, graph.interfaces.find(item => item.interfaceId === interfaceId)?.definitionDomainId);
+    const owner = graph.interfaces.find(item => item.interfaceId === interfaceId)?.definitionDomainId;
+    return owner ? domainAccent(graph, owner) : "#8290a0";
   }
   if (nodeId.startsWith("boundary-interface:")) {
     const value = nodeId.slice("boundary-interface:".length);
@@ -224,6 +236,7 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
   const peerNodes = (layout.children || []).filter(node => node.id?.startsWith("peer-environment:") || node.id?.startsWith("peer-external-environment:"));
   const interfaces = new Map(graph.interfaces.map(item => [item.interfaceId, item]));
   const internalEdges = graph.communications.filter(call => {
+    if (call.interfaceOwnerExternalEnvironmentId || !call.definitionDomainId) return false;
     const caller = call.callerDomainId ? graph.domains.find(item => item.id === call.callerDomainId) : undefined;
     const definition = graph.domains.find(item => item.id === call.definitionDomainId);
     return Boolean(caller && definition && caller.id !== definition.id

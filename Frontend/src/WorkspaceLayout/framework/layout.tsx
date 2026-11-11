@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "../layout.css";
 import "../../ProjectExplorer/documents.css";
-import { GlobalHoverTooltip } from "../components/GlobalHoverTooltip";
+import { GlobalHoverWindow } from "../components/GlobalHoverWindow";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,7 +29,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} h-full overflow-hidden antialiased`}
       >
-        <GlobalHoverTooltip />
+        <GlobalHoverWindow />
         {children}
       </body>
     </html>

@@ -120,7 +120,7 @@ function AgentWorkProcess({ id, items, expanded, onToggle }: {
       className="project-agent-work__toggle"
       aria-expanded={expanded}
       aria-controls={id}
-      data-hover-tooltip={expanded ? "收起本轮 Agent 工作过程" : "展开本轮 Agent 工作过程"}
+      data-hover-window={expanded ? "收起本轮 Agent 工作过程" : "展开本轮 Agent 工作过程"}
       onClick={onToggle}
     >
       <span>工作过程</span><small>{items.length}</small><span aria-hidden="true" className="project-agent-work__chevron">{expanded ? "⌄" : "›"}</span>

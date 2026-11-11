@@ -46,7 +46,8 @@ superworkTest(
         const valid = target.kind === "project" ? target.id === project.id
           : target.kind === "environment" ? project.projectGraph.environments.some(item => item.id === target.id)
             : target.kind === "domain" ? project.projectGraph.domains.some(item => item.id === target.id)
-              : project.projectGraph.interfaces.some(item => item.interfaceId === target.id);
+            : project.projectGraph.interfaces.some(item => item.interfaceId === target.id)
+              || project.projectGraph.externalEnvironments.some(environment => environment.interfaces.some(item => item.id === target.id));
         assert.ok(valid, `${entry.id} has unresolved ${target.kind} target ${target.id}`);
       }
     }
@@ -101,7 +102,12 @@ superworkTest(
     }
     const explorerOperations = operationNames("project-explorer", "project-explorer-component-api");
     const documentWorkbenchSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx"), "utf8");
-    for (const operation of ["buildSourceTree", "colorsForDomains", "compareEntity"]) {
+    const domainDistributionSource = readFileSync(path.join(projectRoot, "Frontend/src/ProjectExplorer/components/DomainDesignDistribution.tsx"), "utf8");
+    for (const operation of ["buildSourceTree"]) {
+      assert.ok(explorerOperations.has(operation), `WorkspaceLayout calls undocumented ProjectExplorer operation ${operation}`);
+      assert.ok(domainDistributionSource.includes(operation), `ProjectExplorer source no longer calls ${operation}`);
+    }
+    for (const operation of ["colorsForDomains", "compareEntity"]) {
       assert.ok(explorerOperations.has(operation), `WorkspaceLayout calls undocumented ProjectExplorer operation ${operation}`);
       assert.ok(documentWorkbenchSource.includes(operation), `WorkspaceLayout source no longer calls ${operation}`);
     }
@@ -152,23 +158,23 @@ superworkTest(
     assert.match(embeddingCache.descriptionMarkdown, /SUPERWORK_EMBEDDING_CACHE_DIR/u);
     assert.match(embeddingCache.descriptionMarkdown, /XDG_CACHE_HOME/u);
 
-    const bindingsById = new Map(project.projectGraph.interfaces.map(item => [item.interfaceId, item]));
+    const bindingsById = new Map(project.projectGraph.externalEnvironments.flatMap(environment => environment.interfaces.map(item => [item.id, { ...item, providerExternalEnvironmentId: environment.id }])));
     const externalContracts = [
-      ["codex-cli-app-server", "codex-cli-app-server", ["initialize", "model/list", "thread/start", "thread/resume", "thread/settings/update", "thread/turns/list", "turn/start", "turn notifications"]],
-      ["github-history-access", "github-history-provider", ["listRemoteTags", "readRemoteRoadmap", "readRemoteDocument"]],
-      ["optional-embedding-http-api", "project-embedding-provider", ["GET /health", "GET /info", "POST /v1/embeddings"]],
+      ["codex-cli-app-server", "codex-cli-app-server", "project-agent", ["initialize", "model/list", "thread/start", "thread/resume", "thread/settings/update", "thread/turns/list", "turn/start", "turn notifications"]],
+      ["github-history-access", "github-history-provider", "project-data", ["listRemoteTags", "readRemoteRoadmap", "readRemoteDocument"]],
+      ["optional-embedding-http-api", "project-embedding-provider", "project-data", ["GET /health", "GET /info", "POST /v1/embeddings"]],
     ];
-    for (const [interfaceId, providerId, expectedOperations] of externalContracts) {
+    for (const [interfaceId, providerId, callerDomainId, expectedOperations] of externalContracts) {
       const binding = bindingsById.get(interfaceId);
       assert.ok(binding, `${interfaceId} is represented in the project graph`);
       assert.equal(binding.providerExternalEnvironmentId, providerId, `${interfaceId} names its external provider`);
-      assert.deepEqual(binding.callers, [], `${interfaceId} does not misrepresent its provider as a caller`);
+      assert.deepEqual(binding.callers, [{ domainId: callerDomainId }], `${interfaceId} records the internal caller while the external Environment remains its provider`);
       assert.ok(project.projectGraph.externalEnvironments.some(environment => environment.id === providerId), `${interfaceId} provider Environment exists`);
-      const operations = operationNames("project-data", interfaceId);
+      const operations = new Set((binding.operations ?? []).map(operation => operation.name));
       for (const operation of expectedOperations) assert.ok(operations.has(operation), `${interfaceId} documents ${operation}`);
     }
     const exposedMap = await readProjectMap("019-superwork", { includeGraph: true });
-    const exposedBindings = new Map(exposedMap.graph.interfaces.map(item => [item.interfaceId, item]));
+    const exposedBindings = new Map(exposedMap.graph.externalEnvironments.flatMap(environment => environment.interfaces.map(item => [item.id, { ...item, providerExternalEnvironmentId: environment.id }])));
     for (const [interfaceId, providerId] of externalContracts) {
       assert.equal(exposedBindings.get(interfaceId)?.providerExternalEnvironmentId, providerId, `read_project_map exposes external provider ${providerId}`);
     }
@@ -177,9 +183,9 @@ superworkTest(
     const mcpSource = readFileSync(path.join(projectRoot, "Backend/src/ProjectData/superworkMcp.ts"), "utf8");
     const writerSource = readFileSync(path.join(projectRoot, "Backend/src/ProjectData/documentWriteService.ts"), "utf8");
     const graphSource = readFileSync(path.join(projectRoot, "Backend/src/ProjectData/localWorkspaceData.ts"), "utf8");
-    assert.match(mcpSource, /providerExternalEnvironmentId/u);
-    assert.match(writerSource, /providerExternalEnvironmentId/u);
-    assert.match(graphSource, /providerExternalEnvironmentId/u);
+    assert.match(mcpSource, /externalEnvironments: z\.array/u);
+    assert.match(writerSource, /projectGraph\.externalEnvironments/u);
+    assert.match(graphSource, /project\.projectGraph\.externalEnvironments/u);
     const roadmapSource = readFileSync(path.join(projectRoot, "Backend/src/ProjectData/roadmapService.ts"), "utf8");
     assert.match(roadmapSource, /\["ls-remote", "--tags", "origin"\]/u);
     assert.match(roadmapSource, /raw\.githubusercontent\.com/u);

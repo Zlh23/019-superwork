@@ -8,7 +8,7 @@ import { MarkdownView } from "./MarkdownView";
 import { DocumentChangeMarker } from "./DesignDescription";
 import { compareEntity, documentValueChanged } from "../documentComparison";
 import { fallbackElkLayout, runElkLayout } from "./elkGraphLayout";
-import { orderEnvironmentInterfaces, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
+import { ENVIRONMENT_INTERFACE_CARD_GAP, orderEnvironmentInterfaces, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from "./refineEnvironmentGraphLayout";
 import { EnvironmentDiagram, ProjectDiagram } from "./ProjectGraphDiagrams";
 import { GRAPH_LABEL_FONT_SIZE, graphDomainNodeId, graphExternalProviderInterfaceNodeId, graphInterfaceNodeId, measureTextWidth, projectEnvironmentRelations, safeGraphId, wrapGraphLabel } from "./projectGraphUtils";
 
@@ -16,7 +16,7 @@ type GraphBounds = { width: number; height: number; aspectRatio: number };
 type ReadyLayout = { graph: ElkNode; errors: string[] };
 type ReadyGraphLayout = { graphData: ProjectGraph; environmentId?: string; layout: ReadyLayout };
 type LayoutCacheEntry = { layout: ReadyLayout; bytes: number };
-type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
+type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkSubtitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
 type GraphViewTransform = { zoom: number; panX: number; panY: number };
 type GraphPointerDrag = { pointerId: number; startX: number; startY: number; panX: number; panY: number; moved: boolean; minPanX: number; maxPanX: number; minPanY: number; maxPanY: number };
 const MIN_GRAPH_ZOOM = 0.35;
@@ -24,7 +24,7 @@ const MAX_GRAPH_ZOOM = 4;
 const GRAPH_EDGE_VISIBILITY = 48;
 // Invalidate layouts produced by previous routing logic. Layout keys include
 // the version because geometry can change even when graph data and viewport do not.
-const GRAPH_LAYOUT_CACHE_VERSION = "graph-layout-v3";
+const GRAPH_LAYOUT_CACHE_VERSION = "graph-layout-v6";
 const GRAPH_LAYOUT_CACHE_MAX_ENTRIES = 8;
 const GRAPH_LAYOUT_CACHE_MAX_BYTES = 5 * 1024 * 1024;
 const graphLayoutCache = new Map<string, LayoutCacheEntry>();
@@ -65,8 +65,9 @@ function clampPan(value: number, min: number, max: number): number {
 type BoundaryInterface = {
   interfaceId: string;
   title: string;
+  subtitle: string;
   direction: "PROVIDED" | "CONSUMED";
-  providerDomainId: string;
+  providerDomainId?: string;
   domainIds: string[];
   peerNodeIds: string[];
 };
@@ -91,19 +92,40 @@ type ProjectGraphViewProps = {
 export function environmentBoundaryInterfaces(graph: ProjectGraph, environmentId: string): BoundaryInterface[] {
   const byInterface = new Map<string, BoundaryInterface>();
   for (const call of graph.communications) {
+    if (call.interfaceOwnerExternalEnvironmentId) {
+      const caller = call.callerDomainId ? graph.domains.find(domain => domain.id === call.callerDomainId) : undefined;
+      if (caller?.environmentId !== environmentId) continue;
+      const peerNodeId = `peer-external-environment:${call.interfaceOwnerExternalEnvironmentId}`;
+      const external = graph.externalEnvironments.find(item => item.id === call.interfaceOwnerExternalEnvironmentId);
+      const iface = external?.interfaces.find(item => item.id === call.interfaceId);
+      const current = byInterface.get(call.interfaceId);
+      if (current) {
+        if (!current.domainIds.includes(caller.id)) current.domainIds.push(caller.id);
+        continue;
+      }
+      byInterface.set(call.interfaceId, {
+        interfaceId: call.interfaceId,
+        title: call.title,
+        subtitle: iface?.subtitle || "",
+        direction: "CONSUMED",
+        domainIds: [caller.id],
+        peerNodeIds: [peerNodeId],
+      });
+      continue;
+    }
     const definition = graph.domains.find(domain => domain.id === call.definitionDomainId);
     const caller = call.callerDomainId ? graph.domains.find(domain => domain.id === call.callerDomainId) : undefined;
     const definitionIsLocal = definition?.environmentId === environmentId;
     const callerIsLocal = caller?.environmentId === environmentId;
     const isProvidedHere = definitionIsLocal && !callerIsLocal;
-    const isConsumedHere = (callerIsLocal && !definitionIsLocal) || Boolean(definitionIsLocal && call.providerExternalEnvironmentId);
+    const isConsumedHere = callerIsLocal && !definitionIsLocal;
     if ((!isProvidedHere && !isConsumedHere) || !definition) continue;
     const localDomainId = isProvidedHere ? definition.id : caller?.id;
     if (!localDomainId) continue;
     const peerNodeId = isProvidedHere
       ? caller ? `peer-environment:${caller.environmentId}`
         : call.callerExternalEnvironmentId ? `peer-external-environment:${call.callerExternalEnvironmentId}` : undefined
-      : call.providerExternalEnvironmentId ? `peer-external-environment:${call.providerExternalEnvironmentId}` : `peer-environment:${definition.environmentId}`;
+      : `peer-environment:${definition.environmentId}`;
     if (!peerNodeId) continue;
     const current = byInterface.get(call.interfaceId);
     if (current) {
@@ -114,6 +136,7 @@ export function environmentBoundaryInterfaces(graph: ProjectGraph, environmentId
     byInterface.set(call.interfaceId, {
       interfaceId: call.interfaceId,
       title: call.title,
+      subtitle: graph.interfaces.find(item => item.interfaceId === call.interfaceId)?.name || "",
       direction: isProvidedHere ? "PROVIDED" : "CONSUMED",
       providerDomainId: definition.id,
       domainIds: [localDomainId],
@@ -219,6 +242,10 @@ function projectLayoutInput(graph: ProjectGraph, width: number, aspectRatio: num
       "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
       "elk.layered.thoroughness": "8",
       "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+      // The project graph is a compact overview, so balance the four BK
+      // alignments instead of choosing the one with the smallest height.
+      // This keeps fan-in/fan-out layers visually centered across graph shapes.
+      "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
     },
     children: environmentNodes,
     edges,
@@ -282,21 +309,27 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
   const boundary = environmentBoundaryInterfaces(graph, environmentId);
   const providedBoundaryById = new Map(boundary.filter(item => item.direction === "PROVIDED").map(item => [item.interfaceId, item]));
   const externalProviderInterfaceIds = new Set(graph.communications
-    .filter(call => Boolean(call.providerExternalEnvironmentId))
+    .filter(call => Boolean(call.interfaceOwnerExternalEnvironmentId))
     .map(call => call.interfaceId));
   const maxCardWidth = Math.max(128, Math.min(216, width * .42));
-  const domainChildren: ElkNode[] = domains.map(domain => ({
+  const domainChildren: ElkNode[] = domains.map(domain => {
+    const inboundConnections = graph.communications.filter(call => call.callerDomainId === domain.id
+      && call.definitionDomainId !== domain.id).length;
+    return ({
     id: graphDomainNodeId(domain.id),
     // ELK collapses compound nodes with no children to 0×0. A Domain still
     // needs a real surface when it has no declared Interfaces, and its title
-    // must fit even when its Interface cards happen to be narrower.
-    width: estimateLabelWidth(domain.name, 112, maxCardWidth, 12, 24),
-    height: 42,
+    // plus the Interface-count badge must fit even when its cards are narrower.
+    width: estimateLabelWidth(domain.name, 112, maxCardWidth, 12, 46),
+    // A Domain with several callers needs room for distinct arrowheads along
+    // its ingress edge. Keeping every target at 42px stacked the ports so
+    // closely that separate relationships looked like one merged line.
+    height: Math.max(42, inboundConnections > 2 ? 24 + inboundConnections * 10 : 42),
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "DOWN",
       "elk.padding": "[top=24,left=8,bottom=8,right=8]",
-      "elk.spacing.nodeNode": "3",
+      "elk.spacing.nodeNode": String(ENVIRONMENT_INTERFACE_CARD_GAP),
     },
     children: [
       ...orderEnvironmentInterfaces(graph.interfaces.filter(item => item.definitionDomainId === domain.id && !externalProviderInterfaceIds.has(item.interfaceId))).map(iface => {
@@ -308,11 +341,13 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         height: card.height,
         superworkInterfaceId: iface.interfaceId,
         superworkTitle: iface.title,
+        superworkSubtitle: iface.name,
         ...(boundaryInterface ? { superworkBoundary: true } : {}),
       } as ElkNode;
       }),
     ],
-  }));
+    });
+  });
   const domainIds = new Set(domains.map(domain => domain.id));
   const internalEdges: ElkExtendedEdge[] = graph.communications.flatMap(call => {
     const caller = call.callerDomainId ? graph.domains.find(item => item.id === call.callerDomainId) : undefined;
@@ -356,11 +391,13 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         height: card.height,
         superworkInterfaceId: item.interfaceId,
         superworkTitle: item.title,
+        superworkSubtitle: item.subtitle,
         superworkBoundary: true,
         superworkAccent: peer.external ? "#a95ab8" : graph.domains.find(domain => domain.id === item.providerDomainId)?.accent,
       } as GraphLayoutNode;
     });
-    const contentHeight = interfaceNodes.reduce((total, item) => total + (item.height || 0), 0) + Math.max(0, interfaceNodes.length - 1) * 3;
+    const contentHeight = interfaceNodes.reduce((total, item) => total + (item.height || 0), 0)
+      + Math.max(0, interfaceNodes.length - 1) * ENVIRONMENT_INTERFACE_CARD_GAP;
     const contentWidth = Math.max(...interfaceNodes.map(item => item.width || 0), 0);
     const peerWidth = Math.max(estimateLabelWidth(peer.name, 126, 230, 12, 24), contentWidth + 28);
     const peerHeight = interfaceNodes.length
@@ -376,7 +413,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
         "elk.algorithm": "layered",
         "elk.direction": "DOWN",
         "elk.padding": "[top=34,left=14,bottom=14,right=14]",
-        "elk.spacing.nodeNode": "12",
+        "elk.spacing.nodeNode": String(ENVIRONMENT_INTERFACE_CARD_GAP),
       },
       children: interfaceNodes,
     } as GraphLayoutNode;

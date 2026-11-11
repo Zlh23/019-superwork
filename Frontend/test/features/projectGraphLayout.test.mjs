@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { superworkTest } from '../testKit.mjs';
 import { environmentBoundaryInterfaces, environmentLayoutInput } from '../../../Frontend/src/ProjectExplorer/components/ProjectGraphView.tsx';
 import { graphExternalProviderInterfaceNodeId, projectEnvironmentRelations } from '../../../Frontend/src/ProjectExplorer/components/projectGraphUtils.ts';
-import { edgeCrossingCount, edgeNodeIntersectionCount, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../../Frontend/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
+import { ENVIRONMENT_INTERFACE_CARD_GAP, edgeCrossingCount, edgeNodeIntersectionCount, environmentRouteMetrics, environmentRouteScore, optimizeEnvironmentGraphLayout, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../../Frontend/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
 import { fallbackElkLayout, findLayoutEdge, findLayoutNode, runElkLayout } from '../../../Frontend/src/ProjectExplorer/components/elkGraphLayout.ts';
 
 function graphWithCurrentEnvironmentNodes() {
@@ -55,6 +56,27 @@ function routeBends(edge) {
   return bends;
 }
 
+function positionedGraphEdges(layout) {
+  const edges = [];
+  const visit = (node, origin) => {
+    for (const edge of node.edges || []) for (const section of edge.sections || []) {
+      edges.push({
+        id: edge.id,
+        source: edge.sources?.[0],
+        target: edge.targets?.[0],
+        points: [section.startPoint, ...(section.bendPoints || []), section.endPoint]
+          .map(point => ({ x: point.x + origin.x, y: point.y + origin.y })),
+      });
+    }
+    for (const child of node.children || []) visit(child, {
+      x: origin.x + (child.x || 0),
+      y: origin.y + (child.y || 0),
+    });
+  };
+  visit(layout, { x: 0, y: 0 });
+  return edges;
+}
+
 test('环境图重排实际 Interface 到 Domain 的边，并避开其他节点', () => {
   const { layout, edge, blocker, provider } = graphWithCurrentEnvironmentNodes();
   assert.ok(edgeNodeIntersectionCount(layout) > 0, '原路线穿过无关节点时必须被判为有问题');
@@ -95,6 +117,117 @@ test('没有 Environment frame 时保持图布局不变', () => {
   const layout = { id: 'project-graph', children: [] };
   assert.equal(refineEnvironmentGraphLayout(layout), layout);
 });
+
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#截图拓扑的接口间距与完整重路由联合优化',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: 'Frontend Environment 图中的 Backend 对端接口由通用候选搜索排序；最终以 HTTP API 与 Agent 对话交换顺序作为反例验收，卡片间距至少 24px 且不增加交叉、节点命中或诊断。',
+  },
+  import.meta.url,
+  'Frontend Environment 图按完整路由代价优化 Backend 对端接口顺序',
+  async () => {
+    const graph = JSON.parse(await readFile(new URL('../fixtures/environment-interface-order-019.json', import.meta.url), 'utf8'));
+    const input = environmentLayoutInput(graph, 'frontend', 1080, 0.8);
+    const elkBaseline = await runElkLayout(structuredClone(input));
+    const visibleBaseline = structuredClone(elkBaseline);
+    const visibleBaselineErrors = [];
+    refineEnvironmentGraphLayout(visibleBaseline, visibleBaselineErrors);
+    const backendPeerId = 'peer-environment:backend';
+    const visiblePeer = findLayoutNode(visibleBaseline, backendPeerId);
+    const visibleCards = [...(visiblePeer?.children || [])].sort((a, b) => a.y - b.y);
+    const conversationIndex = visibleCards.findIndex(card => card.id === 'interface:project-agent-conversation');
+    const httpIndex = visibleCards.findIndex(card => card.id === 'interface:frontend-backend-http-api');
+    assert.ok(conversationIndex >= 0 && httpIndex >= 0, 'the Frontend Environment graph contains both Backend Interfaces in the screenshot');
+    assert.ok(conversationIndex < httpIndex, 'the fixture reproduces the screenshot order before the swap');
+
+    // Build a route-worsening order by swapping the screenshot pair, then
+    // fully reroute it before using it as the optimization counterexample.
+    const swapped = structuredClone(elkBaseline);
+    const swappedPeer = findLayoutNode(swapped, backendPeerId);
+    const swappedCards = [...(swappedPeer?.children || [])].sort((a, b) => a.y - b.y);
+    [swappedCards[conversationIndex], swappedCards[httpIndex]] = [swappedCards[httpIndex], swappedCards[conversationIndex]];
+    let swappedY = swappedCards[0]?.y || 0;
+    for (const card of swappedCards) {
+      card.y = swappedY;
+      swappedY += card.height + ENVIRONMENT_INTERFACE_CARD_GAP;
+    }
+    swappedPeer.children = swappedCards;
+    const swappedErrors = [];
+    refineEnvironmentGraphLayout(swapped, swappedErrors, true);
+    const fullRouteBaseline = structuredClone(elkBaseline);
+    refineEnvironmentGraphLayout(fullRouteBaseline, [], true);
+    assert.ok(environmentRouteScore(swapped) < environmentRouteScore(fullRouteBaseline),
+      `the fully rerouted swapped order improves on the screenshot order (${environmentRouteScore(fullRouteBaseline)} -> ${environmentRouteScore(swapped)})`);
+
+    const optimizedErrors = [];
+    const optimized = optimizeEnvironmentGraphLayout(elkBaseline, optimizedErrors);
+    const optimizedMetrics = environmentRouteMetrics(optimized);
+    const backendFrame = findLayoutNode(optimized, 'environment-frame');
+    const projectData = findLayoutNode(optimized, backendPeerId);
+    const cards = [...(projectData?.children || [])].sort((a, b) => a.y - b.y);
+    const minimumGap = Math.min(...cards.slice(1).map((card, index) => card.y - (cards[index].y + cards[index].height)));
+    const orderedBoundaryIds = new Set(['project-agent-conversation', 'frontend-backend-http-api']);
+    const orderedScreenshotCards = cards.map(card => card.id).filter(id => orderedBoundaryIds.has(id.slice('interface:'.length)));
+
+    assert.ok(backendFrame, 'the Frontend Environment frame remains present');
+    assert.deepEqual(optimizedErrors, visibleBaselineErrors, 'the candidate order adds no layout diagnostics');
+    assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(visibleBaseline), 'order optimization does not add line crossings');
+    assert.ok(edgeNodeIntersectionCount(optimized) <= edgeNodeIntersectionCount(visibleBaseline), 'order optimization does not add node hits');
+    assert.ok(minimumGap >= ENVIRONMENT_INTERFACE_CARD_GAP,
+      `adjacent Backend peer Interface cards keep at least ${ENVIRONMENT_INTERFACE_CARD_GAP}px gap; got ${minimumGap}`);
+    assert.ok(optimizedMetrics.minimumRouteClearance >= 5,
+      `the reordered complete routes preserve the minimum obstacle buffer (5px; got ${optimizedMetrics.minimumRouteClearance}px)`);
+    assert.ok(optimizedMetrics.routeBends <= environmentRouteMetrics(fullRouteBaseline).routeBends,
+      `order optimization does not add bends (${environmentRouteMetrics(fullRouteBaseline).routeBends} -> ${optimizedMetrics.routeBends})`);
+    assert.ok(optimizedMetrics.totalRouteLength < environmentRouteMetrics(fullRouteBaseline).totalRouteLength,
+      `full rerouting shortens routes (${environmentRouteMetrics(fullRouteBaseline).totalRouteLength} -> ${optimizedMetrics.totalRouteLength})`);
+    assert.ok(environmentRouteScore(optimized) < environmentRouteScore(fullRouteBaseline),
+      `generic order search improves complete-route score (${environmentRouteScore(fullRouteBaseline)} -> ${environmentRouteScore(optimized)})`);
+    assert.deepEqual(orderedScreenshotCards, ['interface:frontend-backend-http-api', 'interface:project-agent-conversation'],
+      'the generic optimizer discovers the lower-cost order without a name-specific rule');
+  },
+);
+
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#WorkspaceLayout 多来源箭头分离且 ProjectTestView 路由不绕行',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: '使用 019 Frontend Environment 的截图画布比例验证 WorkspaceLayout 的四条不同关系都存在且入口分开，ProjectTestView 到 WorkspaceLayout 以短直角路线连接。',
+  },
+  import.meta.url,
+  'WorkspaceLayout 的多条来线保持可辨且 ProjectTestView 使用短路线',
+  async () => {
+    const graph = JSON.parse(await readFile(new URL('../fixtures/environment-interface-order-019.json', import.meta.url), 'utf8'));
+    const errors = [];
+    const layout = await runOptimizedEnvironmentGraphLayout(environmentLayoutInput(graph, 'frontend', 716, 2.2), errors);
+    const edges = positionedGraphEdges(layout);
+    const workspaceIncoming = edges.filter(edge => edge.target === 'domain:workspace-layout');
+    const expectedIds = [
+      'boundary-link:project-agent-conversation:consumed:workspace-layout:peer-environment:backend',
+      'boundary-link:frontend-backend-http-api:consumed:workspace-layout:peer-environment:backend',
+      'domain-interface:test-window-component:workspace-layout',
+      'domain-interface:project-explorer-component-api:workspace-layout',
+    ];
+    assert.deepEqual(workspaceIncoming.map(edge => edge.id).sort(), [...expectedIds].sort(),
+      'all distinct WorkspaceLayout callers must remain represented as separate routed edges');
+    const entryPoints = workspaceIncoming.map(edge => edge.points.at(-1));
+    const minimumEntrySpacing = Math.min(...entryPoints.flatMap((point, index) => entryPoints.slice(index + 1)
+      .map(other => Math.hypot(point.x - other.x, point.y - other.y))));
+    assert.ok(minimumEntrySpacing >= 11,
+      `WorkspaceLayout arrows need distinct target ports at least 11px apart; got ${minimumEntrySpacing}`);
+
+    const testViewRoute = workspaceIncoming.find(edge => edge.id === 'domain-interface:test-window-component:workspace-layout');
+    const routeLength = testViewRoute.points.slice(1).reduce((sum, point, index) =>
+      sum + Math.abs(point.x - testViewRoute.points[index].x) + Math.abs(point.y - testViewRoute.points[index].y), 0);
+    assert.ok(routeBends({ sections: [{ startPoint: testViewRoute.points[0], endPoint: testViewRoute.points.at(-1), bendPoints: testViewRoute.points.slice(1, -1) }] }) <= 2,
+      'ProjectTestView must connect to WorkspaceLayout with at most two bends');
+    assert.ok(routeLength <= 110, `ProjectTestView route should stay local to its two adjacent Domains; got ${routeLength}px`);
+    assert.deepEqual(errors, [], 'the corrected graph must have complete routes without layout diagnostics');
+  },
+);
 
 superworkTest(
   {
@@ -291,12 +424,12 @@ superworkTest(
 test('外部服务作为提供方时，ProjectData 是本地调用方且图不反转方向', async () => {
   const graph = {
     environments: [{ id: 'backend', name: 'Backend' }],
-    externalEnvironments: [{ id: 'embedding-service', name: 'Embedding 服务' }],
+    externalEnvironments: [{ id: 'embedding-service', name: 'Embedding 服务', interfaces: [{ id: 'embedding-api', title: 'Embedding HTTP API', subtitle: 'HTTP' }] }],
     domains: [{ id: 'project-data', environmentId: 'backend', name: 'ProjectData', accent: '#2389c9' }],
     interfaces: [{ interfaceId: 'embedding-api', definitionDomainId: 'project-data', title: 'Embedding HTTP API' }],
     communications: [{
       id: 'embedding-api:provider:embedding-service', interfaceId: 'embedding-api', definitionDomainId: 'project-data',
-      callerDomainId: 'project-data', providerExternalEnvironmentId: 'embedding-service', title: 'Embedding HTTP API',
+      callerDomainId: 'project-data', interfaceOwnerExternalEnvironmentId: 'embedding-service', title: 'Embedding HTTP API',
     }],
     callbackRelations: [],
   };
@@ -427,7 +560,8 @@ test('多调用方 Interface 在 Environment 图中经真实接口共享分叉',
   const workspaceBranch = branches.find(edge => edge.targets?.[0] === 'domain:workspace-layout');
   assert.ok(workspaceBranch, 'WorkspaceLayout 支路应存在');
   const workspaceRoute = [workspaceBranch.sections[0].startPoint, ...(workspaceBranch.sections[0].bendPoints || []), workspaceBranch.sections[0].endPoint];
-  assert.ok(workspaceRoute.every((point, index) => index === 0 || point.x >= workspaceRoute[index - 1].x - 0.01), '通往近端 WorkspaceLayout 的支路不能先越过目标再折返');
+  const workspaceDirection = Math.sign(workspaceRoute.at(-1).x - workspaceRoute[0].x);
+  assert.ok(workspaceRoute.every((point, index) => index === 0 || (point.x - workspaceRoute[index - 1].x) * workspaceDirection >= -0.01), 'WorkspaceLayout 支路应沿目标方向前进，不应越过目标再折返');
   assert.equal(edgeCrossingCount(optimizedCoreLayout), 0, '共享分叉树和节点顺序联合布局后不应残留交叉');
 });
 

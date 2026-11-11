@@ -17,14 +17,15 @@ import {
 import { projectSearchTypes, searchProject } from "./projectSearch";
 import { projectAgentService } from "./projectAgentService";
 
-const entityTargetSchema = z.discriminatedUnion("kind", [
+const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }),
   z.object({ kind: z.literal("domain"), id: z.string().min(1) }),
   z.object({ kind: z.literal("data"), domainId: z.string().min(1), id: z.string().min(1) }),
   z.object({ kind: z.literal("feature"), domainId: z.string().min(1), id: z.string().min(1) }),
-  z.object({ kind: z.literal("interface"), domainId: z.string().min(1), id: z.string().min(1) }),
-]);
+  z.object({ kind: z.literal("interface"), domainId: z.string().min(1), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("interface"), externalEnvironmentId: z.string().min(1), id: z.string().min(1) }).strict(),
+]).refine(value => !("domainId" in value && "externalEnvironmentId" in value), { message: "Interface 必须只指定一个归属位置" });
 const callerSchema = z.object({
   domainId: z.string().min(1).optional(),
   externalEnvironmentId: z.string().min(1).optional(),
@@ -44,7 +45,7 @@ const patchSchema = z.discriminatedUnion("op", [
   }).strict(),
   z.object({
     op: z.literal("set_external_environments"),
-    externalEnvironments: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }).strict()),
+    externalEnvironments: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), interfaces: z.array(z.unknown()) }).strict()),
   }),
   z.object({
     op: z.literal("set_callback_relations"),
@@ -75,14 +76,11 @@ const patchSchema = z.discriminatedUnion("op", [
     interfaceBinding: z.object({
       definitionDomainId: z.string().min(1),
       callers: z.array(callerSchema),
-      providerExternalEnvironmentId: z.string().min(1).optional(),
       bidirectional: z.boolean().optional(),
     }).strict().refine(value => {
-      return value.providerExternalEnvironmentId
-        ? value.callers.length === 0
-        : value.callers.length > 0;
+      return value.callers.length > 0;
     }, {
-      message: "Interface 必须在定义 Domain 中登记；本地调用需声明至少一个 callers，外部提供方需声明 providerExternalEnvironmentId 且 callers 为空",
+      message: "内部 Domain 定义的 Interface 必须声明至少一个调用方；外部 Environment 提供的 Interface 应登记在该外部 Environment 下",
     }).optional(),
   }),
   z.object({

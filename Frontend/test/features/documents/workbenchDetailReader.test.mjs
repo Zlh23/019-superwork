@@ -1,12 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { DocumentWorkbench } from "../../../../Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx";
 import { parseInterfaceContractMarkdown } from "../../../../Backend/src/ProjectData/interfaceContract.ts";
+import { focusToken } from "../../../../Frontend/src/WorkspaceLayout/navigation/focusToken.ts";
 
 const projectName = "sample";
+const layoutStyles = readFileSync(new URL("../../../../Frontend/src/WorkspaceLayout/layout.css", import.meta.url), "utf8");
+const documentStyles = readFileSync(new URL("../../../../Frontend/src/ProjectExplorer/documents.css", import.meta.url), "utf8");
 
 function makeSnapshot() {
   const domainId = "workspace-domain";
@@ -52,8 +56,11 @@ function makeSnapshot() {
   };
 }
 
-async function mountWorkbench(t, query = "") {
+async function mountWorkbench(t, query = "", startInRoadmap = false) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: `http://localhost/?project=sample${query}` });
+  const style = dom.window.document.createElement("style");
+  style.textContent = `${layoutStyles}\n${documentStyles}`;
+  dom.window.document.head.append(style);
   const eventSources = [];
   class TestEventSource {
     constructor(url) { this.url = String(url); this.listeners = new Map(); eventSources.push(this); }
@@ -100,6 +107,9 @@ async function mountWorkbench(t, query = "") {
     Object.assign(globalThis, saved);
   });
   await act(async () => { root.render(React.createElement(DocumentWorkbench, { initialProjects: [{ id: projectName, name: "Sample Project" }] })); await flush(); await flush(); });
+  if (!startInRoadmap) {
+    await act(async () => { dom.window.document.querySelector("#workbench-right-tab-reader").click(); await flush(); });
+  }
   return { dom, flush, eventSources };
 }
 
@@ -113,11 +123,9 @@ test("Selecting a Feature renders its structured details in the reader", async t
   assert.match(dom.window.document.querySelector(".feature-details")?.textContent || "", /保留可重试入口/);
 });
 
-test("Selecting an external Interface opens its shared detail reader", async t => {
-  const { dom, flush } = await mountWorkbench(t);
-  const card = [...dom.window.document.querySelectorAll(".feature-card")].find(item => item.textContent.includes("读取项目"));
-  assert.ok(card);
-  await act(async () => { card.querySelector(".feature-card__title").click(); await flush(); });
+test("A focused Interface opens its shared detail reader", async t => {
+  const focus = focusToken("f", JSON.stringify(["Sample Environment", "Workspace", "read-project"]));
+  const { dom } = await mountWorkbench(t, `&focus=${focus}`);
   assert.match(dom.window.document.querySelector(".interface-feature-details")?.textContent || "", /读取指定项目的完整快照/);
   assert.match(dom.window.document.querySelector(".interface-feature-details")?.textContent || "", /ProjectSnapshot/);
 });
@@ -128,6 +136,42 @@ test("Reader mode toggles between details and selected source", async t => {
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "source");
   await act(async () => { dom.window.document.querySelector("#workbench-reading-tab-details").click(); await flush(); });
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "details");
+});
+
+test("First switch to the reader mounts a full-size flex item for both reading modes", async t => {
+  const { dom, flush } = await mountWorkbench(t, "", true);
+  const document = dom.window.document;
+  const content = document.querySelector(".workbench-primary-pane__content");
+  assert.ok(content);
+  assert.equal(document.querySelector(".workbench-reader-pane"), null, "the reader starts unmounted while Project Roadmap is active");
+  const feature = [...document.querySelectorAll(".feature-card")].find(card => card.textContent.includes("项目选择行为"));
+  assert.ok(feature);
+  await act(async () => { feature.querySelector(".feature-card__title").click(); await flush(); });
+
+  await act(async () => { document.querySelector("#workbench-right-tab-reader").click(); await flush(); });
+
+  const reader = document.querySelector(".workbench-reader-pane");
+  assert.ok(reader, "the first tab switch mounts the reader immediately");
+  assert.equal(document.querySelector("#workbench-right-tab-reader").getAttribute("aria-selected"), "true");
+  assert.equal(dom.window.getComputedStyle(content).display, "flex");
+  assert.equal(dom.window.getComputedStyle(reader).flexGrow, "1", "the reader grows into the parent's available width");
+  assert.equal(dom.window.getComputedStyle(reader).flexBasis, "0px", "the reader does not size its parent from intrinsic content width");
+  assert.equal(dom.window.getComputedStyle(reader).width, "100%", "the reader root explicitly fills the content pane width");
+  assert.equal(dom.window.getComputedStyle(reader).alignSelf, "stretch", "the reader fills the parent's available height");
+  assert.equal(dom.window.getComputedStyle(reader).minWidth, "0px");
+  assert.equal(dom.window.getComputedStyle(reader).minHeight, "0px");
+  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-interface-reading")).flexGrow, "1");
+  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reading-panel")).flexGrow, "1");
+
+  const detailScroller = document.querySelector(".feature-details");
+  assert.ok(detailScroller, "the default details mode renders its scrollable root");
+  assert.match(layoutStyles, /\.feature-details\s*\{[^}]*overflow:auto/s, "details mode keeps scrolling inside the detail root");
+  await act(async () => { document.querySelector("#workbench-reading-tab-source").click(); await flush(); });
+  assert.equal(document.querySelector("#workbench-reading-tab-source").getAttribute("aria-selected"), "true");
+  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reader-pane")).flexGrow, "1");
+  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reader-pane")).width, "100%");
+  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reading-panel")).flexGrow, "1");
+  assert.match(documentStyles, /\.source-reader-body\s*\{[^}]*overflow-y:auto/s, "source mode keeps vertical scrolling inside its source body");
 });
 
 test("Project events connect using the selected directory identifier", async t => {

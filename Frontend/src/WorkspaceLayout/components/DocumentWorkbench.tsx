@@ -11,7 +11,6 @@ import {InterfaceFeatureDetails} from "../../ProjectExplorer/components/Interfac
 import {DataDetails} from "../../ProjectExplorer/components/DataDetails";
 import {FeatureDetails} from "../../ProjectExplorer/components/FeatureDetails";
 import {readFeatureFocus,writeFeatureFocus,type FeatureFocus} from "../featureFocus";
-import {buildSourceTree,SourceTree} from "../../ProjectExplorer/components/SourceTree";
 import {ProjectDockBar} from "../../ProjectExplorer/components/ProjectDockBar";
 import {SourceReader} from "../../ProjectExplorer/components/SourceReader";
 import {focusToken} from "../navigation/focusToken";
@@ -28,62 +27,31 @@ import { compareEntity } from "../../ProjectExplorer/documentComparison";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
 function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef: RefObject<HTMLDivElement | null>; scopeKey: string; heading: ReactNode }) {
-  const [frame, setFrame] = useState<{ points: string; color: string; headingTop: number; headingBottom: number; headingRight: number } | null>(null);
+  const [frame, setFrame] = useState<{ headingTop: number; headingBottom: number; headingRight: number } | null>(null);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const domain = container.querySelector<HTMLElement>(".workbench-selection-page .domain-design-distribution[data-distribution-level='Domain']");
+    const domain = container.querySelector<HTMLElement>(".workbench-domain-column .domain-design-distribution[data-distribution-level='Domain']");
     const middlePane = container.querySelector<HTMLElement>(".workbench-middle");
-    const selectionHeader = container.querySelector<HTMLElement>(".workbench-selection-page > .workspace-split__header-row");
-    const framedInterfaceArea = container.querySelector<HTMLElement>(".workbench-interface-selector");
-    const sourcePanel = container.querySelector<HTMLElement>(".workbench-source-panel");
+    const selectionHeader = container.querySelector<HTMLElement>(".workbench-domain-column__header");
     let animation = 0;
     const measure = () => {
-      if (!domain || !middlePane || !selectionHeader || !framedInterfaceArea) {
+      if (!domain || !middlePane || !selectionHeader) {
         setFrame(null);
         return;
       }
       const bounds = container.getBoundingClientRect();
-      const d = domain.getBoundingClientRect();
       const m = middlePane.getBoundingClientRect();
       const h = selectionHeader.getBoundingClientRect();
-      const s = framedInterfaceArea.getBoundingClientRect();
-      selectionHeader.style.setProperty("--selection-header-height", `${h.height}px`);
-      framedInterfaceArea.style.setProperty("--domain-interface-lift", `${h.height}px`);
-      sourcePanel?.style.setProperty("--domain-interface-lift", `${h.height}px`);
-      if (!d.width || !d.height || !m.width || !m.height || !h.width || !h.height || !s.width || !s.height) {
+      if (!m.width || !m.height || !h.width || !h.height) {
         setFrame(null);
         return;
       }
-      const left = d.left - bounds.left + 0.5;
-      // Anchor the frame to the shared selector/file header. The content pane starts
-      // below this row, but the original outer frame has always reached its top edge.
-      const top = Math.min(h.top, d.top) - bounds.top + 0.5;
-      const middleLeft = m.left - bounds.left + 0.5;
-      const sourceRight = s.right - bounds.left - 0.5;
-      const middleRight = m.right - bounds.left - 0.5;
-      const domainTop = d.top - bounds.top + 0.5;
-      const sourceBottom = s.bottom - bounds.top - 0.5;
-      const bottom = Math.min(bounds.height, Math.max(d.bottom, m.bottom) - bounds.top) - 0.5;
-      const points = chamferPolygon([
-        { x: middleLeft, y: top },
-        { x: sourceRight, y: top },
-        { x: sourceRight, y: sourceBottom },
-        { x: middleRight, y: sourceBottom },
-        { x: middleRight, y: bottom },
-        { x: left, y: bottom },
-        { x: left, y: domainTop },
-        { x: middleLeft, y: domainTop },
-      ], 8);
-      const color = getComputedStyle(domain).getPropertyValue("--domain-accent").trim() || "#59677a";
-      const headingTop = top + 9;
+      const headingTop = Math.min(h.top, domain.getBoundingClientRect().top) - bounds.top + 9.5;
       const headingBottom = Math.max(8, bounds.bottom - h.bottom + 8);
-      // Put the Domain marker on the vertical boundary between its content and
-      // the Interface column. The Interface selector rises into the transparent
-      // shared-header area while its controls occupy only the source column.
       const headingRight = Math.max(8, bounds.right - m.right + 12);
-      setFrame(current => current?.points === points && current.color === color && current.headingTop === headingTop && current.headingBottom === headingBottom && current.headingRight === headingRight ? current : { points, color, headingTop, headingBottom, headingRight });
+      setFrame(current => current?.headingTop === headingTop && current.headingBottom === headingBottom && current.headingRight === headingRight ? current : { headingTop, headingBottom, headingRight });
     };
     const scheduleMeasure = () => {
       cancelAnimationFrame(animation);
@@ -94,7 +62,6 @@ function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef:
     if (domain) observer.observe(domain);
     if (middlePane) observer.observe(middlePane);
     if (selectionHeader) observer.observe(selectionHeader);
-    if (framedInterfaceArea) observer.observe(framedInterfaceArea);
     scheduleMeasure();
     return () => {
       observer.disconnect();
@@ -102,38 +69,7 @@ function DomainContentFrame({ containerRef, scopeKey, heading }: { containerRef:
     };
   }, [containerRef, scopeKey]);
 
-  return frame ? <>
-    <svg className="domain-content-frame" aria-hidden="true">
-      <polygon points={frame.points} fill="none" stroke={frame.color} strokeWidth="1" strokeLinejoin="miter" />
-    </svg>
-    <div className="domain-content-heading-stack" style={{top:frame.headingTop,bottom:frame.headingBottom,right:frame.headingRight}}>{heading}</div>
-  </> : null;
-}
-
-type Point = { x: number; y: number };
-
-function chamferPolygon(vertices: Point[], radius: number): string {
-  const unique = vertices.filter((point, index) => {
-    const next = vertices[(index + 1) % vertices.length];
-    return Math.hypot(next.x - point.x, next.y - point.y) > 0.01;
-  });
-  const corners = unique.filter((point, index) => {
-    const previous = unique[(index + unique.length - 1) % unique.length];
-    const next = unique[(index + 1) % unique.length];
-    const cross = (point.x - previous.x) * (next.y - point.y) - (point.y - previous.y) * (next.x - point.x);
-    return Math.abs(cross) > 0.01;
-  });
-  return corners.flatMap((point, index) => {
-    const previous = corners[(index + corners.length - 1) % corners.length];
-    const next = corners[(index + 1) % corners.length];
-    const previousLength = Math.hypot(previous.x - point.x, previous.y - point.y);
-    const nextLength = Math.hypot(next.x - point.x, next.y - point.y);
-    const inset = Math.min(radius, previousLength / 2, nextLength / 2);
-    return [
-      { x: point.x + (previous.x - point.x) / previousLength * inset, y: point.y + (previous.y - point.y) / previousLength * inset },
-      { x: point.x + (next.x - point.x) / nextLength * inset, y: point.y + (next.y - point.y) / nextLength * inset },
-    ];
-  }).map(point => `${point.x},${point.y}`).join(" ");
+  return frame ? <div className="domain-content-heading-stack" style={{top:frame.headingTop,bottom:frame.headingBottom,right:frame.headingRight}}>{heading}</div> : null;
 }
 
 export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
@@ -179,6 +115,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     }
   },[documentComparison.projectKey,workspace.selected]);
   const [readerMode,setReaderMode]=useState<"details"|"source">("details");
+  const [workspaceView,setWorkspaceView]=useState<"roadmap"|"reader">("roadmap");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const url=new URL(window.location.href);
@@ -243,8 +180,6 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const currentReaderInterface:SuperworkInterface|undefined=selection?.entityType==="Interface"?(interfaceEntry||previousInterfaceEntry):!selection?interfaceEntry||previousInterfaceEntry:undefined;
   const previousReaderInterface=previousInterfaceEntry;
   const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(interfaceEntry,previousInterfaceEntry):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
-  const readerSourceFiles=currentSourceFiles;
-  const readerFileStats=domain?.sourceInventory||[];
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
   const readerFocusLabel=currentReaderInterface?.title||currentReaderFeature?.title||selectedSourcePath||"";
   const selectSourceFile=(sourcePath:string|null,line?:number|null,selection:FeatureSelection|null=null,showSource=false)=>{setSelectedFeatureSelection(selection);const id=sourcePath?focusToken("s",sourcePath):"";
@@ -293,78 +228,61 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
     : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
-  const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
+  const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
+  const projectToolbar=<div className="workbench-task-toolbar workbench-global-toolbar" role="toolbar" aria-label="项目工具栏">
+    <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+    <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+    <button type="button" className="project-agent-trigger" onClick={()=>setAgentSettingsOpen(true)} aria-label="Agent 配置">Agent</button>
+  </div>;
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
-      <section className="workbench-card workbench-roadmap-pane" aria-label="项目里程与当前 Plan">
-        {workspace.selected
-          ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})} onOpenAgentSettings={()=>setAgentSettingsOpen(true)} taskToolbar={onOpenAgent => <>
-              <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-              <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
-              <button type="button" className="project-agent-trigger" onClick={onOpenAgent} aria-label="Agent 配置">
-                Agent
-              </button>
-            </>}/>
-          : <>
-            <header className="project-plan-column__header project-plan-roadmap-header">
-              <div className="workbench-task-toolbar" role="toolbar" aria-label="项目工具栏">
-                <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-                <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
-                <button type="button" className="project-agent-trigger" onClick={()=>setAgentSettingsOpen(true)} aria-label="Agent 配置">Agent</button>
-              </div>
-            </header>
-            <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>
-          </>}
+      <section className="workbench-card workbench-left" aria-label="展示数据">
+        {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
+        {projectGraph ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
+          <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目图"><section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section></section>
+          {environmentContent}
+        </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
       </section>
-      <WorkspaceSplit id="mainWorkbench" className="workbench-main-layout">
-        <section className="workbench-card workbench-left" aria-label="项目详情与Environment">
-          {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
-          {projectGraph ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
-            <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目详情">
-              <section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section>
-            </section>
-            {environmentContent}
-          </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
+      <section className="workbench-card workbench-middle workbench-domain-column" aria-label="Domain 内容">
+        <header className="workbench-domain-column__header"><DomainPanel {...domainPanelProps} part="selector"/></header>
+        <main className="workbench-panel docs-workspace"><DomainPanel {...domainPanelProps} part="content"/></main>
+      </section>
+      <section className="workbench-right-workspace" aria-label="项目与文档工作区">
+        <header className="workbench-global-toolbar-row">{projectToolbar}</header>
+        <section className="workbench-card workbench-primary-pane" aria-label="项目与文档">
+          <div className="workbench-primary-pane__tabs" role="tablist" aria-label="右侧工作区" aria-orientation="vertical">
+            <button type="button" role="tab" id="workbench-right-tab-roadmap" aria-controls="workbench-right-panel" aria-selected={workspaceView === "roadmap"} className={`workbench-primary-pane__tab${workspaceView === "roadmap" ? " is-active" : ""}`} onClick={() => setWorkspaceView("roadmap")}>项目里程</button>
+            <button type="button" role="tab" id="workbench-right-tab-reader" aria-controls="workbench-right-panel" aria-selected={workspaceView === "reader"} className={`workbench-primary-pane__tab${workspaceView === "reader" ? " is-active" : ""}`} onClick={() => setWorkspaceView("reader")}>文档阅读器</button>
+          </div>
+          <div className="workbench-primary-pane__content" role="tabpanel" id="workbench-right-panel" aria-labelledby={`workbench-right-tab-${workspaceView}`}>
+            {workspaceView === "roadmap"
+              ? workspace.selected
+                ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})}/>
+                : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>
+              : <section className="workbench-card workbench-reader-pane" aria-label="文档阅读器">
+                  <section className="workbench-interface-reading" aria-label="阅读器">
+                    <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
+                      <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
+                      <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
+                      {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
+                    </div>
+                    <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":"workbench-reading-tab-source"}>
+                      {readerMode==="details"
+                        ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
+                          ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
+                          : selection?.entityType==="Data"||(!selection&&!!dataEntry)
+                            ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
+                            : selection?.entityType==="Feature"
+                              ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
+                              : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
+                        : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
+                      }
+                    </div>
+                  </section>
+                </section>}
+          </div>
         </section>
-      <WorkspaceSplit id="selectionPage" className="workbench-selection-page" headerRow={[
-        <DomainPanel key="domain-selector" {...domainPanelProps} part="selector"/>,
-        null,
-      ]}>
-        <section className="workbench-card workbench-middle" aria-label="Domain 内容"><main className="workbench-panel docs-workspace"><DomainPanel {...domainPanelProps} part="content"/></main></section>
-        <section className="workbench-card workbench-interface" aria-label="Interface 与源码">
-          <WorkspaceSplit id="readerComposition" className="workbench-interface-layout">
-            <WorkspaceSplit id="readerTop" className="workbench-reader-top">
-              <DomainPanel {...domainPanelProps} part="interfaces"/>
-              <section className="workbench-source-panel" aria-label="源码文件">
-                <header className="workbench-source-panel__header"><span>源码文件</span>{workspace.liveStatus!=="connected"?<span className="workbench-live-status" role="status">{workspace.liveStatus==="reconnecting"?"实时同步中断，正在重连…":"正在连接实时同步…"}</span>:null}</header>
-                <aside className="workbench-source-tree">
-                  {readerSourceFiles.length ? <SourceTree node={buildSourceTree(readerSourceFiles,new Map(readerFileStats.map(item=>[item.path,item.lineCount])))} maxLines={Math.max(0,...readerFileStats.map(item=>item.lineCount))} selectedPath={selectedSourcePath} onFileSelect={path=>selectSourceFile(path,null,null,true)}/> : <p className="workbench-empty">此 Domain 尚无源码</p>}
-                </aside>
-              </section>
-            </WorkspaceSplit>
-            <section className="workbench-interface-reading" aria-label="阅读器">
-              <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
-                <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
-                <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
-                {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
-              </div>
-              <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":"workbench-reading-tab-source"}>
-                {readerMode==="details"
-                  ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
-                    ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
-                    : selection?.entityType==="Data"||(!selection&&!!dataEntry)
-                      ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
-                      : selection?.entityType==="Feature"
-                        ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
-                        : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
-                  : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
-                }
-              </div>
-            </section>
-          </WorkspaceSplit>
-        </section>
-      </WorkspaceSplit>
-      </WorkspaceSplit>
+      </section>
     </WorkspaceSplit>
     {agentSettingsOpen ? <ProjectAgentSettingsWindow onClose={()=>setAgentSettingsOpen(false)}/> : null}
   </div>;

@@ -1,11 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useState, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useState, useRef, useId, type CSSProperties } from "react";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { sortByName } from "../nameOrder";
 import {DISTRIBUTION_PALETTE} from "../domainColors";
 import type { ChangeCounts } from "../documentComparison";
 import { ChangeBadge } from "./ChangeBadge";
+import { buildSourceTree, SourceTree } from "./SourceTree";
 
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
@@ -130,14 +131,17 @@ export function DesignDistribution({
   onChange,
   label,
   showHeading = true,
+  onSelectSourceFile,
 }: {
   groups: DistributionGroup[];
   activeId: string;
   onChange: (id: string) => void;
   label: string;
   showHeading?: boolean;
+  onSelectSourceFile?: (domainName: string, path: string) => void;
 }) {
   const legendRef = useRef<HTMLDivElement>(null);
+  const hoverSourceId = useId();
   const [rows, setRows] = useState<number[]>([]);
   const groupKey = groups.map((group) => `${group.id}:${group.title}`).join("\u0000");
 
@@ -276,6 +280,7 @@ export function DesignDistribution({
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
                       data-domain={item.domain}
+                      {...(label === "Domain" ? { "data-hover-content-id": `${hoverSourceId}-${index}` } : {})}
                       onClick={() => onChange(item.id)}
                       onKeyDown={(event) => {
                         const next = resolveTabNavigation(event.key, index, items.length);
@@ -289,7 +294,7 @@ export function DesignDistribution({
                       }}
                     >
                       <span className="domain-design-distribution__swatch" style={{ background: item.color }} />
-                      <span className="domain-design-distribution__label" title={item.title}>
+                      <span className="domain-design-distribution__label">
                         {item.title}
                       </span>
                       {item.interfaceCount!==undefined?<span className="distribution-navigation__changes" style={{marginLeft:"auto"}} aria-hidden="true">Interface {item.interfaceCount}</span>:null}
@@ -302,6 +307,16 @@ export function DesignDistribution({
           ))}
         </div>
       </div>
+      {label === "Domain" ? <div className="distribution-navigation__hover-sources" hidden aria-hidden="true">
+        {items.map((item, index) => <div key={item.id} id={`${hoverSourceId}-${index}`} style={{ "--domain-accent": item.color } as CSSProperties}>
+          <div className="distribution-navigation__hover-source-heading">
+            <span className="distribution-navigation__hover-source-color" style={{ background: item.color }} aria-hidden="true" />
+            <strong>{item.title}</strong>
+            <span className="distribution-navigation__hover-source-label">源码文件</span>
+          </div>
+          <SourceTree node={buildSourceTree(item.stats.map(file => file.path), new Map(item.stats.map(file => [file.path, file.lineCount])))} maxLines={Math.max(0, ...item.stats.map(file => file.lineCount))} accentColor={item.color} onFileSelect={onSelectSourceFile ? path => onSelectSourceFile(item.id, path) : undefined} />
+        </div>)}
+      </div> : null}
     </section>
   );
 }

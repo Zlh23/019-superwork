@@ -62,7 +62,9 @@ export type EntityTarget =
   | { kind: "project"; id: "project" }
   | { kind: "environment"; id: string }
   | { kind: "domain"; id: string }
-  | { kind: "data" | "feature" | "interface"; domainId: string; id: string };
+  | { kind: "data" | "feature"; domainId: string; id: string }
+  | { kind: "interface"; domainId: string; id: string }
+  | { kind: "interface"; externalEnvironmentId: string; id: string };
 
 export type ProjectPatch =
   | { op: "set_field"; target: EntityTarget; field: string; value: unknown }
@@ -75,7 +77,7 @@ export type ProjectPatch =
       itemKey: string;
       changes: Record<string, unknown>;
     }
-  | { op: "set_external_environments"; externalEnvironments: Array<{ id: string; name: string }> }
+  | { op: "set_external_environments"; externalEnvironments: Array<{ id: string; name: string; interfaces: unknown[] }> }
   | { op: "set_callback_relations"; callbackRelations: Array<{ id: string; domainIds: [string, string]; callbacks: string[] }> }
   | { op: "add_environment"; environment: { id: string; name: string; introduction: string; dependencies: string[] } }
   | { op: "remove_environment"; environmentId: string }
@@ -87,7 +89,7 @@ export type ProjectPatch =
       domainId: string;
       entityKind: "data" | "feature" | "interface";
       entity: unknown;
-      interfaceBinding?: { definitionDomainId: string; callers: Array<{ domainId?: string; externalEnvironmentId?: string }>; providerExternalEnvironmentId?: string; bidirectional?: boolean };
+      interfaceBinding?: { definitionDomainId: string; callers: Array<{ domainId?: string; externalEnvironmentId?: string }>; bidirectional?: boolean };
     }
   | { op: "remove_entity"; domainId: string; entityKind: "data" | "feature" | "interface"; entityId: string };
 
@@ -249,8 +251,10 @@ async function readProjectSnapshotUnlocked(
 function documentRefForTarget(target: EntityTarget): { kind: DocumentKind; id: string } {
   if (target.kind === "project") return { kind: "project", id: "project" };
   if (target.kind === "environment") return { kind: "environment", id: target.id };
-  if (target.kind === "domain" || target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
-    return { kind: "domain", id: target.kind === "domain" ? target.id : target.domainId };
+  if (target.kind === "domain") return { kind: "domain", id: target.id };
+  if (target.kind === "interface" && "externalEnvironmentId" in target) return { kind: "project", id: "project" };
+  if (target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
+    return { kind: "domain", id: target.domainId };
   }
   throw new DocumentPathError("不支持的文档实体类型");
 }
@@ -260,6 +264,15 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
   if (target.kind === "project") return document;
   if (target.kind === "environment") return document;
   if (target.kind === "domain") return document;
+  if (target.kind === "interface" && "externalEnvironmentId" in target) {
+    const projectGraph = document.projectGraph;
+    if (!isRecord(projectGraph) || !Array.isArray(projectGraph.externalEnvironments)) throw new DocumentValidationError("项目文档缺少外部 Environment 列表");
+    const environment = projectGraph.externalEnvironments.find(item => isRecord(item) && item.id === target.externalEnvironmentId);
+    if (!isRecord(environment) || !Array.isArray(environment.interfaces)) throw new DocumentPathError(`找不到外部 Environment: ${target.externalEnvironmentId}`);
+    const entity = environment.interfaces.find(item => isRecord(item) && item.id === target.id);
+    if (!isRecord(entity)) throw new DocumentPathError(`找不到外部 Interface: ${target.id}`);
+    return entity;
+  }
   const domain = document as Record<string, unknown>;
   const collectionName = target.kind === "data" ? "data" : target.kind === "feature" ? "features" : "interfaces";
   const collection = domain[collectionName];
@@ -353,7 +366,6 @@ async function readProjectMapUnlocked(
         interfaceId: item.interfaceId,
         title: item.title,
         definitionDomainId: item.definitionDomainId,
-        ...(item.providerExternalEnvironmentId ? { providerExternalEnvironmentId: item.providerExternalEnvironmentId } : {}),
         callers: item.callers,
         ...(item.bidirectional ? { bidirectional: true } : {}),
       })),
@@ -368,7 +380,9 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
   const ref = documentRefForTarget(target);
   const document = await readDocumentUnlocked({ projectKey, ...ref });
   let source = document.content;
-  if (target.kind === "domain" || target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
+  if (target.kind === "interface" && "externalEnvironmentId" in target) {
+    source = targetRecord(source, target);
+  } else if (target.kind === "domain" || target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
     if (target.kind === "domain") {
       const snapshot = await loadSuperworkProject({ projectName: projectKey });
       const domain = snapshot.environments.flatMap(environment => environment.domains).find(item => item.id === target.id);
@@ -417,6 +431,13 @@ async function readEntityContextUnlocked(projectKey: string, target: EntityTarge
     entity = conciseEntity(target, environment);
     domainIds = new Set(environment.domains.map(domain => domain.id));
   } else {
+    if (target.kind === "interface" && "externalEnvironmentId" in target) {
+      const external = snapshot.project.projectGraph.externalEnvironments.find(item => item.id === target.externalEnvironmentId);
+      const contract = external?.interfaces.find(item => item.id === target.id);
+      if (!contract) throw new DocumentPathError(`找不到外部 Interface: ${target.id}`);
+      entity = contract;
+      domainIds = new Set(contract.callers.map(caller => caller.domainId));
+    } else {
     const domainId = target.kind === "domain" ? target.id : target.domainId;
     const domain = allDomains.find(item => item.id === domainId);
     if (!domain) throw new DocumentPathError(`找不到 Domain: ${domainId}`);
@@ -427,11 +448,12 @@ async function readEntityContextUnlocked(projectKey: string, target: EntityTarge
       if (!entity) throw new DocumentPathError(`找不到 ${target.kind} 实体: ${target.id}`);
     }
     domainIds = new Set([domain.id]);
+    }
   }
 
   const interfaceBindings = snapshot.project.projectGraph.interfaces.filter(binding =>
     (target.kind !== "interface" || binding.interfaceId === target.id)
-    && (domainIds.has(binding.definitionDomainId) || binding.callers.some(caller => Boolean(caller.domainId && domainIds.has(caller.domainId)))),
+    && ((binding.definitionDomainId ? domainIds.has(binding.definitionDomainId) : false) || binding.callers.some(caller => Boolean(caller.domainId && domainIds.has(caller.domainId)))),
   );
   let matchTerms: Set<string>;
   if (target.kind === "interface") {
@@ -580,7 +602,7 @@ async function applyProjectPatchLocked(
         }
         seen.add(id);
       }
-      projectGraph.externalEnvironments = change.externalEnvironments.map(item => ({ id: item.id.trim(), name: item.name.trim() }));
+      projectGraph.externalEnvironments = change.externalEnvironments.map(item => ({ id: item.id.trim(), name: item.name.trim(), interfaces: item.interfaces }));
       touched.push({ op: change.op, externalEnvironmentIds: [...seen] });
       continue;
     }
@@ -750,9 +772,7 @@ async function applyProjectPatchLocked(
       if (change.entityKind === "interface") {
         if (!change.interfaceBinding) throw new DocumentValidationError("写入 Interface 必须同时提供 interfaceBinding");
         if (change.interfaceBinding.definitionDomainId !== change.domainId) throw new DocumentValidationError("Interface 的定义 Domain 必须与目标 Domain 相同");
-        if (change.interfaceBinding.providerExternalEnvironmentId) {
-          if (change.interfaceBinding.callers.length) throw new DocumentValidationError("登记外部提供方时 callers 必须为空");
-        } else if (!change.interfaceBinding.callers.length) {
+        if (!change.interfaceBinding.callers.length) {
           throw new DocumentValidationError("本地 Interface 至少需要一个调用方");
         }
         const projectDocument = await loadForPatch({ kind: "project", id: "project" });
@@ -765,13 +785,12 @@ async function applyProjectPatchLocked(
           interfaceId: entityId,
           definitionDomainId: change.interfaceBinding.definitionDomainId,
           callers: change.interfaceBinding.callers,
-          ...(change.interfaceBinding.providerExternalEnvironmentId ? { providerExternalEnvironmentId: change.interfaceBinding.providerExternalEnvironmentId } : {}),
           ...(change.interfaceBinding.bidirectional ? { bidirectional: true } : {}),
         };
         const linkIndex = links.findIndex(item => isRecord(item) && item.interfaceId === entityId);
         if (linkIndex < 0) links.push(binding);
         else links[linkIndex] = binding;
-        touched.push({ op: "bind_interface", interfaceId: entityId, definitionDomainId: change.interfaceBinding.definitionDomainId, providerExternalEnvironmentId: change.interfaceBinding.providerExternalEnvironmentId });
+        touched.push({ op: "bind_interface", interfaceId: entityId, definitionDomainId: change.interfaceBinding.definitionDomainId });
       }
       touched.push({ op: change.op, entityKind: change.entityKind, domainId: change.domainId, entityId });
       continue;
@@ -993,7 +1012,7 @@ async function initializeProjectDocumentsLocked(input: ProjectInitialization) {
     environmentIds: [...environmentIds],
     projectGraph: {
       environments: graphEnvironments,
-      externalEnvironments,
+      externalEnvironments: externalEnvironments.map(item => ({ ...item, interfaces: [] })),
       domains: graphDomains,
       interfaces: [],
       callbackRelations: [],

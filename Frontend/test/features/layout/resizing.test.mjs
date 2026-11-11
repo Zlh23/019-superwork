@@ -56,13 +56,13 @@ test('WORKBENCH_LAYOUT_TREE centrally defines unique split nodes, ordered childr
     assert.ok(node.minSizes.every(size => Number.isFinite(size) && size > 0));
     assert.equal(typeof node.cascade, 'boolean');
   }
-  assert.deepEqual(nodes.find(node => node.id === 'workspaceShell').children.map(child => 'region' in child ? child.region : child.id), ['roadmapPlanSections', 'mainWorkbench']);
+  assert.deepEqual(nodes.find(node => node.id === 'workspaceShell').children.map(child => 'region' in child ? child.region : child.id), ['environmentColumn', 'domain', 'rightWorkspace']);
 });
 
 test('WORKBENCH_LAYOUT_TREE exports a stable root with the workbench pane defaults', () => {
   assert.equal(WORKBENCH_LAYOUT_TREE.id, 'workspaceShell');
-  assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes, [0.22, 0.78]);
-  assert.deepEqual(WORKBENCH_LAYOUT_TREE.labels, ['项目里程与当前 Plan', 'Environment 与工作台']);
+  assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes, [0.31, 0.22, 0.47]);
+  assert.deepEqual(WORKBENCH_LAYOUT_TREE.labels, ['展示数据', 'Domain 内容', '项目里程与文档']);
 });
 
 test('DIVIDER_SIZE_PX is the shared track width used by layout calculations', () => {
@@ -72,36 +72,35 @@ test('DIVIDER_SIZE_PX is the shared track width used by layout calculations', ()
 test('SplitDefinition nodes describe panes with stable ids, axis, ratios, minimums, labels, cascade and children', () => {
   const definition = findSplitDefinition('workspaceShell');
   assert.deepEqual(Object.keys(definition).sort(), ['axis', 'cascade', 'children', 'id', 'labels', 'minSizes', 'sizes'].sort());
-  assert.deepEqual(definition.sizes, [0.22, 0.78]);
-  assert.deepEqual(definition.minSizes, [250, 720]);
-  assert.equal(definition.children.length, 2);
+  assert.deepEqual(definition.sizes, [0.31, 0.22, 0.47]);
+  assert.deepEqual(definition.minSizes, [300, 240, 480]);
+  assert.equal(definition.children.length, 3);
 });
 
 test('findSplitDefinition locates nested split nodes and returns undefined for an unknown id', () => {
-  assert.equal(findSplitDefinition('readerTop').labels[0], 'Interface');
+  assert.equal(findSplitDefinition('roadmapPlanSections').labels[0], '项目里程');
+  assert.equal(findSplitDefinition('roadmapPlanSections').axis, 'vertical');
   assert.equal(findSplitDefinition('domainFeatureContent').axis, 'vertical');
   assert.equal(findSplitDefinition('not-a-split'), undefined);
 });
 
-test('reader composition places the file and diagnostics panes above one full-width reader', () => {
-  const reader = findSplitDefinition('readerComposition');
-  const top = findSplitDefinition('readerTop');
-  assert.equal(reader.axis, 'vertical');
-  assert.deepEqual(reader.children.map(child => 'region' in child ? child.region : child.id), ['readerTop', 'sourceReaderContent']);
-  assert.equal(top.axis, 'horizontal');
-  assert.deepEqual(top.children.map(child => child.region), ['interfaceSelector', 'sourceTree']);
+test('right workspace places roadmap and current Plan in one vertically split region', () => {
+  const workspace = WORKBENCH_LAYOUT_TREE.children.find(child => 'region' in child && child.region === 'rightWorkspace');
+  assert.ok(workspace && 'layout' in workspace);
+  assert.equal(workspace.layout.id, 'roadmapPlanSections');
+  assert.deepEqual(workspace.layout.children.map(child => child.region), ['roadmap', 'launchPlan']);
 });
 
 test('WorkspaceSplit renders one track and one labeled separator between each pane', async t => {
   const {dom, root} = setupDom(t);
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'readerTop'}, React.createElement('div', null, 'Files'), React.createElement('div', null, 'Warnings')),
+    React.createElement(WorkspaceSplit, {id: 'roadmapPlanSections'}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Plan')),
   )));
   const split = dom.window.document.querySelector('.workspace-split');
-  assert.match(split.style.gridTemplateColumns, /minmax\(0,0\.55fr\) 8px minmax\(0,0\.45fr\)/);
-  const separator = split.querySelector('[role="separator"]');
-  assert.equal(separator.getAttribute('aria-orientation'), 'vertical');
-  assert.equal(separator.getAttribute('aria-label'), '调整Interface与源码文件区域');
+  assert.match(split.style.gridTemplateRows, /minmax\(0,0\.5fr\) 8px minmax\(0,0\.5fr\)/);
+  const separator = [...split.children].find(child => child.getAttribute('role') === 'separator');
+  assert.equal(separator.getAttribute('aria-orientation'), 'horizontal');
+  assert.equal(separator.getAttribute('aria-label'), '调整项目里程与当前 Plan区域');
 });
 
 test('WorkspaceSplit rejects a pane count that differs from its layout definition', () => {
@@ -111,28 +110,28 @@ test('WorkspaceSplit rejects a pane count that differs from its layout definitio
     );
     // Rendering reaches the arity check before any browser-only layout effect.
     renderToStaticMarkup(markup);
-  }, /expects 2 regions, received 1/);
+  }, /expects 3 regions, received 1/);
 });
 
 test('WorkspaceLayoutProvider persists changed pane ratios through the shared ResizeDivider', async t => {
   const {dom, root} = setupDom(t);
-  dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({left: 0, top: 0, right: 1000, bottom: 500, width: 1000, height: 500, x: 0, y: 0, toJSON() {}});
+  dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({left: 0, top: 0, right: 1600, bottom: 500, width: 1600, height: 500, x: 0, y: 0, toJSON() {}});
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'mainWorkbench'}, ...['Environment', 'Selection'].map(text => React.createElement('div', {key: text}, text))),
+    React.createElement(WorkspaceSplit, {id: 'workspaceShell'}, ...['展示数据', 'Domain 内容', '项目里程与文档'].map(text => React.createElement('div', {key: text}, text))),
   )));
-  const firstSeparator = dom.window.document.querySelector('[role="separator"]');
+  const firstSeparator = [...dom.window.document.querySelector('.workspace-split').children].find(child => child.getAttribute('role') === 'separator');
   assert.ok(firstSeparator);
   await act(() => firstSeparator.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})));
   const saved = JSON.parse(dom.window.localStorage.getItem('superwork:layout:v1'));
-  assert.ok(saved.splits.mainWorkbench[0] > findSplitDefinition('mainWorkbench').sizes[0]);
-  assert.ok(Math.abs(saved.splits.mainWorkbench.reduce((sum, size) => sum + size, 0) - 1) < 1e-9);
+  assert.ok(saved.splits.workspaceShell[0] > findSplitDefinition('workspaceShell').sizes[0]);
+  assert.ok(Math.abs(saved.splits.workspaceShell.reduce((sum, size) => sum + size, 0) - 1) < 1e-9);
 });
 
 test('WorkspaceSplitProps support the declared style, container ref and overlay on the split root', async t => {
   const {dom, root} = setupDom(t);
   const ref = React.createRef();
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'readerTop', className: 'custom-split', containerRef: ref, style: {opacity: 0.9}, overlay: React.createElement('span', null, 'Overlay')}, React.createElement('div', null, 'Files'), React.createElement('div', null, 'Warnings')),
+    React.createElement(WorkspaceSplit, {id: 'roadmapPlanSections', className: 'custom-split', containerRef: ref, style: {opacity: 0.9}, overlay: React.createElement('span', null, 'Overlay')}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Plan')),
   )));
   const split = dom.window.document.querySelector('.workspace-split');
   assert.ok(split.classList.contains('custom-split'));
@@ -143,12 +142,12 @@ test('WorkspaceSplitProps support the declared style, container ref and overlay 
 
 test('PersistedLayoutState round-trips a split id to its pane-ratio array', t => {
   const {dom} = setupDom(t);
-  const state = {splits: {workspaceShell: [0.6, 0.4], readerComposition: [0.7, 0.3]}};
+  const state = {splits: {workspaceShell: [0.4, 0.2, 0.4], roadmapPlanSections: [0.7, 0.3]}};
   writePersistedLayout(state);
   const loaded = readPersistedLayout();
   assert.deepEqual(loaded.splits.workspaceShell, state.splits.workspaceShell);
-  assert.deepEqual(loaded.splits.readerComposition, state.splits.readerComposition);
-  assert.deepEqual(loaded.splits.readerTop, findSplitDefinition('readerTop').sizes);
+  assert.deepEqual(loaded.splits.roadmapPlanSections, state.splits.roadmapPlanSections);
+  assert.deepEqual(loaded.splits.environmentColumn, findSplitDefinition('environmentColumn').sizes);
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('superwork:layout:v1')), state);
 });
 
@@ -161,9 +160,9 @@ test('readPersistedLayout rejects unsupported legacy ratio data', t => {
 
 test('readPersistedLayout ignores unknown split ids and normalizes valid ratios', t => {
   const {dom} = setupDom(t);
-  dom.window.localStorage.setItem('superwork:layout:v1', JSON.stringify({splits: {workspaceShell: [0.8, 0.2], unknown: [0.5, 0.5]}}));
+  dom.window.localStorage.setItem('superwork:layout:v1', JSON.stringify({splits: {workspaceShell: [0.8, 0.1, 0.1], unknown: [0.5, 0.5]}}));
   const state = readPersistedLayout();
-  state.splits.workspaceShell.forEach((value, index) => assert.ok(Math.abs(value - [0.8, 0.2][index]) < 1e-9));
+  state.splits.workspaceShell.forEach((value, index) => assert.ok(Math.abs(value - [0.8, 0.1, 0.1][index]) < 1e-9));
   assert.equal(Object.hasOwn(state.splits, 'unknown'), false);
 });
 
@@ -213,23 +212,23 @@ test('ResizeDivider captures and releases a pointer around one drag lifecycle', 
 
 test('a workspace drag cascades into the next pane only after the adjacent donor reaches minimum', async t => {
   const {dom, root} = setupDom(t);
-  dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600, x: 0, y: 0, toJSON() {}});
+  dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({left: 0, top: 0, right: 1600, bottom: 600, width: 1600, height: 600, x: 0, y: 0, toJSON() {}});
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'mainWorkbench'}, ...['Environment', 'Selection'].map(text => React.createElement('div', {key: text}, text))),
+    React.createElement(WorkspaceSplit, {id: 'workspaceShell'}, ...['展示数据', 'Domain 内容', '项目里程与文档'].map(text => React.createElement('div', {key: text}, text))),
   )));
-  const separator = dom.window.document.querySelector('[role="separator"]');
+  const separator = [...dom.window.document.querySelector('.workspace-split').children].find(child => child.getAttribute('role') === 'separator');
   separator.setPointerCapture = () => {};
   separator.hasPointerCapture = () => false;
   separator.releasePointerCapture = () => {};
-  const down = new dom.window.MouseEvent('pointerdown', {bubbles: true, cancelable: true, clientX: 322.8, buttons: 1});
+  const down = new dom.window.MouseEvent('pointerdown', {bubbles: true, cancelable: true, clientX: 495, buttons: 1});
   Object.defineProperty(down, 'pointerId', {value: 1});
   await act(() => separator.dispatchEvent(down));
   const move = new dom.window.MouseEvent('pointermove', {bubbles: true, clientX: 780, buttons: 1});
   Object.defineProperty(move, 'pointerId', {value: 1});
   await act(() => separator.dispatchEvent(move));
   const columns = dom.window.document.querySelector('.workspace-split').style.gridTemplateColumns.match(/minmax\(0,([\d.]+)fr\)/g).map(track => Number(track.match(/([\d.]+)fr/)[1]));
-  const panes = [columns[0], columns[1]];
-  assert.ok(Math.abs(panes[0] + panes[1] - 1) < 1e-9);
-  assert.ok(panes[0] > findSplitDefinition('mainWorkbench').sizes[0], 'dragging right expands the environment column');
-  assert.ok(Math.abs(panes[1] - 480 / 992) < 0.01 || panes[1] >= 480 / 992 - 0.01, `selection page should respect its 480px minimum; got ${panes[1] * 992}px`);
+  assert.equal(columns.length, 3);
+  assert.ok(Math.abs(columns.reduce((sum, value) => sum + value, 0) - 1) < 1e-9);
+  assert.ok(columns[0] > findSplitDefinition('workspaceShell').sizes[0], 'dragging right expands the first workspace column');
+  assert.ok(columns[2] >= 480 / 1584 - 0.01, `right workspace should respect its 480px minimum; got ${columns[2] * 1584}px`);
 });

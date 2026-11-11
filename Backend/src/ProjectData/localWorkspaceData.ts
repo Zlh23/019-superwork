@@ -68,7 +68,7 @@ function requiredStringArray(record: Record<string, unknown>, key: string, sourc
   return value;
 }
 
-function validateProjectGraph(value: unknown, source: string): ProjectGraph {
+function validateProjectGraph(value: unknown, source: string, contractErrors: string[] = []): ProjectGraph {
   if (!isRecord(value) || !Array.isArray(value.environments) || !Array.isArray(value.domains)) {
     throw new Error(`${source}: projectGraph 格式无效`);
   }
@@ -79,9 +79,18 @@ function validateProjectGraph(value: unknown, source: string): ProjectGraph {
     if (!isRecord(item)) throw new Error(`${itemSource} 格式无效`);
     return { id: requiredString(item, "id", itemSource), name: requiredString(item, "name", itemSource) };
   });
-  const externalEnvironments = externalEnvironmentRecords.map(item => {
-    if (!isRecord(item)) return { id: "", name: "" };
-    return { id: typeof item.id === "string" ? item.id.trim() : "", name: typeof item.name === "string" ? item.name.trim() : "" };
+  const externalEnvironments = externalEnvironmentRecords.map((item, index) => {
+    if (!isRecord(item)) return { id: "", name: "", interfaces: [] };
+    const interfaces = Array.isArray(item.interfaces) ? item.interfaces.map((iface, ifaceIndex) => {
+      if (!isRecord(iface)) throw new Error(`${source}:projectGraph.externalEnvironments[${index}].interfaces[${ifaceIndex}] 格式无效`);
+      const record = validateInterface(iface, `${source}:projectGraph.externalEnvironments[${index}].interfaces[${ifaceIndex}]`, contractErrors);
+      const callers = (Array.isArray(iface.callers) ? iface.callers : []).map(caller => {
+        if (!isRecord(caller) || typeof caller.domainId !== "string" || !caller.domainId.trim()) throw new Error(`${source}: 外部 Interface「${record.title}」的 callers 必须声明 Domain`);
+        return { domainId: caller.domainId.trim() };
+      });
+      return { ...record, scope: "external" as const, callers, ...(iface.bidirectional === true ? { bidirectional: true } : {}) };
+    }) : [];
+    return { id: typeof item.id === "string" ? item.id.trim() : "", name: typeof item.name === "string" ? item.name.trim() : "", interfaces };
   });
   const domains = value.domains.map((item, index) => {
     const itemSource = `${source}:projectGraph.domains[${index}]`;
@@ -92,7 +101,7 @@ function validateProjectGraph(value: unknown, source: string): ProjectGraph {
     return { id: requiredString(item, "id", itemSource), environmentId: requiredString(item, "environmentId", itemSource), name: requiredString(item, "name", itemSource), accent, ...(vendorModules ? { vendorModules } : {}) };
   });
   const interfaces = interfaceRecords.map(item => {
-    if (!isRecord(item)) return { interfaceId: "", definitionDomainId: "", callers: [], title: "", name: "" };
+    if (!isRecord(item)) return { interfaceId: "", callers: [], title: "", name: "" };
     const callers = (Array.isArray(item.callers) ? item.callers : []).map(caller => {
       if (!isRecord(caller)) return {};
       return {
@@ -102,9 +111,8 @@ function validateProjectGraph(value: unknown, source: string): ProjectGraph {
     });
     return {
       interfaceId: typeof item.interfaceId === "string" ? item.interfaceId.trim() : "",
-      definitionDomainId: typeof item.definitionDomainId === "string" ? item.definitionDomainId.trim() : "",
+      ...(typeof item.definitionDomainId === "string" && item.definitionDomainId.trim() ? { definitionDomainId: item.definitionDomainId.trim() } : {}),
       callers,
-      ...(typeof item.providerExternalEnvironmentId === "string" && item.providerExternalEnvironmentId.trim() ? { providerExternalEnvironmentId: item.providerExternalEnvironmentId.trim() } : {}),
       ...(item.bidirectional === true ? { bidirectional: true } : {}),
       title: "",
       name: "",
@@ -150,13 +158,16 @@ async function resolveContainedPath(root: string, relative: string): Promise<str
 async function validateProject(value: unknown): Promise<ProjectRecord> {
   const source = ".Superwork/project.json";
   if (!isRecord(value) || value.schemaVersion !== SUPERWORK_SCHEMA_VERSION) throw new Error(`${source}: schemaVersion 必须为 ${SUPERWORK_SCHEMA_VERSION}`);
+  const contractErrors: string[] = [];
+  const projectGraph = validateProjectGraph(value.projectGraph, source, contractErrors);
+  if (contractErrors.length) throw new Error(contractErrors.join("\n"));
   const result: ProjectRecord = {
     schemaVersion: SUPERWORK_SCHEMA_VERSION,
     id: requiredString(value, "id", source),
     name: requiredString(value, "name", source),
     purposeMarkdown: requiredString(value, "purposeMarkdown", source),
     startupInstructionsMarkdown: requiredString(value, "startupInstructionsMarkdown", source),
-    projectGraph: validateProjectGraph(value.projectGraph, source),
+    projectGraph,
     environmentIds: requiredStringArray(value, "environmentIds", source),
   };
   return result;
@@ -624,7 +635,8 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         const exists = target.kind === "project" ? target.id === project.id
           : target.kind === "environment" ? environmentData.some(environment => environment.id === target.id)
             : target.kind === "domain" ? domainById.has(target.id)
-              : [...domainById.values()].some(domain => domain.interfaces.some(contract => contract.id === target.id));
+              : [...domainById.values()].some(domain => domain.interfaces.some(contract => contract.id === target.id))
+                || project.projectGraph.externalEnvironments.some(environment => environment.interfaces.some(contract => contract.id === target.id));
         if (!exists) interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
       }
       if (entry.execution === "automated") for (const file of entry.files) {
@@ -637,8 +649,8 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       }
     }
   }
-  const graphInterfaceById = new Map<string, typeof project.projectGraph.interfaces[number]>();
   const linkedDomainInterfaceIds = new Set<string>();
+  const interfaceIds = new Set<string>();
   const resolvedInterfaces: typeof project.projectGraph.interfaces = [];
   const calls: NonNullable<ProjectGraph["communications"]> = [];
   const usedExternalEnvironmentIds = new Set<string>();
@@ -651,11 +663,11 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       rootWarnings.push(`项目图 Interface「${graphInterface.interfaceId}」缺少定义 Domain，无法连接到 Domain 定义`);
       continue;
     }
-    if (graphInterfaceById.has(graphInterface.interfaceId)) {
+    if (interfaceIds.has(graphInterface.interfaceId)) {
       rootWarnings.push(`项目图重复声明 Interface「${graphInterface.interfaceId}」；每个 Interface 应只声明一次调用方列表`);
       continue;
     }
-    graphInterfaceById.set(graphInterface.interfaceId, graphInterface);
+    interfaceIds.add(graphInterface.interfaceId);
     const definitionDomain = domainById.get(graphInterface.definitionDomainId);
     if (!definitionDomain) {
       rootWarnings.push(`项目图 Interface「${graphInterface.interfaceId}」引用了不存在的定义 Domain「${graphInterface.definitionDomainId}」`);
@@ -672,24 +684,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     linkedDomainInterfaceIds.add(`${definitionDomain.id}:${definition.id}`);
     const resolved = { ...graphInterface, title: definition.title, name: definition.subtitle };
     resolvedInterfaces.push(resolved);
-    if (graphInterface.providerExternalEnvironmentId) {
-      if (graphInterface.callers.length) rootWarnings.push(`项目图 Interface「${definition.title}」声明了外部提供方时 callers 必须为空`);
-      const provider = project.projectGraph.externalEnvironments.find(item => item.id === graphInterface.providerExternalEnvironmentId);
-      if (!provider) rootWarnings.push(`项目图 Interface「${definition.title}」引用了不存在的外部提供方 Environment「${graphInterface.providerExternalEnvironmentId}」`);
-      else {
-        usedExternalEnvironmentIds.add(provider.id);
-        calls.push({
-          id: `${graphInterface.interfaceId}:provider:${provider.id}`,
-          interfaceId: graphInterface.interfaceId,
-          title: definition.title,
-          name: `${definition.title}: ${definition.subtitle}`,
-          callerDomainId: definitionDomain.id,
-          definitionDomainId: definitionDomain.id,
-          providerExternalEnvironmentId: provider.id,
-          ...(graphInterface.bidirectional ? { bidirectional: true } : {}),
-        });
-      }
-    } else if (!graphInterface.callers.length) rootWarnings.push(`项目图 Interface「${definition.title}」没有声明调用方`);
+    if (!graphInterface.callers.length) rootWarnings.push(`项目图 Interface「${definition.title}」没有声明调用方`);
     const seenCallers = new Set<string>();
     for (const [index, caller] of graphInterface.callers.entries()) {
       const hasDomain = Boolean(caller.domainId);
@@ -730,6 +725,36 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       });
     }
   }
+  for (const external of project.projectGraph.externalEnvironments) for (const iface of external.interfaces) {
+    if (interfaceIds.has(iface.id)) {
+      rootWarnings.push(`Interface「${iface.id}」重复归属到多个位置`);
+      continue;
+    }
+    interfaceIds.add(iface.id);
+    if (!iface.callers.length) rootWarnings.push(`外部 Environment「${external.name}」的 Interface「${iface.title}」没有声明调用方`);
+    const seenCallers = new Set<string>();
+    for (const [index, caller] of iface.callers.entries()) {
+      if (seenCallers.has(caller.domainId)) {
+        rootWarnings.push(`外部 Interface「${iface.title}」重复声明了调用方 Domain「${caller.domainId}」`);
+        continue;
+      }
+      seenCallers.add(caller.domainId);
+      if (!domainById.has(caller.domainId)) {
+        rootWarnings.push(`外部 Interface「${iface.title}」的第 ${index + 1} 个调用方引用了不存在的 Domain「${caller.domainId}」`);
+        continue;
+      }
+      usedExternalEnvironmentIds.add(external.id);
+      calls.push({
+        id: `${iface.id}:${caller.domainId}`,
+        interfaceId: iface.id,
+        title: iface.title,
+        name: `${iface.title}: ${iface.subtitle}`,
+        callerDomainId: caller.domainId,
+        interfaceOwnerExternalEnvironmentId: external.id,
+        ...(iface.bidirectional ? { bidirectional: true } : {}),
+      });
+    }
+  }
   for (const domain of domainById.values()) for (const iface of domain.interfaces) {
     if (!linkedDomainInterfaceIds.has(`${domain.id}:${iface.id}`)) rootWarnings.push(`Domain「${domain.name}」的 Interface「${iface.title}」未在项目图中声明`);
   }
@@ -738,6 +763,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   }
   const domainRelations = calls.flatMap(call => {
     if (!call.callerDomainId || call.callerDomainId === call.definitionDomainId) return [];
+    if (!call.definitionDomainId) return [];
     const caller = domainById.get(call.callerDomainId), definition = domainById.get(call.definitionDomainId);
     return caller && definition && caller.environmentId === definition.environmentId
       ? [{ fromDomainId: caller.id, toDomainId: definition.id, interfaceId: call.interfaceId, label: call.title }]
@@ -748,7 +774,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     for (const domain of environment.domains) {
       const definitionEnvironmentId = domain.environmentId;
       const externalIds = new Set(calls.filter(call => call.definitionDomainId === domain.id && (
-        Boolean(call.callerExternalEnvironmentId) || Boolean(call.providerExternalEnvironmentId) || Boolean(call.callerDomainId && domainById.get(call.callerDomainId)?.environmentId !== definitionEnvironmentId)
+        Boolean(call.callerExternalEnvironmentId) || Boolean(call.callerDomainId && domainById.get(call.callerDomainId)?.environmentId !== definitionEnvironmentId)
       )).map(call => call.interfaceId));
       domain.interfaces = domain.interfaces.map(iface => ({ ...iface, scope: externalIds.has(iface.id) ? "external" : "internal" }));
     }

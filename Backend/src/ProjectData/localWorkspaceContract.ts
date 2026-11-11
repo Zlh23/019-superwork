@@ -66,15 +66,17 @@ export type SuperworkDomain = {
   testCatalog?: TestCatalog;
 };
 export type ProjectGraphEnvironment = { id: string; name: string };
-export type ProjectGraphExternalEnvironment = { id: string; name: string };
+export type ProjectGraphExternalInterface = Omit<SuperworkInterface, "scope"> & {
+  callers: Array<{ domainId: string }>;
+  bidirectional?: boolean;
+};
+export type ProjectGraphExternalEnvironment = { id: string; name: string; interfaces: ProjectGraphExternalInterface[] };
 export type ProjectGraphDomain = { id: string; environmentId: string; name: string; accent: string; vendorModules?: SuperworkVendorModule[] };
 export type ProjectGraphInterfaceCaller = { domainId?: string; externalEnvironmentId?: string };
 export type ProjectGraphInterface = {
   interfaceId: string;
-  definitionDomainId: string;
+  definitionDomainId?: string;
   callers: ProjectGraphInterfaceCaller[];
-  /** External service that provides an interface declared by a local Domain. */
-  providerExternalEnvironmentId?: string;
   /** Draw both arrowheads when the contract includes callbacks registered by its caller. */
   bidirectional?: boolean;
   /** Resolved from the Interface record in its definition Domain. */
@@ -88,8 +90,8 @@ export type ProjectGraphCommunication = {
   name: string;
   callerDomainId?: string;
   callerExternalEnvironmentId?: string;
-  definitionDomainId: string;
-  providerExternalEnvironmentId?: string;
+  definitionDomainId?: string;
+  interfaceOwnerExternalEnvironmentId?: string;
   bidirectional?: boolean;
 };
 export type ProjectGraphRelation = { fromDomainId: string; toDomainId: string; interfaceId: string; label: string };

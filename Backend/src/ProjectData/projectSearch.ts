@@ -195,6 +195,18 @@ function makeEntries(snapshot: SuperworkProjectData, roadmap: RoadmapDocument, l
       }
     }
   }
+  for (const environment of snapshot.project.projectGraph.externalEnvironments) {
+    for (const contract of environment.interfaces) {
+      const path = `${environment.name} / ${contract.title}`;
+      const breadcrumbs = [snapshot.project.name, environment.name, contract.title];
+      const contractFields = [field("interface title", contract.title, 10), field("interface id", contract.id, 9), field("method or route", contract.subtitle, 8), field("description", contract.descriptionMarkdown, 4)].filter((value): value is SearchField => value !== null);
+      addEntry(entries, { type: "interface", id: contract.id, path, breadcrumbs, environmentId: environment.id, fields: contractFields, matchedField: "external interface" });
+      for (const operation of contract.operations ?? []) {
+        const operationFields = [field("operation", operation.name, 10), field("input", operation.input, 6), field("output", operation.output, 6), field("description", operation.description, 5), field("input example", operation.inputExample, 2), field("output example", operation.outputExample, 2)].filter((value): value is SearchField => value !== null);
+        addEntry(entries, { type: "operation", id: operation.name, path: `${path} / ${operation.name}`, breadcrumbs: [...breadcrumbs, operation.name], environmentId: environment.id, fields: operationFields, matchedField: "external interface operation" });
+      }
+    }
+  }
   return entries;
 }
 

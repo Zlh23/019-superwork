@@ -32,11 +32,13 @@ export function buildSourceTree(files: string[], lineCounts?: Map<string, number
 export function SourceTree({
   node,
   maxLines,
+  accentColor,
   selectedPath,
   onFileSelect,
 }: {
   node: SourceTreeNode;
   maxLines?: number;
+  accentColor?: string;
   selectedPath?: string | null;
   onFileSelect?: (path: string) => void;
 }) {
@@ -48,6 +50,10 @@ export function SourceTree({
   }
 
   const renderFile = (file: SourceTreeFile) => {
+    const sourceStyle = {
+      ...(maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? (file.lineCount / maxLines) * 100 : 0}%` } : {}),
+      ...(accentColor ? { ["--domain-accent" as string]: accentColor } : {}),
+    } as CSSProperties;
     if (onFileSelect) {
       return <button
         type="button"
@@ -55,7 +61,7 @@ export function SourceTree({
         className={`domain-design-source-item${selectedPath === file.path ? " is-selected" : ""}`}
         title={file.path}
         onClick={() => onFileSelect(file.path)}
-        style={maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? (file.lineCount / maxLines) * 100 : 0}%` } as CSSProperties : undefined}
+        style={sourceStyle}
       >
         <span className="domain-design-source-heading">
           <span className="domain-design-source-name">{file.name}</span>
@@ -70,7 +76,7 @@ export function SourceTree({
       title={file.path}
       data-source-file={file.name}
       data-source-path={file.path}
-      style={maxLines !== undefined ? { ["--source-share" as string]: `${maxLines > 0 ? ((file.lineCount) / maxLines) * 100 : 0}%` } as CSSProperties : undefined}
+      style={sourceStyle}
     >
       <span className="domain-design-source-heading">
         <span className="source-index-badge" aria-label={`源码编号 ${file.index + 1}`}>{file.index + 1}</span>
@@ -81,7 +87,7 @@ export function SourceTree({
   };
 
   const children = <div className="source-tree-children">
-    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} selectedPath={selectedPath} onFileSelect={onFileSelect} />)}
+    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} accentColor={accentColor} selectedPath={selectedPath} onFileSelect={onFileSelect} />)}
     {displayNode.files.map(renderFile)}
   </div>;
 
