@@ -8,6 +8,8 @@ type Direction = "H" | "V" | "";
 type SearchState = { node: PositionedNode; direction: Direction; cost: number; previous?: string };
 
 const CLEARANCE = 5;
+const ROUTE_STROKE_HALF_WIDTH = 0.75;
+const OBSTACLE_EPSILON = 0.5;
 export const ENVIRONMENT_INTERFACE_CARD_GAP = 24;
 const ROUTE_CLEARANCE_TARGET = CLEARANCE + 6;
 const ROUTE_MARGIN = 28;
@@ -17,7 +19,6 @@ const FANOUT_ANCHOR_COST = 0.05;
 const FANOUT_TURN_COST = 40;
 const TARGET_PORT_SPACING = 12;
 const TURN_COST = 14;
-const CROSSING_COST = 12_000;
 
 export function orderEnvironmentInterfaces<T extends { interfaceId: string }>(items: T[]): T[] {
   return [...items];
@@ -43,14 +44,6 @@ function center(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
-function boundary(rect: Rect, toward: Point): Point {
-  const origin = center(rect);
-  const dx = toward.x - origin.x;
-  const dy = toward.y - origin.y;
-  const scale = 1 / Math.max(Math.abs(dx) / Math.max(rect.width / 2, 0.5), Math.abs(dy) / Math.max(rect.height / 2, 0.5), 0.0001);
-  return { x: origin.x + dx * scale, y: origin.y + dy * scale };
-}
-
 type BoundaryPort = { point: Point; outside: Point; side: "left" | "right" | "top" | "bottom"; rank: number };
 
 function boundaryPorts(rect: Rect, toward: Point): BoundaryPort[] {
@@ -61,7 +54,7 @@ function boundaryPorts(rect: Rect, toward: Point): BoundaryPort[] {
     : (dy >= 0 ? "bottom" : "top");
   const sides: BoundaryPort["side"][] = [preferred,
     ...(["left", "right", "top", "bottom"] as const).filter(side => side !== preferred)];
-  const offset = CLEARANCE + 1;
+  const offset = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON + 1;
   const ports: BoundaryPort[] = [];
   let rank = 0;
   for (const side of sides) {
@@ -103,29 +96,40 @@ function orthogonalRouteBetweenNodes(
   routed: Point[][],
   guides: Rect[],
   searchAllPorts = false,
+  sourceContainer?: Rect,
+  targetContainer?: Rect,
 ): Point[] {
   const sourceCenter = center(source), targetCenter = center(target);
-  const sourcePorts = boundaryPorts(source, targetCenter);
-  const targetPorts = boundaryPorts(target, sourceCenter);
-  const blockedOther = obstacles.map(expanded);
+  const terminalMargin = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON + 1;
+  const escapeFromContainer = (port: BoundaryPort, container: Rect): Point => port.side === "left"
+    ? { x: container.x - terminalMargin, y: port.point.y }
+    : port.side === "right" ? { x: container.x + container.width + terminalMargin, y: port.point.y }
+      : port.side === "top" ? { x: port.point.x, y: container.y - terminalMargin }
+        : { x: port.point.x, y: container.y + container.height + terminalMargin };
+  const sourcePorts = boundaryPorts(source, targetCenter).map(port => sourceContainer
+    ? { ...port, outside: escapeFromContainer(port, sourceContainer) } : port);
+  const targetPorts = boundaryPorts(target, sourceCenter).map(port => targetContainer
+    ? { ...port, outside: escapeFromContainer(port, targetContainer) } : port);
+  const blockedOther = obstacles.filter(rect => rect !== sourceContainer && rect !== targetContainer).map(expanded);
   const blocked = [...obstacles, source, target];
   const availableSourcePorts = sourcePorts.filter(port => clearSegment(port.point, port.outside, blockedOther));
   const availableTargetPorts = targetPorts.filter(port => clearSegment(port.point, port.outside, blockedOther));
   const clearSourcePorts = searchAllPorts ? availableSourcePorts : availableSourcePorts.slice(0, 2);
   const clearTargetPorts = searchAllPorts ? availableTargetPorts : availableTargetPorts.slice(0, 5);
-  let best: { route: Point[]; score: number } | undefined;
+  let best: { route: Point[]; score: number; crossings: number } | undefined;
   for (const sourcePort of clearSourcePorts) {
     for (const targetPort of clearTargetPorts) {
       const interior = orthogonalRoute(sourcePort.outside, targetPort.outside, blocked, bounds, routed, guides);
       if (interior.length < 2) continue;
-      const route = simplify([sourcePort.point, ...interior, targetPort.point]);
-      const crossings = routeCrossingCost(route, routed);
+      const route = simplify([sourcePort.point, sourcePort.outside, ...interior.slice(1), targetPort.outside, targetPort.point]);
+      const crossings = routeCrossingCount(route, routed);
       const score = routeLength(route)
         + Math.max(0, route.length - 2) * TURN_COST
-        + crossings
         + targetPortCrowdingCost(targetPort.point, target, routed)
         + (sourcePort.rank + targetPort.rank) * 2;
-      if (!best || score < best.score) best = { route, score };
+      if (!best || crossings < best.crossings || (crossings === best.crossings && score < best.score)) {
+        best = { route, score, crossings };
+      }
       // Shared routes search every clear port pair because a locally valid
       // endpoint can force the whole tree to detour around its nearest target.
       // Do not return the first collision-free side pair. Port enumeration is
@@ -167,7 +171,8 @@ function childToContainerRoute(child: Rect, container: Rect): Point[] {
 }
 
 function expanded(rect: Rect): Rect {
-  return { x: rect.x - CLEARANCE, y: rect.y - CLEARANCE, width: rect.width + CLEARANCE * 2, height: rect.height + CLEARANCE * 2 };
+  const buffer = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON;
+  return { x: rect.x - buffer, y: rect.y - buffer, width: rect.width + buffer * 2, height: rect.height + buffer * 2 };
 }
 
 function pointInside(point: Point, rect: Rect): boolean {
@@ -176,12 +181,12 @@ function pointInside(point: Point, rect: Rect): boolean {
 
 function clearSegment(start: Point, end: Point, obstacles: Rect[]): boolean {
   if (Math.abs(start.y - end.y) < 0.01) {
-    return obstacles.every(rect => start.y <= rect.y || start.y >= rect.y + rect.height
-      || Math.max(Math.min(start.x, end.x), rect.x) >= Math.min(Math.max(start.x, end.x), rect.x + rect.width));
+    return obstacles.every(rect => start.y < rect.y || start.y > rect.y + rect.height
+      || Math.max(Math.min(start.x, end.x), rect.x) > Math.min(Math.max(start.x, end.x), rect.x + rect.width));
   }
   if (Math.abs(start.x - end.x) < 0.01) {
-    return obstacles.every(rect => start.x <= rect.x || start.x >= rect.x + rect.width
-      || Math.max(Math.min(start.y, end.y), rect.y) >= Math.min(Math.max(start.y, end.y), rect.y + rect.height));
+    return obstacles.every(rect => start.x < rect.x || start.x > rect.x + rect.width
+      || Math.max(Math.min(start.y, end.y), rect.y) > Math.min(Math.max(start.y, end.y), rect.y + rect.height));
   }
   return false;
 }
@@ -193,6 +198,7 @@ function cross(a: Point, b: Point, c: Point): number {
 function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   const epsilon = 0.01;
   const equal = (left: Point, right: Point) => Math.abs(left.x - right.x) < epsilon && Math.abs(left.y - right.y) < epsilon;
+  if ((equal(a, c) && equal(b, d)) || (equal(a, d) && equal(b, c))) return false;
   const between = (value: number, first: number, second: number) => value >= Math.min(first, second) - epsilon && value <= Math.max(first, second) + epsilon;
   if (Math.hypot(a.x - b.x, a.y - b.y) < epsilon || Math.hypot(c.x - d.x, c.y - d.y) < epsilon) return false;
   const horizontalAB = Math.abs(a.y - b.y) < epsilon;
@@ -206,10 +212,12 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   }
   if (verticalAB && horizontalCD) return segmentsCross(c, d, a, b);
   if (horizontalAB && horizontalCD && Math.abs(a.y - c.y) < epsilon) {
+    if (equal(a, c) || equal(a, d) || equal(b, c) || equal(b, d)) return false;
     return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x))
       - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > epsilon;
   }
   if (verticalAB && verticalCD && Math.abs(a.x - c.x) < epsilon) {
+    if (equal(a, c) || equal(a, d) || equal(b, c) || equal(b, d)) return false;
     return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y))
       - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > epsilon;
   }
@@ -218,13 +226,45 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   return abC * abD < -0.01 && cdA * cdB < -0.01;
 }
 
+function collinearSegmentsOverlap(a: Point, b: Point, c: Point, d: Point): boolean {
+  const epsilon = 0.01;
+  const horizontalAB = Math.abs(a.y - b.y) < epsilon;
+  const horizontalCD = Math.abs(c.y - d.y) < epsilon;
+  if (horizontalAB && horizontalCD && Math.abs(a.y - c.y) < epsilon) {
+    return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x))
+      - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > epsilon;
+  }
+  const verticalAB = Math.abs(a.x - b.x) < epsilon;
+  const verticalCD = Math.abs(c.x - d.x) < epsilon;
+  return verticalAB && verticalCD && Math.abs(a.x - c.x) < epsilon
+    && Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y))
+      - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > epsilon;
+}
+
+function isSharedSourceBranchJunction(first: Point[], second: Point[], a: Point, b: Point, c: Point, d: Point): boolean {
+  const origin = first[0], otherOrigin = second[0];
+  if (!origin || !otherOrigin || Math.hypot(origin.x - otherOrigin.x, origin.y - otherOrigin.y) > 0.01) return false;
+  const firstStemEnd = first.slice(1).find(point => Math.hypot(point.x - origin.x, point.y - origin.y) > 0.01);
+  const secondStemEnd = second.slice(1).find(point => Math.hypot(point.x - origin.x, point.y - origin.y) > 0.01);
+  if (!firstStemEnd || !secondStemEnd || !collinearSegmentsOverlap(origin, firstStemEnd, origin, secondStemEnd)) return false;
+  let intersection: Point | undefined;
+  if (Math.abs(a.y - b.y) < 0.01 && Math.abs(c.x - d.x) < 0.01) intersection = { x: c.x, y: a.y };
+  else if (Math.abs(a.x - b.x) < 0.01 && Math.abs(c.y - d.y) < 0.01) intersection = { x: a.x, y: c.y };
+  if (!intersection) return false;
+  const liesOnSegment = (point: Point, start: Point, end: Point) => point.x >= Math.min(start.x, end.x) - 0.01
+    && point.x <= Math.max(start.x, end.x) + 0.01
+    && point.y >= Math.min(start.y, end.y) - 0.01 && point.y <= Math.max(start.y, end.y) + 0.01;
+  return liesOnSegment(intersection, origin, firstStemEnd) && liesOnSegment(intersection, origin, secondStemEnd)
+    && liesOnSegment(intersection, a, b) && liesOnSegment(intersection, c, d);
+}
+
 export function edgeCrossingCount(graph: ElkNode): number {
-  const routes: Point[][] = [];
+  const routes: Array<{ source?: string; points: Point[] }> = [];
   const visit = (node: ElkNode, origin: Point) => {
     for (const edge of node.edges || []) {
       for (const section of edge.sections || []) {
-        routes.push([section.startPoint, ...(section.bendPoints || []), section.endPoint]
-          .map(point => ({ x: point.x + origin.x, y: point.y + origin.y })));
+        routes.push({ source: edge.sources?.[0], points: [section.startPoint, ...(section.bendPoints || []), section.endPoint]
+          .map(point => ({ x: point.x + origin.x, y: point.y + origin.y })) });
       }
     }
     for (const child of node.children || []) visit(child, { x: origin.x + (child.x || 0), y: origin.y + (child.y || 0) });
@@ -234,9 +274,17 @@ export function edgeCrossingCount(graph: ElkNode): number {
   for (let first = 0; first < routes.length; first += 1) {
     for (let second = first + 1; second < routes.length; second += 1) {
       let intersects = false;
-      for (let a = 1; a < routes[first].length && !intersects; a += 1) {
-        for (let b = 1; b < routes[second].length; b += 1) {
-          if (segmentsCross(routes[first][a - 1], routes[first][a], routes[second][b - 1], routes[second][b])) {
+      const sharedSourceStem = routes[first].source === routes[second].source
+        && routes[first].points[0]?.x === routes[second].points[0]?.x
+        && routes[first].points[0]?.y === routes[second].points[0]?.y;
+      for (let a = 1; a < routes[first].points.length && !intersects; a += 1) {
+        for (let b = 1; b < routes[second].points.length; b += 1) {
+          const firstStart = routes[first].points[a - 1], firstEnd = routes[first].points[a];
+          const secondStart = routes[second].points[b - 1], secondEnd = routes[second].points[b];
+          if (segmentsCross(firstStart, firstEnd, secondStart, secondEnd)
+            && !(sharedSourceStem && (collinearSegmentsOverlap(firstStart, firstEnd, secondStart, secondEnd)
+              || isSharedSourceBranchJunction(routes[first].points, routes[second].points,
+                firstStart, firstEnd, secondStart, secondEnd)))) {
             intersects = true;
             break;
           }
@@ -248,63 +296,193 @@ export function edgeCrossingCount(graph: ElkNode): number {
   return crossings;
 }
 
-/** Count routes that pass through a node unrelated to either endpoint.
- * Container nodes that own an endpoint are allowed: interface-to-domain edges
- * necessarily leave through their owning Domain surface. Sibling cards, peer
- * Environments and other Domains remain obstacles.
- */
-export function edgeNodeIntersectionCount(graph: ElkNode): number {
-  const nodes = childrenWithin(graph);
-  const ancestors = new Map<string, Set<string>>();
-  const routes: Array<{ source?: string; target?: string; points: Point[] }> = [];
-  const collect = (node: ElkNode, origin: Point, parentIds: string[]) => {
-    if (node.id) ancestors.set(node.id, new Set(parentIds));
-    for (const edge of node.edges || []) for (const section of edge.sections || []) {
-      routes.push({
-        source: edge.sources?.[0],
-        target: edge.targets?.[0],
-        points: [section.startPoint, ...(section.bendPoints || []), section.endPoint]
-          .map(point => ({ x: point.x + origin.x, y: point.y + origin.y })),
-      });
-    }
-    for (const child of node.children || []) collect(child,
-      { x: origin.x + (child.x || 0), y: origin.y + (child.y || 0) },
-      node.id ? [...parentIds, node.id] : parentIds);
-  };
-  collect(graph, { x: 0, y: 0 }, []);
+function segmentIntersectsRect(start: Point, end: Point, rect: Rect): boolean {
+  const epsilon = 0.01;
+  if (Math.abs(start.y - end.y) < epsilon) {
+    return start.y >= rect.y - epsilon && start.y <= rect.y + rect.height + epsilon
+      && Math.max(Math.min(start.x, end.x), rect.x) <= Math.min(Math.max(start.x, end.x), rect.x + rect.width) + epsilon;
+  }
+  if (Math.abs(start.x - end.x) < epsilon) {
+    return start.x >= rect.x - epsilon && start.x <= rect.x + rect.width + epsilon
+      && Math.max(Math.min(start.y, end.y), rect.y) <= Math.min(Math.max(start.y, end.y), rect.y + rect.height) + epsilon;
+  }
+  // Environment routes are orthogonal. Fail closed if a diagonal is present.
+  return true;
+}
 
-  const intersectsInterior = (start: Point, end: Point, rect: Rect) => {
-    const epsilon = 0.5;
-    if (Math.abs(start.y - end.y) < epsilon) {
-      return start.y > rect.y + epsilon && start.y < rect.y + rect.height - epsilon
-        && Math.max(Math.min(start.x, end.x), rect.x + epsilon)
-          < Math.min(Math.max(start.x, end.x), rect.x + rect.width - epsilon);
-    }
-    if (Math.abs(start.x - end.x) < epsilon) {
-      return start.x > rect.x + epsilon && start.x < rect.x + rect.width - epsilon
-        && Math.max(Math.min(start.y, end.y), rect.y + epsilon)
-          < Math.min(Math.max(start.y, end.y), rect.y + rect.height - epsilon);
-    }
-    // ELK and the custom router promise orthogonal routes. Fail closed if that
-    // contract is broken so a diagonal cannot silently pass through a card.
-    return true;
-  };
+function isRouteContainer(id: string | undefined): boolean {
+  return id === "environment-frame" || id?.startsWith("domain:") === true
+    || id?.startsWith("peer-environment:") === true
+    || id?.startsWith("peer-external-environment:") === true;
+}
 
+function frameCrossings(points: Point[], frame: Rect): { count: number; overlapsBoundary: boolean } {
+  const crossings = new Set<string>();
+  let overlapsBoundary = false;
+  const add = (point: Point) => crossings.add(`${Math.round(point.x * 100) / 100},${Math.round(point.y * 100) / 100}`);
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1], end = points[index];
+    if (Math.abs(start.y - end.y) < 0.01) {
+      const y = start.y;
+      if (Math.abs(y - frame.y) < 0.01 || Math.abs(y - frame.y - frame.height) < 0.01) {
+        if (Math.max(Math.min(start.x, end.x), frame.x) < Math.min(Math.max(start.x, end.x), frame.x + frame.width) - 0.01) overlapsBoundary = true;
+        continue;
+      }
+      if (y <= frame.y || y >= frame.y + frame.height) continue;
+      for (const x of [frame.x, frame.x + frame.width]) {
+        if (x >= Math.min(start.x, end.x) - 0.01 && x <= Math.max(start.x, end.x) + 0.01) add({ x, y });
+      }
+    } else if (Math.abs(start.x - end.x) < 0.01) {
+      const x = start.x;
+      if (Math.abs(x - frame.x) < 0.01 || Math.abs(x - frame.x - frame.width) < 0.01) {
+        if (Math.max(Math.min(start.y, end.y), frame.y) < Math.min(Math.max(start.y, end.y), frame.y + frame.height) - 0.01) overlapsBoundary = true;
+        continue;
+      }
+      if (x <= frame.x || x >= frame.x + frame.width) continue;
+      for (const y of [frame.y, frame.y + frame.height]) {
+        if (y >= Math.min(start.y, end.y) - 0.01 && y <= Math.max(start.y, end.y) + 0.01) add({ x, y });
+      }
+    } else {
+      overlapsBoundary = true;
+    }
+  }
+  return { count: crossings.size, overlapsBoundary };
+}
+
+function endpointFor(edge: ElkExtendedEdge, nodes: Map<string, PositionedNode>, side: "source" | "target"): PositionedNode | undefined {
+  const id = edge[side === "source" ? "sources" : "targets"]?.[0];
+  return id ? nodes.get(id) : undefined;
+}
+
+/** Validate the one local segment from a nested Interface to its owning container. */
+function hostedTerminalIsValid(
+  points: Point[],
+  endpoint: PositionedNode,
+  container: PositionedNode,
+  atStart: boolean,
+  containerIsOtherEndpoint: boolean,
+): boolean {
+  if (endpoint.parent !== container.node || points.length < 2) return false;
+  const port = atStart ? points[0] : points.at(-1)!;
+  const outside = atStart ? points[1] : points.at(-2)!;
+  if (!liesOnBoundary(port, endpoint.rect) || !pointInside(port, container.rect)) return false;
+  const dx = outside.x - port.x, dy = outside.y - port.y;
+  if ((Math.abs(dx) < 0.01) === (Math.abs(dy) < 0.01)) return false;
+  const rect = container.rect;
+  const buffer = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON;
+  const exitsThroughWall = Math.abs(dy) < 0.01
+    ? (port.y > rect.y + 0.01 && port.y < rect.y + rect.height - 0.01
+      && (dx < 0 && outside.x <= rect.x - buffer - 0.99 || dx > 0 && outside.x >= rect.x + rect.width + buffer + 0.99))
+      || containerIsOtherEndpoint && (Math.abs(outside.x - rect.x) < 0.01 || Math.abs(outside.x - rect.x - rect.width) < 0.01)
+    : (port.x > rect.x + 0.01 && port.x < rect.x + rect.width - 0.01
+      && (dy < 0 && outside.y <= rect.y - buffer - 0.99 || dy > 0 && outside.y >= rect.y + rect.height + buffer + 0.99))
+      || containerIsOtherEndpoint && (Math.abs(outside.y - rect.y) < 0.01 || Math.abs(outside.y - rect.y - rect.height) < 0.01);
+  return exitsThroughWall;
+}
+
+/** A Domain used directly as an endpoint may only be touched at its exact port. */
+function directContainerTerminalIsValid(points: Point[], container: PositionedNode, atStart: boolean): boolean {
+  if (points.length < 2) return false;
+  const port = atStart ? points[0] : points.at(-1)!;
+  const outside = atStart ? points[1] : points.at(-2)!;
+  if (!liesOnBoundary(port, container.rect)) return false;
+  const dx = outside.x - port.x, dy = outside.y - port.y;
+  if ((Math.abs(dx) < 0.01) === (Math.abs(dy) < 0.01)) return false;
+  const rect = container.rect;
+  const buffer = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON;
+  return Math.abs(dy) < 0.01
+    ? (port.y > rect.y + 0.01 && port.y < rect.y + rect.height - 0.01
+      && (atStart ? outside.x <= rect.x - buffer - 0.99 || outside.x >= rect.x + rect.width + buffer + 0.99
+        : outside.x <= rect.x - 0.01 || outside.x >= rect.x + rect.width + 0.01))
+    : (port.x > rect.x + 0.01 && port.x < rect.x + rect.width - 0.01
+      && (atStart ? outside.y <= rect.y - buffer - 0.99 || outside.y >= rect.y + rect.height + buffer + 0.99
+        : outside.y <= rect.y - 0.01 || outside.y >= rect.y + rect.height + 0.01));
+}
+
+type RouteRef = { edge: ElkExtendedEdge; points: Point[] };
+
+function routeContainerIntersectionCount(route: RouteRef, nodes: Map<string, PositionedNode>): number {
+  const source = endpointFor(route.edge, nodes, "source");
+  const target = endpointFor(route.edge, nodes, "target");
   let intersections = 0;
-  for (const route of routes) {
-    const related = new Set([
-      route.source,
-      route.target,
-      ...(route.source ? ancestors.get(route.source) || [] : []),
-      ...(route.target ? ancestors.get(route.target) || [] : []),
-      "environment-frame",
-    ]);
-    for (const node of nodes.values()) {
-      if (!node.node.id || related.has(node.node.id)) continue;
-      if (route.points.slice(1).some((point, index) => intersectsInterior(route.points[index], point, node.rect))) intersections += 1;
+  const endpointMatches = (point: Point | undefined, endpoint: PositionedNode | undefined) => {
+    if (!point || !endpoint) return false;
+    if (endpoint.node.id?.startsWith("interface-junction:")) {
+      const endpointCenter = center(endpoint.rect);
+      return Math.hypot(point.x - endpointCenter.x, point.y - endpointCenter.y) <= 0.01;
+    }
+    return liesOnBoundary(point, endpoint.rect);
+  };
+  if (!source || !target || !route.points.length
+    || !endpointMatches(route.points[0], source) || !endpointMatches(route.points.at(-1), target)) intersections += 1;
+
+  const frame = nodes.get("environment-frame");
+  if (frame) {
+    const boundary = frameCrossings(route.points, frame.rect);
+    const endpoints = [source, target].filter((node): node is PositionedNode => Boolean(node));
+    const modeledInterface = endpoints.some(node => Boolean((node.node as ElkNode & { superworkBoundary?: boolean }).superworkBoundary));
+    const peerEnvironmentEndpoint = endpoints.some(node => [node.node.id, node.parent?.id]
+      .some(id => id?.startsWith("peer-environment:") || id?.startsWith("peer-external-environment:")));
+    const mayCrossFrameAtModeledBoundary = modeledInterface && peerEnvironmentEndpoint;
+      if (boundary.overlapsBoundary || boundary.count !== (mayCrossFrameAtModeledBoundary ? 1 : 0)) intersections += 1;
+  }
+
+  for (const container of nodes.values()) {
+    const id = container.node.id;
+    if (!id || !isRouteContainer(id) || id === "environment-frame") continue;
+    const isSourceEndpoint = source === container;
+    const isTargetEndpoint = target === container;
+    const isSourceHost = source?.parent === container.node;
+    const isTargetHost = target?.parent === container.node;
+    const obstacle = expanded(container.rect);
+    for (let index = 1; index < route.points.length; index += 1) {
+      const start = route.points[index - 1], end = route.points[index];
+      if (!segmentIntersectsRect(start, end, obstacle)) continue;
+      const terminal = index === 1 && (isSourceHost
+        ? hostedTerminalIsValid(route.points, source!, container, true, isTargetEndpoint)
+        : isSourceEndpoint && directContainerTerminalIsValid(route.points, container, true))
+        || index === route.points.length - 1 && (isTargetHost
+          ? hostedTerminalIsValid(route.points, target!, container, false, isSourceEndpoint)
+          : isTargetEndpoint && directContainerTerminalIsValid(route.points, container, false));
+      if (!terminal) {
+        intersections += 1;
+        break;
+      }
+    }
+  }
+
+  for (const node of nodes.values()) {
+    if (!node.node.id || isRouteContainer(node.node.id) || node === source || node === target) continue;
+    if (route.points.slice(1).some((point, index) => segmentIntersectsRect(route.points[index], point, expanded(node.rect)))) {
+      intersections += 1;
     }
   }
   return intersections;
+}
+
+function routeContainerIntersectionDetails(graph: ElkNode): Array<{ edge: ElkExtendedEdge; intersections: number }> {
+  const nodes = childrenWithin(graph);
+  return graphEdgeRefs(graph).flatMap(({ edge, origin }) => (edge.sections || []).map(section => {
+    const points = [section.startPoint, ...(section.bendPoints || []), section.endPoint]
+      .map(point => ({ x: point.x + origin.x, y: point.y + origin.y }));
+    return { edge, intersections: routeContainerIntersectionCount({ edge, points }, nodes) };
+  }));
+}
+
+/** Count every hard-obstacle hit, including re-entry into endpoint containers. */
+export function edgeNodeIntersectionCount(graph: ElkNode): number {
+  return routeContainerIntersectionDetails(graph).reduce((total, route) => total + route.intersections, 0);
+}
+
+/** Drop any route that failed the complete container and exact-port check. */
+function hideInvalidContainerRoutes(graph: ElkNode, errors: string[]): void {
+  const invalidEdges = new Set(routeContainerIntersectionDetails(graph)
+    .filter(route => route.intersections > 0).map(route => route.edge));
+  for (const edge of invalidEdges) {
+    const id = edge.id || "未命名";
+    edge.sections = [];
+    errors.push(`关系「${id}」违反 Domain/Environment 容器净空或真实端口终端段约束；该边已隐藏。`);
+  }
 }
 
 function interfaceConnections(layout: ElkNode) {
@@ -332,8 +510,7 @@ function interfaceConnections(layout: ElkNode) {
   collectAnchors(layout, { x: 0, y: 0 });
   const fanoutTargets = new Map<string, string[]>();
   for (const edge of graphEdges) {
-    const junctionId = edge.sources?.[0];
-    const targetId = edge.targets?.[0];
+    const junctionId = edge.sources?.[0], targetId = edge.targets?.[0];
     if (!junctionId?.startsWith("interface-junction:") || !targetId) continue;
     fanoutTargets.set(junctionId, [...(fanoutTargets.get(junctionId) || []), targetId]);
   }
@@ -347,7 +524,8 @@ function interfaceConnections(layout: ElkNode) {
       if (edge.id?.startsWith("interface-fanout-trunk:") && targetId.startsWith("interface-junction:")) {
         for (const branchTargetId of fanoutTargets.get(targetId) || []) {
           const branchTarget = nodes.get(branchTargetId);
-          const branchEdge = graphEdges.find(candidate => candidate.sources?.[0] === targetId && candidate.targets?.[0] === branchTargetId);
+          const branchEdge = graphEdges.find(candidate => candidate.sources?.[0] === targetId
+            && candidate.targets?.[0] === branchTargetId);
           const anchor = branchEdge?.id ? edgeAnchors.get(branchEdge.id)?.end : undefined;
           if (branchTarget) addConnectionScore(source, branchTarget, anchor?.[crossAxis]);
         }
@@ -408,7 +586,10 @@ function applyAnchorInterfaceOrder(layout: ElkNode): boolean {
       return anchors.reduce((sum, value) => sum + value, 0) / Math.max(1, anchors.length);
     };
     const sorted = [...connected].sort((a, b) => averageAnchor(a) - averageAnchor(b));
-    if (sorted.every((node, index) => node === connected[index])) continue;
+    const alreadyInOrder = sorted.every((node, index) => node === connected[index]);
+    const hasRequiredGap = connected.slice(1).every((node, index) =>
+      (node.y || 0) - ((connected[index].y || 0) + (connected[index].height || 0)) >= ENVIRONMENT_INTERFACE_CARD_GAP);
+    if (alreadyInOrder && hasRequiredGap) continue;
     const connectedIds = new Set(connected.map(node => node.id));
     const orderBySlot = new Map(connected.map((slot, index) => [slot.id, sorted[index]]));
     const next = row.map(node => connectedIds.has(node.id) ? orderBySlot.get(node.id) || node : node);
@@ -502,6 +683,46 @@ function interfaceOrderCandidates(
   return output;
 }
 
+/** Explore generic Domain slot assignments as complete, freshly routed layouts. */
+function domainPositionCandidates(layout: ElkNode): ElkNode[] {
+  const frame = findNodeById(layout, "environment-frame");
+  const domains = (frame?.children || []).filter(node => node.id?.startsWith("domain:"));
+  if (domains.length < 2) return [];
+  const slots = domains.map(node => ({ x: node.x || 0, y: node.y || 0 }));
+  const swaps = domains.flatMap((_, first) => domains.slice(first + 1).map((_, offset) => {
+    const swapped = [...domains];
+    const second = first + offset + 1;
+    [swapped[first], swapped[second]] = [swapped[second], swapped[first]];
+    return swapped;
+  }));
+  const assignments = domains.length <= 3
+    ? [...swaps, ...(domains.length === 3 ? [[domains[1], domains[2], domains[0]], [domains[2], domains[0], domains[1]]] : [])]
+    : swaps.slice(0, 3);
+  return assignments.flatMap(assignment => {
+    if (assignment.every((node, index) => node === domains[index])) return [];
+    const candidate = structuredClone(layout);
+    const candidateFrame = findNodeById(candidate, "environment-frame");
+    const byId = new Map((candidateFrame?.children || []).filter(node => node.id?.startsWith("domain:"))
+      .map(node => [node.id!, node]));
+    const positioned = assignment.map((node, index) => {
+      const clone = byId.get(node.id || "");
+      if (!clone) return undefined;
+      clone.x = slots[index].x;
+      clone.y = slots[index].y;
+      return clone;
+    });
+    if (positioned.some(node => !node)) return [];
+    const rectangles = positioned as ElkNode[];
+    for (let first = 0; first < rectangles.length; first += 1) for (let second = first + 1; second < rectangles.length; second += 1) {
+      const a = rectangles[first], b = rectangles[second];
+      if ((a.x || 0) < (b.x || 0) + (b.width || 0) && (a.x || 0) + (a.width || 0) > (b.x || 0)
+        && (a.y || 0) < (b.y || 0) + (b.height || 0) && (a.y || 0) + (a.height || 0) > (b.y || 0)) return [];
+    }
+    candidateFrame!.children = (candidateFrame!.children || []).map(node => byId.get(node.id || "") || node);
+    return [candidate];
+  });
+}
+
 function isInterfaceContainerId(id: string): boolean {
   return id.startsWith("domain:") || id.startsWith("peer-environment:")
     || id.startsWith("peer-external-environment:");
@@ -521,7 +742,6 @@ function optimizeInterfaceCardOrder(
   let bestNodeIntersections = hardBaseline.nodeIntersections;
   // Candidate ordering is only meaningful after rebuilding the complete route
   // set. Score every order against the complete reroute of the starting order.
-  let bestScore = environmentRouteScore(layout);
   // First test a candidate ordered by actual routed target anchors, then
   // compare model-order permutations against the visible starting layout.
   const anchorOrdered = structuredClone(layout);
@@ -530,19 +750,16 @@ function optimizeInterfaceCardOrder(
     refineEnvironmentGraphLayoutInPlace(anchorOrdered, candidateErrors, true);
     const crossings = edgeCrossingCount(anchorOrdered);
     const nodeIntersections = edgeNodeIntersectionCount(anchorOrdered);
-    const fanoutBends = fanoutBendCount(anchorOrdered);
     const fanoutReversalDistance = fanoutRouteReversalDistance(anchorOrdered);
-    if (hasCompleteEdgeRoutes(anchorOrdered) && candidateErrors.length <= hardBaseline.errorCount
-      && crossings <= hardBaseline.crossings && nodeIntersections <= hardBaseline.nodeIntersections
-      && fanoutBends <= hardBaseline.fanoutBends
+    if (hasCompleteEdgeRoutes(anchorOrdered) && candidateErrors.length === 0
+      && crossings === 0 && nodeIntersections === 0
       && fanoutReversalDistance <= hardBaseline.fanoutReversalDistance) {
-      const score = environmentRouteScore(anchorOrdered);
-      if (score + 0.5 < bestScore) {
+      if (crossings < bestCrossings || (crossings === bestCrossings
+        && compareEnvironmentQuality(anchorOrdered, best) < 0)) {
         best = anchorOrdered;
         bestErrors = candidateErrors;
         bestCrossings = crossings;
         bestNodeIntersections = nodeIntersections;
-        bestScore = score;
       }
     }
   }
@@ -580,17 +797,17 @@ function optimizeInterfaceCardOrder(
     refineEnvironmentGraphLayoutInPlace(candidate, candidateErrors, true);
     const crossings = edgeCrossingCount(candidate);
     const nodeIntersections = edgeNodeIntersectionCount(candidate);
-    const fanoutBends = fanoutBendCount(candidate);
     const fanoutReversalDistance = fanoutRouteReversalDistance(candidate);
     if (!hasCompleteEdgeRoutes(candidate) || candidateErrors.length > hardBaseline.errorCount
-      || crossings > hardBaseline.crossings || nodeIntersections > hardBaseline.nodeIntersections
-      || fanoutBends > hardBaseline.fanoutBends
+      || crossings !== 0 || nodeIntersections !== 0
       || fanoutReversalDistance > hardBaseline.fanoutReversalDistance) continue;
-    const score = environmentRouteScore(candidate);
-    if (score + 0.5 >= bestScore) continue;
-    if (!improved || score + 0.5 < environmentRouteScore(improved.layout)) {
+    const currentBestCrossings = improved?.crossings ?? bestCrossings;
+    if (crossings > currentBestCrossings
+      || (crossings === currentBestCrossings
+        && compareEnvironmentQuality(candidate, improved?.layout || best) >= 0)) continue;
+    if (!improved || crossings < improved.crossings
+      || (crossings === improved.crossings && compareEnvironmentQuality(candidate, improved.layout) < 0)) {
       improved = { layout: candidate, errors: candidateErrors, crossings, nodeIntersections };
-      bestScore = score;
     }
   }
   if (improved) {
@@ -600,21 +817,51 @@ function optimizeInterfaceCardOrder(
     bestNodeIntersections = improved.nodeIntersections;
   }
 
+  // Domain placement and Interface order affect one another. Try generic
+  // assignments of the existing Domain slots, rebuilding every route before
+  // comparing them under the same crossings-first objective.
+  // Domain-slot search can trigger several full reroutes for each candidate.
+  // One deterministic assignment is enough as a last attempt before routes
+  // that still intersect are removed and diagnosed.
+  for (const candidate of bestCrossings > 0 ? domainPositionCandidates(layout).slice(0, 1) : []) {
+    const candidateErrors: string[] = [];
+    refineEnvironmentGraphLayoutInPlace(candidate, candidateErrors, true);
+    const crossings = edgeCrossingCount(candidate);
+    const nodeIntersections = edgeNodeIntersectionCount(candidate);
+    if (!hasCompleteEdgeRoutes(candidate) || candidateErrors.length !== 0
+      || crossings !== 0 || nodeIntersections !== 0) continue;
+    if (crossings === bestCrossings && compareEnvironmentQuality(candidate, best) >= 0) continue;
+    best = candidate;
+    bestErrors = candidateErrors;
+    bestCrossings = crossings;
+    bestNodeIntersections = nodeIntersections;
+  }
+
   return { layout: best, errors: bestErrors, crossings: bestCrossings, nodeIntersections: bestNodeIntersections };
 }
 
 function crossingCost(start: Point, end: Point, routes: Point[][]): number {
-  let cost = 0;
+  let crossings = 0;
   for (const route of routes) for (let index = 1; index < route.length; index += 1) {
-    if (segmentsCross(start, end, route[index - 1], route[index])) cost += CROSSING_COST;
+    if (segmentsCross(start, end, route[index - 1], route[index])) crossings += 1;
   }
-  return cost;
+  // Crossings are a hard routing constraint. A finite penalty can be outweighed
+  // by a long detour, which lets a shorter crossed path win.
+  return crossings ? Infinity : 0;
 }
 
 function routeCrossingCost(route: Point[], routed: Point[][]): number {
-  let cost = 0;
-  for (let index = 1; index < route.length; index += 1) cost += crossingCost(route[index - 1], route[index], routed);
-  return cost;
+  return routeCrossingCount(route, routed);
+}
+
+function routeCrossingCount(route: Point[], routed: Point[][]): number {
+  let crossings = 0;
+  for (let index = 1; index < route.length; index += 1) {
+    for (const other of routed) for (let otherIndex = 1; otherIndex < other.length; otherIndex += 1) {
+      if (segmentsCross(route[index - 1], route[index], other[otherIndex - 1], other[otherIndex])) crossings += 1;
+    }
+  }
+  return crossings;
 }
 
 class MinHeap {
@@ -653,9 +900,11 @@ class MinHeap {
 }
 
 function simplify(points: Point[]): Point[] {
-  return points.filter((point, index) => index === 0 || index === points.length - 1
-    || Math.abs((point.x - points[index - 1].x) * (points[index + 1].y - point.y)
-      - (point.y - points[index - 1].y) * (points[index + 1].x - point.x)) > 0.01);
+  const distinct = points.filter((point, index) => index === 0
+    || Math.hypot(point.x - points[index - 1].x, point.y - points[index - 1].y) > 0.01);
+  return distinct.filter((point, index) => index === 0 || index === distinct.length - 1
+    || Math.abs((point.x - distinct[index - 1].x) * (distinct[index + 1].y - point.y)
+      - (point.y - distinct[index - 1].y) * (distinct[index + 1].x - point.x)) > 0.01);
 }
 
 function routeContainerGuides(nodes: Map<string, PositionedNode>, ...endpoints: PositionedNode[]): Rect[] {
@@ -755,8 +1004,10 @@ function orthogonalRoute(
         && (neighbor.vertex.rect.y - state.node.rect.y) * Math.sign(end.y - start.y || 1) < -0.01) continue;
       const nextKey = stateKey(neighbor.vertex, neighbor.direction);
       const startPoint = state.node.rect, endPoint = neighbor.vertex.rect;
+      const crossingPenalty = crossingCost(startPoint, endPoint, routed);
+      if (!Number.isFinite(crossingPenalty)) continue;
       const cost = state.cost + neighbor.distance + (state.direction && state.direction !== neighbor.direction ? TURN_COST : 0)
-        + crossingCost(startPoint, endPoint, routed);
+        + crossingPenalty;
       if (states.has(nextKey) && states.get(nextKey)!.cost <= cost) continue;
       states.set(nextKey, { node: neighbor.vertex, direction: neighbor.direction, cost, previous: current.key });
       pending.push({ key: nextKey, score: cost + Math.abs(end.x - endPoint.x) + Math.abs(end.y - endPoint.y) });
@@ -860,11 +1111,12 @@ function sectionPoints(edge: ElkExtendedEdge): Point[][] {
 
 function fanoutBendCount(layout: ElkNode): number {
   let bends = 0;
+  const junctionIds = new Set(graphEdgeRefs(layout).map(({ edge }) => edge.id?.startsWith("interface-fanout-trunk:")
+    ? edge.targets?.[0] : undefined).filter((id): id is string => Boolean(id)));
   const visit = (node: ElkNode) => {
     for (const edge of node.edges || []) {
       if (!edge.id?.startsWith("interface-fanout-trunk:")
-        && !edge.sources?.[0]?.startsWith("interface-junction:")
-        && !edge.targets?.[0]?.startsWith("interface-junction:")) continue;
+        && !junctionIds.has(edge.sources?.[0] || "")) continue;
       for (const route of sectionPoints(edge)) bends += routeBendCount(route);
     }
     for (const child of node.children || []) visit(child);
@@ -875,9 +1127,10 @@ function fanoutBendCount(layout: ElkNode): number {
 
 function fanoutRouteReversalDistance(layout: ElkNode): number {
   let distance = 0;
+  const junctionIds = new Set(graphEdgeRefs(layout).map(({ edge }) => edge.id?.startsWith("interface-fanout-trunk:")
+    ? edge.targets?.[0] : undefined).filter((id): id is string => Boolean(id)));
   for (const { edge, origin } of graphEdgeRefs(layout)) {
-    if (!edge.sources?.[0]?.startsWith("interface-junction:")
-      || !edge.targets?.[0]?.startsWith("domain:")) continue;
+    if (!junctionIds.has(edge.sources?.[0] || "") || edge.id?.startsWith("interface-fanout-trunk:")) continue;
     for (const section of edge.sections || []) {
       const points = [section.startPoint, ...(section.bendPoints || []), section.endPoint];
       for (let index = 1; index < points.length; index += 1) {
@@ -901,6 +1154,37 @@ function graphEdgeRefs(layout: ElkNode): Array<{ edge: ElkExtendedEdge; origin: 
   return refs;
 }
 
+function hideCrossingRoutes(layout: ElkNode, errors: string[]): void {
+  const refs = graphEdgeRefs(layout).flatMap(({ edge, origin }) => (edge.sections || []).map(section => ({
+    edge,
+    id: edge.id || "未命名",
+    source: edge.sources?.[0],
+    points: [section.startPoint, ...(section.bendPoints || []), section.endPoint]
+      .map(point => ({ x: point.x + origin.x, y: point.y + origin.y })),
+  })));
+  const crossingIds = new Set<string>();
+  for (let first = 0; first < refs.length; first += 1) {
+    for (let second = first + 1; second < refs.length; second += 1) {
+      const a = refs[first], b = refs[second];
+      if (a.edge === b.edge) continue;
+      const sharedSourceStem = a.source === b.source && a.points[0]?.x === b.points[0]?.x && a.points[0]?.y === b.points[0]?.y;
+      if (a.points.slice(1).some((point, index) => b.points.slice(1).some((other, otherIndex) =>
+        segmentsCross(a.points[index], point, b.points[otherIndex], other)
+          && !(sharedSourceStem && (collinearSegmentsOverlap(a.points[index], point, b.points[otherIndex], other)
+            || isSharedSourceBranchJunction(a.points, b.points, a.points[index], point, b.points[otherIndex], other)))))) {
+        crossingIds.add(a.id);
+        crossingIds.add(b.id);
+      }
+    }
+  }
+  if (!crossingIds.size) return;
+  for (const { edge } of graphEdgeRefs(layout)) {
+    if (!crossingIds.has(edge.id || "未命名")) continue;
+    edge.sections = [];
+    errors.push(`关系「${edge.id || "未命名"}」与其他路线交叉，未找到零交叉候选；该边已隐藏。`);
+  }
+}
+
 /**
  * Extend an existing straight trunk toward the receiver group before trying
  * general reroutes. This keeps the branch on the already-proven clear lane,
@@ -908,8 +1192,6 @@ function graphEdgeRefs(layout: ElkNode): Array<{ edge: ElkExtendedEdge; origin: 
  * new route around the whole Environment graph.
  */
 function improveStraightFanoutLane(layout: ElkNode): ElkNode {
-  const originalCrossings = edgeCrossingCount(layout);
-  const originalNodeIntersections = edgeNodeIntersectionCount(layout);
   const originalBends = fanoutBendCount(layout);
   if (originalBends === 0) return layout;
   const originalLength = (graph: ElkNode) => {
@@ -964,7 +1246,7 @@ function improveStraightFanoutLane(layout: ElkNode): ElkNode {
     const half = horizontal ? junction.rect.width / 2 : junction.rect.height / 2;
     const desiredAxis = ingress - direction * (FANOUT_MIN_ENDPOINT_GAP + half + 2);
     const currentEdge = horizontal ? last.x : last.y;
-    const desiredEdge = desiredAxis - direction * half;
+    const desiredEdge = desiredAxis;
     if ((desiredEdge - currentEdge) * direction <= 8) continue;
     const crossAxis = horizontal ? last.y : last.x;
 
@@ -988,16 +1270,14 @@ function improveStraightFanoutLane(layout: ElkNode): ElkNode {
     applyRoute(cloneTrunk.edge, simplify(alignedTrunk));
 
     const cloneBranches = cloneRefs.filter(ref => ref.edge.sources?.[0] === junctionId);
-    const startsAt = horizontal
-      ? { x: desiredAxis + direction * half, y: crossAxis }
-      : { x: crossAxis, y: desiredAxis + direction * half };
+    const startsAt = horizontal ? { x: desiredAxis, y: crossAxis } : { x: crossAxis, y: desiredAxis };
     const chooseBranches = (index: number): void => {
       if (index >= cloneBranches.length) {
         const crossings = edgeCrossingCount(clone);
         const nodeIntersections = edgeNodeIntersectionCount(clone);
         const bends = fanoutBendCount(clone);
         const length = originalLength(clone);
-        if (crossings <= originalCrossings && nodeIntersections <= originalNodeIntersections
+        if (crossings === 0 && nodeIntersections === 0
           && bends * 10000 + length < bestScore) {
           best = structuredClone(clone);
           bestScore = bends * 10000 + length;
@@ -1063,12 +1343,19 @@ function routeEdges(edges: ElkExtendedEdge[], nodes: Map<string, PositionedNode>
       return point.x >= container.x && point.x <= container.x + container.width
         && point.y >= container.y && point.y <= container.y + container.height;
     };
+    const isEndpointContainer = (node: PositionedNode) => node.node === item.source.parent || node.node === item.target.parent;
     const obstacles = allNodes.filter(node => node !== item.source && node !== item.target
       // A nested interface's containing Domain and Environment are ancestry,
-      // not obstacles: the edge must be able to leave those frames to reach
-      // the caller Domain in the other Environment.
-      && !containsEndpoint(node.rect, source)
-      && !containsEndpoint(node.rect, target)).map(node => node.rect);
+      // but its local terminal segment may only exit straight through the
+      // parent boundary. The parent becomes a hard obstacle after that exit.
+      && (isEndpointContainer(node) || (!containsEndpoint(node.rect, source) && !containsEndpoint(node.rect, target))))
+      .map(node => node.rect);
+    const sourceContainer = allNodes.find(node => node.node === item.source.parent
+      && (node.node.id?.startsWith("domain:") || node.node.id?.startsWith("peer-environment:")
+        || node.node.id?.startsWith("peer-external-environment:")))?.rect;
+    const targetContainer = allNodes.find(node => node.node === item.target.parent
+      && (node.node.id?.startsWith("domain:") || node.node.id?.startsWith("peer-environment:")
+        || node.node.id?.startsWith("peer-external-environment:")))?.rect;
     const currentRoutes = sectionPoints(item.edge);
     const blocked = obstacles.map(expanded);
     const currentStart = currentRoutes[0]?.[0];
@@ -1080,13 +1367,12 @@ function routeEdges(edges: ElkExtendedEdge[], nodes: Map<string, PositionedNode>
       routed.push(...currentRoutes);
       continue;
     }
-    const route = orthogonalRouteBetweenNodes(source, target, obstacles, routingBounds(bounds, allNodes), routed,
-      routeContainerGuides(guideNodes, item.source, item.target));
+    const sourceSharedRoutes = routed.filter(route => !route.length || !liesOnBoundary(route[0], source));
+    const route = orthogonalRouteBetweenNodes(source, target, obstacles, routingBounds(bounds, allNodes), sourceSharedRoutes,
+      routeContainerGuides(guideNodes, item.source, item.target), Boolean(sourceContainer || targetContainer), sourceContainer, targetContainer);
     if (route.length < 2) {
-      errors.push(`关系「${item.edge.id || "未命名"}」无法找到完全避开节点的路线，当前显示 ELK 生成的最佳可用路线。`);
-      // Preserve the completed ELK route. The caller renders it with the rest
-      // of the graph and surfaces this diagnostic as an overlay.
-      routed.push(...currentRoutes);
+      errors.push(`关系「${item.edge.id || "未命名"}」无法在真实端点之间找到满足节点净空和零交叉约束的合法路线；该边已隐藏。`);
+      item.edge.sections = [];
       continue;
     }
     applyRoute(item.edge, route);
@@ -1207,6 +1493,34 @@ export function environmentRouteScore(layout: ElkNode): number {
     + interfaceAlignmentCost(layout) * 0.05;
 }
 
+function environmentSpaceUtilization(layout: ElkNode): number {
+  const visibleNodes = [...childrenWithin(layout).values()].filter(item => !(item.node.children || []).length);
+  const nodeArea = visibleNodes.reduce((sum, item) => sum + item.rect.width * item.rect.height, 0);
+  const boundsArea = Math.max(1, (layout.width || 1) * (layout.height || 1));
+  const routedArea = environmentRouteMetrics(layout).totalRouteLength * CLEARANCE * 2;
+  return Math.min(1, (nodeArea + routedArea) / boundsArea);
+}
+
+/** Lexicographic quality applied only after the candidate crossing count ties. */
+function environmentRouteQuality(layout: ElkNode): number[] {
+  const metrics = environmentRouteMetrics(layout);
+  return [
+    metrics.clearancePenalty,
+    metrics.routeBends,
+    metrics.totalRouteLength,
+    -environmentSpaceUtilization(layout),
+    interfaceAlignmentCost(layout),
+  ];
+}
+
+function compareEnvironmentQuality(first: ElkNode, second: ElkNode): number {
+  const a = environmentRouteQuality(first), b = environmentRouteQuality(second);
+  for (let index = 0; index < a.length; index += 1) {
+    if (Math.abs(a[index] - b[index]) > 0.5) return a[index] - b[index];
+  }
+  return 0;
+}
+
 /**
  * Route a shared Interface as one orthogonal tree. Choosing a junction from
  * endpoint medians alone can put it behind one of its consumers; each edge
@@ -1220,14 +1534,18 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
   const frameEdges = frame.edges || [];
   const rootEdges = layout.edges || [];
   const allEdges = [...frameEdges, ...rootEdges];
+  const fanoutSourceIds = new Set(allEdges.filter(edge => edge.id?.startsWith("interface-fanout-trunk:"))
+    .map(edge => edge.sources?.[0]).filter((id): id is string => Boolean(id)));
   const routedFanoutEdges = new Set<ElkExtendedEdge>();
   const existingRoutes: Point[][] = [
     ...rootEdges.filter(edge => !edge.id?.startsWith("interface-fanout-trunk:")
       && !edge.sources?.[0]?.startsWith("interface-junction:")
-      && !edge.targets?.[0]?.startsWith("interface-junction:")).flatMap(sectionPoints),
+      && !edge.targets?.[0]?.startsWith("interface-junction:")
+      && !fanoutSourceIds.has(edge.sources?.[0] || "")).flatMap(sectionPoints),
     ...frameEdges.filter(edge => !edge.id?.startsWith("interface-fanout-trunk:")
       && !edge.sources?.[0]?.startsWith("interface-junction:")
-      && !edge.targets?.[0]?.startsWith("interface-junction:")).flatMap(sectionPoints)
+      && !edge.targets?.[0]?.startsWith("interface-junction:")
+      && !fanoutSourceIds.has(edge.sources?.[0] || "")).flatMap(sectionPoints)
       .map(route => route.map(point => ({ x: point.x + frameOrigin.x, y: point.y + frameOrigin.y }))),
   ];
   const bounds = routingBounds({ x: 0, y: 0, width: layout.width || 1, height: layout.height || 1 }, [...rootNodes.values()]);
@@ -1244,6 +1562,7 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
     if (endpoints.length < 3) continue;
     const junctionHalfWidth = (junction.rect.width || 0) / 2;
     const junctionHalfHeight = (junction.rect.height || 0) / 2;
+    const junctionInsideFrame = frame.children?.includes(junction.node) === true;
     const targetNodes = branches.map(edge => edge.targets?.[0] ? rootNodes.get(edge.targets[0]) : undefined)
       .filter((node): node is PositionedNode => Boolean(node));
     if (targetNodes.length !== branches.length) continue;
@@ -1276,10 +1595,17 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
     // corners. Keep the search compact; every candidate is evaluated by the
     // same router that will draw it.
     const obstacleNodes = [...rootNodes.values()].filter(node => node.node.id !== junctionId && node.node.id !== frame.id);
-    const clamp = (value: number, axis: "x" | "y") => Math.max(
-      axis === "x" ? junctionHalfWidth + CLEARANCE : junctionHalfHeight + CLEARANCE,
-      Math.min((axis === "x" ? layout.width : layout.height) || Number.MAX_SAFE_INTEGER, value),
-    );
+    const clamp = (value: number, axis: "x" | "y") => {
+      const halfSize = axis === "x" ? junctionHalfWidth : junctionHalfHeight;
+      const fallbackMax = (axis === "x" ? layout.width : layout.height) || Number.MAX_SAFE_INTEGER;
+      if (!junctionInsideFrame) return Math.max(halfSize + CLEARANCE, Math.min(fallbackMax, value));
+      const frameStart = axis === "x" ? frameOrigin.x : frameOrigin.y;
+      const frameSize = (axis === "x" ? frame.width : frame.height) || 1;
+      const inset = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON + 1;
+      const minimum = frameStart + inset + halfSize;
+      const maximum = frameStart + frameSize - inset - halfSize;
+      return Math.max(minimum, Math.min(maximum, value));
+    };
     const candidatePoints = new Map<string, Point>();
     const addCandidate = (x: number, y: number) => {
       const point = { x: clamp(x, "x"), y: clamp(y, "y") };
@@ -1337,44 +1663,32 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
         return point.x >= container.x && point.x <= container.x + container.width
           && point.y >= container.y && point.y <= container.y + container.height;
       };
-      const obstacles = obstacleNodes.filter(node => node.rect !== from.rect && node.rect !== to.rect
-        && !containsEndpoint(node.rect, from.rect) && !containsEndpoint(node.rect, to.rect)).map(node => node.rect);
-      const fromCenter = center(from.rect), toCenter = center(to.rect);
       const startsAtJunction = from.node.id?.startsWith("interface-junction:");
       const endsAtJunction = to.node.id?.startsWith("interface-junction:");
-      const start = startsAtJunction ? fromCenter : boundary(from.rect, toCenter);
-      const targetPorts = endsAtJunction
-        ? [{ point: toCenter, outside: toCenter, side: "left" as const, rank: 0 }]
-        : boundaryPorts(to.rect, fromCenter).slice(0, 5);
+      const fromCenter = center(from.rect), toCenter = center(to.rect);
+      const fromRect = startsAtJunction ? { ...fromCenter, width: 0, height: 0 } : from.rect;
+      const toRect = endsAtJunction ? { ...toCenter, width: 0, height: 0 } : to.rect;
+      const obstacles = obstacleNodes.filter(node => node.rect !== from.rect && node.rect !== to.rect
+        && !containsEndpoint(node.rect, from.rect) && !containsEndpoint(node.rect, to.rect)).map(node => node.rect);
+      const endpointContainer = (endpoint: PositionedNode) => endpoint.parent?.id
+        && (endpoint.parent.id.startsWith("domain:") || endpoint.parent.id.startsWith("peer-environment:")
+          || endpoint.parent.id.startsWith("peer-external-environment:"))
+        ? rootNodes.get(endpoint.parent.id)?.rect : undefined;
       const guides = routeContainerGuides(rootNodes, from, to);
-      let bestPath: Point[] = [];
-      let bestScore = Number.POSITIVE_INFINITY;
-      for (const targetPort of targetPorts) {
-        if (!clearSegment(targetPort.point, targetPort.outside, obstacles.map(expanded))) continue;
-        const end = targetPort.outside;
-        const primaryAxis = layout.layoutOptions?.["elk.direction"] === "RIGHT" || layout.layoutOptions?.["elk.direction"] === "LEFT"
-          ? "x"
-          : layout.layoutOptions?.["elk.direction"] === "UP" || layout.layoutOptions?.["elk.direction"] === "DOWN"
-            ? "y"
-            : Math.abs(end.x - start.x) >= Math.abs(end.y - start.y) ? "x" : "y";
-        const monotonic = orthogonalRoute(start, end, obstacles, bounds, routed, guides, primaryAxis);
-        const interior = monotonic.length >= 2 ? monotonic : orthogonalRoute(start, end, obstacles, bounds, routed, guides);
-        if (interior.length < 2) continue;
-        const route = endsAtJunction ? interior : simplify([...interior, targetPort.point]);
-        const score = route.slice(1).reduce((sum, point, index) =>
-          sum + Math.abs(point.x - route[index].x) + Math.abs(point.y - route[index].y), 0)
-          + routeBendCount(route) * FANOUT_TURN_COST
-          + routeCrossingCost(route, routed)
-          + (endsAtJunction ? 0 : targetPortCrowdingCost(targetPort.point, to.rect, routed))
-          + targetPort.rank * 2;
-        if (score < bestScore) { bestPath = route; bestScore = score; }
-      }
-      return bestPath;
+      const frameInset = CLEARANCE + ROUTE_STROKE_HALF_WIDTH + OBSTACLE_EPSILON + 1;
+      const branchStaysInFrame = startsAtJunction && junctionInsideFrame;
+      const frameBounds = branchStaysInFrame
+        ? { x: frameOrigin.x + frameInset, y: frameOrigin.y + frameInset,
+          width: Math.max(1, (frame.width || 1) - frameInset * 2),
+          height: Math.max(1, (frame.height || 1) - frameInset * 2) }
+        : bounds;
+      return orthogonalRouteBetweenNodes(fromRect, toRect, obstacles, frameBounds, routed, guides, true,
+        startsAtJunction ? undefined : endpointContainer(from), endsAtJunction ? undefined : endpointContainer(to));
     };
     const routeCost = (route: Point[]) => route.slice(1).reduce((sum, point, index) =>
       sum + Math.abs(point.x - route[index].x) + Math.abs(point.y - route[index].y), 0)
       + routeBendCount(route) * FANOUT_TURN_COST;
-    let best: { point: Point; routes: Map<ElkExtendedEdge, Point[]>; score: number } | undefined;
+    let best: { point: Point; routes: Map<ElkExtendedEdge, Point[]>; score: number; crossings: number } | undefined;
     const preferredAnchor = `${targetMedian.x},${sourceCenter.y}`;
     const rankedCandidatePoints = [...candidatePoints.values()]
       .sort((left, right) => {
@@ -1433,20 +1747,31 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
       // Route selection is greedy, but junction selection must compare the
       // complete candidate tree. A short tree that crosses an existing route
       // must lose to a slightly longer crossing-free tree.
-      for (const route of candidateRoutes.values()) {
-        score += routeCrossingCost(route, existingRoutes) * 2;
-      }
+      let crossings = 0;
+      for (const route of candidateRoutes.values()) crossings += routeCrossingCount(route, existingRoutes);
       const candidateRouteList = [...candidateRoutes.values()];
       for (let first = 0; first < candidateRouteList.length; first += 1) {
-        score += routeCrossingCost(candidateRouteList[first], candidateRouteList.slice(0, first)) * 2;
+        crossings += routeCrossingCount(candidateRouteList[first], candidateRouteList.slice(0, first));
       }
+      const candidateNodes = new Map(rootNodes);
+      candidateNodes.set(junctionId, {
+        node: junction.node,
+        parent: junction.parent,
+        rect: { x: point.x - junctionHalfWidth, y: point.y - junctionHalfHeight,
+          width: junction.rect.width, height: junction.rect.height },
+      });
+      const invalidContainerRoute = [...candidateRoutes].some(([edge, route]) =>
+        routeContainerIntersectionCount({ edge, points: route }, candidateNodes) > 0);
+      if (invalidContainerRoute) continue;
       // A tiny tie-breaker keeps otherwise identical solutions stable.
       score += Math.hypot(point.x - current.x, point.y - current.y) * 0.001;
       // Prefer a split beside the nearest consumer's ingress corner. The
       // complete routed tree can still choose another point when that corner
       // would add an obstacle detour or cross an existing relation.
       score += Math.hypot(point.x - branchAnchor.x, point.y - branchAnchor.y) * FANOUT_ANCHOR_COST;
-      if (!best || score < best.score) best = { point, routes: candidateRoutes, score };
+      if (crossings === 0 && (!best || crossings < best.crossings || (crossings === best.crossings && score < best.score))) {
+        best = { point, routes: candidateRoutes, score, crossings };
+      }
     }
     if (!best) continue;
     const junctionOffset = frame.children?.includes(junction.node) ? frameOrigin : { x: 0, y: 0 };
@@ -1456,9 +1781,11 @@ function positionInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode): Set<
     treeEdges.forEach(edge => routedFanoutEdges.add(edge));
     treeEdges.forEach(edge => {
       const route = best!.routes.get(edge);
-      if (route) applyRoute(edge, frameEdges.includes(edge)
-        ? route.map(point => ({ x: point.x - frameOrigin.x, y: point.y - frameOrigin.y }))
-        : route);
+      if (!route) return;
+      const completeRoute = route;
+      applyRoute(edge, frameEdges.includes(edge)
+        ? completeRoute.map(point => ({ x: point.x - frameOrigin.x, y: point.y - frameOrigin.y }))
+        : completeRoute);
     });
     existingRoutes.push(...best.routes.values());
   }
@@ -1471,11 +1798,14 @@ function refineEnvironmentGraphLayoutInPlace(layout: ElkNode, errors: string[] =
   if (!frame) return layout;
 
   const frameNodes = childrenWithin(frame);
-  const domainNodes = [...frameNodes.values()].filter(item => item.node.id?.startsWith("domain:"));
-  const interfaceNodes = [...frameNodes.values()].filter(item => item.node.id?.startsWith("interface:"));
   const byId = new Map(frameNodes);
   const frameRoutes: Point[][] = [];
   for (const edge of frame.edges || []) {
+    // The shared branches are routed as one complete tree below. Running
+    // them through the ordinary per-edge router first can hide a branch from
+    // the renderer before its junction-aware route is selected.
+    if (edge.sources?.[0]?.startsWith("interface-junction:")
+      || edge.targets?.[0]?.startsWith("interface-junction:")) continue;
     const sourceId = edge.sources?.[0] || "";
     const targetId = edge.targets?.[0] || "";
     const sourceInterface = byId.get(sourceId);
@@ -1486,7 +1816,7 @@ function refineEnvironmentGraphLayoutInPlace(layout: ElkNode, errors: string[] =
     const sourceNode = sourceInterface || sourceDomain;
     const targetNode = targetInterface || targetDomain;
     const routable = new Map([[sourceId, sourceNode], [targetId, targetNode]]);
-    const obstacles = [...domainNodes, ...interfaceNodes].filter(node => node !== sourceDomain && node !== targetDomain && node !== sourceInterface && node !== targetInterface);
+    const obstacles = [...frameNodes.values()];
     routeEdges([edge], routable, obstacles, { x: 0, y: 0, width: frame.width || 1, height: frame.height || 1 }, frameRoutes, errors, forceReroute);
   }
   const frameExtents = routeExtents(frameRoutes);
@@ -1500,13 +1830,17 @@ function refineEnvironmentGraphLayoutInPlace(layout: ElkNode, errors: string[] =
   frame.height = Math.max((frame.height || 1) + frameOffset.y, shiftedFrameExtents.bottom);
 
   const rootNodes = childrenWithin(layout);
+  const fanoutSources = new Set((layout.edges || []).filter(edge => edge.id?.startsWith("interface-fanout-trunk:"))
+    .map(edge => edge.sources?.[0]).filter((id): id is string => Boolean(id)));
   const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:")
     || edge.id?.startsWith("interface-fanout-trunk:")
     || edge.sources?.[0]?.startsWith("interface-junction:")
-    || edge.targets?.[0]?.startsWith("interface-junction:"));
+    || edge.targets?.[0]?.startsWith("interface-junction:")
+    || fanoutSources.has(edge.sources?.[0] || ""));
   const isFanoutEdge = (edge: ElkExtendedEdge) => edge.id?.startsWith("interface-fanout-trunk:")
     || edge.sources?.[0]?.startsWith("interface-junction:")
-    || edge.targets?.[0]?.startsWith("interface-junction:");
+    || edge.targets?.[0]?.startsWith("interface-junction:")
+    || fanoutSources.has(edge.sources?.[0] || "");
   const frameOrigin = { x: frame.x || 0, y: frame.y || 0 };
   // Boundary routes live in the root graph while Domain-to-Domain routes live
   // inside the Environment frame. Convert the latter to root coordinates and
@@ -1553,6 +1887,7 @@ function refineEnvironmentGraphLayoutInPlace(layout: ElkNode, errors: string[] =
   layout.height = Math.max((layout.height || 1) + rootOffset.y, shiftedBoundaryExtents.bottom, (frame.y || 0) + (frame.height || 0));
   layout.width = Math.max(layout.width, allEdgeExtents.right);
   layout.height = Math.max(layout.height, allEdgeExtents.bottom);
+  hideInvalidContainerRoutes(layout, errors);
   return layout;
 }
 
@@ -1566,32 +1901,16 @@ export function refineEnvironmentGraphLayout(layout: ElkNode, errors: string[] =
  * the same initial order on every version. */
 export function optimizeEnvironmentGraphLayout(layout: ElkNode, errors: string[] = []): ElkNode {
   const raw = improveStraightFanoutLane(structuredClone(layout));
-  const comparableBaseline = structuredClone(raw);
-  const baselineErrors: string[] = [];
-  // Match the normal refinement pass used by the graph before enabling order
-  // search. Both candidate scoring and hard limits use what will actually be
-  // drawn, including only routes affected by the changed Interface anchors.
-  refineEnvironmentGraphLayoutInPlace(comparableBaseline, baselineErrors);
-  const rawHardBaseline = {
-    crossings: edgeCrossingCount(raw),
-    nodeIntersections: edgeNodeIntersectionCount(raw),
-    errorCount: baselineErrors.length,
-    fanoutBends: fanoutBendCount(raw),
-    fanoutReversalDistance: fanoutRouteReversalDistance(raw),
-  };
+  applyAnchorInterfaceOrder(raw);
   const completeRouteBaseline = structuredClone(raw);
   const completeRouteErrors: string[] = [];
   refineEnvironmentGraphLayoutInPlace(completeRouteBaseline, completeRouteErrors, true);
-  const completeRouteIsSafe = hasCompleteEdgeRoutes(completeRouteBaseline)
-    && completeRouteErrors.length <= rawHardBaseline.errorCount
-    && edgeCrossingCount(completeRouteBaseline) <= rawHardBaseline.crossings
-    && edgeNodeIntersectionCount(completeRouteBaseline) <= rawHardBaseline.nodeIntersections;
-  const fallbackLayout = completeRouteIsSafe ? completeRouteBaseline : raw;
-  const fallbackErrors = completeRouteIsSafe ? completeRouteErrors : baselineErrors;
-  // Candidate orders are compared to the geometry users will actually see.
-  // Raw ELK routes can have zero counted fanout reversals simply because they
-  // have not yet been rebuilt; using those as hard limits rejects any useful
-  // reroute, including a shorter order with fewer bends and no crossings.
+  // A raw ELK route is never a legal fallback: it has not passed the same
+  // obstacle, endpoint, and crossing checks as the refined candidate.
+  const fallbackLayout = completeRouteBaseline;
+  const fallbackErrors = completeRouteErrors;
+  // Candidate orders are compared only after every visible edge has been
+  // rebuilt against the complete hard-obstacle set.
   const candidateBaseline = fallbackLayout;
   const hardBaseline = {
     crossings: edgeCrossingCount(candidateBaseline),
@@ -1600,15 +1919,24 @@ export function optimizeEnvironmentGraphLayout(layout: ElkNode, errors: string[]
     fanoutBends: fanoutBendCount(candidateBaseline),
     fanoutReversalDistance: fanoutRouteReversalDistance(candidateBaseline),
   };
-  const optimizedInterfaces = optimizeInterfaceCardOrder(
-    completeRouteBaseline,
-    completeRouteErrors,
-    hardBaseline,
-    fallbackLayout,
-    fallbackErrors,
-  );
+  const optimizedInterfaces = fallbackErrors.length
+    ? {
+      layout: fallbackLayout,
+      errors: fallbackErrors,
+      crossings: edgeCrossingCount(fallbackLayout),
+      nodeIntersections: edgeNodeIntersectionCount(fallbackLayout),
+    }
+    : optimizeInterfaceCardOrder(
+      completeRouteBaseline,
+      completeRouteErrors,
+      hardBaseline,
+      fallbackLayout,
+      fallbackErrors,
+    );
   const bestErrors = optimizedInterfaces.errors;
   const best = optimizedInterfaces.layout;
+  hideCrossingRoutes(best, bestErrors);
+  hideInvalidContainerRoutes(best, bestErrors);
   errors.push(...bestErrors);
   return includeGraphContentInBounds(best);
 }

@@ -24,7 +24,7 @@ const MAX_GRAPH_ZOOM = 4;
 const GRAPH_EDGE_VISIBILITY = 48;
 // Invalidate layouts produced by previous routing logic. Layout keys include
 // the version because geometry can change even when graph data and viewport do not.
-const GRAPH_LAYOUT_CACHE_VERSION = "graph-layout-v6";
+const GRAPH_LAYOUT_CACHE_VERSION = "graph-layout-v8";
 const GRAPH_LAYOUT_CACHE_MAX_ENTRIES = 8;
 const GRAPH_LAYOUT_CACHE_MAX_BYTES = 5 * 1024 * 1024;
 const graphLayoutCache = new Map<string, LayoutCacheEntry>();
@@ -258,50 +258,6 @@ function interfaceCardLayout(title: string, maxWidth: number) {
   return { width, height: Math.max(25, titleLines.length * 12 + 8), titleLines };
 }
 
-function addInterfaceFanoutJunctions(layout: ElkNode, frame: ElkNode, rootEdges: ElkExtendedEdge[]) {
-  const frameEdges = [...(frame.edges || [])];
-  const originalRootEdges = [...rootEdges];
-  const groups = new Map<string, ElkExtendedEdge[]>();
-  for (const edge of [...frameEdges, ...originalRootEdges]) {
-    const sourceId = edge.sources?.[0];
-    if (!sourceId?.startsWith("interface:")) continue;
-    const group = groups.get(sourceId) || [];
-    group.push(edge);
-    groups.set(sourceId, group);
-  }
-
-  const groupedEdges = new Set<ElkExtendedEdge>();
-  const generatedEdges: ElkExtendedEdge[] = [];
-  for (const [sourceId, group] of groups) {
-    if (group.length < 2) continue;
-    group.forEach(edge => groupedEdges.add(edge));
-    const junctionId = `interface-junction:${sourceId.slice("interface:".length)}`;
-    layout.children = [...(layout.children || []), {
-      id: junctionId,
-      width: 6,
-      height: 6,
-      layoutOptions: { "elk.layered.layering.layerConstraint": "INTERMEDIATE" },
-    }];
-
-    generatedEdges.push({
-      id: `interface-fanout-trunk:${sourceId.slice("interface:".length)}`,
-      sources: [sourceId],
-      targets: [junctionId],
-    });
-
-    for (const edge of group) {
-      edge.sources = [junctionId];
-      generatedEdges.push(edge);
-    }
-  }
-
-  frame.edges = frameEdges.filter(edge => !groupedEdges.has(edge));
-  rootEdges.splice(0, rootEdges.length,
-    ...originalRootEdges.filter(edge => !groupedEdges.has(edge)),
-    ...generatedEdges,
-  );
-}
-
 export function environmentLayoutInput(graph: ProjectGraph, environmentId: string, width: number, aspectRatio: number): ElkNode {
   const environment = graph.environments.find(item => item.id === environmentId);
   const domains = sortByName(graph.domains.filter(domain => domain.environmentId === environmentId));
@@ -475,19 +431,16 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
     children: [...peerNodes, frame],
     edges: boundaryEdges,
   };
-  addInterfaceFanoutJunctions(layout, frame, boundaryEdges);
   return layout;
 }
 
 function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmentId?: string, availableWidth = 900) {
   const [ready, setReady] = useState<ReadyGraphLayout | null>(null);
-  const readyRef = useRef<ReadyGraphLayout | null>(null);
   useEffect(() => {
     if (!input) return;
     let active = true;
     const publish = (layout: ReadyLayout) => {
       const next = { graphData, environmentId, layout };
-      readyRef.current = next;
       setReady(next);
     };
     const key = graphLayoutCacheKey(input, availableWidth);
@@ -517,15 +470,17 @@ function useElkLayout(input: ElkNode | null, graphData: ProjectGraph, environmen
     }).catch(error => {
       if (!active) return;
       const layoutErrors = [`ELK 布局失败，已显示尽可能完整的降级布局：${error instanceof Error ? error.message : String(error)}`];
-      const previous = readyRef.current;
-      if (previous?.graphData === graphData && previous.environmentId === environmentId) {
-        publish({ graph: previous.layout.graph, errors: layoutErrors });
-        return;
-      }
       let graph = fallbackElkLayout(input, availableWidth);
       if (environmentId) {
         try { graph = refineEnvironmentGraphLayout(graph, layoutErrors); }
-        catch (refineError) { layoutErrors.push(`避障修正失败：${refineError instanceof Error ? refineError.message : String(refineError)}`); }
+        catch (refineError) {
+          layoutErrors.push(`避障修正失败，所有关系路线已隐藏：${refineError instanceof Error ? refineError.message : String(refineError)}`);
+          const clearRoutes = (node: ElkNode) => {
+            for (const edge of node.edges || []) if (edge.sources?.length && edge.targets?.length) edge.sections = [];
+            for (const child of node.children || []) clearRoutes(child);
+          };
+          clearRoutes(graph);
+        }
       }
       const fallbackLayout = { graph, errors: layoutErrors };
       cacheGraphLayout(key, fallbackLayout);

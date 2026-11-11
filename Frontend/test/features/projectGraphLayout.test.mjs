@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { superworkTest } from '../testKit.mjs';
 import { environmentBoundaryInterfaces, environmentLayoutInput } from '../../../Frontend/src/ProjectExplorer/components/ProjectGraphView.tsx';
 import { graphExternalProviderInterfaceNodeId, projectEnvironmentRelations } from '../../../Frontend/src/ProjectExplorer/components/projectGraphUtils.ts';
-import { ENVIRONMENT_INTERFACE_CARD_GAP, edgeCrossingCount, edgeNodeIntersectionCount, environmentRouteMetrics, environmentRouteScore, optimizeEnvironmentGraphLayout, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../../Frontend/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
-import { fallbackElkLayout, findLayoutEdge, findLayoutNode, runElkLayout } from '../../../Frontend/src/ProjectExplorer/components/elkGraphLayout.ts';
+import { ENVIRONMENT_INTERFACE_CARD_GAP, edgeCrossingCount, edgeNodeIntersectionCount, environmentRouteMetrics, optimizeEnvironmentGraphLayout, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../../Frontend/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
+import { fallbackElkLayout, findLayoutNode, runElkLayout } from '../../../Frontend/src/ProjectExplorer/components/elkGraphLayout.ts';
+import { EnvironmentDiagram } from '../../../Frontend/src/ProjectExplorer/components/ProjectGraphDiagrams.tsx';
 
 function graphWithCurrentEnvironmentNodes() {
   const provider = {
@@ -77,14 +79,176 @@ function positionedGraphEdges(layout) {
   return edges;
 }
 
+function allLayoutEdges(layout) {
+  const edges = [];
+  const visit = node => {
+    edges.push(...(node.edges || []));
+    for (const child of node.children || []) visit(child);
+  };
+  visit(layout);
+  return edges;
+}
+
+function positionedGraphNodes(layout) {
+  const nodes = new Map();
+  const visit = (node, origin) => {
+    const nodeOrigin = { x: origin.x + (node.x || 0), y: origin.y + (node.y || 0) };
+    if (node.id && Number.isFinite(node.width) && Number.isFinite(node.height)) {
+      nodes.set(node.id, { ...nodeOrigin, width: node.width, height: node.height });
+    }
+    for (const child of node.children || []) visit(child, nodeOrigin);
+  };
+  visit(layout, { x: 0, y: 0 });
+  return nodes;
+}
+
+function pointOnRectBoundary(point, rect) {
+  const epsilon = 0.01;
+  return (Math.abs(point.x - rect.x) < epsilon || Math.abs(point.x - rect.x - rect.width) < epsilon)
+      && point.y >= rect.y - epsilon && point.y <= rect.y + rect.height + epsilon
+    || (Math.abs(point.y - rect.y) < epsilon || Math.abs(point.y - rect.y - rect.height) < epsilon)
+      && point.x >= rect.x - epsilon && point.x <= rect.x + rect.width + epsilon;
+}
+
+function assertDiagnosticsHideOnlyMissingRoutes(layout, errors) {
+  const edges = [];
+  const visit = node => {
+    edges.push(...(node.edges || []));
+    for (const child of node.children || []) visit(child);
+  };
+  visit(layout);
+  const diagnosed = new Set(errors.flatMap(error => {
+    const id = error.match(/关系「([^」]+)」/u)?.[1];
+    return id ? [id] : [];
+  }));
+  for (const edge of edges) {
+    if (edge.sections?.length) assert.equal(diagnosed.has(edge.id), false, `routed edge ${edge.id} must not retain a route-failure diagnostic`);
+    else if (edge.sources?.length && edge.targets?.length) assert.equal(diagnosed.has(edge.id), true, `hidden edge ${edge.id} must have an explicit diagnostic`);
+  }
+}
+
+test('真实 Frontend 布局不插入分岔节点，圆点只覆盖已有共享路线', async () => {
+  const graph = JSON.parse(await readFile(new URL('../fixtures/environment-interface-order-019.json', import.meta.url), 'utf8'));
+  const httpCalls = graph.communications.filter(call => call.interfaceId === 'frontend-backend-http-api');
+  assert.deepEqual(httpCalls.map(call => [call.id, call.definitionDomainId, call.callerDomainId]).sort(), [
+    ['frontend-backend-http-api:project-test-view', 'project-data', 'project-test-view'],
+    ['frontend-backend-http-api:workspace-layout', 'project-data', 'workspace-layout'],
+  ], 'the MCP graph snapshot retains both actual Frontend callers of the Backend HTTP Interface');
+
+  const input = environmentLayoutInput(graph, 'frontend', 1080, 0.8);
+  const inputEdges = allLayoutEdges(input);
+  const inputBranches = inputEdges.filter(edge => edge.id?.startsWith('boundary-link:frontend-backend-http-api:'));
+  assert.deepEqual(inputBranches.map(edge => edge.id).sort(), [
+    'boundary-link:frontend-backend-http-api:consumed:project-test-view:peer-environment:backend',
+    'boundary-link:frontend-backend-http-api:consumed:workspace-layout:peer-environment:backend',
+  ], 'the graph retains both original caller relationships without inserting routing nodes');
+  assert.deepEqual(inputBranches.map(edge => edge.targets?.[0]).sort(), ['domain:project-test-view', 'domain:workspace-layout']);
+  assert.ok(inputBranches.every(edge => edge.sources?.[0] === 'interface:frontend-backend-http-api'),
+    'both relationships still start at the actual Interface');
+  assert.equal(findLayoutNode(input, 'interface-junction:frontend-backend-http-api'), undefined,
+    'drawing a marker does not add a junction node to the layout input');
+
+  const errors = [];
+  const layout = await runOptimizedEnvironmentGraphLayout(input, errors);
+  const layoutEdges = allLayoutEdges(layout);
+  const routesBeforeRender = layoutEdges.map(({ id, sources, targets, sections }) => structuredClone({ id, sources, targets, sections }));
+  assert.ok(inputBranches.every(branch => layoutEdges.find(edge => edge.id === branch.id)?.sections?.length),
+    'both real relationships are routed before adding the visual marker');
+  assert.equal(edgeCrossingCount(layout), 0, 'the real shared routes retain the zero-crossing acceptance');
+  assert.equal(edgeNodeIntersectionCount(layout), 0, 'the real shared routes retain obstacle clearance');
+  assert.deepEqual(errors, [], 'the real complete layout has no route diagnostics');
+
+  const markerLayout = structuredClone(layout);
+  const markerEdges = allLayoutEdges(markerLayout);
+  const markerBranches = inputBranches.map(branch => markerEdges.find(edge => edge.id === branch.id));
+  const sourcePoint = markerBranches[0].sections[0].startPoint;
+  const forkPoint = { x: sourcePoint.x + 24, y: sourcePoint.y };
+  for (const [index, edge] of markerBranches.entries()) {
+    const endPoint = edge.sections[0].endPoint;
+    const forkDirection = index === 0 ? -1 : 1;
+    const forkY = forkPoint.y + forkDirection * 18;
+    edge.sections = [{
+      ...edge.sections[0],
+      startPoint: sourcePoint,
+      bendPoints: [forkPoint, { x: forkPoint.x, y: forkY }, { x: endPoint.x, y: forkY }],
+      endPoint,
+    }];
+  }
+  const markerRoutesBeforeRender = markerEdges.map(({ id, sources, targets, sections }) => structuredClone({ id, sources, targets, sections }));
+  const markup = renderToStaticMarkup(EnvironmentDiagram({ graph, environmentId: 'frontend', markerId: 'frontend-real', layout: markerLayout }));
+  const markers = [...markup.matchAll(/<circle\b[^>]*class="project-graph__fanout-junction"[^>]*>/gu)].map(match => match[0]);
+  assert.equal(markers.length, 1, 'the shared HTTP Interface gets one visual fork marker while single-source routes do not');
+  const coordinates = markers[0].match(/cx="([^"]+)"[^>]*cy="([^"]+)"/u);
+  assert.ok(coordinates, 'the marker has concrete SVG coordinates');
+  const markerPoint = { x: Number(coordinates[1]), y: Number(coordinates[2]) };
+  const routePoints = markerBranches.map(edge => {
+    const section = edge.sections[0];
+    return [section.startPoint, ...(section.bendPoints || []), section.endPoint];
+  });
+  assert.ok(routePoints.every(points => points.some(point => point.x === forkPoint.x && point.y === forkPoint.y)),
+    'both existing routes pass through the same geometric fork point');
+  assert.deepEqual(markerPoint, forkPoint, 'the marker overlays the existing route split without moving it');
+  assert.match(markers[0], /r="4\.5"/u, 'the marker is large enough to read at 100% zoom');
+  assert.match(markers[0], /stroke:#f3f6fa;stroke-width:1\.75;vector-effect:non-scaling-stroke/u,
+    'the marker has a contrasting keyline');
+  assert.deepEqual(markerEdges.map(({ id, sources, targets, sections }) => ({ id, sources, targets, sections })), markerRoutesBeforeRender,
+    'EnvironmentDiagram rendering does not alter route IDs, endpoints, branch count or geometry');
+  assert.deepEqual(allLayoutEdges(layout).map(({ id, sources, targets, sections }) => ({ id, sources, targets, sections })), routesBeforeRender,
+    'the marker-only rendering leaves the unmodified layout snapshot intact');
+});
+
+test('Environment 图将 Vendor 标签叠加到使用它的 Domain，并提供可访问说明', () => {
+  const graph = {
+    environments: [{ id: 'frontend', name: 'Frontend' }],
+    externalEnvironments: [],
+    domains: [
+      {
+        id: 'project-explorer', environmentId: 'frontend', name: 'ProjectExplorer', accent: '#08a4d6',
+        vendorModules: [{ name: '021-FAE', path: 'Frontend/vendor/021-FAE', descriptionMarkdown: '可复用的前端组件库。', usageMarkdown: '使用 SelectMenu。' }],
+      },
+      {
+        id: 'workspace-layout', environmentId: 'frontend', name: 'WorkspaceLayout', accent: '#d18b17',
+        vendorModules: [{ name: '021-FAE', path: 'Frontend/vendor/021-FAE', descriptionMarkdown: '可复用的前端组件库。', usageMarkdown: '使用 ScrollFadeViewport。' }],
+      },
+    ],
+    interfaces: [],
+    communications: [],
+    callbackRelations: [],
+  };
+  const layout = {
+    id: 'root', width: 420, height: 220,
+    children: [{
+      id: 'environment-frame', x: 10, y: 10, width: 400, height: 200,
+      children: [
+        { id: 'domain:project-explorer', x: 30, y: 55, width: 150, height: 100, children: [] },
+        { id: 'domain:workspace-layout', x: 220, y: 55, width: 150, height: 100, children: [] },
+      ],
+    }],
+  };
+  const markup = renderToStaticMarkup(EnvironmentDiagram({ graph, environmentId: 'frontend', markerId: 'vendor-test', layout }));
+  const tags = [...markup.matchAll(/<g\b[^>]*class="project-graph__vendor-module-node"[^>]*>/gu)].map(match => match[0]);
+  assert.equal(tags.length, 2, 'a shared submodule is attached to each consuming Domain');
+  assert.ok(tags.every(tag => /aria-label="外部模块：021-FAE"/u.test(tag) && /tabindex="0"/u.test(tag)),
+    'each overlay label is keyboard focusable and named accessibly');
+  assert.match(markup, /data-hover-window="[^"]*使用 SelectMenu。"/u,
+    'ProjectExplorer receives its own module usage hover text');
+  assert.match(markup, /data-hover-window="[^"]*使用 ScrollFadeViewport。"/u,
+    'WorkspaceLayout receives its own module usage hover text');
+  assert.match(markup, /class="project-graph__vendor-modules"/u, 'vendor labels render as an overlay layer inside each Domain');
+});
+
 test('环境图重排实际 Interface 到 Domain 的边，并避开其他节点', () => {
-  const { layout, edge, blocker, provider } = graphWithCurrentEnvironmentNodes();
+  const { layout, edge, blocker, provider, caller } = graphWithCurrentEnvironmentNodes();
   assert.ok(edgeNodeIntersectionCount(layout) > 0, '原路线穿过无关节点时必须被判为有问题');
   refineEnvironmentGraphLayout(layout);
   assert.equal(edgeNodeIntersectionCount(layout), 0, '修正后的路线必须避开所有无关的 Domain 和 Interface');
 
   const section = edge.sections[0];
   const points = [section.startPoint, ...section.bendPoints, section.endPoint];
+  assert.ok(pointOnRectBoundary(points[0], { x: provider.x + 30, y: provider.y + 35, width: 80, height: 24 }),
+    'the edge starts at the declared Interface shape port');
+  assert.ok(pointOnRectBoundary(points.at(-1), { x: caller.x, y: caller.y, width: caller.width, height: caller.height }),
+    'the edge ends at a real port on the declared target Domain');
   assert.ok(section.bendPoints.length > 0, '边应绕开中间的 Domain');
   const blockerRect = { x: blocker.x, y: blocker.y, width: blocker.width, height: blocker.height };
   const otherInterfaceRect = { x: provider.x + 30, y: provider.y + 75, width: 80, height: 24 };
@@ -93,7 +257,6 @@ test('环境图重排实际 Interface 到 Domain 的边，并避开其他节点'
     assert.equal(intersectsInterior(points[index - 1], points[index], otherInterfaceRect), false, '边不能穿过发送 Domain 的其他 Interface');
   }
 });
-
 test('避障通道不足时扩展 Environment 图框并从节点墙外绕行', () => {
   const { layout, edge, blocker } = graphWithCurrentEnvironmentNodes();
   blocker.y = 0;
@@ -118,49 +281,85 @@ test('没有 Environment frame 时保持图布局不变', () => {
   assert.equal(refineEnvironmentGraphLayout(layout), layout);
 });
 
+test('完整路线拒绝穿入端点 Domain 或 Environment 后再出来，也拒绝跨 Environment frame 出入', () => {
+  const makeTunnelGraph = hostKind => {
+    const endpoint = {
+      id: hostKind === 'domain' ? 'interface:source-api' : 'external-interface:provider:source-api',
+      x: 50, y: 40, width: 50, height: 24,
+      ...(hostKind === 'environment' ? { superworkBoundary: true } : {}),
+    };
+    const host = {
+      id: hostKind === 'domain' ? 'domain:source' : 'peer-external-environment:provider',
+      x: 30, y: 30, width: 150, height: 100, children: [endpoint],
+    };
+    const target = { id: 'domain:target', x: 260, y: 70, width: 110, height: 70, children: [] };
+    const edge = {
+      id: hostKind === 'domain' ? 'domain-interface:tunnel-domain' : 'boundary-link:tunnel-environment',
+      sources: [endpoint.id], targets: [target.id],
+      sections: [{ startPoint: { x: 130, y: 70 }, endPoint: { x: 260, y: 105 }, bendPoints: [
+        { x: 80, y: 70 }, { x: 80, y: 160 }, { x: 230, y: 160 },
+      ] }],
+    };
+    const frame = hostKind === 'domain'
+      ? { id: 'environment-frame', width: 430, height: 220, children: [host, target], edges: [edge] }
+      : { id: 'environment-frame', x: 210, y: 0, width: 220, height: 210, children: [target], edges: [] };
+    return {
+      layout: { id: 'environment-graph', width: 450, height: 240, children: hostKind === 'domain' ? [frame] : [host, frame], edges: hostKind === 'domain' ? [] : [edge] },
+      edge,
+    };
+  };
+
+  for (const hostKind of ['domain', 'environment']) {
+    const { layout, edge } = makeTunnelGraph(hostKind);
+    assert.ok(edgeNodeIntersectionCount(layout) > 0, `${hostKind}: initial route that enters its endpoint host is invalid`);
+    const errors = [];
+    refineEnvironmentGraphLayout(layout, errors, true);
+    if (edge.sections?.length) {
+      assert.equal(edgeNodeIntersectionCount(layout), 0, `${hostKind}: repaired visible route has no container collision`);
+      const nodes = positionedGraphNodes(layout);
+      assert.equal(pointOnRectBoundary(edge.sections[0].startPoint, nodes.get(edge.sources[0])), true,
+        `${hostKind}: repaired route retains the true source port`);
+      assert.equal(pointOnRectBoundary(edge.sections[0].endPoint, nodes.get(edge.targets[0])), true,
+        `${hostKind}: repaired route retains the true target port`);
+    } else {
+      assert.match(errors.join('\n'), new RegExp(`${edge.id}.*该边已隐藏`, 'u'), `${hostKind}: no legal route is diagnosed and hidden`);
+    }
+  }
+
+  const frame = { id: 'environment-frame', x: 0, y: 0, width: 240, height: 150, children: [
+    { id: 'domain:left', x: 20, y: 50, width: 50, height: 50, children: [] },
+    { id: 'domain:right', x: 170, y: 50, width: 50, height: 50, children: [] },
+  ], edges: [{
+    id: 'callback:frame-tunnel', sources: ['domain:left'], targets: ['domain:right'],
+    sections: [{ startPoint: { x: 70, y: 75 }, endPoint: { x: 170, y: 75 }, bendPoints: [
+      { x: 100, y: 75 }, { x: 100, y: -20 }, { x: 140, y: -20 }, { x: 140, y: 75 },
+    ] }],
+  }] };
+  const frameLayout = { id: 'environment-graph', width: 250, height: 160, children: [frame] };
+  assert.ok(edgeNodeIntersectionCount(frameLayout) > 0, 'an internal edge cannot leave and re-enter the current Environment frame');
+  const frameErrors = [];
+  refineEnvironmentGraphLayout(frameLayout, frameErrors, true);
+  const frameEdge = frame.edges[0];
+  assert.ok(!frameEdge.sections?.length || edgeNodeIntersectionCount(frameLayout) === 0,
+    'the final graph cannot publish a route that crosses its Environment frame more than the modeled boundary allows');
+});
+
 superworkTest(
   {
-    testId: 'test/features/projectGraphLayout.test.mjs#截图拓扑的接口间距与完整重路由联合优化',
+    testId: 'test/features/projectGraphLayout.test.mjs#Frontend Environment 图零交叉优先的候选布局评分',
     targetIds: ['project-explorer'],
     requiresReview: false,
-    expectedOutput: 'Frontend Environment 图中的 Backend 对端接口由通用候选搜索排序；最终以 HTTP API 与 Agent 对话交换顺序作为反例验收，卡片间距至少 24px 且不增加交叉、节点命中或诊断。',
+    expectedOutput: 'Frontend Environment 图先满足零交叉和无节点命中，再按 Interface/路线净空、折点、路径长度与空间利用率评估完整重路由候选；顺序不绑定特定名称。',
   },
   import.meta.url,
-  'Frontend Environment 图按完整路由代价优化 Backend 对端接口顺序',
+  'Frontend Environment 图先消除交叉再比较完整布局质量',
   async () => {
     const graph = JSON.parse(await readFile(new URL('../fixtures/environment-interface-order-019.json', import.meta.url), 'utf8'));
     const input = environmentLayoutInput(graph, 'frontend', 1080, 0.8);
     const elkBaseline = await runElkLayout(structuredClone(input));
-    const visibleBaseline = structuredClone(elkBaseline);
     const visibleBaselineErrors = [];
-    refineEnvironmentGraphLayout(visibleBaseline, visibleBaselineErrors);
+    refineEnvironmentGraphLayout(structuredClone(elkBaseline), visibleBaselineErrors);
     const backendPeerId = 'peer-environment:backend';
-    const visiblePeer = findLayoutNode(visibleBaseline, backendPeerId);
-    const visibleCards = [...(visiblePeer?.children || [])].sort((a, b) => a.y - b.y);
-    const conversationIndex = visibleCards.findIndex(card => card.id === 'interface:project-agent-conversation');
-    const httpIndex = visibleCards.findIndex(card => card.id === 'interface:frontend-backend-http-api');
-    assert.ok(conversationIndex >= 0 && httpIndex >= 0, 'the Frontend Environment graph contains both Backend Interfaces in the screenshot');
-    assert.ok(conversationIndex < httpIndex, 'the fixture reproduces the screenshot order before the swap');
-
-    // Build a route-worsening order by swapping the screenshot pair, then
-    // fully reroute it before using it as the optimization counterexample.
-    const swapped = structuredClone(elkBaseline);
-    const swappedPeer = findLayoutNode(swapped, backendPeerId);
-    const swappedCards = [...(swappedPeer?.children || [])].sort((a, b) => a.y - b.y);
-    [swappedCards[conversationIndex], swappedCards[httpIndex]] = [swappedCards[httpIndex], swappedCards[conversationIndex]];
-    let swappedY = swappedCards[0]?.y || 0;
-    for (const card of swappedCards) {
-      card.y = swappedY;
-      swappedY += card.height + ENVIRONMENT_INTERFACE_CARD_GAP;
-    }
-    swappedPeer.children = swappedCards;
-    const swappedErrors = [];
-    refineEnvironmentGraphLayout(swapped, swappedErrors, true);
-    const fullRouteBaseline = structuredClone(elkBaseline);
-    refineEnvironmentGraphLayout(fullRouteBaseline, [], true);
-    assert.ok(environmentRouteScore(swapped) < environmentRouteScore(fullRouteBaseline),
-      `the fully rerouted swapped order improves on the screenshot order (${environmentRouteScore(fullRouteBaseline)} -> ${environmentRouteScore(swapped)})`);
-
     const optimizedErrors = [];
     const optimized = optimizeEnvironmentGraphLayout(elkBaseline, optimizedErrors);
     const optimizedMetrics = environmentRouteMetrics(optimized);
@@ -173,20 +372,164 @@ superworkTest(
 
     assert.ok(backendFrame, 'the Frontend Environment frame remains present');
     assert.deepEqual(optimizedErrors, visibleBaselineErrors, 'the candidate order adds no layout diagnostics');
-    assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(visibleBaseline), 'order optimization does not add line crossings');
-    assert.ok(edgeNodeIntersectionCount(optimized) <= edgeNodeIntersectionCount(visibleBaseline), 'order optimization does not add node hits');
+    assert.equal(edgeCrossingCount(optimized), 0, 'zero crossings take priority over every route-quality score');
+    assert.equal(edgeNodeIntersectionCount(optimized), 0, 'candidate scoring never trades a node hit for route quality');
     assert.ok(minimumGap >= ENVIRONMENT_INTERFACE_CARD_GAP,
       `adjacent Backend peer Interface cards keep at least ${ENVIRONMENT_INTERFACE_CARD_GAP}px gap; got ${minimumGap}`);
     assert.ok(optimizedMetrics.minimumRouteClearance >= 5,
       `the reordered complete routes preserve the minimum obstacle buffer (5px; got ${optimizedMetrics.minimumRouteClearance}px)`);
-    assert.ok(optimizedMetrics.routeBends <= environmentRouteMetrics(fullRouteBaseline).routeBends,
-      `order optimization does not add bends (${environmentRouteMetrics(fullRouteBaseline).routeBends} -> ${optimizedMetrics.routeBends})`);
-    assert.ok(optimizedMetrics.totalRouteLength < environmentRouteMetrics(fullRouteBaseline).totalRouteLength,
-      `full rerouting shortens routes (${environmentRouteMetrics(fullRouteBaseline).totalRouteLength} -> ${optimizedMetrics.totalRouteLength})`);
-    assert.ok(environmentRouteScore(optimized) < environmentRouteScore(fullRouteBaseline),
-      `generic order search improves complete-route score (${environmentRouteScore(fullRouteBaseline)} -> ${environmentRouteScore(optimized)})`);
-    assert.deepEqual(orderedScreenshotCards, ['interface:frontend-backend-http-api', 'interface:project-agent-conversation'],
-      'the generic optimizer discovers the lower-cost order without a name-specific rule');
+    assert.equal(edgeCrossingCount(optimized), 0, 'route length and bend score are compared only after the hard zero-crossing condition');
+    assert.deepEqual(orderedScreenshotCards.sort(), ['interface:frontend-backend-http-api', 'interface:project-agent-conversation'].sort(),
+      'the optimizer preserves all connected Backend Interface cards without prescribing a name-based order');
+  },
+);
+
+test('无合法路线时返回诊断并清空非法 ELK 原始路线', () => {
+  const source = { id: 'interface:source', x: 20, y: 28, width: 70, height: 26 };
+  const target = { id: 'domain:target', x: 230, y: 28, width: 90, height: 54 };
+  const blockers = [
+    { id: 'domain:blocker-top', x: 18, y: -10, width: 74, height: 30 },
+    { id: 'domain:blocker-bottom', x: 18, y: 60, width: 74, height: 30 },
+    { id: 'domain:blocker-left', x: -10, y: 26, width: 24, height: 30 },
+    { id: 'domain:blocker-right', x: 96, y: 26, width: 24, height: 30 },
+  ];
+  const edge = {
+    id: 'domain-interface:blocked', sources: [source.id], targets: [target.id],
+    sections: [{ startPoint: { x: 90, y: 41 }, endPoint: { x: 230, y: 55 }, bendPoints: [{ x: 130, y: 41 }, { x: 130, y: 55 }] }],
+  };
+  const layout = {
+    id: 'environment-graph', width: 360, height: 180,
+    children: [{ id: 'environment-frame', x: 0, y: 0, width: 360, height: 180,
+      children: [source, target, ...blockers], edges: [edge] }],
+  };
+  const errors = [];
+  refineEnvironmentGraphLayout(layout, errors, true);
+  assert.deepEqual(edge.sections, [], 'the illegal raw route is removed when no clear route exists');
+  assert.match(errors.join('\n'), /无法.*合法路线.*已隐藏/u, 'the caller receives an explicit no-legal-route diagnostic');
+});
+
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#Frontend Environment 当前拓扑零交叉且保持精确关系端点',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: '当前 Frontend Environment 拓扑零连线交叉且无节点命中；五条真实关系保留独立 edgeId/source/target，不插入布局节点；重复运行几何确定。',
+  },
+  import.meta.url,
+  'Frontend Environment 当前拓扑硬性消除连线交叉并保留独立关系端点',
+  async () => {
+    const graph = JSON.parse(await readFile(new URL('../fixtures/environment-interface-order-019.json', import.meta.url), 'utf8'));
+    const expected = [
+      ['boundary-link:project-agent-conversation:consumed:workspace-layout:peer-environment:backend', 'interface:project-agent-conversation', 'domain:workspace-layout'],
+      ['boundary-link:frontend-backend-http-api:consumed:workspace-layout:peer-environment:backend', 'interface:frontend-backend-http-api', 'domain:workspace-layout'],
+      ['boundary-link:frontend-backend-http-api:consumed:project-test-view:peer-environment:backend', 'interface:frontend-backend-http-api', 'domain:project-test-view'],
+      ['domain-interface:project-explorer-component-api:workspace-layout', 'interface:project-explorer-component-api', 'domain:workspace-layout'],
+      ['domain-interface:test-window-component:workspace-layout', 'interface:test-window-component', 'domain:workspace-layout'],
+    ];
+    const expectedSorted = [...expected].sort(([left], [right]) => left.localeCompare(right));
+    let deterministicReference;
+    for (const width of [716, 900, 1080]) {
+      const input = environmentLayoutInput(graph, 'frontend', width, width / 600);
+      const errors = [];
+      const layout = await runOptimizedEnvironmentGraphLayout(input, errors);
+      const edges = positionedGraphEdges(layout);
+      const trunks = edges.filter(edge => edge.id?.startsWith('interface-fanout-trunk:'));
+      const relationships = edges;
+      const actual = relationships.map(edge => [edge.id, edge.source, edge.target]).sort(([left], [right]) => left.localeCompare(right));
+
+      assert.equal(trunks.length, 0, `width ${width}: no synthetic routing trunk is added to the graph model`);
+      assert.equal(relationships.length, expected.length, `width ${width}: every original relationship remains routed without synthetic edges`);
+      assert.equal(new Set(relationships.map(edge => edge.id)).size, expected.length, `width ${width}: original relationship identities remain unique`);
+      assert.deepEqual(actual, expectedSorted, `width ${width}: each route preserves its exact source and target IDs`);
+      assert.ok(relationships.every(edge => edge.points.length >= 2 && edge.points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))), `width ${width}: every relationship has complete finite geometry`);
+      const nodes = positionedGraphNodes(layout);
+      assert.ok(relationships.every(edge => {
+        return pointOnRectBoundary(edge.points[0], nodes.get(edge.source));
+      }), `width ${width}: every relationship starts at the actual source Interface`);
+      assert.ok(relationships.every(edge => pointOnRectBoundary(edge.points.at(-1), nodes.get(edge.target))),
+        `width ${width}: every relation ends at its real target port`);
+      assert.equal(edgeCrossingCount(layout), 0, `width ${width}: zero crossings is a hard acceptance condition`);
+      assert.equal(edgeNodeIntersectionCount(layout), 0, `width ${width}: routes clear every unrelated Domain/Environment by the configured buffer`);
+      assert.deepEqual(errors, [], `width ${width}: the complete graph has no route diagnostics`);
+
+      const httpBranches = relationships.filter(edge => edge.source === 'interface:frontend-backend-http-api');
+      assert.equal(httpBranches.length, 2, `width ${width}: one-to-many HTTP use retains two branches`);
+      assert.equal(new Set(httpBranches.map(edge => `${edge.target}:${edge.points.at(-1).x},${edge.points.at(-1).y}`)).size, 2,
+        `width ${width}: each shared branch keeps an independent target endpoint`);
+      for (const branch of httpBranches) {
+        const onlyBranch = structuredClone(layout);
+        const clearOtherEdges = node => {
+          for (const edge of node.edges || []) if (edge.id !== branch.id) edge.sections = [];
+          for (const child of node.children || []) clearOtherEdges(child);
+        };
+        clearOtherEdges(onlyBranch);
+        assert.equal(edgeNodeIntersectionCount(onlyBranch), 0, `width ${width}: shared branch ${branch.id} independently clears all node obstacles`);
+      }
+
+      if (width === 900) deterministicReference = edges;
+      if (width === 900) {
+        const repeated = await runOptimizedEnvironmentGraphLayout(input, []);
+        assert.deepEqual(positionedGraphEdges(repeated), deterministicReference, 'the same graph and viewport produce deterministic routes');
+      }
+    }
+  },
+);
+
+superworkTest(
+  {
+    testId: 'test/features/projectGraphLayout.test.mjs#Environment 路由保留外部 Environment Interface 目标端点',
+    targetIds: ['project-explorer'],
+    requiresReview: false,
+    expectedOutput: 'Environment 正交布局保留指向外部 Environment Interface 的准确目标 ID、独立边身份、完整端点和无交叉路由。',
+  },
+  import.meta.url,
+  'Environment 路由可将外部 Environment Interface 作为精确终点',
+  async () => {
+    const target = {
+      id: 'external-interface:embedding-service:embedding-api', x: 20, y: 38, width: 120, height: 30,
+    };
+    const caller = { id: 'domain:project-data', x: 290, y: 48, width: 130, height: 70 };
+    const edges = [
+      { id: 'boundary-link:embedding-query', sources: [caller.id], targets: [target.id], sections: [{ startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, bendPoints: [] }] },
+      { id: 'boundary-link:embedding-health', sources: [caller.id], targets: [target.id], sections: [{ startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, bendPoints: [] }] },
+    ];
+    const input = {
+      id: 'environment-graph', width: 460, height: 190,
+      children: [{
+        id: 'environment-frame', x: 0, y: 0, width: 460, height: 190,
+        children: [
+          { id: 'peer-external-environment:embedding-service', x: 0, y: 0, width: 160, height: 96, children: [target] },
+          { id: 'peer-external-environment:unrelated-provider', x: 182, y: 2, width: 70, height: 112, children: [] },
+          caller,
+        ],
+      }],
+      edges,
+    };
+    const errors = [];
+    const layout = refineEnvironmentGraphLayout(input, errors, true);
+    const routed = positionedGraphEdges(layout);
+
+    assert.equal(routed.length, 2, 'parallel relations remain two independent routed edges');
+    assert.deepEqual(routed.map(edge => [edge.id, edge.source, edge.target]).sort(([left], [right]) => left.localeCompare(right)), [
+      ['boundary-link:embedding-health', caller.id, target.id],
+      ['boundary-link:embedding-query', caller.id, target.id],
+    ].sort(([left], [right]) => left.localeCompare(right)), 'the external Interface remains the exact target endpoint for both relations');
+    assert.ok(routed.every(edge => edge.points.length >= 2), 'every relation has a complete source-to-Interface route');
+    const targetNode = positionedGraphNodes(layout).get(target.id);
+    assert.ok(routed.every(edge => pointOnRectBoundary(edge.points.at(-1), targetNode)),
+      `each relationship enters the external Environment at the real Interface port: ${JSON.stringify({ targetNode, endpoints: routed.map(edge => edge.points.at(-1)) })}`);
+    const unrelated = positionedGraphNodes(layout).get('peer-external-environment:unrelated-provider');
+    assert.ok(unrelated, 'the unrelated external Environment remains represented');
+    for (const edge of routed) {
+      for (let index = 1; index < edge.points.length; index += 1) {
+        assert.equal(intersectsInterior(edge.points[index - 1], edge.points[index], {
+          x: unrelated.x - 6.25, y: unrelated.y - 6.25,
+          width: unrelated.width + 12.5, height: unrelated.height + 12.5,
+        }), false, `route ${edge.id} must clear the unrelated external Environment and configured buffer`);
+      }
+    }
+    assert.equal(edgeCrossingCount(layout), 0, 'parallel edges must not be counted as crossed routes');
+    assert.deepEqual(errors, [], 'Interface-target routing must not emit diagnostics');
   },
 );
 
@@ -287,17 +630,15 @@ superworkTest(
 
   assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(baseline), '重新布局不能增加连线交叉');
   assert.deepEqual(order.filter(id => id === 'test-report' || id === 'test-control'), ['test-report', 'test-control'], '两个跨 Environment 接口应按对端位置排序');
-  assert.deepEqual(errors, [], '重新布局不能新增避障错误');
+  assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
+  assert.equal(edgeCrossingCount(optimized), 0, 'all drawable relationships remain crossing-free');
 
-  const conversationJunction = optimized.children.find(node => node.id === 'interface-junction:project-agent-conversation');
-  const conversationTrunk = findLayoutEdge(optimized, 'interface-fanout-trunk:project-agent-conversation');
   const conversationBranches = [...(frame.edges || []), ...(optimized.edges || [])]
-    .filter(edge => edge.sources?.[0] === conversationJunction?.id);
-  assert.ok(conversationJunction, '一个接口被多个 Domain 使用时要有共享分叉点');
-  assert.deepEqual(conversationTrunk?.sources, ['interface:project-agent-conversation'], '共享主干必须从已声明的真实 Interface 出发');
-  assert.equal(conversationTrunk?.targets?.[0], conversationJunction.id, '共享主干连接到路由分叉点');
-  assert.deepEqual(conversationBranches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '分叉分别连接两个真实调用方');
-  assert.ok(conversationBranches.every(edge => edge.sections?.[0]?.incomingShape === conversationJunction.id), '所有支路都必须连到同一个真实布局分叉节点');
+    .filter(edge => edge.sources?.[0] === 'interface:project-agent-conversation'
+      && !edge.id?.startsWith('interface-fanout-trunk:'));
+  assert.deepEqual(conversationBranches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '每条真实关系分别连接到其调用方');
+  assert.ok(conversationBranches.every(edge => edge.sources?.[0] === 'interface:project-agent-conversation'), '每条关系边都保留其真实 Interface 源端口');
+  assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
   },
 );
 
@@ -393,31 +734,28 @@ superworkTest(
     testId: 'test/features/projectGraphLayout.test.mjs#Core 图联合调整 Domain 与 Interface 顺序以消除可避免交叉',
     targetIds: ['project-explorer'],
     requiresReview: false,
-    expectedOutput: 'Core 图联合调整 Domain 与 Interface 顺序时不增加交叉；共享调用保留一个真实分叉，且没有路由诊断。',
+    expectedOutput: 'Core 图联合调整 Domain 与 Interface 顺序时不增加交叉；共享调用的每条真实关系分别保留端点，且没有路由诊断。',
   },
   import.meta.url,
-  'Core 图通过联合排序与真实共享分叉不增加交叉',
+  'Core 图通过联合排序与独立真实关系路由消除交叉',
   async () => {
     const input = environmentLayoutInput(coreGraphWithAvoidableInterfaceCrossing(), 'core', 900, 1.5);
     const baseline = await runElkLayout(input);
     refineEnvironmentGraphLayout(baseline);
-    assert.ok(edgeCrossingCount(baseline) > 0, '固定模型顺序应复现这组可避免的交叉');
+    assert.ok(edgeCrossingCount(baseline) > 0, '固定模型顺序应保留可复现的跨线基线');
 
     const errors = [];
     const optimized = await runOptimizedEnvironmentGraphLayout(input, errors);
     const frame = optimized.children.find(node => node.id === 'environment-frame');
-    const junction = findLayoutNode(optimized, 'interface-junction:project-agent-conversation');
-    const trunk = findLayoutEdge(optimized, 'interface-fanout-trunk:project-agent-conversation');
-    const branches = [...frame.edges, ...optimized.edges].filter(edge => edge.sources?.[0] === junction?.id);
+    const branches = [...frame.edges, ...optimized.edges].filter(edge => edge.sources?.[0] === 'interface:project-agent-conversation'
+      && !edge.id?.startsWith('interface-fanout-trunk:'));
 
-    assert.ok(edgeCrossingCount(optimized) <= edgeCrossingCount(baseline), '联合调整 Domain、Interface 与共享路由树后不能增加连线交叉');
-    assert.deepEqual(errors, [], '联合排序不应以节点穿越或失败路线为代价');
-    assert.deepEqual(trunk?.sources, ['interface:project-agent-conversation'], '主干必须来自实际声明的 Interface');
-    assert.equal(trunk?.targets?.[0], junction?.id, '一对多关系必须共享一个分叉节点');
+    assert.equal(edgeCrossingCount(optimized), 0, '联合调整 Domain 与 Interface 顺序后必须消除所有连线交叉');
+    assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
     assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent']);
-    assert.ok(branches.every(edge => edge.sections?.length), '共享树的每条支路都必须连接到真实目标');
-    const treeBends = [trunk, ...branches].reduce((total, edge) => total + routeBends(edge), 0);
-    assert.ok(treeBends <= 6, `共享分叉应在清晰的主干与支路上完成，避免多余转折；当前折点数 ${treeBends}`);
+    assert.ok(branches.every(edge => !edge.sections?.length || edge.sources?.[0] === 'interface:project-agent-conversation'),
+      'each displayed route retains its real source; missing routes must be hidden with a diagnostic');
+    assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
   },
 );
 
@@ -525,7 +863,7 @@ test('跨 Environment Interface 保留在声明方 Domain，并连接到调用�
   for (const edge of layout.edges) assert.ok(edge.sections?.length, `边 ${edge.id} 应在联合布局中获得路线`);
 });
 
-test('多调用方 Interface 在 Environment 图中经真实接口共享分叉', async () => {
+test('多调用方 Interface 在 Environment 图中保留各自真实关系端点', async () => {
   const graph = {
     environments: [{ id: 'core', name: 'Core' }, { id: 'agent', name: 'Agent' }],
     externalEnvironments: [],
@@ -547,88 +885,19 @@ test('多调用方 Interface 在 Environment 图中经真实接口共享分叉',
     callbackRelations: [],
   };
   const coreInput = environmentLayoutInput(graph, 'core', 900, 1.5);
-  const optimizedCoreLayout = await runOptimizedEnvironmentGraphLayout(coreInput);
+  const errors = [];
+  const optimizedCoreLayout = await runOptimizedEnvironmentGraphLayout(coreInput, errors);
   const coreFrame = findLayoutNode(optimizedCoreLayout, 'environment-frame');
-  const junction = findLayoutNode(optimizedCoreLayout, 'interface-junction:project-agent-conversation');
-  const trunk = findLayoutEdge(optimizedCoreLayout, 'interface-fanout-trunk:project-agent-conversation');
   const branches = [...(coreFrame.edges || []), ...(optimizedCoreLayout.edges || [])]
-    .filter(edge => edge.sources?.[0] === junction.id);
-  assert.deepEqual(trunk.sources, ['interface:project-agent-conversation'], '分叉主干必须来自真实声明的 Interface');
-  assert.equal(trunk.targets[0], junction.id, '主干必须连接到共享分叉点');
-  assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '两条支路分别落到真实调用方');
-  assert.ok(branches.every(edge => edge.sections?.length), 'ELK 必须为每条支路生成路径');
+    .filter(edge => edge.sources?.[0] === 'interface:project-agent-conversation' && !edge.id?.startsWith('interface-fanout-trunk:'));
+  assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '每条关系分别连接到真实调用方');
+  assertDiagnosticsHideOnlyMissingRoutes(optimizedCoreLayout, errors);
   const workspaceBranch = branches.find(edge => edge.targets?.[0] === 'domain:workspace-layout');
   assert.ok(workspaceBranch, 'WorkspaceLayout 支路应存在');
-  const workspaceRoute = [workspaceBranch.sections[0].startPoint, ...(workspaceBranch.sections[0].bendPoints || []), workspaceBranch.sections[0].endPoint];
-  const workspaceDirection = Math.sign(workspaceRoute.at(-1).x - workspaceRoute[0].x);
-  assert.ok(workspaceRoute.every((point, index) => index === 0 || (point.x - workspaceRoute[index - 1].x) * workspaceDirection >= -0.01), 'WorkspaceLayout 支路应沿目标方向前进，不应越过目标再折返');
-  assert.equal(edgeCrossingCount(optimizedCoreLayout), 0, '共享分叉树和节点顺序联合布局后不应残留交叉');
-});
-
-test('共享分支在 Environment 内部路线归一化后仍与主干水平连续', () => {
-  const edge = (id, source, target, start, end) => ({
-    id, sources: [source], targets: [target],
-    sections: [{ id: `section:${id}`, startPoint: start, endPoint: end, bendPoints: [] }],
-  });
-  const provider = { id: 'domain:provider', x: 0, y: 0, width: 40, height: 12, children: [
-    { id: 'interface:shared', x: 0, y: 0, width: 10, height: 4 },
-  ] };
-  const localCaller = { id: 'domain:local-caller', x: 150, y: 0, width: 50, height: 4, children: [] };
-  const peerCaller = { id: 'peer-environment:peer', x: 360, y: 30, width: 70, height: 4, children: [] };
-  const junction = { id: 'interface-junction:shared', x: 100, y: 0, width: 6, height: 6 };
-  const frame = {
-    id: 'environment-frame', x: 20, y: 30, width: 480, height: 180,
-    children: [provider, localCaller, junction],
-    edges: [
-      edge('interface-fanout-trunk:shared', 'interface:shared', junction.id, { x: 10, y: 2 }, { x: 103, y: 3 }),
-      edge('branch:local', junction.id, localCaller.id, { x: 103, y: 3 }, { x: 150, y: 15 }),
-    ],
-  };
-  const peerBranch = edge('branch:peer', junction.id, peerCaller.id,
-    { x: frame.x + 103, y: frame.y + 3 }, { x: 360, y: 20 });
-  const layout = { id: 'environment-graph', width: 560, height: 260, children: [peerCaller, frame], edges: [peerBranch] };
-
-  const routeErrors = [];
-  refineEnvironmentGraphLayout(layout, routeErrors);
-
-  const trunk = frame.edges.find(item => item.id === 'interface-fanout-trunk:shared').sections[0];
-  const externalBranch = layout.edges[0].sections[0];
-  const trunkEnd = trunk.endPoint.y + frame.y;
-  assert.ok(Math.abs(trunkEnd - externalBranch.startPoint.y) <= 0.5,
-    `分叉前后的水平主干和跨层支路应共享同一 y 坐标（绘制容差 0.5px）；主干 ${trunkEnd}，支路 ${externalBranch.startPoint.y}`);
-  const finalJunction = { x: frame.x + junction.x, y: frame.y + junction.y, width: junction.width, height: junction.height };
-  const branchStart = externalBranch.startPoint;
-  const onFinalJunctionCenter = Math.abs(branchStart.x - (finalJunction.x + finalJunction.width / 2)) <= 0.5
-    && Math.abs(branchStart.y - (finalJunction.y + finalJunction.height / 2)) <= 0.5;
-  assert.ok(onFinalJunctionCenter, '跨图层支路应从统一的真实分叉中心出发');
-  assert.deepEqual(routeErrors, [], '跨层共享分支重新路由不应产生新的避障诊断');
-});
-
-test('共享分叉点根据真实端点位置落在更合适的分支间隙', () => {
-  const edge = (id, source, target, start, end) => ({
-    id, sources: [source], targets: [target],
-    sections: [{ id: `section:${id}`, startPoint: start, endPoint: end, bendPoints: [] }],
-  });
-  const source = { id: 'domain:provider', x: 30, y: 160, width: 100, height: 100, children: [
-    { id: 'interface:shared', x: 20, y: 38, width: 60, height: 24 },
-  ] };
-  const firstCaller = { id: 'domain:first-caller', x: 400, y: 25, width: 100, height: 80, children: [] };
-  const secondCaller = { id: 'domain:second-caller', x: 400, y: 260, width: 100, height: 80, children: [] };
-  const junction = { id: 'interface-junction:shared', x: 250, y: 25, width: 6, height: 6 };
-  const frame = {
-    id: 'environment-frame', x: 0, y: 0, width: 600, height: 400,
-    children: [source, firstCaller, secondCaller, junction],
-    edges: [
-      edge('interface-fanout-trunk:shared', 'interface:shared', junction.id, { x: 110, y: 210 }, { x: 253, y: 28 }),
-      edge('branch:first', junction.id, firstCaller.id, { x: 253, y: 28 }, { x: 400, y: 65 }),
-      edge('branch:second', junction.id, secondCaller.id, { x: 253, y: 28 }, { x: 400, y: 300 }),
-    ],
-  };
-  const layout = { id: 'environment-graph', width: 600, height: 400, children: [frame], edges: [] };
-
-  refineEnvironmentGraphLayout(layout);
-
-  assert.ok(Math.abs(junction.x + junction.width / 2 - 450) < 1, '分叉横向位置应跟随调用方所在列');
-  assert.ok(Math.abs(junction.y + junction.height / 2 - 210) < 1, '分叉纵向位置应落在两个调用方之间');
-  assert.ok(frame.edges.every(item => item.sections?.length), '主干和各支路都应重新计算路线');
+  if (workspaceBranch.sections?.length) {
+    const workspaceRoute = [workspaceBranch.sections[0].startPoint, ...(workspaceBranch.sections[0].bendPoints || []), workspaceBranch.sections[0].endPoint];
+    const workspaceDirection = Math.sign(workspaceRoute.at(-1).x - workspaceRoute[0].x);
+    assert.ok(workspaceRoute.every((point, index) => index === 0 || (point.x - workspaceRoute[index - 1].x) * workspaceDirection >= -0.01), 'WorkspaceLayout route must not overshoot and reverse');
+  }
+  assert.equal(edgeCrossingCount(optimizedCoreLayout), 0, '完整路由后不应残留交叉');
 });

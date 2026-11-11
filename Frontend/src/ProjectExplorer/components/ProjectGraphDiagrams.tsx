@@ -107,6 +107,80 @@ function absoluteNodeRect(root: ElkNode, id: string, origin: Point = { x: 0, y: 
   return undefined;
 }
 
+function layoutEdgeRefs(root: ElkNode, origin: Point = { x: 0, y: 0 }): Array<{ edge: ElkExtendedEdge; origin: Point }> {
+  const nodeOrigin = { x: origin.x + (root.x || 0), y: origin.y + (root.y || 0) };
+  return [
+    ...(root.edges || []).map(edge => ({ edge, origin: nodeOrigin })),
+    ...(root.children || []).flatMap(child => layoutEdgeRefs(child, nodeOrigin)),
+  ];
+}
+
+function edgeRouteSections(ref: { edge: ElkExtendedEdge; origin: Point }): Point[][] {
+  return (ref.edge.sections || []).map(section => [section.startPoint, ...(section.bendPoints || []), section.endPoint]
+    .map(point => ({ x: point.x + ref.origin.x, y: point.y + ref.origin.y })));
+}
+
+function directionAfterPoint(points: Point[], point: Point): string | undefined {
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1], end = points[index];
+    const horizontal = Math.abs(start.y - end.y) <= 0.01;
+    const vertical = Math.abs(start.x - end.x) <= 0.01;
+    const contains = horizontal
+      ? Math.abs(point.y - start.y) <= 0.01 && point.x >= Math.min(start.x, end.x) - 0.01 && point.x <= Math.max(start.x, end.x) + 0.01
+      : vertical && Math.abs(point.x - start.x) <= 0.01 && point.y >= Math.min(start.y, end.y) - 0.01 && point.y <= Math.max(start.y, end.y) + 0.01;
+    if (!contains || (Math.abs(end.x - point.x) <= 0.01 && Math.abs(end.y - point.y) <= 0.01)) continue;
+    return `${Math.sign(end.x - point.x)},${Math.sign(end.y - point.y)}`;
+  }
+  return undefined;
+}
+
+function routeFanoutJunctions(layout: ElkNode): Array<{ id: string; sourceId: string; point: Point }> {
+  const groups = new Map<string, Point[][]>();
+  for (const ref of layoutEdgeRefs(layout)) {
+    const sourceId = ref.edge.sources?.[0], targetId = ref.edge.targets?.[0];
+    if (!sourceId?.startsWith("interface:") || !targetId || ref.edge.id?.startsWith("interface-fanout-trunk:")) continue;
+    const routes = edgeRouteSections(ref);
+    if (routes.length) groups.set(sourceId, [...(groups.get(sourceId) || []), ...routes]);
+  }
+
+  const junctions: Array<{ id: string; sourceId: string; point: Point }> = [];
+  for (const [sourceId, routes] of groups) {
+    if (routes.length < 2) continue;
+    for (let firstIndex = 0; firstIndex < routes.length; firstIndex += 1) {
+      for (let secondIndex = firstIndex + 1; secondIndex < routes.length; secondIndex += 1) {
+        const first = routes[firstIndex], second = routes[secondIndex];
+        for (let firstIndex = 1; firstIndex < first.length; firstIndex += 1) {
+          const a = first[firstIndex - 1], b = first[firstIndex];
+          const horizontal = Math.abs(a.y - b.y) <= 0.01, vertical = Math.abs(a.x - b.x) <= 0.01;
+          if (!horizontal && !vertical) continue;
+          for (let secondIndex = 1; secondIndex < second.length; secondIndex += 1) {
+            const c = second[secondIndex - 1], d = second[secondIndex];
+            const sameHorizontal = horizontal && Math.abs(c.y - d.y) <= 0.01 && Math.abs(a.y - c.y) <= 0.01;
+            const sameVertical = vertical && Math.abs(c.x - d.x) <= 0.01 && Math.abs(a.x - c.x) <= 0.01;
+            if (!sameHorizontal && !sameVertical) continue;
+            const low = sameHorizontal
+              ? Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))
+              : Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+            const high = sameHorizontal
+              ? Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x))
+              : Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y));
+            if (high - low < 2) continue;
+            for (const value of [low, high]) {
+              const point = sameHorizontal ? { x: value, y: a.y } : { x: a.x, y: value };
+              const firstDirection = directionAfterPoint(first, point), secondDirection = directionAfterPoint(second, point);
+              if (!firstDirection || !secondDirection || firstDirection === secondDirection) continue;
+              if (Math.hypot(point.x - first[0].x, point.y - first[0].y) <= 1) continue;
+              junctions.push({ id: `${sourceId}:${point.x}:${point.y}`, sourceId, point });
+            }
+          }
+        }
+      }
+    }
+  }
+  return junctions.filter((junction, index) => junctions.findIndex(other => other.sourceId === junction.sourceId
+    && Math.abs(other.point.x - junction.point.x) <= 0.01 && Math.abs(other.point.y - junction.point.y) <= 0.01) === index);
+}
+
 function directionToCenter(point: Point, rect: { x: number; y: number; width: number; height: number }): Point | undefined {
   const dx = rect.x + rect.width / 2 - point.x;
   const dy = rect.y + rect.height / 2 - point.y;
@@ -243,10 +317,8 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
       && caller.environmentId === environmentId && definition.environmentId === environmentId
       && interfaces.has(call.interfaceId));
   });
-  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:")
-    || edge.id?.startsWith("interface-fanout-trunk:")
-    || edge.sources?.[0]?.startsWith("interface-junction:"));
-  const junctionNodes = (layout.children || []).filter(node => node.id?.startsWith("interface-junction:"));
+  const boundaryEdges = (layout.edges || []).filter(edge => edge.id?.startsWith("boundary-link:"));
+  const routeJunctions = routeFanoutJunctions(layout);
   return <svg className="project-graph__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${environment.name} Environment 图`}>
     <EnvironmentFrame x={frameX} y={frameY} width={frame.width || 0} height={frame.height || 0} name={environment.name} accent={environmentAccent(graph, environmentId)}/>
     {peerNodes.map(node => {
@@ -264,17 +336,12 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
     {layoutDomains.map(({ domain, node }) => <DomainSurface key={`surface:${node.id}`} node={node} offset={{ x: frameX, y: frameY }} accent={domain.accent} onSelect={onSelectDomain ? () => onSelectDomain(domain.id) : undefined}/>) }
     {boundaryEdges.map(edge => {
       const targetId = edge.targets?.[0];
-      const trunk = edge.id?.startsWith("interface-fanout-trunk:");
-      return <EdgePaths key={`boundary-edge:${edge.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge" marker={!trunk}
+      return <EdgePaths key={`boundary-edge:${edge.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge"
         targetBounds={targetId ? absoluteNodeRect(layout, targetId) : undefined}
         colors={{ source: graphNodeAccent(graph, edge.sources?.[0]), target: graphNodeAccent(graph, targetId) }}/>;
     })}
     {internalEdges.map(call => {
       const edge = findLayoutEdge(layout, `domain-interface:${call.id}`);
-      // Fanout branches are promoted to root coordinates and rendered with
-      // the other branches above. Keeping the old local-coordinate rendering
-      // here would draw a duplicate branch from the wrong Environment offset.
-      if (edge?.sources?.[0]?.startsWith("interface-junction:")) return null;
       const targetId = edge?.targets?.[0];
       return <EdgePaths key={`internal-edge:${call.id}`} edge={edge} markerId={markerId} className="project-graph__domain-edge"
         offset={{ x: frameX, y: frameY }} bidirectional={call.bidirectional}
@@ -314,13 +381,11 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
       accent="#8290a0"
       onSelectInterface={(peer as GraphLayoutNode).superworkExternal ? undefined : onSelectInterface}
     />)}
-    {junctionNodes.map(node => {
-      const rect = absoluteNodeRect(layout, node.id || "");
-      if (!rect) return null;
-      return <circle key={node.id} className="project-graph__interface-junction"
-        cx={rect.x + rect.width / 2} cy={rect.y + rect.height / 2} r={3}
-        style={{ fill: graphNodeAccent(graph, node.id), stroke: "#14181e" }}/>;
-    })}
+    {routeJunctions.map(({ id, sourceId, point }) => <circle key={`route-junction:${id}`}
+      className="project-graph__fanout-junction" aria-label="一对多连线分叉点"
+      cx={point.x} cy={point.y} r={4.5}
+      style={{ fill: graphNodeAccent(graph, sourceId), stroke: "#f3f6fa", strokeWidth: 1.75, vectorEffect: "non-scaling-stroke" }}/>
+    )}
   </svg>;
 }
 

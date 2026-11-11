@@ -15,7 +15,7 @@
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。Backend 的 ProjectData 边界接口中，“项目 Agent 对话”固定排在顶部，“Superwork 文档 MCP”紧随其后；对端 Environment 折叠容器保持相同顺序。"
+          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。边界 Interface 始终纵向排列，顺序按真实连接端口和完整路线联合选择，不使用固定名称优先级。"
         },
         {
           "title": "选择与呈现",
@@ -73,11 +73,11 @@
         },
         {
           "title": "布局算法",
-          "contentMarkdown": "项目图使用 ELK layered。Environment 图把当前 Environment 外框、其全部 Domain、对端 Environment 边界容器以及容器中的真实边界 Interface 作为一个 ELK 复合图共同布局；对端 Domain 不进入当前图。Domain 位置细化后收紧当前 Environment 外框，并在同一坐标系内重算整条通信路线。布局依据关系和当前显示区域计算，不预设节点坐标。"
+          "contentMarkdown": "项目图使用 ELK layered。Environment 图把当前 Environment 外框、其全部 Domain、对端 Environment 边界容器以及容器中的真实边界 Interface 作为一个 ELK 复合图共同布局；对端 Domain 不进入当前图。候选布局联合考察 Domain 槽位、竖直排列的 Interface 顺序、端口和完整路线，并在每个候选上重算整图。Frontend Environment 的候选选择以零连线交叉为硬约束；仅在零交叉候选中依次比较节点/路线净空、折点、路径长度和空间利用率。布局按关系与可用显示区域计算，不预设节点坐标；几何缓存版本随布局算法变化递增。"
         },
         {
           "title": "连线与标签",
-          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。对一个 Interface 有多个真实调用方的情况，接口顺序按真实连接端点优化，并将主干和所有支路作为共享路由树联合评分，选择可避障、减少完整路径交叉且避免分支折返的分叉点。共享分支经过坐标归一化后，所有仍连续的水平/垂直线段保持同一直线；边界接口、分叉点及调用方端点语义不变。线段与箭头依据最终布局坐标生成，同一 Interface 共享主干后分支到各调用方，避免穿过本地节点。"
+          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。每条关系保留独立 edge ID、source、target、端口和箭头。一对多调用方各自保留关系路线；路线可以沿同一 Interface 到分支处分用共线共享段，但不会合并调用方边或箭头。绘制层只从完整布局中同一 Interface 的真实关系路线检测分岔：至少两条路线实际共享共线线段，且在共享段末端继续朝不同方向时，才在现有路线交会处绘制一个可见圆点；相同位置去重，普通单线或只有端点相接、没有共享线段的路线不显示圆点。圆点以该 Interface 的强调色填充、浅色描边，在 100% 显示比例下直径为 9 px。圆点是绘制叠层，不是布局节点或关系边；不参与 ELK 排布、候选评分或重路由，不改变共享段、分支、edge ID、source、target、端口或箭头，也不移动既有分岔几何。完整布局评分先满足 Frontend 图零交叉，再比较净空、折点、路径长度与空间利用率。共享路线归一化后，本应连续的水平/垂直线段保持同一直线；所有路线不得穿过非端点节点或回绕。"
         }
       ]
     },

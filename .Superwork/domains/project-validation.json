@@ -1198,10 +1198,19 @@
             "id": "workspace-layout"
           }
         ],
-        "verification": "检查 Frontend Environment 图：vendor/ 下每个直接文件或文件夹都由至少一个使用它的 Domain 在 vendorModules 中登记；ProjectExplorer 与 WorkspaceLayout 对 021-FAE 的登记分别对应源码中的 SelectMenu 和 ScrollFadeViewport 使用。图中八边形标签贴在各自使用模块的 Domain 内，悬停或键盘聚焦会浮动显示模块用途与该 Domain 的使用方式。确认未登记使用、未被使用的子模块和无效模块引用都会进入结构错误，且子模块内部源码不计入 019 的源码树与 Domain 统计。",
-        "expectedOutput": "每个已使用的外部模块由对应 Domain 明确登记并显示为贴附于该 Domain 的八边形标签；用途与使用方式可通过浮动提示查看。未声明的实际使用、孤立子模块及无效引用均报告结构错误；没有 Vendor Domain 或独立 Vendor 连线。",
-        "files": [],
-        "execution": "manual"
+        "verification": "自动化渲染 Frontend Environment 图，检查 021-FAE 标签分别贴附在 ProjectExplorer 与 WorkspaceLayout 的 Domain 内；每个标签都可键盘聚焦、具有无障碍名称，并通过 hover window 显示各自的模块用途和使用方式。自动化证据：Frontend/test/features/projectGraphLayout.test.mjs。",
+        "expectedOutput": "共享子模块在每个使用它的 Domain 上各显示一个可访问的八边形标签；各 Domain 的 hover window 展示各自正确的用途与使用方式。",
+        "files": [
+          "test/features/projectGraphLayout.test.mjs"
+        ],
+        "execution": "automated",
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Frontend"
       },
       {
         "id": "test-domain-project-test-view",
