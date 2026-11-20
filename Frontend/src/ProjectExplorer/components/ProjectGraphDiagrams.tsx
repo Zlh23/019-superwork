@@ -7,7 +7,6 @@ import {
   GRAPH_LABEL_FONT_SIZE,
   graphDomainNodeId,
   measureTextWidth,
-  projectEnvironmentRelations,
   safeGraphId,
   wrapGraphLabel,
   type Point,
@@ -16,7 +15,7 @@ import {
 type GraphLayoutNode = ElkNode & { superworkTitle?: string; superworkSubtitle?: string; superworkInterfaceId?: string; superworkBoundary?: boolean; superworkExternal?: boolean; superworkAccent?: string; superworkDomainId?: string };
 type EdgeColors = { source: string; target: string };
 
-function DomainSurface({ node, offset, accent, onSelect }: { node: ElkNode; offset: Point; accent: string; onSelect?: () => void }) {
+export function DomainSurface({ node, offset, accent, onSelect }: { node: ElkNode; offset: Point; accent: string; onSelect?: () => void }) {
   const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
   return <g className={`project-graph__domain-surface${onSelect ? " project-graph__selectable" : ""}`} onClick={onSelect}>
     <rect x={x} y={y} width={node.width || 0} height={node.height || 0} rx={7}
@@ -24,7 +23,7 @@ function DomainSurface({ node, offset, accent, onSelect }: { node: ElkNode; offs
   </g>;
 }
 
-function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes: ElkNode[]; offset: Point; accent: string; onSelectInterface?: (interfaceId: string) => void }) {
+export function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes: ElkNode[]; offset: Point; accent: string; onSelectInterface?: (interfaceId: string) => void }) {
   return <g className="project-graph__domain-contents">
     {nodes.map(raw => {
       const item = raw as GraphLayoutNode;
@@ -46,7 +45,7 @@ function InterfaceContents({ nodes, offset, accent, onSelectInterface }: { nodes
   </g>;
 }
 
-function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkVendorModule[]; domain: { x: number; y: number; width: number; height: number }; accent: string }) {
+export function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkVendorModule[]; domain: { x: number; y: number; width: number; height: number }; accent: string }) {
   return <g className="project-graph__vendor-modules">
     {modules.map((module, index) => {
       const title = module.name;
@@ -68,7 +67,7 @@ function VendorModuleContents({ modules, domain, accent }: { modules: SuperworkV
   </g>;
 }
 
-function DomainContents({ node, offset, name, accent, vendorModules = [], onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; vendorModules?: SuperworkVendorModule[]; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
+export function DomainContents({ node, offset, name, accent, vendorModules = [], onSelectDomain, onSelectInterface }: { node: ElkNode; offset: Point; name: string; accent: string; vendorModules?: SuperworkVendorModule[]; onSelectDomain?: () => void; onSelectInterface?: (interfaceId: string) => void }) {
   const x = offset.x + (node.x || 0), y = offset.y + (node.y || 0);
   const interfaces = (node.children || []).filter(child => child.id?.startsWith("interface:"));
   const titleWidth = measureTextWidth(name, 12);
@@ -90,7 +89,7 @@ function DomainContents({ node, offset, name, accent, vendorModules = [], onSele
   </g>;
 }
 
-function EnvironmentFrame({ x, y, width, height, name, accent }: { x: number; y: number; width: number; height: number; name: string; accent: string }) {
+export function EnvironmentFrame({ x, y, width, height, name, accent }: { x: number; y: number; width: number; height: number; name: string; accent: string }) {
   return <g className="project-graph__environment-frame">
     <rect x={x} y={y} width={width} height={height} rx={8} style={{ stroke: accent }}/>
     <text x={x + width - 14} y={y + 22} textAnchor="end" style={{ fill: accent }}>{name}</text>
@@ -268,34 +267,6 @@ function CallbackRelationLabel({ edge, callbacks, offset = { x: 0, y: 0 } }: { e
   </g>;
 }
 
-function ProjectDiagram({ graph, markerId, layout, onSelectEnvironment }: { graph: ProjectGraph; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void }) {
-  const width = Math.max(1, layout.width || 1), height = Math.max(1, layout.height || 1);
-  const relations = projectEnvironmentRelations(graph);
-  return <svg className="project-graph__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="项目图：Environment 及其通信关系">
-    {relations.map(relation => <EdgePaths key={relation.id} edge={findLayoutEdge(layout, relation.id)} markerId={markerId} className="project-graph__project-edge"
-      colors={{ source: environmentAccent(graph, relation.sourceEnvironmentId, relation.sourceExternal), target: environmentAccent(graph, relation.targetEnvironmentId, relation.targetExternal) }}/>
-    )}
-    {sortByName(graph.environments).map(environment => {
-      const node = findLayoutNode(layout, `environment:${environment.id}`);
-      if (!node) return null;
-      const x = node.x || 0, y = node.y || 0, nodeWidth = node.width || 0, nodeHeight = node.height || 0;
-      return <g key={environment.id} className={`project-graph__environment-node${onSelectEnvironment ? " project-graph__selectable" : ""}`} role={onSelectEnvironment ? "button" : undefined} tabIndex={onSelectEnvironment ? 0 : undefined} aria-label={onSelectEnvironment ? `切换到 ${environment.name} 环境` : undefined} onClick={() => onSelectEnvironment?.(environment.name)} onKeyDown={event => { if (!onSelectEnvironment || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); onSelectEnvironment(environment.name); }}>
-        <rect x={x} y={y} width={nodeWidth} height={nodeHeight} rx={7} style={{ stroke: environmentAccent(graph, environment.id) }}/>
-        <text x={x + nodeWidth / 2} y={y + nodeHeight / 2 + 5} textAnchor="middle">{environment.name}</text>
-      </g>;
-    })}
-    {sortByName(graph.externalEnvironments).map(environment => {
-      const node = findLayoutNode(layout, `external-environment:${environment.id}`);
-      if (!node) return null;
-      const x = node.x || 0, y = node.y || 0, nodeWidth = node.width || 0, nodeHeight = node.height || 0;
-      return <g key={environment.id} className="project-graph__external-environment-node">
-        <rect x={x} y={y} width={nodeWidth} height={nodeHeight} rx={7} style={{ stroke: environmentAccent(graph, environment.id, true) }}/>
-        <text x={x + nodeWidth / 2} y={y + nodeHeight / 2 + 5} textAnchor="middle">{environment.name}</text>
-      </g>;
-    })}
-  </svg>;
-}
-
 function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEnvironment, onSelectDomain, onSelectInterface }: { graph: ProjectGraph; environmentId: string; markerId: string; layout: ElkNode; onSelectEnvironment?: (environmentName: string) => void; onSelectDomain?: (domainId: string) => void; onSelectInterface?: (interfaceId: string) => void }) {
   const environment = graph.environments.find(item => item.id === environmentId);
   const frame = findLayoutNode(layout, "environment-frame");
@@ -389,4 +360,4 @@ function EnvironmentDiagram({ graph, environmentId, markerId, layout, onSelectEn
   </svg>;
 }
 
-export { ProjectDiagram, EnvironmentDiagram };
+export { EnvironmentDiagram };

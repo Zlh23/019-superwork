@@ -1,14 +1,13 @@
 {
   "id": "agent",
   "name": "Agent",
-  "file": ".Superwork/environments/agent.json",
-  "introduction": "主 Agent 负责把用户的项目任务交给对应的项目 Agent，并传达结果；项目 Agent 负责在自己的项目中按相应流程完成调查、实现、记录和验证。",
-  "domainIds": [
-    "main-agent",
-    "project-agent"
-  ],
+  "file": "environments/agent.json",
+  "introduction": "代表使用 019 的外部 Agent 工作环境，登记供外部 Agent 加载的 Skills 与协作边界。此 Environment 不是 019 内部 Agent 运行时，不负责启动、托管或管理 Agent 进程、thread、会话或模型。Skill 源文件位于 Agent/src/AgentSkills；外部 Agent 通过根目录 AGENTS.md 发现 Skill，并使用本机 Superwork MCP 读取和维护项目任务及文档。",
   "dependencies": [
-    "Agent Skills host",
-    "MCP client"
+    "外部 Agent 客户端",
+    "本机 Superwork MCP"
+  ],
+  "domainIds": [
+    "agent-skills"
   ]
 }

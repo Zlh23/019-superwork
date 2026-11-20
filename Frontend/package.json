@@ -19,7 +19,7 @@
     "pretypecheck": "node scripts/prepare-environments.mjs",
     "typecheck": "tsc --noEmit",
     "pretest": "node scripts/prepare-environments.mjs",
-    "test": "node test/run-tests.mjs"
+    "test": "node Test/run-tests.mjs"
   },
   "dependencies": {
     "@021/frontend-engine-ui": "file:vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui",

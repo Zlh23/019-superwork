@@ -2,13 +2,12 @@
   "id": "backend",
   "name": "Backend",
   "file": "environments/backend.json",
-  "introduction": "作为独立的本机 HTTP 服务，提供项目文档读取与写入、结构校验、搜索、测试执行与结果接收、项目 Agent 对话及 MCP 能力。默认只绑定 127.0.0.1:9666；Frontend 通过 HTTP 调用，不导入 Backend 路由实现。",
+  "introduction": "作为独立的本机 HTTP 服务，提供项目文档读取与写入、结构校验、搜索、测试执行与结果接收及 MCP 能力。外部 Agent 通过 MCP 维护项目任务和里程碑记录；Backend 不启动项目任务 Agent 或 Codex CLI。默认只绑定 127.0.0.1:9666；Frontend 通过 HTTP 调用，不导入 Backend 路由实现。",
   "dependencies": [
     "Node.js 20 或更高版本",
     "本机项目文件系统",
     "Git",
     "GitHub",
-    "Codex CLI app-server",
     "可选 Embedding HTTP 服务"
   ],
   "domainIds": [

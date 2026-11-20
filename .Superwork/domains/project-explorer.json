@@ -2,7 +2,7 @@
   "id": "project-explorer",
   "environmentId": "frontend",
   "name": "ProjectExplorer",
-  "intro": "负责项目与 Environment/Domain 的关系图、文档详情、源码树和源码阅读器。WorkspaceLayout 使用 ProjectExplorer 的聚合“组件接口”，每个组件在接口表格中作为独立操作行；组件可接收调用方注册的回调并在交互时触发，因此该接口关系以双向箭头表示。项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
+  "intro": "负责项目与 Environment/Domain 关系图、文档详情和源码阅读器。项目图从本项目所有 Environment 图的通信边界汇总派生，并使用 021 FAE 的 FreePortGraphCanvas 布局和渲染；Environment 图也使用该组件。Domain 文档区显示 Data 与 Feature，Interface 可从关系图聚焦后在阅读器查看。源码树作为设计分布详情的一部分，点击文件后由 SourceReader 读取。WorkspaceLayout 组合这些视图并提供选择回调；项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
   "data": [],
   "features": [
     {
@@ -11,19 +11,19 @@
       "sections": [
         {
           "title": "节点粒度",
-          "contentMarkdown": "项目图以 Environment 为节点；Environment 图以当前 Environment 的本地 Domain 为主要节点。与当前 Environment 发生真实跨环境通信的对端 Environment 以边界容器呈现，只在容器内显示相关边界 Interface，不显示对端 Domain。"
+          "contentMarkdown": "项目图从本项目全部 Environment 图的 FreePortGraph 输入派生：保留每个 Environment 及其跨 Environment 通信边界，将各 Environment 图中的 Domain 端点折叠到所属 Environment，并合并相同方向的 Environment 关系。Environment 图以当前 Environment 的本地 Domain 为节点；当前 Environment 作为 Group 包裹本地 Domain，对端 Environment 或外部提供方作为 Group 外的 peer 节点，只呈现相关真实边界 Interface，不展开对端 Domain。项目图不保存独立节点、关系或布局数据。"
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 定义并暴露给其他 Environment 的 Interface 显示在定义 Domain 内，边界标记为与普通 Interface 等高的六边形，并连接到调用方 Environment 容器。当前 Environment 调用对端定义的 Interface 时，对端 Environment 容器内直接显示该真实 Interface；它使用定义 Domain 的颜色，不展开或绘制该 Domain，Interface 连到本地真实调用 Domain。Environment 容器只显示与当前 Environment 存在实际调用关系的边界 Interface，不相关 Interface 不出现。所有节点均从已声明的 Interface 与实际调用方绑定派生，不创建虚构接口；只有项目外的调用方使用 projectGraph.externalEnvironments。边界 Interface 始终纵向排列，顺序按真实连接端口和完整路线联合选择，不使用固定名称优先级。"
+          "contentMarkdown": "当前 Environment 的每个 Domain 及其已声明 Interface 都进入 021 FreePortGraph 模型：Domain 映射为 Node，Interface 映射为该 Node 的 Port；无连接的 Interface 也保留为可见 Port。跨 Environment 的目标 Interface 显示在对应 peer Environment 节点上，并连到本地真实调用 Domain。通信关系由接口声明和调用方绑定派生，不创建虚构 Interface；一个来源连接多个目标时，适配为一条带多个目标 Port 的逻辑 Edge，由 021 组件生成共享主干、分支和 junction。"
         },
         {
           "title": "选择与呈现",
-          "contentMarkdown": "Environment、Domain 和 Interface 节点使用稳定 ID。边界 Interface 点击后导航到真实定义文档；对端 Environment 容器可切换到该 Environment。通信连线遵循 Interface 声明方指向调用方的依赖方向，并避开本地图中的 Domain 与 Interface 节点。当前 Environment 的简要介绍和外部依赖列表显示在外框右上角；依赖读取该 Environment 文档的 `dependencies` 字段，描述运行或实现所需的外部软件、服务及资源，不从跨 Environment 的接口调用推导；无依赖时显示“依赖：无”。"
+          "contentMarkdown": "Environment、Domain 与 Interface 的选择由 019 适配器把 021 组件的 Node/Port 选择映射回真实文档 ID。点击 Environment peer 可切换 Environment；点击 Domain 或 Port 可聚焦对应 Domain 或 Interface 文档。Environment 简介和外部依赖在图外上下文区显示；依赖读取 Environment 文档的 `dependencies` 字段，描述运行或实现所需的外部软件、服务及资源，不从跨 Environment 的接口调用推导；无依赖时显示“依赖：无”。"
         },
         {
           "title": "图表操作",
-          "contentMarkdown": "项目图与 Environment 图共用填满各自父布局的画布；关系图按可用空间保持比例适配，不再按图内容设置视口高度。滚轮以鼠标指针位置为锚点缩放，左键拖动平移。画布右下角提供回到中心、缩小、当前缩放百分比和放大控件；存在布局诊断时，同一控制栏显示黄色菱形感叹号按钮，点击后才展开诊断，默认不遮挡图表。项目定位卡片，以及 Environment 名称、简介和外部依赖信息均位于图外并与画布作为同一父容器中的并列内容；Environment 外框只表示图形边界。切换图表时恢复初始适配视图，普通节点点击仍可选择 Environment、Domain 或 Interface。"
+          "contentMarkdown": "项目图与 Environment 图均使用 021 FreePortGraphCanvas，填满各自父布局，按可用空间适配并支持滚轮缩放、拖动平移及图表控件操作。项目定位卡片，以及 Environment 名称、简介和外部依赖信息位于图外，与画布同属父容器；Environment Group 只表示当前 Environment 的边界。普通一对一 Edge 从来源 Node 的颜色渐变到目标 Node 的颜色；扇出 Edge 的共享主干保持来源颜色语义，各分支渐变到对应目标 Node。Edge 穿过 Environment Group 或 Domain Node 的边界时，在边框对应位置使用该容器或 Node 的背景色形成小段断口，使连线视觉上穿过边框且保持连续可见。"
         }
       ]
     },
@@ -33,11 +33,11 @@
       "sections": [
         {
           "title": "实体分类",
-          "contentMarkdown": "Domain 内容区分为 Data、Feature 和 Interface。Data 与 Feature 在左右分栏中显示，Interface 在右侧独立列表中显示；点击任一实体后，阅读器显示对应详情。"
+          "contentMarkdown": "Domain 内容区分为 Data、Feature 和 Interface。当前工作台在 Domain 主内容中并列展示 Data 与 Feature；不展示独立的 Interface 列表。Interface 详情仍可通过 Environment 图中的 Port 聚焦后在文档阅读器查看。"
         },
         {
           "title": "详情结构",
-          "contentMarkdown": "Data 详情展示字段表和 Markdown 描述；Feature 由多个可展开的标题/正文卡片组成；Interface 详情按输入、输出、描述展示，并在顶部显示接口签名。比较模式开启时，项目定位、Environment 与 Domain 简介以及 Data、Feature、Interface 条目仍在原有界面位置呈现差异：新增、移除、修改分别带有状态标记，修改或移除项可展开查看上一版本内容。实体条目的差异标记覆盖在卡片左上角，不占标题文字空间；外部 Interface 的通信六边形标记与差异标记并列显示。Data、Feature、Interface 类型标题同时显示本类新增、移除、修改数量；Domain 标签汇总简介和三类实体的变更，Environment 标签再汇总简介及其全部 Domain 的变更。比较模式关闭时只显示当前文档，不计算或展示差异标记、汇总计数及上一版本内容；比较基准为上一已发布 Tag。项目任务和当前 Plan 不属于比较范围。"
+          "contentMarkdown": "Data 详情展示字段表和 Markdown 描述；Feature 由多个可展开的标题/正文区块组成；Interface 详情按输入、输出、描述展示，并在顶部显示接口签名。比较模式开启时，项目定位、Environment 与 Domain 简介以及 Data、Feature、Interface 条目仍在原有界面位置呈现差异：新增、移除、修改分别带有状态标记，修改或移除项可展开查看上一版本内容。实体条目的差异标记覆盖在卡片左上角，不占标题文字空间。Data、Feature、Interface 类型标题同时显示本类新增、移除、修改数量；Domain 汇总简介和三类实体的变更，Environment 再汇总简介及其全部 Domain 的变更。比较模式关闭时只显示当前文档，不计算或展示差异标记、汇总计数及上一版本内容；比较基准为上一已发布 Tag。项目任务和当前 Plan 不属于比较范围。"
         },
         {
           "title": "Markdown",
@@ -51,15 +51,15 @@
       "sections": [
         {
           "title": "源码树",
-          "contentMarkdown": "按 `<Environment>/src/<Domain>/` 的实际目录结构显示文件和行数。点击文件会切换阅读器到源码，并标记当前选择。"
+          "contentMarkdown": "源码树嵌入 Environment/Project 设计分布详情，按源码清单中的 Environment、Domain 和文件路径组织文件及行数；它不是工作台常驻的独立源码目录栏。点击文件会把路径传给阅读器焦点状态。"
         },
         {
           "title": "源码展示",
-          "contentMarkdown": "源码正文在选择文件后由本地源码 API 获取；阅读器提供语法高亮、行号和焦点行定位。文档快照只包含源码清单，不携带文件正文。"
+          "contentMarkdown": "源码正文由右侧 SourceReader 在选中或聚焦文件后通过本地源码 API 获取；阅读器提供语法高亮、行号和焦点行定位。文档快照只包含源码清单，不携带文件正文。"
         },
         {
           "title": "选择反馈",
-          "contentMarkdown": "选中的源码文件在树中显示外框；项目、文档实体和源码焦点通过 URL 与本地焦点状态恢复。"
+          "contentMarkdown": "设计分布详情中的源码树标记当前文件；项目、文档实体和源码焦点通过 URL 与本地焦点状态恢复。"
         }
       ]
     },
@@ -69,15 +69,15 @@
       "sections": [
         {
           "title": "空间测量",
-          "contentMarkdown": "布局依据当前可用显示区域和实际节点/标签尺寸计算；项目图先从项目详情区域的高度中扣除项目定位卡片的实际测量高度及卡片间距，再将剩余图区域的宽高比传给 ELK 选择横向或纵向布局。Environment 外框也计入图的总边界，避免只布局内容节点后再缩放整图。"
+          "contentMarkdown": "项目图和 Environment 图都由 021 FreePortGraphCanvas 测量实际父容器并在 Worker 中计算布局；019 为每张 Environment 图生成 FreePortGraph 输入，项目图输入由汇总所有 Environment 图的跨环境边界关系派生。画布尺寸改变时按组件契约重新布局与适配，不保留独立的项目图布局输入或缓存。"
         },
         {
-          "title": "布局算法",
-          "contentMarkdown": "项目图使用 ELK layered。Environment 图把当前 Environment 外框、其全部 Domain、对端 Environment 边界容器以及容器中的真实边界 Interface 作为一个 ELK 复合图共同布局；对端 Domain 不进入当前图。候选布局联合考察 Domain 槽位、竖直排列的 Interface 顺序、端口和完整路线，并在每个候选上重算整图。Frontend Environment 的候选选择以零连线交叉为硬约束；仅在零交叉候选中依次比较节点/路线净空、折点、路径长度和空间利用率。布局按关系与可用显示区域计算，不预设节点坐标；几何缓存版本随布局算法变化递增。"
+          "title": "布局实现",
+          "contentMarkdown": "项目图与 Environment 图统一使用 021 FreePortGraphCanvas 的 FreePortGraph 布局及渲染。ProjectExplorer 将每个 Environment 的 Domain、Interface Port、peer 节点和通信关系映射为 Environment 图输入，再将所有 Environment 图中的跨环境边界收敛为项目级 Environment 节点和关系；项目图不另存一套关系或布局数据。021 负责 Worker 布局、缩放、平移和视口适配，019 负责从 Superwork 文档构造图输入及将 Node/Port 选择映射回文档 ID。"
         },
         {
           "title": "连线与标签",
-          "contentMarkdown": "Domain 关系线使用正交折线绕开本地图中的 Domain 与 Interface 节点；跨 Environment 连接从真实边界 Interface 连到本地 Domain 或对端 Environment 容器，按实际定义方和调用方保持方向。每条关系保留独立 edge ID、source、target、端口和箭头。一对多调用方各自保留关系路线；路线可以沿同一 Interface 到分支处分用共线共享段，但不会合并调用方边或箭头。绘制层只从完整布局中同一 Interface 的真实关系路线检测分岔：至少两条路线实际共享共线线段，且在共享段末端继续朝不同方向时，才在现有路线交会处绘制一个可见圆点；相同位置去重，普通单线或只有端点相接、没有共享线段的路线不显示圆点。圆点以该 Interface 的强调色填充、浅色描边，在 100% 显示比例下直径为 9 px。圆点是绘制叠层，不是布局节点或关系边；不参与 ELK 排布、候选评分或重路由，不改变共享段、分支、edge ID、source、target、端口或箭头，也不移动既有分岔几何。完整布局评分先满足 Frontend 图零交叉，再比较净空、折点、路径长度与空间利用率。共享路线归一化后，本应连续的水平/垂直线段保持同一直线；所有路线不得穿过非端点节点或回绕。"
+          "contentMarkdown": "项目图只从所有 Environment 图派生 Environment 节点和节点间通信方向；相同方向关系合并为 Node-to-Node Edge，不创建或显示用于标记关系的虚构 Port，也不展示 Interface 明细或关系数量。Environment 图的 Edge 由 019 根据接口声明与调用方绑定构造，保留每个目标 Port；一对多关系以单条逻辑 Edge 输入，由 021 组件完成共享主干、分支和 junction 路由。项目图和 Environment 图的 Node、Port、Group 外观及连线布局均由 021 组件负责。"
         }
       ]
     },
@@ -87,11 +87,11 @@
       "sections": [
         {
           "title": "组件契约",
-          "contentMarkdown": "WorkspaceLayout 组合使用 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，供任务内容和 Agent 记录区域复用，019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Frontend/vendor/021-FAE 锁定在提交 5aa3b54，npm 包从该锁定源码路径引入。通用交互能力归 FAE，项目状态、文案与样式归 019。"
+          "contentMarkdown": "WorkspaceLayout 组合 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。SourceTree 嵌入设计分布详情；工作台 Domain 主内容只呈现 Data 和 Feature，Interface 通过图中 Port 聚焦后在阅读器查看。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。EnvironmentGraphSpaceCanvas 使用 021 FAE 的 FreePortGraphCanvas 呈现 Environment 图并在组件内部通过 Worker 计算布局；019 负责把项目图关系映射为 FreePortGraph 并将选择结果映射回文档实体。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，用于任务列表、任务上下文/关联和 Plan 内容滚动；019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Frontend/vendor/021-FAE 固定在当前子模块提交。通用交互能力归 FAE，项目数据、关系映射、状态、文案与样式归 019。"
         },
         {
           "title": "组件回调契约",
-          "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记一条 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。"
+          "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。EnvironmentGraphSpaceCanvas 接收 021 的 Node/Port 选择事件，并映射为本地 Environment、Domain 或 Interface 的文档选择回调。"
         }
       ]
     },
@@ -129,17 +129,17 @@
           "name": "DomainPanel(props)",
           "input": "DomainPanelProps",
           "output": "ReactElement",
-          "description": "呈现 Domain 概览、Data、Feature 和 Interface 列表。",
+          "description": "呈现 Domain 概览以及 Data、Feature 内容；Interface 详情通过图中 Port 聚焦后在文档阅读器显示。",
           "inputExample": "<DomainPanel projectGraph={graph} environments={environments} view={view} onDocsFocus={setDocsFocus} part=\"content\" />",
-          "outputExample": "<section className=\"domain-panel\"><DomainOverview /><DataList /><FeatureList /><InterfaceList /></section>"
+          "outputExample": "<section className=\"domain-panel\"><DomainOverview /><DataList /><FeatureList /></section>"
         },
         {
           "name": "ProjectGraphView(props)",
           "input": "ProjectGraphViewProps",
           "output": "ReactElement",
-          "description": "呈现项目定位与 Environment 间的关系图。",
+          "description": "呈现项目关系图，输入仅由所有 Environment 图的跨环境关系归纳生成，并使用 021 FreePortGraphCanvas；传入 environmentId 时呈现对应 Environment 的 021 关系图。",
           "inputExample": "<ProjectGraphView graph={graph} projectPurpose={roadmap.purpose} onSelectEnvironment={openEnvironment} />",
-          "outputExample": "<div aria-label=\"项目图\"><section aria-label=\"项目定位\">...</section><svg><EnvironmentNodes /><CommunicationEdges /></svg></div>"
+          "outputExample": "<div className=\"project-graph__canvas--project-engine\"><FreePortGraphCanvas graph={derivedEnvironmentRelations} /></div> 或 <div className=\"project-graph__canvas--environment-engine\"><FreePortGraphCanvas graph={environmentGraph} /></div>"
         },
         {
           "name": "buildSourceTree",
@@ -174,7 +174,7 @@
       "path": "Frontend/vendor/021-FAE",
       "entryType": "directory",
       "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
-      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；项目列表、当前选择、加载状态与行为由 ProjectExplorer 提供。"
+      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；EnvironmentGraphSpaceCanvas 使用同一包公开的 FreePortGraphCanvas 呈现 Environment 图，并以真实 Interface Port 建模调用关系；ProjectGraphSpaceCanvas 遍历所有 Environment 图归纳 Environment 间关系，再使用 FreePortGraphCanvas 的直接 Node-to-Node Edge 布局和渲染，不创建虚构的“关系”Port。ProjectExplorer 负责两类图的数据适配与选择回调映射。WorkspaceLayout 的 ScrollFadeViewport 通过 FAE 组件提供统一滚动边缘渐隐。项目列表、关系模型、业务状态与视觉样式由 019 提供。"
     }
   ]
 }

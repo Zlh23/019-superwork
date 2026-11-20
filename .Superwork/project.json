@@ -2,18 +2,14 @@
   "schemaVersion": 8,
   "id": "019-superwork",
   "name": "019 Superwork",
-  "startupInstructionsMarkdown": "首次使用时分别安装两套依赖：`npm --prefix Backend install` 与 `npm --prefix Frontend install`。在仓库根目录运行 `npm --prefix Frontend run dev`，启动协调器会先启动或复用 Backend（`127.0.0.1:9666`），再启动 Next.js Frontend（`127.0.0.1:9664`）；打开 http://127.0.0.1:9664。桌面入口使用 `npm --prefix Frontend run desktop:dev`，同样会启动或复用 Backend，然后打开 Electron 窗口。需要独立运行时，可执行 `npm --prefix Backend run dev`，再执行 `npm --prefix Frontend run dev`。Backend 持有 `Backend/.env.local`，并负责项目文档读写、校验、搜索、测试、Agent/MCP 和本机 API；Frontend 通过同源路由代理向 Backend 发 HTTP 请求。质量检查：`npm --prefix Backend run typecheck`、`npm --prefix Frontend run typecheck`、`npm --prefix Frontend run lint`、`npm --prefix Frontend test`。完整项目测试要求 Frontend 与 Backend 均在线，以便检查 HTTP 边界并上报结果。项目文档只通过本机 Streamable HTTP MCP 更新。",
+  "startupInstructionsMarkdown": "首次使用时分别安装两套依赖：`npm --prefix Backend install` 与 `npm --prefix Frontend install`。在仓库根目录运行 `npm --prefix Frontend run dev`，启动协调器会先启动或复用 Backend（`127.0.0.1:9666`），再启动 Next.js Frontend（`127.0.0.1:9664`）；打开 http://127.0.0.1:9664。桌面入口使用 `npm --prefix Frontend run desktop:dev`，同样会启动或复用 Backend，然后打开 Electron 窗口。需要独立运行时，可执行 `npm --prefix Backend run dev`，再执行 `npm --prefix Frontend run dev`。Backend 持有 `Backend/.env.local`，负责项目文档读取、MCP 文档更新、校验、搜索、测试执行与本机 API；Frontend 通过同源路由代理向 Backend 发 HTTP 请求。外部 Agent 通过本机 Streamable HTTP MCP 读取与更新项目 Roadmap、任务和其他文档，不由本项目启动任务 Agent 或 Codex CLI。质量检查：`npm --prefix Backend run typecheck`、`npm --prefix Frontend run typecheck`、`npm --prefix Frontend run lint`、`npm --prefix Frontend test`。完整项目测试要求 Frontend 与 Backend 均在线，以便检查 HTTP 边界并上报结果。项目文档只通过本机 Streamable HTTP MCP 更新。",
   "environmentIds": [
-    "agent",
     "frontend",
-    "backend"
+    "backend",
+    "agent"
   ],
   "projectGraph": {
     "environments": [
-      {
-        "id": "agent",
-        "name": "Agent"
-      },
       {
         "id": "frontend",
         "name": "Frontend"
@@ -21,6 +17,10 @@
       {
         "id": "backend",
         "name": "Backend"
+      },
+      {
+        "id": "agent",
+        "name": "Agent"
       }
     ],
     "domains": [
@@ -49,22 +49,16 @@
         "accent": "#c45f81"
       },
       {
-        "id": "main-agent",
-        "environmentId": "agent",
-        "name": "MainAgent",
-        "accent": "#A95AB8"
-      },
-      {
-        "id": "project-agent",
-        "environmentId": "agent",
-        "name": "ProjectAgent",
-        "accent": "#3B9D9A"
-      },
-      {
         "id": "project-test-view",
         "environmentId": "frontend",
         "name": "ProjectTestView",
         "accent": "#d88324"
+      },
+      {
+        "id": "agent-skills",
+        "environmentId": "agent",
+        "name": "AgentSkills",
+        "accent": "#6c8dd5"
       }
     ],
     "interfaces": [
@@ -73,7 +67,7 @@
         "definitionDomainId": "project-data",
         "callers": [
           {
-            "domainId": "project-agent"
+            "externalEnvironmentId": "external-agent"
           }
         ]
       },
@@ -92,7 +86,7 @@
         "definitionDomainId": "project-validation",
         "callers": [
           {
-            "domainId": "project-agent"
+            "externalEnvironmentId": "external-agent"
           }
         ]
       },
@@ -111,18 +105,6 @@
         "callers": [
           {
             "externalEnvironmentId": "project-test-runner"
-          }
-        ]
-      },
-      {
-        "interfaceId": "project-agent-conversation",
-        "definitionDomainId": "project-data",
-        "callers": [
-          {
-            "domainId": "workspace-layout"
-          },
-          {
-            "domainId": "main-agent"
           }
         ]
       },
@@ -150,103 +132,6 @@
     ],
     "callbackRelations": [],
     "externalEnvironments": [
-      {
-        "id": "codex-cli-app-server",
-        "name": "Codex CLI app-server",
-        "interfaces": [
-          {
-            "id": "codex-cli-app-server",
-            "title": "Codex CLI app-server JSON-RPC",
-            "subtitle": "stdio · newline-delimited JSON-RPC",
-            "descriptionMarkdown": "## 描述\n项目 Agent 通过本机 `codex app-server --stdio` 启动 Codex CLI 子进程，以换行分隔的 JSON-RPC 消息发现模型、恢复 thread、读取对话并启动 turn。此 Interface 由 Codex CLI app-server 提供。",
-            "parsedContract": {
-              "input": "",
-              "output": "",
-              "description": "项目 Agent 通过本机 `codex app-server --stdio` 启动 Codex CLI 子进程，以换行分隔的 JSON-RPC 消息发现模型、恢复 thread、读取对话并启动 turn。此 Interface 由 Codex CLI app-server 提供。",
-              "inputExample": "",
-              "outputExample": "",
-              "issues": [
-                "缺少「输入」区块",
-                "缺少「输出」区块",
-                "缺少「输入示例」区块",
-                "缺少「输出示例」区块"
-              ]
-            },
-            "operations": [
-              {
-                "name": "initialize",
-                "input": "JSON-RPC initialize request",
-                "output": "initialize result",
-                "description": "初始化 app-server 协议会话。",
-                "inputExample": "client.request(\"initialize\", { clientInfo, capabilities })",
-                "outputExample": "{ \"userAgent\": \"codex-cli\" }"
-              },
-              {
-                "name": "model/list",
-                "input": "model/list params",
-                "output": "{ data: Model[] }",
-                "description": "查询可用模型及各模型支持的推理强度。",
-                "inputExample": "client.request(\"model/list\", { includeHidden: false, limit: 100 })",
-                "outputExample": "{ \"data\": [{ \"model\": \"model-id\", \"supportedReasoningEfforts\": [\"medium\"] }] }"
-              },
-              {
-                "name": "thread/start",
-                "input": "thread/start params",
-                "output": "{ thread: Thread }",
-                "description": "为任务创建 Codex thread。",
-                "inputExample": "client.request(\"thread/start\", { cwd, approvalPolicy: \"never\", sandbox: \"workspace-write\" })",
-                "outputExample": "{ \"thread\": { \"id\": \"thread-id\", \"cwd\": \"/project\" } }"
-              },
-              {
-                "name": "thread/resume",
-                "input": "thread/resume params",
-                "output": "{ thread, initialTurnsPage }",
-                "description": "恢复已有 thread 并读取初始历史页。",
-                "inputExample": "client.request(\"thread/resume\", { threadId, cwd, initialTurnsPage })",
-                "outputExample": "{ \"thread\": { \"id\": \"thread-id\" }, \"initialTurnsPage\": { \"data\": [] } }"
-              },
-              {
-                "name": "thread/settings/update",
-                "input": "{ threadId, model, effort }",
-                "output": "updated result",
-                "description": "将全局 Agent 模型与推理强度应用到 thread。",
-                "inputExample": "client.request(\"thread/settings/update\", { threadId, model, effort })",
-                "outputExample": "{}"
-              },
-              {
-                "name": "thread/turns/list",
-                "input": "{ threadId, limit, sortDirection, itemsView }",
-                "output": "{ data: Turn[] }",
-                "description": "只读轮询 thread 历史，不获取独占写入权。",
-                "inputExample": "client.request(\"thread/turns/list\", { threadId, limit: 50, sortDirection: \"desc\", itemsView: \"full\" })",
-                "outputExample": "{ \"data\": [{ \"id\": \"turn-id\", \"status\": \"completed\", \"items\": [] }], \"nextCursor\": null }"
-              },
-              {
-                "name": "turn/start",
-                "input": "{ threadId, input: UserInput[] }",
-                "output": "{ turn: Turn }",
-                "description": "向项目任务 Agent 的 thread 发送新用户消息。",
-                "inputExample": "client.request(\"turn/start\", { threadId, input: [{ type: \"text\", text: message, text_elements: [] }] })",
-                "outputExample": "{ \"turn\": { \"id\": \"turn-id\", \"status\": \"inProgress\" } }"
-              },
-              {
-                "name": "turn notifications",
-                "input": "JSON-RPC notifications received on stdout",
-                "output": "notification events",
-                "description": "接收 turn 更新通知并转发到项目事件流，供只读工作台订阅。",
-                "inputExample": "client.onNotification(({ method, params }) => handle(method, params))",
-                "outputExample": "{ \"method\": \"turn/completed\", \"params\": { \"threadId\": \"thread-id\", \"turn\": { \"status\": \"completed\" } } }"
-              }
-            ],
-            "scope": "external",
-            "callers": [
-              {
-                "domainId": "project-agent"
-              }
-            ]
-          }
-        ]
-      },
       {
         "id": "github-history-provider",
         "name": "GitHub 历史版本服务",
@@ -365,8 +250,13 @@
         "id": "project-test-runner",
         "name": "被测项目测试进程",
         "interfaces": []
+      },
+      {
+        "id": "external-agent",
+        "name": "外部 Agent",
+        "interfaces": []
       }
     ]
   },
-  "purposeMarkdown": "019 Superwork 是人和 Agent 共同规划、执行并核验项目工作的工作台。项目目标、里程碑、当前任务、决策和文档结构集中保存；Agent 可按任务协作，人员可查看进度、项目关系与测试证据。"
+  "purposeMarkdown": "019 Superwork 是人和外部 Agent 共同维护项目记录与验证证据的工作台。Roadmap、里程碑、任务目标、决策、验收标准和验收证据保存在项目文档中；外部 Agent 通过 Superwork MCP 读取并更新这些记录，工作台负责呈现当前状态、项目结构和测试结果。"
 }

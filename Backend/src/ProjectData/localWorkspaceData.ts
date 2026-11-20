@@ -242,6 +242,9 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
       if (path.isAbsolute(normalized) || /^[a-zA-Z]:/u.test(normalized) || normalized.split("/").some(part => !part || part === "." || part === "..") || /[*?\[\]{}]/u.test(normalized)) {
         throw new Error(`${source}: files 必须是工作目录内的明确相对路径`);
       }
+      if (!normalized.startsWith("Test/")) {
+        throw new Error(`${source}: automated 测试文件必须位于大小写精确的 Test/ 目录中`);
+      }
       return normalized;
     });
     if (new Set(files).size !== files.length) throw new Error(`${source}: 测试文件不能重复`);
@@ -624,13 +627,40 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+  for (const environment of environmentData) {
+    try {
+      const entries = await readdir(path.join(projectDir, environment.name), { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory() && /^(?:test|tests)$/iu.test(entry.name) && entry.name !== "Test") {
+          rootWarnings.push(`Environment「${environment.name}」的测试目录「${entry.name}」大小写或名称不符合唯一规范；应使用 Test/`);
+        }
+      }
+    } catch {
+      // The Environment root diagnostic above already reports missing roots.
+    }
+    for (const domain of environment.domains) {
+      for (const source of domain.sourceInventory) {
+        const relative = source.path.slice(`${environment.name}/src/${domain.name}/`.length);
+        const segments = relative.split("/");
+        const misplacedTestPath = segments.some(segment => /^(?:test|tests)$/iu.test(segment))
+          || /(?:^|[._-])(?:test|spec)[._-][^/]+$/iu.test(segments.at(-1) || "");
+        if (misplacedTestPath) {
+          rootWarnings.push(`测试源码「${source.path}」位于生产源码树；测试源码及专属支持材料应放在「${environment.name}/Test/」`);
+        }
+      }
+    }
+  }
   project.projectGraph.domains = project.projectGraph.domains.map(graphDomain => {
     const domain = domainById.get(graphDomain.id);
     return domain?.vendorModules ? { ...graphDomain, vendorModules: domain.vendorModules } : graphDomain;
   });
   const validationCatalog = domainById.get("project-validation")?.testCatalog;
   if (validationCatalog) {
+    const environmentRootNames = new Set(environmentData.map(environment => environment.name));
     for (const entry of [...validationCatalog.interfaces, ...validationCatalog.domains, ...validationCatalog.environments, ...validationCatalog.project]) {
+      if (entry.execution === "automated" && !environmentRootNames.has(entry.workingDirectory)) {
+        interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」的 workingDirectory 必须精确指向所属 Environment 根目录`);
+      }
       for (const target of entry.targets) {
         const exists = target.kind === "project" ? target.id === project.id
           : target.kind === "environment" ? environmentData.some(environment => environment.id === target.id)
@@ -760,6 +790,29 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   }
   for (const external of project.projectGraph.externalEnvironments) {
     if (!usedExternalEnvironmentIds.has(external.id)) rootWarnings.push(`外部 Environment「${external.name}」没有连接任何 Interface`);
+  }
+  for (const environment of environmentData) {
+    try {
+      const entries = await readdir(path.join(projectDir, environment.name), { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory() && /^(?:test|tests)$/iu.test(entry.name) && entry.name !== "Test") {
+          rootWarnings.push(`Environment「${environment.name}」的测试目录「${entry.name}」大小写或名称不符合唯一规范；应使用 Test/`);
+        }
+      }
+    } catch {
+      // The Environment root diagnostic already reports missing Environment directories.
+    }
+    for (const domain of environment.domains) {
+      const domainPrefix = `${environment.name}/src/${domain.name}/`;
+      for (const source of domain.sourceInventory) {
+        const relative = source.path.slice(domainPrefix.length);
+        const segments = relative.split("/");
+        if (segments.some(segment => /^(?:test|tests)$/iu.test(segment))
+          || /(?:^|[._-])(?:test|spec)[._-][^/]+$/iu.test(segments.at(-1) || "")) {
+          rootWarnings.push(`测试源码「${source.path}」位于生产源码树；测试源码及专属支持材料应放在「${environment.name}/Test/」`);
+        }
+      }
+    }
   }
   const domainRelations = calls.flatMap(call => {
     if (!call.callerDomainId || call.callerDomainId === call.definitionDomainId) return [];

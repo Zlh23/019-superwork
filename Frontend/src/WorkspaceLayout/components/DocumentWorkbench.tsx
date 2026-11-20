@@ -20,7 +20,6 @@ import {WorkspaceSplit} from "../../shared/workspaceSplit";
 import {colorsForDomains} from "../../ProjectExplorer/domainColors";
 import { DiagnosticsConsolePanel } from "./DiagnosticsConsolePanel";
 import { RoadmapPanel } from "./RoadmapPanel";
-import { ProjectAgentSettingsWindow } from "./ProjectAgentSettingsWindow";
 import type { CurrentVersionDocumentReference } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { ProjectDocumentComparisonSnapshot } from "../../../../Backend/src/ProjectData/projectDocumentComparison";
 import { compareEntity } from "../../ProjectExplorer/documentComparison";
@@ -78,7 +77,6 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
 
 function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const workspace=useProjectWorkspace(initialProjects,initialListError);
-  const [agentSettingsOpen,setAgentSettingsOpen]=useState(false);
   const payload=workspace.project;
   const scopedEnvironments=payload?.environments || [];
   const navigation=useDocumentFocus(workspace.selected,scopedEnvironments,Boolean(payload));
@@ -230,9 +228,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
   const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   const projectToolbar=<div className="workbench-task-toolbar workbench-global-toolbar" role="toolbar" aria-label="项目工具栏">
-    <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{setAgentSettingsOpen(false);clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
+    <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
     <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
-    <button type="button" className="project-agent-trigger" onClick={()=>setAgentSettingsOpen(true)} aria-label="Agent 配置">Agent</button>
   </div>;
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
@@ -284,6 +281,5 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         </section>
       </section>
     </WorkspaceSplit>
-    {agentSettingsOpen ? <ProjectAgentSettingsWindow onClose={()=>setAgentSettingsOpen(false)}/> : null}
   </div>;
 }

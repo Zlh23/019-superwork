@@ -6,7 +6,6 @@ import { GET as getProject } from "./http/routes/project/route";
 import { GET as getProjectSource } from "./http/routes/project/source/route";
 import { GET as getProjectEvents } from "./http/routes/project/events/route";
 import { GET as getProjectComparison } from "./http/routes/project/document-comparison/route";
-import { GET as getProjectAgent, PUT as updateProjectAgent } from "./http/routes/project/agent/route";
 import { GET as getRoadmap } from "./http/routes/roadmap/route";
 import { GET as getTestRuns, POST as postTestRun } from "./http/routes/test-runs/route";
 import { GET as getCurrentTestStatus } from "./http/routes/test-runs/current/route";
@@ -20,7 +19,6 @@ const handlers: Record<string, Partial<Record<string, Handler>>> = {
   "/api/project/source": { GET: getProjectSource },
   "/api/project/events": { GET: getProjectEvents },
   "/api/project/document-comparison": { GET: getProjectComparison },
-  "/api/project/agent": { GET: getProjectAgent, PUT: updateProjectAgent },
   "/api/roadmap": { GET: getRoadmap },
   "/api/test-runs": { GET: getTestRuns, POST: postTestRun },
   "/api/test-runs/current": { GET: getCurrentTestStatus },

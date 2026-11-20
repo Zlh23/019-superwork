@@ -84,6 +84,10 @@ export function graphExternalProviderInterfaceNodeId(environmentId: string, inte
   return `external-provider-interface:${encodeURIComponent(environmentId)}:${encodeURIComponent(interfaceId)}`;
 }
 
+export function graphPeerInterfaceNodeId(peerId: string, interfaceId: string) {
+  return `peer-interface:${encodeURIComponent(peerId)}:${encodeURIComponent(interfaceId)}`;
+}
+
 // Matches the shared --font-compact typography token used by SVG labels.
 export const GRAPH_LABEL_FONT_SIZE = 10;
 export const GRAPH_LABEL_LINE_HEIGHT = 13;

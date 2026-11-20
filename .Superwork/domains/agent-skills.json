@@ -1,0 +1,28 @@
+{
+  "id": "agent-skills",
+  "environmentId": "agent",
+  "name": "AgentSkills",
+  "intro": "保存面向外部 Agent 的可复用工作流与动作 Skill。Skills 描述审查、实现、文档更新、测试证据、协作和发布准备等工作方法；项目的当前目标、决策、验收标准及证据仍记录在 Superwork Roadmap/Plan。外部 Agent 按根目录 AGENTS.md 和任务需要读取对应 Skill，通过 Superwork MCP 操作项目记录。此 Domain 记录外部 Agent 可用的指导内容，不代表 019 内部托管 Agent。",
+  "data": [],
+  "features": [
+    {
+      "id": "external-agent-skill-catalog",
+      "title": "外部 Agent Skills 与任务上下文",
+      "sections": [
+        {
+          "title": "存放与发现",
+          "contentMarkdown": "每项可复用 Skill 存放在 `Agent/src/AgentSkills/<skill-name>/SKILL.md`，并由本 Domain 的源码清单记录。根目录 `AGENTS.md` 指定 Skill 的查找位置和按任务选择方式；`superwork-flow-router` 按任务意图选择工作流，再加载所需动作 Skill。外部 Agent 读取 Skill 文件后按其中步骤执行。"
+        },
+        {
+          "title": "职责边界",
+          "contentMarkdown": "本 Environment 表示外部 Agent 的使用环境，不是项目内的 Agent 服务。Skill 记录可复用的工作方法；Roadmap/Plan 记录项目当前任务、目标、决策、验收标准和证据。外部 Agent 通过 Superwork MCP 读取或更新项目记录；019 不启动内部项目 Agent，也不管理 thread、写入锁、会话状态或模型配置。"
+        },
+        {
+          "title": "Skill 分类",
+          "contentMarkdown": "当前 Skill 分为可复用工作流（`superwork-flow-*`）与具体动作（`superwork-action-*`）两层。工作流选择和组合动作；动作指导具体操作。当前目录包含 9 个工作流和 13 个动作 Skill，均属于外部 Agent 的项目维护能力。"
+        }
+      ]
+    }
+  ],
+  "interfaces": []
+}

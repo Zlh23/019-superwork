@@ -15,7 +15,6 @@ import {
   type ProjectPatch,
 } from "./documentWriteService";
 import { projectSearchTypes, searchProject } from "./projectSearch";
-import { projectAgentService } from "./projectAgentService";
 
 const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
@@ -219,26 +218,6 @@ export function registerSuperworkMcpTools(server: McpServer): void {
         }
         const response = await readEntity(projectKey, target as EntityTarget);
         return textResult({ entity: response.entity });
-      } catch (error) {
-        return toolError(error);
-      }
-    },
-  );
-
-  server.registerTool(
-    "send_project_agent_message",
-    {
-      title: "委派任务给项目 Agent",
-      description: "把主对话中的当前 Plan 任务发送到该任务专属的持久 Codex CLI thread，并等待该轮答复。thread 按 projectKey 和 taskId 隔离。",
-      inputSchema: z.object({
-        projectKey: z.string().min(1).max(200).describe("项目目录 ID，例如 019-superwork"),
-        taskId: z.string().min(1).max(200).describe("当前 Plan 任务的稳定 ID"),
-        message: z.string().trim().min(1).max(20_000).describe("交给该项目 Agent 的任务与必要上下文"),
-      }).strict(),
-    },
-    async ({ projectKey, taskId, message }) => {
-      try {
-        return textResult(await projectAgentService.sendMessage(projectKey, taskId, message));
       } catch (error) {
         return toolError(error);
       }

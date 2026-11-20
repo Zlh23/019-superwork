@@ -2,7 +2,7 @@
   "id": "project-data",
   "environmentId": "backend",
   "name": "ProjectData",
-  "intro": "负责本机项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Plan，通过 Backend HTTP API 与本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。比较模式开启时按需读取上一已发布 Tag 的不可变文档快照，供工作台比较右侧文档；不读取源码正文用于版本比较。向 Frontend 工作台提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
+  "intro": "负责本机项目数据：发现项目、读取并校验 Superwork 文档快照、维护文件变更订阅、读取源码及 Roadmap/Plan，通过 Backend HTTP API 与本机 MCP 原子更新项目资料，并提供项目文档关键词与语义混合搜索。比较模式开启时按需读取上一已发布 Tag 的不可变文档快照，供工作台比较右侧文档；不读取源码正文用于版本比较。项目任务与里程碑作为外部 Agent 共用的持久上下文，MCP 提供读取和局部更新能力；本 Domain 不管理 Agent thread、模型配置或会话状态。向 Frontend 工作台提供项目列表、加载状态、快照与计划窗口所需数据；不负责图表与详情呈现。",
   "data": [
     {
       "id": "local-project-catalog",
@@ -425,76 +425,6 @@
         }
       ],
       "descriptionMarkdown": "比较模式按当前版本选择读取单个不可变 Superwork 文档快照：选择本地当前版本时读取紧邻的上一已发布 Tag；选择历史版本时读取该 Tag，以便与当前工作区比较。只读取项目、Environment、Domain 文档及计划快照，不读取源码正文。"
-    },
-    {
-      "id": "project-agent-thread-assignment",
-      "title": "项目 Agent 会话索引",
-      "subtitle": "projectKey → projectPath + taskId → Codex threadId",
-      "descriptionMarkdown": "Backend 用户状态目录中的任务级索引文件 `project-agent-task-threads.json`，不写入源码仓库或项目文档。Windows 路径为 `%LOCALAPPDATA%/019 Superwork/state/019-superwork/project-agent-task-threads.json`；其他平台使用 `$XDG_STATE_HOME/019-superwork/project-agent-task-threads.json`，未设置时为 `~/.local/state/019-superwork/project-agent-task-threads.json`。每个 projectKey 对应已验证的项目根目录 projectPath，并以当前 Plan 的稳定 taskId 为键保存 threadId 与最近成功创建/恢复时间；不同任务拥有独立 Codex thread。索引不保存对话内容、提示词或源码，对话历史由 Codex app-server 持久化。",
-      "fields": [
-        {
-          "name": "schemaVersion",
-          "type": "number",
-          "required": true,
-          "description": "当前索引结构版本，值为 2。"
-        },
-        {
-          "name": "projects",
-          "type": "Record<projectKey, ProjectThreads>",
-          "required": true,
-          "description": "项目索引映射；每个值包含 projectPath 与 tasks 字典。"
-        },
-        {
-          "name": "ProjectThreads.projectPath",
-          "type": "string",
-          "required": true,
-          "description": "解析并校验得到的项目根目录；恢复任务 thread 时必须与当前路径一致。"
-        },
-        {
-          "name": "ProjectThreads.tasks",
-          "type": "Record<taskId, ProjectTaskThread>",
-          "required": true,
-          "description": "以当前 Plan 稳定 taskId 为键的任务会话字典。"
-        },
-        {
-          "name": "ProjectTaskThread.threadId",
-          "type": "string",
-          "required": true,
-          "description": "Codex app-server 持久 thread 标识。"
-        },
-        {
-          "name": "ProjectTaskThread.updatedAt",
-          "type": "ISO-8601 datetime",
-          "required": true,
-          "description": "该任务 thread 最近一次成功登记或更新的时间。"
-        }
-      ]
-    },
-    {
-      "id": "global-project-agent-configuration",
-      "title": "全局项目 Agent 配置",
-      "subtitle": "schemaVersion · model · reasoningEffort",
-      "descriptionMarkdown": "Backend 用户状态目录中的独立全局配置文件，与按项目/任务保存的 thread 索引分开。配置应用于现有和新建的所有项目 Agent thread。文件由临时文件原子替换写入并使用受限文件权限。\n\n文件名为 `project-agent-threads.json.agent-configuration.json`，位于 Backend 状态目录下的 `019-superwork/`：Windows 使用 `%LOCALAPPDATA%/019 Superwork/state/019-superwork/`；其他平台使用 `$XDG_STATE_HOME/019-superwork/`，未设置 XDG_STATE_HOME 时为 `~/.local/state/019-superwork/`。",
-      "fields": [
-        {
-          "name": "schemaVersion",
-          "type": "number",
-          "required": true,
-          "description": "配置结构版本，当前为 1。"
-        },
-        {
-          "name": "configuration.model",
-          "type": "string",
-          "required": true,
-          "description": "当前 Codex app-server 可用模型列表中的模型 ID。"
-        },
-        {
-          "name": "configuration.reasoningEffort",
-          "type": "string",
-          "required": true,
-          "description": "所选模型支持的推理强度。"
-        }
-      ]
     }
   ],
   "features": [
@@ -697,24 +627,6 @@
           "contentMarkdown": "通过 `GET /api/project/document-comparison` 按需为比较模式提供一个历史快照。关闭比较模式时不请求该接口。版本列表默认只取上一 Tag 的摘要；显式请求更早 Tag 时只列 Tag 与提交信息，只有选中某 Tag 才加载该版本 Plan 或文档。比较只呈现右侧项目文档差异，不比较项目里程、当前 Plan 或源码。历史 Tag 不存在、文档缺失/无效或文档超过读取限制时返回错误，不伪造空快照。"
         }
       ]
-    },
-    {
-      "id": "project-agent-conversations",
-      "title": "项目专属 Agent 对话",
-      "sections": [
-        {
-          "title": "项目会话",
-          "contentMarkdown": "每个当前 Plan 任务分别绑定自己的 Codex thread；一个项目可以有多个任务对话，但一个任务在同一时刻只对应一个 thread。项目目录 ID 与 taskId 到 threadId 的映射保存在 Backend 用户状态目录，不写入源码仓库或项目文档。执行任务时以已校验的项目根目录作为工作目录，切换任务不会混用对话历史。"
-        },
-        {
-          "title": "Codex CLI 运行",
-          "contentMarkdown": "Backend 通过 Codex CLI app-server 管理每个任务的持久对话。发送任务消息时由写入连接创建或恢复对应 thread 并启动 turn；查看对话的连接保持只读，只使用 thread/turns/list 读取历史，不调用 thread/read、thread/resume 或 thread/start。每轮对话保留完整历史；Agent turn 不设整体执行超时。唯一的全局模型与推理强度配置从 app-server 动态模型选项校验后持久化，并应用于所有登记的任务 thread；应用失败会向配置界面报告并在后续恢复或发送时重试。CLI 不可用、协议请求失败或本轮执行失败时返回明确状态。"
-        },
-        {
-          "title": "工作台与项目委派",
-          "contentMarkdown": "当前 Plan 的每个任务详情提供独立 Agent 页签。工作台从任务 thread 读取完整历史，并每秒通过 thread/turns/list 轮询新增内容，经 SSE 更新多个只读观察者；外部 Codex 客户端可继续写入同一 thread。历史分页在游标边界出现重复 turn ID 时只保留较新页中的记录；工作台合并 snapshot 与 SSE turn 更新时按稳定 turn ID 唯一化，并以同 ID 的最新内容和状态覆盖旧记录。工作过程归入该轮对应的项目 Agent 回复卡片；对话卡片默认折叠，约显示 4.5 行，展开卡片占据当前位置下方的剩余可用高度，并在卡片内部滚动。初次打开定位到最新内容；外层对话列表和卡片内部滚动分别保持自己的阅读位置，用户离开底部后不因新内容跳动。私有推理和原始工具输出不进入事件流。Superwork MCP 的 send_project_agent_message 接收 projectKey 与 taskId，将主对话的具体任务送入对应 thread 并等待本轮答复。"
-        }
-      ]
     }
   ],
   "interfaces": [
@@ -722,7 +634,7 @@
       "id": "superwork-mcp-api",
       "title": "Superwork 文档 MCP",
       "subtitle": "POST /api/mcp · Backend HTTP",
-      "descriptionMarkdown": "## 描述\nBackend 在 `127.0.0.1:9666/api/mcp` 提供本机 Streamable HTTP MCP，为 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Plan 更新、测试控制与项目混合搜索。Frontend 不承载 MCP 业务逻辑，只代理 `/api/mcp` 到 Backend。新项目先用 `initialize_project_documents` 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中英文关键词与语义召回，返回可定位摘录；源码按需读取，搜索不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Backend 串行校验并提交文档。\n\n## 输入\nStreamable HTTP JSON-RPC 请求；方法为 `initialize`、`tools/list` 或 `tools/call`。工具调用输入由当次 MCP Schema 定义，包括 `projectKey`、目标实体与局部补丁。\n\n## 输出\nMCP JSON-RPC 响应封装的工具结果；读取操作返回紧凑项目数据，写入操作返回变更项与结构诊断。无效参数或文档校验失败会返回工具错误，不提交无效文档。\n\n## 输入示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": { \"name\": \"read_project_map\", \"arguments\": { \"projectKey\": \"019-superwork\", \"includeDiagnostics\": true } } }\n```\n\n## 输出示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"result\": { \"content\": [{ \"type\": \"text\", \"text\": \"{\\\"project\\\":{\\\"id\\\":\\\"019-superwork\\\"},\\\"diagnostics\\\":{\\\"errors\\\":[],\\\"warnings\\\":[]}}\" }] } }\n```",
+      "descriptionMarkdown": "## 描述\nBackend 在 `127.0.0.1:9666/api/mcp` 提供本机 Streamable HTTP MCP，为外部 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Plan 更新、测试控制与项目混合搜索。Frontend 不承载 MCP 业务逻辑，只代理 `/api/mcp` 到 Backend。新项目先用 `initialize_project_documents` 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中英文关键词与语义召回，返回可定位摘录；源码按需读取，搜索不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Backend 串行校验并提交文档。\n\n## 输入\nStreamable HTTP JSON-RPC 请求；方法为 `initialize`、`tools/list` 或 `tools/call`。工具调用输入由当次 MCP Schema 定义，包括 `projectKey`、目标实体与局部补丁。\n\n## 输出\nMCP JSON-RPC 响应封装的工具结果；读取操作返回紧凑项目数据，写入操作返回变更项与结构诊断。无效参数或文档校验失败会返回工具错误，不提交无效文档。\n\n## 输入示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": { \"name\": \"read_project_map\", \"arguments\": { \"projectKey\": \"019-superwork\", \"includeDiagnostics\": true } } }\n```\n\n## 输出示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"result\": { \"content\": [{ \"type\": \"text\", \"text\": \"{\\\"project\\\":{\\\"id\\\":\\\"019-superwork\\\"},\\\"diagnostics\\\":{\\\"errors\\\":[],\\\"warnings\\\":[]}}\" }] } }\n```",
       "operations": [
         {
           "name": "list_projects",
@@ -738,7 +650,7 @@
           "output": "ProjectMap",
           "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引。includeGraph 中，Domain 定义的 Interface 与调用方关系列在 graph.interfaces；外部 Environment 自己提供的 Interface 连同调用方列在对应 externalEnvironments.interfaces。includeDiagnostics 按需展开诊断。",
           "inputExample": "{ projectKey: \"019-superwork\", scope: { kind: \"domain\", id: \"project-data\" }, includeGraph: true, includeDiagnostics: false }",
-          "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"codex-cli-app-server\", \"interfaces\": [{ \"id\": \"codex-cli-app-server\", \"callers\": [{ \"domainId\": \"project-agent\" }] }] }], \"interfaces\": [{ \"interfaceId\": \"superwork-mcp-api\", \"definitionDomainId\": \"project-data\", \"callers\": [{ \"domainId\": \"project-agent\" }] }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
+          "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"external-agent\", \"interfaces\": [{ \"id\": \"superwork-mcp-api\", \"callers\": [{ \"externalEnvironmentId\": \"external-agent\" }] }] }], \"interfaces\": [{ \"interfaceId\": \"superwork-mcp-api\", \"definitionDomainId\": \"project-data\", \"callers\": [{ \"externalEnvironmentId\": \"external-agent\" }] }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
         },
         {
           "name": "read_entity",
@@ -753,7 +665,7 @@
           "input": "{ projectKey, changes }",
           "output": "{ ok, changed, operations, diagnostics: { errors, warnings } }",
           "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields。Domain 定义的 Interface 用 upsert_entity 并绑定实际调用方；外部服务提供的 Interface 直接写在 set_external_environments 对应 Environment 的 interfaces 数组中，并列出调用方 Domain。",
-          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_external_environments\", externalEnvironments: [{ id: \"codex-cli-app-server\", name: \"Codex CLI app-server\", interfaces: [{ id: \"codex-cli-app-server\", title: \"Codex CLI app-server JSON-RPC\", subtitle: \"stdio · newline-delimited JSON-RPC\", descriptionMarkdown: \"## 描述\\n由 Codex CLI app-server 提供。\", operations: [...], callers: [{ domainId: \"project-agent\" }] }] }] }] }",
+          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_external_environments\", externalEnvironments: [{ id: \"external-agent\", name: \"外部 Agent\", interfaces: [{ id: \"external-agent-superwork-mcp\", title: \"Superwork MCP 客户端\", subtitle: \"POST /api/mcp · MCP\", descriptionMarkdown: \"## 描述\\n外部 Agent 通过 Superwork MCP 读取和更新任务上下文。\", operations: [...], callers: [{ domainId: \"project-validation\" }] }] }] }] }",
           "outputExample": "{ ok: true, changed: [{ kind: \"domain\", id: \"project-data\" }], operations: 1, diagnostics: { errors: 0, warnings: 0 } }"
         },
         {
@@ -846,55 +758,6 @@
           "outputExample": "undefined"
         }
       ]
-    },
-    {
-      "id": "project-agent-conversation",
-      "title": "项目 Agent 对话",
-      "subtitle": "GET/PUT /api/project/agent · SSE · send_project_agent_message",
-      "descriptionMarkdown": "## 描述\n为工作台、主 Agent 和全局配置窗口提供任务级 Codex 对话能力。Backend 只接受已登记项目目录与当前 Plan taskId，并将每个 thread 固定绑定到解析后的项目根目录。工作台读取和订阅保持只读：thread/turns/list 轮询历史并经 SSE 发布可见输入、工作摘要、最终答复和错误，不恢复或启动 thread。主 Agent 委派通过独立写入路径执行并返回最终结果。全局模型配置与任务会话通过本机 HTTP API 共享。\n\n## 输入\n读取使用 `{ projectKey, taskId }`，实时订阅附加 `events=1`；模型设置使用 JSON `{ model, reasoningEffort }`。\n\n## 输出\n读取返回会话状态和 turns；订阅返回 text/event-stream；配置更新返回已保存的全局模型配置。无效任务返回 400，Codex CLI 不可用返回 503。\n\n## 输入示例\n```json\n{ \"method\": \"GET\", \"path\": \"/api/project/agent?projectKey=019-superwork&taskId=split-core-frontend-backend-environments\" }\n```\n\n## 输出示例\n```json\n{ \"threadReady\": true, \"turns\": [{ \"id\": \"turn-1\", \"status\": \"completed\" }] }\n```",
-      "operations": [
-        {
-          "name": "读取项目对话",
-          "input": "{ projectKey: string, taskId: string }",
-          "output": "{ projectKey: string, taskId: string, projectName: string, threadId: string | null, turns: Array<{ id: string, timestamp: number | null, status: \"completed\" | \"inProgress\" | \"failed\", userMessages: Array<{ id: string, text: string }>, workItems: Array<{ id: string, text: string, status: \"running\" | \"completed\" | \"failed\" }>, finalAnswer: string }> }",
-          "description": "GET /api/project/agent?projectKey=…&taskId=…。projectKey 与 taskId 必须指向已登记项目的当前 Plan 任务。工作台只读对应任务 thread 的历史，不取得写入权。",
-          "inputExample": "{ \"projectKey\": \"019-superwork\", \"taskId\": \"live-project-agent-feed-and-layout\" }",
-          "outputExample": "{ \"projectKey\": \"019-superwork\", \"taskId\": \"live-project-agent-feed-and-layout\", \"projectName\": \"019 Superwork\", \"threadId\": \"thread-example-019-superwork\", \"turns\": [{ \"id\": \"turn_01\", \"status\": \"completed\", \"userMessages\": [{ \"id\": \"msg_01\", \"text\": \"读取当前 Plan\" }], \"workItems\": [{ \"id\": \"item_01\", \"text\": \"读取项目地图\", \"status\": \"completed\" }], \"finalAnswer\": \"我已读取当前 Plan。\", \"timestamp\": 1793836800 }] }"
-        },
-        {
-          "name": "订阅项目对话事件",
-          "input": "{ projectKey: string, taskId: string }",
-          "output": "text/event-stream",
-          "description": "GET /api/project/agent?projectKey=…&taskId=…&events=1。以 SSE 订阅该 Plan 任务的对话；服务端观察者通过 thread/turns/list 只读轮询历史并发送变化事件，不恢复或启动 thread。事件包含 snapshot、turn、status、workItem、workDelta、finalDelta、done 或 error；工作过程只含可见进度和操作摘要，不发送私有推理。",
-          "inputExample": "{ \"projectKey\": \"019-superwork\", \"taskId\": \"live-project-agent-feed-and-layout\" }",
-          "outputExample": "event: message\\ndata: { \"type\": \"workDelta\", \"itemId\": \"item_01\", \"text\": \"正在读取项目计划\" }\\n\\nevent: message\\ndata: { \"type\": \"finalDelta\", \"itemId\": \"item_02\", \"text\": \"当前 Plan 已读取。\" }\\n\\nevent: message\\ndata: { \"type\": \"done\", \"turnId\": \"turn_01\", \"status\": \"completed\", \"reply\": \"当前 Plan 已读取。\" }"
-        },
-        {
-          "name": "主对话委派项目任务",
-          "input": "{ projectKey: string, taskId: string, message: string }；message 去除首尾空格后为 1–20,000 个字符",
-          "output": "{ projectKey: string, threadId: string, status: \"completed\", reply: string }；失败时返回 MCP tool error",
-          "description": "MCP 工具 send_project_agent_message。主对话将具体 Plan 任务发送到 projectKey 与 taskId 对应的持久 Codex thread，并等待该轮答复。不同任务使用独立 thread。项目或任务无效、Codex CLI 不可用或本轮执行失败时返回明确的 MCP 工具错误。",
-          "inputExample": "{ \"projectKey\": \"014-windows-remote-mcp\", \"taskId\": \"update-remote-mcp-docs\", \"message\": \"读取当前任务 Plan 并完成它。\" }",
-          "outputExample": "{ \"projectKey\": \"014-windows-remote-mcp\", \"threadId\": \"thread-example-014-windows-remote-mcp\", \"status\": \"completed\", \"reply\": \"已检查项目任务。当前没有未完成的任务。\" }"
-        },
-        {
-          "name": "读取全局 Agent 模型配置",
-          "input": "GET /api/project/agent?settings=1",
-          "output": "{ models: Array<{ model: string, displayName: string, description: string, reasoningEfforts: Array<{ effort: string, description: string }>, defaultReasoningEffort: string, isDefault: boolean }>, configuration: { model: string, reasoningEffort: string } | null, isSaved: boolean, hasInvalidSavedConfiguration: boolean }",
-          "description": "读取本机 app-server 当前可用模型、各模型支持的推理强度与唯一全局 Agent 配置。未保存或已失效配置时返回当前推荐值。",
-          "inputExample": "{ \"method\": \"GET\", \"path\": \"/api/project/agent?settings=1\" }",
-          "outputExample": "{ \"models\": [{ \"model\": \"codex-test\", \"displayName\": \"Codex Test\", \"description\": \"A local model\", \"reasoningEfforts\": [{ \"effort\": \"medium\", \"description\": \"Balanced\" }], \"defaultReasoningEffort\": \"medium\", \"isDefault\": true }], \"configuration\": { \"model\": \"codex-test\", \"reasoningEffort\": \"medium\" }, \"isSaved\": true, \"hasInvalidSavedConfiguration\": false }"
-        },
-        {
-          "name": "保存全局 Agent 模型配置",
-          "input": "PUT /api/project/agent { model: string, reasoningEffort: string }",
-          "output": "{ configuration: { model: string, reasoningEffort: string }, isSaved: true, applied: Array<{ projectKey: string, taskId: string }>, failed: Array<{ projectKey: string, taskId: string, reason: string }> }",
-          "description": "将唯一全局模型与推理强度配置持久化，并逐一应用到所有已登记任务 thread；所选模型和推理强度须来自当前 app-server 选项。应用失败的任务及原因返回给调用方，后续恢复或发送时重试。",
-          "inputExample": "{ \"method\": \"PUT\", \"path\": \"/api/project/agent\", \"body\": { \"model\": \"codex-test\", \"reasoningEffort\": \"medium\" } }",
-          "outputExample": "{ \"configuration\": { \"model\": \"codex-test\", \"reasoningEffort\": \"medium\" }, \"isSaved\": true, \"applied\": [{ \"projectKey\": \"019-superwork\", \"taskId\": \"live-project-agent-feed-and-layout\" }], \"failed\": [] }"
-        }
-      ],
-      "scope": "external"
     },
     {
       "id": "frontend-backend-http-api",
@@ -994,38 +857,6 @@
           "description": "读取当前版本或所选历史 Tag 的上一版本文档快照。",
           "inputExample": "GET /api/project/document-comparison?projectKey=019-superwork&tag=alpha-2.3",
           "outputExample": "{ \"previous\": { \"project\": {}, \"environments\": [] } }"
-        },
-        {
-          "name": "readAgentConversation",
-          "input": "GET /api/project/agent?projectKey={projectKey}&taskId={taskId}",
-          "output": "Project task Agent conversation",
-          "description": "只读读取指定 Plan 任务的 Codex thread 对话快照。",
-          "inputExample": "GET /api/project/agent?projectKey=019-superwork&taskId=consolidate-project-interface-contracts",
-          "outputExample": "{ \"threadReady\": true, \"turns\": [] }"
-        },
-        {
-          "name": "watchAgentConversation",
-          "input": "GET /api/project/agent?projectKey={projectKey}&taskId={taskId}&events=1 (text/event-stream)",
-          "output": "Project task Agent event stream",
-          "description": "订阅指定 Plan 任务对话快照与增量事件。",
-          "inputExample": "GET /api/project/agent?projectKey=019-superwork&taskId=consolidate-project-interface-contracts&events=1",
-          "outputExample": "data: {\"type\":\"snapshot\",\"conversation\":{\"turns\":[]}}"
-        },
-        {
-          "name": "readGlobalAgentSettings",
-          "input": "GET /api/project/agent?settings=1",
-          "output": "Global Agent settings",
-          "description": "读取作用于所有项目任务 Agent 的全局模型与推理强度配置。",
-          "inputExample": "GET /api/project/agent?settings=1",
-          "outputExample": "{ \"model\": \"model-id\", \"reasoningEffort\": \"high\" }"
-        },
-        {
-          "name": "saveGlobalAgentSettings",
-          "input": "PUT /api/project/agent",
-          "output": "Saved global Agent settings",
-          "description": "保存全局模型与推理强度，并将配置应用到项目 Agent threads。",
-          "inputExample": "PUT /api/project/agent { \"model\": \"model-id\", \"reasoningEffort\": \"high\" }",
-          "outputExample": "{ \"model\": \"model-id\", \"reasoningEffort\": \"high\" }"
         },
         {
           "name": "receiveTestRunReport",

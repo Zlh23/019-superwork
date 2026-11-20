@@ -11,13 +11,13 @@
       {
         "id": "project-model-alignment",
         "title": "保持项目模型与代码实现对齐",
-        "details": "维护 Project、Environment、Domain、Feature、Data、Interface 与实际代码之间的对应关系；核对跨 Domain 运行时调用、外部依赖协议、HTTP/MCP 路由和持久化数据，并确保关系图如实表达提供方、调用方与边界。源码无法自动判定的语义缺口由 Agent 按可执行审查流程补查。",
-        "status": "in_progress"
+        "details": "维护 Project、Environment、Domain、Feature、Data、Interface 与实际代码之间的对应关系；核对跨 Domain 运行时调用、外部依赖协议、HTTP/MCP 路由和持久化数据，并确保关系图如实表达提供方、调用方与边界。外部 Agent 的 Skills 归属 Agent Environment 的 AgentSkills Domain，任务执行与验收事实保存在 Roadmap/Plan。源码无法自动判定的语义缺口由 Agent 按可执行审查流程补查。",
+        "status": "completed"
       },
       {
         "id": "automated-test-evidence",
         "title": "运行任意项目测试并采集可追溯证据",
-        "details": "Core 提供统一测试入口，但测试命令、测试文件和用例属于各自的 Superwork 项目。按 Interface、Domain、Environment 和 Project 选择范围，在被选项目目录运行其声明的自动化测试，采集诊断与输出并绑定该项目的源码状态，供工作台、MCP 和发布校验使用。",
+        "details": "Backend 提供统一测试入口；测试命令、测试文件和用例属于各自的 Superwork 项目。按 Interface、Domain、Environment 和 Project 选择范围，在被选项目目录运行其声明的自动化测试，采集诊断与输出并绑定该项目的源码状态，供工作台、MCP 和发布校验使用。",
         "status": "completed"
       },
       {
@@ -94,8 +94,8 @@
       },
       {
         "id": "agent-skill-role-separation",
-        "title": "分离主 Agent 与项目 Agent 职责",
-        "details": "将 Agent Environment 的 Skills 拆入主 Agent 与项目 Agent 两个 Domain。主 Agent 负责理解请求、组织委派上下文、通过项目 MCP 派发并汇总结果；项目 Agent 负责项目内的流程选择和具体维护动作。",
+        "title": "明确共享 Agent Skills 与任务记录职责",
+        "details": "可复用的外部 Agent 执行方法保存在 Agent Environment 的 AgentSkills Domain（Agent/src/AgentSkills），由外部 Agent 按 AGENTS.md 和任务需要读取；项目 Roadmap/Plan 保存共享任务目标、验收标准和证据。019 不创建或管理内部项目 Agent 会话、thread、模型配置或写入锁。",
         "status": "completed"
       },
       {
@@ -107,7 +107,7 @@
       {
         "id": "capability-routing-and-delegation",
         "title": "准确发现并路由已有能力",
-        "details": "主 Agent 先识别现有工具、Skill、目标项目与任务，再把工作交给正确的项目 Agent 或操作通道；范围、术语和用户纠正能持续保持一致。",
+        "details": "主 Agent 先识别现有工具、Skill、目标项目与任务，再选择合适的外部 Agent 或操作通道；任务范围、术语和用户纠正应持续保留在共享任务上下文中。",
         "status": "completed"
       },
       {
@@ -125,7 +125,7 @@
       {
         "id": "project-review-queue",
         "title": "让只读项目审查成为可复用的 Agent 技能",
-        "details": "将只读项目审查方法整理为 ProjectAgent 可按普通 Plan 任务调用的 Skill，复用现有项目文档、源码和测试证据读取能力；不增加审查队列、专用数据或独立审批系统。",
+        "details": "将只读项目审查方法整理为外部 Agent 可按普通 Plan 任务调用的 Skill，复用现有项目文档、源码和测试证据读取能力；审查安排记录在普通任务中，不增加专用队列、数据或审批系统。",
         "status": "completed"
       },
       {
@@ -142,8 +142,8 @@
       },
       {
         "id": "split-core-frontend-backend-environments",
-        "title": "拆分 Core 前后端运行环境",
-        "details": "将现有 Core Environment 拆分为 Frontend 与 Backend 两个 Environment。Frontend 负责工作台呈现与交互；Backend 负责本机项目数据、文档读写、测试执行和 Agent/MCP 服务。通过清晰接口连接两侧，并保持现有功能与工作流可用。",
+        "title": "拆分前后端运行环境",
+        "details": "将项目划分为 Frontend 与 Backend 两个 Environment。Frontend 负责工作台呈现与交互；Backend 负责本机项目数据、文档读写、测试执行和 MCP 服务。通过清晰接口连接两侧，并保持现有功能与工作流可用。",
         "status": "completed"
       },
       {
@@ -157,233 +157,112 @@
         "title": "完善工作台标签叠层与分隔条交互",
         "details": "让右侧纵向工作区标签以叠层方式覆盖 Domain 内容边缘，同时保持标签背景透出底层分隔线，并确保被覆盖区域的工作区分隔条仍可拖动。",
         "status": "in_progress"
+      },
+      {
+        "id": "environment-graph-use-021-space-layout",
+        "title": "让 Environment 图使用 021 空间布局",
+        "details": "019 的 Project 与 Environment 图均复用 021 公开的图组件与布局 Worker。Environment 图保留 Domain、Interface、边界关系及交互；Project 图不保存独立图数据，而是从所有 Environment 图归纳 Environment 关系后交给 021 渲染。",
+        "status": "in_progress"
+      },
+      {
+        "id": "project-test-source-directory",
+        "title": "统一项目测试源码目录",
+        "details": "测试源码及测试专属辅助文件集中在其所属 Environment 根目录的 Test/，并同步目录诊断、测试登记和执行路径。",
+        "status": "in_progress"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.4",
-      "summary": "拆分环境并补齐契约",
-      "overview": "将 Core 明确拆为 Frontend 与 Backend 两个 Environment，并补齐真实跨 Domain、HTTP 和外部服务契约以及独立持久化数据记录；通过静态检查和测试确保源码关系与项目文档一致。",
+      "tag": "alpha-2.5",
+      "summary": "021接入与文档核对",
+      "overview": "Alpha 2.5 当前交付包括：019 的 Project 与 Environment 图均使用 vendored 021 空间布局组件；统一项目测试源码目录；审查并修复当前实现与 Superwork 文档之间的过时或遗漏内容。每项交付均按任务验收标准核对，文档由 Superwork MCP 更新。",
       "milestoneIds": [
-        "split-core-frontend-backend-environments",
-        "project-model-alignment",
-        "environment-interface-ordering",
-        "adaptive-graph-space-layout",
-        "workbench-tab-overlay-and-splitter"
+        "environment-graph-use-021-space-layout",
+        "project-test-source-directory",
+        "project-model-alignment"
       ],
       "tasks": [
         {
-          "id": "split-core-frontend-backend-environments",
-          "title": "拆分 Core 前后端环境",
-          "details": "把当前 Core Environment 拆分为职责明确、源码归属清晰的 Frontend 与 Backend Environment。Frontend 负责工作台呈现和交互；Backend 负责本机项目数据、Superwork 文档读写、测试执行、Agent 对话和 MCP 服务。通过明确的运行接口连接两侧，保持当前项目工作流和用户可见行为。",
+          "id": "environment-graph-use-021-space-layout",
+          "title": "让 Project 与 Environment 图使用 021 的图布局组件",
+          "details": "Project 与 Environment 图均使用 vendored 021 公共 FreePortGraphCanvas 与其 Worker 布局。Environment 图以本地 Domain 为节点、Domain Interface 为所属节点的 Port、当前 Environment 为唯一 Group；对端 Environment 在容器外，跨环境边连接准确的 peer Interface Port。项目图不维护独立节点、边或布局数据，而是遍历所有 Environment 图、将 Domain 端点折叠到所属 Environment，并汇总去重后的 Environment 间关系。项目级关系使用 021 的 Node-to-Node Edge，直接从 Environment Node 边界出发，不创建用于连线的“关系”Port。保留 019 Environment 图的数据语义、选择行为及跨环境关系。",
           "milestoneIds": [
-            "split-core-frontend-backend-environments"
+            "environment-graph-use-021-space-layout"
           ],
           "acceptanceCriteria": [
-            "Superwork 文档中定义 Frontend 和 Backend 两个 Environment，并将每个 Domain、源码目录、Data、Feature、Interface 准确归属；无重复归属、悬空接口或循环依赖。",
-            "Frontend 只通过明确接口调用 Backend 能力；Backend 不导入或依赖 Frontend UI 模块。接口方向、输入输出和错误语义有可读文档。",
-            "本机启动、项目选择与切换、文档读取与编辑、图与源码查看、SSE 更新、测试执行、项目 Agent 对话、MCP 文档操作均保持可用。",
-            "前后端可按各自 Environment 边界独立验证；启动入口、配置、运行与开发说明能让维护者清楚如何启动和排查两侧。",
-            "受影响的 Interface、Domain、Environment 和项目级测试均有诊断与输出；typecheck、lint、项目完整测试和文档结构诊断通过。"
+            "Project 与 Environment 图生产路径均直接使用 vendored 021 的 FreePortGraphCanvas 包根导出并由组件内部 Worker 布局；Project 关系为 Node-to-Node Edge，不再使用旧项目图 ELK 布局或虚构“关系”Port。",
+            "两个图均按实际父容器测量布局尺寸并重算，不固定为 021 示例画布尺寸；019 通过已有布局区域完整填充组件。",
+            "Environment 图中每个 019 Domain 及其所有声明的 Interface 都作为 Node/Port 显示，即使无边也保留 Port；对端 Environment 位于唯一 Environment Group 外，跨环境关系连接具体 peer Interface Port。Project 图只从所有 Environment 图的关系归纳 Environment 节点和 Environment 间 Node Edge，不引入独立项目图数据或布局缓存，也不添加关系 Port。Environment 图选择能定位到对应 Environment、Domain 与 Interface，Project 图节点选择能定位到对应 Environment。",
+            "在 019 开发前端实际查看 Project 图及 Agent、Backend、Frontend 三个 Environment 图，记录图完整性、Port 锚点/Node 水平连接、跨边界路线和页面错误；定向回归覆盖 Environment 图数据适配与端口连接。",
+            "Environment 图中的普通一对一 Edge 始终显示从来源 Node 颜色渐变到目标 Node 颜色；仅扇出 Edge 的主干/分支使用各自正确的端点语义。",
+            "Edge 穿过 Domain Node 边界时，Node 外框对应位置以 Node 背景色留出与 Group 外框一致的断口，连线保持可见，Node 前景层不重新绘制并遮住断口。"
           ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [
-            {
-              "kind": "project"
-            }
-          ],
-          "acceptanceEvidence": [
-            "文档结构：项目定义 Agent、Frontend、Backend 三个 Environment；所有 Domain、接口绑定与项目图关系通过 MCP 核对，诊断 errors=0、warnings=0。",
-            "HTTP 边界：Frontend 所有 API route 仅代理 Backend；Backend 独立监听 127.0.0.1:9666。新增 Interface「Frontend–Backend HTTP API」记录路由、方向、输入输出、错误状态与示例。",
-            "运行验收：Backend 可独立启动；Frontend 可连接独立 Backend；浏览器首页、Backend 直连 API、Frontend 代理 API、MCP initialize/tools/list 与项目索引读取均返回成功。",
-            "测试：Backend 与 Frontend TypeScript 检查通过；Frontend ESLint 通过；Frontend 完整自动化测试 181/181 通过（Run ID `740d8a5b-3a63-4675-94f3-b217caac9f41`，报告绑定源码指纹）。测试包含独立 HTTP 边界和桌面入口检查。"
-          ]
-        },
-        {
-          "id": "consolidate-project-interface-contracts",
-          "title": "补齐项目接口与数据文档覆盖",
-          "details": "根据全仓只读审查结果，补齐真实跨 Domain 调用、HTTP 路由、外部运行时协议和独立持久化数据的 Superwork 记录。修复现有项目图诊断无法发现的源码到文档覆盖缺口，并通过有针对性的测试避免同类遗漏。保持已有接口聚合粒度，不为类型导入或同 Domain 内部函数伪造 Interface。",
-          "milestoneIds": [
-            "split-core-frontend-backend-environments",
-            "project-model-alignment"
-          ],
-          "acceptanceCriteria": [
-            "每个跨 Domain 的运行时调用都能追溯到唯一聚合 Interface 操作和正确调用方向；ProjectValidation 使用的 readProjectRoadmap、ProjectTestView 测试树/文档诊断操作、ProjectExplorer 被 WorkspaceLayout 直接使用的构树/配色/比较操作均有记录。类型专用导入不单独形成 Interface。",
-            "Frontend–Backend HTTP Interface 完整覆盖当前服务器实际注册且由前端调用的 method/path，包括 GET /api/test-runs/current 与 GET /api/test-runs/:runId；Agent 对话与测试报告入口仍由各自唯一 Interface 定义。",
-            "Codex CLI app-server、GitHub 历史 Tag/roadmap 读取和可选 Embedding HTTP 服务的外部调用协议、调用方及可选性在项目关系和契约中有准确记录；不存在把服务提供方画成调用方的方向错误。",
-            "ProjectData 的独立持久化数据均有 Data 记录；全局 Agent 模型/推理强度配置与任务 thread 索引分开说明，字段、位置与作用范围准确。",
-            "新增或修正的静态测试能发现本轮确认的反向遗漏：源码调用/路由存在而 Interface 操作或 Data 记录缺失；不把图结构诊断通过等同于源码覆盖完整。",
-            "受影响的 Interface、Domain、Environment 与项目级测试通过；文档结构诊断无 errors/warnings，MCP tools/list、Frontend 路由代理和公开 HTTP 行为与记录一致。"
-          ],
-          "status": "completed",
+          "status": "in_progress",
           "relatedDocuments": [
             {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
+              "kind": "environment",
+              "id": "frontend"
             },
             {
               "kind": "domain",
               "id": "project-explorer"
-            },
-            {
-              "kind": "domain",
-              "id": "project-test-view"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "project-data-runtime-services"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "frontend-backend-http-api"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "project-agent-conversation"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "superwork-mcp-api"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-explorer",
-              "id": "project-explorer-component-api"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-test-view",
-              "id": "test-window-component"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "project-agent-thread-assignment"
-            },
-            {
-              "kind": "data",
-              "domainId": "project-data",
-              "id": "global-project-agent-configuration"
             }
           ],
           "testTargets": [
             {
               "kind": "environment",
-              "id": "backend"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "domain",
-              "id": "project-test-view"
-            },
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "interface",
-              "id": "project-data-runtime-services"
-            },
-            {
-              "kind": "interface",
-              "id": "frontend-backend-http-api"
-            },
-            {
-              "kind": "interface",
-              "id": "project-agent-conversation"
-            },
-            {
-              "kind": "interface",
-              "id": "project-explorer-component-api"
-            },
-            {
-              "kind": "interface",
-              "id": "test-window-component"
-            },
-            {
-              "kind": "interface",
-              "id": "project-validation-test-runs"
-            },
-            {
-              "kind": "interface",
-              "id": "test-report-ingress"
-            },
-            {
-              "kind": "project"
-            },
-            {
-              "kind": "interface",
-              "id": "codex-cli-app-server"
-            },
-            {
-              "kind": "interface",
-              "id": "github-history-access"
-            },
-            {
-              "kind": "interface",
-              "id": "optional-embedding-http-api"
+              "id": "frontend"
             }
           ],
-          "acceptanceEvidence": [
-            "MCP 文档更新：ProjectData Interface 从 7 个减为 4 个，全项目从 11 个减为 8 个；ProjectData、ProjectValidation 与项目索引诊断 errors=0、warnings=0。原内部 useProjectWorkspace Interface 已删除；GET /api/projects 与 GET /api/project/document-comparison 并入唯一 HTTP 契约；Agent 对话 GET/SSE 与测试报告 POST 各自保留单一 owner。",
-            "代理层静态改动：Frontend/app/api 的 10 个重复 route wrapper 合并为一个 [...path] catch-all；/api/mcp 保留专用 120 秒 route。当前源码快照的测试状态为 160 项未测，因此本任务的运行行为、Next 路由匹配和测试通过状态尚未验证。",
-            "只读全仓审查（2026-11-10）：MCP 项目图诊断 errors=0、warnings=0，但源码对照确认 8 项接口/Data 覆盖差异；涉及 ProjectValidation→ProjectData、WorkspaceLayout→ProjectTestView/ProjectExplorer、HTTP 测试读取路由、Codex app-server、GitHub 历史读取、可选 Embedding 服务及独立全局 Agent 配置 Data。审查证据：019 Superwork 接口与文档覆盖审查 Canvas。运行测试：未运行；当前工作区源码快照 160 项未测。",
-            "实现与 MCP 文档（2026-11-10）：补入 ProjectValidation→ProjectData 的 readProjectRoadmap、WorkspaceLayout→ProjectTestView 的测试树/文档诊断操作、WorkspaceLayout→ProjectExplorer 的构树/配色/比较操作；HTTP 契约增加 GET /api/test-runs/current 与 GET /api/test-runs/:runId；新增独立 global-project-agent-configuration Data，记录 model、reasoningEffort 及配置文件位置。新增 Codex app-server、GitHub 历史读取、可选 Embedding HTTP 的外部 Environment 和 Interface 操作记录。",
-            "源码与静态反向覆盖：Frontend/test/features/projectCoverage.test.mjs 增加聚焦断言，逐项对照源码调用、HTTP GET 路由、配置 Data 和外部服务调用与 MCP 操作，不以仅有文档操作的正向校验代替反向检查；Frontend/test/features/projectGraphLayout.test.mjs 增加外部提供方方向测试。Backend 与 Frontend typecheck 通过，Frontend lint 通过。",
-            "MCP 测试运行（均绑定 HEAD 1b4dda855d8d35d004ed1c37a3b67cb9adfea23e）：ProjectValidation 10/10 通过，Run ID c85dc13c-0078-40ae-bce5-f6249fcae339；ProjectData 9/9 通过，Run ID 81cd67d9-880c-47dc-9d36-a23afb7c17e2；Frontend–Backend HTTP Interface 3/3 通过，Run ID 8482c448-786b-40c5-8542-ecf7335ff397。",
-            "已核对此前留下的 MCP 阻塞记录：重启 Backend 后，live apply_project_patch schema 已包含 providerExternalEnvironmentId；read_project_map 展示 Codex、GitHub、Embedding 三条外部提供方关系，文档诊断 errors=0、warnings=0。该记录中的“schema 不接受字段”和 6 条关系警告已被当前验证取代。ProjectExplorer Domain 的 graph layout 用例仍出现长时间 pending 并超时，故保留为未通过项。",
-            "实施核对（2026-11-10）：ProjectData runtime、Frontend–Backend HTTP、ProjectExplorer 组件和 ProjectTestView 聚合 Interface 已去重并补齐真实操作；Codex app-server、GitHub 历史和可选 Embedding provider 均通过 providerExternalEnvironmentId 表示，read_project_map 会返回该关系；全局 Agent 配置 Data 与外部接口测试目标均有对应记录。MCP 项目诊断 errors=0、warnings=0。静态反向覆盖、operation 唯一性及 provider 映射测试通过；定向 Node 测试 53/53、Backend 与 Frontend TypeScript 检查通过。MCP 范围运行：Backend Environment 20/20、Codex Interface 2/2、ProjectExplorer 组件 Interface 2/2、HTTP Interface 3/3。未通过的既有 ProjectExplorer Domain 整合测试因 projectGraphLayout.test.mjs 持续占用 CPU 且约 75 秒后超时；该图布局问题与本次契约改动分离，未将其记为通过。",
-            "最终核验（2026-11-10）：新增静态源码/接口/Data 对照用例 13/13；覆盖 ProjectValidation→ProjectData 四个实际运行调用、Backend 当前全部 HTTP route method/path、外部服务操作、两份 Agent 状态文件分离及 Embedding 缓存路径。ProjectData Domain 9/9（Run 4d58dc0b-14d6-4716-ada5-3752a2c31442）、ProjectValidation Domain 10/10（Run d2bc9ef6-bb2b-4b85-9a5b-7363eaa7c8b9）、Frontend–Backend HTTP Interface 3/3（Run 21f65550-9e7c-4193-ad77-4c2d6357580b）；Frontend/Backend TypeScript 检查通过，项目图文档诊断 errors=0、warnings=0。当前项目测试状态为 20 通过、1 失败、147 未测；唯一记录失败仍是 ProjectExplorer 的 projectGraphLayout 用例挂起超时，未将其冒报为通过。",
-            "ProjectExplorer 布局回归修复（2026-11-10）：图布局重排对接口分叉与 Domain 顺序的候选搜索设定了有限预算；修正回归测试按错误容器层级查找 root-level 共享分叉节点/主干的问题，并让跨 Environment 接口排序优先按对端位置排列。ProjectGraphLayout 定向测试 11/11 通过（直接 Node 运行）；Frontend typecheck 通过。MCP ProjectExplorer Domain 运行 3 项通过、1 项未测（未测项为 Vendor 子模块人工测试），Run ID 68743d7b-3d6c-4422-a23a-60640eaf4b5d。布局回归验收关注交叉不增加、共享主干来自声明接口、分支真实连接且路线连续。",
-            "Environment 图修复（2026-11-10）：外部 provider 插件使用独立外部图节点 ID，只放在提供方 Environment 内；本地 Domain 不再把该插件显示为自身 Interface，连线从外部插件节点接到本地调用 Domain。Frontend TypeScript 检查通过。当前浏览器状态无法通过 CUA 读取，前后视觉截图核对未完成，视觉验收仍未验证。",
-            "文档与契约验收（2026-11-11）：read_project_map 结构诊断 errors=0、warnings=0；完整项目覆盖回归 187/187 通过，包含 HTTP 路由、外部 Environment 自有 Interface、Domain 调用方和 Data/Feature/Interface 源码反向覆盖。外部 Interface 源码指纹按其提供方关系文档及真实内部调用方源码建立。"
-          ]
+          "acceptanceEvidence": []
         },
         {
-          "id": "repair-environment-graph-routing",
-          "title": "重构 Environment 图连线路由",
-          "details": "修复 Environment 图中外部插件位置、连接端点、共享分叉和线路交叉问题。基于完整实际图统一安排接口顺序、边界端口和线路通道，避免贪心逐边路由造成绕图、错接和交叉。",
+          "id": "standardize-project-test-source-directory",
+          "title": "把项目测试文件迁移到 Environment/Test 目录",
+          "details": "为所有 Superwork 项目确立统一测试源码位置：测试源码和专属 fixture、support、runner、reporter、说明文件位于其运行 Environment 根目录下的大小写固定 Test/。迁移 019 当前测试文件，更新测试目录契约、TestCatalog、测试命令、文件引用及源码指纹，并用诊断与定向测试验证规则。",
           "milestoneIds": [
-            "environment-interface-ordering",
-            "project-model-alignment"
+            "project-test-source-directory"
           ],
           "acceptanceCriteria": [
-            "关系模型保留每一条有向关系的独立身份与真实端口；终点可为内部 Domain、同一 Environment 的另一 Interface，或内部/外部 Environment 的 Interface，不把多条关系语义合并。",
-            "对本任务覆盖的 Frontend Environment 图，零连线交叉是硬性验收条件；先找到并验证交叉数为 0 的节点顺序与完整路由，再在所有零交叉方案中按节点间距、折点、路径长度和空间利用率评分。",
-            "布局联合求解 Domain 位置、竖直排列的 Interface 顺序、端口位置及所有线路；不能用固定名称顺序或截图专用交换掩盖问题。",
-            "一对多关系可共享连线主干，但每条支路必须连接到正确且独立的目标端口；不得合并箭头、漏边、重复边、断线、回绕、穿过节点或错误标向。",
-            "新增针对用户指出的 Frontend Environment 拓扑的稳定回归，明确检查边端点、独立边数、零交叉、节点避让与确定性；对真实工作台当前 Frontend Environment 图独立核验零交叉。",
-            "相关 ProjectExplorer 布局测试、Frontend typecheck、完整测试与文档结构诊断通过；证据绑定到修复后的确切源码状态。"
+            "ProjectValidation 明确唯一目录约定：测试文件相对所属 Environment 根目录放在 Test/，可使用 Test/<分组>/<文件>；不能放在项目根 Test/ 或 Environment/src/<Domain>/。",
+            "019 的测试源码及测试专属 fixture、support、runner、reporter 和说明文件全部位于 Frontend/Test/；生产测试执行源码仍留在 Backend/src/ProjectValidation。",
+            "TestCatalog 的 workingDirectory 与 files、package 脚本、测试导入和源码指纹路径均使用迁移后的大小写精确路径。",
+            "大小写敏感的自动回归覆盖正确路径、错误路径和目录诊断；定向 ProjectValidation 与项目测试通过。"
           ],
           "status": "completed",
           "relatedDocuments": [
             {
               "kind": "domain",
-              "id": "project-explorer"
+              "id": "project-validation"
             }
           ],
           "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Frontend/test/ 已移除；Frontend/Test/ 含 49 个文件（42 个测试套件、7 个测试专属文档/fixture/runner/reporter/support）。TestCatalog 的 37 条自动化登记共 39 个唯一文件路径，均位于 Test/ 且磁盘文件存在。",
+            "ProjectValidation 规则、TestCatalog、命令/runner 引用均已同步为 Environment 根目录 Test/<可选分组>/<文件>；Backend/src/ProjectValidation 的生产源码保持不动。通过 MCP read_project_map 诊断 errors=0、warnings=0；git diff --check 通过。",
+            "定向 Frontend 测试通过：Test/features/localWorkspaceData.test.mjs、Test/features/projectCoverage.test.mjs、Test/features/superworkMcp.test.mjs（3 个文件套件）。ProjectValidation MCP Domain Run ID 06f75424-bdd0-493f-be5f-8de802e510ca：10/10 passed，0 failed、0 untested。未运行全量测试或构建。"
+          ]
+        },
+        {
+          "id": "audit-project-document-code-alignment",
+          "title": "检查并修复文档与代码过时内容",
+          "details": "逐层对照当前 Backend、Frontend、MCP/HTTP 路由、持久化数据与 Superwork 文档，识别过时、遗漏或误导的项目事实；通过 MCP 修正文档，必要时修复代码契约，并记录核验范围和结果。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "Backend 与 Frontend 的当前生产目录和关键文件均能映射到正确 Environment/Domain，源码行为与 Domain/Feature/Data 描述一致。",
+            "全部生产 HTTP/MCP 接口、跨 Domain 调用及外部提供方均有正确的 Interface 契约和图绑定；已移除能力不再作为当前功能记录。",
+            "文档结构诊断无错误与警告；陈旧的测试文件、已删除端点、旧 Agent 会话设计等描述已清理。",
+            "复核修改后的代码与文档，并记录静态核验结果；不以未运行的测试声称通过。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
             {
               "kind": "environment",
               "id": "backend"
@@ -391,291 +270,18 @@
             {
               "kind": "environment",
               "id": "frontend"
-            },
-            {
-              "kind": "environment",
-              "id": "agent"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "真实图布局复算（2026-11-10，MCP 项目接口关系映射到当前布局器，宽度 900）：Backend 图检测到 4 组连线交叉；Codex CLI app-server 到 ProjectData 的路线包含 8 个点，绕到图框右侧和底部后折返。Frontend/Agent 当前布局交叉计数为 0。此结果证明 Backend 路由尚未达到验收，需整体调整路由顺序和候选搜索。",
-            "路由修正（2026-11-10）：当前 MCP 真实关系映射到布局器后，Backend 由修正前 4 组交叉变为 0；Frontend 0，Agent 0。三图共 20 条关系均有有效路线，所有节点/路线均在 SVG viewBox 内，诊断 0。外部提供方定向回归 1/1 通过，Frontend TypeScript 检查通过。浏览器控制接口无法读取工作台页面，实际视口截图验收尚未完成。",
-            "严格路线核验（2026-11-10）：将节点穿越检查纳入布局质量判断；只有连线交叉为 0、路线不穿越无关节点且所有路线完整时，才保留 ELK 原始布局。用本地 MCP 读取的当前 019 图关系在宽度 900 下重新计算，Backend 11 条、Frontend 6 条、Agent 3 条路由均有完整端点；三图 edge crossings=0、edge-node intersections=0、布局诊断=0。ProjectGraphLayout 回归 11/11 通过，Frontend TypeScript 检查通过。布局缓存版本升为 v2，以排除旧路由结果。本次仍未能读取浏览器截图，因此用户当前视口的视觉验收未完成；不据算法指标声称已完全解决。",
-            "分叉位置与折点修复（2026-11-10）：针对当前 019 MCP 项目图的 Backend 共享 Interface 实算。原路线分叉中心为 (784,127)，主干 4 个折点、两个分支各 2 个（共 8）；将分岔沿已有无冲突水平主干移至接收端组入口 (848,127)，主干 2 个折点、每条支路 1 个（共 4），且 edge crossings=0、edge-node intersections=0。新增回归断言限制共享树折点数；项目图路由测试 11/11 通过，Frontend TypeScript 检查通过；布局缓存版本升为 v3。当前浏览器自动化接口仍无法获取屏幕截图，因此还需在前端刷新后核对实际渲染，不能仅凭路线数据宣称视觉验收完成。",
-            "Environment/项目图回归（2026-11-11）：完整项目测试 187/187 通过，覆盖联合排序与真实共享分叉、外部服务提供方方向、跨 Environment 端口排序、连续主干和基于实际端点的分叉位置；用户在当前对话确认最终图效果可接受。",
-            "重新打开任务（2026-11-11）：用户报告当前工作台的 Frontend Environment 图仍有连线交叉，并指出不能交叉必须先于其他布局评分。此为用户观察的回归线索，尚未由主 Agent 独立复现；原完成状态不再代表当前代码已满足零交叉。",
-            "源码根因与前后复现（2026-11-11 04:20:58 UTC；HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + 本地改动）：Frontend 当前关系 fixture 在 716/900/1080px 下 ELK 原始、完整重路由和旧优化均稳定出现 1 组交叉；交叉为 Backend「项目 Agent 对话」线路与「Frontend–Backend HTTP API」共享主干。旧算法把交叉作为有限惩罚，且接受不优于基线的交叉数，因此更短但交叉的路线胜过更长的零交叉候选。",
-            "布局自动化（2026-11-11 04:20:58 UTC，Frontend，直接 Node 自动化；Frontend/test/features/projectGraphLayout.test.mjs，15/15 通过）：当前 Frontend 拓扑断言 edgeCrossingCount=0、edgeNodeIntersectionCount=0、诊断为空、6 条唯一 edgeId 的 source/target 完全匹配，HTTP 共享分支各有独立目标端点，重复运行几何一致；另有 2 条并行边以外部 Environment Interface 为目标端点。",
-            "静态检查（2026-11-11 04:20:58 UTC，当前 HEAD + dirty worktree）：Frontend typecheck、相关源/测试 ESLint 和 git diff --check 均通过。",
-            "MCP 项目测试运行（2026-11-11 04:20:58 UTC）：run_project_tests(project) 与 run_project_tests(ProjectExplorer Domain) 均在预检失败，错误为“测试目录引用了无法建立源码状态的目标：interface:codex-cli-app-server”；未生成 Run ID。当前 MCP 地图文档诊断 errors=0、warnings=0。",
-            "真实工作台视觉核验（2026-11-11 04:20:58 UTC）：未验证。浏览器安全策略拒绝本地工作台页面访问，缺少修复后实际浏览器视口截图；自动化几何证据不代替真实 UI 观察。",
-            "最终源码状态验证（2026-11-11 04:25:32 UTC UTC；HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + 当前工作树改动）：Frontend/test/features/projectGraphLayout.test.mjs 全文件 15/15 通过；新增零交叉及精确关系端点项、外部 Environment Interface 终点项均通过。Frontend typecheck、相关 ESLint、git diff --check 通过。项目级 MCP 测试仍因 interface:codex-cli-app-server 源码状态预检错误未运行；真实浏览器视觉核验仍未验证，故任务保持 in_progress。",
-            "根因与通用修复（2026-11-12；Alpha 2.4 dirty candidate）：复现确认旧路线优化将交叉作为有限代价，路径变短时仍可能接受交叉候选。现布局联合尝试 Domain 槽位/Interface 端口顺序并完整重建关系路线；候选只有在边完整、无诊断、edgeCrossingCount=0 且 edgeNodeIntersectionCount=0 时才参与质量比较。零交叉候选之间再比较避让/间距、折点、长度和空间利用率。真实边 ID/source/target 保留；扇出圆点只由实际共线共享路线推导并叠加绘制，不新增 ELK junction 节点、不修改端点或分支。",
-            "稳定回归（Frontend/test/features/projectGraphLayout.test.mjs）：真实 Frontend fixture 对 716/900/1080 三个宽度逐一断言零交叉、零节点命中、无诊断、5 条且 edgeId 唯一的关系及每条精确 source/target/真实端口；同一几何重复运行确定。两个 frontend-backend-http-api 调用保留独立目标端点。另有两条独立关系以外部 Environment Interface 为精确终点，验证端口、完整路径、避开无关 Environment、零交叉。",
-            "针对性与项目测试（MCP，dirty candidate 来源状态 8d4dcdd1c2ecf34075f1d900aaede6d077361fb662850a72968e2b3428005578）：Frontend Environment Run f4fb0361-8ef6-467e-8ef4-7744947f8494，8 passed、0 failed，另 1 项 Vendor 人工用例 untested；ProjectExplorer Domain Run 26055d8e-e49e-438c-a525-a1f94845e417，3 passed、0 failed，另同一 Vendor 人工用例 untested。ProjectExplorer 聚合测试实际执行 projectGraphLayout.test.mjs（41/41 Node 子用例通过）。项目完整 Run 187a13ae-bdc7-4188-bff4-c16c527b9da9 为 36 passed、0 failed、1 untested（仅 Vendor 子模块人工图示）。",
-            "静态检查（dirty candidate）：Frontend 和 Backend `npm run typecheck -- --pretty false`、Frontend `npm run lint`、`git diff --check` 均退出码 0。",
-            "文档/人工验收（2026-11-12）：通过 MCP 修正 project-explorer 文档，说明 Interface 竖向顺序依据真实端口/完整路线，不按固定名称优先；并记录零交叉硬约束与仅叠加式 fanout 标记语义。MCP 补丁诊断 errors=0/warnings=0；Frontend map 重读诊断 errors=0/warnings=0。用户本轮确认真实 Chrome Frontend Environment 原布局已恢复且分岔圆点正确；此项记录为用户人工观察。",
-            "Alpha 2.4 上传准备门禁复核（2026-11-12）：HEAD/candidate commit 为 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6，分支 work/adaptive-graph-space-layout；六个 tracked 文件仍有未提交改动，MCP 当前源码状态指纹为 8d4dcdd1c2ecf34075f1d900aaede6d077361fb662850a72968e2b3428005578。刷新 GitHub Tag 列表后最新为 alpha-2.3（1b4dda855d8d35d004ed1c37a3b67cb9adfea23e），alpha-2.4 尚未发布。按 ProjectValidation/Tag 发布质量门禁，dirty worktree 上的候选检查只能用于迭代，不能作为 Tag 放行报告；完整项目报告也留有一项 Vendor 子模块人工图示未测（36 passed、0 failed、1 untested）。因此本轮仅完成准备与文档同步，不满足创建 Tag 的质量门禁，也未推送/打 Tag。",
-            "发布候选验收（2026-11-12；精确提交 a25a2ff253cbcec7ec1b9dd31680de60b1575f15）：Frontend/test/features/projectGraphLayout.test.mjs 17/17 通过，覆盖零交叉路由与真实 fanout junction overlay；Frontend npm test 完整报告 Run ID 1a405b2c-5ca4-420d-80bf-eb899ade9295，绑定同一提交，191 passed、0 failed、0 untested、complete=true；npm run typecheck -- --pretty false 与 npm run lint 通过；read_project_map diagnostics errors=0、warnings=0；git diff --check 通过，工作树干净。"
-          ]
-        },
-        {
-          "id": "adaptive-graph-space-layout",
-          "title": "让关系图自适应利用可用空间",
-          "details": "重做项目图与 Environment 图的布局策略，让节点分布依据父级实际宽高和内容形态动态调整，而不是只按窗口比例固定为横向或纵向 Layer。尝试让图在可用空间内更均衡、更紧凑地展开，并保持连线和分叉清晰。",
-          "milestoneIds": [
-            "adaptive-graph-space-layout"
-          ],
-          "acceptanceCriteria": [
-            "项目图与 Environment 图按父级实测宽、高和图内容形态联合选择节点分布与间距；画布宽高变化时结构连续调整并利用空间，不依赖固定宽高比阈值仅切换横向/纵向 Layer。",
-            "为两类图覆盖宽屏（1200×600）、近方形（800×760）和窄屏（480×780）画布；节点、标签和完整连线均落在布局边界内，无裁切并减少明显无效空白。",
-            "各尺寸下节点不重叠；共享接口从真实声明节点经单一真实分叉连接所有真实目标；连线不穿越无关节点，交叉数不高于 ac7cefb 基线。",
-            "相同图和相同父级尺寸产生确定性几何；图数据或父级任一尺寸改变都会重新布局，不得读取其他数据或尺寸的旧几何缓存。",
-            "新增项目图与 Environment 图三种画布比例的回归覆盖，并在实际工作台视口检查完整节点与关系；浏览器不可达时分开记录自动化几何证据和未验证的视觉项。",
-            "所有 Interface 标签与其对应条目在项目图和 Environment 图中始终纵向排列；自适应布局只能调整列/容器位置、间距和路线，不得横向排列 Interface。"
-          ],
-          "status": "planned",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
             }
           ],
           "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
             {
               "kind": "project"
             }
           ],
           "acceptanceEvidence": [
-            "自动化布局覆盖（2026-11-10）：Frontend `test/features/projectGraphLayout.test.mjs` 12/12 通过；ProjectExplorer Domain MCP Run `ece4c8d1-af6c-4240-af40-5c999221719c` 中 Domain 用例 37/37 通过，包含宽屏 1200×600、近方形 800×760、窄屏 480×780 的项目图/Environment 图回归。检查节点重叠、图边/节点边界、真实共享分叉、连线穿越和交叉基线、同尺寸稳定几何、不同尺寸缓存键，以及 Environment Interface 纵向堆叠。",
-            "项目测试范围与状态（Run `ece4c8d1-af6c-4240-af40-5c999221719c`，Backend 记录 2026-11-09T23:46:32Z，报告源码快照 `971b89e266546c233967943bbf918524d8c8f6a94d7c020d3718001cacd86578`，HEAD `ac7cefbc001d7f213192b0083a7d72d545dc1ccb` 加未提交源码）：ProjectExplorer Domain 37/37 自动用例通过；本次 Domain Run 总结 3 passed、0 failed、1 untested（Vendor 子模块人工测试由执行器标为人工）。",
-            "静态验证（2026-11-10）：Frontend `npm run typecheck -- --pretty false` 通过；`git diff --check` 通过。当前分支 `work/adaptive-graph-space-layout`，未提交改动保留在工作区。",
-            "工作台视口验收：未验证。CUA 浏览器安全策略拒绝读取 `http://127.0.0.1:9664` 的现有工作台标签；未取得布局截图或真实画布尺寸，故不把自动化几何结果表述为可见视口验收，任务保持 in_progress。",
-            "主 Agent 实际视口核对（2026-11-10，019-superwork Frontend，Backend Environment，页面 127.0.0.1:9664）：发现图中 Backend 本体与外部 Environment 之间出现悬空/断开的连线段，画布右侧路线未接到可见节点；与自动化节点边界断言不一致。当前实现不可验收，须按重新布局后的真实节点位置重算完整连线并再次核对。Interface 标签保持纵向排列。截图通过隔离的 Codex in-app browser 页观察。",
-            "修复后几何回归（2026-11-10；分支 work/adaptive-graph-space-layout，HEAD ac7cefb + 未提交改动）：Frontend 定向 `projectGraphLayout.test.mjs` 12/12 通过；宽屏 1200×600、近方形 800×760、窄屏 480×780 三种 Environment 尺寸均按生产路径执行 adaptive 候选最终化。每条完整关系的起终点必须落在最终真实节点边界或共享 junction 中心；节点无重叠，连线不穿节点，交叉不高于固定方向基线，Interface 仍纵向堆叠，重复布局几何稳定。实现上打包后的最终节点几何先确定，再强制重路由全部 frame/root 关系（包括缺少/过期 sections 的有效边），之后才允许干净路线提前返回。",
-            "MCP 与静态检查（Run ID `debee47f-d605-4888-b5b7-6992caa11b95`，2026-11-09T23:56Z）：ProjectExplorer Domain 用例 37/37 passed，0 failed；整次 Domain 范围 3 passed、0 failed、1 untested（仅 Vendor 子模块人工用例）。Frontend `npm run typecheck -- --pretty false` 通过；`git diff --check` 通过。结果来自当前 dirty 工作区对应运行，不代表 HEAD 提交包含这些改动。",
-            "修复后工作台视口（2026-11-10）：未验证。尝试读取现有 Chrome 中 `http://127.0.0.1:9664/?project=019-superwork&focus=fdda57f8e35181b2a` 工作台标签时，CUA 返回该 tab 已属于其他 browser session，未取得截图或真实画布尺寸；未用替代浏览器通道。修复前的 Backend Environment 断线/悬空线路观察仍是已知失败事实，自动化几何通过不能替代修复后的目标应用视觉验收，任务保持 in_progress。",
-            "主 Agent 修复后视口复验（2026-11-10，隔离工作台标签，Backend Environment）：完整 reload 后图仍断线。DOM 核验 SVG viewBox=893×513、Backend frame x=16..395、所有可见 peer 节点 x=16..412，但部分关系路径末端仍到 x=865 的空白区域，未接触任何可见节点。说明前次修复未清除真实图的悬空路线；12 项定向测试虽然通过，但使用的 Environment 图规模/节点关系不足以复现此现象，需加入真实 019 Backend 布局用例并校验每条路线末端贴合其目标节点边界。",
-            "主 Agent 重跑增补回归（2026-11-10，Frontend 直接运行 `node --import tsx -e 'import(\"./test/features/projectGraphLayout.test.mjs\")'`）：13 项中 11 通过、2 失败。其一，Environment 图不同父级比例输出几何完全相同（断言宽屏与窄屏需要重选整体结构失败）；其二，真实 019 Backend 480×780 自适应图交叉 3，高于固定方向基线 1。任务保持 in_progress，须修正候选打分/布局或调整验收条件需基于真实设计依据后再继续。",
-            "自适应布局与 Interface 竖排回归（2026-11-10，分支 work/adaptive-graph-space-layout，未发布）：Frontend 完整 `projectGraphLayout.test.mjs` 13/13 通过；覆盖宽屏、近方形、窄屏及真实 019 Backend 图，真实图的 11 条可见路线端点均贴合最终节点/共享分叉，未穿节点，交叉不高于固定方向基线；所有 Environment Interface 断言为纵向堆叠。`npm run typecheck` 与 `git diff --check` 通过。隔离工作台视口复查 Project、Agent、Backend、Frontend 图，Interface 条目保持竖排；任务仍按未完成验收项保持 in_progress，未发布或打 tag。",
-            "断线回归修复与当前结果（2026-11-10；HEAD ac7cefbc + 未提交源码）：ProjectGraphView 现在直接发布已按自适应最终节点几何完成全量重路由并评分的候选，不再把它送入基于旧输入的第二轮布局优化，避免旧 frame/peer 坐标与新 sections 混合。真实测试从 Backend project graph 输入加载当前 019 数据（2 个 Backend Domain、13 条通信），用 893×513 父画布复现报告尺寸；最终布局 viewBox=759×446，frame=(15,15,379,216)，实际绘制路线 11 条，最右可见端点 x=725 与最右 peer 节点边界一致。测试逐条核对 root/frame 绘制偏移后的每个可见关系 source/target 均落在最终节点边界或共享 junction 中心，并核对分段连续、节点无重叠/路线不穿无关节点/交叉不高于固定方向基线、所有 Interface 子节点同列纵排；结果均通过。MCP ProjectExplorer Domain Run eae594d9-6203-4df0-bee6-5fe734e614cb：Domain 聚合用例 38/38 自动通过，范围汇总 3 passed、0 failed、1 untested（Vendor 人工测试）；Frontend typecheck 与 git diff --check 通过。工作台实机视口仍未验证：浏览器保存的安全偏好拒绝本会话访问 127.0.0.1:9664，且明确禁止替代浏览器/间接访问；未把几何测试冒报为截图通过，任务保持 in_progress。",
-            "回退记录（2026-11-10）：用户审阅后认为本次自适应布局效果很差，要求回到上一个版本。主 Agent 已将 Frontend 图布局实现与回归测试退回到 Alpha 2.4 检查点 ac7cefb；自适应布局任务保留为 in_progress，以便后续重新设计。之前 13/13 的结果仅适用于已回退的尝试，不代表当前代码状态。",
-            "右侧工作区标签与分隔条命中回归修复（2026-11-11，工作区 dirty 源码）：在 Frontend/src/WorkspaceLayout/layout.css 中以共享变量定义 34px 标签栏和 8px splitter 宽度；primary-pane 外壳背景透明、阅读内容区单独保持 #14181e 不透明；工作区与面板空白区域 pointer-events:none，工具栏/内容/标签按钮显式恢复交互；标签栏向左移至 splitter 左侧，使完整 8px separator 命中条邻接标签而不压住按钮；Domain 简介右侧留白等于滚动边距+标签栏宽+splitter 宽。新增 Frontend/test/layout/workbenchTabOverlay.test.mjs 两个 Superwork 用例：检查层叠/命中/让位契约，并通过 WorkspaceSplit 指针拖动将 AX aria-valuenow 从 50 更新到 60，同时确认标签仍可点。定向文件测试通过（Node test report 1 file passed），Frontend typecheck 与 git diff --check 通过。实际浏览器工作台拖动、AX/尺寸变化和截图未验证：当前会话对 127.0.0.1:9664 的保存浏览器权限已拒绝访问并禁止其它浏览器/间接通道，本 Agent 未绕过。MCP WorkspaceLayout Domain 测试预检阻塞，run_project_tests 返回“测试目录引用了无法建立源码状态的目标：interface:codex-cli-app-server”；用例改动未由 MCP runner 执行。Plan 状态保持 in_progress。",
-            "Alpha 2.4 范围记录（2026-11-11）：用户要求回退自适应布局实验并确认当前版本效果可接受。该实验不属于 Alpha 2.4 的交付范围；此任务保留为 planned，供后续版本重新规划。"
-          ]
-        },
-        {
-          "id": "fix-workbench-tab-overlay-splitter",
-          "title": "修复工作区标签叠层与分隔条拖动",
-          "details": "修复右侧工作区纵向标签叠层：背景透出下层分隔线，Domain 简介避开标签占用区域，工作区分隔条在叠层区域仍保持可见且能鼠标拖动。保留文档阅读区域的不透明背景及标签点击切换。",
-          "milestoneIds": [
-            "workbench-tab-overlay-and-splitter"
-          ],
-          "acceptanceCriteria": [
-            "标签栏所在覆盖区能看见底层分隔线；阅读内容区仍保持实色背景。",
-            "Domain 简介文字在右侧为标签栏预留一致宽度，不与标签区域重叠。",
-            "主工作区分隔条可通过鼠标拖动改变 Domain 与右侧工作区宽度；拖动路径包含标签叠层附近的命中区域，且标签仍能点击切换。",
-            "在实际工作台视口记录拖动前后分隔值/区域宽度变化，并截取、检查浏览器截图。",
-            "加入回归检查，覆盖透明/半透明覆盖层、分隔条命中与标签交互；相关类型检查和定向测试通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [],
-          "acceptanceEvidence": [
-            "定向自动化回归（2026-11-11；HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：Frontend `node --import tsx --test test/layout/workbenchTabOverlay.test.mjs` 通过（1 test file passed，0 failed）。覆盖 34px 标签/8px splitter 共享尺寸、标签覆盖层透明与空白命中穿透、正文 #14181e 不透明、Domain 简介避让、`workspaceShell` splitter z-index 高于 z-index:10 的右侧覆盖层，以及 WorkspaceSplit 的 aria-valuenow 从 50 拖至 60、标签仍可点击。证据类别：自动化；测试文件 `Frontend/test/layout/workbenchTabOverlay.test.mjs`。",
-            "静态检查（2026-11-11；同一 dirty worktree）：Frontend `npm run typecheck -- --pretty false` 通过；仓库根目录 `git diff --check` 通过。证据类别：命令行静态验证。",
-            "Superwork WorkspaceLayout Domain runner（2026-11-11）：未运行。MCP `run_project_tests` 在预检阶段返回 `测试目录引用了无法建立源码状态的目标：interface:codex-cli-app-server`，因此未生成本任务 MCP Run ID；不将其记为测试失败或通过。证据类别：MCP 自动测试入口诊断。",
-            "目标应用真实视口验收（2026-11-11）：未验证。CUA 拒绝本会话读取 `http://127.0.0.1:9664` 的现有工作台标签，提示用户已拒绝访问，并禁止用其它浏览器、CDP 或间接命令绕过。未能观察拖动前后 ARIA splitter value/CSS pane width，也未取得截图。证据类别：浏览器访问边界；待用户重新允许访问后继续。任务保持 in_progress。",
-            "主 Agent 实际工作台视口验收（2026-11-11；主 Agent 在本轮对话提供的现场观察，019 Superwork 本机工作台）：拖动 workspaceShell splitter，aria-valuenow 从 53 到 56，再拖回 53，Domain/右侧面板宽度随拖动改变；8px splitter 命中带左、中、右三点的 elementFromPoint 均为 `DIV.resize-divider--vertical`；依次点击“文档阅读器”和“项目里程”，AX selected 状态切换成功。DOM 样式核对：primary pane background transparent，正文子层 background `rgb(20, 24, 30)`，Domain 简介 padding-right 包含标签栏和 splitter 宽度。证据类别：主 Agent 实际目标应用/浏览器观察，来自当前对话记录。截图文件未从本 Agent 环境取得；未记录截图路径，也不声称截图已保存。此前 CUA 访问拒绝造成的拖动未验证项已由本次主 Agent 实测取代；截图保存子项仍未验证。",
-            "定向自动化与静态检查复核（2026-11-11；HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：Frontend `node --import tsx --test test/layout/workbenchTabOverlay.test.mjs` 通过（1 test file passed，0 failed）；覆盖透明 primary-pane、实色正文、简介让位、splitter z-index 高于右侧覆盖层、WorkspaceSplit aria-valuenow 50→60 和标签按钮点击。Frontend `npm run typecheck -- --pretty false` 通过；`git diff --check` 通过。证据类别：自动化/静态命令行；测试定位 `Frontend/test/layout/workbenchTabOverlay.test.mjs`。MCP WorkspaceLayout Domain runner 在预检阶段仍因无关目录引用 `interface:codex-cli-app-server` 无法建立源码状态而未运行，本次直接测试通过不依赖该 runner。",
-            "截图验收补充（2026-11-11；主 Agent 在本轮对话提供的实际工作台观察）：主 Agent 已通过工作台 screenshot 工具截取并检查真实视口截图；截图时 splitter 分隔值恢复为 53。截图未另存为独立本地文件，因此不提供本地文件路径。结合前述实际视口证据（53→56→53、面板宽度变化、8px splitter 左/中/右命中 DIV.resize-divider--vertical、两个工作区标签 AX selected 切换成功）完成视口行为与截图检查标准。"
-          ]
-        },
-        {
-          "id": "set-workbench-tab-surface",
-          "title": "为工作区标签设置实色背景",
-          "details": "让右侧工作区的垂直标签按钮使用不透明背景，同时保留标签栏背后的窄叠层区域透明，使 Domain 与右侧工作区之间的分隔线可见、可拖动。",
-          "milestoneIds": [
-            "workbench-tab-overlay-and-splitter"
-          ],
-          "acceptanceCriteria": [
-            "项目里程、文档阅读器标签按钮均绘制不透明底色；非标签的窄叠层区域保持透明并能看到底层分隔线。",
-            "激活标签与阅读正文背景衔接，未激活标签、悬停和键盘焦点状态具有清晰且一致的视觉区分。",
-            "实际工作台截图核对标签底色与下方分隔线；标签仍能切换，旁边的主工作区分隔条仍可拖动。",
-            "定向回归覆盖标签底色不透明、叠层留空区透明、正文底色和标签/分隔条交互；Frontend typecheck 与 diff check 通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [],
-          "acceptanceEvidence": [
-            "定向回归（2026-11-10T21:40Z；019-superwork，HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：Frontend `node --import tsx --test test/layout/workbenchTabOverlay.test.mjs` 通过（1 test file passed，0 failed）。将生产 `layout.css` 装入 JSDOM 的真实 DOM，计算样式确认未激活“项目里程”按钮 `rgb(32, 40, 50)` 不透明、激活“文档阅读器” `rgb(20, 24, 30)` 不透明并与正文相同、pane 与标签栏空白区为透明；CSSOM 规则确认 hover `rgb(41, 56, 71)` 和 focus-visible 轮廓；同文件 WorkspaceSplit 指针拖动 aria-valuenow 50→60、按钮点击回归通过。证据类别：自动化；定位 `Frontend/test/layout/workbenchTabOverlay.test.mjs`。",
-            "静态验证（2026-11-10T21:40Z；同一源码状态）：Frontend `npm run typecheck -- --pretty false` 通过；仓库根目录 `git diff --check` 通过。证据类别：命令行静态检查。",
-            "MCP WorkspaceLayout Domain 测试入口（2026-11-10T21:40Z）：未生成 Run ID；`run_project_tests` 预检仍被测试目录中的 `interface:codex-cli-app-server` 无法建立源码状态阻断。独立定向 Node 回归已运行并通过；不把 MCP 预检诊断记作 CSS 回归结果。",
-            "本机目标应用颜色截图验收：由主 Agent 独立执行；本 Project Agent 未取得本次 CSS 改动后的浏览器视口证据。",
-            "主 Agent 本机真实工作台验收（2026-11-11，本轮观察）：截图确认项目里程活动标签底色 `rgb(20, 24, 30)`、文档阅读器非活动标签 `rgb(32, 40, 50)`，外围 pane 与窄标签栏背景 `rgba(0, 0, 0, 0)`；点击切换到文档阅读器并切回项目里程均成功；主工作区 splitter `aria-valuenow` 从 53→55→53，已恢复原位。证据类别：真实目标应用/浏览器及截图观察，主 Agent 本轮提供。",
-            "定向自动化与静态验证（2026-11-11；当前工作区）：Frontend `node --import tsx --test test/layout/workbenchTabOverlay.test.mjs` 2/2 测试通过，覆盖真实 DOM/CSS 计算背景及 splitter 拖动、标签点击；Frontend `npm run typecheck -- --pretty false` 通过；仓库根目录 `git diff --check` 通过。证据定位：`Frontend/test/layout/workbenchTabOverlay.test.mjs`；检查命令输出由本轮用户确认，`git diff --check` 已在当前工作区复核。",
-            "MCP WorkspaceLayout Domain runner 预检诊断保留为非阻塞备注：测试目录的无关 `interface:codex-cli-app-server` 源码状态引用使 MCP runner 未生成 Run ID；这不是 CSS 回归失败，不影响上述定向测试 2/2 通过结果。",
-            "主 Agent 本机浏览器验收（2026-11-11）：实际工作台截图确认活动“项目里程”标签为 rgb(20, 24, 30)，非活动“文档阅读器”标签为 rgb(32, 40, 50)；外部 pane 与标签栏空白叠层均为 rgba(0, 0, 0, 0)，阅读正文背景不透明。通过真实 UI 点击切换至“文档阅读器”并切回“项目里程”；主工作区分隔条 aria-valuenow 从 53 拖动至 55 并恢复至 53，页面复原。截图已在浏览器验收过程中实际查看，未另存为本地文件。证据类别：本机目标应用视觉及交互验收。"
-          ]
-        },
-        {
-          "id": "reader-panel-fills-parent",
-          "title": "修复文档阅读器首次显示宽度不足",
-          "details": "首次切换到文档阅读器时，右侧阅读器面板按内容宽度收缩，未填满父级工作区；修复其 flex 布局，使第一次展示即占满可用宽高。",
-          "milestoneIds": [
-            "workbench-tab-overlay-and-splitter"
-          ],
-          "acceptanceCriteria": [
-            "首次切换到文档阅读器时，阅读器面板立即填满右侧工作区内容区的宽度与高度，不需要二次点击或重排。",
-            "详情与源码两种阅读视图均填满父容器，内部滚动仍在各自阅读内容区正常工作。",
-            "项目里程和文档阅读器标签可切换，分隔条覆盖区和拖动行为无回归。",
-            "定向回归覆盖阅读器容器 flex 填充及首次呈现，Frontend typecheck 和 git diff --check 通过；主 Agent 用真实浏览器核对首次切换后的面板边界。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [],
-          "testTargets": [],
-          "acceptanceEvidence": [
-            "定向首次切换回归（2026-11-10T21:48Z；HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：Frontend `node --test-concurrency=1 --import tsx/esm --import ./test/support/css-module-loader.mjs --test-reporter=spec --test-name-pattern='First switch to the reader' test/features/documents/workbenchDetailReader.test.mjs` 通过（1 passed，0 failed）。JSDOM 从项目里程初始态点击一次“文档阅读器”，确认阅读器立即挂载；实际 CSS computed style 为 flex-grow:1、flex-basis:0、align-self:stretch、min-width/min-height:0，details/source 两种模式的阅读根均保持 grow；详情和源码滚动分别保留在 `.feature-details` 与 `.source-reader-body`。此自动化不提供真实浏览器像素尺寸。证据类别：自动化；测试定位 `Frontend/test/features/documents/workbenchDetailReader.test.mjs`。",
-            "静态检查（2026-11-10T21:45Z 至 21:48Z；相同 dirty worktree）：Frontend `npm run typecheck -- --pretty false` 通过；仓库根 `git diff --check` 通过。证据类别：命令行静态检查。",
-            "MCP ProjectValidation 定向测试入口（2026-11-10T21:48Z）：`run_project_tests` 与 `read_current_project_test_status` 对 Interface `project-explorer-component-api` 均在预检阶段返回“测试目录引用了无法建立源码状态的目标：interface:codex-cli-app-server”，未生成 Run ID。该预检诊断不代表本次 flex 回归通过或失败；以独立定向 Node 测试结果为准。",
-            "同文件广义测试诊断（2026-11-10T21:47Z）：`workbenchDetailReader.test.mjs` 全文件 4/5 通过；既有“Selecting an external Interface opens its shared detail reader”用例在 fixture 中找不到预期的 Feature 卡片（selector 返回 undefined）。该用例在本次首次切换修改前也已失败；不是本次新增 flex 用例，需单独看待。新增首次切换用例独立运行 1/1 通过。",
-            "真实工作台首次切换及像素边界（2026-11-10，主 Agent 浏览器验收）：未验证。自动化使用 JSDOM，不计算真实 CSS 布局尺寸；主 Agent 需从“项目里程”首次点击“文档阅读器”，核对 `.workbench-primary-pane__content` 与阅读器面板的实测宽高立即匹配，且切换详情/源码时均铺满并保持内部滚动。该项通过后再由主 Agent独立复核并处理 Plan 状态。",
-            "主 Agent 实际浏览器验收（2026-11-11）：复现旧行为时，首次切换前后 `.workbench-primary-pane__content` 为 582.8×649px，而 `.workbench-reader-pane` 仅 249.8×649px。应用修复后刷新页面，从项目里程页第一次点击“文档阅读器”，根阅读器立即为 582.8×649px，与父级内容区矩形完全一致，无需二次点击或窗口重排；视觉截图确认阅读器工具栏和内容占满右侧父面板。继续切到“源码”后根容器仍为 582.8×649px，`aria-selected=true`。自动化：定向首次切换用例 1/1 通过（node --test-concurrency=1 --import tsx/esm --import ./test/support/css-module-loader.mjs --test-name-pattern='First switch to the reader' test/features/documents/workbenchDetailReader.test.mjs）；Frontend typecheck 通过；git diff --check 通过。完整 workbenchDetailReader.test.mjs 为 4/5，唯一失败是既有外部 Interface 用例未找到 fixture 卡片（与根容器宽度回归无关），单独记录未冒报为通过。",
-            "首次横向填充修复回归（2026-11-10 21:51:13 UTC；HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：按主 Agent 提供的修复前 DOM 实测（父内容区宽 582.8px，reader 根及内部区宽 249.8px，高 649px）定位为 reader 根宽度未兑现。Frontend/src/WorkspaceLayout/layout.css 为 `.workbench-reader-pane` 增加 `width:100%`，保留 flex-grow、min-width/height 与 stretch；Frontend/test/features/documents/workbenchDetailReader.test.mjs 断言首切后根项直接挂在内容区、computed width=100%，详情/源码模式持续保持该宽度契约及各自内部滚动 CSS。定向测试 `node --test-concurrency=1 --import tsx/esm --import ./test/support/css-module-loader.mjs --test-reporter=spec --test-name-pattern='First switch to the reader' test/features/documents/workbenchDetailReader.test.mjs` 通过（1/1）；Frontend `npm run typecheck -- --pretty false` 通过；根目录 `git diff --check` 通过。证据类别：自动化与静态检查。修复后真实浏览器像素边界未由本轮直接观察，仍待主 Agent 验收。"
-          ]
-        },
-        {
-          "id": "improve-interface-order-spacing",
-          "title": "优化 Interface 间距与连线排序",
-          "details": "Environment 图中的 Interface 最小间距过小，节点和多条连线显得拥挤；当前为了固定 Interface 顺序，连线出现多余折返。按实际目标位置选择更好的竖向 Interface 顺序，并确保多路连线清晰留距。",
-          "milestoneIds": [
-            "workbench-tab-overlay-and-splitter"
-          ],
-          "acceptanceCriteria": [
-            "以用户截图对应的 Backend→Frontend 场景建立可复现布局回归；保持 Interface 竖向排列，但相邻标签与线路留出清晰、稳定的间距，不再近似重叠。",
-            "Interface 顺序根据各自实际连接的目标节点/边端口联合优化，不用固定名称优先级牺牲路由；截图中的连接不为维持任意固定顺序产生多余折返。",
-            "图优化以不增加节点相交、连线交叉和诊断为硬约束；在满足这些约束的候选中优先减少折点与总路径长度，并比较不同 Interface 顺序的实际完整重路由结果。",
-            "新增测试明确断言 Interface 顺序、最小节点/路线间距、折点数及路由长度；ProjectGraphLayout 定向测试、Frontend typecheck 和 git diff --check 通过。主 Agent 在真实浏览器查看截图对应的 Environment 图并独立验收。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "relationship-based-graph-layout"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "自动化回归（2026-11-11 Asia/Shanghai；HEAD ac7cefbc001d7f213192b0083a7d72d545dc1ccb + dirty worktree）：Frontend 定向命令 `node --test-name-pattern='截图拓扑' --test-force-exit --import tsx/esm --import ./test/support/css-module-loader.mjs test/features/projectGraphLayout.test.mjs` 通过 1/1。Backend→Frontend 稳定 fixture 反转卡片顺序后，断言接口顺序匹配真实目标端口、卡片间距≥20px、路线净空≥14px、全图折点和总长度严格下降，且交叉/节点命中/诊断不增加。证据类别：自动化；测试 ID `test/features/projectGraphLayout.test.mjs#截图拓扑的接口间距与完整重路由联合优化`。",
-            "Environment 路由回归（2026-11-11 Asia/Shanghai；同一 dirty worktree）：既有跨 Environment Interface 重排用例通过 1/1（17.4s）；共享分叉与连续主干回归通过 2/2。证据类别：自动化；测试文件 `Frontend/test/features/projectGraphLayout.test.mjs`。",
-            "静态检查（2026-11-11 Asia/Shanghai；同一 dirty worktree）：Frontend `npm run typecheck -- --pretty false` 通过；仓库根 `git diff --check` 通过。证据类别：命令行静态验证。",
-            "MCP ProjectExplorer Domain/Interface 测试运行器未生成 Run ID：预检因测试目录存在无关绑定 `interface:codex-cli-app-server` 无法建立源码状态而阻断。真实浏览器 Environment 图截图验收由 Main Agent 独立执行，当前未由 Project Agent 验证；因此 Plan task 保持 in_progress。",
-            "Environment/项目图回归（2026-11-11）：完整项目测试 187/187 通过，覆盖联合排序与真实共享分叉、外部服务提供方方向、跨 Environment 端口排序、连续主干和基于实际端点的分叉位置；用户在当前对话确认最终图效果可接受。 定向布局测试与完整重路由回归均在完整套件中通过。"
-          ]
-        },
-        {
-          "id": "prevent-route-domain-environment-intersections",
-          "title": "禁止连线穿过非端点 Domain 与无关 Environment",
-          "details": "为 Environment 图建立严格的路由障碍规则：连线只能连接建模中声明的源端口与目标端口；除端点接口的局部连接段及所属 Environment 的容器范围外，任何路径不得进入或穿过其他 Domain 或无关 Environment。障碍相交属于硬性失败，不以有限惩罚参与布局评分；不存在合法路径时必须报告诊断，不能回退显示穿越节点的路线。",
-          "milestoneIds": [
-            "environment-interface-ordering",
-            "project-model-alignment"
-          ],
-          "acceptanceCriteria": [
-            "每条路由保留稳定 edgeId，并从真实源端口连接到真实目标端口；源或目标属于 Domain 时，只允许路径在对应端口的最短终端连接段接触该端点 Domain，不得在其内部绕行。任何非端点 Domain 的内部与配置净空范围都是硬障碍，路径不得穿越、擦边或沿其边界绕行。",
-            "当前 Environment 作为图的容器可包含本图路由；连线进出容器只能经过已建模的 Interface 边界端口。所有非所属 Environment 都是硬障碍；作为关系端点的外部 Environment 只允许在其真实 Interface 端口处连接，不得借道穿过其余区域。",
-            "障碍检测覆盖完整可见线宽与配置净空，不因折线转角、共享主干或分叉遗漏检测；上述 Domain/Environment 相交均判为无效，不可用路线长度或折点较少抵消。无合法候选时返回明确诊断，不显示非法的 ELK 原始路线或旧缓存路线。",
-            "新增稳定回归覆盖：连线前方有非端点 Domain 时绕开该 Domain；目标 Domain 仅从指定端口接入；端点外部 Environment 之外的无关 Environment 阻断路线；共享分叉的每条支路分别检查 Domain 与 Environment 障碍。断言所有 edgeId、source、target、端口、障碍相交计数和重复运行确定性。",
-            "在多个可用画布宽度下验证完整 Frontend Environment 拓扑：非端点 Domain/无关 Environment 相交数为 0，线间交叉数为 0，端点及接口连接完整，诊断为空。相关布局回归、Frontend typecheck、完整项目测试和文档结构诊断通过；主 Agent 在真实工作台截图中独立确认没有线路穿越或视觉压叠。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "relationship-based-graph-layout"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "路由几何回归（2026-11-12；019-superwork，HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + dirty worktree）：Frontend `node --test-concurrency=1 --import tsx/esm --import ./test/support/css-module-loader.mjs --test-reporter=spec test/features/projectGraphLayout.test.mjs` 通过 14/14，0 failed。新增/更新断言覆盖非端点 Domain 硬障碍及目标 Domain 真实端口接入、端点外 Environment Interface 端口与无关外部 Environment 障碍、无合法路线时清除 ELK 原始 sections 并给出诊断、共享源分支逐 edge 障碍检查，以及 Frontend Environment 716/900/1080 多画布宽度。几何检查确认真实 edgeId/source/target/端口、零 Domain/Environment 障碍命中、零线交叉、900 宽重复布局确定性。证据类别：自动化；定位 `Frontend/test/features/projectGraphLayout.test.mjs`。\nFrontEnd Environment 注册测试（MCP Run ID `ec19bfbd-aa2e-4531-9062-e23175d249b0`；绑定 HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6）：8 passed、0 failed、1 untested（Vendor 子模块图示为人工测试），执行器退出码 0、complete=true。ProjectExplorer Domain 注册测试（MCP Run ID `71890e0c-68da-4640-97b4-3324df91b8d6`）：3 passed、0 failed、1 untested（同一人工 Vendor 检查），执行器退出码 0、complete=true。当前源码状态 MCP 查询中两个目标测试项均为 passed；项目图文档诊断 errors=0、warnings=0。证据类别：MCP 注册测试与结构诊断。\n静态检查（2026-11-12；同一 dirty worktree）：Frontend `npm run typecheck -- --pretty false` 通过；`npx eslint src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts src/ProjectExplorer/components/ProjectGraphView.tsx test/features/projectGraphLayout.test.mjs` 通过且无警告；仓库根 `git diff --check` 通过。证据类别：命令行静态验证。\n真实工作台浏览器视觉验收未完成：本会话 CUA `getState` 返回 `Browsers: Error: Local browser use is disabled in Work settings`，且没有可用浏览器/应用表面；未检查真实 Environment 图截图，也不以自动化或历史观察代替。此项仍需主 Agent 在可访问的真实工作台独立核对。Plan 任务保持 in_progress。",
-            "端点容器完整路线复核与回归（2026-11-12；019-superwork，HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + dirty worktree）：edgeNodeIntersectionCount 已改为逐真实 edge/segment 检查 Domain、peer Environment 与当前 Environment frame；仅允许精确源/目标边界端点、Interface 到直接 owning container 的一段直线终端接入/退出，以及带 modeled boundary Interface 的单次 Environment frame 穿越。其余 Domain/Environment 矩形含配置净空均计为硬命中；候选质量和最终输出共用该校验，最终违规边清除 sections 并附诊断。新增回归“完整路线拒绝穿入端点 Domain 或 Environment 后再出来，也拒绝跨 Environment frame 出入”，分别提供 Domain-host、外部 Environment-host 及 Environment-frame 出入反例；完整 Frontend Environment fixture 仍保留五条真实关系并通过多画布断言。Frontend 定向完整文件 node --test-concurrency=1 --import tsx/esm --import ./test/support/css-module-loader.mjs --test-reporter=spec test/features/projectGraphLayout.test.mjs 15/15 passed、0 failed（45.36s）；定向关键组 4/4 通过。证据类：自动化；定位 Frontend/test/features/projectGraphLayout.test.mjs。\nMCP Frontend Environment 注册测试 Run ID 39af0839-ec86-472d-a67d-befa35332abb（2026-11-11 19:08:50Z；报告 commit 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6）：目标 test-environment-frontend passed，Environment 汇总 8 passed / 0 failed / 1 untested（人工 Vendor 子模块图示），exitCode 0、complete=true。MCP ProjectExplorer Domain Run ID 3fb818a9-98f2-471a-bded-4992ade009dc（2026-11-11 19:09:48Z；同一报告 commit）：目标 test-domain-project-explorer passed，执行 projectGraphLayout.test.mjs 全文件 40/40 passed；Domain 汇总 3 passed / 0 failed / 1 untested（同一人工 Vendor 项），exitCode 0、complete=true。当前 ProjectValidation 汇总另有 66 个更细粒度用例仍为未测；不把目标测试通过表述为整个项目所有用例全绿。项目图文档诊断 errors=0、warnings=0。证据类：MCP 注册自动化与文档诊断。\n静态检查（2026-11-12；HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + dirty worktree）：Frontend npm run typecheck -- --pretty false 通过；npx eslint src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts src/ProjectExplorer/components/ProjectGraphView.tsx test/features/projectGraphLayout.test.mjs 通过、0 warnings；git diff --check 通过。\n目标应用浏览器视觉证据仍未验证：本会话工作台策略禁用本地浏览器访问，未观察当前 Environment 图截图；不能以几何自动化代替视觉验收。Plan 任务保持 in_progress，等待主 Agent 独立验收。",
-            "主代理独立验收（2026-11-12；019-superwork 当前 dirty worktree）：在用户已有 Chrome 标签页刷新工作台并检查 Frontend Environment 图，先放大到 120%逐线核对，再恢复到 100%。HTTP API 到 ProjectTestView、HTTP API 到 WorkspaceLayout、Agent 对话到 WorkspaceLayout、ProjectExplorer 组件接口到 WorkspaceLayout 的路线均连接到对应端口；未见路线穿过非端点 Domain、断线、交叉或视觉重叠。自动化布局回归在同一源码状态 15/15 通过；Frontend typecheck、相关 ESLint（0 warnings）、git diff --check 通过。MCP 项目级测试 Run ID a01c6bf8-842d-44d2-a5dc-0ea27bb085b7：36 passed、0 failed、1 项人工 Vendor 子模块图示未运行；ProjectExplorer Domain 与 Frontend Environment 定向目标均通过。MCP 文档结构诊断 errors=0、warnings=0。此项浏览器视觉证据更新并取代先前“尚未验证”的记录；专门任务的验收项已完成。"
-          ]
-        },
-        {
-          "id": "show-visible-fanout-junction-dot",
-          "title": "在一对多连线的分叉点显示圆点",
-          "details": "让 Environment 图中一对多关系的共享主干分支处有清楚可见的小圆点，明确标出线路分叉位置。仅增加分叉标记，不改动关系端点、分叉几何位置或现有线路路由。",
-          "milestoneIds": [
-            "environment-interface-ordering"
-          ],
-          "acceptanceCriteria": [
-            "圆点中心与共享主干分出的实际 junction 精确重合；每个一对多 fanout 只显示一个点，普通单线不增加标记。",
-            "圆点在工作台 100% 显示比例下清晰可见，尺寸与对应关系颜色协调，不遮挡连线、箭头、Domain 或 Interface。",
-            "回归验证点位于 trunk/branch 的共同 junction 上，且 edgeId、source、target、分支数、路由几何与分叉位置均保持不变。",
-            "在现有 Chrome 工作台刷新并检查包含一对多连接的 Frontend Environment 图，确认圆点落在实际分叉点且无视觉遮挡。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "relationship-based-graph-layout"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "绘制回归与验证（2026-11-12 Asia/Shanghai；HEAD 93135002a2e4db6a3e3a84a10f4ae24378f1d9c6 + dirty worktree）：Frontend/test/features/projectGraphLayout.test.mjs 定向完整布局回归 16/16 通过（约 46s），包含 SSR 断言仅真实 fanout 有一个圆点、圆心精确落于 trunk 与两条 branch 端点/布局节点中心、单线无点，并逐项比较绘制前后 edgeId/source/target/分支及 sections 几何一致。Frontend npm run typecheck -- --pretty false、相关 ESLint（ProjectGraphDiagrams.tsx 与 projectGraphLayout.test.mjs）、git diff --check 均通过。ProjectValidation MCP Frontend Environment Run ID fb4a1cd1-ea5f-43f7-b9a1-7cf39d6309d2：8 passed、0 failed、1 untested（Vendor 子模块图示人工项）；ProjectExplorer Domain Run ID d13f65be-8596-44c5-ba75-33715bb8c12b：3 passed、0 failed、1 untested（同一人工项）；目标测试通过，运行器退出码 0。运行记录 commit 为 HEAD；在随后当前源码指纹 e3b6e2e713ab2257da0ab87dd91b7cdc7fcd1e9411df5d9d480c9d89cff82fce 查询中，Frontend/ProjectExplorer 目标项均 passed，但全局 58 passed、0 failed、66 untested，汇总 state=untested。Project map 文档诊断 errors=0、warnings=0。真实 Chrome 工作台圆点观察由主 Agent 进行，尚未由本 Project Agent 验证；Plan 状态保持 in_progress。",
-            "主 Agent 使用用户现有 Chrome 在 100% 图表比例下检查 Frontend Environment 图：一对多连线在共享分叉位置显示圆点，普通单线没有额外节点标记；当前图的关系连线仍保持原布局。",
-            "主 Agent 复查用户现有 Chrome（2026-11-12）：真实 Frontend Environment 图没有渲染 project-graph__fanout-junction；DOM 中只有 Domain Interface 数量圆圈，当前布局没有实际 fanout junction。真实路由输出还缺少 Frontend–Backend HTTP API 的两条调用关系，当前视图无可标注的共享分叉。之前合成的显式 trunk/junction fixture 不能代表真实工作台，因此撤销完成状态，继续修正并以工作台真实路由验收。",
-            "主 Agent 当前工作树验证（2026-11-12）：新的真实路径共享段检测回归项单独通过；Frontend typecheck、定向 ESLint、git diff --check 通过。但完整 Frontend/test/features/projectGraphLayout.test.mjs 为 10 passed、6 failed，其中当前 Frontend 拓扑只路由出 3/5 条关系，WorkspaceLayout 缺少 frontend-backend-http-api 调用边。当前 Chrome DOM 的 project-graph__fanout-junction 数量为 0，实际截图仍无分叉圆点，因此保持未完成，不以合成几何测试代替视觉验收。",
-            "修正回归与真实界面验收（2026-11-12 Asia/Shanghai；019-superwork 当前 dirty worktree）：撤销把 interface fanout 拆成布局节点/主干边的结构改动，布局输入恢复原有关系 ID/source/target；圆点只根据已计算的共享正交路线叠加，不参与 ELK 排布或路线优化。用户已有 Chrome 原标签页刷新后，Frontend Environment SVG 实测保留 5 条原始关系路径；两条 frontend-backend-http-api 路径共享 M 190 88 到 231.25 88 的线段，并在既有分岔点 (231.25, 88) 显示唯一圆点。DOM 检查：1 个 fanout marker、0 个合成 interface-junction 节点。Frontend/test/features/projectGraphLayout.test.mjs 定向 16/16 通过；Frontend npm run typecheck、ProjectGraphDiagrams/ProjectGraphView/布局测试 ESLint、git diff --check 均通过。布局无需因圆点重新计算；此前变差的根因是把视觉分岔标记变成参与 ELK 排版的真实节点并改写关系端点。",
-            "分叉点最终核验（2026-11-12；提交 a25a2ff253cbcec7ec1b9dd31680de60b1575f15）：Chrome 工作台中 HTTP API 到 ProjectTestView/WorkspaceLayout 的两条既有路线保持原 edge 与几何，在共享路线的实际分岔点叠加一个圆点；路线数、端点和布局几何未被圆点渲染改写。SSR 布局回归验证圆点与 trunk/branches 交点精确重合，普通单线无标记；完整 Frontend 报告 Run ID 1a405b2c-5ca4-420d-80bf-eb899ade9295 为 191/191 通过。"
+            "按 Frontend 与 Backend 当前生产目录、入口源码、HTTP 路由、MCP 工具注册和接口图绑定逐项核对；15 个已注册 MCP 工具、当前 HTTP 路由及 7 条项目接口绑定均与当前实现对应，未发现缺失接口关系。",
+            "逐项静态核对 TestCatalog 文件引用，路径均存在；文档陈旧描述已通过 Superwork MCP 修复，包括旧 Agent/Code CLI 状态、Environment 图的 ELK 描述、Domain 主内容中的 Interface 列表、源码树呈现方式和 FAE 组件用法。",
+            "最后一次 MCP read_project_map 诊断为 errors=0、warnings=0；git diff --check 通过。此次仅修正文档，没有运行测试或构建。",
+            "按用户澄清恢复 Agent Environment（表示外部 Agent 使用环境，不是内部 Agent 运行时）；22 个 action/workflow Skill 归档至 Agent/src/AgentSkills，并通过 Superwork MCP 建立 Agent Environment、AgentSkills Domain 与 Skill 目录 Feature。根 AGENTS.md、相关 Skill 引用、ProjectValidation 测试目录记录和 Roadmap 说明已同步。MCP 更新诊断 errors=0、warnings=0。"
           ]
         }
       ]

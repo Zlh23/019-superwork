@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceSplit } from "../../shared/workspaceSplit";
-import { ProjectAgentPanel } from "./ProjectAgentPanel";
 import { ScrollFadeViewport } from "./ScrollFadeViewport";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { buildTestTree, testStatusCounts, testTreeNodeCounts, type TestStatusCounts, type TestTreeNode } from "../../ProjectTestView/testPresentation";
@@ -205,21 +204,19 @@ function relatedDocumentType(reference: CurrentVersionDocumentReference): string
   return reference.kind === "data" ? "Data" : reference.kind === "feature" ? "Feature" : "Interface";
 }
 
-function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, testCommit, projectKey, projectName, environments, domains, onOpenTests, onOpenDocument, currentPlan }: {
+function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
   task: CurrentVersionTask;
   milestones: ProjectMilestone[];
   testTree: TestTreeNode;
   hasTestRun: boolean;
   testCommit?: string;
-  projectKey: string;
   projectName: string;
   environments: Array<Pick<SuperworkEnvironment, "id" | "name">>;
   domains: SuperworkDomain[];
   onOpenTests: (target?: TestRunScope) => void;
   onOpenDocument: (reference: CurrentVersionDocumentReference) => void;
-  currentPlan: boolean;
 }) {
-  const [activeTab, setActiveTab] = useState<"summary" | "agent" | "related">("summary");
+  const [activeTab, setActiveTab] = useState<"context" | "related">("context");
   const taskDetails = <>
     {task.details ? <p className="project-plan-launch-task__details">{task.details}</p> : <p className="project-plan-launch-task__details-empty">尚未记录任务说明。</p>}
     <section className="project-plan-launch-task__criteria" aria-label="完成标准与人工验收标准">
@@ -272,29 +269,26 @@ function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, test
   return <section className="project-plan-task-detail">
     <header className="project-plan-task-detail__header"><h2>{task.title}</h2><span data-status={task.status}>{task.status === "completed" ? "已完成" : "未完成"}</span></header>
     <div className="project-plan-task-detail-tabs" role="tablist" aria-label={`${task.title} 任务详情`}>
-      {([["summary", "简介"], ["agent", "Agent"], ["related", "关联"]] as const).map(([tab, label]) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "is-active" : ""} onClick={() => setActiveTab(tab)}>{label}</button>)}
+      {([["context", "任务上下文"], ["related", "关联"]] as const).map(([tab, label]) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "is-active" : ""} onClick={() => setActiveTab(tab)}>{label}</button>)}
     </div>
-    <div className="project-plan-task-detail-content" role="tabpanel" aria-label={activeTab === "summary" ? "任务简介" : activeTab === "agent" ? "任务 Agent" : "任务关联"}>
-      {activeTab === "summary" ? <ScrollFadeViewport className="project-plan-task-detail-scroll-region" viewportClassName="project-plan-task-detail-panel project-plan-task-detail-panel--summary">{taskDetails}</ScrollFadeViewport>
-        : activeTab === "agent" ? currentPlan ? <ProjectAgentPanel key={`${projectKey}:${task.id}`} projectKey={projectKey} projectName={projectName} taskId={task.id} taskTitle={task.title}/> : <ScrollFadeViewport className="project-plan-task-detail-scroll-region" viewportClassName="project-plan-task-detail-panel project-plan-task-detail-panel--summary"><p className="project-agent-notice">历史版本的任务不连接当前项目 Agent。</p></ScrollFadeViewport>
-          : <ScrollFadeViewport className="project-plan-task-detail-scroll-region" viewportClassName="project-plan-task-detail-panel project-plan-task-detail-panel--related">{related}</ScrollFadeViewport>}
+    <div className="project-plan-task-detail-content" role="tabpanel" aria-label={activeTab === "context" ? "任务上下文" : "任务关联"}>
+      {activeTab === "context" ? <ScrollFadeViewport className="project-plan-task-detail-scroll-region" viewportClassName="project-plan-task-detail-panel project-plan-task-detail-panel--summary">{taskDetails}</ScrollFadeViewport>
+        : <ScrollFadeViewport className="project-plan-task-detail-scroll-region" viewportClassName="project-plan-task-detail-panel project-plan-task-detail-panel--related">{related}</ScrollFadeViewport>}
     </div>
   </section>;
 }
 
-function LaunchPlanView({ plan, milestones, testTree, hasTestRun, testCommit, projectKey, projectName, environments, domains, onOpenTests, onOpenDocument, currentPlan }: {
+function LaunchPlanView({ plan, milestones, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
   plan: LaunchPlan;
   milestones: ProjectMilestone[];
   testTree: TestTreeNode;
   hasTestRun: boolean;
   testCommit?: string;
-  projectKey: string;
   projectName: string;
   environments: Array<Pick<SuperworkEnvironment, "id" | "name">>;
   domains: SuperworkDomain[];
   onOpenTests: (target?: TestRunScope) => void;
   onOpenDocument: (reference: CurrentVersionDocumentReference) => void;
-  currentPlan: boolean;
 }) {
   const groups: Array<{ status: "unfinished" | "completed"; title: string }> = [
     { title: "未完成", status: "unfinished" },
@@ -324,7 +318,7 @@ function LaunchPlanView({ plan, milestones, testTree, hasTestRun, testCommit, pr
         </ScrollFadeViewport>
       </aside>
       <div className="project-plan-launch__task-content" aria-live="polite">
-        {selectedTask ? <CurrentVersionTaskDetail key={selectedTask.id} task={selectedTask} milestones={milestones} testTree={testTree} hasTestRun={hasTestRun} testCommit={testCommit} projectKey={projectKey} projectName={projectName} environments={environments} domains={domains} onOpenTests={onOpenTests} onOpenDocument={onOpenDocument} currentPlan={currentPlan}/> : <p className="project-plan-tab-empty">选择左侧任务以查看详情。</p>}
+        {selectedTask ? <CurrentVersionTaskDetail key={selectedTask.id} task={selectedTask} milestones={milestones} testTree={testTree} hasTestRun={hasTestRun} testCommit={testCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={onOpenTests} onOpenDocument={onOpenDocument}/> : <p className="project-plan-tab-empty">选择左侧任务以查看详情。</p>}
       </div>
     </div>
   </div>;
@@ -523,7 +517,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
                     : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。后续 Tag 会按其提交保存的里程和 Plan。</p>
                       : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的记录中没有可展示的 Plan。</p>
                         : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>
-                            : launchPlanToShow ? <LaunchPlanView key={selected} plan={launchPlanToShow} milestones={selected === "current" ? roadmapContent?.milestones ?? [] : activeVersionPlan?.milestones ?? []} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectKey={projectKey} projectName={projectName} environments={environments} domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument} currentPlan={selected === "current"}/>
+                            : launchPlanToShow ? <LaunchPlanView key={selected} plan={launchPlanToShow} milestones={selected === "current" ? roadmapContent?.milestones ?? [] : activeVersionPlan?.milestones ?? []} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>
                             : <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>}
             </ScrollFadeViewport>
       </section>
