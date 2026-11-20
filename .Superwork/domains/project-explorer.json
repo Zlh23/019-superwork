@@ -51,7 +51,7 @@
       "sections": [
         {
           "title": "源码树",
-          "contentMarkdown": "源码树嵌入 Environment/Project 设计分布详情，按源码清单中的 Environment、Domain 和文件路径组织文件及行数；它不是工作台常驻的独立源码目录栏。点击文件会把路径传给阅读器焦点状态。"
+          "contentMarkdown": "源码树嵌入 Environment/Project 设计分布详情，按源码清单中的 Environment、Domain 和文件路径组织文件及行数；它不是工作台常驻的独立源码目录栏。在 Domain 视图中，鼠标停留在左侧 Domain 选择器上方当前选中项的“行数 · 文件数”文字上，会通过统一 Hover Window 展示该 Domain 的源码树；Domain 标签和右侧 Domain 总计不触发源码树。"
         },
         {
           "title": "源码展示",
@@ -59,7 +59,7 @@
         },
         {
           "title": "选择反馈",
-          "contentMarkdown": "设计分布详情中的源码树标记当前文件；项目、文档实体和源码焦点通过 URL 与本地焦点状态恢复。"
+          "contentMarkdown": "设计分布详情中的源码树标记当前文件；项目、文档实体和源码焦点通过 URL 与本地焦点状态恢复。Hover Window 可从触发文字移动到浮窗，等待后保持显示，离开浮窗后关闭。"
         }
       ]
     },

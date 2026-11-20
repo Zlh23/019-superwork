@@ -18,6 +18,11 @@ import { countDomainChanges, countEnvironmentChanges, countChanges, compareEntit
 type EnvironmentPanelProps = { projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
 type DomainPanelProps = { projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
 
+function domainHoverSourceId(domainId: string) {
+  const encoded = Array.from(domainId, character => character.codePointAt(0)!.toString(16)).join("-");
+  return `domain-source-${encoded}`;
+}
+
 export function EnvironmentPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus }: EnvironmentPanelProps) {
   const env = environments.find(item => item.name === view.activeName);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
@@ -86,7 +91,8 @@ export function DomainPanel({ projectGraph, environments, previousEnvironments =
     const previous = current && previousEnv?.domains.find(item => item.id === current.id);
     return { ...group, stats: current ? environmentDistributionGroups([current])[0]?.stats || [] : [], color: colors[group.id], envName: env.name, domain: group.id, changeCounts: comparisonActive ? countDomainChanges(current, previous) : undefined };
   });
-  const selector = <DesignDistribution label="Domain" showHeading={false} groups={selectorGroups} activeId={domain.name} onChange={name => onDocsFocus({ envName: env.name, domain: name })} onSelectSourceFile={onSelectSourceFile} />;
+  const sourceHoverId = domainHoverSourceId(domain.id);
+  const selector = <DesignDistribution label="Domain" showHeading={false} groups={selectorGroups} activeId={domain.name} onChange={name => onDocsFocus({ envName: env.name, domain: name })} onSelectSourceFile={onSelectSourceFile} hoverSourceId={sourceHoverId} />;
   const interfaces = <div className="workbench-interface-selector">
     <div className="workbench-interface-selector__heading"><EntityTypeHeading title="Interface" count={domain.interfaces.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.interfaces, previousDomain?.interfaces || []).map(item => item.change)) : undefined} /></div>
     <InterfaceFeaturePane entities={domain.interfaces} previousEntities={previousDomain?.interfaces} comparisonActive={comparisonActive} envName={env.name} domainName={domain.name} communicationNames={new Map((projectGraph?.communications || []).map(communication => [communication.interfaceId, communication.name]))} openFeatures={selectionForKind("interface")} onOpenFeaturesChange={onOpenFeaturesChange} onSelect={feature => { onDocsFocus({ envName: env.name, domain: domain.name, interface: feature.id }); onSelectInterface?.(domain.id, feature); }} />

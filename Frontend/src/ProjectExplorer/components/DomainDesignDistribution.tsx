@@ -132,6 +132,7 @@ export function DesignDistribution({
   label,
   showHeading = true,
   onSelectSourceFile,
+  hoverSourceId: suppliedHoverSourceId,
 }: {
   groups: DistributionGroup[];
   activeId: string;
@@ -139,9 +140,11 @@ export function DesignDistribution({
   label: string;
   showHeading?: boolean;
   onSelectSourceFile?: (domainName: string, path: string) => void;
+  hoverSourceId?: string;
 }) {
   const legendRef = useRef<HTMLDivElement>(null);
-  const hoverSourceId = useId();
+  const generatedHoverSourceId = useId();
+  const hoverSourceId = suppliedHoverSourceId ?? generatedHoverSourceId;
   const [rows, setRows] = useState<number[]>([]);
   const groupKey = groups.map((group) => `${group.id}:${group.title}`).join("\u0000");
 
@@ -182,6 +185,7 @@ export function DesignDistribution({
   if (activeRow !== undefined) rowOrder.push(activeRow);
 
   const activeItem = items.find((item) => item.id === activeId);
+  const activeItemIndex = items.findIndex((item) => item.id === activeId);
   const hasSelection = Boolean(activeItem);
   const arcs = computeDistributionGeometry(items);
   const totalLines = items.reduce((sum, item) => sum + item.lineCount, 0);
@@ -196,7 +200,13 @@ export function DesignDistribution({
             <span className="distribution-navigation__selected-title" style={{ color: activeItem.color }}>
               {activeItem.title}
             </span>
-            <span>{activeItem.lineCount} 行 · {activeItem.fileCount} 文件</span>
+            <span
+              {...(label === "Domain" ? {
+                tabIndex: 0,
+                "aria-label": `查看 ${activeItem.title} 的源码文件`,
+                "data-hover-content-id": `${hoverSourceId}-${activeItemIndex}`,
+              } : {})}
+            >{activeItem.lineCount} 行 · {activeItem.fileCount} 文件</span>
           </div>
         ) : <span />}
         {showHeading ? <h4>
@@ -280,7 +290,6 @@ export function DesignDistribution({
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
                       data-domain={item.domain}
-                      {...(label === "Domain" ? { "data-hover-content-id": `${hoverSourceId}-${index}` } : {})}
                       onClick={() => onChange(item.id)}
                       onKeyDown={(event) => {
                         const next = resolveTabNavigation(event.key, index, items.length);

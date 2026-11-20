@@ -428,6 +428,7 @@
 .distribution-navigation .domain-design-distribution__head { grid-column:2; grid-row:1; align-self:end; display:flex; justify-content:space-between; align-items:baseline; min-width:0; margin-bottom:3px; gap:8px; }
 .distribution-navigation h4 { display:flex; flex:0 0 auto; align-items:baseline; gap:8px; margin:0; color:#d4d4d8; font-size: var(--font-subtitle); text-align:right; }
 .distribution-navigation__selected-stats { display:flex; min-width:0; align-items:baseline; gap:8px; color:#aab4c2; font-size: var(--font-caption); font-weight:400; text-align:left; }
+.distribution-navigation__selected-stats [data-hover-content-id] { cursor:help; }
 .distribution-navigation__selected-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .distribution-navigation h4 small { color:#778291; font-size: var(--font-caption); font-weight:400; white-space:nowrap; }
 .distribution-navigation .domain-design-distribution__chart { grid-column:1; grid-row:1 / 3; width:60px; height:60px; }
