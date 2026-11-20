@@ -11,6 +11,8 @@ const execFileAsync = promisify(execFile);
 const queues = new Map<string, Promise<unknown>>();
 const versionCache = new Map<string, Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>();
 const versionRequests = new Map<string, Promise<Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>>();
+const tagRefCache = new Map<string, { expiresAt: number; value: Awaited<ReturnType<typeof fetchGitHubTagRefsUncached>> }>();
+const tagRefRequests = new Map<string, Promise<Awaited<ReturnType<typeof fetchGitHubTagRefsUncached>>>>();
 
 export type RoadmapPatch =
   | { op: "add" | "replace"; path: string; value: unknown }
@@ -80,6 +82,8 @@ export async function readProjectRoadmap(projectKey: string) {
   return enqueue(projectKey, async () => {
     const target = await resolveRoadmapTarget(projectKey);
     const document = await readRoadmapDocument(target);
+    const tags = await tryFetchGitHubTagRefs(projectKey);
+    if (tags) return { projectKey, path: ROADMAP_PATH, document: normalizeReleasedLaunchPlan(document, tags.versions) };
     return { projectKey, path: ROADMAP_PATH, document };
   });
 }
@@ -104,6 +108,20 @@ async function git(projectDir: string, args: string[]) {
 }
 
 async function fetchGitHubTagRefs(projectKey: string) {
+  const cached = tagRefCache.get(projectKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const pending = tagRefRequests.get(projectKey);
+  if (pending) return pending;
+  const request = fetchGitHubTagRefsUncached(projectKey).then(value => {
+    tagRefCache.set(projectKey, { value, expiresAt: Date.now() + 5_000 });
+    return value;
+  });
+  tagRefRequests.set(projectKey, request);
+  try { return await request; }
+  finally { if (tagRefRequests.get(projectKey) === request) tagRefRequests.delete(projectKey); }
+}
+
+async function fetchGitHubTagRefsUncached(projectKey: string) {
   const projectDir = await resolveProjectDirectory(projectKey);
   let remote: string;
   try {
@@ -141,6 +159,11 @@ async function fetchGitHubTagRefs(projectKey: string) {
   return { repository: `github.com/${repository.owner}/${repository.repo}`, versions };
 }
 
+async function tryFetchGitHubTagRefs(projectKey: string) {
+  try { return await fetchGitHubTagRefs(projectKey); }
+  catch { return null; }
+}
+
 async function fetchGitHubLaunchVersions(projectKey: string) {
   const { repository: repositoryName, versions } = await fetchGitHubTagRefs(projectKey);
   for (let index = 0; index < versions.length; index += 6) {
@@ -165,20 +188,48 @@ function compareVersionTags(left: string, right: string): number {
   return a[0] - b[0] || a[1] - b[1];
 }
 
+function latestAlphaVersion(versions: RemoteTag[]): RemoteTag | undefined {
+  return versions.filter(version => /^alpha-\d+\.\d+$/u.test(version.tag))
+    .sort((left, right) => compareVersionTags(right.tag, left.tag))[0];
+}
+
+function incrementAlphaVersion(tag?: string): string {
+  const match = tag?.match(/^alpha-(\d+)\.(\d+)$/u);
+  return match ? `alpha-${match[1]}.${Number(match[2]) + 1}` : "alpha-1.0";
+}
+
+function normalizeReleasedLaunchPlan(document: RoadmapDocument, versions: RemoteTag[]): RoadmapDocument {
+  const next = structuredClone(document);
+  const plan = next.launchPlans.current;
+  const latestAlpha = latestAlphaVersion(versions)?.tag;
+  const publishedTag = plan.tag && versions.some(version => version.tag === plan.tag);
+  if (publishedTag) {
+    plan.tag = incrementAlphaVersion(latestAlpha ?? plan.tag);
+    plan.tasks = plan.tasks.filter(task => task.status !== "completed");
+  } else if (!plan.tag || (/^alpha-\d+\.\d+$/u.test(plan.tag) && latestAlpha && compareVersionTags(plan.tag, latestAlpha) <= 0)) {
+    plan.tag = incrementAlphaVersion(latestAlpha);
+  }
+  return next;
+}
+
 export async function findPreviousGitHubLaunchVersion(projectKey: string, currentTag: string) {
   const [tagRefs, roadmap] = await Promise.all([
     fetchGitHubTagRefs(projectKey),
-    currentTag ? Promise.resolve(null) : readProjectRoadmap(projectKey),
+    currentTag ? Promise.resolve(null) : (async () => {
+      const target = await resolveRoadmapTarget(projectKey);
+      return readRoadmapDocument(target);
+    })(),
   ]);
   const { repository, versions } = tagRefs;
-  currentTag ||= roadmap?.document.launchPlans.current.tag ?? "";
+  if (!currentTag && roadmap) currentTag = normalizeReleasedLaunchPlan(roadmap, versions).launchPlans.current.tag ?? "";
   const ordered = [...versions].sort((left, right) => compareVersionTags(right.tag, left.tag));
-  const previous = currentTag
+  const previous = /^alpha-\d+\.\d+$/u.test(currentTag)
     ? ordered.find(version => compareVersionTags(version.tag, currentTag) < 0)
-    : ordered[0];
+    : latestAlphaVersion(ordered) ?? ordered[0];
   return {
     projectKey,
     repository,
+    currentTag,
     version: previous,
     hasEarlierVersions: previous ? ordered.some(version => compareVersionTags(version.tag, previous.tag) < 0) : false,
   };
@@ -186,7 +237,7 @@ export async function findPreviousGitHubLaunchVersion(projectKey: string, curren
 
 export async function listPreviousGitHubLaunchVersion(projectKey: string, currentTag: string) {
   const previous = await findPreviousGitHubLaunchVersion(projectKey, currentTag);
-  if (!previous.version) return { projectKey, repository: previous.repository, versions: [], hasEarlierVersions: false };
+  if (!previous.version) return { projectKey, repository: previous.repository, currentTag: previous.currentTag, versions: [], hasEarlierVersions: false };
   try {
     const snapshot = await readHistoricalRoadmap(projectKey, previous.version.commit, previous.repository);
     previous.version.summary = snapshot?.launchPlans.current.summary ?? "";
@@ -194,6 +245,7 @@ export async function listPreviousGitHubLaunchVersion(projectKey: string, curren
   return {
     projectKey,
     repository: previous.repository,
+    currentTag: previous.currentTag,
     versions: [previous.version],
     hasEarlierVersions: previous.hasEarlierVersions,
   };
@@ -339,20 +391,37 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
     if (!patches.length || patches.length > 50) throw new RoadmapError("一次 Roadmap 补丁需要包含 1 到 50 项操作");
     const target = await resolveRoadmapTarget(projectKey, true);
     const rootReplacement = patches.length === 1 ? patches[0] : undefined;
+    let raw: unknown;
+    try { raw = JSON.parse(await readFile(target, "utf8")) as unknown; }
+    catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") raw = emptyRoadmapDocument();
+      else throw new RoadmapError(`读取 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
+    }
+    let baseline: RoadmapDocument;
+    try { baseline = parseRoadmapDocument(raw); }
+    catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
+    const remoteTags = await tryFetchGitHubTagRefs(projectKey);
+    if (remoteTags) baseline = normalizeReleasedLaunchPlan(baseline, remoteTags.versions);
     let next: RoadmapDocument;
     if (rootReplacement?.op === "replace" && rootReplacement.path === "") {
       try { next = parseRoadmapDocument(rootReplacement.value); }
       catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
     } else {
-      let raw: unknown;
-      try { raw = JSON.parse(await readFile(target, "utf8")) as unknown; }
-      catch (error) {
-        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") raw = emptyRoadmapDocument();
-        else throw new RoadmapError(`读取 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
-      }
+      raw = baseline;
       for (const patch of patches) raw = applyPatch(raw, patch);
       try { next = parseRoadmapDocument(raw); }
       catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
+    }
+
+    const previousMajor = baseline.launchPlans.current.tag?.match(/^alpha-(\d+)\.\d+$/u)?.[1];
+    const nextMajor = next.launchPlans.current.tag?.match(/^alpha-(\d+)\.\d+$/u)?.[1];
+    if (previousMajor && nextMajor && Number(nextMajor) > Number(previousMajor)) {
+      const oldMilestoneIds = new Set(baseline.roadmap.milestones.map(milestone => milestone.id));
+      next.roadmap.milestones = next.roadmap.milestones.filter(milestone => !oldMilestoneIds.has(milestone.id));
+      next.launchPlans.current.milestoneIds = next.launchPlans.current.milestoneIds.filter(id => !oldMilestoneIds.has(id));
+      next.launchPlans.current.tasks = next.launchPlans.current.tasks.filter(task => !task.milestoneIds.some(id => oldMilestoneIds.has(id)));
+      try { next = parseRoadmapDocument(next); }
+      catch (error) { throw new RoadmapError(`大版本递进后的 Roadmap 无效：${error instanceof Error ? error.message : String(error)}`); }
     }
 
     const project = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });

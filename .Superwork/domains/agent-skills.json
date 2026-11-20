@@ -10,16 +10,16 @@
       "title": "外部 Agent Skills 与任务上下文",
       "sections": [
         {
-          "title": "存放与发现",
-          "contentMarkdown": "每项可复用 Skill 存放在 `Agent/src/AgentSkills/<skill-name>/SKILL.md`，并由本 Domain 的源码清单记录。根目录 `AGENTS.md` 指定 Skill 的查找位置和按任务选择方式；`superwork-flow-router` 按任务意图选择工作流，再加载所需动作 Skill。外部 Agent 读取 Skill 文件后按其中步骤执行。"
+          "title": "Skill 归属",
+          "contentMarkdown": "可复用的外部 Agent 执行方法位于 Agent Environment 的 AgentSkills Domain（`Agent/src/AgentSkills/`）。Skill 解释可复用流程；项目 Roadmap/Plan 保存本次任务目标、决策、验收标准和证据。019 不创建或管理内部项目 Agent 会话、thread、模型配置或写入锁。"
         },
         {
-          "title": "职责边界",
-          "contentMarkdown": "本 Environment 表示外部 Agent 的使用环境，不是项目内的 Agent 服务。Skill 记录可复用的工作方法；Roadmap/Plan 记录项目当前任务、目标、决策、验收标准和证据。外部 Agent 通过 Superwork MCP 读取或更新项目记录；019 不启动内部项目 Agent，也不管理 thread、写入锁、会话状态或模型配置。"
+          "title": "任务与提交流程",
+          "contentMarkdown": "外部 Agent 按普通 Plan 任务执行。每完成一个任务，先通过 Superwork MCP 同步改动代码对应的文档、核对诊断，再为该任务创建一个 Git 提交并推送到当前项目分支；不创建 Tag。一个任务的提交不得混入其他尚未完成任务的改动。"
         },
         {
-          "title": "Skill 分类",
-          "contentMarkdown": "当前 Skill 分为可复用工作流（`superwork-flow-*`）与具体动作（`superwork-action-*`）两层。工作流选择和组合动作；动作指导具体操作。当前目录包含 9 个工作流和 13 个动作 Skill，均属于外部 Agent 的项目维护能力。"
+          "title": "版本发布流程",
+          "contentMarkdown": "收到上传/发布请求时先完成上传准备：确认任务与文档、工作树、候选提交和项目要求的检查，报告准确的候选 Tag 与 commit。必须等待用户后续明确确认，才创建并推送 Tag。Tag 推送成功后通过 MCP 更新当前 Plan：默认 Alpha 小版本加一，移除已完成任务并保留未完成任务与里程；若用户明确指定大版本，清空旧里程与任务。自定义 Tag 不改变默认 Alpha 递进序列。"
         }
       ]
     }

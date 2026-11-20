@@ -180,7 +180,7 @@
         "id": "project-version-release-lifecycle",
         "title": "固定所有项目的版本递进与发布流程",
         "details": "统一当前候选版本、项目任务提交、里程与版本关系、用户确认后的 Git Tag 发布，以及 Tag 发布后的自动递进；支持小版本清理已完成任务、大版本清空旧里程。",
-        "status": "in_progress"
+        "status": "completed"
       }
     ]
   },
@@ -279,7 +279,7 @@
             "Tag 推送成功后，活动 Plan 的默认候选版本自动递增；小版本切换清除已完成任务、保留未完成任务和已有里程。",
             "大版本切换（如 2.5→3.0）清空活动 Roadmap 中的旧里程和旧任务；此前已发布 Tag 的 Roadmap/Plan 快照仍可读取。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "domain",
@@ -295,7 +295,12 @@
               "kind": "project"
             }
           ],
-          "acceptanceEvidence": []
+          "acceptanceEvidence": [
+            "RoadmapService 读取 GitHub Tag 并派生当前候选版本：latest alpha-M.m 后递增小版本；已发布的当前 Tag 转为下一个候选，并从活动 Plan 过滤已完成任务、保留未完成任务。读失败时保留本地 Plan，不阻塞其他文档读取。",
+            "apply_project_roadmap_patch 检测 alpha 大版本递进，移除此前活动里程和引用旧里程的任务；Tag 历史快照仍按目标 commit 读取。Roadmap Contract 接受有效自定义 Git Tag 名。",
+            "发布与交付 Skills 规定：单任务文档同步后提交并推送普通 commit；上传请求先准备，只有用户明确确认后才推送 Tag；Tag 发布后更新候选版本及活动任务。ProjectData、ProjectValidation、AgentSkills 文档已通过 MCP 同步。",
+            "Backend 与 Frontend TypeScript typecheck 均通过；019 read_project_map 诊断 errors=0、warnings=0。未运行测试或构建。"
+          ]
         }
       ]
     }

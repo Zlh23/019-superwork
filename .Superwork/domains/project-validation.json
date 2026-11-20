@@ -451,16 +451,20 @@
       "title": "Tag 发布质量门禁",
       "sections": [
         {
+          "title": "任务提交与 Tag 分离",
+          "contentMarkdown": "每个已完成任务在文档同步后形成一个 GitHub 普通提交，任务提交不打 Tag。初次上传请求只进入准备阶段；用户审阅准备结果并在后续明确确认后，才发布 Tag。Tag 必须指向已准备并核对的精确提交。Tag 成功推送后更新当前候选版本号；不得把提交、上传准备或任务完成误当成 Tag 发布。"
+        },
+        {
+          "title": "版本递进与计划清理",
+          "contentMarkdown": "默认 Alpha 版本按 `alpha-M.m` 递增小版本，例如最新 `alpha-2.5` 后候选为 `alpha-2.6`；用户明确指定的自定义 Tag 名优先。Tag 发布后，小版本从活动 Plan 清除已完成任务，保留未完成任务与项目里程；大版本递进清空旧里程与任务。Git Tag 中保存的 Roadmap/Plan 快照作为历史记录。该规则适用于所有使用 Superwork 的项目。"
+        },
+        {
           "title": "发布前检查",
-          "contentMarkdown": "发布检查先从当前 Git 与 Plan 读取最近已发布 Tag 及 commit、当前 Plan tag、HEAD/candidate commit 和工作树状态（tracked 未提交改动及 untracked 文件），再针对拟发布的精确 commit 执行类型检查、Lint 与完整自动化测试。报告必须记录实际 sourceRevision/精确 commit；已发布基线报告只证明对应旧快照，不能替代当前候选结果。开发中的 dirty candidate 可以按 Backend 当前源码快照运行并用于候选迭代验收，但不能作为 Tag 发布门禁证据；发布门禁必须在 clean worktree 上针对拟打 Tag 的精确 commit 运行。报告契约使用当前 schemaVersion 5。"
+          "contentMarkdown": "发布检查从当前 Git 与 Plan 读取最近已发布 Tag 及 commit、当前候选 Tag、HEAD/candidate commit 和工作树状态（tracked 未提交改动及 untracked 文件），再针对拟发布的精确 commit 执行项目要求的发布检查。报告必须记录实际 sourceRevision/精确 commit；已发布基线报告只证明对应旧快照，不能替代当前候选结果。dirty candidate 可用于迭代验收，但不能作为 Tag 发布门禁证据。"
         },
         {
-          "title": "放行条件",
-          "contentMarkdown": "只有工作树没有 tracked 未提交改动和 untracked 文件、所有必需检查成功、报告完整且没有失败或未测用例，并且每份发布门禁报告的 commit 与拟打 Tag 的 commit 完全一致时才允许创建 Tag。dirty candidate 报告、报告绑定其他提交/快照或缺少报告均不得放行；旧提交通过不能替代当前拟发布提交的检查。"
-        },
-        {
-          "title": "发布证据",
-          "contentMarkdown": "发布操作记录实际使用的 Tag、提交和检查结果；当前 Plan 随 Tag 固化，后续工作进入新的当前版本计划。"
+          "title": "放行条件与发布证据",
+          "contentMarkdown": "只有工作树没有 tracked 未提交改动和 untracked 文件、项目要求的检查成功、报告完整且没有失败或未测用例，并且每份发布门禁报告的 commit 与拟打 Tag 的 commit 完全一致时，才报告准备就绪。准备就绪后停止并等待用户明确确认；未获确认不得创建或推送 Tag。发布操作记录实际使用的 Tag、提交和检查结果；Tag 快照保留该版本的里程与任务状态。"
         }
       ]
     }

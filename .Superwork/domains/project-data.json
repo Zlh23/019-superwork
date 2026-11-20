@@ -580,11 +580,15 @@
         },
         {
           "title": "版本 Launch Plan",
-          "contentMarkdown": "工作区只保留一个 `launchPlans.current`。版本简介通过 `milestoneIds` 认领一个或多个项目里程；当前及历史版本快照均保留认领关系。版本内任务也通过 `milestoneIds` 指明推进哪些已认领里程，并记录交付说明、完成标准、状态、关联文档、测试目标和验收证据。执行中可以继续新增里程和任务。"
+          "contentMarkdown": "工作区只保留一个 `launchPlans.current`，它表示当前候选版本，而不是最近已发布 Tag。版本候选默认由仓库最新已发布的 `alpha-M.m` 递进为 `alpha-M.(m+1)`；用户在任务上下文中明确指定的自定义 Git Tag 名优先。版本简介通过 `milestoneIds` 认领一个或多个项目里程；版本内任务也通过 `milestoneIds` 关联到本版本认领的里程，并记录说明、完成标准、状态、关联文档、测试目标和验收证据。历史 Tag 保存发布当时的 Roadmap/Plan 快照。"
+        },
+        {
+          "title": "版本递进与保留规则",
+          "contentMarkdown": "每完成一个 Plan 任务，先同步相关 Superwork 文档，再将该任务的实现形成一个 GitHub 普通提交；任务提交不创建或推送 Tag。只有用户审阅上传准备并在后续明确确认后，才把拟发布 Tag 指向已准备的提交并推送。Tag 推送成功后，当前候选版本自动递进到下一个默认 Alpha 小版本。小版本递进保留未完成任务与里程，并从活动 Plan 移除已完成任务；大版本递进（例如 2.5→3.0）清空此前里程和任务，旧 Tag 快照继续保留历史状态。自定义 Tag 发布后，默认候选仍按最新已发布 Alpha 序列递进。"
         },
         {
           "title": "访问与更新",
-          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Backend MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 和 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
+          "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Backend MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 与 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
         }
       ]
     },

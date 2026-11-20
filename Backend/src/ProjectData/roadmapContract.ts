@@ -18,6 +18,18 @@ export const currentVersionDocumentReferenceSchema = z.discriminatedUnion("kind"
   z.object({ kind: z.enum(["data", "feature", "interface"]), domainId: z.string().min(1), id: z.string().min(1) }).strict(),
 ]);
 
+function isGitTagName(value: string): boolean {
+  return value.length <= 200
+    && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(value)
+    && !value.includes("..")
+    && !value.includes("//")
+    && !value.includes("@{")
+    && !value.endsWith("/")
+    && !value.endsWith(".")
+    && !value.endsWith(".lock")
+    && !value.split("/").some(segment => segment.startsWith("."));
+}
+
 export const launchPlanTaskSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
   title: z.string().min(1),
@@ -31,15 +43,12 @@ export const launchPlanTaskSchema = z.object({
 }).strict();
 
 export const launchPlanSchema = z.object({
-  tag: z.string().regex(/^alpha-\d+\.\d+$/u, "当前 Tag 必须使用 alpha-数字.数字 格式").optional(),
+  tag: z.string().refine(isGitTagName, "版本 Tag 必须是有效的 Git Tag 名称").optional(),
   summary: z.string().min(1).refine(value => Array.from(value).length <= 12, "版本概述最多 12 个字符"),
   overview: z.string(),
   milestoneIds: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)),
   tasks: z.array(launchPlanTaskSchema),
 }).strict().superRefine((plan, context) => {
-  if ((plan.summary !== "暂无计划" || plan.tag || plan.overview.trim() || plan.tasks.length) && !plan.milestoneIds.length) {
-    context.addIssue({ code: "custom", path: ["milestoneIds"], message: "有内容的版本 Plan 必须认领至少一个项目里程" });
-  }
   const milestoneIds = new Set<string>();
   for (const [index, milestoneId] of plan.milestoneIds.entries()) {
     if (milestoneIds.has(milestoneId)) context.addIssue({ code: "custom", path: ["milestoneIds", index], message: `版本里程重复：${milestoneId}` });

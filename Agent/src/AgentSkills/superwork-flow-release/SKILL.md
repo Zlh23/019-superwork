@@ -6,11 +6,12 @@ description: Prepares a requested Superwork project version for publication, the
 # Release Flow
 
 1. Load `superwork-action-project-context`, `superwork-action-test-evidence`, and `superwork-action-github-delivery`.
-2. Read the current Plan, release rules, repository state, and preassigned Tag. Confirm the planned work is complete and the working-tree changes are understood.
-3. Treat an initial request to upload/release as authorization to **prepare** the release, not to publish it. Preparation covers all pre-publication work and stops immediately before pushing or publishing the GitHub Tag.
-4. Before every upload, compare changed source, configuration, and Skill files with their Project, Environment, Domain, Data, Feature, and Interface records. Update every affected record through `superwork-action-document-patch` and MCP, reread the records, and inspect diagnostics. If tests or fixes change source afterward, repeat this documentation sync before the release is ready.
-5. Run the project-required checks against the final code and synchronized documents. A stale pass, untested required case, failed gate, or missing required evidence is not a passing release result. Reconcile the current Plan with observed evidence through MCP; never edit `.Superwork` files directly.
-6. Report **“上传准备已就绪”** with the candidate Tag and commit, synchronized document records, checks and evidence, and any remaining blockers. Stop before pushing/publishing the Tag and wait for the user to review and explicitly confirm.
-7. Only after a subsequent user message explicitly confirms publication (for example, “可以上传” or “确定上传”), perform the requested GitHub publish/Tag operation. Verify the resulting commit and Tag and report their exact identifiers and evidence.
+2. Read the current Plan, latest published Tag, repository state, and candidate Tag. The current Plan names the next candidate, while Git Tags identify published versions.
+3. Complete and deliver Plan tasks individually: synchronize the changed project records through MCP, inspect diagnostics, then make and push one ordinary commit for that completed task. Task commits never create Tags.
+4. Treat an initial request to upload/release as authorization to **prepare** the release, not to publish it. Preparation covers all pre-publication work and stops immediately before pushing the GitHub Tag.
+5. Before release, compare changed source, configuration, and Skill files with their Project, Environment, Domain, Data, Feature, and Interface records. Update each affected record through MCP and inspect diagnostics. If later changes alter source, repeat the sync.
+6. Run project-required release checks against the final code and synchronized documents. Reconcile the current Plan with observed evidence through MCP; never edit `.Superwork` files directly.
+7. Report **“上传准备已就绪”** with candidate Tag and commit, synchronized records, checks, evidence, and blockers. Wait for the user to review and explicitly confirm; do not create a Tag before that confirmation.
+8. After explicit confirmation, create and push the Tag to the prepared commit and verify the result. Then update the active Plan through MCP: default Alpha minor version increments (for example, `alpha-2.5` to `alpha-2.6`); remove completed tasks while retaining unfinished tasks and milestones. A user-specified custom Tag applies to that release but does not replace the Alpha default sequence. An explicit major-version advance clears active previous milestones and tasks; published Tag snapshots preserve history.
 
 An initial “上传这个版本” request is not confirmation for the publication phase. A preparation response must state that no Tag was published and publication is awaiting confirmation.
