@@ -91,9 +91,9 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
     return id;
   };
 
-  const addEdge = (sourcePortId: string, targetPortId: string, id: string, label?: string) => {
+  const addEdge = (sourcePortId: string, targetPortId: string, id: string, label?: string, options: { bidirectional?: boolean } = {}) => {
     const current = edgesBySource.get(sourcePortId) || [];
-    current.push({ id, label, sourcePortId, targetPortId });
+    current.push({ id, label, ...options, sourcePortId, targetPortId });
     edgesBySource.set(sourcePortId, current);
   };
 
@@ -118,7 +118,7 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
       const externalInterface = graph.externalEnvironments.find(item => item.id === call.interfaceOwnerExternalEnvironmentId)?.interfaces.find(item => item.id === call.interfaceId);
       const source = addOutput(peer, `provided:${call.interfaceId}`, externalInterface?.title || call.title, call.interfaceId);
       const target = addInput(localCaller, `call:${call.id}`);
-      addEdge(source, target, `external-call:${call.id}`, call.title);
+      addEdge(source, target, `external-call:${call.id}`, call.title, call.bidirectional ? { bidirectional: true } : {});
       continue;
     }
 
@@ -134,12 +134,7 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
         const targetNode = localCaller || getPeer(caller.environmentId, false);
         const source = addOutput(localDefinition, `interface:${call.interfaceId}`, call.title, call.interfaceId);
         const target = localCaller ? addInput(targetNode, `call:${call.id}`) : addInput(targetNode, `boundary:${call.interfaceId}`);
-        addEdge(source, target, `domain-call:${call.id}`, call.title);
-        if (call.bidirectional && localCaller) {
-          const returnSource = addOutput(localCaller, `callback:${call.id}`, "回调");
-          const returnTarget = addInput(localDefinition, `callback:${call.id}`);
-          addEdge(returnSource, returnTarget, `domain-callback:${call.id}`, "回调");
-        }
+        addEdge(source, target, `domain-call:${call.id}`, call.title, call.bidirectional ? { bidirectional: true } : {});
       }
       continue;
     }
@@ -149,12 +144,7 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
       const peer = getPeer(definition.environmentId, false);
       const source = addOutput(peer, `provided:${call.interfaceId}`, call.title, call.interfaceId);
       const target = addInput(localCaller, `call:${call.id}`);
-      addEdge(source, target, `boundary-call:${call.id}`, call.title);
-      if (call.bidirectional) {
-        const returnSource = addOutput(localCaller, `callback:${call.id}`, "回调");
-        const returnTarget = addInput(peer, `callback:${call.id}`);
-        addEdge(returnSource, returnTarget, `boundary-callback:${call.id}`, "回调");
-      }
+      addEdge(source, target, `boundary-call:${call.id}`, call.title, call.bidirectional ? { bidirectional: true } : {});
     }
   }
 
@@ -164,12 +154,9 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
     const from = drafts.get(`domain:${fromId}`), to = drafts.get(`domain:${toId}`);
     if (!from || !to || fromId === toId) continue;
     const label = relation.callbacks.length ? relation.callbacks.join("、") : "回调";
-    const forwardSource = addOutput(from, `callback:${relation.id}:forward`, label);
-    const forwardTarget = addInput(to, `callback:${relation.id}:forward`);
-    addEdge(forwardSource, forwardTarget, `callback:${relation.id}:forward`, label);
-    const reverseSource = addOutput(to, `callback:${relation.id}:reverse`, label);
-    const reverseTarget = addInput(from, `callback:${relation.id}:reverse`);
-    addEdge(reverseSource, reverseTarget, `callback:${relation.id}:reverse`, label);
+    const source = addOutput(from, `callback:${relation.id}`, label);
+    const target = addInput(to, `callback:${relation.id}`);
+    addEdge(source, target, `callback:${relation.id}`, label, { bidirectional: true });
   }
 
   const nodes: FreePortNode[] = [...drafts.values()].map(draft => {
@@ -195,7 +182,7 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
   const edges = [...edgesBySource.values()].flatMap(sourceEdges => {
     const uniqueTargets = [...new Map(sourceEdges.map(edge => [edge.targetPortId!, edge])).values()];
     return uniqueTargets.length > 1
-      ? [{ id: `fanout:${uniqueTargets[0].id}`, label: uniqueTargets[0].label, sourcePortId: uniqueTargets[0].sourcePortId, targetPortIds: uniqueTargets.map(edge => edge.targetPortId!) }]
+      ? [{ id: `fanout:${uniqueTargets[0].id}`, label: uniqueTargets[0].label, ...(uniqueTargets[0].bidirectional ? { bidirectional: true } : {}), sourcePortId: uniqueTargets[0].sourcePortId, targetPortIds: uniqueTargets.map(edge => edge.targetPortId!) }]
       : uniqueTargets;
   });
   return {

@@ -24,6 +24,10 @@
         {
           "title": "图表操作",
           "contentMarkdown": "项目图与 Environment 图均使用 021 FreePortGraphCanvas，填满各自父布局，按可用空间适配并支持滚轮缩放、拖动平移及图表控件操作。项目定位卡片，以及 Environment 名称、简介和外部依赖信息位于图外，与画布同属父容器；Environment Group 只表示当前 Environment 的边界。普通一对一 Edge 从来源 Node 的颜色渐变到目标 Node 的颜色；扇出 Edge 的共享主干保持来源颜色语义，各分支渐变到对应目标 Node。Edge 穿过 Environment Group 或 Domain Node 的边界时，在边框对应位置使用该容器或 Node 的背景色形成小段断口，使连线视觉上穿过边框且保持连续可见。"
+        },
+        {
+          "title": "Domain 双向回调",
+          "contentMarkdown": "接口声明的双向调用（`communications` 中 `bidirectional: true`）与独立的 Domain 回调协作（`callbackRelations`）都在 Environment 图中使用 021 FreePortGraphCanvas 的单条双向 Edge 表示。线路在两端显示箭头，但适配器只生成一条逻辑关系、一条路由和一个关系 ID，不复制成两条相反方向的边。普通单向接口调用维持单向箭头。"
         }
       ]
     },
@@ -174,7 +178,7 @@
       "path": "Frontend/vendor/021-FAE",
       "entryType": "directory",
       "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
-      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；EnvironmentGraphSpaceCanvas 使用同一包公开的 FreePortGraphCanvas 呈现 Environment 图，并以真实 Interface Port 建模调用关系；ProjectGraphSpaceCanvas 遍历所有 Environment 图归纳 Environment 间关系，再使用 FreePortGraphCanvas 的直接 Node-to-Node Edge 布局和渲染，不创建虚构的“关系”Port。ProjectExplorer 负责两类图的数据适配与选择回调映射。WorkspaceLayout 的 ScrollFadeViewport 通过 FAE 组件提供统一滚动边缘渐隐。项目列表、关系模型、业务状态与视觉样式由 019 提供。"
+      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；EnvironmentGraphSpaceCanvas 使用同一包公开的 FreePortGraphCanvas 呈现 Environment 图，并以真实 Interface Port 建模调用关系；Domain 双向回调使用单条带 `bidirectional: true` 的 Edge，在线路两端显示箭头而不复制关系；ProjectGraphSpaceCanvas 遍历所有 Environment 图归纳 Environment 间关系，再使用 FreePortGraphCanvas 的直接 Node-to-Node Edge 布局和渲染，不创建虚构的“关系”Port。ProjectExplorer 负责两类图的数据适配与选择回调映射。WorkspaceLayout 的 ScrollFadeViewport 通过 FAE 组件提供统一滚动边缘渐隐。项目列表、关系模型、业务状态与视觉样式由 019 提供。"
     }
   ]
 }
