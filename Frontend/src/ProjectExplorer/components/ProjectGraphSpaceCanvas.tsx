@@ -73,6 +73,7 @@ export function projectFreePortGraph(project: ProjectGraph): ProjectGraphModel {
     }
 
     for (const edge of environmentModel.graph.edges) {
+      if (!("sourcePortId" in edge)) continue;
       const sourceId = ownerByPort.get(edge.sourcePortId);
       if (!sourceId) continue;
       const targets = edge.targetPortIds ?? (edge.targetPortId ? [edge.targetPortId] : []);

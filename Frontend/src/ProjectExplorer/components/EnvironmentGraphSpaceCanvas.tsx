@@ -4,9 +4,9 @@ import { useMemo } from "react";
 import {
   FreePortGraphCanvas,
   measureFreePortNodeSize,
-  type FreePortEdge,
   type FreePortGraph,
   type FreePortNode,
+  type FreePortPortEdge,
 } from "@021/frontend-engine-ui";
 import type { ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { sortByName } from "../nameOrder";
@@ -54,7 +54,7 @@ export function environmentFreePortGraph(graph: ProjectGraph, environmentId: str
   const drafts = new Map<string, NodeDraft>();
   const nodeSelections = new Map<string, EnvironmentGraphModel["nodeSelections"] extends Map<string, infer T> ? T : never>();
   const portInterfaces = new Map<string, string>();
-  const edgesBySource = new Map<string, FreePortEdge[]>();
+  const edgesBySource = new Map<string, FreePortPortEdge[]>();
   const usedInputs = new Set<string>();
 
   const addNode = (draft: NodeDraft) => { drafts.set(draft.id, draft); };

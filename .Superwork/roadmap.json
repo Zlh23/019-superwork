@@ -169,18 +169,30 @@
         "title": "统一项目测试源码目录",
         "details": "测试源码及测试专属辅助文件集中在其所属 Environment 根目录的 Test/，并同步目录诊断、测试登记和执行路径。",
         "status": "in_progress"
+      },
+      {
+        "id": "roadmap-task-workbench-refactor",
+        "title": "重构项目里程与任务工作台",
+        "details": "将项目里程、当前版本任务和历史版本浏览组织为清晰、稳定的工作台；任务与里程的关联和状态易于理解，现有验收、测试和文档关联能力保持可用。",
+        "status": "completed"
+      },
+      {
+        "id": "project-version-release-lifecycle",
+        "title": "固定所有项目的版本递进与发布流程",
+        "details": "统一当前候选版本、项目任务提交、里程与版本关系、用户确认后的 Git Tag 发布，以及 Tag 发布后的自动递进；支持小版本清理已完成任务、大版本清空旧里程。",
+        "status": "in_progress"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.5",
-      "summary": "021接入与文档核对",
-      "overview": "Alpha 2.5 当前交付包括：019 的 Project 与 Environment 图均使用 vendored 021 空间布局组件；统一项目测试源码目录；审查并修复当前实现与 Superwork 文档之间的过时或遗漏内容。每项交付均按任务验收标准核对，文档由 Superwork MCP 更新。",
+      "tag": "alpha-2.6",
+      "summary": "里程任务与版本",
+      "overview": "Alpha 2.6 固定项目里程、版本任务、Git 提交与 Tag 发布的关系；重构里程与任务前端，并让所有 Superwork 项目默认依据最新已发布 Tag 递进候选版本。任务完成形成提交但不打 Tag；只有用户审阅准备并明确确认后才发布 Tag。小版本清理已完成任务并保留未完成工作，大版本清空旧里程和任务。",
       "milestoneIds": [
         "environment-graph-use-021-space-layout",
-        "project-test-source-directory",
-        "project-model-alignment"
+        "roadmap-task-workbench-refactor",
+        "project-version-release-lifecycle"
       ],
       "tasks": [
         {
@@ -218,20 +230,61 @@
           "acceptanceEvidence": []
         },
         {
-          "id": "standardize-project-test-source-directory",
-          "title": "把项目测试文件迁移到 Environment/Test 目录",
-          "details": "为所有 Superwork 项目确立统一测试源码位置：测试源码和专属 fixture、support、runner、reporter、说明文件位于其运行 Environment 根目录下的大小写固定 Test/。迁移 019 当前测试文件，更新测试目录契约、TestCatalog、测试命令、文件引用及源码指纹，并用诊断与定向测试验证规则。",
+          "id": "refactor-roadmap-task-workbench",
+          "title": "重构项目里程与任务工作台",
+          "details": "重构项目里程与当前版本任务的前端组织方式，让两个概念、它们之间的认领关系和各自的状态容易理解与维护。保留里程状态分类、版本选择、任务完成标准、关联文档、测试目标和验收记录；历史 Tag 只读，当前 Plan 承载正在推进的任务。",
           "milestoneIds": [
-            "project-test-source-directory"
+            "roadmap-task-workbench-refactor"
           ],
           "acceptanceCriteria": [
-            "ProjectValidation 明确唯一目录约定：测试文件相对所属 Environment 根目录放在 Test/，可使用 Test/<分组>/<文件>；不能放在项目根 Test/ 或 Environment/src/<Domain>/。",
-            "019 的测试源码及测试专属 fixture、support、runner、reporter 和说明文件全部位于 Frontend/Test/；生产测试执行源码仍留在 Backend/src/ProjectValidation。",
-            "TestCatalog 的 workingDirectory 与 files、package 脚本、测试导入和源码指纹路径均使用迁移后的大小写精确路径。",
-            "大小写敏感的自动回归覆盖正确路径、错误路径和目录诊断；定向 ProjectValidation 与项目测试通过。"
+            "项目里程与版本任务在界面职责和视觉层级上清楚区分；任务关联哪些里程、里程当前状态可直接辨认。",
+            "当前 Plan 与历史 Tag 的查看状态明确区分；历史版本保持只读，切换项目或版本时不会串用任务选择、详情或异步读取结果。",
+            "任务列表、任务详情、完成标准、关联文档、测试目标及验收记录可在重构后的工作台中完整查看；现有项目测试入口、版本比较和文档跳转继续可用。",
+            "前端组件按里程列表、版本任务列表、任务详情和版本控件等职责拆分；状态归属明确，不通过重复或相互冲突的本地状态维护同一事实。",
+            "019 开发前端可直接操作里程和任务；逐项核对 Alpha 2.6 验收标准并修复前端错误后才能将任务标记完成。"
           ],
           "status": "completed",
           "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "里程清单与版本任务视图拆为 ProjectMilestoneList、LaunchPlanTaskView 独立组件；切换项目/版本时使用稳定 key 重建选择和详情状态。",
+            "实际 Chrome 019 工作台显示里程状态筛选、alpha-2.6 候选版本、任务状态筛选、任务列表与详情页签，图表区仍报告 0 crossings。",
+            "Frontend TypeScript typecheck 通过；未运行测试或构建。"
+          ]
+        },
+        {
+          "id": "standardize-project-version-release-lifecycle",
+          "title": "固定所有项目的版本递进与发布流程",
+          "details": "统一 Superwork 项目的当前版本、Roadmap/Plan、任务提交与 Git Tag 生命周期。每个完成的任务形成 GitHub 提交但不创建 Tag；默认候选版本从最新已发布 Alpha Tag 的次版本号递增。用户明确指定的版本名优先。只有用户审阅上传准备并明确确认后才创建和推送 Tag。Tag 成功发布后，工作台显示下一个默认候选版本。小版本推进时从活动 Plan 中移除已完成任务并保留未完成任务与里程；大版本推进时清空旧里程与旧任务，已发布 Tag 保留当时的历史快照。",
+          "milestoneIds": [
+            "project-version-release-lifecycle"
+          ],
+          "acceptanceCriteria": [
+            "对所有 Superwork 项目使用统一版本约定；Alpha M.m 的默认下一个版本为 Alpha M.(m+1)，例如 alpha-2.5 后默认显示 alpha-2.6；明确指定的自定义 Tag 可覆盖默认值。",
+            "尚未发布的当前版本与最新已发布 Tag 分别显示；本地提交、上传准备或任务完成都不会创建/推送 Tag。",
+            "Tag 创建与推送只能发生在用户审阅准备结果并明确确认之后；Tag 指向已准备并核对的提交。",
+            "Tag 推送成功后，活动 Plan 的默认候选版本自动递增；小版本切换清除已完成任务、保留未完成任务和已有里程。",
+            "大版本切换（如 2.5→3.0）清空活动 Roadmap 中的旧里程和旧任务；此前已发布 Tag 的 Roadmap/Plan 快照仍可读取。"
+          ],
+          "status": "in_progress",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
             {
               "kind": "domain",
               "id": "project-validation"
@@ -242,47 +295,7 @@
               "kind": "project"
             }
           ],
-          "acceptanceEvidence": [
-            "Frontend/test/ 已移除；Frontend/Test/ 含 49 个文件（42 个测试套件、7 个测试专属文档/fixture/runner/reporter/support）。TestCatalog 的 37 条自动化登记共 39 个唯一文件路径，均位于 Test/ 且磁盘文件存在。",
-            "ProjectValidation 规则、TestCatalog、命令/runner 引用均已同步为 Environment 根目录 Test/<可选分组>/<文件>；Backend/src/ProjectValidation 的生产源码保持不动。通过 MCP read_project_map 诊断 errors=0、warnings=0；git diff --check 通过。",
-            "定向 Frontend 测试通过：Test/features/localWorkspaceData.test.mjs、Test/features/projectCoverage.test.mjs、Test/features/superworkMcp.test.mjs（3 个文件套件）。ProjectValidation MCP Domain Run ID 06f75424-bdd0-493f-be5f-8de802e510ca：10/10 passed，0 failed、0 untested。未运行全量测试或构建。"
-          ]
-        },
-        {
-          "id": "audit-project-document-code-alignment",
-          "title": "检查并修复文档与代码过时内容",
-          "details": "逐层对照当前 Backend、Frontend、MCP/HTTP 路由、持久化数据与 Superwork 文档，识别过时、遗漏或误导的项目事实；通过 MCP 修正文档，必要时修复代码契约，并记录核验范围和结果。",
-          "milestoneIds": [
-            "project-model-alignment"
-          ],
-          "acceptanceCriteria": [
-            "Backend 与 Frontend 的当前生产目录和关键文件均能映射到正确 Environment/Domain，源码行为与 Domain/Feature/Data 描述一致。",
-            "全部生产 HTTP/MCP 接口、跨 Domain 调用及外部提供方均有正确的 Interface 契约和图绑定；已移除能力不再作为当前功能记录。",
-            "文档结构诊断无错误与警告；陈旧的测试文件、已删除端点、旧 Agent 会话设计等描述已清理。",
-            "复核修改后的代码与文档，并记录静态核验结果；不以未运行的测试声称通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "environment",
-              "id": "backend"
-            },
-            {
-              "kind": "environment",
-              "id": "frontend"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "project"
-            }
-          ],
-          "acceptanceEvidence": [
-            "按 Frontend 与 Backend 当前生产目录、入口源码、HTTP 路由、MCP 工具注册和接口图绑定逐项核对；15 个已注册 MCP 工具、当前 HTTP 路由及 7 条项目接口绑定均与当前实现对应，未发现缺失接口关系。",
-            "逐项静态核对 TestCatalog 文件引用，路径均存在；文档陈旧描述已通过 Superwork MCP 修复，包括旧 Agent/Code CLI 状态、Environment 图的 ELK 描述、Domain 主内容中的 Interface 列表、源码树呈现方式和 FAE 组件用法。",
-            "最后一次 MCP read_project_map 诊断为 errors=0、warnings=0；git diff --check 通过。此次仅修正文档，没有运行测试或构建。",
-            "按用户澄清恢复 Agent Environment（表示外部 Agent 使用环境，不是内部 Agent 运行时）；22 个 action/workflow Skill 归档至 Agent/src/AgentSkills，并通过 Superwork MCP 建立 Agent Environment、AgentSkills Domain 与 Skill 目录 Feature。根 AGENTS.md、相关 Skill 引用、ProjectValidation 测试目录记录和 Roadmap 说明已同步。MCP 更新诊断 errors=0、warnings=0。"
-          ]
+          "acceptanceEvidence": []
         }
       ]
     }
