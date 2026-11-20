@@ -16,7 +16,7 @@ const TestWindow = lazy(() => import("../../ProjectTestView/components/TestWindo
 
 type RoadmapResponse = { document: RoadmapDocument; error?: string };
 type GitHubVersion = { tag: string; commit: string; url: string; summary: string; overview?: string };
-type VersionListResponse = { repository: string; currentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
+type VersionListResponse = { repository: string; currentTag?: string; publishedCurrentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
 type VersionPlanResponse = { tag: string; commit: string; url: string; launchPlan: LaunchPlan | null; milestones: ProjectMilestone[]; hasSnapshot: boolean; hasLaunchPlan: boolean; error?: string };
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
 function VersionSelector({ selected, currentPlan, versions, versionsLoading, versionsError, hasEarlierVersions, earlierVersionsLoading, earlierVersionsError, onLoadEarlier, onSelect }: {
@@ -147,6 +147,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const [earlierVersionsError, setEarlierVersionsError] = useState("");
   const [versionPlan, setVersionPlan] = useState<VersionPlanResponse | null>(null);
   const [resolvedCurrentTag, setResolvedCurrentTag] = useState<string | null>(null);
+  const [publishedCurrentTag, setPublishedCurrentTag] = useState<string | null>(null);
   const [selected, setSelected] = useState("current");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -253,6 +254,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
         if (!response.ok) throw new Error(body.error || "读取上一版本失败");
         if (active) {
           setResolvedCurrentTag(body.currentTag ?? null);
+          setPublishedCurrentTag(body.publishedCurrentTag ?? null);
           setVersions(body.versions ?? []);
           setHasEarlierVersions(Boolean(body.hasEarlierVersions));
           setVersionsError("");
@@ -324,9 +326,15 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
 
   const roadmapContent = roadmap?.document.roadmap;
   const currentPlan = roadmap?.document.launchPlans.current;
-  const currentPlanForDisplay = currentPlan ? { ...currentPlan, tag: resolvedCurrentTag ?? currentPlan.tag } : currentPlan;
-  const launchPlanToShow = selected === "current" ? currentPlan : (selectedTag ? activeVersionPlan?.launchPlan : null);
-  const hasCurrentPlanContent = Boolean(currentPlan && (currentPlan.overview || currentPlan.milestoneIds.length || currentPlan.tasks.length));
+  const currentPlanForDisplay = currentPlan ? {
+    ...currentPlan,
+    tag: resolvedCurrentTag ?? currentPlan.tag,
+    tasks: currentPlan.tag && publishedCurrentTag === currentPlan.tag
+      ? currentPlan.tasks.filter(task => task.status !== "completed")
+      : currentPlan.tasks,
+  } : currentPlan;
+  const launchPlanToShow = selected === "current" ? currentPlanForDisplay : (selectedTag ? activeVersionPlan?.launchPlan : null);
+  const hasCurrentPlanContent = Boolean(currentPlanForDisplay && (currentPlanForDisplay.overview || currentPlanForDisplay.milestoneIds.length || currentPlanForDisplay.tasks.length));
   const selectedTestEvidence = selectedTag
     ? tagTestEvidence?.projectKey === projectKey && tagTestEvidence.tag === selectedTag ? tagTestEvidence : null
     : currentTestEvidence?.projectKey === projectKey ? currentTestEvidence : null;

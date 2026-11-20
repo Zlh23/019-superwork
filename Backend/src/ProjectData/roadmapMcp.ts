@@ -57,7 +57,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
     },
     async ({ projectKey }) => {
       try {
-        const roadmap = await readProjectRoadmap(projectKey);
+        const roadmap = await readProjectRoadmap(projectKey, { refreshTags: true });
         return result(roadmap.document);
       }
       catch (error) { return errorResult(error); }
