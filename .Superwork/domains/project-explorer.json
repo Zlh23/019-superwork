@@ -19,7 +19,7 @@
         },
         {
           "title": "选择与呈现",
-          "contentMarkdown": "Environment、Domain 与 Interface 的选择由 019 适配器把 021 组件的 Node/Port 选择映射回真实文档 ID。点击 Environment peer 可切换 Environment；点击 Domain 或 Port 可聚焦对应 Domain 或 Interface 文档。Environment 简介和外部依赖在图外上下文区显示；依赖读取 Environment 文档的 `dependencies` 字段，描述运行或实现所需的外部软件、服务及资源，不从跨 Environment 的接口调用推导；无依赖时显示“依赖：无”。"
+          "contentMarkdown": "Environment、Domain 与 Interface 的选择由 019 适配器把 021 组件的 Node/Port 选择映射回真实文档 ID。点击 Environment peer 可切换 Environment；点击 Domain 或 Port 可聚焦对应 Domain 或 Interface 文档。Node 的完整可见 bounds（含卡片内留白）都是可选择命中区域，透明命中目标必须与 Node 的布局 bounds 使用相同坐标和尺寸；不能只把标题或 Port 的绘制图形当作 Node 命中目标。Fit、缩放、平移和父容器尺寸变化后，点击命中区域须继续与屏幕上绘制的 Node 对齐。Port 保持各自独立命中区域，点击 Port 选择 Interface 且不得冒泡成 Node 选择。Environment 简介和外部依赖在图外上下文区显示；依赖读取 Environment 文档的 `dependencies` 字段，描述运行或实现所需的外部软件、服务及资源，不从跨 Environment 的接口调用推导；无依赖时显示“依赖：无”。"
         },
         {
           "title": "图表操作",

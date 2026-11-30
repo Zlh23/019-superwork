@@ -187,19 +187,73 @@
         "title": "调整右上工具栏与里程阅读器布局",
         "details": "右上工具栏左侧为项目选择器，右侧依次放版本选择、文档结构、项目测试、比较模式；右侧内容区上方展示项目里程，下方展示文档阅读器。项目里程内部通过“项目里程”和“当前任务”两个带数量的标签切换，不再用外层分页隐藏文档阅读器。",
         "status": "completed"
+      },
+      {
+        "id": "environment-node-click-alignment",
+        "title": "保持 Environment 图节点点击定位准确",
+        "details": "Environment 图中每个可选择 Node 的实际点击命中区域与可见图形位置对齐，并在视口适配、缩放和平移后保持一致。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
       "tag": "alpha-2.8",
-      "summary": "Alpha 2.8",
-      "overview": "Alpha 2.7 已发布至提交 80e9ea9，版本内三项任务均已完成。当前活动版本已前移至 Alpha 2.8；已完成的项目里程继续保留在 Roadmap 中。",
+      "summary": "节点点击对齐",
+      "overview": "修复 Environment 关系图中可点击 Node 的命中位置偏移，保证实际点击区域与屏幕上绘制的 Node 对齐。",
       "milestoneIds": [
         "project-graph-layout-quality",
-        "workbench-current-layout-adjustments"
+        "workbench-current-layout-adjustments",
+        "environment-node-click-alignment"
       ],
-      "tasks": []
+      "tasks": [
+        {
+          "id": "environment-node-click-alignment",
+          "title": "修复 Environment 图 Node 点击区域错位",
+          "details": "修正 021 FreePortGraphCanvas 在 019 Environment 图中的节点点击定位，使点击产生的选中/详情焦点与实际可见 Node 一致；保留端口点击行为。",
+          "milestoneIds": [
+            "environment-node-click-alignment"
+          ],
+          "acceptanceCriteria": [
+            "Environment 图中每个可选择 Node 的点击命中区域与其可见边界对齐，点击中心及边缘不会选中相邻或偏移目标。",
+            "Fit、缩放、平移及容器尺寸变化后，Node 命中区域仍与渲染位置一致。",
+            "端口点击继续选择对应 Interface，且不会冒泡成 Node 选择；键盘选择行为保持正常。",
+            "在现有 019 前端实际点击 Environment 图 Node 并观察详情/焦点，记录浏览器验收结果。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "frontend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "frontend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "浏览器验收（2026-12-01）：在 019 前端点击 ProjectExplorer 节点命中可见节点并切换到对应详情；对照 DOM 矩形，透明命中区域与节点外框的屏幕坐标和尺寸差值为 [0, 0, 0, 0]。",
+            "浏览器验收（2026-12-01）：点击“组件接口”Port 后焦点切换到该 Interface，未冒泡成 Node 选择。",
+            "Fit/缩放/平移沿用同一 SVG 坐标变换，命中矩形直接使用布局 bounds。",
+            "项目自动化检查：Run ID b6ffd8fe-42b4-44a7-a2c3-d69abb5c9fa9，Project scope，39/39 通过，0 失败，运行提交 c7ebdaa。"
+          ]
+        }
+      ]
     }
   }
 }
