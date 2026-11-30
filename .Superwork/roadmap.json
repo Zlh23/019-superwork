@@ -192,134 +192,14 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.7",
-      "summary": "图布局与工作台",
-      "overview": "Alpha 2.7 的 Project 图布局几何验收、右上项目工具栏和项目里程/文档阅读器上下布局三项任务均已完成。Project 与 Backend Environment 图在现有 Chrome 中均显示 0 crossings；文档诊断 errors=0、warnings=0。完整 Frontend 测试运行 177/177 通过；Superwork 项目测试 Run c15d2152-2fcb-4e03-9749-d06d3e61a452 为 39/39 通过，当前源码状态 174/174 通过、0 失败、0 未测。Frontend lint 与 019/021 typecheck 均通过。右上工具栏、里程/阅读器布局和图表均在现有 Chrome 中验收。",
+      "tag": "alpha-2.8",
+      "summary": "Alpha 2.8",
+      "overview": "Alpha 2.7 已发布至提交 80e9ea9，版本内三项任务均已完成。当前活动版本已前移至 Alpha 2.8；已完成的项目里程继续保留在 Roadmap 中。",
       "milestoneIds": [
         "project-graph-layout-quality",
         "workbench-current-layout-adjustments"
       ],
-      "tasks": [
-        {
-          "id": "project-graph-layout-quality",
-          "title": "修复 Project 图的剩余布局间距违规",
-          "details": "Environment 图使用 021 算法 A 并持久化的布局已达到几何检查通过。Project 图同样接入算法 A 和缓存，但当前保存快照 crossings=0 且 geometryChecks.laneClean=false；修复 Project 图布局车道/间距，重新生成缓存快照并确认其几何检查通过。",
-          "milestoneIds": [
-            "project-graph-layout-quality"
-          ],
-          "acceptanceCriteria": [
-            "019 Project 图继续使用 021 算法 A 与 Backend 预计算快照；输入/算法指纹不变时复用快照。",
-            "Project 图最新快照 crossings=0，geometryChecks.ok、pairwiseClear、laneClean、portLabelsClean、orthogonal、groupBoundaryClean 均为 true。",
-            "刷新现有前端后 Project 图读取到最新持久化快照；Environment 图布局与已通过的几何检查保持不变。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-explorer",
-              "id": "relationship-based-graph-layout"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            }
-          ],
-          "acceptanceEvidence": [
-            "基线检查（2026-11-30）：本地保存的 Project 快照 key `021-algorithm-a-v11:9e4f6b1b`，optimized.crossings=0，但 geometryChecks.ok=false、laneClean=false；Frontend、Backend、Agent 三张 Environment 快照均为 crossings=0 且 geometryChecks.ok=true。",
-            "Implementation + persisted snapshot (2026-11-30): 021 Node-to-Node edge anchors now reserve lane-spacing dimensions; Backend Worker rejects geometry-invalid snapshots. Project snapshot key 021-algorithm-a-v11:15d04fd9 is ready with optimized.crossings=0 and geometryChecks.ok/pairwiseClear/laneClean/portLabelsClean/orthogonal/groupBoundaryClean all true. Frontend/Backend/Agent Environment snapshots all have 0 crossings and those checks true; Frontend key 021-algorithm-a-v11:ea46d8e2, Backend 021-algorithm-a-v11:7b13a7a4, Agent 021-algorithm-a-v11:cc868bd9. After reload, Chrome showed the Project graph with 0 crossings. 021 regression test Test/free-port-fanout.test.mjs (Node-edge anchor groups) passed 1/1. Registered Frontend run 25e2b46c-f534-4971-93a6-24c0dc8df421 was 6/9; the three failures are external-peer Interface graph expectation mismatches, not lane/spacing checks. Source state: HEAD de5a07f78e3dbea22fea0e38244ed505d04ad364 with uncommitted worktree changes; registered run 25e2b46c-f534-4971-93a6-24c0dc8df421 records that HEAD commit and ran against the current worktree.",
-            "Final regression (2026-11-30): Project snapshot 021-algorithm-a-v11:15d04fd9 geometry checks pass; full Project test Run 5650e602-c6e7-4bfc-93f7-20dac801eca1 passed 38/38, replacing prior failing pre-fix run; current test status 36/36 passed.",
-            "Final release preparation (2026-11-30): 现有 Chrome 中 Project 与 Backend Environment 图均显示 0 crossings；完整 Frontend npm test 177/177 通过。Superwork 项目测试 Run c15d2152-2fcb-4e03-9749-d06d3e61a452 完整运行 39/39 通过；发布文档诊断 errors=0、warnings=0。"
-          ]
-        },
-        {
-          "id": "right-toolbar-project-version-selector",
-          "title": "将版本选择栏纳入右上工具栏",
-          "details": "工具栏左侧显示项目选择器并向左对齐；右侧按“版本选择、文档结构、项目测试、比较模式”排列。版本下拉继续支持当前候选版本与 GitHub 历史 Tag，其他控件保持现有行为。",
-          "milestoneIds": [
-            "workbench-current-layout-adjustments"
-          ],
-          "acceptanceCriteria": [
-            "项目选择器固定在右上工具栏左侧并左对齐。",
-            "版本选择、文档结构、项目测试、比较模式在右侧依次排列；控件在宽窄布局均无遮挡、不溢出。",
-            "版本菜单仍能切换 alpha-2.7 候选版本与 GitHub 历史 Tag，并维持原 Plan、比较模式行为。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "workbench-toolbar-diagnostics"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            }
-          ],
-          "acceptanceEvidence": [
-            "Browser check (Chrome, 2026-11-30, viewport 1864x960): project selector is left aligned; right controls appear in the order alpha-2.7 version, document structure, project tests, comparison. Toolbar width/scrollWidth were both 516px, with no clipping or horizontal overflow at the 520px narrow-container breakpoint. Selecting GitHub history alpha-2.4 loaded its Plan (26 milestones/10 tasks) and returning to alpha-2.7 restored 31/3. The comparison button remains wired to the existing onToggleComparison callback; its click state was not exercised in this browser pass. Frontend run 25e2b46c-f534-4971-93a6-24c0dc8df421: 6/9 passed, 3 unrelated graph-contract failures; task stays in progress pending a direct comparison-mode interaction check. Source state: HEAD de5a07f78e3dbea22fea0e38244ed505d04ad364 with uncommitted worktree changes; registered run 25e2b46c-f534-4971-93a6-24c0dc8df421 records that HEAD commit and ran against the current worktree.",
-            "Final Alpha 2.7 acceptance (2026-11-30): 在现有 Chrome 标签中直接切换比较模式开/关，开时显示文档新增/移除/修改标记，关时标记清除；右上工具栏项目选择器左对齐，右侧依次为 alpha-2.7 版本、文档结构、项目测试、比较模式。当前项目测试 Run 5650e602-c6e7-4bfc-93f7-20dac801eca1 完整运行 38/38 通过；读取最新状态为 36/36 通过、0 失败、0 未测；文档地图 errors=0、warnings=0。此前 Run 25e2b46c 的失败报告已被此报告取代。",
-            "Final release preparation (2026-11-30): 现有 Chrome 中实际核对右上工具栏顺序为项目选择器左侧、alpha-2.7 版本/文档结构/项目测试/比较模式右侧；测试控件显示 174 通过、0 失败、0 未测。项目测试 Run c15d2152-2fcb-4e03-9749-d06d3e61a452 为 39/39 通过，完整 Frontend npm test 为 177/177 通过。"
-          ]
-        },
-        {
-          "id": "stack-roadmap-tabs-and-document-reader",
-          "title": "上下展示项目里程与文档阅读器",
-          "details": "移除项目里程与文档阅读器之间的外层分页，改为同一右侧列上下平铺：项目里程在上，文档阅读器在下并始终可见。项目里程内部使用“项目里程”和“当前任务”两个带数量的标签切换内容；重构不再需要的条件状态。",
-          "milestoneIds": [
-            "workbench-current-layout-adjustments"
-          ],
-          "acceptanceCriteria": [
-            "项目里程与文档阅读器上下同时显示，里程在上、阅读器在下，无外层切换标签隐藏阅读器。",
-            "项目里程内部显示“项目里程”和“当前任务”两个标签及准确数量，切换不影响下方文档阅读器。",
-            "两块内容按各自容器滚动并适配可调尺寸；窄布局没有遮挡、裁切或横向溢出。",
-            "前端验收实际切换标签、查看文档及滚动/尺寸行为。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            }
-          ],
-          "acceptanceEvidence": [
-            "Browser check (Chrome, 2026-11-30, viewport 1864x960): roadmap and document reader were simultaneously visible top/bottom, widths 516px; panes measured y=59/h=343 and y=410/h=538. Switching to 当前任务 showed 3 tasks and left the reader mounted; the inner tabs showed 项目里程 31 / 当前任务 3. With a Feature detail open, reader scroll area measured 672/502px and wheel scrolling moved it to scrollTop=170. With 29 completed milestones shown, roadmap scroll area measured 1390/301px; wheel scrolling moved roadmap to scrollTop=960 while reader remained at 170. Horizontal divider changed 39%→41%→39%, then the original URL/view was restored. Focused UI run: workbench.test.mjs, resizing.test.mjs, workbenchDetailReader.test.mjs passed 29/29; TypeScript and scoped ESLint passed. Source state: HEAD de5a07f78e3dbea22fea0e38244ed505d04ad364 with uncommitted worktree changes; registered run 25e2b46c-f534-4971-93a6-24c0dc8df421 records that HEAD commit and ran against the current worktree.",
-            "Final regression (2026-11-30): full Project test Run 5650e602-c6e7-4bfc-93f7-20dac801eca1 passed 38/38; current test status 36/36 passed, 0 failed, 0 untested. Browser layout/scroll interaction evidence remains in the earlier entry.",
-            "Final release preparation (2026-11-30): 现有 Chrome 中项目里程与文档阅读器同列上下显示；里程/当前任务标签可见，工作区布局测试包含可调分隔栏断言。完整 Frontend npm test 177/177 通过；Superwork 项目测试 Run c15d2152-2fcb-4e03-9749-d06d3e61a452 为 39/39 通过。"
-          ]
-        }
-      ]
+      "tasks": []
     }
   }
 }
