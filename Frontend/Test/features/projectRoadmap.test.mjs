@@ -36,22 +36,22 @@ const initialDocument = {
   },
 };
 
-async function useFixture(t, name) {
+async function useFixture(t, name, projectKey = "fixture") {
   const root = await mkdtemp(path.join(os.tmpdir(), `superwork-${name}-`));
   const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
   process.env.SUPERWORK_PROJECTS_ROOT = root;
-  await mkdir(path.join(root, "fixture", ".Superwork"), { recursive: true });
-  await mkdir(path.join(root, "fixture", ".Superwork", "environments"), { recursive: true });
-  await writeFile(path.join(root, "fixture", ".Superwork", "project.json"), JSON.stringify({
+  await mkdir(path.join(root, projectKey, ".Superwork"), { recursive: true });
+  await mkdir(path.join(root, projectKey, ".Superwork", "environments"), { recursive: true });
+  await writeFile(path.join(root, projectKey, ".Superwork", "project.json"), JSON.stringify({
     schemaVersion: 8,
-    id: "fixture",
+    id: projectKey,
     name: "Roadmap Fixture",
     purposeMarkdown: "A project workbench.",
     startupInstructionsMarkdown: "Fixture project.",
     environmentIds: ["core"],
     projectGraph: { environments: [{ id: "core", name: "Core" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
   }));
-  await writeFile(path.join(root, "fixture", ".Superwork", "environments", "core.json"), JSON.stringify({
+  await writeFile(path.join(root, projectKey, ".Superwork", "environments", "core.json"), JSON.stringify({
     id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", dependencies: [], domainIds: [],
   }));
   t.after(async () => {
@@ -59,27 +59,27 @@ async function useFixture(t, name) {
     else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
     await rm(root, { recursive: true, force: true });
   });
-  return { root, projectDir: path.join(root, "fixture") };
+  return { root, projectKey, projectDir: path.join(root, projectKey) };
 }
 
 test("Roadmap JSON Patch preserves the structured contract and serializes concurrent edits", async t => {
-  const { projectDir } = await useFixture(t, "roadmap");
-  const empty = await readProjectRoadmap("fixture");
+  const { projectKey, projectDir } = await useFixture(t, "roadmap");
+  const empty = await readProjectRoadmap(projectKey);
   assert.deepEqual(empty.document.roadmap, { milestones: [] });
   assert.equal(empty.path, ".Superwork/roadmap.json");
 
-  await applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "", value: initialDocument }]);
-  await applyProjectRoadmapPatch("fixture", [
+  await applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "", value: initialDocument }]);
+  await applyProjectRoadmapPatch(projectKey, [
     { op: "add", path: "/roadmap/milestones/-", value: { id: "another-milestone", title: "Another milestone", details: "Details", status: "planned" } },
     { op: "replace", path: "/launchPlans/current/tasks/0/status", value: "completed" },
     { op: "remove", path: "/launchPlans/current/tasks/0/testTargets/0" },
   ]);
-  const beforeConcurrentAppend = (await readProjectRoadmap("fixture")).document;
+  const beforeConcurrentAppend = (await readProjectRoadmap(projectKey)).document;
   await Promise.all([
-    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/milestones/-", value: { id: "concurrent-a", title: "Concurrent A", details: "", status: "planned" } }]),
-    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/milestones/-", value: { id: "concurrent-b", title: "Concurrent B", details: "", status: "planned" } }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "add", path: "/roadmap/milestones/-", value: { id: "concurrent-a", title: "Concurrent A", details: "", status: "planned" } }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "add", path: "/roadmap/milestones/-", value: { id: "concurrent-b", title: "Concurrent B", details: "", status: "planned" } }]),
   ]);
-  const after = await readProjectRoadmap("fixture");
+  const after = await readProjectRoadmap(projectKey);
   assert.deepEqual(after.document.roadmap.milestones.map(milestone => milestone.id), ["build-workbench", "another-milestone", "concurrent-a", "concurrent-b"]);
   assert.equal(after.document.launchPlans.current.tasks[0].status, "completed");
   assert.deepEqual(after.document.launchPlans.current.tasks[0].testTargets, []);
@@ -88,23 +88,23 @@ test("Roadmap JSON Patch preserves the structured contract and serializes concur
   const persisted = JSON.parse(await readFile(path.join(projectDir, ".Superwork", "roadmap.json"), "utf8"));
   assert.equal(persisted.schemaVersion, 6);
   await assert.rejects(
-    applyProjectRoadmapPatch("fixture", [{ op: "remove", path: "/launchPlans/current/overview" }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "remove", path: "/launchPlans/current/overview" }]),
     error => error instanceof RoadmapError && /不符合结构/u.test(error.message),
   );
   await assert.rejects(
-    applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "/launchPlans/current/summary", value: "一二三四五六七八九十一二三四" }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "/launchPlans/current/summary", value: "一二三四五六七八九十一二三四" }]),
     error => error instanceof RoadmapError && /12 个字符/u.test(error.message),
   );
   await assert.rejects(
-    applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "/launchPlans/current/milestoneIds", value: [] }]),
-    error => error instanceof RoadmapError && /认领至少一个项目里程/u.test(error.message),
+    applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "/launchPlans/current/milestoneIds", value: [] }]),
+    error => error instanceof RoadmapError && /未认领的里程/u.test(error.message),
   );
   await assert.rejects(
-    applyProjectRoadmapPatch("fixture", [{ op: "replace", path: "/roadmap/notAField", value: "bad" }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "/roadmap/notAField", value: "bad" }]),
     error => error instanceof RoadmapError && /路径不存在/u.test(error.message),
   );
   await assert.rejects(
-    applyProjectRoadmapPatch("fixture", [{ op: "add", path: "/roadmap/milestones/-", value: { id: "build-workbench", title: "Duplicate", details: "", status: "planned" } }]),
+    applyProjectRoadmapPatch(projectKey, [{ op: "add", path: "/roadmap/milestones/-", value: { id: "build-workbench", title: "Duplicate", details: "", status: "planned" } }]),
     error => error instanceof RoadmapError && /ID 重复/u.test(error.message),
   );
   await assert.rejects(
@@ -166,7 +166,7 @@ test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", 
 });
 
 test("default history lookup reads one prior Tag summary; older Tags have no plans read until selected", async t => {
-  const { root } = await useFixture(t, "previous-launch-tag");
+  const { root, projectKey } = await useFixture(t, "previous-launch-tag", "fixture-previous-tags");
   const bin = path.join(root, "bin");
   const previousPath = process.env.PATH;
   const previousFetch = globalThis.fetch;
@@ -197,12 +197,12 @@ test("default history lookup reads one prior Tag summary; older Tags have no pla
     else process.env.PATH = previousPath;
   });
 
-  const previous = await listPreviousGitHubLaunchVersion("fixture", "alpha-2.0");
+  const previous = await listPreviousGitHubLaunchVersion(projectKey, "alpha-2.0");
   assert.deepEqual(previous.versions.map(version => version.tag), ["alpha-1.9"]);
   assert.equal(previous.hasEarlierVersions, true);
   assert.equal(fetchCalls, 1, "only the immediately prior tag's Roadmap is read");
 
-  const earlier = await listEarlierGitHubLaunchVersions("fixture", previous.versions[0].tag);
+  const earlier = await listEarlierGitHubLaunchVersions(projectKey, previous.versions[0].tag);
   assert.deepEqual(earlier.versions.map(version => version.tag), ["alpha-1.8", "alpha-1.4"]);
   assert.equal(fetchCalls, 1, "enumerating older tags does not read their plans");
 });

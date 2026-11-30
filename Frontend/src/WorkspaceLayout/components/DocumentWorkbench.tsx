@@ -113,8 +113,9 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     }
   },[documentComparison.projectKey,workspace.selected]);
   const [readerMode,setReaderMode]=useState<"details"|"source">("details");
-  const [workspaceView,setWorkspaceView]=useState<"roadmap"|"reader">("roadmap");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
+  const [toolbarActionsTarget,setToolbarActionsTarget]=useState<HTMLDivElement|null>(null);
+  const [toolbarVersionTarget,setToolbarVersionTarget]=useState<HTMLDivElement|null>(null);
   useEffect(()=>{
     const url=new URL(window.location.href);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial Focus is restored from the browser URL.
@@ -225,18 +226,21 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const selectedProjectName=workspace.projects.find(project=>project.id===workspace.selected)?.name||workspace.selected;
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectKey={workspace.selected} projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
   const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   const projectToolbar=<div className="workbench-task-toolbar workbench-global-toolbar" role="toolbar" aria-label="项目工具栏">
     <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
-    <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+    <div className="workbench-global-toolbar-actions" ref={setToolbarActionsTarget}>
+      <div className="workbench-global-toolbar-version-slot" ref={setToolbarVersionTarget}/>
+      <DiagnosticsConsolePanel errors={activeErrors} warnings={activeWarnings}/>
+    </div>
   </div>;
   return <div ref={rootRef} className="workbench-root">
     <WorkspaceSplit id="workspaceShell" className="workbench-split" containerRef={mainSplitRef} style={{"--domain-accent":domainAccent} as CSSProperties} overlay={<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/> }>
       <section className="workbench-card workbench-left" aria-label="展示数据">
         {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
         {projectGraph ? <WorkspaceSplit id="environmentColumn" className="workbench-left-content">
-          <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目图"><section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section></section>
+          <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目图"><section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView projectKey={workspace.selected} graph={projectGraph} projectPurpose={payload.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section></section>
           {environmentContent}
         </WorkspaceSplit> : <div className="workbench-left-content">{environmentContent}</div>}
       </section>
@@ -247,37 +251,34 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       <section className="workbench-right-workspace" aria-label="项目与文档工作区">
         <header className="workbench-global-toolbar-row">{projectToolbar}</header>
         <section className="workbench-card workbench-primary-pane" aria-label="项目与文档">
-          <div className="workbench-primary-pane__tabs" role="tablist" aria-label="右侧工作区" aria-orientation="vertical">
-            <button type="button" role="tab" id="workbench-right-tab-roadmap" aria-controls="workbench-right-panel" aria-selected={workspaceView === "roadmap"} className={`workbench-primary-pane__tab${workspaceView === "roadmap" ? " is-active" : ""}`} onClick={() => setWorkspaceView("roadmap")}>项目里程</button>
-            <button type="button" role="tab" id="workbench-right-tab-reader" aria-controls="workbench-right-panel" aria-selected={workspaceView === "reader"} className={`workbench-primary-pane__tab${workspaceView === "reader" ? " is-active" : ""}`} onClick={() => setWorkspaceView("reader")}>文档阅读器</button>
-          </div>
-          <div className="workbench-primary-pane__content" role="tabpanel" id="workbench-right-panel" aria-labelledby={`workbench-right-tab-${workspaceView}`}>
-            {workspaceView === "roadmap"
-              ? workspace.selected
-                ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})}/>
-                : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>
-              : <section className="workbench-card workbench-reader-pane" aria-label="文档阅读器">
-                  <section className="workbench-interface-reading" aria-label="阅读器">
-                    <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
-                      <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
-                      <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
-                      {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
-                    </div>
-                    <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":"workbench-reading-tab-source"}>
-                      {readerMode==="details"
-                        ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
-                          ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
-                          : selection?.entityType==="Data"||(!selection&&!!dataEntry)
-                            ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
-                            : selection?.entityType==="Feature"
-                              ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
-                              : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
-                        : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
-                      }
-                    </div>
-                  </section>
-                </section>}
-          </div>
+          <WorkspaceSplit id="roadmapReaderSections" className="workbench-primary-pane__content" style={{"--domain-accent":domainAccent} as CSSProperties}>
+            <section className="workbench-roadmap-pane" aria-label="项目里程">
+              {workspace.selected
+                ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>setSelectedPlanVersion({projectKey:workspace.selected,value})} toolbarActionsTarget={toolbarActionsTarget} toolbarVersionTarget={toolbarVersionTarget}/>
+                : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>}
+            </section>
+            <section className="workbench-card workbench-reader-pane" aria-label="文档阅读器">
+              <section className="workbench-interface-reading" aria-label="阅读器">
+                <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
+                  <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
+                  <button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
+                  {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
+                </div>
+                <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={readerMode==="details"?"workbench-reading-tab-details":"workbench-reading-tab-source"}>
+                  {readerMode==="details"
+                    ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
+                      ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
+                      : selection?.entityType==="Data"||(!selection&&!!dataEntry)
+                        ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
+                        : selection?.entityType==="Feature"
+                          ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
+                          : <p className="workbench-empty">选择 Feature 或 Interface 查看详情</p>
+                    : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
+                  }
+                </div>
+              </section>
+            </section>
+          </WorkspaceSplit>
         </section>
       </section>
     </WorkspaceSplit>

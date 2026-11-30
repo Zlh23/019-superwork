@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import test from 'node:test';
 import React, {act, useState} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createRoot} from 'react-dom/client';
-import {JSDOM,VirtualConsole} from 'jsdom';
+import {JSDOM} from 'jsdom';
 import {DocumentWorkbench} from '../../../Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx';
 import {ResizeDivider} from '../../../Frontend/src/shared/ResizeDivider.tsx';
 import {InterfaceFeaturePane} from '../../../Frontend/src/ProjectExplorer/components/InterfaceFeaturePane.tsx';
@@ -20,13 +19,14 @@ test('工作台分别呈现源码与问题面板等内容分区',async t=>{
  t.after(async()=>{await act(()=>root.unmount());dom.window.close();globalThis.window=saved.window;globalThis.document=saved.document;globalThis.localStorage=saved.localStorage;globalThis.fetch=saved.fetch;globalThis.Element=saved.Element;globalThis.MutationObserver=saved.MutationObserver;globalThis.ResizeObserver=saved.ResizeObserver;globalThis.getComputedStyle=saved.getComputedStyle;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.IS_REACT_ACT_ENVIRONMENT=saved.act;});
  await act(()=>root.render(React.createElement(DocumentWorkbench,{initialProjects:[]})));
  const html=dom.window.document.getElementById('root').innerHTML;
- for(const text of ['Domain 内容','aria-label="右侧工作区"','aria-label="项目与文档工作区"'])assert.ok(html.includes(text),`missing current workbench region: ${text}`);
+ for(const text of ['Domain 内容','aria-label="项目里程"','aria-label="文档阅读器"','aria-label="项目与文档工作区"'])assert.ok(html.includes(text),`missing current workbench region: ${text}`);
  assert.doesNotMatch(html,/Alpha 1\.1/);
  const document=dom.window.document;
  assert.ok(document.querySelector('.workbench-global-toolbar-row'));
  assert.equal(document.querySelector('.workbench-left > .workbench-toolbar'),null);
  assert.doesNotMatch(html,/STAGES|Annotations|项目检查/);
- assert.equal((html.match(/role="separator"/g)||[]).length,2);
+ assert.equal((html.match(/role="separator"/g)||[]).length,3);
+ assert.doesNotMatch(html,/workbench-right-tab-(?:roadmap|reader)|aria-label="右侧工作区"/);
 });;
 test('project stream reconnect automatically retries a failed project snapshot',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?project=sample'});
@@ -66,9 +66,9 @@ test('project stream reconnect automatically retries a failed project snapshot',
 test('layout split defaults are defined by the shared workbench tree',()=>{
  assert.deepEqual(WORKBENCH_LAYOUT_TREE.sizes,[.31,.22,.47]);
  assert.deepEqual(findSplitDefinition('environmentColumn').sizes,[.42,.58]);
- assert.deepEqual(findSplitDefinition('roadmapPlanSections').sizes,[.5,.5]);
+ assert.deepEqual(findSplitDefinition('roadmapReaderSections').sizes,[.56,.44]);
  assert.equal(findSplitDefinition('environmentContent'),undefined);
- assert.equal(findSplitDefinition('roadmapPlanSections').axis,'vertical');
+ assert.equal(findSplitDefinition('roadmapReaderSections').axis,'vertical');
  assert.deepEqual(findSplitDefinition('domainFeatureContent').sizes,[.24,.76]);
  assert.equal(findSplitDefinition('aspectInterfaceContent'),undefined);
 });
@@ -115,13 +115,13 @@ test('saved workbench ratios restore within the supported numeric range',t=>{
  globalThis.window=dom.window;
  globalThis.localStorage=dom.window.localStorage;
  t.after(()=>{dom.window.close();globalThis.window=saved.window;globalThis.localStorage=saved.localStorage;});
- writePersistedLayout({splits:{workspaceShell:[.3,.2,.5],roadmapPlanSections:[.7,.3]}});
+ writePersistedLayout({splits:{workspaceShell:[.3,.2,.5],roadmapReaderSections:[.7,.3]}});
  const loaded=readPersistedLayout();
  assert.deepEqual(loaded.splits.workspaceShell,[.3,.2,.5]);
- assert.deepEqual(loaded.splits.roadmapPlanSections,[.7,.3]);
+ assert.deepEqual(loaded.splits.roadmapReaderSections,[.7,.3]);
  writePersistedLayout({splits:{workspaceShell:[1.5,-1],sourceReader:[Number.NaN,Number.NaN]}});
  const loaded2=readPersistedLayout();
  assert.ok(loaded2.splits.workspaceShell.every(value=>value>0&&value<1));
  assert.ok(Math.abs(loaded2.splits.workspaceShell.reduce((sum,value)=>sum+value,0)-1)<1e-9);
- assert.deepEqual(loaded2.splits.roadmapPlanSections,[.5,.5]);
+ assert.deepEqual(loaded2.splits.roadmapReaderSections,[.56,.44]);
 });

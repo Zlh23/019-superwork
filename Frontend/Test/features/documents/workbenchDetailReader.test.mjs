@@ -56,7 +56,7 @@ function makeSnapshot() {
   };
 }
 
-async function mountWorkbench(t, query = "", startInRoadmap = false) {
+async function mountWorkbench(t, query = "") {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: `http://localhost/?project=sample${query}` });
   const style = dom.window.document.createElement("style");
   style.textContent = `${layoutStyles}\n${documentStyles}`;
@@ -107,9 +107,6 @@ async function mountWorkbench(t, query = "", startInRoadmap = false) {
     Object.assign(globalThis, saved);
   });
   await act(async () => { root.render(React.createElement(DocumentWorkbench, { initialProjects: [{ id: projectName, name: "Sample Project" }] })); await flush(); await flush(); });
-  if (!startInRoadmap) {
-    await act(async () => { dom.window.document.querySelector("#workbench-right-tab-reader").click(); await flush(); });
-  }
   return { dom, flush, eventSources };
 }
 
@@ -138,28 +135,34 @@ test("Reader mode toggles between details and selected source", async t => {
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "details");
 });
 
-test("First switch to the reader mounts a full-size flex item for both reading modes", async t => {
-  const { dom, flush } = await mountWorkbench(t, "", true);
+test("Roadmap and document reader remain mounted in resizable stacked panes", async t => {
+  const { dom, flush } = await mountWorkbench(t);
   const document = dom.window.document;
   const content = document.querySelector(".workbench-primary-pane__content");
   assert.ok(content);
-  assert.equal(document.querySelector(".workbench-reader-pane"), null, "the reader starts unmounted while Project Roadmap is active");
+  const roadmap = document.querySelector(".workbench-roadmap-pane");
+  const reader = document.querySelector(".workbench-reader-pane");
+  assert.ok(roadmap, "the roadmap is mounted in the upper region");
+  assert.ok(reader, "the document reader is mounted in the lower region");
+  assert.ok(roadmap.compareDocumentPosition(reader) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the document reader follows the roadmap in DOM order");
+  assert.equal(document.querySelector("#workbench-right-tab-roadmap"), null, "the old outer roadmap tab is removed");
+  assert.equal(document.querySelector("#workbench-right-tab-reader"), null, "the old outer reader tab is removed");
+  assert.match(content.style.gridTemplateRows, /minmax\(0,0\.56fr\) 8px minmax\(0,0\.44fr\)/);
+  const divider = [...content.querySelectorAll('[role="separator"]')].find(item => item.getAttribute("aria-label") === "调整项目里程与文档阅读器区域");
+  assert.ok(divider, "the stacked regions have an accessible resize divider");
+  assert.equal(divider.getAttribute("aria-orientation"), "horizontal");
   const feature = [...document.querySelectorAll(".feature-card")].find(card => card.textContent.includes("项目选择行为"));
   assert.ok(feature);
   await act(async () => { feature.querySelector(".feature-card__title").click(); await flush(); });
 
-  await act(async () => { document.querySelector("#workbench-right-tab-reader").click(); await flush(); });
-
-  const reader = document.querySelector(".workbench-reader-pane");
-  assert.ok(reader, "the first tab switch mounts the reader immediately");
-  assert.equal(document.querySelector("#workbench-right-tab-reader").getAttribute("aria-selected"), "true");
-  assert.equal(dom.window.getComputedStyle(content).display, "flex");
+  assert.equal(dom.window.getComputedStyle(content).display, "grid");
   assert.equal(dom.window.getComputedStyle(reader).flexGrow, "1", "the reader grows into the parent's available width");
   assert.equal(dom.window.getComputedStyle(reader).flexBasis, "0px", "the reader does not size its parent from intrinsic content width");
   assert.equal(dom.window.getComputedStyle(reader).width, "100%", "the reader root explicitly fills the content pane width");
-  assert.equal(dom.window.getComputedStyle(reader).alignSelf, "stretch", "the reader fills the parent's available height");
+  assert.equal(dom.window.getComputedStyle(reader).minHeight, "0px", "the reader can shrink within the stacked pane");
   assert.equal(dom.window.getComputedStyle(reader).minWidth, "0px");
-  assert.equal(dom.window.getComputedStyle(reader).minHeight, "0px");
+  assert.equal(dom.window.getComputedStyle(roadmap).minHeight, "0px");
+  assert.equal(dom.window.getComputedStyle(roadmap).display, "flex");
   assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-interface-reading")).flexGrow, "1");
   assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reading-panel")).flexGrow, "1");
 
@@ -168,8 +171,9 @@ test("First switch to the reader mounts a full-size flex item for both reading m
   assert.match(layoutStyles, /\.feature-details\s*\{[^}]*overflow:auto/s, "details mode keeps scrolling inside the detail root");
   await act(async () => { document.querySelector("#workbench-reading-tab-source").click(); await flush(); });
   assert.equal(document.querySelector("#workbench-reading-tab-source").getAttribute("aria-selected"), "true");
-  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reader-pane")).flexGrow, "1");
-  assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reader-pane")).width, "100%");
+  assert.equal(document.querySelector(".workbench-reader-pane"), reader, "reader mode changes do not unmount either region");
+  assert.equal(dom.window.getComputedStyle(reader).flexGrow, "1");
+  assert.equal(dom.window.getComputedStyle(reader).width, "100%");
   assert.equal(dom.window.getComputedStyle(document.querySelector(".workbench-reading-panel")).flexGrow, "1");
   assert.match(documentStyles, /\.source-reader-body\s*\{[^}]*overflow-y:auto/s, "source mode keeps vertical scrolling inside its source body");
 });

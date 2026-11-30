@@ -42,13 +42,13 @@ export const WORKBENCH_LAYOUT_TREE: SplitDefinition = {
       ],
     } },
     { region: "rightWorkspace", layout: {
-      id: "roadmapPlanSections",
+      id: "roadmapReaderSections",
       axis: "vertical",
-      sizes: [0.5, 0.5],
-      minSizes: [180, 180],
+      sizes: [0.56, 0.44],
+      minSizes: [220, 180],
       cascade: false,
-      labels: ["项目里程", "当前 Plan"],
-      children: [{ region: "roadmap" }, { region: "launchPlan" }],
+      labels: ["项目里程", "文档阅读器"],
+      children: [{ region: "roadmap" }, { region: "documentReader" }],
     } },
   ],
 };

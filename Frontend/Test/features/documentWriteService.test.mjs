@@ -351,7 +351,7 @@ test("项目图将跨 Domain 回调保存为无方向语义的双向关系，且
 
   await assert.rejects(
     () => applyProjectPatch(projectKey, [
-      { op: "set_callback_relations", callbackRelations: [{ ...relation, domainIds: ["workspace-layout", "project-agent"] }] },
+      { op: "set_callback_relations", callbackRelations: [{ ...relation, domainIds: ["workspace-layout", "agent-skills"] }] },
     ]),
     error => error instanceof DocumentValidationError && /同一个 Environment/u.test(error.message),
   );

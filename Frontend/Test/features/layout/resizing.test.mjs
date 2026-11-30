@@ -78,29 +78,31 @@ test('SplitDefinition nodes describe panes with stable ids, axis, ratios, minimu
 });
 
 test('findSplitDefinition locates nested split nodes and returns undefined for an unknown id', () => {
-  assert.equal(findSplitDefinition('roadmapPlanSections').labels[0], '项目里程');
-  assert.equal(findSplitDefinition('roadmapPlanSections').axis, 'vertical');
+  assert.equal(findSplitDefinition('roadmapReaderSections').labels[0], '项目里程');
+  assert.equal(findSplitDefinition('roadmapReaderSections').labels[1], '文档阅读器');
+  assert.equal(findSplitDefinition('roadmapReaderSections').axis, 'vertical');
   assert.equal(findSplitDefinition('domainFeatureContent').axis, 'vertical');
   assert.equal(findSplitDefinition('not-a-split'), undefined);
 });
 
-test('right workspace places roadmap and current Plan in one vertically split region', () => {
+test('right workspace places roadmap above the document reader in one vertically split region', () => {
   const workspace = WORKBENCH_LAYOUT_TREE.children.find(child => 'region' in child && child.region === 'rightWorkspace');
   assert.ok(workspace && 'layout' in workspace);
-  assert.equal(workspace.layout.id, 'roadmapPlanSections');
-  assert.deepEqual(workspace.layout.children.map(child => child.region), ['roadmap', 'launchPlan']);
+  assert.equal(workspace.layout.id, 'roadmapReaderSections');
+  assert.deepEqual(workspace.layout.children.map(child => child.region), ['roadmap', 'documentReader']);
+  assert.deepEqual(workspace.layout.sizes, [0.56, 0.44]);
 });
 
 test('WorkspaceSplit renders one track and one labeled separator between each pane', async t => {
   const {dom, root} = setupDom(t);
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'roadmapPlanSections'}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Plan')),
+    React.createElement(WorkspaceSplit, {id: 'roadmapReaderSections'}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Reader')),
   )));
   const split = dom.window.document.querySelector('.workspace-split');
-  assert.match(split.style.gridTemplateRows, /minmax\(0,0\.5fr\) 8px minmax\(0,0\.5fr\)/);
+  assert.match(split.style.gridTemplateRows, /minmax\(0,0\.56fr\) 8px minmax\(0,0\.44fr\)/);
   const separator = [...split.children].find(child => child.getAttribute('role') === 'separator');
   assert.equal(separator.getAttribute('aria-orientation'), 'horizontal');
-  assert.equal(separator.getAttribute('aria-label'), '调整项目里程与当前 Plan区域');
+  assert.equal(separator.getAttribute('aria-label'), '调整项目里程与文档阅读器区域');
 });
 
 test('WorkspaceSplit rejects a pane count that differs from its layout definition', () => {
@@ -131,7 +133,7 @@ test('WorkspaceSplitProps support the declared style, container ref and overlay 
   const {dom, root} = setupDom(t);
   const ref = React.createRef();
   await act(() => root.render(React.createElement(WorkspaceLayoutProvider, null,
-    React.createElement(WorkspaceSplit, {id: 'roadmapPlanSections', className: 'custom-split', containerRef: ref, style: {opacity: 0.9}, overlay: React.createElement('span', null, 'Overlay')}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Plan')),
+    React.createElement(WorkspaceSplit, {id: 'roadmapReaderSections', className: 'custom-split', containerRef: ref, style: {opacity: 0.9}, overlay: React.createElement('span', null, 'Overlay')}, React.createElement('div', null, 'Roadmap'), React.createElement('div', null, 'Reader')),
   )));
   const split = dom.window.document.querySelector('.workspace-split');
   assert.ok(split.classList.contains('custom-split'));
@@ -142,11 +144,11 @@ test('WorkspaceSplitProps support the declared style, container ref and overlay 
 
 test('PersistedLayoutState round-trips a split id to its pane-ratio array', t => {
   const {dom} = setupDom(t);
-  const state = {splits: {workspaceShell: [0.4, 0.2, 0.4], roadmapPlanSections: [0.7, 0.3]}};
+  const state = {splits: {workspaceShell: [0.4, 0.2, 0.4], roadmapReaderSections: [0.7, 0.3]}};
   writePersistedLayout(state);
   const loaded = readPersistedLayout();
   assert.deepEqual(loaded.splits.workspaceShell, state.splits.workspaceShell);
-  assert.deepEqual(loaded.splits.roadmapPlanSections, state.splits.roadmapPlanSections);
+  assert.deepEqual(loaded.splits.roadmapReaderSections, state.splits.roadmapReaderSections);
   assert.deepEqual(loaded.splits.environmentColumn, findSplitDefinition('environmentColumn').sizes);
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('superwork:layout:v1')), state);
 });

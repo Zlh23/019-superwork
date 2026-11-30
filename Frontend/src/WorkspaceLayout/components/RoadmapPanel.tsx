@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { WorkspaceSplit } from "../../shared/workspaceSplit";
 import { ScrollFadeViewport } from "./ScrollFadeViewport";
 import { ProjectMilestoneList } from "./ProjectMilestoneList";
 import { LaunchPlanTaskView, testScopeKey } from "./LaunchPlanTaskView";
@@ -137,7 +136,7 @@ function VersionSelector({ selected, currentPlan, versions, versionsLoading, ver
   </div>;
 }
 
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
@@ -157,6 +156,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const [roadmapRetryAttempt, setRoadmapRetryAttempt] = useState(0);
   const [testRetryAttempt, setTestRetryAttempt] = useState(0);
   const [isTestOpen, setIsTestOpen] = useState(false);
+  const [activeRoadmapTab, setActiveRoadmapTab] = useState<"milestones" | "tasks">("milestones");
   const [selectedTestTarget, setSelectedTestTarget] = useState<TestRunScope | null>(null);
   const [testCounts, setTestCounts] = useState<TestStatusCounts | null>(null);
   const [testRunsState, setTestRunsState] = useState<{ projectKey: string; runs: TestRunSummary[] }>({ projectKey: "", runs: EMPTY_TEST_RUNS });
@@ -335,51 +335,59 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   } : currentPlan;
   const launchPlanToShow = selected === "current" ? currentPlanForDisplay : (selectedTag ? activeVersionPlan?.launchPlan : null);
   const hasCurrentPlanContent = Boolean(currentPlanForDisplay && (currentPlanForDisplay.overview || currentPlanForDisplay.milestoneIds.length || currentPlanForDisplay.tasks.length));
+  const milestonesToShow = selected === "current" ? roadmapContent?.milestones : activeVersionPlan?.milestones;
+  const milestoneCount = selectedTag && !activeVersionPlan ? "…" : loading && selected === "current" ? "…" : milestonesToShow?.length ?? 0;
+  const taskCount = selectedTag && !activeVersionPlan ? "…" : loading && selected === "current" ? "…" : launchPlanToShow?.tasks.length ?? 0;
   const selectedTestEvidence = selectedTag
     ? tagTestEvidence?.projectKey === projectKey && tagTestEvidence.tag === selectedTag ? tagTestEvidence : null
     : currentTestEvidence?.projectKey === projectKey ? currentTestEvidence : null;
   const relevantTestEvidence = Boolean(selectedTestEvidence && (!selectedTag || selectedTestEvidence.commit === activeVersionPlan?.commit));
   const evidenceCommit = relevantTestEvidence ? selectedTestEvidence?.commit : undefined;
   const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, relevantTestEvidence ? selectedTestEvidence?.cases ?? [] : []), [domains, environments, projectId, projectName, relevantTestEvidence, selectedTestEvidence]);
+  const versionSelector = toolbarVersionTarget ? createPortal(<VersionSelector selected={selected} currentPlan={currentPlanForDisplay} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} hasEarlierVersions={hasEarlierVersions} earlierVersionsLoading={earlierVersionsLoading} earlierVersionsError={earlierVersionsError} onLoadEarlier={() => void loadEarlierVersions()} onSelect={value => { setSelected(value); onSelectedVersionChange?.(value); }}/>, toolbarVersionTarget) : null;
+  const toolbarActions = toolbarActionsTarget ? createPortal(<>
+    <button type="button" className="project-plan-test-button" onClick={() => { setSelectedTestTarget(null); setIsTestOpen(true); }} aria-haspopup="dialog" aria-expanded={isTestOpen} aria-label={testCounts ? `项目测试：通过 ${testCounts.passed}，失败 ${testCounts.failed}，未测 ${testCounts.untested}` : "项目测试结果读取中"}>
+      <span>项目测试</span>
+      {testCounts ? <small className="project-plan-test-counts" aria-hidden="true"><span>{testCounts.passed}</span><i>/</i><span>{testCounts.failed}</span><i>/</i><span>{testCounts.untested}</span></small> : <small>…</small>}
+    </button>
+    <button type="button" className={`project-plan-comparison-button${comparisonEnabled ? " is-active" : ""}`} onClick={onToggleComparison} aria-pressed={comparisonEnabled} disabled={comparisonLoading} title={comparisonError || (selectedTag ? "将所选历史版本与当前工作区比较" : comparisonEnabled ? `正在与 ${comparisonTag} 比较` : comparisonTag ? `与 ${comparisonTag} 比较` : "与上一已发布版本比较项目文档")}>
+      {comparisonLoading ? "加载中…" : "比较模式"}
+    </button>
+  </>, toolbarActionsTarget) : null;
   return <>
-    <WorkspaceSplit id="roadmapPlanSections" className="project-plan-layout" style={{ "--domain-accent": "#7598b8" } as CSSProperties}>
-      <section className="project-plan-column project-plan-global" aria-label="项目里程">
-            <header className="project-plan-column__header project-plan-roadmap-header">
-              <div className="project-plan-roadmap-tasks__heading"><h3>项目里程</h3><span>{roadmapContent ? `${roadmapContent.milestones.length} 项` : loading ? "…" : "0 项"}</span></div>
-            </header>
-            <ScrollFadeViewport className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">
-              {loading ? <p className="workbench-empty">正在读取项目里程…</p>
-                : error ? <p className="project-plan-pane__error" role="alert">{error}</p>
-                  : roadmapContent ? <ProjectMilestoneList key={`${projectKey}:${selected}`} roadmap={roadmapContent} versionMilestoneIds={launchPlanToShow?.milestoneIds ?? []} versionLabel={selected === "current" ? currentPlanForDisplay?.tag ?? "" : selectedTag}/>
-                    : <p className="workbench-empty">目前没有项目里程。Agent 可通过 MCP 添加里程并维护状态。</p>}
-            </ScrollFadeViewport>
-            {versionsLoading ? <footer className="project-plan-github-status" role="status">正在向 GitHub 拉取上一版本…</footer> : null}
-      </section>
-      <section className="project-plan-column project-plan-version" aria-label="当前 Plan">
-            <header className="project-plan-column__header project-plan-launch-header">
-              <div className="project-plan-column__actions">
-                <VersionSelector selected={selected} currentPlan={currentPlanForDisplay} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} hasEarlierVersions={hasEarlierVersions} earlierVersionsLoading={earlierVersionsLoading} earlierVersionsError={earlierVersionsError} onLoadEarlier={() => void loadEarlierVersions()} onSelect={value => { setSelected(value); onSelectedVersionChange?.(value); }}/>
-                <button type="button" className="project-plan-test-button" onClick={() => { setSelectedTestTarget(null); setIsTestOpen(true); }} aria-haspopup="dialog" aria-expanded={isTestOpen} aria-label={testCounts ? `项目测试：通过 ${testCounts.passed}，失败 ${testCounts.failed}，未测 ${testCounts.untested}` : "项目测试结果读取中"}>
-                  <span>项目测试</span>
-                  {testCounts ? <small className="project-plan-test-counts" aria-hidden="true"><span>{testCounts.passed}</span><i>/</i><span>{testCounts.failed}</span><i>/</i><span>{testCounts.untested}</span></small> : <small>…</small>}
-                </button>
-                <button type="button" className={`project-plan-comparison-button${comparisonEnabled ? " is-active" : ""}`} onClick={onToggleComparison} aria-pressed={comparisonEnabled} disabled={comparisonLoading} title={comparisonError || (selectedTag ? "将所选历史版本与当前工作区比较" : comparisonEnabled ? `正在与 ${comparisonTag} 比较` : comparisonTag ? `与 ${comparisonTag} 比较` : "与上一已发布版本比较项目文档")}>
-                  {comparisonLoading ? "加载中…" : "比较模式"}
-                </button>
-                {selectedTag && selectedVersion ? <a href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看</a> : null}
-              </div>
-            </header>
-            <ScrollFadeViewport className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">
-                {selected.startsWith("tag:") && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的 Plan 快照…</p>
-                  : selected.startsWith("tag:") && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
-                    : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。后续 Tag 会按其提交保存的里程和 Plan。</p>
-                      : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的记录中没有可展示的 Plan。</p>
-                        : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>
-                            : launchPlanToShow ? <LaunchPlanTaskView key={`${projectKey}:${selected}`} plan={launchPlanToShow} milestones={selected === "current" ? roadmapContent?.milestones ?? [] : activeVersionPlan?.milestones ?? []} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>
-                            : <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>}
-            </ScrollFadeViewport>
-      </section>
-    </WorkspaceSplit>
+    {versionSelector}
+    {toolbarActions}
+    <section className="project-plan-column project-plan-layout project-plan-single-panel" aria-label="项目里程与当前任务">
+      <header className="project-plan-column__header project-plan-roadmap-header">
+        <div className="project-plan-roadmap-tabs" role="tablist" aria-label="项目里程内容">
+          <button type="button" role="tab" id="project-roadmap-milestones-tab" aria-controls="project-roadmap-content-panel" aria-selected={activeRoadmapTab === "milestones"} className={`project-plan-roadmap-tab${activeRoadmapTab === "milestones" ? " is-active" : ""}`} onClick={() => setActiveRoadmapTab("milestones")}>
+            <span>项目里程</span><small>{milestoneCount}</small>
+          </button>
+          <button type="button" role="tab" id="project-roadmap-tasks-tab" aria-controls="project-roadmap-content-panel" aria-selected={activeRoadmapTab === "tasks"} className={`project-plan-roadmap-tab${activeRoadmapTab === "tasks" ? " is-active" : ""}`} onClick={() => setActiveRoadmapTab("tasks")}>
+            <span>当前任务</span><small>{taskCount}</small>
+          </button>
+        </div>
+        {activeRoadmapTab === "tasks" && selectedTag && selectedVersion ? <a href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看</a> : null}
+      </header>
+      <ScrollFadeViewport id="project-roadmap-content-panel" role="tabpanel" aria-labelledby={activeRoadmapTab === "milestones" ? "project-roadmap-milestones-tab" : "project-roadmap-tasks-tab"} className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">
+        {activeRoadmapTab === "milestones"
+          ? loading ? <p className="workbench-empty">正在读取项目里程…</p>
+            : error ? <p className="project-plan-pane__error" role="alert">{error}</p>
+              : selectedTag && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的项目里程快照…</p>
+                : selectedTag && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
+                  : selectedTag && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。</p>
+                    : milestonesToShow?.length ? <ProjectMilestoneList key={`${projectKey}:${selected}`} roadmap={selected === "current" ? roadmapContent! : { milestones: milestonesToShow }} versionMilestoneIds={launchPlanToShow?.milestoneIds ?? []} versionLabel={selected === "current" ? currentPlanForDisplay?.tag ?? "" : selectedTag}/>
+                      : <p className="workbench-empty">目前没有项目里程。Agent 可通过 MCP 添加里程并维护状态。</p>
+          : selected.startsWith("tag:") && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的 Plan 快照…</p>
+            : selected.startsWith("tag:") && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
+              : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。后续 Tag 会按其提交保存的里程和 Plan。</p>
+                : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的记录中没有可展示的 Plan。</p>
+                  : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>
+                    : launchPlanToShow ? <LaunchPlanTaskView key={`${projectKey}:${selected}`} plan={launchPlanToShow} milestones={milestonesToShow ?? []} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>
+                      : <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>}
+      </ScrollFadeViewport>
+      {versionsLoading ? <footer className="project-plan-github-status" role="status">正在向 GitHub 拉取上一版本…</footer> : null}
+    </section>
     {isTestOpen ? <Suspense fallback={null}><TestWindow key={selectedTestTarget ? testScopeKey(selectedTestTarget) : "all"} projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} domains={domains} testRunsRevision={testRunsRevision} initialTarget={selectedTestTarget ?? undefined} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
   </>;
 }
