@@ -11,7 +11,7 @@
       "sections": [
         {
           "title": "节点粒度",
-          "contentMarkdown": "项目图从本项目全部 Environment 图的 FreePortGraph 输入派生：保留每个 Environment 及其跨 Environment 通信边界，将各 Environment 图中的 Domain 端点折叠到所属 Environment，并合并相同方向的 Environment 关系。Environment 图以当前 Environment 的本地 Domain 为节点；当前 Environment 作为 Group 包裹本地 Domain，对端 Environment 或外部提供方作为 Group 外的 peer 节点，只呈现相关真实边界 Interface，不展开对端 Domain。项目图不保存独立节点、关系或布局数据。"
+          "contentMarkdown": "项目图从本项目全部 Environment 图的 FreePortGraph 输入派生：保留每个 Environment 及其跨 Environment 通信边界，将各 Environment 图中的 Domain 端点折叠到所属 Environment，并合并相同方向的 Environment 关系。Environment 图以当前 Environment 的本地 Domain 为节点；当前 Environment 作为 Group 包裹本地 Domain，对端 Environment 或外部提供方作为 Group 外的 peer 节点，只呈现相关真实边界 Interface，不展开对端 Domain。项目图不保存独立节点、关系或布局数据。输出 Port 标签在 Node 上居中横跨显示；因此，不论输出 Port 朝向哪一侧，同一 Node 内的所有输出 Port 都必须共享唯一纵向槽位。布局几何验收必须按标签实际外框检查碰撞并禁止重叠，不能只检查 Port 锚点或连线路径。"
         },
         {
           "title": "接口与外部通信",
@@ -73,11 +73,11 @@
       "sections": [
         {
           "title": "空间测量",
-          "contentMarkdown": "项目图和 Environment 图都由 021 FreePortGraphCanvas 测量实际父容器并在 Worker 中计算布局；019 为每张 Environment 图生成 FreePortGraph 输入，项目图输入由汇总所有 Environment 图的跨环境边界关系派生。画布尺寸改变时按组件契约重新布局与适配，不保留独立的项目图布局输入或缓存。"
+          "contentMarkdown": "Project 与每个 Environment 图均以规范化 FreePortGraph 输入计算稳定指纹，布局结果按项目/图作用域保存在本机用户数据目录。布局算法是 021 FreePortGraphCanvas 内的 Algorithm A；当前算法版本、图输入与固定间距/布局尺寸共同决定快照键。Algorithm A 的基准画布固定为 600×400（宽高比 3:2）；图内容超过基准画布时按所需空间扩展，不能把父视口尺寸作为布局输入。拓扑搜索先满足交叉与线路间距，再优化占地及形状。拓扑确定后，会尝试按短轴重排 Node 中心、重新布线；只有交叉、间距和节点避让不变差且形状评分改善时才接受。父视口只影响 Fit/缩放。Backend 启动时发现本机 Superwork 项目后，在单个隔离 Worker 中顺序预计算 Project 图和每个 Environment 图；Project、Environment、Domain 图文档变更会使关联项目的图输入重新生成并在后台排队计算。Project 图仍从所有 Environment 图派生，不保存独立业务模型。"
         },
         {
           "title": "布局实现",
-          "contentMarkdown": "项目图与 Environment 图统一使用 021 FreePortGraphCanvas 的 FreePortGraph 布局及渲染。ProjectExplorer 将每个 Environment 的 Domain、Interface Port、peer 节点和通信关系映射为 Environment 图输入，再将所有 Environment 图中的跨环境边界收敛为项目级 Environment 节点和关系；项目图不另存一套关系或布局数据。021 负责 Worker 布局、缩放、平移和视口适配，019 负责从 Superwork 文档构造图输入及将 Node/Port 选择映射回文档 ID。"
+          "contentMarkdown": "ProjectExplorer 在前端从 Superwork 关系数据构造与 Backend 预计算一致的 Project/Environment FreePortGraph。Backend 复用 021 的 Algorithm A，通过后台预计算任务生成完整的初始/优化几何结果并原子写入 `~/.local/share/superwork/graph-layouts/`（或 `XDG_DATA_HOME`）；计算不占用 HTTP 请求线程，且同一时间最多运行一个布局 Worker。图输入或算法版本未变时复用已保存快照，更新文档后重算最新图并替换旧快照。前端只以 GET 读取快照和 queued/running/failed 状态，按输入指纹匹配后渲染；没有匹配快照时不会在浏览器计算或回写。"
         },
         {
           "title": "连线与标签",

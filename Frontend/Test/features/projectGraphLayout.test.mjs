@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { superworkTest } from '../testKit.mjs';
 import { environmentBoundaryInterfaces, environmentLayoutInput } from '../../../Frontend/src/ProjectExplorer/components/ProjectGraphView.tsx';
-import { graphExternalProviderInterfaceNodeId, projectEnvironmentRelations } from '../../../Frontend/src/ProjectExplorer/components/projectGraphUtils.ts';
+import { graphExternalProviderInterfaceNodeId, graphPeerInterfaceNodeId, projectEnvironmentRelations } from '../../../Frontend/src/ProjectExplorer/components/projectGraphUtils.ts';
 import { ENVIRONMENT_INTERFACE_CARD_GAP, edgeCrossingCount, edgeNodeIntersectionCount, environmentRouteMetrics, optimizeEnvironmentGraphLayout, refineEnvironmentGraphLayout, runOptimizedEnvironmentGraphLayout } from '../../../Frontend/src/ProjectExplorer/components/refineEnvironmentGraphLayout.ts';
 import { fallbackElkLayout, findLayoutNode, runElkLayout } from '../../../Frontend/src/ProjectExplorer/components/elkGraphLayout.ts';
 import { EnvironmentDiagram } from '../../../Frontend/src/ProjectExplorer/components/ProjectGraphDiagrams.tsx';
@@ -636,7 +636,7 @@ superworkTest(
   const conversationBranches = [...(frame.edges || []), ...(optimized.edges || [])]
     .filter(edge => edge.sources?.[0] === 'interface:project-agent-conversation'
       && !edge.id?.startsWith('interface-fanout-trunk:'));
-  assert.deepEqual(conversationBranches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '每条真实关系分别连接到其调用方');
+  assert.deepEqual(conversationBranches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', graphPeerInterfaceNodeId('peer-environment:agent', 'project-agent-conversation')], '跨 Environment 关系连接到对端实际声明的 Interface Port');
   assert.ok(conversationBranches.every(edge => edge.sources?.[0] === 'interface:project-agent-conversation'), '每条关系边都保留其真实 Interface 源端口');
   assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
   },
@@ -752,7 +752,7 @@ superworkTest(
 
     assert.equal(edgeCrossingCount(optimized), 0, '联合调整 Domain 与 Interface 顺序后必须消除所有连线交叉');
     assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
-    assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent']);
+    assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', graphPeerInterfaceNodeId('peer-environment:agent', 'project-agent-conversation')]);
     assert.ok(branches.every(edge => !edge.sections?.length || edge.sources?.[0] === 'interface:project-agent-conversation'),
       'each displayed route retains its real source; missing routes must be hidden with a diagnostic');
     assertDiagnosticsHideOnlyMissingRoutes(optimized, errors);
@@ -849,7 +849,7 @@ test('跨 Environment Interface 保留在声明方 Domain，并连接到调用�
 
   const edges = input.edges;
   assert.ok(edges.some(edge => edge.sources[0] === coreInterface.id && edge.targets[0] === 'domain:agent-ui'), '调用方 Domain 应连接到声明在 Core 的实际 Interface');
-  assert.ok(edges.some(edge => edge.sources[0] === sourceTag.id && edge.targets[0] === 'peer-environment:core'));
+  assert.ok(edges.some(edge => edge.sources[0] === sourceTag.id && edge.targets[0] === graphPeerInterfaceNodeId('peer-environment:core', 'agent-api')));
   assert.equal(edges.some(edge => edge.sources[0] === 'domain:agent-ui' && edge.targets[0] === sourceTag.id), false, '调用方不能反向连到接口声明方');
 
   const layout = await runElkLayout(input);
@@ -890,7 +890,7 @@ test('多调用方 Interface 在 Environment 图中保留各自真实关系端�
   const coreFrame = findLayoutNode(optimizedCoreLayout, 'environment-frame');
   const branches = [...(coreFrame.edges || []), ...(optimizedCoreLayout.edges || [])]
     .filter(edge => edge.sources?.[0] === 'interface:project-agent-conversation' && !edge.id?.startsWith('interface-fanout-trunk:'));
-  assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', 'peer-environment:agent'], '每条关系分别连接到真实调用方');
+  assert.deepEqual(branches.map(edge => edge.targets?.[0]).sort(), ['domain:workspace-layout', graphPeerInterfaceNodeId('peer-environment:agent', 'project-agent-conversation')], '每条关系分别连接到真实调用方 Interface Port');
   assertDiagnosticsHideOnlyMissingRoutes(optimizedCoreLayout, errors);
   const workspaceBranch = branches.find(edge => edge.targets?.[0] === 'domain:workspace-layout');
   assert.ok(workspaceBranch, 'WorkspaceLayout 支路应存在');

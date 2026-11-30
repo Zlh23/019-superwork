@@ -15,7 +15,7 @@ import { InterfaceFeaturePane } from "./InterfaceFeaturePane";
 import type { FeatureFocus } from "../../WorkspaceLayout/featureFocus";
 import { countDomainChanges, countEnvironmentChanges, countChanges, compareEntityLists } from "../documentComparison";
 
-type EnvironmentPanelProps = { projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
+type EnvironmentPanelProps = { projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
 type DomainPanelProps = { projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
 
 function domainHoverSourceId(domainId: string) {
@@ -23,7 +23,7 @@ function domainHoverSourceId(domainId: string) {
   return `domain-source-${encoded}`;
 }
 
-export function EnvironmentPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus }: EnvironmentPanelProps) {
+export function EnvironmentPanel({ projectKey, projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus }: EnvironmentPanelProps) {
   const env = environments.find(item => item.name === view.activeName);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
   const environmentId = projectGraph.environments.find(item => item.name === env?.name)?.id;
@@ -51,7 +51,7 @@ export function EnvironmentPanel({ projectGraph, environments, previousEnvironme
   });
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
     <DesignDistribution label="Environment" groups={environmentGroups} activeId={view.activeName} onChange={envName => onDocsFocus({ envName })} />
-    {env ? <div className="doc-tabbed-panel panel-content-grid is-document env-body"><div className="env-body-stack panel-main-scroll"><div className="env-overview-slot"><div className="env-overview-scroll"><section className="environment-domain-diagram" aria-label="Environment 图">{environmentId ? <ProjectGraphView graph={projectGraph} environmentId={environmentId} environmentIntroduction={env.introduction} environmentDependencies={env.dependencies} previousEnvironmentIntroduction={previousEnv?.introduction} comparisonActive={comparisonActive} onSelectEnvironment={selectGraphEnvironment} onSelectDomain={selectGraphDomain} onSelectInterface={selectGraphInterface}/> : null}</section></div></div></div></div> : null}
+    {env ? <div className="doc-tabbed-panel panel-content-grid is-document env-body"><div className="env-body-stack panel-main-scroll"><div className="env-overview-slot"><div className="env-overview-scroll"><section className="environment-domain-diagram" aria-label="Environment 图">{environmentId ? <ProjectGraphView projectKey={projectKey} graph={projectGraph} environmentId={environmentId} environmentIntroduction={env.introduction} environmentDependencies={env.dependencies} previousEnvironmentIntroduction={previousEnv?.introduction} comparisonActive={comparisonActive} onSelectEnvironment={selectGraphEnvironment} onSelectDomain={selectGraphDomain} onSelectInterface={selectGraphInterface}/> : null}</section></div></div></div></div> : null}
   </div>;
 }
 

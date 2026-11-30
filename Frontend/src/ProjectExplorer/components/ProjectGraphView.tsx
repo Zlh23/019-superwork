@@ -28,6 +28,7 @@ type BoundaryInterface = {
 type BoundaryPeer = { id: string; name: string; external: boolean };
 
 type ProjectGraphViewProps = {
+  projectKey: string;
   graph: ProjectGraph;
   projectPurpose?: string;
   previousProjectPurpose?: string;
@@ -312,7 +313,7 @@ export function environmentLayoutInput(graph: ProjectGraph, environmentId: strin
 
 export { EnvironmentDiagram } from "./ProjectGraphDiagrams";
 
-export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose, comparisonActive = false, environmentId, environmentIntroduction, environmentDependencies = [], previousEnvironmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
+export function ProjectGraphView({ projectKey, graph, projectPurpose, previousProjectPurpose, comparisonActive = false, environmentId, environmentIntroduction, environmentDependencies = [], previousEnvironmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
   const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim() || (comparisonActive && previousProjectPurpose?.trim()));
   const purposeChange = comparisonActive ? (projectPurpose !== previousProjectPurpose ? compareEntity(projectPurpose?.trim() ? { id: "purpose", value: projectPurpose } : undefined, previousProjectPurpose?.trim() ? { id: "purpose", value: previousProjectPurpose } : undefined) : undefined) : undefined;
   const environmentIntroductionChange = comparisonActive && documentValueChanged(environmentIntroduction ?? "", previousEnvironmentIntroduction ?? "")
@@ -334,6 +335,7 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
     </div> : null}
     {environmentId ? <div className="project-graph__canvas project-graph__canvas--environment-engine">
       <Suspense fallback={null}><EnvironmentGraphSpaceCanvas
+          projectKey={projectKey}
           graph={graph}
           environmentId={environmentId}
           onSelectEnvironment={onSelectEnvironment}
@@ -341,7 +343,7 @@ export function ProjectGraphView({ graph, projectPurpose, previousProjectPurpose
           onSelectInterface={onSelectInterface}
       /></Suspense>
     </div> : <div className="project-graph__canvas project-graph__canvas--project-engine">
-      <Suspense fallback={null}><ProjectGraphSpaceCanvas graph={graph} onSelectEnvironment={onSelectEnvironment}/></Suspense>
+      <Suspense fallback={null}><ProjectGraphSpaceCanvas projectKey={projectKey} graph={graph} onSelectEnvironment={onSelectEnvironment}/></Suspense>
     </div>}
   </div>;
 }

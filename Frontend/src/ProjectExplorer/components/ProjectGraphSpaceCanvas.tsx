@@ -2,12 +2,12 @@
 
 import { useMemo } from "react";
 import {
-  FreePortGraphCanvas,
   measureFreePortNodeSize,
   type FreePortGraph,
   type FreePortNode,
   type FreePortNodeEdge,
 } from "@021/frontend-engine-ui";
+import { PersistentFreePortGraphCanvas } from "./PersistentFreePortGraphCanvas";
 import type { ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { sortByName } from "../nameOrder";
 import { DISTRIBUTION_PALETTE } from "../domainColors";
@@ -99,7 +99,7 @@ export function projectFreePortGraph(project: ProjectGraph): ProjectGraphModel {
   return { graph: { nodes, edges, containerGroups: [] }, environmentNames };
 }
 
-export function ProjectGraphSpaceCanvas({ graph, onSelectEnvironment }: { graph: ProjectGraph; onSelectEnvironment?: (environmentName: string) => void }) {
+export function ProjectGraphSpaceCanvas({ projectKey, graph, onSelectEnvironment }: { projectKey: string; graph: ProjectGraph; onSelectEnvironment?: (environmentName: string) => void }) {
   const model = useMemo(() => projectFreePortGraph(graph), [graph]);
   const onSelect = (selection: { kind: "node" | "port"; id: string }) => {
     if (selection.kind !== "node") return;
@@ -108,6 +108,6 @@ export function ProjectGraphSpaceCanvas({ graph, onSelectEnvironment }: { graph:
     if (name) onSelectEnvironment?.(name);
   };
   return <div className="project-graph__free-port-project">
-    <FreePortGraphCanvas graph={model.graph} ariaLabel="项目图：Environment 及其通信关系" onSelect={onSelect}/>
+    <PersistentFreePortGraphCanvas projectKey={projectKey} scope="project" graph={model.graph} ariaLabel="项目图：Environment 及其通信关系" onSelect={onSelect}/>
   </div>;
 }
