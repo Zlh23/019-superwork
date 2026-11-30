@@ -10,6 +10,21 @@ const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const readJson = relative => JSON.parse(readFileSync(path.join(projectRoot, relative), "utf8"));
 
 superworkTest(
+  { testId: "test-environment-agent", targetIds: ["agent"], requiresReview: false, expectedOutput: "Agent Environment 明确属于外部 Agent 工作环境，并将 AgentSkills Domain 映射到实际 Skill 文件目录。" },
+  import.meta.url,
+  "Agent Environment maps to its external Agent Skills domain",
+  () => {
+    const environment = readJson(".Superwork/environments/agent.json");
+    const project = readJson(".Superwork/project.json");
+    const graphDomains = project.projectGraph.domains.filter(domain => domain.environmentId === environment.id);
+    assert.deepEqual(new Set(environment.domainIds), new Set(graphDomains.map(domain => domain.id)));
+    assert.deepEqual(environment.domainIds, ["agent-skills"]);
+    assert.match(environment.introduction, /外部 Agent 工作环境/u);
+    assert.ok(readdirSync(path.join(projectRoot, "Agent/src/AgentSkills"), { withFileTypes: true }).some(entry => entry.isDirectory()));
+  },
+);
+
+superworkTest(
   { testId: "test-environment-frontend", targetIds: ["frontend"], requiresReview: false, expectedOutput: "Frontend Environment 的 Domain 清单与实际 Domain 文档一致，且每个 Domain 均可读取。" },
   import.meta.url,
   "Frontend Environment declares every Frontend Domain document",
@@ -60,6 +75,31 @@ superworkTest(
 );
 
 superworkTest(
+  { testId: "test-domain-agent-skills", targetIds: ["agent-skills"], requiresReview: false, expectedOutput: "Agent Environment 中每个已登记外部 Agent Skill 都有可读取的 SKILL.md，路由与实施流程保留 Superwork MCP 共享任务记录和发布二阶段确认规则。" },
+  import.meta.url,
+  "External Agent Skills are present and retain project workflow boundaries",
+  () => {
+    const skillRoot = path.join(projectRoot, "Agent/src/AgentSkills");
+    const skillDirectories = readdirSync(skillRoot, { withFileTypes: true }).filter(entry => entry.isDirectory());
+    assert.ok(skillDirectories.length > 0, "AgentSkills Domain contains external Agent Skills");
+    for (const directory of skillDirectories) {
+      const relative = `Agent/src/AgentSkills/${directory.name}/SKILL.md`;
+      const contents = readFileSync(path.join(projectRoot, relative), "utf8");
+      assert.ok(contents.trim(), `${relative} is non-empty`);
+      assert.match(contents, /^---\nname: [a-z0-9-]+\ndescription: .+\n---/u, `${relative} has valid Skill metadata`);
+    }
+
+    const router = readFileSync(path.join(skillRoot, "superwork-flow-router/SKILL.md"), "utf8");
+    const implementation = readFileSync(path.join(skillRoot, "superwork-flow-implementation/SKILL.md"), "utf8");
+    assert.match(router, /Read the selected project's current Plan task through Superwork MCP/u);
+    assert.match(router, /does not create or maintain a nested task Agent conversation/u);
+    assert.match(router, /stop until the user explicitly confirms publication/u);
+    assert.match(implementation, /update its persistent record through Superwork MCP/u);
+    assert.match(implementation, /only a subsequent explicit user confirmation authorizes publication/u);
+  },
+);
+
+superworkTest(
   { testId: "test-project-document-graph-alignment", targetIds: ["019-superwork", "project-data-runtime-services", "frontend-backend-http-api", "superwork-mcp-api", "project-explorer-component-api", "test-window-component", "project-validation-test-runs", "test-report-ingress", "github-history-access", "optional-embedding-http-api"], requiresReview: false, expectedOutput: "项目图中每个 Interface 的定义 Domain、Domain 文档及调用 Domain 均真实对应；反向源码调用、HTTP 路由、外部提供方方向与持久化配置也都有契约记录。" },
   import.meta.url,
   "Project graph binds every Interface to its defining Domain document and real callers",
@@ -101,9 +141,16 @@ superworkTest(
     const testViewOperations = operationNames("project-test-view", "test-window-component");
     const roadmapPanelSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/RoadmapPanel.tsx"), "utf8");
     const documentStructureSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/DocumentStructureWindow.tsx"), "utf8");
+    const testPresentationSource = readFileSync(path.join(projectRoot, "Frontend/src/ProjectTestView/testPresentation.ts"), "utf8");
+    const testWindowSource = readFileSync(path.join(projectRoot, "Frontend/src/ProjectTestView/components/TestWindow.tsx"), "utf8");
+    const launchPlanTaskSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/LaunchPlanTaskView.tsx"), "utf8");
+    const testPresentationConsumers = `${testPresentationSource}\n${testWindowSource}\n${launchPlanTaskSource}`;
     for (const operation of ["buildTestTree", "testStatusCounts", "testTreeNodeCounts", "buildDocumentDiagnostics", "documentStructureRules", "ruleForDiagnostic"]) {
       assert.ok(testViewOperations.has(operation), `WorkspaceLayout calls undocumented ProjectTestView operation ${operation}`);
-      assert.ok(`${roadmapPanelSource}\n${documentStructureSource}`.includes(operation), `WorkspaceLayout source no longer calls ${operation}`);
+      const implementationAndCalls = ["buildTestTree", "testStatusCounts", "testTreeNodeCounts"].includes(operation)
+        ? testPresentationConsumers
+        : `${roadmapPanelSource}\n${documentStructureSource}`;
+      assert.ok(implementationAndCalls.includes(operation), `WorkspaceLayout source no longer calls ${operation}`);
     }
     const explorerOperations = operationNames("project-explorer", "project-explorer-component-api");
     const documentWorkbenchSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx"), "utf8");

@@ -554,8 +554,7 @@
         "verification": "检查 GET /api/projects 只返回含有效 Superwork 文档的项目，项目目录 ID 与显示名称对应；同时验证 ProjectDockBar 的加载/失败展示和项目选择行为。自动化证据：`Frontend/Test/features/context/projectDockBar.test.mjs`、`Frontend/Test/features/localWorkspaceData.test.mjs`。UI 测试依赖 @021/frontend-engine-ui 的 CSS module；运行命令加载 Frontend/Test/support/css-module-loader.mjs。",
         "expectedOutput": "有效项目可被发现并选择；坏目录不会伪装成有效项目；列表失败时界面保留明确状态。",
         "files": [
-          "Test/features/context/projectDockBar.test.mjs",
-          "Test/features/localWorkspaceData.test.mjs"
+          "Test/features/context/projectDockBar.test.mjs"
         ],
         "command": [
           "node",
@@ -580,7 +579,6 @@
         "verification": "检查有效与非法项目目录解析、完整文档快照读取与项目变更事件发布。自动化证据：`Frontend/Test/features/localWorkspaceData.test.mjs`、`Frontend/Test/features/projectEvents.test.mjs`。",
         "expectedOutput": "只能解析项目根目录中的有效项目；快照结构与文档索引一致；测试运行结果发布为 tests 事件并触发工作台同步。",
         "files": [
-          "Test/features/localWorkspaceData.test.mjs",
           "Test/features/projectEvents.test.mjs"
         ],
         "command": [
@@ -824,6 +822,131 @@
         ],
         "workingDirectory": "Frontend",
         "execution": "automated"
+      },
+      {
+        "id": "Test/features/localWorkspaceData.test.mjs#本地工作区从 Test Snake 描述文件和源码生成页面数据",
+        "title": "本地工作区从 Test Snake 描述文件和源码生成页面数据",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "verification": "用独立的 Test Snake Superwork fixture 验证完整文档快照、Environment/Domain 页面数据与受管理源码读取。 自动化证据：Frontend/Test/features/localWorkspaceData.test.mjs。",
+        "expectedOutput": "Test Snake 快照包含真实 Environment、Domain 与 Feature；源码读取只返回登记的源码文件内容。",
+        "files": [
+          "Test/features/localWorkspaceData.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test",
+          "--test-name-pattern",
+          "^本地工作区从 Test Snake 描述文件和源码生成页面数据$"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
+      },
+      {
+        "id": "Test/features/localWorkspaceData.test.mjs#缺少 Domain JSON 时明确拒绝返回部分数据",
+        "title": "缺少 Domain JSON 时明确拒绝返回部分数据",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "verification": "删除 fixture 中的 Domain JSON 后，加载必须明确失败，不返回部分项目数据。 自动化证据：Frontend/Test/features/localWorkspaceData.test.mjs。",
+        "expectedOutput": "缺少 Domain 文档时读取失败并指出缺失文档。",
+        "files": [
+          "Test/features/localWorkspaceData.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test",
+          "--test-name-pattern",
+          "^缺少 Domain JSON 时明确拒绝返回部分数据$"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
+      },
+      {
+        "id": "Test/features/localWorkspaceData.test.mjs#Domain 内不同实体类型的 ID 重复时拒绝加载",
+        "title": "Domain 内不同实体类型的 ID 重复时拒绝加载",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "verification": "在 fixture Domain 中制造跨实体类型的重复 ID，验证项目读取拒绝歧义数据。 自动化证据：Frontend/Test/features/localWorkspaceData.test.mjs。",
+        "expectedOutput": "重复 ID 被拒绝并指出 Domain 内 ID 唯一性错误。",
+        "files": [
+          "Test/features/localWorkspaceData.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test",
+          "--test-name-pattern",
+          "^Domain 内不同实体类型的 ID 重复时拒绝加载$"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
+      },
+      {
+        "id": "Test/features/localWorkspaceData.test.mjs#源码路径越界或指向根目录外的符号链接时拒绝读取",
+        "title": "源码路径越界或指向根目录外的符号链接时拒绝读取",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "verification": "验证源码路径越界和指向项目外部的符号链接都被拒绝读取。 自动化证据：Frontend/Test/features/localWorkspaceData.test.mjs。",
+        "expectedOutput": "越界路径与外部符号链接均被拒绝，项目外源码不泄露。",
+        "files": [
+          "Test/features/localWorkspaceData.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test",
+          "--test-name-pattern",
+          "^源码路径越界或指向根目录外的符号链接时拒绝读取$"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
+      },
+      {
+        "id": "Test/features/localWorkspaceData.test.mjs#测试目录只接受 Environment 根的 Test/，并诊断错误大小写及生产源码中的测试文件",
+        "title": "测试目录只接受 Environment 根的 Test/，并诊断错误大小写及生产源码中的测试文件",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "project-data-runtime-services"
+          }
+        ],
+        "verification": "验证 Environment 根 Test/ 目录被接受，并诊断错误大小写测试目录及放在生产源码目录中的测试文件。 自动化证据：Frontend/Test/features/localWorkspaceData.test.mjs。",
+        "expectedOutput": "规范 Test/ 无警告；错误目录大小写和生产源码中的测试文件均有明确诊断。",
+        "files": [
+          "Test/features/localWorkspaceData.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test",
+          "--test-name-pattern",
+          "^测试目录只接受 Environment 根的 Test/，并诊断错误大小写及生产源码中的测试文件$"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
       }
     ],
     "domains": [
@@ -932,11 +1055,11 @@
         "targets": [
           {
             "kind": "domain",
-            "id": "project-validation"
+            "id": "agent-skills"
           }
         ],
-        "verification": "检查 Agent/src/AgentSkills 中的外部 Agent Skills：用户纠正应覆盖冲突假设并影响后续路由；稳定项目事实写入归属正确的 Plan 或 Feature/Data；任务使用稳定 taskId 作为共享上下文标识，实施者通过 Superwork MCP 读取和更新任务说明、验收标准与证据。外部 Agent 回复不是验收结论，主 Agent 必须独立核验；未满足验收标准时任务保持未完成。Skills 讲执行方法，项目文档只记录项目事实与行为。自动化证据：`Frontend/Test/features/projectCoverage.test.mjs`。",
-        "expectedOutput": "主 Agent 从当前工作区发现能力并按真实对象路由；开始前交接包含项目/task、目标对象、允许操作、完成条件和排除项；在当前用户授权范围内直接执行只读检查及可逆日常运维/重启恢复，设备接管、远端写入部署、发布分别应用其门禁；新远端目标/文件清单先预览核对并须当前用户精确授权，发布准备后须用户后续明确确认，Agent 自报授权不替代用户授权；用户纠正立即覆盖冲突假设；稳定决定仅记入对应项目记录；项目 Agent 工作流角色边界与引用有效。",
+        "verification": "自动检查 Agent/src/AgentSkills 中每个 Skill 都有非空 SKILL.md 和 name/description 元数据；重点核对路由与实施 Skills 通过 Superwork MCP 读取/更新共享任务记录、不创建嵌套任务 Agent，并要求发布前准备、随后等待用户明确确认。自动化证据：Frontend/Test/features/projectCoverage.test.mjs。",
+        "expectedOutput": "AgentSkills Domain 的每个 Skill 文件均可读取且元数据完整；路由与实施流程保留 Superwork MCP 共享任务记录、无嵌套任务 Agent、发布二阶段确认规则。",
         "files": [
           "Test/features/projectCoverage.test.mjs"
         ],
@@ -1113,14 +1236,14 @@
         "files": [
           "Test/features/projectGraphLayout.test.mjs"
         ],
-        "execution": "automated",
         "command": [
           "node",
           "--import",
           "tsx/esm",
           "--test"
         ],
-        "workingDirectory": "Frontend"
+        "workingDirectory": "Frontend",
+        "execution": "automated"
       },
       {
         "id": "test-domain-project-test-view",
@@ -1210,6 +1333,29 @@
         ],
         "verification": "检查 Backend Environment 声明的 Domain 与项目图一致，并逐个读取对应 Domain 文档。自动化证据：`Frontend/Test/features/projectCoverage.test.mjs`。",
         "expectedOutput": "Environment 的 Domain 清单、项目图与实际 Domain 文档一致；缺失文档、重复关系或 ID 不匹配均失败。",
+        "files": [
+          "Test/features/projectCoverage.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Frontend",
+        "execution": "automated"
+      },
+      {
+        "id": "test-environment-agent",
+        "title": "Environment 测试：Agent",
+        "targets": [
+          {
+            "kind": "environment",
+            "id": "agent"
+          }
+        ],
+        "verification": "检查 Agent Environment 声明的 Domain 与项目图一致，并确认 AgentSkills Domain 对应 Agent/src/AgentSkills 的 Skill 文件目录。自动化证据：Frontend/Test/features/projectCoverage.test.mjs。",
+        "expectedOutput": "Agent Environment 映射到 AgentSkills Domain 与实际 Skill 文件目录；缺失文档、重复关系或 ID 不匹配均失败。",
         "files": [
           "Test/features/projectCoverage.test.mjs"
         ],
