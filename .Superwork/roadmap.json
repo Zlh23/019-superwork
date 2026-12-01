@@ -205,6 +205,12 @@
         "title": "清理已替换的 Environment 图布局代码",
         "details": "019 的项目图与 Environment 图当前统一使用 021 FreePortGraphCanvas 和持久化布局快照。清理 ProjectExplorer 中已不再参与生产路径的旧 ELK Environment 图布局/渲染实现及其专属支撑代码和过期测试，减少重复实现与误维护风险；仅删除经调用链确认不可达的代码，保持 021 生产图表行为不变。",
         "status": "completed"
+      },
+      {
+        "id": "frontend-module-responsibility-cleanup",
+        "title": "拆分前端模块职责",
+        "details": "将前端的纯数据/几何计算、项目图数据适配与 React 呈现边界分开；从里程面板提取可独立交互的版本选择器。保持现有公开行为、布局和图表输入输出不变，降低跨职责修改风险。",
+        "status": "completed"
       }
     ]
   },
@@ -218,7 +224,8 @@
         "workbench-current-layout-adjustments",
         "environment-node-click-alignment",
         "environment-group-label-color",
-        "project-explorer-layout-pipeline-cleanup"
+        "project-explorer-layout-pipeline-cleanup",
+        "frontend-module-responsibility-cleanup"
       ],
       "tasks": [
         {
@@ -364,6 +371,58 @@
             "诊断：ProjectExplorer 与 WorkspaceLayout 的 Superwork 项目地图 diagnostics 均为 errors=0、warnings=0。",
             "全量自动测试：Run ID f58bf998，162/162 通过，0 失败；Superwork 测试状态按稳定 ID 记录 019 项目为 145 通过、0 失败、30 未测，ProjectExplorer Domain 为 55 通过、0 失败、14 未测。",
             "现有前端验收（2026-12-01）：在用户现有 Chrome 019 页面检查项目图与 Backend Environment 图，均由 021 组件显示；两个图均显示 0 crossings，Domain/Port 与当前布局可见，工作台保持正常。Alpha 2.8 测试摘要显示 145 通过、0 失败、30 未测。"
+          ]
+        },
+        {
+          "id": "split-frontend-model-adapter-and-view-modules",
+          "title": "拆分统计计算、图适配与版本选择界面",
+          "details": "将 DomainDesignDistribution 的统计/几何计算与 SVG 展示分离；将 Environment 和 Project 图的数据适配与画布组件分离；将 RoadmapPanel 中版本下拉菜单提取为独立组件。保留现有 UI、键盘操作、选择行为、缓存输入和图结构。",
+          "milestoneIds": [
+            "frontend-module-responsibility-cleanup"
+          ],
+          "acceptanceCriteria": [
+            "分布统计/几何纯函数与 SVG 呈现位于职责清晰的模块；所有既有计算与键盘导航用例继续覆盖新模块。",
+            "RoadmapPanel 通过独立版本选择器组件维持当前 Tag 选择、前序版本加载、hover 信息与键盘操作。",
+            "Environment 与 Project 的 FreePort 数据适配从 React Canvas 组件中分离；当前 Port、peer、fan-out、Node-to-Node 映射语义保持不变。",
+            "TypeScript 检查和全量项目测试通过；现有 019 前端项目图及 Environment 图仍正常显示，项目测试状态刷新。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "relationship-based-graph-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "代码职责已拆分：domainDistributionModel.ts 承载分布统计、几何和键盘导航纯函数；DomainDesignDistribution.tsx 只负责 SVG/React 呈现。既有几何与导航测试改为直接覆盖模型模块。",
+            "版本选择器已提取为独立 VersionSelector.tsx；RoadmapPanel 保留数据获取和状态协调，并继续向工具栏挂载组件。现有版本加载、悬停摘要、键盘行为未改变。",
+            "Environment/Project FreePort 图适配分别位于 graphAdapters/environmentFreePortGraph.ts 和 projectFreePortGraph.ts；Canvas 组件只保留 React 选择处理与 021 持久化画布连接。Domain、未连接 Interface、peer、fan-out、Node-to-Node 关系的既有用例通过。",
+            "Frontend typecheck 通过；完整 npm test 为 162/162 通过（0 失败）。Superwork 项目测试 Run ID 69634baa-59df-42e5-a75d-6e7199c6eadf：38 项通过、0 失败；另有 1 项 Vendor hover 的人工验收未自动运行，与本次职责拆分无关。",
+            "浏览器验收（2026-12-01）：使用现有 Chrome 019 页面，项目图与 Backend Environment 图均正常显示，均为 0 crossings；Alpha 2.8 版本选择、Roadmap 与文档阅读器呈现正常。"
           ]
         }
       ]

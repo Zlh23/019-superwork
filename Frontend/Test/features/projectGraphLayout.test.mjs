@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { superworkTest } from "../testKit.mjs";
-import { environmentFreePortGraph } from "../../src/ProjectExplorer/components/EnvironmentGraphSpaceCanvas.tsx";
-import { projectFreePortGraph } from "../../src/ProjectExplorer/components/ProjectGraphSpaceCanvas.tsx";
+import { environmentFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/environmentFreePortGraph.ts";
+import { projectFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/projectFreePortGraph.ts";
 
 const fixture = JSON.parse(await readFile(new URL("../fixtures/environment-interface-order-019.json", import.meta.url), "utf8"));
 

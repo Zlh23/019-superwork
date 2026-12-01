@@ -4,12 +4,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DesignDistribution,
+} from '../../../../Frontend/src/ProjectExplorer/components/DomainDesignDistribution.tsx';
+import {
   environmentDistributionGroups,
   projectDistributionGroups,
   computeItems,
   computeDistributionGeometry,
   resolveTabNavigation,
-} from '../../../../Frontend/src/ProjectExplorer/components/DomainDesignDistribution.tsx';
+} from '../../../../Frontend/src/ProjectExplorer/domainDistributionModel.ts';
 
 const existingPath1 = 'UI ENV/src/DomainA/components/A.tsx';
 const existingPath2 = 'UI ENV/src/DomainB/components/B.py';
