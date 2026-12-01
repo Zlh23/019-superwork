@@ -421,7 +421,7 @@
             "代码职责已拆分：domainDistributionModel.ts 承载分布统计、几何和键盘导航纯函数；DomainDesignDistribution.tsx 只负责 SVG/React 呈现。既有几何与导航测试改为直接覆盖模型模块。",
             "版本选择器已提取为独立 VersionSelector.tsx；RoadmapPanel 保留数据获取和状态协调，并继续向工具栏挂载组件。现有版本加载、悬停摘要、键盘行为未改变。",
             "Environment/Project FreePort 图适配分别位于 graphAdapters/environmentFreePortGraph.ts 和 projectFreePortGraph.ts；Canvas 组件只保留 React 选择处理与 021 持久化画布连接。Domain、未连接 Interface、peer、fan-out、Node-to-Node 关系的既有用例通过。",
-            "Frontend typecheck 通过；完整 npm test 为 162/162 通过（0 失败）。Superwork 项目测试 Run ID 69634baa-59df-42e5-a75d-6e7199c6eadf：38 项通过、0 失败；另有 1 项 Vendor hover 的人工验收未自动运行，与本次职责拆分无关。",
+            "Frontend typecheck 通过；完整 npm test 为 162/162 通过（0 失败）。Superwork 项目测试 Run ID 99fb21f0-f882-4881-a070-01c6bbb435a6：38 项通过、0 失败；另有 1 项 Vendor hover 的人工验收未自动运行，与本次职责拆分无关。",
             "浏览器验收（2026-12-01）：使用现有 Chrome 019 页面，项目图与 Backend Environment 图均正常显示，均为 0 crossings；Alpha 2.8 版本选择、Roadmap 与文档阅读器呈现正常。"
           ]
         }
