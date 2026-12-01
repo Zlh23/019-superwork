@@ -23,7 +23,7 @@
         },
         {
           "title": "图表操作",
-          "contentMarkdown": "项目图与 Environment 图均使用 021 FreePortGraphCanvas，填满各自父布局，按可用空间适配并支持滚轮缩放、拖动平移及图表控件操作。项目定位卡片，以及 Environment 名称、简介和外部依赖信息位于图外，与画布同属父容器；Environment Group 只表示当前 Environment 的边界。普通一对一 Edge 从来源 Node 的颜色渐变到目标 Node 的颜色；扇出 Edge 的共享主干保持来源颜色语义，各分支渐变到对应目标 Node。Edge 穿过 Environment Group 或 Domain Node 的边界时，在边框对应位置使用该容器或 Node 的背景色形成小段断口，使连线视觉上穿过边框且保持连续可见。"
+          "contentMarkdown": "项目图与 Environment 图均使用 021 FreePortGraphCanvas，填满各自父布局，按可用空间适配并支持滚轮缩放、拖动平移及图表控件操作。项目定位卡片，以及 Environment 名称、简介和外部依赖信息位于图外，与画布同属父容器；Environment Group 只表示当前 Environment 的边界。Environment Group 左上角的名称文字使用该 Environment 的颜色；019 通过 Environment 图容器的局部呈现样式应用文字颜色，不改变 021 布局输入；Group 外框保持原来的中性色，不随文字着色。普通一对一 Edge 从来源 Node 的颜色渐变到目标 Node 的颜色；扇出 Edge 的共享主干保持来源颜色语义，各分支渐变到对应目标 Node。Edge 穿过 Environment Group 或 Domain Node 的边界时，在边框对应位置使用该容器或 Node 的背景色形成小段断口，使连线视觉上穿过边框且保持连续可见。"
         },
         {
           "title": "Domain 双向回调",

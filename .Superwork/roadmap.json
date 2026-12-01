@@ -193,18 +193,25 @@
         "title": "保持 Environment 图节点点击定位准确",
         "details": "Environment 图中每个可选择 Node 的实际点击命中区域与可见图形位置对齐，并在视口适配、缩放和平移后保持一致。",
         "status": "completed"
+      },
+      {
+        "id": "environment-group-label-color",
+        "title": "为 Environment Group 名称应用环境颜色",
+        "details": "Environment 图中当前 Environment Group 左上角的名称文字使用该 Environment 的颜色；Group 外框保持原样。",
+        "status": "completed"
       }
     ]
   },
   "launchPlans": {
     "current": {
       "tag": "alpha-2.8",
-      "summary": "节点点击对齐",
-      "overview": "修复 Environment 关系图中可点击 Node 的命中位置偏移，保证实际点击区域与屏幕上绘制的 Node 对齐。",
+      "summary": "环境图细节",
+      "overview": "修复 Environment 图 Node 点击区域错位，并让 Group 左上角名称使用其 Environment 颜色，同时保持 Group 外框样式不变。",
       "milestoneIds": [
         "project-graph-layout-quality",
         "workbench-current-layout-adjustments",
-        "environment-node-click-alignment"
+        "environment-node-click-alignment",
+        "environment-group-label-color"
       ],
       "tasks": [
         {
@@ -251,6 +258,51 @@
             "浏览器验收（2026-12-01）：点击“组件接口”Port 后焦点切换到该 Interface，未冒泡成 Node 选择。",
             "Fit/缩放/平移沿用同一 SVG 坐标变换，命中矩形直接使用布局 bounds。",
             "项目自动化检查：Run ID b6ffd8fe-42b4-44a7-a2c3-d69abb5c9fa9，Project scope，39/39 通过，0 失败，运行提交 c7ebdaa。"
+          ]
+        },
+        {
+          "id": "environment-group-label-color",
+          "title": "为 Environment Group 名称应用环境颜色",
+          "details": "Environment 图中当前 Environment Group 左上角的名称文字使用该 Environment 的颜色；Group 外框保持当前中性色。",
+          "milestoneIds": [
+            "environment-group-label-color"
+          ],
+          "acceptanceCriteria": [
+            "每个 Environment 图的 Group 左上角文字颜色与该 Environment 在其他视图中使用的颜色一致。",
+            "Group 外框颜色与样式保持不变；Group 几何、布局和 Node/Port 外观不受影响。",
+            "未传入 Group 颜色的其他图仍使用默认文字颜色。",
+            "在 019 现有前端查看 Environment 图，核验文字已上色且边框没有随之改变。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "frontend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "frontend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "浏览器验收（2026-12-01）：在现有 019 Chrome 页面检查 Frontend Environment Group。Group 名称的 computed fill 为 rgb(190, 186, 218)，对应 Environment 调色板颜色 var(--color-distribution-3)；Group 背景 fill 为 rgb(23, 33, 41)，边框 stroke 为 rgb(98, 123, 137)，保持原中性色。",
+            "布局缓存核验：Environment Group 名称颜色仅作为 019 容器呈现样式应用，不进入 021 FreePort 布局输入；布局快照 key 保持不变，继续复用原布局。",
+            "全量自动测试：Run ID a91f9794，177/177 通过，0 失败。"
           ]
         }
       ]

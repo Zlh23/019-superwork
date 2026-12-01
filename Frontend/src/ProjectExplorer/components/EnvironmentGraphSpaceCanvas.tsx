@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import {
   measureFreePortNodeSize,
   type FreePortGraph,
@@ -206,7 +206,8 @@ export function EnvironmentGraphSpaceCanvas({ projectKey, graph, environmentId, 
     else if (target?.kind === "environment" && target.name) onSelectEnvironment?.(target.name);
   };
   const name = graph.environments.find(item => item.id === environmentId)?.name || environmentId;
-  return <div className="project-graph__free-port-environment">
+  const groupLabelColor = peerColor(graph, environmentId, false);
+  return <div className="project-graph__free-port-environment" style={{ "--environment-group-label-color": groupLabelColor } as CSSProperties}>
     <PersistentFreePortGraphCanvas projectKey={projectKey} scope={`environment:${environmentId}`} graph={model.graph} ariaLabel={`${name} Environment 关系图`} onSelect={onSelect}/>
   </div>;
 }
