@@ -199,6 +199,12 @@
         "title": "为 Environment Group 名称应用环境颜色",
         "details": "Environment 图中当前 Environment Group 左上角的名称文字使用该 Environment 的颜色；Group 外框保持原样。",
         "status": "completed"
+      },
+      {
+        "id": "project-explorer-layout-pipeline-cleanup",
+        "title": "清理已替换的 Environment 图布局代码",
+        "details": "019 的项目图与 Environment 图当前统一使用 021 FreePortGraphCanvas 和持久化布局快照。清理 ProjectExplorer 中已不再参与生产路径的旧 ELK Environment 图布局/渲染实现及其专属支撑代码和过期测试，减少重复实现与误维护风险；仅删除经调用链确认不可达的代码，保持 021 生产图表行为不变。",
+        "status": "completed"
       }
     ]
   },
@@ -211,7 +217,8 @@
         "project-graph-layout-quality",
         "workbench-current-layout-adjustments",
         "environment-node-click-alignment",
-        "environment-group-label-color"
+        "environment-group-label-color",
+        "project-explorer-layout-pipeline-cleanup"
       ],
       "tasks": [
         {
@@ -303,6 +310,60 @@
             "浏览器验收（2026-12-01）：在现有 019 Chrome 页面检查 Frontend Environment Group。Group 名称的 computed fill 为 rgb(190, 186, 218)，对应 Environment 调色板颜色 var(--color-distribution-3)；Group 背景 fill 为 rgb(23, 33, 41)，边框 stroke 为 rgb(98, 123, 137)，保持原中性色。",
             "布局缓存核验：Environment Group 名称颜色仅作为 019 容器呈现样式应用，不进入 021 FreePort 布局输入；布局快照 key 保持不变，继续复用原布局。",
             "全量自动测试：Run ID a91f9794，177/177 通过，0 失败。"
+          ]
+        },
+        {
+          "id": "remove-legacy-environment-layout",
+          "title": "移除已废弃的 Environment 图布局实现",
+          "details": "检查 ProjectExplorer 与 WorkspaceLayout 的实际生产调用链。当前 Environment 图由 EnvironmentGraphSpaceCanvas 构建 021 FreePortGraph 输入，PersistentFreePortGraphCanvas 读取 Backend 保存的 Algorithm A 快照；旧 refineEnvironmentGraphLayout.ts、ELK EnvironmentDiagram 及其旧测试需要逐项确认是否只被彼此/测试引用。删除确认不再参与生产路径的旧布局与 SVG 渲染分支、仅为该分支服务的 helper 和过时测试；保留当前 021 graph adapter、节点/端口选择、环境颜色、缓存键与前端工作台组合。不要为了减少文件数合并仍有独立职责的模块。",
+          "milestoneIds": [
+            "project-explorer-layout-pipeline-cleanup"
+          ],
+          "acceptanceCriteria": [
+            "从真实入口追踪 ProjectGraphView、EnvironmentGraphSpaceCanvas、PersistentFreePortGraphCanvas 的生产路径，并记录旧 ELK layout / EnvironmentDiagram / environmentGraphSpaceRequest 的实际引用关系。",
+            "只移除经引用检查确认不可达的旧 Environment 图布局/渲染代码及专属测试；保留所有仍被当前生产路径或其他测试依赖的共享工具。",
+            "019 Environment 图继续由 021 FreePortGraphCanvas 展示 Backend 已保存的布局快照；Group/Domain/Port、标题颜色、点击选择与缓存行为不变。",
+            "更新 ProjectExplorer 文档以反映删除后的唯一生产图路径；项目结构诊断无新增错误或警告。",
+            "运行相关 Domain 检查与全量项目测试，并在现有 019 前端验收项目图和至少一个 Environment 图；记录清理前后源码行数/文件数。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "relationship-based-graph-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "调用链核对：生产图由 ProjectGraphView → EnvironmentGraphSpaceCanvas / ProjectGraphSpaceCanvas → PersistentFreePortGraphCanvas → 021 FreePortGraphCanvas 提供；旧 ELK EnvironmentDiagram、refineEnvironmentGraphLayout、environmentGraphSpaceRequest、elkGraphLayout、projectGraphUtils 只构成旧实现/旧测试路径，FrontEnd/src 与 FrontEnd/Test 已无残余引用。",
+            "范围收缩：ProjectExplorer 源码从 27 个 TS/TSX/JS 文件、4745 行降为 22 个文件、1720 行，减少 5 个文件、3025 行；WorkspaceLayout 保持 22 个文件、2011 行，未为减少文件而合并独立职责。",
+            "文档核对：ProjectExplorer 的 Environment 图文档已说明 021 FreePortGraphCanvas、持久化快照及适配职责；测试目录已由 Superwork MCP 更新，Domain 测试匹配新 021 适配范围，旧 ELK Vendor 图示测试标为人工验收，不再声称旧自动测试覆盖现行 UI。",
+            "诊断：ProjectExplorer 与 WorkspaceLayout 的 Superwork 项目地图 diagnostics 均为 errors=0、warnings=0。",
+            "全量自动测试：Run ID f58bf998，162/162 通过，0 失败；Superwork 测试状态按稳定 ID 记录 019 项目为 145 通过、0 失败、30 未测，ProjectExplorer Domain 为 55 通过、0 失败、14 未测。",
+            "现有前端验收（2026-12-01）：在用户现有 Chrome 019 页面检查项目图与 Backend Environment 图，均由 021 组件显示；两个图均显示 0 crossings，Domain/Port 与当前布局可见，工作台保持正常。Alpha 2.8 测试摘要显示 145 通过、0 失败、30 未测。"
           ]
         }
       ]

@@ -985,14 +985,15 @@
             "id": "project-explorer"
           }
         ],
-        "verification": "检查项目图、Environment/Domain 图、数据/Feature/Interface 展示、源码树和阅读器；逐条核验真实源码里的跨 Domain 调用与图绑定。Environment 图需覆盖本地暴露 Interface、外部调用入口、折叠对端 Environment、多对端连接及节点避让。自动化证据：`Frontend/Test/features/projectGraphLayout.test.mjs`、`Frontend/Test/features/documents/designDistribution.test.mjs`、`Frontend/Test/features/documents/readerRendering.test.mjs`、`Frontend/Test/features/documents/aspect-features.test.mjs`。",
-        "expectedOutput": "图中节点和关系都来自有效项目数据；每条图边指向真实契约；跨 Environment Interface 在本地 Domain 内显示且节点高度与普通 Interface 一致；远端 Environment 折叠显示；连线不穿过或被 Domain/Interface 遮挡；共享分叉归一化后本应连续的水平/垂直线段保持同一直线、真实端点关系不变；图布局失败时仍显示可读的尽力布局及错误提示，且不新增交叉或路由诊断。",
+        "verification": "检查项目图与 Environment 图的当前 021 适配链；断言本地 Domain/未连接 Interface、外部 peer 与一对多目标按真实文档关系映射，项目图只派生 Environment 节点与 Node-to-Node 关系。自动化证据：`Frontend/Test/features/projectGraphLayout.test.mjs`、`Frontend/Test/features/environmentGraph021Adapter.test.mjs`，以及文档和阅读器检查。几何、路线和点击效果由现用 021 组件的集成前端验收，不再将废弃的 019 ELK 渲染器测试当作证据。",
+        "expectedOutput": "当前 019 生产入口使用 021 FreePortGraphCanvas 与持久化布局快照；Domain/Port、peer、fan-out 和项目图派生数据正确，无未声明或虚构的关系。",
         "files": [
           "Test/features/documents/aspect-features.test.mjs",
           "Test/features/documents/designDistribution.test.mjs",
           "Test/features/documents/readerRendering.test.mjs",
           "Test/features/layout/entity-focus-opacity.test.mjs",
-          "Test/features/projectGraphLayout.test.mjs"
+          "Test/features/projectGraphLayout.test.mjs",
+          "Test/features/environmentGraph021Adapter.test.mjs"
         ],
         "command": [
           "node",
@@ -1231,19 +1232,10 @@
             "id": "workspace-layout"
           }
         ],
-        "verification": "自动化渲染 Frontend Environment 图，检查 021-FAE 标签分别贴附在 ProjectExplorer 与 WorkspaceLayout 的 Domain 内；每个标签都可键盘聚焦、具有无障碍名称，并通过 hover window 显示各自的模块用途和使用方式。自动化证据：Frontend/Test/features/projectGraphLayout.test.mjs。",
-        "expectedOutput": "共享子模块在每个使用它的 Domain 上各显示一个可访问的八边形标签；各 Domain 的 hover window 展示各自正确的用途与使用方式。",
-        "files": [
-          "Test/features/projectGraphLayout.test.mjs"
-        ],
-        "command": [
-          "node",
-          "--import",
-          "tsx/esm",
-          "--test"
-        ],
-        "workingDirectory": "Frontend",
-        "execution": "automated"
+        "verification": "在当前 019 前端实际核验 ProjectExplorer 与 WorkspaceLayout Domain 上的 Vendor 标签、键盘聚焦和 hover window。旧自动化绑定的是不再进入生产调用链的 ELK EnvironmentDiagram，不能证明当前 021 FreePortGraphCanvas 的可见效果。",
+        "expectedOutput": "每个使用 021-FAE 的 Domain 显示一个可访问的八边形标签，hover window 显示该 Domain 的用途与模块用法；以当前前端观察为证据。",
+        "files": [],
+        "execution": "manual"
       },
       {
         "id": "test-domain-project-test-view",
