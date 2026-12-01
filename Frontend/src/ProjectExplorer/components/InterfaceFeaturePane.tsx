@@ -1,7 +1,7 @@
 "use client";
 
 import type { SuperworkInterface } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
-import type { FeatureFocus } from "../../WorkspaceLayout/featureFocus";
+import type { FeatureFocus } from "../../WorkspaceLayout/navigation/focusModel";
 import { FeatureCard } from "./DesignDescription";
 import { compareEntityLists } from "../documentComparison";
 

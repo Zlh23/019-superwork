@@ -2,10 +2,8 @@
 
 import { useMemo, type CSSProperties } from "react";
 import type { SuperworkData, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
-import type { DocumentNavigation } from "../../WorkspaceLayout/navigation/documentNavigation";
-import type { FocusInput } from "../../WorkspaceLayout/navigation/model";
-import { colorsForDomains } from "../domainColors";
-import { displayEnvName } from "../environmentDisplay";
+import { colorsForDomains, displayEnvName } from "../displayModel";
+import type { DocumentNavigation, FeatureFocus, FocusInput } from "../../WorkspaceLayout/navigation/focusModel";
 import { WorkspaceSplit } from "../../shared/workspaceSplit";
 import { ProjectGraphView } from "./ProjectGraphView";
 import { DomainOverview } from "./OverviewSectionsView";
@@ -13,7 +11,6 @@ import { computeItems, environmentDistributionGroups, projectDistributionGroups 
 import { DesignDistribution } from "./DomainDesignDistribution";
 import { DesignDescription, EntityTypeHeading } from "./DesignDescription";
 import { InterfaceFeaturePane } from "./InterfaceFeaturePane";
-import type { FeatureFocus } from "../../WorkspaceLayout/featureFocus";
 import { countDomainChanges, countEnvironmentChanges, countChanges, compareEntityLists } from "../documentComparison";
 
 type EnvironmentPanelProps = { projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };

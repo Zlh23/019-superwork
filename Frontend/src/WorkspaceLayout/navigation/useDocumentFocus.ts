@@ -1,10 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { resolveDocumentNavigation } from "./documentNavigation";
-import { type FocusInput, type WorkspaceEnvironmentNavigation, type WorkspaceFocus } from "./model";
-import { readPersistedFocus, writePersistedFocus } from "./persistFocus";
-import { focusToken } from "./focusToken";
+import {
+  focusToken,
+  readPersistedFocus,
+  resolveDocumentNavigation,
+  writePersistedFocus,
+  type FocusInput,
+  type WorkspaceEnvironmentNavigation,
+  type WorkspaceFocus,
+} from "./focusModel";
 
 const focusParam = "focus";
 

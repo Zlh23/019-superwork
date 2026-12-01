@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFeatureFocus, writeFeatureFocus } from '../../../../Frontend/src/WorkspaceLayout/featureFocus.ts';
-import { focusToken } from '../../../../Frontend/src/WorkspaceLayout/navigation/focusToken.ts';
+import { focusToken, readFeatureFocus, writeFeatureFocus } from '../../../../Frontend/src/WorkspaceLayout/navigation/focusModel.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../');
 

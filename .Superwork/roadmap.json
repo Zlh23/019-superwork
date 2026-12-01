@@ -211,6 +211,12 @@
         "title": "拆分前端模块职责",
         "details": "将前端的纯数据/几何计算、项目图数据适配与 React 呈现边界分开；从里程面板提取可独立交互的版本选择器。保持现有公开行为、布局和图表输入输出不变，降低跨职责修改风险。",
         "status": "completed"
+      },
+      {
+        "id": "frontend-source-layout-consolidation",
+        "title": "收敛前端模型文件布局",
+        "details": "将过度拆散的短小模型与辅助逻辑收拢到所属领域的模型模块，减少无必要的文件跳转，同时保留清晰的组件与职责边界。",
+        "status": "completed"
       }
     ]
   },
@@ -225,7 +231,8 @@
         "environment-node-click-alignment",
         "environment-group-label-color",
         "project-explorer-layout-pipeline-cleanup",
-        "frontend-module-responsibility-cleanup"
+        "frontend-module-responsibility-cleanup",
+        "frontend-source-layout-consolidation"
       ],
       "tasks": [
         {
@@ -423,6 +430,47 @@
             "Environment/Project FreePort 图适配分别位于 graphAdapters/environmentFreePortGraph.ts 和 projectFreePortGraph.ts；Canvas 组件只保留 React 选择处理与 021 持久化画布连接。Domain、未连接 Interface、peer、fan-out、Node-to-Node 关系的既有用例通过。",
             "Frontend typecheck 通过；完整 npm test 为 162/162 通过（0 失败）。Superwork 项目测试 Run ID 99fb21f0-f882-4881-a070-01c6bbb435a6：38 项通过、0 失败；另有 1 项 Vendor hover 的人工验收未自动运行，与本次职责拆分无关。",
             "浏览器验收（2026-12-01）：使用现有 Chrome 019 页面，项目图与 Backend Environment 图均正常显示，均为 0 crossings；Alpha 2.8 版本选择、Roadmap 与文档阅读器呈现正常。"
+          ]
+        },
+        {
+          "id": "consolidate-small-frontend-model-modules",
+          "title": "合并过度碎片化的前端模型模块",
+          "details": "将 ProjectExplorer 的环境名显示、名称排序与颜色模型收拢到一个领域模型模块；将 WorkspaceLayout/navigation 内的焦点类型、稳定 token、文档导航、持久化和 URL Feature 焦点逻辑收拢到一个焦点模型模块。删除被合并的小文件并更新全部源码和测试导入，不合并独立 UI 组件或全局样式。",
+          "milestoneIds": [
+            "frontend-source-layout-consolidation"
+          ],
+          "acceptanceCriteria": [
+            "ProjectExplorer 的三份短小共享模型/辅助文件归并为一个有领域名称的模型模块。",
+            "WorkspaceLayout/navigation 的焦点模型与根级 Feature 焦点逻辑归并到一个焦点模型模块；文档导航投影保留明确边界。",
+            "所有源码与现有测试导入指向新模块；旧小文件不再留存；src 文件数从当前 61 降低到 55。",
+            "前端 TypeScript 检查通过，生产源码中不存在被删除模块的旧导入路径；可观察 UI 和图表逻辑不变。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "ProjectExplorer 的环境名显示、名称排序和颜色规则归并到 ProjectExplorer/displayModel.ts；删除 domainColors.ts、environmentDisplay.ts、nameOrder.ts，所有消费者与既有颜色测试已改指新模块。",
+            "WorkspaceLayout 的焦点类型、Focus token、文档导航投影、持久化及 URL Feature 焦点逻辑归并到 WorkspaceLayout/navigation/focusModel.ts；删除原 5 个碎片模块，resolveDocumentNavigation 仍作为独立投影函数保留。",
+            "源码文件数由 61 降至 55；源码与 Test 中对已删除路径的静态搜索无结果。",
+            "Frontend TypeScript 检查通过（npm run typecheck）。本次仅重组纯模型与导入路径，没有运行自动化测试；自动化测试未被记录为通过。"
           ]
         }
       ]

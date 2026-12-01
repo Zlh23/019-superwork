@@ -1,6 +1,5 @@
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
-import { sortByName } from "./nameOrder";
-import { DISTRIBUTION_PALETTE } from "./domainColors";
+import { DISTRIBUTION_PALETTE, sortByName } from "./displayModel";
 import type { ChangeCounts } from "./documentComparison";
 
 export type FileStat = { path: string; lineCount: number };

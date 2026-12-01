@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { DocumentWorkbench } from "../../../../Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx";
 import { parseInterfaceContractMarkdown } from "../../../../Backend/src/ProjectData/interfaceContract.ts";
-import { focusToken } from "../../../../Frontend/src/WorkspaceLayout/navigation/focusToken.ts";
+import { focusToken } from "../../../../Frontend/src/WorkspaceLayout/navigation/focusModel.ts";
 
 const projectName = "sample";
 const layoutStyles = readFileSync(new URL("../../../../Frontend/src/WorkspaceLayout/layout.css", import.meta.url), "utf8");

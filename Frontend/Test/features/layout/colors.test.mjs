@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISTRIBUTION_PALETTE, colorsForDomains } from '../../../../Frontend/src/ProjectExplorer/domainColors.ts';
-import { displayEnvName } from '../../../../Frontend/src/ProjectExplorer/environmentDisplay.ts';
+import { DISTRIBUTION_PALETTE, colorsForDomains, displayEnvName } from '../../../../Frontend/src/ProjectExplorer/displayModel.ts';
 
 test('the domain distribution palette contains twelve unique colors', () => {
   assert.equal(DISTRIBUTION_PALETTE.length, 12);

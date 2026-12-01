@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, type RefObject} from "react";
-import type {WorkspaceFocus} from "./model";
+import type {WorkspaceFocus} from "./focusModel";
 
 export function useFocusPresentation(rootRef: RefObject<HTMLDivElement | null>, focus: WorkspaceFocus | null) {
   useEffect(() => {

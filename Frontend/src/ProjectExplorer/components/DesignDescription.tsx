@@ -2,7 +2,7 @@
 
 import type { SuperworkData, SuperworkFeature, SuperworkInterface } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { MarkdownView } from "./MarkdownView";
-import type { FeatureFocus } from "../../WorkspaceLayout/featureFocus";
+import type { FeatureFocus } from "../../WorkspaceLayout/navigation/focusModel";
 import { compareEntityLists, countChanges, type ChangeCounts, type DocumentChange } from "../documentComparison";
 import { ChangeBadge } from "./ChangeBadge";
 

@@ -4,7 +4,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import { useDocumentFocus } from '../../../../Frontend/src/WorkspaceLayout/navigation/useDocumentFocus.ts';
-import { readPersistedFocus } from '../../../../Frontend/src/WorkspaceLayout/navigation/persistFocus.ts';
+import { readPersistedFocus } from '../../../../Frontend/src/WorkspaceLayout/navigation/focusModel.ts';
 
 const environments = [{ name: 'Core', domains: [
   { name: 'ProjectExplorer', interfaces: [{ id: 'read-project' }] },

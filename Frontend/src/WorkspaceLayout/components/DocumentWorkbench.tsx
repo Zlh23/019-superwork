@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from "react";
 import {useDocumentFocus} from "../navigation/useDocumentFocus";
-import type {FocusInput} from "../navigation/model";
+import { focusToken, readFeatureFocus, writeFeatureFocus, type FeatureFocus, type FocusInput } from "../navigation/focusModel";
 import {useFocusPresentation} from "../navigation/useFocusPresentation";
 import {useWorkbenchScrollEdges} from "../useWorkbenchScrollEdges";
 import {useProjectWorkspace} from "../useProjectWorkspace";
@@ -10,14 +10,12 @@ import {ProjectGraphView} from "../../ProjectExplorer/components/ProjectGraphVie
 import {InterfaceFeatureDetails} from "../../ProjectExplorer/components/InterfaceFeatureDetails";
 import {DataDetails} from "../../ProjectExplorer/components/DataDetails";
 import {FeatureDetails} from "../../ProjectExplorer/components/FeatureDetails";
-import {readFeatureFocus,writeFeatureFocus,type FeatureFocus} from "../featureFocus";
 import {ProjectDockBar} from "../../ProjectExplorer/components/ProjectDockBar";
 import {SourceReader} from "../../ProjectExplorer/components/SourceReader";
-import {focusToken} from "../navigation/focusToken";
 import type {LocalProjectOption,SuperworkData,SuperworkFeature,SuperworkInterface} from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import {WorkspaceLayoutProvider} from "../workspace/WorkspaceLayout";
 import {WorkspaceSplit} from "../../shared/workspaceSplit";
-import {colorsForDomains} from "../../ProjectExplorer/domainColors";
+import {colorsForDomains} from "../../ProjectExplorer/displayModel";
 import { DiagnosticsConsolePanel } from "./DiagnosticsConsolePanel";
 import { RoadmapPanel } from "./RoadmapPanel";
 import type { CurrentVersionDocumentReference } from "../../../../Backend/src/ProjectData/roadmapContract";
