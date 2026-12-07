@@ -237,14 +237,5 @@
       ]
     }
   ],
-  "interfaces": [],
-  "vendorModules": [
-    {
-      "name": "021-FAE",
-      "path": "Frontend/vendor/021-FAE",
-      "entryType": "directory",
-      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
-      "usageMarkdown": "ScrollFadeViewport 承载任务上下文、验收记录与关联内容；工作台布局、尺寸与视觉样式由 WorkspaceLayout 提供。"
-    }
-  ]
+  "interfaces": []
 }

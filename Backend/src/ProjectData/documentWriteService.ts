@@ -286,7 +286,7 @@ function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
     case "environment": return new Set(["name", "introduction", "dependencies"]);
-    case "domain": return new Set(["name", "intro", "vendorModules", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
+    case "domain": return new Set(["name", "intro", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
     case "feature": return new Set(["title", "sections"]);
     case "interface": return new Set(["title", "subtitle", "descriptionMarkdown", "operations"]);
@@ -312,7 +312,6 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       environmentId: record.environmentId,
       name: record.name,
       intro: record.intro,
-      ...(Array.isArray(record.vendorModules) ? { vendorModules: record.vendorModules } : {}),
       data: Array.isArray(record.data) ? record.data.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       features: Array.isArray(record.features) ? record.features.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       interfaces: Array.isArray(record.interfaces) ? record.interfaces.filter(isRecord).map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle })) : [],
@@ -351,7 +350,6 @@ async function readProjectMapUnlocked(
       domains: environment.domains.map(domain => ({
         id: domain.id,
         name: domain.name,
-        ...(domain.vendorModules ? { vendorModules: domain.vendorModules.map(({ name, descriptionMarkdown, usageMarkdown }) => ({ name, descriptionMarkdown, usageMarkdown })) } : {}),
         ...(includeEntityIndex ? {
           data: domain.data.map(item => ({ id: item.id, title: item.title })),
           features: domain.features.map(item => ({ id: item.id, title: item.title })),
@@ -392,7 +390,6 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
         environmentId: domain.environmentId,
         name: domain.name,
         intro: domain.intro,
-        ...(domain.vendorModules ? { vendorModules: domain.vendorModules } : {}),
         data: domain.data,
         features: domain.features,
         interfaces: domain.interfaces,
@@ -654,7 +651,8 @@ async function applyProjectPatchLocked(
         && (typeof change.value !== "string" || !/^\d{3}-[a-z0-9][a-z0-9._-]*$/u.test(change.value))) {
         throw new DocumentValidationError("项目 ID 必须符合编号项目目录名格式");
       }
-      entity[change.field] = change.value;
+      if (change.value === null) delete entity[change.field];
+      else entity[change.field] = change.value;
       touched.push({ op: change.op, target: change.target, field: change.field });
       continue;
     }

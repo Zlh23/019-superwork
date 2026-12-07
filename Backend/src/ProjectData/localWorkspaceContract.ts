@@ -50,15 +50,11 @@ export type SuperworkInterface = {
   /** Derived from the interface graph: true when any caller is outside this Environment. */
   scope: "internal" | "external";
 };
-export type SuperworkVendorModuleReference = { name: string; descriptionMarkdown: string; usageMarkdown: string };
-export type SuperworkVendorModule = SuperworkVendorModuleReference & { path: string; entryType: "file" | "directory" };
 export type SuperworkDomain = {
   id: string;
   environmentId: string;
   name: string;
   intro: string;
-  /** External modules used by this Domain, matched to direct children of Environment/vendor. */
-  vendorModules?: SuperworkVendorModule[];
   sourceInventory: SuperworkDomainSourceFile[];
   data: SuperworkData[];
   features: SuperworkFeature[];
@@ -71,7 +67,7 @@ export type ProjectGraphExternalInterface = Omit<SuperworkInterface, "scope"> & 
   bidirectional?: boolean;
 };
 export type ProjectGraphExternalEnvironment = { id: string; name: string; interfaces: ProjectGraphExternalInterface[] };
-export type ProjectGraphDomain = { id: string; environmentId: string; name: string; accent: string; vendorModules?: SuperworkVendorModule[] };
+export type ProjectGraphDomain = { id: string; environmentId: string; name: string; accent: string };
 export type ProjectGraphInterfaceCaller = { domainId?: string; externalEnvironmentId?: string };
 export type ProjectGraphInterface = {
   interfaceId: string;

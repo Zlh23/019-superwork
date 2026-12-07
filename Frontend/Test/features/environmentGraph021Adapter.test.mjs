@@ -7,7 +7,7 @@ const environmentCanvasUrl = new URL('../../src/ProjectExplorer/components/Envir
 const projectCanvasUrl = new URL('../../src/ProjectExplorer/components/ProjectGraphSpaceCanvas.tsx', import.meta.url);
 const persistentCanvasUrl = new URL('../../src/ProjectExplorer/components/PersistentFreePortGraphCanvas.tsx', import.meta.url);
 
-test('019 Project and Environment diagrams use 021 Algorithm A with persisted snapshots', async () => {
+test('019 Project and Environment diagrams use 021 GPU Algorithm B with persisted snapshots', async () => {
   const [projectGraphView, environmentCanvas, projectCanvas, persistentCanvas] = await Promise.all([
     readFile(projectGraphViewUrl, 'utf8'),
     readFile(environmentCanvasUrl, 'utf8'),
@@ -30,5 +30,9 @@ test('019 Project and Environment diagrams use 021 Algorithm A with persisted sn
   assert.match(persistentCanvas, /FreePortGraphCanvas, freePortLayoutSnapshotKey/u,
     'the persistent adapter renders the 021 component and keys saved layouts by input');
   assert.match(persistentCanvas, /\/api\/project\/layout-cache/u,
-    'the adapter reads asynchronously precomputed Backend snapshots');
+    'the adapter reads Backend-owned Algorithm B snapshots and queue status');
+  assert.doesNotMatch(persistentCanvas, /method: "POST"|onLayout=\{/u,
+    'the browser does not compute or persist graph layouts');
+  assert.doesNotMatch(persistentCanvas, /layoutSeedCount|Algorithm A/u,
+    'the adapter does not retain Algorithm A cache parameters or status');
 });

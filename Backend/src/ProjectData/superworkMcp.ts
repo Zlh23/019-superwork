@@ -32,7 +32,7 @@ const callerSchema = z.object({
   message: "每个 Interface 调用方必须且只能填写 domainId 或 externalEnvironmentId",
 });
 const patchSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown() }),
+  z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown().describe("字段值；传 null 会移除该字段") }),
   z.object({
     op: z.literal("set_entity_item_fields"),
     domainId: z.string().min(1),

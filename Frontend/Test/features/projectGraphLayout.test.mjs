@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { FREE_PORT_LAYOUT_ALGORITHM, freePortLayoutSnapshotKey } from "@021/frontend-engine-ui";
 import { superworkTest } from "../testKit.mjs";
 import { environmentFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/environmentFreePortGraph.ts";
 import { projectFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/projectFreePortGraph.ts";
+import { loadSuperworkProject } from "../../../Backend/src/ProjectData/localWorkspaceData.ts";
 
 const fixture = JSON.parse(await readFile(new URL("../fixtures/environment-interface-order-019.json", import.meta.url), "utf8"));
 
@@ -87,5 +89,51 @@ superworkTest(
       || edge.sourceNodeId.startsWith("external-environment:")));
     assert.ok(model.graph.edges.every(edge => edge.targetNodeId.startsWith("environment:")
       || edge.targetNodeId.startsWith("external-environment:")));
+  },
+);
+
+superworkTest(
+  {
+    testId: "test-environment-algorithm-b-layout-cache-contract",
+    targetIds: ["019-superwork", "frontend", "backend", "agent"],
+    requiresReview: false,
+    expectedOutput: "Backend 启动与图文档变化时自动排队计算 021 Algorithm B，并持久化通过几何硬约束的结果；Frontend 只轮询状态并读取布局快照。",
+  },
+  import.meta.url,
+  "Project 与 Environment 使用 Algorithm B 输入指纹和持久缓存",
+  async () => {
+    assert.equal(FREE_PORT_LAYOUT_ALGORITHM, "021-algorithm-b-gpu-v1");
+    const snapshot = await loadSuperworkProject({ projectName: "019-superwork", includeSourceLineCounts: false });
+    assert.ok(snapshot.environments.length > 0, "The project must expose Environment graphs for regression acceptance");
+    const assertLayoutCache = async (scope, graph, label) => {
+      const key = freePortLayoutSnapshotKey(graph);
+      const query = new URLSearchParams({ name: "019-superwork", scope, key });
+      const response = await fetch(`http://127.0.0.1:9666/api/project/layout-cache?${query}`, { cache: "no-store" });
+      assert.equal(response.ok, true, `${label} layout cache endpoint returned HTTP ${response.status}`);
+      const body = await response.json();
+      assert.ok(["idle", "queued", "running", "ready", "failed"].includes(body.status?.status), `${label} cache status must be a Backend job state`);
+      if (body.status?.status !== "ready") {
+        assert.equal(body.snapshot, null, `${label} cache miss must not expose a stale Algorithm A snapshot`);
+        return;
+      }
+      assert.equal(body.snapshot?.key, key, `${label} persisted snapshot must match the Algorithm B graph input`);
+      const geometry = body.snapshot?.result?.optimized?.geometryChecks;
+
+      assert.ok(geometry, `${label} Algorithm B must return hard-geometry diagnostics`);
+      assert.equal(geometry.ok, true, `${label} failed hard geometry acceptance: ${JSON.stringify(geometry)}`);
+      assert.equal(geometry.pairwiseClear, true, `${label} Nodes must preserve their required clearance`);
+      assert.equal(geometry.laneClean, true, `${label} distinct routes must preserve their required lane spacing`);
+      assert.equal(geometry.portLabelsClean, true, `${label} output Port labels must remain clear`);
+      assert.equal(geometry.orthogonal, true, `${label} every emitted route must remain orthogonal`);
+      assert.equal(geometry.groupBoundaryClean, true, `${label} routes must preserve Environment Group boundary clearance`);
+    };
+    await assertLayoutCache("project", projectFreePortGraph(snapshot.project.projectGraph).graph, "Project");
+    for (const environment of snapshot.environments) {
+      await assertLayoutCache(
+        `environment:${environment.id}`,
+        environmentFreePortGraph(snapshot.project.projectGraph, environment.id).graph,
+        environment.name,
+      );
+    }
   },
 );

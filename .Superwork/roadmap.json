@@ -217,6 +217,12 @@
         "title": "收敛前端模型文件布局",
         "details": "将过度拆散的短小模型与辅助逻辑收拢到所属领域的模型模块，减少无必要的文件跳转，同时保留清晰的组件与职责边界。",
         "status": "completed"
+      },
+      {
+        "id": "external-engine-environment-contract",
+        "title": "将 021 FAE 建模为外部 Environment",
+        "details": "把 021 FAE 从已废弃的 Domain Vendor 模块登记机制迁移为项目图中的外部 Environment，并以真实外部 Interface 记录 019 对 021 公开 API 的调用。移除 Domain 对 Vendor 模块的所有权、扫描和校验逻辑。",
+        "status": "completed"
       }
     ]
   },
@@ -232,7 +238,8 @@
         "environment-group-label-color",
         "project-explorer-layout-pipeline-cleanup",
         "frontend-module-responsibility-cleanup",
-        "frontend-source-layout-consolidation"
+        "frontend-source-layout-consolidation",
+        "external-engine-environment-contract"
       ],
       "tasks": [
         {
@@ -471,6 +478,114 @@
             "WorkspaceLayout 的焦点类型、Focus token、文档导航投影、持久化及 URL Feature 焦点逻辑归并到 WorkspaceLayout/navigation/focusModel.ts；删除原 5 个碎片模块，resolveDocumentNavigation 仍作为独立投影函数保留。",
             "源码文件数由 61 降至 55；源码与 Test 中对已删除路径的静态搜索无结果。",
             "Frontend TypeScript 检查通过（npm run typecheck）。本次仅重组纯模型与导入路径，没有运行自动化测试；自动化测试未被记录为通过。"
+          ]
+        },
+        {
+          "id": "model-021-as-external-environment",
+          "title": "将 021 FAE 外部接口映射到外部 Environment",
+          "details": "移除 Domain.vendorModules 及其 vendor 子目录扫描、登记和警告；在 ProjectGraph.externalEnvironments 中将 021 FAE 表示为外部 Environment，并按真实公开能力建立外部 Interface 与调用方绑定。更新 Environment 图结构文档、删除过时 Vendor 图示 Feature，并同步测试目录说明。",
+          "milestoneIds": [
+            "external-engine-environment-contract"
+          ],
+          "acceptanceCriteria": [
+            "项目图中存在唯一的 021 FAE 外部 Environment，包含与 019 实际调用相符的外部 Interface。",
+            "Frontend ProjectExplorer、WorkspaceLayout 与 Backend ProjectData 的 021 调用都绑定到正确的外部 Interface；不再以 Domain 持有模块标签。",
+            "Domain 文档、ProjectGraph 类型和运行时解析/诊断中完全移除 vendorModules 与 vendor 子目录登记扫描。",
+            "删除“Vendor 子模块图示”旧 Feature；更新图表、源码归属及 ProjectValidation 测试目录文档，说明 021 FAE 是外部 Environment。",
+            "Superwork MCP 项目结构诊断无错误或警告，地图中的 021 接口 caller 与实际源码调用对应。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "project"
+            }
+          ],
+          "acceptanceEvidence": [
+            "源码与模型核对（2026-12-01）：移除 SuperworkDomain/ProjectGraphDomain 的 Vendor 模块字段、Environment/vendor 扫描、登记匹配和相应诊断；ProjectExplorer 两处尺寸测量改为导入 @021/frontend-engine-ui 公共导出。Frontend 与 Backend TypeScript 检查通过。",
+            "Superwork MCP 核验（2026-12-01）：项目图包含唯一 021-fae 外部 Environment 和 5 个外部 Interface；调用绑定覆盖 ProjectExplorer、ProjectData、WorkspaceLayout 六条真实调用；每个外部契约 parsedContract issues 为空。ProjectExplorer 与 WorkspaceLayout 不再返回旧模块归属字段，旧 Vendor 图示 Feature 已删除。",
+            "项目快照/API 核验（2026-12-01）：GET /api/project 返回 HTTP 200，rootErrors=0、rootWarnings=0；6 条 021 FAE communications 的 caller domain 与接口映射一致。MCP 项目图 diagnostics 为 errors=0、warnings=0。",
+            "浏览器现状（2026-12-01）：用户现有 019 Chrome 页面已收到新文档简介与 Alpha 2.8 任务；Project 图提示后端正在生成算法 A 布局、Frontend Environment 图提示等待快照。浏览器视觉图节点尚未显示，本次不将其记录为已验收；布局快照由后台异步生成。"
+          ]
+        },
+        {
+          "id": "backend-environment-layout-geometry",
+          "title": "让 Environment 布局先显示有效结果并持续优化",
+          "details": "修复 Backend 图布局长时间无结果可见的问题：布局计算先产出并原子保存第一个通过完整硬几何验收的快照，随后在受限工作量内继续搜索；仅当候选仍通过全部硬约束且评分优于当前快照时更新持久化结果。Backend 工作进度应可查询，前端收到首个快照后立即显示，并在优化期间持续读取进度与更新后的快照。限制单任务评估量、时间和资源，不允许无限搜索；优化失败时保留最后一个有效快照并明确报告状态。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "真实 Backend Environment 在优化完成前显示首个通过完整硬几何验收的快照。",
+            "布局搜索有明确预算与运行时限；进度含阶段、候选数、运行时长和当前最好分数。",
+            "仅完整通过硬约束且优于当前快照的候选可原子持久化；旧输入/任务不得覆盖新快照。",
+            "前端持续显示最后有效布局并读取后端状态；优化失败保留有效快照并报告状态。",
+            "跨 Environment 回归检查报告失败 scope 与几何项；浏览器确认显示持久化快照。",
+            "Frontend/vendor/021-FAE 固定到包含最新 Algorithm B 的 021 commit；Backend worker 调用该提交的 B 实现，Frontend 渲染其已持久化快照，算法版本变化会使布局缓存键失效。"
+          ],
+          "status": "in_progress",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "静态检查与缓存状态核对（2026-12-03）：Backend 与 Frontend 的 `tsc --noEmit` 均通过；独立 Backend 已从当前源码重启。Backend Environment 布局缓存 GET 返回 HTTP 200、匹配输入快照，所有硬几何项均为 true。由于已有匹配快照，本轮没有触发新的布局搜索；新搜索的首快照与持续优化流程尚未实跑验收。"
           ]
         }
       ]

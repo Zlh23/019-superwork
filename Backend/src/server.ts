@@ -7,7 +7,7 @@ import { GET as getProjectSource } from "./http/routes/project/source/route";
 import { GET as getProjectEvents } from "./http/routes/project/events/route";
 import { GET as getProjectComparison } from "./http/routes/project/document-comparison/route";
 import { GET as getProjectLayoutCache } from "./http/routes/project/layout-cache/route";
-import { startFreePortLayoutPrecomputation } from "./ProjectData/freePortLayoutPrecompute";
+import { startFreePortLayoutService, stopFreePortLayoutService } from "./ProjectData/freePortLayoutService";
 import { GET as getRoadmap } from "./http/routes/roadmap/route";
 import { GET as getTestRuns, POST as postTestRun } from "./http/routes/test-runs/route";
 import { GET as getCurrentTestStatus } from "./http/routes/test-runs/current/route";
@@ -94,12 +94,12 @@ const server = createServer(async (incoming, outgoing) => {
 
 server.listen(port, host, () => {
   process.stdout.write(`[backend] listening on http://${host}:${port}\n`);
-  startFreePortLayoutPrecomputation();
+  startFreePortLayoutService();
 });
 server.on("error", error => {
   process.stderr.write(`[backend] ${error.message}\n`);
   process.exitCode = 1;
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => server.close(() => process.exit(0)));
+  process.once(signal, () => { stopFreePortLayoutService(); server.close(() => process.exit(0)); });
 }

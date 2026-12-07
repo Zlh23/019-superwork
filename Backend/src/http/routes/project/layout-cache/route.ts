@@ -1,4 +1,4 @@
-import { freePortLayoutStatus } from "../../../../ProjectData/freePortLayoutPrecompute";
+import { getFreePortLayoutJobStatus } from "../../../../ProjectData/freePortLayoutService";
 import { readFreePortLayout } from "../../../../ProjectData/freePortLayoutStore";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +12,12 @@ export async function GET(request: Request) {
   try {
     const snapshot = await readFreePortLayout(projectKey, scope);
     const matchingSnapshot = snapshot?.key === key ? snapshot : null;
-    const status = matchingSnapshot ? { status: "ready", key, updatedAt: new Date().toISOString() } : freePortLayoutStatus(projectKey, scope, key);
-    return Response.json({ snapshot: matchingSnapshot, status }, { headers: { "cache-control": "no-store" } });
+    const job = getFreePortLayoutJobStatus(projectKey, scope, key);
+    const hasActiveOrTerminalState = job.status === "queued" || job.status === "running" || job.status === "failed" || job.status === "stopped";
+    const status = matchingSnapshot
+      ? hasActiveOrTerminalState ? { ...job, snapshotAvailable: true } : { status: "ready" as const, key, snapshotAvailable: true }
+      : job;
+    return Response.json({ snapshot: matchingSnapshot, status: { ...status, ...(matchingSnapshot ? { updatedAt: new Date().toISOString() } : {}) } }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
   }

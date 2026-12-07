@@ -15,7 +15,7 @@
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 的每个 Domain 及其已声明 Interface 都进入 021 FreePortGraph 模型：Domain 映射为 Node，Interface 映射为该 Node 的 Port；无连接的 Interface 也保留为可见 Port。跨 Environment 的目标 Interface 显示在对应 peer Environment 节点上，并连到本地真实调用 Domain。通信关系由接口声明和调用方绑定派生，不创建虚构 Interface；一个来源连接多个目标时，适配为一条带多个目标 Port 的逻辑 Edge，由 021 组件生成共享主干、分支和 junction。"
+          "contentMarkdown": "当前 Environment 的每个 Domain 及其已声明 Interface 都进入 021 FreePortGraph 模型：Domain 映射为 Node，Interface 映射为该 Node 的 Port；无连接的 Interface 也保留为可见 Port。跨 Environment 的目标 Interface 显示在对应 peer Environment 节点上，并连到本地真实调用 Domain。通信关系由接口声明和调用方绑定派生，不创建虚构 Interface；一个来源连接多个目标时，适配为一条带多个目标 Port 的逻辑 Edge，由 021 组件生成共享主干、分支和 junction。\n\n021 FAE 是项目图中的外部 Environment（`021-fae`），不属于任何内部 Domain。其图画布、Algorithm A 布局、Node 尺寸、SelectMenu 与 ScrollFadeViewport 能力作为外部 Interface 登记，并按实际调用方绑定到 ProjectExplorer、ProjectData 或 WorkspaceLayout。Environment 图以外部 Environment 及其被消费的接口 Port 表示依赖，不在 Domain 卡片上叠加模块标签。"
         },
         {
           "title": "选择与呈现",
@@ -91,25 +91,11 @@
       "sections": [
         {
           "title": "组件契约",
-          "contentMarkdown": "WorkspaceLayout 组合 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。SourceTree 嵌入设计分布详情；工作台 Domain 主内容只呈现 Data 和 Feature，Interface 通过图中 Port 聚焦后在阅读器查看。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。EnvironmentGraphSpaceCanvas 使用 021 FAE 的 FreePortGraphCanvas 呈现 Environment 图并在组件内部通过 Worker 计算布局；019 负责把项目图关系映射为 FreePortGraph 并将选择结果映射回文档实体。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，用于任务列表、任务上下文/关联和 Plan 内容滚动；019 保留已有 CSS 类、渐隐色和布局。FAE 以 Git 子模块 Frontend/vendor/021-FAE 固定在当前子模块提交。通用交互能力归 FAE，项目数据、关系映射、状态、文案与样式归 019。"
+          "contentMarkdown": "WorkspaceLayout 组合 EnvironmentPanel、DomainPanel、MarkdownView、ProjectGraphView、InterfaceFeatureDetails、DataDetails、FeatureDetails、SourceTree、ProjectDockBar 与 SourceReader。它们属于同一组聚合组件接口，在“组件接口”中各占一行，分别描述各自的 props、渲染结果、备注与示例。SourceTree 嵌入设计分布详情；工作台 Domain 主内容只呈现 Data 和 Feature，Interface 通过图中 Port 聚焦后在阅读器查看。不要把每个组件拆成独立 Interface；不同的 HTTP/MCP 契约或具有独立调用边界的能力仍单独建 Interface。项目选择菜单展开后覆盖下方工作区内容，不受任务栏或分栏祖先容器裁剪；项目较多时菜单在自身视口内滚动。\n\nProjectDockBar 使用 021 FAE 的 @021/frontend-engine-ui/SelectMenu 提供受控选择、键盘与焦点管理、portal 菜单及边界定位；019 提供项目选项和当前项目，并保留自己的加载、错误与选择行为。EnvironmentGraphSpaceCanvas 使用 021 FAE 的 FreePortGraphCanvas 呈现 Environment 图并在组件内部通过 Worker 计算布局；019 负责把项目图关系映射为 FreePortGraph 并将选择结果映射回文档实体。WorkspaceLayout 的 ScrollFadeViewport 是 021 FAE ScrollFadeViewport 的纯样式适配层，用于任务列表、任务上下文/关联和 Plan 内容滚动；019 保留已有 CSS 类、渐隐色和布局。021 FAE 作为项目图中的外部 Environment，通过其 FreePort Graph Canvas 和其他公开 Interface 被实际调用；它不是 ProjectExplorer 或 WorkspaceLayout Domain 所拥有的模块。通用交互能力归 FAE，项目数据、关系映射、状态、文案与样式归 019。"
         },
         {
           "title": "组件回调契约",
           "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。EnvironmentGraphSpaceCanvas 接收 021 的 Node/Port 选择事件，并映射为本地 Environment、Domain 或 Interface 的文档选择回调。"
-        }
-      ]
-    },
-    {
-      "id": "vendor-submodule-diagram",
-      "title": "Vendor 子模块图示",
-      "sections": [
-        {
-          "title": "Vendor 子模块登记与边界",
-          "contentMarkdown": "外部子模块固定放在所属 Environment 的 `vendor/` 目录下；其中每个直接文件或文件夹代表一个子模块。只识别直接子项名称与类型，不遍历子模块内部，因此子模块源码不计入 019 的 Domain 源码清单。\n\n每个实际使用子模块的 Domain 都在自己的文档中通过 `vendorModules` 登记模块名称、用途说明和使用方式。源码或依赖配置中发现了模块使用，但 Domain 没有登记时属于文档结构错误；`vendor/` 中没有被任何 Domain 登记使用的模块也属于文档结构错误。"
-        },
-        {
-          "title": "Environment 图呈现",
-          "contentMarkdown": "Environment 图不创建 Vendor Domain、Vendor 外框或独立连线。每个 Domain 在框内显示其 `vendorModules` 中实际使用的子模块八边形标签；标签贴在使用它的 Domain 上，多个 Domain 使用同一模块时各自显示该标签。\n\n悬停或键盘聚焦标签时，使用全局浮动提示显示模块用途和该 Domain 的使用方式。标签不展示子模块内部实现，也不改变普通 Domain、Interface 的关系连线。"
         }
       ]
     }
@@ -170,15 +156,6 @@
           "outputExample": "{ kind: \"modified\", changedFields: [\"sections\"] }"
         }
       ]
-    }
-  ],
-  "vendorModules": [
-    {
-      "name": "021-FAE",
-      "path": "Frontend/vendor/021-FAE",
-      "entryType": "directory",
-      "descriptionMarkdown": "021 FAE 是可复用的前端组件库，通过 Frontend/vendor/021-FAE Git 子模块固定版本。",
-      "usageMarkdown": "ProjectDockBar 使用 @021/frontend-engine-ui/SelectMenu 实现项目选择菜单；EnvironmentGraphSpaceCanvas 使用同一包公开的 FreePortGraphCanvas 呈现 Environment 图，并以真实 Interface Port 建模调用关系；Domain 双向回调使用单条带 `bidirectional: true` 的 Edge，在线路两端显示箭头而不复制关系；ProjectGraphSpaceCanvas 遍历所有 Environment 图归纳 Environment 间关系，再使用 FreePortGraphCanvas 的直接 Node-to-Node Edge 布局和渲染，不创建虚构的“关系”Port。ProjectExplorer 负责两类图的数据适配与选择回调映射。WorkspaceLayout 的 ScrollFadeViewport 通过 FAE 组件提供统一滚动边缘渐隐。项目列表、关系模型、业务状态与视觉样式由 019 提供。"
     }
   ]
 }
