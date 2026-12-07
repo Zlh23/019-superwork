@@ -7,6 +7,7 @@ import { environmentFreePortGraph, projectFreePortGraph } from "./freePortGraphI
 import type { ProjectGraph } from "./localWorkspaceContract";
 import { readFreePortLayout, writeFreePortLayout } from "./freePortLayoutStore";
 import { freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout";
+import { freePortLayoutCacheKey } from "./freePortLayoutIdentity";
 import type { GpuLayoutProgress } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/algorithmGpu/freePortLayoutGpu";
 
 export type FreePortLayoutJobStatus = { status: "idle" | "queued" | "running" | "ready" | "stopped" | "failed"; key: string; message?: string; elapsedMs?: number; scorer?: string; snapshotAvailable?: boolean; bestScore?: number; progress?: GpuLayoutProgress };
@@ -54,12 +55,12 @@ async function refreshProjectLayouts(projectKey: string): Promise<void> {
 
   for (const { scope, graph } of wanted) {
     if (!graph.edges.length) continue;
-    const id = scopeId(projectKey, scope), key = freePortLayoutSnapshotKey(graph);
+    const id = scopeId(projectKey, scope), key = freePortLayoutCacheKey(graph);
     const queued = pendingByScope.get(id);
     const current = statusByScope.get(id);
     if (queued?.key === key || current?.key === key && (current.status === "queued" || current.status === "running")) continue;
     const cached = await readFreePortLayout(projectKey, scope).catch(() => null);
-    if (cached?.key === key) {
+    if (cached?.cacheKey === key && cached.snapshot.key === freePortLayoutSnapshotKey(graph)) {
       pendingByScope.delete(id);
       statusByScope.set(id, { status: "ready", key });
       continue;
@@ -121,20 +122,31 @@ async function startNext(job: Job): Promise<void> {
   });
   activeWorker = worker;
   let settled = false;
+  const workerStartedAt = Date.now();
+  const progressTimer = setInterval(() => {
+    const current = statusByScope.get(id);
+    if (settled || current?.key !== job.key || current.status !== "running") return;
+    const progress = current.progress ?? { stage: "021 原生 Algorithm B 完整布局", generation: 0, generations: 1, evaluated: 0, checked: 0, proxyScore: 0, exactCrossings: null, elapsedMs: 0 };
+    const elapsedMs = Date.now() - workerStartedAt;
+    statusByScope.set(id, { ...current, elapsedMs, progress: { ...progress, stage: "021 原生 Algorithm B 完整布局", elapsedMs } });
+  }, 1000);
+  progressTimer.unref();
   let persistedScore = Number.POSITIVE_INFINITY;
   let hasPersistedSnapshot = false;
   let lastPersistedAt = 0;
   let checkpointQueue = Promise.resolve();
   const persist = async (message: Extract<WorkerMessage, { type: "incumbent" | "complete" }>, force: boolean) => {
-    if (message.key !== job.key || message.snapshot.key !== job.key || !message.snapshot.result.optimized || (message.snapshot.result.optimized as { geometryChecks?: { ok?: boolean } }).geometryChecks?.ok !== true) return;
+    if (message.key !== job.key || message.snapshot.key !== freePortLayoutSnapshotKey(job.graph) || !message.snapshot.result.optimized || (message.snapshot.result.optimized as { geometryChecks?: { ok?: boolean } }).geometryChecks?.ok !== true) return;
     const nextScore = message.type === "incumbent" ? message.score : Number.NEGATIVE_INFINITY;
     if (!force && (nextScore >= persistedScore || Date.now() - lastPersistedAt < 3000 && Number.isFinite(persistedScore))) return;
     const current = statusByScope.get(id);
     const newerQueued = pendingByScope.get(id);
     if (current?.key !== job.key || newerQueued && newerQueued.key !== job.key) return;
     const latestGraph = graphForScope(await loadProjectGraph(job.projectKey), job.scope);
-    if (!latestGraph || freePortLayoutSnapshotKey(latestGraph) !== job.key) return;
-    await writeFreePortLayout(job.projectKey, job.scope, message.snapshot);
+    if (!latestGraph || freePortLayoutCacheKey(latestGraph) !== job.key) return;
+    const latestSnapshotKey = freePortLayoutSnapshotKey(latestGraph);
+    if (message.snapshot.key !== latestSnapshotKey) return;
+    await writeFreePortLayout(job.projectKey, job.scope, { cacheKey: job.key, snapshot: message.snapshot });
     persistedScore = nextScore;
     hasPersistedSnapshot = true;
     lastPersistedAt = Date.now();
@@ -148,6 +160,7 @@ async function startNext(job: Job): Promise<void> {
   const finish = async (message: Extract<WorkerMessage, { type: "complete" | "failed" }>) => {
     if (settled) return;
     settled = true;
+    clearInterval(progressTimer);
     if (activeWorker === worker) activeWorker = null;
     await checkpointQueue.catch(() => undefined);
     if (message.type === "failed") {
@@ -155,7 +168,7 @@ async function startNext(job: Job): Promise<void> {
     } else {
       try {
         const latestGraph = graphForScope(await loadProjectGraph(job.projectKey), job.scope);
-        if (!latestGraph || freePortLayoutSnapshotKey(latestGraph) !== job.key || message.key !== job.key || message.snapshot.key !== job.key) {
+        if (!latestGraph || freePortLayoutCacheKey(latestGraph) !== job.key || message.key !== job.key || message.snapshot.key !== freePortLayoutSnapshotKey(latestGraph)) {
           statusByScope.set(id, { status: "idle", key: job.key, message: "计算期间图输入已变化，已跳过旧结果。" });
           await refreshProjectLayouts(job.projectKey);
         } else {

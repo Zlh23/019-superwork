@@ -7,15 +7,16 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const projectKey = url.searchParams.get("name");
   const scope = url.searchParams.get("scope");
-  const key = url.searchParams.get("key");
-  if (!projectKey || !scope || !key) return Response.json({ error: "必须指定项目目录名、图布局 scope 与输入指纹" }, { status: 400 });
+  const cacheKey = url.searchParams.get("cacheKey");
+  const snapshotKey = url.searchParams.get("snapshotKey");
+  if (!projectKey || !scope || !cacheKey || !snapshotKey) return Response.json({ error: "必须指定项目目录名、图布局 scope、缓存身份与图快照指纹" }, { status: 400 });
   try {
-    const snapshot = await readFreePortLayout(projectKey, scope);
-    const matchingSnapshot = snapshot?.key === key ? snapshot : null;
-    const job = getFreePortLayoutJobStatus(projectKey, scope, key);
+    const stored = await readFreePortLayout(projectKey, scope);
+    const matchingSnapshot = stored?.cacheKey === cacheKey && stored.snapshot.key === snapshotKey ? stored.snapshot : null;
+    const job = getFreePortLayoutJobStatus(projectKey, scope, cacheKey);
     const hasActiveOrTerminalState = job.status === "queued" || job.status === "running" || job.status === "failed" || job.status === "stopped";
     const status = matchingSnapshot
-      ? hasActiveOrTerminalState ? { ...job, snapshotAvailable: true } : { status: "ready" as const, key, snapshotAvailable: true }
+      ? hasActiveOrTerminalState ? { ...job, snapshotAvailable: true } : { status: "ready" as const, key: cacheKey, snapshotAvailable: true }
       : job;
     return Response.json({ snapshot: matchingSnapshot, status: { ...status, ...(matchingSnapshot ? { updatedAt: new Date().toISOString() } : {}) } }, { headers: { "cache-control": "no-store" } });
   } catch (error) {

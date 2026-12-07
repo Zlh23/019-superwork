@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { FreePortGraphCanvas, freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot, type FreePortGraphSelection } from "@021/frontend-engine-ui";
+import { freePortLayoutCacheKey } from "@/ProjectData/freePortLayoutIdentity";
 import styles from "./PersistentFreePortGraphCanvas.module.css";
 
 type LayoutStatus = "loading" | "idle" | "queued" | "running" | "ready" | "stopped" | "failed";
@@ -21,21 +22,22 @@ export function PersistentFreePortGraphCanvas({
   ariaLabel: string;
   onSelect?: (selection: FreePortGraphSelection) => void;
 }) {
-  const inputKey = useMemo(() => freePortLayoutSnapshotKey(graph), [graph]);
-  const identity = `${projectKey}\u0000${scope}\u0000${inputKey}`;
+  const snapshotKey = useMemo(() => freePortLayoutSnapshotKey(graph), [graph]);
+  const cacheKey = useMemo(() => freePortLayoutCacheKey(graph), [graph]);
+  const identity = `${projectKey}\u0000${scope}\u0000${cacheKey}`;
   const [cacheState, setCacheState] = useState<CacheState>({ identity: "", status: "loading", snapshot: null });
 
   useEffect(() => {
     const controller = new AbortController();
     setCacheState({ identity, status: "loading", snapshot: null });
-    const query = new URLSearchParams({ name: projectKey, scope, key: inputKey });
+    const query = new URLSearchParams({ name: projectKey, scope, cacheKey, snapshotKey });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       try {
         const response = await fetch(`/api/project/layout-cache?${query}`, { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error(`读取后端布局状态失败：HTTP ${response.status}`);
         const body = await response.json() as { snapshot?: FreePortLayoutSnapshot | null; status?: { status?: LayoutStatus; message?: string; progress?: LayoutProgress; elapsedMs?: number } };
-        const snapshot = body.snapshot?.key === inputKey ? body.snapshot : null;
+        const snapshot = body.snapshot?.key === snapshotKey ? body.snapshot : null;
         const reportedStatus = body.status?.status;
         const status: LayoutStatus = reportedStatus === "queued" || reportedStatus === "running" || reportedStatus === "ready" || reportedStatus === "stopped" || reportedStatus === "failed" || reportedStatus === "idle" ? reportedStatus : "idle";
         setCacheState({ identity, status, snapshot, message: body.status?.message, progress: body.status?.progress, elapsedMs: body.status?.elapsedMs });
@@ -48,7 +50,7 @@ export function PersistentFreePortGraphCanvas({
     };
     void poll();
     return () => { controller.abort(); if (timer) clearTimeout(timer); };
-  }, [identity, inputKey, projectKey, scope]);
+  }, [identity, cacheKey, snapshotKey, projectKey, scope]);
 
   const current = cacheState.identity === identity ? cacheState : { identity, status: "loading" as const, snapshot: null };
   const waitingForBackend = !current.snapshot;

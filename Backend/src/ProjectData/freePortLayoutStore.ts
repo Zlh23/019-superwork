@@ -3,16 +3,19 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { resolveProjectDirectory } from "./localWorkspaceData";
+import { FREE_PORT_LAYOUT_ENGINE_VERSION } from "./freePortLayoutIdentity";
 
 const MAX_LAYOUT_BYTES = 8 * 1024 * 1024;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const dataRoot = () => path.join(process.env.XDG_DATA_HOME || path.join(homedir(), ".local", "share"), "superwork", "graph-layouts");
 
-export type PersistedFreePortLayout = { key: string; result: { initial: unknown; optimized: unknown } };
+export type PersistedFreePortLayout = { cacheKey: string; snapshot: { key: string; result: { initial: unknown; optimized: unknown } } };
 
 function isLayoutSnapshot(value: unknown): value is PersistedFreePortLayout {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const snapshot = value as Record<string, unknown>;
+  const persisted = value as Record<string, unknown>;
+  if (typeof persisted.cacheKey !== "string" || !persisted.cacheKey || !persisted.snapshot || typeof persisted.snapshot !== "object") return false;
+  const snapshot = persisted.snapshot as Record<string, unknown>;
   if (typeof snapshot.key !== "string" || !snapshot.key || !snapshot.result || typeof snapshot.result !== "object") return false;
   const result = snapshot.result as Record<string, unknown>;
   return Boolean(result.initial && typeof result.initial === "object" && result.optimized && typeof result.optimized === "object");
@@ -21,7 +24,7 @@ function isLayoutSnapshot(value: unknown): value is PersistedFreePortLayout {
 async function layoutFile(projectKey: string, scope: string) {
   await resolveProjectDirectory(projectKey);
   if (!scope.trim() || scope.length > 300) throw new Error("布局缓存 scope 无效");
-  return path.join(dataRoot(), digest(projectKey).slice(0, 24), `${digest(scope)}.json`);
+  return path.join(dataRoot(), digest(projectKey).slice(0, 24), `${digest(`${FREE_PORT_LAYOUT_ENGINE_VERSION}:${scope}`)}.json`);
 }
 
 export async function readFreePortLayout(projectKey: string, scope: string): Promise<PersistedFreePortLayout | null> {
