@@ -54,7 +54,10 @@ async function refreshProjectLayouts(projectKey: string): Promise<void> {
   for (const [id, job] of pendingByScope) if (job.projectKey === projectKey && !wantedScopes.has(id)) pendingByScope.delete(id);
 
   for (const { scope, graph } of wanted) {
-    if (!graph.edges.length) continue;
+    // An isolated Environment is still a real diagram (for example Agent has
+    // one documented Domain and no cross-Domain Interface). Do not omit it
+    // from the persisted-layout catalog just because it has no relationships.
+    if (!graph.nodes.length) continue;
     const id = scopeId(projectKey, scope), key = freePortLayoutCacheKey(graph);
     const queued = pendingByScope.get(id);
     const current = statusByScope.get(id);
@@ -69,6 +72,11 @@ async function refreshProjectLayouts(projectKey: string): Promise<void> {
     statusByScope.set(id, { status: "queued", key });
   }
   void pump();
+}
+
+/** Reconcile every graph scope with its persisted snapshot and queue missing work. */
+export async function ensureProjectFreePortLayouts(projectKey: string): Promise<void> {
+  await refreshProjectLayouts(projectKey);
 }
 
 function watchProjectMetadata(projectKey: string, projectRoot: string): void {

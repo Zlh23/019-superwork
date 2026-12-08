@@ -6,6 +6,7 @@ import type { LocalProjectOption } from "./localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "./interfaceContract";
 
 type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
+type TestRecord = { schemaVersion: 1; id: "test"; testCatalog: TestCatalog };
 const SUPERWORK_SCHEMA_VERSION = 8;
 type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; dependencies: string[]; domainIds: string[] };
 type DataRecord = SuperworkData;
@@ -144,6 +145,17 @@ async function readJson<T>(base: string, relativePath: string): Promise<T> {
   catch (error) { throw new Error(`JSON 无效 ${relativePath}: ${error instanceof Error ? error.message : String(error)}`); }
 }
 
+async function readOptionalJson<T>(base: string, relativePath: string): Promise<T | undefined> {
+  let raw: string;
+  try { raw = await readFile(await resolveContainedPath(base, relativePath), "utf8"); }
+  catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+  try { return JSON.parse(raw) as T; }
+  catch (error) { throw new Error(`JSON 无效 ${relativePath}: ${error instanceof Error ? error.message : String(error)}`); }
+}
+
 async function resolveContainedPath(root: string, relative: string): Promise<string> {
   if (!relative || path.isAbsolute(relative) || relative.includes("\0")) throw new Error(`拒绝无效路径: ${relative}`);
   const resolvedRoot = await realpath(root);
@@ -157,6 +169,7 @@ async function resolveContainedPath(root: string, relative: string): Promise<str
 async function validateProject(value: unknown): Promise<ProjectRecord> {
   const source = ".Superwork/project.json";
   if (!isRecord(value) || value.schemaVersion !== SUPERWORK_SCHEMA_VERSION) throw new Error(`${source}: schemaVersion 必须为 ${SUPERWORK_SCHEMA_VERSION}`);
+  if (value.testCatalog !== undefined) throw new Error(`${source}: testCatalog 必须放在独立的 .Superwork/test.json 文档中`);
   const contractErrors: string[] = [];
   const projectGraph = validateProjectGraph(value.projectGraph, source, contractErrors);
   if (contractErrors.length) throw new Error(contractErrors.join("\n"));
@@ -170,6 +183,12 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
     environmentIds: requiredStringArray(value, "environmentIds", source),
   };
   return result;
+}
+
+function validateTestDocument(value: unknown): TestRecord {
+  const source = ".Superwork/test.json";
+  if (!isRecord(value) || value.schemaVersion !== 1 || value.id !== "test") throw new Error(`${source}: schemaVersion 必须为 1 且 id 必须为 test`);
+  return { schemaVersion: 1, id: "test", testCatalog: validateTestCatalog(value.testCatalog, source) };
 }
 
 async function validateEnvironment(value: unknown, relative: string): Promise<EnvironmentRecord> {
@@ -352,10 +371,8 @@ function validateDomain(value: unknown, relative: string, contractErrors: string
     data: value.data.map((item, index) => validateData(item, `${relative}:data[${index}]`)),
     features: value.features.map((item, index) => validateFeature(item, `${relative}:features[${index}]`)),
     interfaces: value.interfaces.map((item, index) => validateInterface(item, `${relative}:interfaces[${index}]`, contractErrors)),
-    ...(value.testCatalog === undefined ? {} : { testCatalog: validateTestCatalog(value.testCatalog, relative) }),
   };
-  if (domain.id === "project-validation" && !domain.testCatalog) throw new Error(`${relative}: ProjectValidation Domain 必须包含结构化 testCatalog`);
-  if (domain.id !== "project-validation" && domain.testCatalog) throw new Error(`${relative}: testCatalog 只能由 ProjectValidation Domain 持有`);
+  if (value.testCatalog !== undefined) throw new Error(`${relative}: Domain 不接受 testCatalog；测试目录存放于 .Superwork/test.json`);
   validateEntityIds(domain, relative);
   return domain;
 }
@@ -397,6 +414,8 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   const projectDir = options.root ? path.resolve(options.root) : await resolveProjectDirectory(options.projectName!, process.env.SUPERWORK_PROJECTS_ROOT);
   const dataDir = await resolveContainedPath(projectDir, ".Superwork");
   const project = await validateProject(await readJson<unknown>(dataDir, "project.json"));
+  const rawTestDocument = await readOptionalJson<unknown>(dataDir, "test.json");
+  const testDocument = rawTestDocument === undefined ? undefined : validateTestDocument(rawTestDocument);
   const graphWarnings: string[] = [];
   const interfaceErrors: string[] = [];
   const environments: EnvironmentRecord[] = [];
@@ -458,6 +477,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       hasAgentMarkdown = true;
       continue;
     }
+    if (entry.name === "Ref" && entry.isDirectory()) continue;
     if (environmentNames.has(entry.name) && entry.isDirectory()) continue;
     const caseInsensitiveEnvironmentName = [...environmentNames].find(name => name.toLocaleLowerCase() === entry.name.toLocaleLowerCase());
     if (caseInsensitiveEnvironmentName && entry.isDirectory()) {
@@ -518,7 +538,6 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         data: domain.data,
         features: domain.features,
         interfaces: domain.interfaces,
-        ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       } satisfies SuperworkDomain;
     }));
     environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
@@ -551,12 +570,12 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     const domain = domainById.get(graphDomain.id);
     return graphDomain;
   });
-  const validationCatalog = domainById.get("project-validation")?.testCatalog;
-  if (validationCatalog) {
+  const testCatalog = testDocument?.testCatalog;
+  if (testCatalog) {
     const environmentRootNames = new Set(environmentData.map(environment => environment.name));
-    for (const entry of [...validationCatalog.interfaces, ...validationCatalog.domains, ...validationCatalog.environments, ...validationCatalog.project]) {
+    for (const entry of [...testCatalog.interfaces, ...testCatalog.domains, ...testCatalog.environments, ...testCatalog.project]) {
       if (entry.execution === "automated" && !environmentRootNames.has(entry.workingDirectory)) {
-        interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」的 workingDirectory 必须精确指向所属 Environment 根目录`);
+        interfaceErrors.push(`Project 测试条目「${entry.title}」的 workingDirectory 必须精确指向所属 Environment 根目录`);
       }
       for (const target of entry.targets) {
         const exists = target.kind === "project" ? target.id === project.id
@@ -564,14 +583,14 @@ export async function loadSuperworkProject(options: { projectName?: string; root
             : target.kind === "domain" ? domainById.has(target.id)
               : [...domainById.values()].some(domain => domain.interfaces.some(contract => contract.id === target.id))
                 || project.projectGraph.externalEnvironments.some(environment => environment.interfaces.some(contract => contract.id === target.id));
-        if (!exists) interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
+        if (!exists) interfaceErrors.push(`Project 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
       }
       if (entry.execution === "automated") for (const file of entry.files) {
         try {
           const absolute = await resolveContainedPath(projectDir, path.posix.join(entry.workingDirectory, file));
           if (!(await stat(absolute)).isFile()) throw new Error("不是文件");
         } catch {
-          interfaceErrors.push(`ProjectValidation 测试条目「${entry.title}」引用的测试文件「${entry.workingDirectory}/${file}」不存在或不可读取`);
+          interfaceErrors.push(`Project 测试条目「${entry.title}」引用的测试文件「${entry.workingDirectory}/${file}」不存在或不可读取`);
         }
       }
     }
@@ -732,6 +751,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   return {
     project: { id: project.id, name: project.name, purposeMarkdown: project.purposeMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
     environments: environmentData,
+    ...(testDocument ? { testCatalog: testDocument.testCatalog } : {}),
     rootErrors: [...new Set(interfaceErrors)],
     rootWarnings: [...new Set(rootWarnings)],
   };

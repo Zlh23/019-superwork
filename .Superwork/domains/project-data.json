@@ -425,6 +425,44 @@
         }
       ],
       "descriptionMarkdown": "比较模式按当前版本选择读取单个不可变 Superwork 文档快照：选择本地当前版本时读取紧邻的上一已发布 Tag；选择历史版本时读取该 Tag，以便与当前工作区比较。只读取项目、Environment、Domain 文档及计划快照，不读取源码正文。"
+    },
+    {
+      "id": "persisted-free-port-layout",
+      "title": "持久化图布局快照",
+      "subtitle": "PersistedFreePortLayout",
+      "descriptionMarkdown": "由 ProjectData 后端异步生成并落盘的 FreePort 项目图与各 Environment 图布局。每个 scope 单独保存当前图输入指纹、引擎缓存键及完整 initial/optimized 布局；图文档变化后，过期快照不再匹配并进入后台重算。路径为 `.Superwork/layouts/<engine-version>/<sha256(scope)>.json`。无连线但有节点的图也必须拥有快照。",
+      "fields": [
+        {
+          "name": "cacheKey",
+          "type": "string",
+          "required": true,
+          "description": "布局引擎版本与规范化图输入共同形成的缓存身份。"
+        },
+        {
+          "name": "snapshot.key",
+          "type": "string",
+          "required": true,
+          "description": "规范化图输入快照指纹；前端只接收指纹完全匹配的布局。"
+        },
+        {
+          "name": "snapshot.result.initial",
+          "type": "FreePortLayout",
+          "required": true,
+          "description": "布局搜索的初始有效状态。"
+        },
+        {
+          "name": "snapshot.result.optimized",
+          "type": "FreePortLayout",
+          "required": true,
+          "description": "后端当前保存的最终有效状态，包含 Node/Group 边界、端口位置、正交路由和几何校验。"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "description": "稳定图范围：`project` 或 `environment:<environmentId>`。Scope 作为文件名哈希输入，不暴露任意路径。"
+        }
+      ]
     }
   ],
   "features": [
@@ -523,6 +561,10 @@
         {
           "title": "不产生诊断的合法情况",
           "contentMarkdown": "Data 或 Interface 数组为空本身不报错，因为某个 Domain 可以确实没有该类实体；输入/输出明确说明为空是完整合同；同一 Domain 内的实现细节和自调用通过 Feature 描述，不作为跨 Domain Interface 或图关系；只有一个 Environment 且没有跨 Environment 通信也不报错。源码行数不会直接决定 Feature 数量，但有源码的 Domain 若一个 Feature 都没有会警告文档覆盖缺失；除此之外不按行数机械设数量阈值，应按独立的用户可见行为和架构职责拆分 Feature，避免把多个能力合并成笼统条目。"
+        },
+        {
+          "title": "布局快照检查与补算",
+          "contentMarkdown": "图布局不是手工维护的项目文档，而是由当前项目图结构推导出的生成数据，契约记录在 ProjectData 的 `persisted-free-port-layout` Data 中。文档结构自查、项目图读取或图页面请求遇到缺失/过期快照时，Backend 查询项目图及每个 Environment 的 scope，并将所有缺失快照加入后台异步队列；请求不等待计算结束。前端只展示与当前图指纹完全匹配的已落盘快照，并显示排队/计算状态。即使 Environment 只有一个 Domain 且没有连线，也必须生成可显示的布局快照；只有没有任何 Node 的空图才不生成。"
         },
         {
           "title": "与项目测试的边界",

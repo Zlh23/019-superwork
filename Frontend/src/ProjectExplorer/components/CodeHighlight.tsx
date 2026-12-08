@@ -11,7 +11,7 @@ const languageByExtension: Record<string, string> = {
   ts: "typescript", mts: "typescript", cts: "typescript", js: "javascript", mjs: "javascript", cjs: "javascript",
   tsx: "tsx", jsx: "jsx", json: "json", jsonc: "jsonc", css: "css", scss: "scss", less: "less",
   html: "html", htm: "html", md: "markdown", markdown: "markdown", yml: "yaml", yaml: "yaml",
-  sh: "bash", bash: "bash", zsh: "bash", py: "python", go: "go", rs: "rust", sql: "sql",
+  sh: "bash", bash: "bash", zsh: "bash", py: "python", go: "go", sql: "sql",
   xml: "xml", svg: "xml", c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp",
   java: "java", kt: "kotlin", kts: "kotlin", toml: "toml", ps1: "powershell", dockerfile: "dockerfile",
 };
@@ -32,7 +32,6 @@ const languageLoaders = {
   bash: () => import("@shikijs/langs/bash"),
   python: () => import("@shikijs/langs/python"),
   go: () => import("@shikijs/langs/go"),
-  rust: () => import("@shikijs/langs/rust"),
   sql: () => import("@shikijs/langs/sql"),
   xml: () => import("@shikijs/langs/xml"),
   c: () => import("@shikijs/langs/c"),

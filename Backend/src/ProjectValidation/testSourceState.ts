@@ -20,12 +20,12 @@ function targetKey(kind: string, id: string): string {
 
 const PROJECT_WIDE_FILES = [
   ".Superwork/project.json",
-  ".Superwork/domains/project-validation.json",
+  ".Superwork/test.json",
 ];
 const TEST_RUNTIME_CONFIG_FILES = [
   "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
   "pyproject.toml", "poetry.lock", "requirements.txt", "Pipfile", "Pipfile.lock", "pytest.ini", "tox.ini",
-  "Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "composer.json", "composer.lock",
+  "go.mod", "go.sum", "composer.json", "composer.lock",
 ];
 
 export async function captureTestSourceFingerprints(projectKey: string): Promise<{ projectId: string; fingerprints: TestSourceFingerprints; revision: string }> {
@@ -87,10 +87,8 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
     }
   }
 
-  const validation = snapshot.environments.flatMap(environment => environment.domains).find(domain => domain.id === "project-validation");
-  const catalog = validation?.testCatalog;
-  if (!catalog) throw new Error("ProjectValidation 缺少结构化 testCatalog，无法绑定测试证据到源码状态");
-  const entries = [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project].filter(entry => entry.execution === "automated");
+  const catalog = snapshot.testCatalog;
+  const entries = catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project].filter(entry => entry.execution === "automated") : [];
   const runtimeConfigs = new Set<string>();
   for (const entry of entries) {
     const testFiles = entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file));

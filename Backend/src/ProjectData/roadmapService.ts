@@ -6,7 +6,7 @@ import { loadSuperworkProject, resolveProjectDirectory } from "./localWorkspaceD
 import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "./roadmapContract";
 
 const ROADMAP_PATH = ".Superwork/roadmap.json";
-const MAX_ROADMAP_BYTES = 100_000;
+const MAX_ROADMAP_BYTES = 10 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
 const queues = new Map<string, Promise<unknown>>();
 const versionCache = new Map<string, Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>();
@@ -63,10 +63,11 @@ async function readRoadmapDocument(target: string): Promise<RoadmapDocument> {
   try {
     const targetStat = await stat(target);
     if (!targetStat.isFile()) throw new RoadmapError("Roadmap 文件路径必须是普通文件", "PATH_ERROR");
+    if (targetStat.size > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 10 MiB");
     const resolved = await realpath(target);
     if (path.dirname(resolved) !== path.dirname(target)) throw new RoadmapError("Roadmap 文件不能指向 .Superwork 之外", "PATH_ERROR");
     const raw = await readFile(target, "utf8");
-    if (Buffer.byteLength(raw, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 100 KB");
+    if (Buffer.byteLength(raw, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 10 MiB");
     try { return parseRoadmapDocument(JSON.parse(raw)); }
     catch (error) {
       throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`);
@@ -457,7 +458,7 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
     }
 
     const serialized = `${JSON.stringify(next, null, 2)}\n`;
-    if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 100 KB");
+    if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 10 MiB");
     const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
     try {
       await writeFile(temp, serialized, "utf8");

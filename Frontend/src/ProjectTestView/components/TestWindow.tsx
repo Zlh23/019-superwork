@@ -145,6 +145,21 @@ export function TestWindow(props: TestWindowProps) {
   const targetCases = useMemo(() => initialTarget && initialTarget.kind !== "project"
     ? sortedCases.filter(item => item.targetIds.includes(initialTarget.id))
     : sortedCases, [initialTarget, sortedCases]);
+  const manualEntries = useMemo(() => {
+    const entries = currentStatus?.manualEntries ?? [];
+    if (!initialTarget || initialTarget.kind === "project") return entries;
+    const ids = new Set([initialTarget.id]);
+    if (initialTarget.kind === "environment" || initialTarget.kind === "domain") {
+      const scopedDomains = domains.filter(domain => initialTarget.kind === "domain"
+        ? domain.id === initialTarget.id
+        : domain.environmentId === initialTarget.id);
+      for (const domain of scopedDomains) {
+        ids.add(domain.id);
+        for (const contract of domain.interfaces) ids.add(contract.id);
+      }
+    }
+    return entries.filter(entry => entry.targets.some(target => ids.has(target.id)));
+  }, [currentStatus, domains, initialTarget]);
   const filteredCases = useMemo(() => {
     const query = caseQuery.trim().toLocaleLowerCase();
     return targetCases.filter(item => {
@@ -236,6 +251,15 @@ export function TestWindow(props: TestWindowProps) {
                 </select>
               </div>
               {renderNode(testTree)}
+              {currentSelected && manualEntries.length ? <section className={styles.detailSection} aria-label="人工测试目录">
+                <h4>人工测试（独立于自动运行）</h4>
+                {manualEntries.map(entry => <article key={entry.id} className={styles.caseItem}>
+                  <strong className={styles.caseTitle}>{entry.title}</strong>
+                  <div className={styles.targetList}>{entry.targets.map(target => <code key={`${target.kind}:${target.id}`}>{targetLabels.get(target.id) || target.id}</code>)}</div>
+                  <p>{entry.verification}</p>
+                  <small>预期：{entry.expectedOutput}</small>
+                </article>)}
+              </section> : null}
               {(currentSelected ? Boolean(currentStatus) : Boolean(visibleReport)) && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{targetCases.length ? "无匹配项" : "无测试项"}</p> : null}
               {!currentSelected && !visibleReport && activeRun && detailLoading ? <p className={styles.caseListEmpty}>读取中…</p> : null}
             </section>

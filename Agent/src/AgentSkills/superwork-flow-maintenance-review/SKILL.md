@@ -8,7 +8,7 @@ description: Performs a read-only review of an existing project's documents, sou
 Use this workflow when a Plan task asks an external Agent to review a project. This Skill describes the review method; it does not introduce a separate review queue, record type, API, or approval flow. Keep scope, findings, and evidence in the existing Plan task record, updated through Superwork MCP.
 
 1. Load `superwork-action-project-context` and establish the task's scope. If the task says “whole project,” inspect all Environments and Domains; otherwise stay within the named scope and relevant callers.
-2. Read the project's own `project-validation-rules`. Apply the rules recorded for that project instead of inventing or repeating policy.
+2. Read the project's own `project-validation-rules` and `.Superwork/test.json`. Apply the rules recorded for that project instead of inventing or repeating policy.
 3. Read the relevant project map and records. Run the existing document structure diagnostics, then use `superwork-action-relationship-trace` to compare each relevant Data, Feature, and Interface record with source definitions, runtime callers, diagrams, and cross-Domain calls.
 4. Inspect the actual source tree and implementation for the scoped records. Check for undocumented code, stale or unsupported records, mismatched interface direction/bindings, and behavior that does not match its documented contract.
 5. Use `superwork-action-test-evidence` to inspect the applicable Interface, Domain, Environment, and Project test records and their latest evidence. Distinguish current evidence from historical passes and from manual semantic checks. Do not run tests or change project state as part of a read-only review.

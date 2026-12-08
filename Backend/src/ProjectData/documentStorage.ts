@@ -53,13 +53,17 @@ export function documentContentRevision(value: unknown): string {
   return createHash("sha256").update(normalized).digest("hex");
 }
 
-export function documentRelativePath(kind: "project" | "environment" | "domain", id: string): string {
+export function documentRelativePath(kind: "project" | "environment" | "domain" | "test", id: string): string {
   if (!id || id.includes("/") || id.includes("\\") || id.includes("\0") || id.includes("..")) {
     throw new DocumentPathError(`非法文档 ID: ${id}`);
   }
   if (kind === "project") {
     if (id !== "project") throw new DocumentPathError("项目文档 ID 必须为 project");
     return "project.json";
+  }
+  if (kind === "test") {
+    if (id !== "test") throw new DocumentPathError("Test 文档 ID 必须为 test");
+    return "test.json";
   }
   if (kind === "environment") return `environments/${id}.json`;
   return `domains/${id}.json`;

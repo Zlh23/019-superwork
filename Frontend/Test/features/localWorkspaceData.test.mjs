@@ -30,11 +30,41 @@ test("本地工作区从 Test Snake 描述文件和源码生成页面数据", as
   assert.ok(domain.sourceInventory.some(item => item.path === sourcePath && item.lineCount === source.split(/\r\n?|\n/).length));
 });
 
+test("项目根目录允许 Ref 参考资料文件夹", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, "Ref", "example-project"), { recursive: true });
+
+  const project = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(!project.rootWarnings.some(warning => warning.includes("Ref")));
+});
+
 test("缺少 Domain JSON 时明确拒绝返回部分数据", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));
   await rm(path.join(root, ".Superwork/domains/snake-game-ui.json"));
   await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" }), /缺少数据文件.*snake-game-ui/);
+});
+
+test("Domain 文档拒绝 testCatalog，Project 级目标引用由项目索引校验", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const domainPath = path.join(root, ".Superwork/domains/snake-game-ui.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  domain.testCatalog = { interfaces: [], domains: [], environments: [], project: [] };
+  await writeFile(domainPath, JSON.stringify(domain));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake" }), /Domain 不接受 testCatalog/u);
+
+  delete domain.testCatalog;
+  await writeFile(domainPath, JSON.stringify(domain));
+  const testPath = path.join(root, ".Superwork/test.json");
+  const testDocument = { schemaVersion: 1, id: "test", testCatalog: { interfaces: [], domains: [], environments: [], project: [{
+    id: "unknown-domain-target", title: "Unknown target", targets: [{ kind: "domain", id: "missing-domain" }],
+    verification: "Check target validation.", expectedOutput: "An invalid target is diagnosed.", files: [], execution: "manual",
+  }] } };
+  await writeFile(testPath, JSON.stringify(testDocument));
+  const project = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(project.rootErrors.some(error => /Project 测试条目.*不存在的 domain「missing-domain」/u.test(error)));
 });
 
 test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {

@@ -15,9 +15,11 @@ import {
   type ProjectPatch,
 } from "./documentWriteService";
 import { projectSearchTypes, searchProject } from "./projectSearch";
+import { ensureProjectFreePortLayouts } from "./freePortLayoutService";
 
 const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
+  z.object({ kind: z.literal("test"), id: z.literal("test") }),
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }),
   z.object({ kind: z.literal("domain"), id: z.string().min(1) }),
   z.object({ kind: z.literal("data"), domainId: z.string().min(1), id: z.string().min(1) }),
@@ -178,7 +180,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_project_map",
     {
       title: "读取项目索引",
-      description: "读取项目索引；scope 限定范围。诊断明细和接口图按需返回。",
+      description: "读取项目索引；scope 限定范围。文档结构检查同时核对并异步补算项目与所有 Environment 的持久布局快照；诊断明细和接口图按需返回。",
       inputSchema: z.object({
         projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"),
         scope: projectMapScopeSchema.optional(),
@@ -188,6 +190,9 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     },
     async ({ projectKey, scope, includeGraph, includeDiagnostics }) => {
       try {
+        // Reconcile every current graph scope before returning the document
+        // structure. Missing layouts are queued asynchronously by the service.
+        await ensureProjectFreePortLayouts(projectKey);
         return textResult(await readProjectMap(projectKey, {
           scope: scope as ProjectMapScope | undefined,
           includeGraph: includeGraph === true,

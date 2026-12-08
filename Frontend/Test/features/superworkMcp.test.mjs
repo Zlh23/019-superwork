@@ -7,6 +7,7 @@ import { createMcpHandler } from "mcp-handler";
 import { registerSuperworkMcpTools } from "../../../Backend/src/ProjectData/superworkMcp.ts";
 import { registerProjectValidationTestTools } from "../../../Backend/src/ProjectValidation/testMcp.ts";
 import { assertLocalhostMcpRequest } from "../../../Backend/src/ProjectData/localhostGuard.ts";
+import { createTestSnakeProject } from "../support/test-snake-project.mjs";
 
 function mcpPost(handler, body) {
   return handler(new Request("http://127.0.0.1:9664/api/mcp", {
@@ -159,9 +160,17 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
   await cp(path.join(sourceRoot, "AGENTS.md"), path.join(destination, "AGENTS.md"));
   process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
 
-  const domainPath = path.join(destination, ".Superwork/domains/project-validation.json");
-  const originalText = await readFile(domainPath, "utf8");
+  const projectDocumentPath = path.join(destination, ".Superwork/test.json");
+  const originalText = await readFile(projectDocumentPath, "utf8");
   const originalCatalog = JSON.parse(originalText).testCatalog;
+  const readTestEntity = (await readJsonRpc(await mcpPost(createMcpHandler(server => { registerSuperworkMcpTools(server); }, {
+    serverInfo: { name: "019-superwork-test-entity-read", version: "0.0.0" },
+  }), {
+    jsonrpc: "2.0", id: 39, method: "tools/call",
+    params: { name: "read_entity", arguments: { projectKey, target: { kind: "test", id: "test" } } },
+  }))).result;
+  assert.equal(readTestEntity.isError, false);
+  assert.deepEqual(JSON.parse(readTestEntity.content[0].text).entity.testCatalog, originalCatalog);
   const handler = createMcpHandler(server => { registerSuperworkMcpTools(server); registerProjectValidationTestTools(server); }, {
     serverInfo: { name: "019-superwork-catalog-path-test", version: "0.0.0" },
   });
@@ -169,7 +178,7 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
     const response = await mcpPost(handler, {
       jsonrpc: "2.0", id, method: "tools/call",
       params: { name: "apply_project_patch", arguments: { projectKey, changes: [{
-        op: "set_field", target: { kind: "domain", id: "project-validation" }, field: "testCatalog", value: catalog,
+        op: "set_field", target: { kind: "test", id: "test" }, field: "testCatalog", value: catalog,
       }] } },
     });
     return (await readJsonRpc(response)).result;
@@ -188,8 +197,53 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
     const result = await callPatch(40 + index, invalidCatalog);
     assert.equal(result?.isError, true);
     assert.match(result.content[0].text, /Test\//u);
-    assert.equal(await readFile(domainPath, "utf8"), originalText);
+    assert.equal(await readFile(projectDocumentPath, "utf8"), originalText);
   }
+  const domainCatalogResult = (await readJsonRpc(await mcpPost(handler, {
+    jsonrpc: "2.0", id: 50, method: "tools/call",
+    params: { name: "apply_project_patch", arguments: { projectKey, changes: [{
+      op: "set_field", target: { kind: "domain", id: "project-validation" }, field: "testCatalog", value: originalCatalog,
+    }] } },
+  }))).result;
+  assert.equal(domainCatalogResult?.isError, true);
+  assert.match(domainCatalogResult.content[0].text, /不允许修改 domain 的字段 testCatalog/u);
+  assert.equal(await readFile(projectDocumentPath, "utf8"), originalText);
+});
+
+test("无 ProjectValidation Domain 的项目可通过 MCP 登记、读取和查询 Test JSON", async t => {
+  const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-mcp-project-test-json-"));
+  const projectKey = "test-snake";
+  const projectRoot = path.join(projectsRoot, projectKey);
+  const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+  t.after(async () => {
+    if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+    else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+    await rm(projectsRoot, { recursive: true, force: true });
+  });
+  await createTestSnakeProject(projectRoot);
+  process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+  const handler = createMcpHandler(server => { registerSuperworkMcpTools(server); registerProjectValidationTestTools(server); }, {
+    serverInfo: { name: "superwork-project-test-json", version: "0.0.0" },
+  });
+  const call = async (id, name, args) => (await readJsonRpc(await mcpPost(handler, {
+    jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args },
+  }))).result;
+  const catalog = { interfaces: [], domains: [], environments: [], project: [{
+    id: "manual-project-check", title: "Manual project check", targets: [{ kind: "project", id: "test-snake-fixture" }],
+    verification: "Check the project behavior manually.", expectedOutput: "The project behavior matches its acceptance criteria.", files: [], execution: "manual",
+  }] };
+  const patchResult = await call(1, "apply_project_patch", { projectKey, changes: [
+    { op: "set_field", target: { kind: "test", id: "test" }, field: "testCatalog", value: catalog },
+  ] });
+  assert.equal(patchResult.isError, false);
+  const statusResult = await call(2, "read_current_project_test_status", { projectKey });
+  const status = JSON.parse(statusResult.content[0].text);
+  assert.equal(status.state, "untested");
+  assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
+  assert.equal(status.manualEntries[0].id, "manual-project-check");
+  const runResult = await call(3, "run_project_tests", { projectKey, target: { kind: "project" } });
+  assert.equal(runResult.isError, true);
+  assert.match(runResult.content[0].text, /只有人工测试项，没有可自动执行项/u);
 });
 
 test("MCP 路由护栏在跨源时先于 handler 拒绝", async () => {

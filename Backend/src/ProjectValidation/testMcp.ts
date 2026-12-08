@@ -24,7 +24,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "read_current_project_test_status",
     {
       title: "读取当前测试状态",
-      description: "按当前源码快照核对最新测试结果；过期结果返回未测，历史运行保留。可按项目层级分页读取。",
+      description: "从项目 .Superwork/test.json 读取测试目录，按当前源码快照核对最新自动化结果；过期结果返回未测，历史运行保留。没有测试目录时返回未测和 0 个自动用例；人工条目单独返回。可按项目层级分页读取。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         target: testScopeSchema.optional(),
@@ -62,7 +62,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "run_project_tests",
     {
       title: "按项目层级运行测试",
-      description: "运行指定范围测试，返回汇总与未通过预览；用 read_project_test_run 查看证据。",
+      description: "运行项目 Test JSON 中指定范围的自动化条目，返回汇总与未通过预览；人工条目不进入自动报告。所选范围没有自动化条目时返回清楚说明，不生成伪运行报告。用 read_project_test_run 查看证据。",
       inputSchema: z.object({ projectKey: z.string().min(1), target: testScopeSchema }).strict(),
     },
     async ({ projectKey, target }) => {

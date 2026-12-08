@@ -223,6 +223,24 @@
         "title": "将 021 FAE 建模为外部 Environment",
         "details": "把 021 FAE 从已废弃的 Domain Vendor 模块登记机制迁移为项目图中的外部 Environment，并以真实外部 Interface 记录 019 对 021 公开 API 的调用。移除 Domain 对 Vendor 模块的所有权、扫描和校验逻辑。",
         "status": "completed"
+      },
+      {
+        "id": "project-level-test-metadata",
+        "title": "项目级测试目录配置",
+        "details": "测试目录作为 Project 级元数据存放在独立 .Superwork/test.json；测试覆盖范围、目标引用和各层执行证据保持一致。",
+        "status": "completed"
+      },
+      {
+        "id": "backend-service-reliability",
+        "title": "Backend 服务可靠运行",
+        "details": "本机 Backend 的 HTTP listener 故障可被服务管理器识别并自动恢复；正常关机时正确处理长连接。",
+        "status": "completed"
+      },
+      {
+        "id": "reference-materials-folder",
+        "title": "允许项目根目录保存参考材料",
+        "details": "项目根目录允许存在大小写精确的 Ref 参考材料目录，内容不作为 Environment 或 Domain 文档载入，也不触发结构警告。",
+        "status": "completed"
       }
     ]
   },
@@ -239,7 +257,10 @@
         "project-explorer-layout-pipeline-cleanup",
         "frontend-module-responsibility-cleanup",
         "frontend-source-layout-consolidation",
-        "external-engine-environment-contract"
+        "external-engine-environment-contract",
+        "project-level-test-metadata",
+        "backend-service-reliability",
+        "reference-materials-folder"
       ],
       "tasks": [
         {
@@ -586,6 +607,213 @@
           ],
           "acceptanceEvidence": [
             "静态检查与缓存状态核对（2026-12-03）：Backend 与 Frontend 的 `tsc --noEmit` 均通过；独立 Backend 已从当前源码重启。Backend Environment 布局缓存 GET 返回 HTTP 200、匹配输入快照，所有硬几何项均为 true。由于已有匹配快照，本轮没有触发新的布局搜索；新搜索的首快照与持续优化流程尚未实跑验收。"
+          ]
+        },
+        {
+          "id": "fanout-route-branch-endpoint-completeness",
+          "title": "改为纯 Node.js Algorithm B 并修复一对多目标路径缺失",
+          "details": "019 的 Algorithm B 由纯 Node.js/TypeScript 后端执行。针对 013 Clipboard Bridge 的 Desktop App Environment 图，修复单源多目标关系仅有共享主干、缺少 File Transfer 目标分支的问题。布局生成、缓存与渲染必须保留所有输入关系及目标端点；不完整路径必须被验证器拒绝，不能以成功布局持久化。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "019 启动时不加载布局原生模块或调用外部编译器；Node.js 后端正常启动并返回健康状态。",
+            "013 Clipboard Bridge 的两条多目标关系均有从源端口/共享分支到 Clipboard Sync 和 File Transfer 真实目标端口的完整路径。",
+            "几何验证对每条目标分支检查路径至少包含有效线段且终点精确落在对应 target Port；缺失分支返回失败，不允许缓存或呈现为成功布局。",
+            "布局执行契约更新后使用新缓存身份，其他无关内容仍可复用既有缓存。",
+            "在 019 前端确认 File Transfer 的两条线都可见，并确认其他关系不因该修复丢失。",
+            "019 Superwork 文档将当前后端描述为 Node.js/TypeScript 实现，且不声明未使用的运行时或构建依赖。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "源码与输入证据（2026-12-08）：用户提供的 free-port-graph-debug/v1 数据中，两条 fanout 的 File Transfer branch 均只有 junction 单点，且 geometryChecks.ok 仍为 true；确认问题在 fanout 共享前缀把目标端吞并，渲染层因单点路径无可画线段而省略连线。修复已加入 Algorithm B 的共享前缀终点保护和逐 branch 目标 Port 完整性验收；布局算法标识升至 021-algorithm-b-gpu-v7，019 持久缓存目录版本升至 v16，避免复用坏快照。",
+            "静态检查（2026-12-08）：修改文件 ESLint 0 error；Frontend Engine 全量 typecheck 未通过，报错位于未修改的 src/app/layout.tsx:9（找不到 LayoutProps）；尚未完成布局重新生成与浏览器验收，因此任务保持进行中。",
+            "完成验收（2026-12-08）：019 Backend HTTP /health 返回 ready；Backend 与 021 Frontend Engine TypeScript 检查通过，git diff --check 通过。源码与项目文档中无布局服务/算法对旧运行时或旧构建脚本的引用；相关 Cargo/Rust/native addon 文件和自动构建入口已删除。使用 019 现有 Chrome 标签页打开 013 Clipboard Bridge，Desktop App Environment 图中 Pairing 的两个输出端口分别连到 Clipboard Sync 与 File Transfer；两条 File Transfer 目标分支均可见，其他关系保留。021 Algorithm B 现有前端显示 Node.js 后端已保存布局与阶段耗时。"
+          ]
+        },
+        {
+          "id": "roadmap-document-size-limit-10mib",
+          "title": "将 Roadmap 文档容量上限提升至 10 MiB",
+          "details": "Roadmap 读取与写入使用同一个 10 MiB UTF-8 字节上限；读取在分配文件内容前按文件大小拒绝超限文件，序列化写入在原子提交前拒绝超限文档。错误信息准确说明当前上限。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "读取与写入共用 10 MiB 上限；上限内 Roadmap 可正常读写，超限读取/写入均明确失败且不提交部分文件。",
+            "实现先检查文件 stat 大小，再读取并复核 UTF-8 字节长度；原子写入流程保持不变。",
+            "重启后的 Backend 健康检查通过；Core MCP 可读取 Roadmap，并成功写入 101,753 字节的 021 Roadmap，证明读写均已超过原 100 KB 上限。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "容量常量与读写错误信息统一为 10 MiB；读路径先检查 stat.size，再检查实际 UTF-8 字节数；写路径在原子提交前检查序列化字节数。",
+            "重启 superwork-019-backend.service 后 /health 返回 ready；Core MCP 成功读取 019 Roadmap，并成功追加 021 Algorithm F Plan，更新后 021 .Superwork/roadmap.json 为 101,753 字节（超过旧 100,000 字节限制），读写均正常。",
+            "git diff --check -- Backend/src/ProjectData/roadmapService.ts 通过。"
+          ]
+        },
+        {
+          "id": "project-test-json-catalog",
+          "title": "将项目测试目录迁入独立 Test JSON",
+          "details": "将测试目录配置唯一存放在 .Superwork/test.json；移除 ProjectValidation Domain 与 Project JSON 中的测试目录；保持 Project、Environment、Domain、Interface 稳定 ID 校验、自动/人工条目区分、Environment/Test 源码归属与测试窗口契约一致。",
+          "milestoneIds": [
+            "project-level-test-metadata"
+          ],
+          "acceptanceCriteria": [
+            ".Superwork/test.json 是测试目录的唯一配置来源，四组条目覆盖 Interface、Domain、Environment、Project。",
+            "不含 ProjectValidation Domain 的项目仍能读取地图、登记有效目标并查询状态；无目录返回 untested/0 自动用例。",
+            "人工条目不进入自动报告；空目录、自动化运行和历史报告保持既定状态语义。",
+            "MCP、测试执行器、状态指纹、历史比较、reporter、TestWindow、规则文档与 fixture 全部采用同一 Test JSON 契约。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Frontend 发布检查前置测试：npm test 共 169 项通过、0 失败；覆盖独立 .Superwork/test.json、缺失目录/仅人工条目、无 ProjectValidation Domain、历史运行、四类目标过滤与 TestWindow/reporting 契约。",
+            "Backend 与 Frontend TypeScript 检查通过；Superwork MCP 地图诊断 errors=0、warnings=0。",
+            "测试配置只保存在 Project 级独立 Test JSON；ProjectValidation Domain 不再拥有 testCatalog。自动化和人工条目保持分离，测试源码继续位于 Environment/Test/。"
+          ]
+        },
+        {
+          "id": "backend-http-listener-self-recovery",
+          "title": "让 Backend 监听器故障自动恢复",
+          "details": "避免 Backend HTTP listener 在主进程仍存活时意外关闭后形成 systemd 假健康状态；异常错误/关闭时退出进程触发 Restart=always，正常 SIGTERM 时关闭长连接并完成受控退出。",
+          "milestoneIds": [
+            "backend-service-reliability"
+          ],
+          "acceptanceCriteria": [
+            "监听器运行期 error 或非预期 close 会明确记录并退出，使现有 systemd Restart=always 策略生效。",
+            "SIGTERM/SIGINT 停止布局服务并关闭活跃 HTTP/SSE 连接，正常服务重启不再等待 15 秒超时后强杀。",
+            "Backend 类型检查通过；重启后 /health、项目读取与工作台页面正常。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Backend/src/server.ts 对运行期 listener error 与非预期 close 记录错误并退出，让 systemd Restart=always 能接管；SIGINT/SIGTERM 停止布局服务、关闭 HTTP listener 和活跃连接。Backend TypeScript 检查通过。",
+            "实机服务复核：systemctl --user restart 后 superwork-019-backend.service 为 active/running、NRestarts=0；/health 返回 ready，GET /api/project 返回 200，019 工作台页面 HTTP 200 且项目图与 Backend Environment 图正常呈现。"
+          ]
+        },
+        {
+          "id": "project-root-reference-folder",
+          "title": "允许项目根目录使用 Ref 参考材料目录",
+          "details": "项目根目录中的大小写精确 Ref 目录用于存放参考项目和参考文件；项目索引应忽略其文档归属诊断，但继续校验其他未知根目录项目项。",
+          "milestoneIds": [
+            "reference-materials-folder"
+          ],
+          "acceptanceCriteria": [
+            "含 Ref 目录的项目可读取地图，不出现非 Environment 根项警告。",
+            "Ref 内容不被作为 Environment、Domain 或 Agent Markdown 加载。",
+            "其他未知项目根目录项仍按现有文档结构规则诊断。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Frontend npm test 中“项目根目录允许 Ref 参考资料文件夹”用例通过；其余未知根目录项的既有诊断测试保持通过。",
+            "Superwork MCP 项目地图诊断 errors=0、warnings=0；项目根目录包含大小写精确 Ref/，无非 Environment 根项警告，Ref 内容未载入 Environment/Domain。"
           ]
         }
       ]

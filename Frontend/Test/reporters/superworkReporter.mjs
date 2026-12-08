@@ -34,7 +34,7 @@ function registeredMetadata(file, title) {
 function documentedCoverageByFile() {
   try {
     const projectRoot = path.dirname(process.cwd());
-    const document = JSON.parse(readFileSync(path.join(projectRoot, ".Superwork", "domains", "project-validation.json"), "utf8"));
+    const document = JSON.parse(readFileSync(path.join(projectRoot, ".Superwork", "test.json"), "utf8"));
     const coverage = new Map();
     const catalog = document.testCatalog;
     if (!catalog) return { coverage, sourceScopesByTestId: new Map() };

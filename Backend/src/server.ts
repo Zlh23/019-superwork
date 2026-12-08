@@ -30,6 +30,7 @@ const handlers: Record<string, Partial<Record<string, Handler>>> = {
 const host = process.env.BACKEND_HOST || "127.0.0.1";
 const port = Number(process.env.BACKEND_PORT || "9666");
 const maxBodyBytes = 12 * 1024 * 1024;
+let shutdownRequested = false;
 async function readBody(request: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -98,8 +99,20 @@ server.listen(port, host, () => {
 });
 server.on("error", error => {
   process.stderr.write(`[backend] ${error.message}\n`);
-  process.exitCode = 1;
+  // Keep systemd's Restart=always policy effective if the listener fails
+  // after startup while workers or file watchers keep the process alive.
+  process.exit(1);
+});
+server.on("close", () => {
+  if (shutdownRequested) return;
+  process.stderr.write("[backend] HTTP listener closed unexpectedly; exiting for service recovery.\n");
+  process.exit(1);
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => { stopFreePortLayoutService(); server.close(() => process.exit(0)); });
+  process.once(signal, () => {
+    shutdownRequested = true;
+    stopFreePortLayoutService();
+    server.close(error => process.exit(error ? 1 : 0));
+    server.closeAllConnections();
+  });
 }

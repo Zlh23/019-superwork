@@ -28,6 +28,10 @@
         {
           "title": "Domain 双向回调",
           "contentMarkdown": "接口声明的双向调用（`communications` 中 `bidirectional: true`）与独立的 Domain 回调协作（`callbackRelations`）都在 Environment 图中使用 021 FreePortGraphCanvas 的单条双向 Edge 表示。线路在两端显示箭头，但适配器只生成一条逻辑关系、一条路由和一个关系 ID，不复制成两条相反方向的边。普通单向接口调用维持单向箭头。"
+        },
+        {
+          "title": "Algorithm B 后台布局与缓存",
+          "contentMarkdown": "019 后端通过 Node.js worker 执行 021 共享的 TypeScript Algorithm B。候选评分在 Node.js CPU 上完成，精确路由与几何验收由 021 TypeScript 实现完成；结果按照图结构与算法版本计算缓存身份，后端在缺少匹配快照时异步生成并保存，前端只读取布局快照。"
         }
       ]
     },

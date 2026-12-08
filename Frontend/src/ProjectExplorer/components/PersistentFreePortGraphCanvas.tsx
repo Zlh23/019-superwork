@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FreePortGraphCanvas, freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot, type FreePortGraphSelection } from "@021/frontend-engine-ui";
-import { freePortLayoutCacheKey } from "@/ProjectData/freePortLayoutIdentity";
+import { FreePortGraphCanvas, freePortLayoutCacheKey, freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot, type FreePortGraphSelection } from "@021/frontend-engine-ui";
 import styles from "./PersistentFreePortGraphCanvas.module.css";
 
 type LayoutStatus = "loading" | "idle" | "queued" | "running" | "ready" | "stopped" | "failed";
@@ -29,7 +28,6 @@ export function PersistentFreePortGraphCanvas({
 
   useEffect(() => {
     const controller = new AbortController();
-    setCacheState({ identity, status: "loading", snapshot: null });
     const query = new URLSearchParams({ name: projectKey, scope, cacheKey, snapshotKey });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {

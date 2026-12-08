@@ -40,10 +40,10 @@ superworkTest(
 superworkTest(
   { testId: "test-domain-project-validation", targetIds: ["project-validation"], requiresReview: false, expectedOutput: "每个已登记 Domain 与 Interface 均有对应测试目标，所有测试目标和 Interface operation 均可解析。" },
   import.meta.url,
-  "ProjectValidation test catalog covers every Domain, Interface and operation-bearing contract",
+  "Project-level test catalog covers every Domain, Interface and operation-bearing contract",
   () => {
     const project = readJson(".Superwork/project.json");
-    const validation = readJson(".Superwork/domains/project-validation.json").testCatalog;
+    const validation = readJson(".Superwork/test.json").testCatalog;
     const domains = validation.domains.flatMap(entry => entry.targets.filter(target => target.kind === "domain").map(target => target.id));
     const interfaces = validation.interfaces.flatMap(entry => entry.targets.filter(target => target.kind === "interface").map(target => target.id));
     const interfaceDocuments = project.projectGraph.interfaces.map(item => {

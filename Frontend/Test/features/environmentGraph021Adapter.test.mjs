@@ -27,8 +27,10 @@ test('019 Project and Environment diagrams use 021 GPU Algorithm B with persiste
     'the Environment adapter uses the shared persistent 021 canvas');
   assert.match(projectCanvas, /<PersistentFreePortGraphCanvas/u,
     'the Project adapter uses the shared persistent 021 canvas');
-  assert.match(persistentCanvas, /FreePortGraphCanvas, freePortLayoutSnapshotKey/u,
-    'the persistent adapter renders the 021 component and keys saved layouts by input');
+  assert.match(persistentCanvas, /FreePortGraphCanvas,\s*freePortLayoutCacheKey,\s*freePortLayoutSnapshotKey/u,
+    'the persistent adapter renders the 021 component and uses the shared 021 cache identity and graph input key');
+  assert.match(persistentCanvas, /from "@021\/frontend-engine-ui"/u,
+    'the persistent adapter consumes the shared identity from the 021 public package');
   assert.match(persistentCanvas, /\/api\/project\/layout-cache/u,
     'the adapter reads Backend-owned Algorithm B snapshots and queue status');
   assert.doesNotMatch(persistentCanvas, /method: "POST"|onLayout=\{/u,

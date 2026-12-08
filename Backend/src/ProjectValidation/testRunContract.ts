@@ -111,5 +111,12 @@ export const currentTestStatusSchema = z.object({
   state: testCaseStateSchema,
   summary: testStatusCountsSchema,
   cases: z.array(testCaseResultSchema),
+  manualEntries: z.array(z.object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    targets: z.array(z.object({ kind: z.enum(["interface", "domain", "environment", "project"]), id: z.string().min(1) }).strict()),
+    verification: z.string().min(1),
+    expectedOutput: z.string().min(1),
+  }).strict()).optional(),
 }).strict();
 export type CurrentTestStatus = z.infer<typeof currentTestStatusSchema>;

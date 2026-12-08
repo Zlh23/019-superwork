@@ -18,7 +18,7 @@ export type ProjectDocumentComparisonSnapshot = {
   launchPlan: LaunchPlan | null;
 };
 
-async function readHistoricalDocument(projectDirectory: string, repository: string, commit: string, relativePath: string): Promise<unknown> {
+async function readHistoricalDocument(projectDirectory: string, repository: string, commit: string, relativePath: string, optional = false): Promise<unknown | null> {
   let existsLocally = false;
   try {
     await execFileAsync("git", ["-C", projectDirectory, "cat-file", "-e", `${commit}^{commit}`], { timeout: 12_000 });
@@ -27,6 +27,11 @@ async function readHistoricalDocument(projectDirectory: string, repository: stri
 
   let raw: string;
   if (existsLocally) {
+    try { await execFileAsync("git", ["-C", projectDirectory, "cat-file", "-e", `${commit}:${relativePath}`], { timeout: 12_000 }); }
+    catch (error) {
+      if (optional) return null;
+      throw new Error(`历史 Tag 缺少 ${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
+    }
     const result = await execFileAsync("git", ["-C", projectDirectory, "show", `${commit}:${relativePath}`], {
       encoding: "utf8", timeout: 12_000, maxBuffer: MAX_DOCUMENT_BYTES,
     });
@@ -34,7 +39,10 @@ async function readHistoricalDocument(projectDirectory: string, repository: stri
   } else {
     const repositoryPath = repository.replace(/^github\.com\//u, "");
     const response = await fetch(`https://raw.githubusercontent.com/${repositoryPath}/${commit}/${relativePath}`, { signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) throw new Error(`历史 Tag 缺少 ${relativePath}`);
+    if (!response.ok) {
+      if (optional && response.status === 404) return null;
+      throw new Error(`读取历史 ${relativePath} 失败：HTTP ${response.status}`);
+    }
     raw = await response.text();
   }
   if (Buffer.byteLength(raw, "utf8") > MAX_DOCUMENT_BYTES) throw new Error(`历史文档 ${relativePath} 超过读取限制`);
@@ -58,6 +66,12 @@ async function readProjectDocumentSnapshot(projectKey: string, version: { tag: s
   const roadmapDocument = parseRoadmapDocument(await readHistoricalDocument(projectDirectory, repository, version.commit, roadmapPath));
   const projectPath = ".Superwork/project.json";
   const projectDoc = record(await readHistoricalDocument(projectDirectory, repository, version.commit, projectPath), projectPath);
+  let testCatalog: SuperworkProjectData["testCatalog"];
+  const testDocument = await readHistoricalDocument(projectDirectory, repository, version.commit, ".Superwork/test.json", true);
+  if (testDocument) {
+    const testDoc = record(testDocument, ".Superwork/test.json");
+    testCatalog = testDoc.testCatalog as SuperworkProjectData["testCatalog"];
+  }
   const environmentIds = stringArray(projectDoc.environmentIds, `${projectPath}:environmentIds`);
   const projectGraph = record(projectDoc.projectGraph, `${projectPath}:projectGraph`) as unknown as ProjectGraph;
 
@@ -83,7 +97,6 @@ async function readProjectDocumentSnapshot(projectKey: string, version: { tag: s
           ...item,
           scope: externalInterfaceIds.has(item.id) ? "external" as const : "internal" as const,
         })),
-        ...(domainDoc.testCatalog ? { testCatalog: domainDoc.testCatalog as SuperworkEnvironment["domains"][number]["testCatalog"] } : {}),
       };
     }));
     return {
@@ -107,6 +120,7 @@ async function readProjectDocumentSnapshot(projectKey: string, version: { tag: s
       projectGraph,
     },
     environments,
+    ...(testCatalog ? { testCatalog } : {}),
     roadmap: roadmapDocument.roadmap.milestones,
     launchPlan: roadmapDocument.launchPlans.current,
   };

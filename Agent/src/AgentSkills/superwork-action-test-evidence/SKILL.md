@@ -11,7 +11,7 @@ The changed behavior/files, matching Interface/Domain/Environment/Project target
 
 ## Procedure
 
-1. Read the ProjectValidation test catalog and current test freshness. Choose the smallest meaningful scope; use the full project scope for project-wide or release checks.
+1. Read `.Superwork/test.json` and current test freshness. Choose the smallest meaningful scope; use the full project scope for project-wide or release checks. ProjectValidation provides the runtime and does not own the catalog.
 2. Run the registered test operation and other required checks. Capture the run ID, source revision, target, counts, and relevant output.
 3. For each failure, inspect expected versus actual output and trace it to source. Fix only when authorized, then rerun the affected scope.
 4. Confirm that results belong to the current source state. Preserve historical runs but do not treat stale or untested cases as passing.

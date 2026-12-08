@@ -4,11 +4,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
+import { ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
 import { captureTestSourceFingerprints } from "../../../Backend/src/ProjectValidation/testSourceState.ts";
+import { readProjectMap } from "../../../Backend/src/ProjectData/documentWriteService.ts";
 import { superworkTest } from "../testKit.mjs";
 
-async function createFixture(root, key, mode = "pass") {
+async function createFixture(root, key, mode = "pass", catalogMode = "present") {
   const projectRoot = path.join(root, key);
   const documents = path.join(projectRoot, ".Superwork");
   const runtimeRoot = path.join(projectRoot, "Runtime");
@@ -24,7 +25,9 @@ async function createFixture(root, key, mode = "pass") {
   await writeFile(path.join(testRoot, "fail.mjs"), "process.exit(7);\n");
   await writeFile(path.join(testRoot, "hang.mjs"), "setInterval(() => {}, 1000);\n");
 
-  const entries = mode === "pass" ? [
+  const entries = mode === "manual" ? [
+    { id: "manual-project-fixture", title: "Manual project check", targets: [{ kind: "project", id: key }], files: [], execution: "manual" },
+  ] : mode === "pass" ? [
     { id: "test-interface-demo", title: "Interface test", targets: [{ kind: "interface", id: "demo-api" }], files: ["Test/pass.mjs"] },
     { id: "test-domain-demo", title: "Domain test", targets: [{ kind: "domain", id: "demo" }], files: ["Test/pass.mjs"] },
     { id: "test-environment-runtime", title: "Environment test", targets: [{ kind: "environment", id: "runtime" }], files: ["Test/pass.mjs"] },
@@ -37,18 +40,25 @@ async function createFixture(root, key, mode = "pass") {
     externalEnvironments: [{ id: "agent", name: "Agent" }],
     domains: [
       { id: "demo", environmentId: "runtime", name: "Demo", accent: "#336699" },
-      { id: "project-validation", environmentId: "runtime", name: "ProjectValidation", accent: "#996633" },
     ],
     interfaces: [{ interfaceId: "demo-api", definitionDomainId: "demo", callers: [{ externalEnvironmentId: "agent" }] }],
     callbackRelations: [],
   };
+  const catalogEntry = entry => ({ ...entry, verification: "Run the declared project check.", expectedOutput: "The registered project test result is reported.", ...(entry.execution === "manual" ? {} : { command: ["node"], workingDirectory: "Runtime", execution: "automated" }) });
+  const testCatalog = catalogMode === "present" ? {
+    interfaces: entries.filter(entry => entry.targets[0].kind === "interface").map(catalogEntry),
+    domains: entries.filter(entry => entry.targets[0].kind === "domain").map(catalogEntry),
+    environments: entries.filter(entry => entry.targets[0].kind === "environment").map(catalogEntry),
+    project: entries.filter(entry => entry.targets[0].kind === "project").map(catalogEntry),
+  } : undefined;
   await writeFile(path.join(documents, "project.json"), JSON.stringify({
     schemaVersion: 8, id: key, name: key, purposeMarkdown: "Test project executor.",
     startupInstructionsMarkdown: "No startup required.", environmentIds: ["runtime"], projectGraph,
   }));
+  if (testCatalog) await writeFile(path.join(documents, "test.json"), JSON.stringify({ schemaVersion: 1, id: "test", testCatalog }));
   await writeFile(path.join(documents, "environments/runtime.json"), JSON.stringify({
     id: "runtime", name: "Runtime", file: "environments/runtime.json", introduction: "Fixture runtime.",
-    dependencies: [], domainIds: ["demo", "project-validation"],
+    dependencies: [], domainIds: ["demo"],
   }));
   await writeFile(path.join(documents, "domains/demo.json"), JSON.stringify({
     id: "demo", environmentId: "runtime", name: "Demo", intro: "Fixture domain.", data: [], features: [],
@@ -56,15 +66,6 @@ async function createFixture(root, key, mode = "pass") {
       id: "demo-api", title: "Demo API", subtitle: "Module", descriptionMarkdown: "## 描述\nReturns readiness.",
       operations: [{ name: "ready", input: "ready()", output: "boolean", description: "Reads readiness.", inputExample: "ready()", outputExample: "true" }],
     }],
-  }));
-  await writeFile(path.join(documents, "domains/project-validation.json"), JSON.stringify({
-    id: "project-validation", environmentId: "runtime", name: "ProjectValidation", intro: "Fixture test catalog.", data: [], features: [], interfaces: [],
-    testCatalog: {
-      interfaces: entries.filter(entry => entry.targets[0].kind === "interface").map(entry => ({ ...entry, verification: "Run selected project test file.", expectedOutput: "The registered project test result is reported.", command: ["node"], workingDirectory: "Runtime", execution: "automated" })),
-      domains: entries.filter(entry => entry.targets[0].kind === "domain").map(entry => ({ ...entry, verification: "Run selected project test file.", expectedOutput: "The registered project test result is reported.", command: ["node"], workingDirectory: "Runtime", execution: "automated" })),
-      environments: entries.filter(entry => entry.targets[0].kind === "environment").map(entry => ({ ...entry, verification: "Run selected project test file.", expectedOutput: "The registered project test result is reported.", command: ["node"], workingDirectory: "Runtime", execution: "automated" })),
-      project: entries.filter(entry => entry.targets[0].kind === "project").map(entry => ({ ...entry, verification: "Run selected project test file.", expectedOutput: "The registered project test result is reported.", command: ["node"], workingDirectory: "Runtime", execution: "automated" })),
-    },
   }));
   return { projectRoot, reportDirectory: path.resolve("test-results/superwork-runs", key) };
 }
@@ -86,6 +87,10 @@ superworkTest(
     await rm(projectsRoot, { recursive: true, force: true });
   });
 
+  const map = await readProjectMap(projectKey);
+  assert.equal(map.environments[0].domains.some(domain => domain.id === "project-validation"), false);
+  assert.equal(map.testCatalog.project.length, 1);
+
   for (const [target, expectedCount] of [
     [{ kind: "interface", id: "demo-api" }, 1],
     [{ kind: "domain", id: "demo" }, 2],
@@ -97,6 +102,84 @@ superworkTest(
     assert.equal(report.summary.total, expectedCount);
     assert.deepEqual(report.sourceFingerprints && Object.keys(report.sourceFingerprints).length > 0, true);
   }
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-empty-project-catalog", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "无 Project 测试目录的项目仍可读取地图和当前状态；状态为未测且 0 个用例，运行入口说明没有可自动执行项。" },
+  import.meta.url,
+  "projects without a catalog return untested zero-case status and a clear run message",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-no-catalog-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `no-catalog-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey, "pass", "missing");
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+    const map = await readProjectMap(projectKey);
+    assert.equal(map.environments[0].domains.some(domain => domain.id === "project-validation"), false);
+    const status = await readCurrentProjectTestStatus(projectKey);
+    assert.equal(status.state, "untested");
+    assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
+    await assert.rejects(runProjectTests(projectKey, { kind: "project" }), /没有登记测试项，没有可自动执行项/u);
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-manual-only-catalog", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "只有人工项目测试项时当前自动状态不伪造运行结果，自动运行入口明确说明没有自动化条目。" },
+  import.meta.url,
+  "manual-only catalogs stay out of automated run results",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-manual-only-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `manual-only-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey, "manual");
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+    const status = await readCurrentProjectTestStatus(projectKey);
+    assert.equal(status.state, "untested");
+    assert.equal(status.summary.total, 0);
+    assert.equal(status.manualEntries.length, 1);
+    assert.equal(status.manualEntries[0].id, "manual-project-fixture");
+    await assert.rejects(runProjectTests(projectKey, { kind: "project" }), /只有人工测试项，没有可自动执行项/u);
+    assert.deepEqual(await listProjectTestRuns(projectKey), []);
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-history-without-current-catalog", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "移除当前 Test JSON 后历史运行仍可读取；当前状态回到未测且 0 个自动用例，不复用历史通过状态。" },
+  import.meta.url,
+  "historical runs remain readable after the current Test JSON is removed",
+  async t => {
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-history-no-catalog-"));
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const projectKey = `history-empty-${randomUUID()}`;
+    const fixture = await createFixture(projectsRoot, projectKey);
+    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
+    t.after(async () => {
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(fixture.reportDirectory, { recursive: true, force: true });
+      await rm(projectsRoot, { recursive: true, force: true });
+    });
+    const report = await runProjectTests(projectKey, { kind: "project" });
+    assert.equal(report.state, "passed");
+    await rm(path.join(projectsRoot, projectKey, ".Superwork/test.json"));
+    const current = await readCurrentProjectTestStatus(projectKey);
+    assert.equal(current.state, "untested");
+    assert.deepEqual(current.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
+    const historical = await readProjectTestRun(projectKey, report.runId);
+    assert.equal(historical.state, "passed");
   },
 );
 

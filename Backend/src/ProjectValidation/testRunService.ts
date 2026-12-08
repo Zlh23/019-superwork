@@ -88,9 +88,8 @@ export async function isGeneratedTestFilePresent(projectDirectory: string, file:
 type ResolvedCatalogEntry = NonNullable<ReturnType<typeof testCatalogEntries>[number]>;
 
 function testCatalogEntries(snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>) {
-  const domain = snapshot.environments.flatMap(environment => environment.domains).find(item => item.id === "project-validation");
-  if (!domain?.testCatalog) throw new Error("ProjectValidation 缺少结构化测试目录");
-  return [...domain.testCatalog.interfaces, ...domain.testCatalog.domains, ...domain.testCatalog.environments, ...domain.testCatalog.project];
+  const catalog = snapshot.testCatalog;
+  return catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project] : [];
 }
 
 async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
@@ -116,16 +115,15 @@ async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope):
     for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
   } else {
     scopeTargets.add(`${scope.kind}:${scope.id}`);
-    if (!snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)))) {
+    const internal = snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)));
+    const external = snapshot.project.projectGraph.externalEnvironments.some(environment => environment.interfaces.some(contract => contract.id === scope.id));
+    if (!internal && !external) {
       throw new Error(`找不到 Interface：${scope.id}`);
     }
   }
 
   const selected = testCatalogEntries(snapshot).filter(entry => scope.kind === "project"
     || entry.targets.some(target => scopeTargets.has(`${target.kind}:${target.id}`)));
-  if (!selected.length) throw new Error(scope.kind === "project"
-    ? `项目「${projectKey}」没有登记测试目录`
-    : `目标「${scope.id}」没有登记测试目录`);
   return { projectDirectory, entries: selected };
 }
 
@@ -220,6 +218,12 @@ async function executeCatalogEntry(projectDirectory: string, projectKey: string,
 
 export async function runProjectTests(projectKey: string, scope: TestRunScope, limits: ProjectTestExecutionLimits = {}): Promise<TestRunReport> {
   const { projectDirectory, entries } = await resolveTestScopeEntries(projectKey, scope);
+  const automatedEntries = entries.filter(entry => entry.execution === "automated");
+  if (automatedEntries.length === 0) {
+    throw new Error(entries.length
+      ? "所选范围只有人工测试项，没有可自动执行项；请按条目中的验证方式人工检查并单独记录证据。"
+      : "所选范围没有登记测试项，没有可自动执行项。可在 Project 测试目录登记自动化条目后运行。");
+  }
   const sourceState = await captureTestSourceFingerprints(projectKey);
   const runId = randomUUID();
   const startedAt = new Date().toISOString();
@@ -230,17 +234,8 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope, l
   const maxEntryMs = limits.maxEntryMs ?? MAX_ENTRY_MS;
   const runDeadline = Date.now() + maxRunMs;
   let timedOut = false;
-  for (const entry of entries) {
+  for (const entry of automatedEntries) {
     const sourceScopes = entry.targets.map(target => `${target.kind}:${target.id}`);
-    if (entry.execution === "manual") {
-      cases.push({
-        testId: entry.id, title: entry.title, state: "untested", expectedOutput: entry.expectedOutput,
-        actualOutput: "这是人工测试；项目测试执行器不会自动运行。", targetIds: entry.targets.map(target => target.id),
-        sourceScopes, requiresReview: false, review: { state: "not-required" },
-        events: [{ type: "test:untested", message: "这是人工测试；项目测试执行器不会自动运行。", at: new Date().toISOString() }],
-      });
-      continue;
-    }
     const remaining = runDeadline - Date.now();
     if (remaining <= 0) {
       timedOut = true;
@@ -549,11 +544,9 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   const supersededGeneratedIds = new Set<string>();
   const retiredGeneratedIds = new Set<string>();
   const generatedFilePresence = new Map<string, Promise<boolean>>();
-  const validationDomain = snapshot.environments.flatMap(environment => environment.domains).find(domain => domain.id === "project-validation");
-  const catalogEntries = validationDomain?.testCatalog
-    ? [...validationDomain.testCatalog.interfaces, ...validationDomain.testCatalog.domains, ...validationDomain.testCatalog.environments, ...validationDomain.testCatalog.project]
-    : [];
-  const currentCatalogIds = new Set(catalogEntries.map(entry => entry.id));
+  const catalog = snapshot.testCatalog;
+  const catalogEntries = catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project] : [];
+  const currentCatalogIds = new Set(catalogEntries.filter(entry => entry.execution === "automated").map(entry => entry.id));
   const currentGeneratedFiles = new Set(catalogEntries
     .filter(entry => entry.execution === "automated")
     .flatMap(entry => entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file).replace(/^\.\//u, ""))));
@@ -628,7 +621,10 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
   for (const testCase of cases) summary[testCase.state] += 1;
   const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
-  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases };
+  const manualEntries = catalogEntries.filter(entry => entry.execution === "manual").map(entry => ({
+    id: entry.id, title: entry.title, targets: entry.targets, verification: entry.verification, expectedOutput: entry.expectedOutput,
+  }));
+  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases, manualEntries };
 }
 
 export function resolveCurrentTestCase(result: TestCaseResult, recorded: TestSourceFingerprints, current: TestSourceFingerprints, observedAt: string): TestCaseResult {
@@ -649,6 +645,7 @@ export function selectCurrentTestStatus(
 ) {
   const targetIds = options.targetIds ? new Set(options.targetIds) : null;
   const filtered = targetIds ? status.cases.filter(testCase => testCase.targetIds.some(id => targetIds.has(id))) : status.cases;
+  const manualEntries = (status.manualEntries ?? []).filter(entry => !targetIds || entry.targets.some(target => targetIds.has(target.id)));
   const offset = Math.max(0, options.offset ?? 0);
   const limit = Math.max(1, Math.min(50, options.limit ?? 20));
   const summary = targetIds ? {
@@ -682,6 +679,7 @@ export function selectCurrentTestStatus(
     offset,
     nextOffset: offset + cases.length < filtered.length ? offset + cases.length : null,
     cases,
+    manualEntries,
   };
 }
 

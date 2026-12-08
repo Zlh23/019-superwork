@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { FREE_PORT_LAYOUT_ALGORITHM, freePortLayoutSnapshotKey } from "@021/frontend-engine-ui";
+import { FREE_PORT_LAYOUT_ALGORITHM, freePortLayoutCacheKey, freePortLayoutSnapshotKey } from "@021/frontend-engine-ui";
 import { superworkTest } from "../testKit.mjs";
 import { environmentFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/environmentFreePortGraph.ts";
 import { projectFreePortGraph } from "../../src/ProjectExplorer/graphAdapters/projectFreePortGraph.ts";
@@ -102,12 +102,13 @@ superworkTest(
   import.meta.url,
   "Project 与 Environment 使用 Algorithm B 输入指纹和持久缓存",
   async () => {
-    assert.equal(FREE_PORT_LAYOUT_ALGORITHM, "021-algorithm-b-gpu-v1");
+    assert.equal(FREE_PORT_LAYOUT_ALGORITHM, "021-algorithm-b-gpu-v7");
     const snapshot = await loadSuperworkProject({ projectName: "019-superwork", includeSourceLineCounts: false });
     assert.ok(snapshot.environments.length > 0, "The project must expose Environment graphs for regression acceptance");
     const assertLayoutCache = async (scope, graph, label) => {
-      const key = freePortLayoutSnapshotKey(graph);
-      const query = new URLSearchParams({ name: "019-superwork", scope, key });
+      const snapshotKey = freePortLayoutSnapshotKey(graph);
+      const cacheKey = freePortLayoutCacheKey(graph);
+      const query = new URLSearchParams({ name: "019-superwork", scope, cacheKey, snapshotKey });
       const response = await fetch(`http://127.0.0.1:9666/api/project/layout-cache?${query}`, { cache: "no-store" });
       assert.equal(response.ok, true, `${label} layout cache endpoint returned HTTP ${response.status}`);
       const body = await response.json();
@@ -116,7 +117,8 @@ superworkTest(
         assert.equal(body.snapshot, null, `${label} cache miss must not expose a stale Algorithm A snapshot`);
         return;
       }
-      assert.equal(body.snapshot?.key, key, `${label} persisted snapshot must match the Algorithm B graph input`);
+      assert.equal(body.snapshot?.key, snapshotKey, `${label} persisted snapshot must match the Algorithm B graph input`);
+      assert.equal(body.status?.key, cacheKey, `${label} cache state must match the shared versioned cache identity`);
       const geometry = body.snapshot?.result?.optimized?.geometryChecks;
 
       assert.ok(geometry, `${label} Algorithm B must return hard-geometry diagnostics`);

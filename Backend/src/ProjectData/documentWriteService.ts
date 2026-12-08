@@ -29,7 +29,7 @@ import {
 import type { SuperworkProjectData } from "./localWorkspaceContract";
 import { emptyRoadmapDocument } from "./roadmapContract";
 
-export type DocumentKind = "project" | "environment" | "domain";
+export type DocumentKind = "project" | "environment" | "domain" | "test";
 
 export type DocumentRevision = {
   projectKey: string;
@@ -60,6 +60,7 @@ export type DocumentUpdateResult = {
 
 export type EntityTarget =
   | { kind: "project"; id: "project" }
+  | { kind: "test"; id: "test" }
   | { kind: "environment"; id: string }
   | { kind: "domain"; id: string }
   | { kind: "data" | "feature"; domainId: string; id: string }
@@ -136,6 +137,7 @@ function assertDocumentIdentity(kind: DocumentKind, id: string, content: unknown
     }
     return;
   }
+  if (kind === "test" && id !== "test") throw new DocumentValidationError("Test 文档 ID 必须为 test");
   if (content.id !== id) {
     throw new DocumentValidationError(`${kind} 文档 id「${String(content.id)}」与目标 id「${id}」不一致`);
   }
@@ -239,6 +241,7 @@ async function readProjectSnapshotUnlocked(
   const documents: DocumentRevision[] = [
     await readDocumentUnlocked({ projectKey, kind: "project", id: "project" }),
   ];
+  if (snapshot.testCatalog) documents.push(await readDocumentUnlocked({ projectKey, kind: "test", id: "test" }));
   for (const environment of snapshot.environments) {
     documents.push(await readDocumentUnlocked({ projectKey, kind: "environment", id: environment.id }));
     for (const domain of environment.domains) {
@@ -250,6 +253,7 @@ async function readProjectSnapshotUnlocked(
 
 function documentRefForTarget(target: EntityTarget): { kind: DocumentKind; id: string } {
   if (target.kind === "project") return { kind: "project", id: "project" };
+  if (target.kind === "test") return { kind: "test", id: "test" };
   if (target.kind === "environment") return { kind: "environment", id: target.id };
   if (target.kind === "domain") return { kind: "domain", id: target.id };
   if (target.kind === "interface" && "externalEnvironmentId" in target) return { kind: "project", id: "project" };
@@ -262,6 +266,7 @@ function documentRefForTarget(target: EntityTarget): { kind: DocumentKind; id: s
 function targetRecord(document: unknown, target: EntityTarget): Record<string, unknown> {
   if (!isRecord(document)) throw new DocumentValidationError("目标文档必须是 JSON 对象");
   if (target.kind === "project") return document;
+  if (target.kind === "test") return document;
   if (target.kind === "environment") return document;
   if (target.kind === "domain") return document;
   if (target.kind === "interface" && "externalEnvironmentId" in target) {
@@ -285,8 +290,9 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
+    case "test": return new Set(["testCatalog"]);
     case "environment": return new Set(["name", "introduction", "dependencies"]);
-    case "domain": return new Set(["name", "intro", ...(target.id === "project-validation" ? ["testCatalog"] : [])]);
+    case "domain": return new Set(["name", "intro"]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
     case "feature": return new Set(["title", "sections"]);
     case "interface": return new Set(["title", "subtitle", "descriptionMarkdown", "operations"]);
@@ -303,6 +309,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       startupInstructionsMarkdown: record.startupInstructionsMarkdown,
     };
   }
+  if (target.kind === "test") return { id: record.id, testCatalog: record.testCatalog };
   if (target.kind === "environment") {
     return { id: record.id, name: record.name, introduction: record.introduction, dependencies: record.dependencies, domainIds: record.domainIds };
   }
@@ -315,7 +322,6 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       data: Array.isArray(record.data) ? record.data.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       features: Array.isArray(record.features) ? record.features.filter(isRecord).map(item => ({ id: item.id, title: item.title })) : [],
       interfaces: Array.isArray(record.interfaces) ? record.interfaces.filter(isRecord).map(item => ({ id: item.id, title: item.title, subtitle: item.subtitle })) : [],
-      ...(isRecord(record.testCatalog) ? { testCatalog: record.testCatalog } : {}),
     };
   }
   return record;
@@ -344,6 +350,7 @@ async function readProjectMapUnlocked(
       name: snapshot.project.name,
       environmentIds: environments.map(environment => environment.id),
     },
+    ...(snapshot.testCatalog ? { testCatalog: snapshot.testCatalog } : {}),
     environments: environments.map(environment => ({
       id: environment.id,
       name: environment.name,
@@ -378,7 +385,9 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
   const ref = documentRefForTarget(target);
   const document = await readDocumentUnlocked({ projectKey, ...ref });
   let source = document.content;
-  if (target.kind === "interface" && "externalEnvironmentId" in target) {
+  if (target.kind === "test") {
+    source = document.content;
+  } else if (target.kind === "interface" && "externalEnvironmentId" in target) {
     source = targetRecord(source, target);
   } else if (target.kind === "domain" || target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
     if (target.kind === "domain") {
@@ -393,7 +402,6 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
         data: domain.data,
         features: domain.features,
         interfaces: domain.interfaces,
-        ...(domain.testCatalog ? { testCatalog: domain.testCatalog } : {}),
       };
     } else {
       if (!isRecord(source)) throw new DocumentValidationError("Domain 文档必须是 JSON 对象");
@@ -421,6 +429,10 @@ async function readEntityContextUnlocked(projectKey: string, target: EntityTarge
   let domainIds: Set<string>;
   if (target.kind === "project") {
     entity = conciseEntity(target, snapshot.project);
+    domainIds = new Set(allDomains.map(domain => domain.id));
+  } else if (target.kind === "test") {
+    const document = await readDocumentUnlocked({ projectKey, kind: "test", id: "test" });
+    entity = conciseEntity(target, document.content);
     domainIds = new Set(allDomains.map(domain => domain.id));
   } else if (target.kind === "environment") {
     const environment = snapshot.environments.find(item => item.id === target.id);
@@ -485,7 +497,16 @@ async function applyProjectPatchLocked(
     const key = `${ref.kind}:${ref.id}`;
     const existing = documents.get(key);
     if (existing) return existing.content as Record<string, unknown>;
-    const current = ref.kind === "project"
+    const current = ref.kind === "test"
+      ? await (async () => {
+        const projectDir = await resolveProjectDirectory(projectKey);
+        const relativePath = documentRelativePath(ref.kind, ref.id);
+        const content = await readRawDocumentIfExists(projectDir, relativePath);
+        return content === undefined
+          ? { revision: null, relativePath: `.Superwork/${relativePath}`, content: { schemaVersion: 1, id: "test" } }
+          : { revision: documentContentRevision(content), relativePath: `.Superwork/${relativePath}`, content };
+      })()
+      : ref.kind === "project"
       ? await (async () => {
         const projectDir = await resolveProjectDirectory(projectKey);
         const relativePath = documentRelativePath(ref.kind, ref.id);
@@ -642,7 +663,7 @@ async function applyProjectPatchLocked(
       let entity: Record<string, unknown>;
       if (change.target.kind === "environment") entity = content;
       else if (change.target.kind === "domain") entity = content;
-      else if (change.target.kind === "project") entity = content;
+      else if (change.target.kind === "project" || change.target.kind === "test") entity = content;
       else entity = targetRecord(content, change.target);
       if (!allowedFields(change.target).has(change.field)) {
         throw new DocumentValidationError(`不允许修改 ${change.target.kind} 的字段 ${change.field}`);

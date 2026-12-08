@@ -20,7 +20,7 @@ export const documentStructureRules: DocumentStructureRule[] = [
     id: "root-layout",
     title: "项目目录与 Environment",
     summary: "核对项目根目录与已登记 Environment 是否一一对应。",
-    checks: "Environment 同名目录、根目录中的额外项目项，以及 Agent Markdown 是否存在。",
+    checks: "Environment 同名目录、Ref 参考资料目录、根目录中的额外项目项，以及 Agent Markdown 是否存在。",
     impact: "目录与文档不一致时，项目边界和 Agent 的项目约定无法被可靠识别。",
     matches: message => /项目根目录|Environment 文件夹|Environment「.*」对应的根目录项|缺少与 Environment/.test(message),
   },
@@ -51,10 +51,10 @@ export const documentStructureRules: DocumentStructureRule[] = [
   {
     id: "test-catalog",
     title: "项目测试目录引用",
-    summary: "核对项目测试条目引用的目标和测试文件。",
-    checks: "测试目标必须存在，登记的自动化测试文件必须位于项目工作目录内，并在项目根目录范围内可读取。",
+    summary: "校验独立 Test JSON 中的项目测试条目和引用。",
+    checks: "四组条目的目标必须指向有效稳定 ID；自动化文件位于 Environment 根大小写精确的 Test/，workingDirectory 指向所属 Environment 根。",
     impact: "无效引用会让测试目录无法定位实际验证对象或执行文件。",
-    matches: message => /ProjectValidation 测试条目/.test(message),
+    matches: message => /Project 测试条目/.test(message),
   },
   {
     id: "document-contract",

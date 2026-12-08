@@ -59,7 +59,6 @@ export type SuperworkDomain = {
   data: SuperworkData[];
   features: SuperworkFeature[];
   interfaces: SuperworkInterface[];
-  testCatalog?: TestCatalog;
 };
 export type ProjectGraphEnvironment = { id: string; name: string };
 export type ProjectGraphExternalInterface = Omit<SuperworkInterface, "scope"> & {
@@ -114,6 +113,7 @@ export type SuperworkEnvironment = {
 export type SuperworkProjectData = {
   project: { id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };
   environments: SuperworkEnvironment[];
+  testCatalog?: TestCatalog;
   rootErrors: string[];
   rootWarnings: string[];
 };
