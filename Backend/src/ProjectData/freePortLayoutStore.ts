@@ -1,13 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveProjectDirectory } from "./localWorkspaceData";
 import { FREE_PORT_LAYOUT_ENGINE_VERSION } from "./freePortLayoutIdentity";
 
 const MAX_LAYOUT_BYTES = 8 * 1024 * 1024;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const dataRoot = () => path.join(process.env.XDG_DATA_HOME || path.join(homedir(), ".local", "share"), "superwork", "graph-layouts");
 
 export type PersistedFreePortLayout = { cacheKey: string; snapshot: { key: string; result: { initial: unknown; optimized: unknown } } };
 
@@ -22,9 +20,15 @@ function isLayoutSnapshot(value: unknown): value is PersistedFreePortLayout {
 }
 
 async function layoutFile(projectKey: string, scope: string) {
-  await resolveProjectDirectory(projectKey);
+  const projectRoot = await resolveProjectDirectory(projectKey);
   if (!scope.trim() || scope.length > 300) throw new Error("布局缓存 scope 无效");
-  return path.join(dataRoot(), digest(projectKey).slice(0, 24), `${digest(`${FREE_PORT_LAYOUT_ENGINE_VERSION}:${scope}`)}.json`);
+  const superworkRoot = await realpath(path.join(projectRoot, ".Superwork"));
+  if (superworkRoot !== projectRoot && !superworkRoot.startsWith(`${projectRoot}${path.sep}`)) throw new Error("Superwork 布局目录不能离开项目目录");
+  const directory = path.join(superworkRoot, "layouts", FREE_PORT_LAYOUT_ENGINE_VERSION);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const resolvedDirectory = await realpath(directory);
+  if (resolvedDirectory !== superworkRoot && !resolvedDirectory.startsWith(`${superworkRoot}${path.sep}`)) throw new Error("布局快照路径不能离开 Superwork 目录");
+  return path.join(resolvedDirectory, `${digest(scope)}.json`);
 }
 
 export async function readFreePortLayout(projectKey: string, scope: string): Promise<PersistedFreePortLayout | null> {
