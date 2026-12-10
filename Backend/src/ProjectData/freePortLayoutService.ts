@@ -218,7 +218,7 @@ async function pump(): Promise<void> {
   } finally { pumpRunning = false; }
 }
 
-async function syncCatalog(): Promise<void> {
+async function syncCatalog(refreshLayouts = true): Promise<void> {
   let projects;
   try { projects = await listLocalProjects(); } catch { return; }
   const projectRoot = path.resolve(process.env.SUPERWORK_PROJECTS_ROOT || path.resolve(process.cwd(), "../.."));
@@ -232,7 +232,7 @@ async function syncCatalog(): Promise<void> {
     try {
       const root = await resolveProjectDirectory(project.id, projectRoot);
       watchProjectMetadata(project.id, root);
-      await refreshProjectLayouts(project.id);
+      if (refreshLayouts) await refreshProjectLayouts(project.id);
     } catch { /* Invalid projects are surfaced by the workspace API. */ }
   }
 }
@@ -246,7 +246,10 @@ export function startFreePortLayoutService(): void {
       if (eventType === "rename") void syncCatalog();
     });
   } catch { /* Initial project scan still covers the configured root. */ }
-  void syncCatalog();
+  // Keep startup responsive after a shared layout-input change. Reconcile a
+  // project's snapshots when that project is opened or its metadata changes,
+  // rather than queuing every workspace graph before the UI can use one.
+  void syncCatalog(false);
 }
 
 export function getFreePortLayoutJobStatus(projectKey: string, scope: string, key: string): FreePortLayoutJobStatus {
