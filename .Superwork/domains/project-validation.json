@@ -474,7 +474,7 @@
       "id": "project-validation-test-runs",
       "title": "项目测试控制与查询 MCP",
       "subtitle": "run_project_tests / read_current_project_test_status / list_project_test_runs / read_project_test_run / resolve_test_review",
-      "descriptionMarkdown": "## 描述\n外部 Agent 通过 Backend Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测。运行报告独立存储于 Frontend/test-results/superwork-runs/<projectKey>/<runId>.json；当前 Plan 与上一已发布版本的报告保留，版本窗口推进时旧报告和索引引用清理。MCP 默认分页且省略原始事件。",
+      "descriptionMarkdown": "## 描述\n外部 Agent 通过 Backend Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测。完整 Project 运行同时作为当前登记测试文件的权威用例清单；已迁移到稳定 Superwork ID 的文件不会继续显示旧 file#title 用例。运行报告独立存储于 Frontend/test-results/superwork-runs/<projectKey>/<runId>.json；当前 Plan 与上一已发布版本的报告保留，版本窗口推进时旧报告和索引引用清理。MCP 默认分页且省略原始事件。",
       "operations": [
         {
           "name": "run_project_tests",

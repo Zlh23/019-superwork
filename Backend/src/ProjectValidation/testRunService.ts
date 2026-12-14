@@ -48,6 +48,44 @@ function isReport(value: unknown): value is TestRunReport {
   return testRunReportSchema.safeParse(value).success;
 }
 
+export function selectLatestGeneratedIdsByFile(reports: Array<TestRunReport | null>, currentGeneratedFiles: Set<string>): Map<string, Set<string>> {
+  const generatedInventoryReportsByFile = new Map<string, TestRunReport>();
+  for (const report of reports) {
+    if (!report?.complete) continue;
+    for (const testCase of report.cases) {
+      if (!testCase.file || !testCase.title || testCase.testId !== `${testCase.file}#${testCase.title}`) continue;
+      const previous = generatedInventoryReportsByFile.get(testCase.file);
+      if (!previous || report.startedAt > previous.startedAt || (report.startedAt === previous.startedAt && report.runId > previous.runId)) {
+        generatedInventoryReportsByFile.set(testCase.file, report);
+      }
+    }
+  }
+
+  const latestProjectInventory = reports
+    .filter((report): report is TestRunReport => Boolean(report?.complete && report.scope.kind === "project"))
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt) || right.runId.localeCompare(left.runId))[0];
+  if (latestProjectInventory) {
+    for (const registeredFile of currentGeneratedFiles) {
+      const matchingFiles = new Set(latestProjectInventory.cases
+        .filter(testCase => testCase.file && (testCase.file === registeredFile
+          || testCase.file.endsWith(`/${registeredFile}`)
+          || registeredFile.endsWith(`/${testCase.file}`)))
+        .map(testCase => testCase.file!));
+      for (const file of matchingFiles) generatedInventoryReportsByFile.set(file, latestProjectInventory);
+      // A complete Project run is authoritative even when a registered file
+      // now reports only stable Superwork IDs rather than generated IDs.
+      generatedInventoryReportsByFile.set(registeredFile, latestProjectInventory);
+    }
+  }
+
+  return new Map([...generatedInventoryReportsByFile].map(([file, report]) => [
+    file,
+    new Set(report.cases
+      .filter(testCase => testCase.file === file && testCase.title && testCase.testId === `${file}#${testCase.title}`)
+      .map(testCase => testCase.testId)),
+  ]));
+}
+
 function isWithinDirectory(root: string, candidate: string): boolean {
   return candidate === root || candidate.startsWith(`${root}${path.sep}`);
 }
@@ -581,23 +619,7 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
     ...snapshot.environments.flatMap(environment => environment.domains.map(domain => `domain:${domain.id}`)),
     ...snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(contract => `interface:${contract.id}`))),
   ]);
-  const generatedInventoryReportsByFile = new Map<string, TestRunReport>();
-  for (const report of reports) {
-    if (!report?.complete) continue;
-    for (const testCase of report.cases) {
-      if (!testCase.file || !testCase.title || testCase.testId !== `${testCase.file}#${testCase.title}`) continue;
-      const previous = generatedInventoryReportsByFile.get(testCase.file);
-      if (!previous || report.startedAt > previous.startedAt || (report.startedAt === previous.startedAt && report.runId > previous.runId)) {
-        generatedInventoryReportsByFile.set(testCase.file, report);
-      }
-    }
-  }
-  const latestGeneratedIdsByFile = new Map([...generatedInventoryReportsByFile].map(([file, report]) => [
-    file,
-    new Set(report.cases
-      .filter(testCase => testCase.file === file && testCase.title && testCase.testId === `${file}#${testCase.title}`)
-      .map(testCase => testCase.testId)),
-  ]));
+  const latestGeneratedIdsByFile = selectLatestGeneratedIdsByFile(reports, currentGeneratedFiles);
   for (const report of reports) {
     if (!report) continue;
     for (const testCase of report.cases) {

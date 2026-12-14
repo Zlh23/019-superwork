@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { checkTestRunForTag } from "../../scripts/test-run-gate.mjs";
-import { isGeneratedTestFilePresent, previewTestOutput, readProjectTestRun, resolveCurrentTestCase, resolveTestScopeFiles, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "../../../Backend/src/ProjectValidation/testRunService.ts";
+import { isGeneratedTestFilePresent, previewTestOutput, readProjectTestRun, resolveCurrentTestCase, resolveTestScopeFiles, selectCurrentTestStatus, selectLatestGeneratedIdsByFile, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "../../../Backend/src/ProjectValidation/testRunService.ts";
 import { POST as receiveTestRun } from "../../../Backend/src/http/routes/test-runs/route.ts";
 import { superworkTest } from "../testKit.mjs";
 
@@ -233,6 +233,31 @@ superworkTest(
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  },
+);
+
+superworkTest(
+  { testId: "test-interface-project-validation-retired-generated-cases-on-stable-id-migration", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "完整项目运行会为当前目录中改用稳定 Superwork ID 的测试文件建立空生成用例清单，从而从当前状态中移除旧 file#title 项。" },
+  import.meta.url,
+  "complete project inventory retires generated cases after stable-ID migration",
+  () => {
+    const file = "Frontend/Test/features/projectGraphLayout.test.mjs";
+    const olderGeneratedRun = {
+      runId: "old-generated-run-00000001",
+      startedAt: "2026-10-01T00:00:00.000Z",
+      complete: true,
+      scope: { kind: "project" },
+      cases: [{ file, title: "removed case", testId: `${file}#removed case` }],
+    };
+    const latestStableIdRun = {
+      runId: "new-stable-run-00000001",
+      startedAt: "2026-10-02T00:00:00.000Z",
+      complete: true,
+      scope: { kind: "project" },
+      cases: [{ file, title: "current registered case", testId: "test-domain-project-graph-layout" }],
+    };
+    const inventory = selectLatestGeneratedIdsByFile([olderGeneratedRun, latestStableIdRun], new Set([file]));
+    assert.deepEqual(inventory.get(file), new Set());
   },
 );
 
