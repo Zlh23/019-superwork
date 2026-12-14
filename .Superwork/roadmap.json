@@ -258,9 +258,9 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.9",
+      "tag": "alpha-2.10",
       "summary": "持续改进环境图布局",
-      "overview": "alpha-2.8 已发布。alpha-2.9 继续完成 Environment 图布局首个有效快照及时显示、受限搜索与持续优化、持久化和浏览器验收。",
+      "overview": "alpha-2.9 已发布。alpha-2.10 保留未完成的 Environment 布局优化与 Data 详情字段布局任务，继续完成图布局持久化验收和字段差异视觉复核。",
       "milestoneIds": [
         "project-graph-layout-quality",
         "data-detail-presentation",
@@ -364,92 +364,6 @@
             "版本比较状态下的字段/描述差异视觉复核仍未进行；本轮未运行自动化测试。任务保持进行中。",
             "列宽拖动与初始高度复核：019 Chrome 选中 ProjectData / RoadmapDocument（17 行字段，表格宽 463px）。初始列宽约为名称 26.8%、类型 26.5%、必填 9.6%、说明 37.1%；拖动名称/类型分隔线后变为 34.4%/18.9%，总宽保持不变，最后一行仍可通过 Data 详情滚动查看。固定布局与内容自适应初始比例使同一表格高度由约 4470px 降为约 1551px。浏览器人工验收。",
             "字段差异/描述差异在版本比较模式下的视觉检查未做；本轮未运行自动化测试，任务保持进行中。"
-          ]
-        },
-        {
-          "id": "align-021-freeport-node-titles",
-          "title": "修正 021 FreePort 长标题对齐与节点宽度",
-          "details": "019 依赖的 021 FreePortGraphCanvas 将标题和输出数量圆标作为同一行整体居中，长标题视觉偏左，且保守过量的文字宽度估算使节点被撑宽。更新 021 源项目后，把 vendored 021 引用更新到已推送提交，并在当前 019 项目图中核对。",
-          "milestoneIds": [
-            "project-graph-layout-quality"
-          ],
-          "acceptanceCriteria": [
-            "FreePort Node 标题按节点中心对齐，输出数量圆标固定在标题行右侧。",
-            "标题宽度估算贴合当前字体实际宽度，减少长标题节点的多余宽度，且不裁切端口内容。",
-            "021 源项目变更已推送，019 vendored 指针使用该提交。",
-            "当前项目图与 Environment 图中短标题和长标题居中，节点宽度正常。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "environment",
-              "id": "frontend"
-            }
-          ],
-          "acceptanceEvidence": [
-            "021 源项目修复已推送至 feature/transparent-scrollbars，最终源提交 b8beb4c；019 当前分支 work/adaptive-graph-space-layout 已推送 vendored 指针更新提交 9732150。",
-            "Backend 启动不再预先排入工作区全部项目图；按项目访问或文档变化刷新布局，避免 021 共享测量改动阻塞无关项目。实现提交 32c006a。",
-            "浏览器人工验收：在 019 当前 024 ModuCut 页面确认 Project 图及 Linux 前端 Environment 图均完成布局、0 个交叉；021 长标题居中，计数圆标留白约 6px，节点边框紧凑且标题与端口不重叠。此次未运行自动化测试。"
-          ]
-        },
-        {
-          "id": "superwork-mcp-read-write-granularity",
-          "title": "降低 Superwork MCP 的读取与修改颗粒度",
-          "details": "为项目地图、路线图和测试目录增加小范围读取与分页；默认精简证据和全量数据；为任务及里程碑提供稳定 ID 的原子修改。",
-          "milestoneIds": [
-            "superwork-mcp-granular-access"
-          ],
-          "acceptanceCriteria": [
-            "项目地图默认只返回项目、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细按需读取。",
-            "路线图可按 ID 读取单个里程碑或任务，任务列表可筛选分页；验收证据默认省略并支持摘要或分页。",
-            "测试目录可按目标和 ID 读取、筛选、分页，修改单条测试记录无需替换全目录。",
-            "路线图支持稳定 ID 的单项和原子批量操作；合并、删除、重排后引用有效，失败不产生部分写入。",
-            "默认写入响应只返回变更摘要，不回显完整路线图或测试目录。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "environment",
-              "id": "backend"
-            },
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "feature",
-              "domainId": "project-data",
-              "id": "project-roadmap-records"
-            },
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "superwork-mcp-api"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            },
-            {
-              "kind": "interface",
-              "id": "superwork-mcp-api"
-            }
-          ],
-          "acceptanceEvidence": [
-            "完整 Project 自动化验收（2026-12-14）：Run ID f8badb8c-7966-4609-a96f-d0766ad98b07，source commit 4a07dba05751c536caee0f57e7a1035374b7731c；39/39 通过，0 失败，0 未测。报告覆盖 Superwork MCP 接口和 ProjectData Domain，包含新增 mcpGranularity 测试。",
-            "Backend 与 Frontend `tsc --noEmit` 均在 source commit 4a07dba 通过。新增自动化检查用 500 条长历史验收记录证明默认任务读取省略证据，显式完整读取响应至少大 100 倍；同时验证按 ID 重排后更新命中原任务，失败的里程碑删除不写入部分状态。"
           ]
         }
       ]
