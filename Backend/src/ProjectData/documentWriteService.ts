@@ -69,6 +69,7 @@ export type EntityTarget =
 
 export type ProjectPatch =
   | { op: "set_field"; target: EntityTarget; field: string; value: unknown }
+  | { op: "replace_test_catalog"; testCatalog: { interfaces: unknown[]; domains: unknown[]; environments: unknown[]; project: unknown[] } }
   | {
       op: "set_entity_item_fields";
       domainId: string;
@@ -551,6 +552,13 @@ async function applyProjectPatchLocked(
   };
 
   for (const change of changes) {
+    if (change.op === "replace_test_catalog") {
+      const testDocument = await loadForPatch({ kind: "test", id: "test" });
+      testDocument.testCatalog = structuredClone(change.testCatalog);
+      touched.push({ op: change.op, testEntryCount: Object.values(change.testCatalog).reduce((total, entries) => total + entries.length, 0) });
+      continue;
+    }
+
     if (change.op === "add_environment") {
       const id = change.environment.id.trim();
       const name = change.environment.name.trim();

@@ -70,6 +70,7 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
     "read_entity",
     "read_project_map",
     "read_project_test_run",
+    "read_project_tests",
     "resolve_test_review",
     "run_project_tests",
     "search_project",
@@ -98,7 +99,8 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   });
   const compactMap = JSON.parse((await readJsonRpc(compactMapResponse)).result.content[0].text);
   assert.equal("graph" in compactMap, false);
-  assert.equal("interfaces" in compactMap.environments[0].domains[0], false);
+  assert.ok(Array.isArray(compactMap.environments[0].domains[0].interfaces));
+  assert.equal("testCatalog" in compactMap, false);
 
   const scopedMapResponse = await mcpPost(handler, {
     jsonrpc: "2.0", id: 6, method: "tools/call",
@@ -163,23 +165,21 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
   const projectDocumentPath = path.join(destination, ".Superwork/test.json");
   const originalText = await readFile(projectDocumentPath, "utf8");
   const originalCatalog = JSON.parse(originalText).testCatalog;
-  const readTestEntity = (await readJsonRpc(await mcpPost(createMcpHandler(server => { registerSuperworkMcpTools(server); }, {
+  const fullCatalogRead = (await readJsonRpc(await mcpPost(createMcpHandler(server => { registerSuperworkMcpTools(server); }, {
     serverInfo: { name: "019-superwork-test-entity-read", version: "0.0.0" },
   }), {
     jsonrpc: "2.0", id: 39, method: "tools/call",
-    params: { name: "read_entity", arguments: { projectKey, target: { kind: "test", id: "test" } } },
+    params: { name: "read_project_map", arguments: { projectKey, includeTestCatalog: true } },
   }))).result;
-  assert.equal(readTestEntity.isError, false);
-  assert.deepEqual(JSON.parse(readTestEntity.content[0].text).entity.testCatalog, originalCatalog);
+  assert.equal(fullCatalogRead.isError, false);
+  assert.deepEqual(JSON.parse(fullCatalogRead.content[0].text).testCatalog, originalCatalog);
   const handler = createMcpHandler(server => { registerSuperworkMcpTools(server); registerProjectValidationTestTools(server); }, {
     serverInfo: { name: "019-superwork-catalog-path-test", version: "0.0.0" },
   });
   const callPatch = async (id, catalog) => {
     const response = await mcpPost(handler, {
       jsonrpc: "2.0", id, method: "tools/call",
-      params: { name: "apply_project_patch", arguments: { projectKey, changes: [{
-        op: "set_field", target: { kind: "test", id: "test" }, field: "testCatalog", value: catalog,
-      }] } },
+      params: { name: "apply_project_patch", arguments: { projectKey, changes: [{ op: "replace_test_catalog", testCatalog: catalog }] } },
     });
     return (await readJsonRpc(response)).result;
   };
@@ -233,7 +233,7 @@ test("无 ProjectValidation Domain 的项目可通过 MCP 登记、读取和查�
     verification: "Check the project behavior manually.", expectedOutput: "The project behavior matches its acceptance criteria.", files: [], execution: "manual",
   }] };
   const patchResult = await call(1, "apply_project_patch", { projectKey, changes: [
-    { op: "set_field", target: { kind: "test", id: "test" }, field: "testCatalog", value: catalog },
+    { op: "replace_test_catalog", testCatalog: catalog },
   ] });
   assert.equal(patchResult.isError, false);
   const statusResult = await call(2, "read_current_project_test_status", { projectKey });

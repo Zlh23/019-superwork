@@ -87,7 +87,7 @@ superworkTest(
     await rm(projectsRoot, { recursive: true, force: true });
   });
 
-  const map = await readProjectMap(projectKey);
+  const map = await readProjectMap(projectKey, { includeTestCatalog: true });
   assert.equal(map.environments[0].domains.some(domain => domain.id === "project-validation"), false);
   assert.equal(map.testCatalog.project.length, 1);
 

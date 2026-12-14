@@ -634,7 +634,7 @@
         },
         {
           "title": "按需读取与稳定 ID 修改",
-          "contentMarkdown": "项目地图默认返回 Project、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细通过显式选项读取，并可将索引和诊断限定到 Environment 或 Domain。测试目录可按 Environment、Domain、Interface 或分组筛选、分页，也可按测试条目 ID 读取或局部修改。Roadmap 默认返回里程碑与任务状态索引；单个里程碑、任务和分页任务列表按稳定 ID 定位，验收证据默认省略，可显式请求摘要或分页。批量路线图操作以稳定 ID 更新、添加、重排、合并或删除任务及里程碑；一次操作先完成结构和引用校验，再原子写入。写入响应只返回变更 ID、字段和诊断摘要。"
+          "contentMarkdown": "项目地图默认返回 Project、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细通过显式选项读取，并可将索引和诊断限定到 Environment 或 Domain。测试目录可按 Environment、Domain、Interface 或分组筛选、分页，也可按测试条目 ID 读取或局部修改。Roadmap 默认返回里程碑与任务状态索引；单个里程碑、任务和分页任务列表按稳定 ID 定位，验收证据默认省略，可显式请求摘要或分页。批量路线图操作以稳定 ID 更新、添加、重排、合并或删除任务及里程碑；一次操作先完成结构和引用校验，再原子写入。写入响应只返回变更 ID、字段和诊断摘要。 完整测试目录只通过显式批量操作 `replace_test_catalog` 整体替换；常规测试记录通过 Test ID 定位并局部修改。"
         }
       ]
     },
@@ -712,9 +712,9 @@
         },
         {
           "name": "apply_project_patch",
-          "input": "{ projectKey, changes }",
+          "input": "{ projectKey, changes: ProjectPatch[] (including replace_test_catalog for explicit whole-catalog replacement) }",
           "output": "{ ok, changed, operations, diagnostics: { errors, warnings } }",
-          "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields。Domain 定义的 Interface 用 upsert_entity 并绑定实际调用方；外部服务提供的 Interface 直接写在 set_external_environments 对应 Environment 的 interfaces 数组中，并列出调用方 Domain。",
+          "description": "在 Backend 最新文档上按 ID 应用局部变更并原子校验。已有普通字段用 set_field；数组子项用 set_entity_item_fields。Domain 定义的 Interface 用 upsert_entity 并绑定实际调用方；外部服务提供的 Interface 直接写在 set_external_environments 对应 Environment 的 interfaces 数组中，并列出调用方 Domain。 测试目录完整替换仅通过显式 replace_test_catalog 批量操作；单条测试记录通过 kind=test 的稳定 Test ID 用 set_field 修改。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_external_environments\", externalEnvironments: [{ id: \"external-agent\", name: \"外部 Agent\", interfaces: [{ id: \"external-agent-superwork-mcp\", title: \"Superwork MCP 客户端\", subtitle: \"POST /api/mcp · MCP\", descriptionMarkdown: \"## 描述\\n外部 Agent 通过 Superwork MCP 读取和更新任务上下文。\", operations: [...], callers: [{ domainId: \"project-validation\" }] }] }] }] }",
           "outputExample": "{ ok: true, changed: [{ kind: \"domain\", id: \"project-data\" }], operations: 1, diagnostics: { errors: 0, warnings: 0 } }"
         },

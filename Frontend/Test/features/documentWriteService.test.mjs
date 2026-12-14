@@ -269,7 +269,8 @@ test("项目地图默认省略全局关系图，且可按 Environment 或 Domain
   const project = await readProjectMap("019-superwork");
   assert.equal("graph" in project, false);
   assert.equal(project.environments.length, 3);
-  assert.equal("features" in project.environments[0].domains[0], false);
+  assert.ok(Array.isArray(project.environments[0].domains[0].features));
+  assert.equal("testCatalog" in project, false);
 
   const environment = await readProjectMap("019-superwork", { scope: { kind: "environment", id: "backend" } });
   assert.deepEqual(environment.environments.map(item => item.id), ["backend"]);
