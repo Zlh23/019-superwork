@@ -412,7 +412,7 @@
             "路线图支持稳定 ID 的单项和原子批量操作；合并、删除、重排后引用有效，失败不产生部分写入。",
             "默认写入响应只返回变更摘要，不回显完整路线图或测试目录。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "environment",
@@ -447,7 +447,10 @@
               "id": "superwork-mcp-api"
             }
           ],
-          "acceptanceEvidence": []
+          "acceptanceEvidence": [
+            "完整 Project 自动化验收（2026-12-14）：Run ID f8badb8c-7966-4609-a96f-d0766ad98b07，source commit 4a07dba05751c536caee0f57e7a1035374b7731c；39/39 通过，0 失败，0 未测。报告覆盖 Superwork MCP 接口和 ProjectData Domain，包含新增 mcpGranularity 测试。",
+            "Backend 与 Frontend `tsc --noEmit` 均在 source commit 4a07dba 通过。新增自动化检查用 500 条长历史验收记录证明默认任务读取省略证据，显式完整读取响应至少大 100 倍；同时验证按 ID 重排后更新命中原任务，失败的里程碑删除不写入部分状态。"
+          ]
         }
       ]
     }
