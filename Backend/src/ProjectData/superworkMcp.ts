@@ -10,16 +10,16 @@ import {
   readEntity,
   readEntityContext,
   readProjectMap,
+  readProjectTests,
   type ProjectMapScope,
   type EntityTarget,
   type ProjectPatch,
 } from "./documentWriteService";
 import { projectSearchTypes, searchProject } from "./projectSearch";
-import { ensureProjectFreePortLayouts } from "./freePortLayoutService";
 
 const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
-  z.object({ kind: z.literal("test"), id: z.literal("test") }),
+  z.object({ kind: z.literal("test"), id: z.string().min(1) }),
   z.object({ kind: z.literal("environment"), id: z.string().min(1) }),
   z.object({ kind: z.literal("domain"), id: z.string().min(1) }),
   z.object({ kind: z.literal("data"), domainId: z.string().min(1), id: z.string().min(1) }),
@@ -180,27 +180,47 @@ export function registerSuperworkMcpTools(server: McpServer): void {
     "read_project_map",
     {
       title: "读取项目索引",
-      description: "读取项目索引；scope 限定范围。文档结构检查同时核对并异步补算项目与所有 Environment 的持久布局快照；诊断明细和接口图按需返回。",
+      description: "读取项目、Environment、Domain 与实体 ID 索引；默认不含测试目录和关系图。scope 可限定 Environment 或 Domain；测试目录、关系图及诊断明细通过显式选项请求。",
       inputSchema: z.object({
         projectKey: z.string().min(1).describe("项目目录 ID，例如 019-superwork"),
         scope: projectMapScopeSchema.optional(),
         includeGraph: z.boolean().optional(),
         includeDiagnostics: z.boolean().optional(),
+        includeTestCatalog: z.boolean().optional(),
       }).strict(),
     },
-    async ({ projectKey, scope, includeGraph, includeDiagnostics }) => {
+    async ({ projectKey, scope, includeGraph, includeDiagnostics, includeTestCatalog }) => {
       try {
-        // Reconcile every current graph scope before returning the document
-        // structure. Missing layouts are queued asynchronously by the service.
-        await ensureProjectFreePortLayouts(projectKey);
         return textResult(await readProjectMap(projectKey, {
           scope: scope as ProjectMapScope | undefined,
           includeGraph: includeGraph === true,
           includeDiagnostics: includeDiagnostics === true,
+          includeTestCatalog: includeTestCatalog === true,
         }));
       } catch (error) {
         return toolError(error);
       }
+    },
+  );
+
+  server.registerTool(
+    "read_project_tests",
+    {
+      title: "分页读取项目测试条目",
+      description: "按 ID 在 read_entity 中读取单条测试；此工具可按 Environment、Domain、Interface 或目录分组筛选并分页列出测试条目。",
+      inputSchema: z.object({
+        projectKey: z.string().min(1),
+        group: z.enum(["interfaces", "domains", "environments", "project"]).optional(),
+        environmentId: z.string().min(1).optional(),
+        domainId: z.string().min(1).optional(),
+        interfaceId: z.string().min(1).optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }).strict(),
+    },
+    async ({ projectKey, ...options }) => {
+      try { return textResult(await readProjectTests(projectKey, options)); }
+      catch (error) { return toolError(error); }
     },
   );
 

@@ -60,7 +60,7 @@ export type DocumentUpdateResult = {
 
 export type EntityTarget =
   | { kind: "project"; id: "project" }
-  | { kind: "test"; id: "test" }
+  | { kind: "test"; id: string }
   | { kind: "environment"; id: string }
   | { kind: "domain"; id: string }
   | { kind: "data" | "feature"; domainId: string; id: string }
@@ -266,7 +266,18 @@ function documentRefForTarget(target: EntityTarget): { kind: DocumentKind; id: s
 function targetRecord(document: unknown, target: EntityTarget): Record<string, unknown> {
   if (!isRecord(document)) throw new DocumentValidationError("目标文档必须是 JSON 对象");
   if (target.kind === "project") return document;
-  if (target.kind === "test") return document;
+  if (target.kind === "test") {
+    const catalog = document.testCatalog;
+    if (!isRecord(catalog)) throw new DocumentValidationError("Test 文档缺少 testCatalog");
+    for (const group of ["interfaces", "domains", "environments", "project"]) {
+      const entries = catalog[group];
+      if (Array.isArray(entries)) {
+        const entry = entries.find(item => isRecord(item) && item.id === target.id);
+        if (isRecord(entry)) return entry;
+      }
+    }
+    throw new DocumentPathError(`找不到 Test 条目: ${target.id}`);
+  }
   if (target.kind === "environment") return document;
   if (target.kind === "domain") return document;
   if (target.kind === "interface" && "externalEnvironmentId" in target) {
@@ -290,7 +301,7 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
-    case "test": return new Set(["testCatalog"]);
+    case "test": return new Set(["title", "targets", "verification", "expectedOutput", "files", "command", "workingDirectory", "execution"]);
     case "environment": return new Set(["name", "introduction", "dependencies"]);
     case "domain": return new Set(["name", "intro"]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
@@ -309,7 +320,17 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       startupInstructionsMarkdown: record.startupInstructionsMarkdown,
     };
   }
-  if (target.kind === "test") return { id: record.id, testCatalog: record.testCatalog };
+  if (target.kind === "test") {
+    const catalog = isRecord(record.testCatalog) ? record.testCatalog : {};
+    for (const group of ["interfaces", "domains", "environments", "project"]) {
+      const entries = catalog[group];
+      if (Array.isArray(entries)) {
+        const entry = entries.find(item => isRecord(item) && item.id === target.id);
+        if (isRecord(entry)) return entry;
+      }
+    }
+    throw new DocumentPathError(`找不到 Test 条目: ${target.id}`);
+  }
   if (target.kind === "environment") {
     return { id: record.id, name: record.name, introduction: record.introduction, dependencies: record.dependencies, domainIds: record.domainIds };
   }
@@ -331,10 +352,10 @@ export type ProjectMapScope = { kind: "environment" | "domain"; id: string };
 
 async function readProjectMapUnlocked(
   projectKey: string,
-  options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean } = {},
+  options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean; includeTestCatalog?: boolean } = {},
 ) {
   const snapshot = await readProjectSnapshotUnlocked(projectKey);
-  const includeEntityIndex = Boolean(options.scope);
+  const includeEntityIndex = true;
   let environments = snapshot.environments;
   if (options.scope?.kind === "environment") {
     environments = snapshot.environments.filter(environment => environment.id === options.scope?.id);
@@ -344,13 +365,22 @@ async function readProjectMapUnlocked(
     if (!owner) throw new DocumentPathError(`找不到 Domain: ${options.scope.id}`);
     environments = [{ ...owner, domains: owner.domains.filter(domain => domain.id === options.scope?.id) }];
   }
+  const scopedTerms = options.scope ? new Set([
+    options.scope.id,
+    ...environments.flatMap(environment => [environment.name, ...environment.domains.flatMap(domain => [domain.id, domain.name])]),
+  ]) : undefined;
+  const scopedDiagnostics = (items: string[]) => scopedTerms
+    ? items.filter(message => [...scopedTerms].some(term => term && message.includes(term)))
+    : items;
+  const errors = scopedDiagnostics(snapshot.rootErrors);
+  const warnings = scopedDiagnostics(snapshot.rootWarnings);
   return {
     project: {
       id: snapshot.project.id,
       name: snapshot.project.name,
       environmentIds: environments.map(environment => environment.id),
     },
-    ...(snapshot.testCatalog ? { testCatalog: snapshot.testCatalog } : {}),
+    ...(options.includeTestCatalog && snapshot.testCatalog ? { testCatalog: snapshot.testCatalog } : {}),
     environments: environments.map(environment => ({
       id: environment.id,
       name: environment.name,
@@ -376,8 +406,8 @@ async function readProjectMapUnlocked(
       })),
     } } : {}),
     diagnostics: options.includeDiagnostics
-      ? { errors: snapshot.rootErrors, warnings: snapshot.rootWarnings }
-      : { errors: snapshot.rootErrors.length, warnings: snapshot.rootWarnings.length },
+      ? { errors, warnings }
+      : { errors: errors.length, warnings: warnings.length },
   };
 }
 
@@ -386,7 +416,7 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
   const document = await readDocumentUnlocked({ projectKey, ...ref });
   let source = document.content;
   if (target.kind === "test") {
-    source = document.content;
+    source = targetRecord(document.content, target);
   } else if (target.kind === "interface" && "externalEnvironmentId" in target) {
     source = targetRecord(source, target);
   } else if (target.kind === "domain" || target.kind === "data" || target.kind === "feature" || target.kind === "interface") {
@@ -416,7 +446,7 @@ async function readEntityUnlocked(projectKey: string, target: EntityTarget) {
   }
   return {
     target,
-    entity: target.kind === "data" || target.kind === "feature" || target.kind === "interface"
+    entity: target.kind === "data" || target.kind === "feature" || target.kind === "interface" || target.kind === "test"
       ? source
       : conciseEntity(target, source),
   };
@@ -432,7 +462,7 @@ async function readEntityContextUnlocked(projectKey: string, target: EntityTarge
     domainIds = new Set(allDomains.map(domain => domain.id));
   } else if (target.kind === "test") {
     const document = await readDocumentUnlocked({ projectKey, kind: "test", id: "test" });
-    entity = conciseEntity(target, document.content);
+    entity = targetRecord(document.content, target);
     domainIds = new Set(allDomains.map(domain => domain.id));
   } else if (target.kind === "environment") {
     const environment = snapshot.environments.find(item => item.id === target.id);
@@ -663,7 +693,8 @@ async function applyProjectPatchLocked(
       let entity: Record<string, unknown>;
       if (change.target.kind === "environment") entity = content;
       else if (change.target.kind === "domain") entity = content;
-      else if (change.target.kind === "project" || change.target.kind === "test") entity = content;
+      else if (change.target.kind === "project") entity = content;
+      else if (change.target.kind === "test") entity = targetRecord(content, change.target);
       else entity = targetRecord(content, change.target);
       if (!allowedFields(change.target).has(change.field)) {
         throw new DocumentValidationError(`不允许修改 ${change.target.kind} 的字段 ${change.field}`);
@@ -936,8 +967,37 @@ export async function readProjectSnapshot(projectKey: string): Promise<Superwork
   return enqueueProjectOp(projectKey, () => readProjectSnapshotUnlocked(projectKey));
 }
 
-export async function readProjectMap(projectKey: string, options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean } = {}) {
+export async function readProjectMap(projectKey: string, options: { scope?: ProjectMapScope; includeGraph?: boolean; includeDiagnostics?: boolean; includeTestCatalog?: boolean } = {}) {
   return enqueueProjectOp(projectKey, () => readProjectMapUnlocked(projectKey, options));
+}
+
+export async function readProjectTests(projectKey: string, options: {
+  group?: "interfaces" | "domains" | "environments" | "project";
+  environmentId?: string;
+  domainId?: string;
+  interfaceId?: string;
+  offset?: number;
+  limit?: number;
+} = {}) {
+  return enqueueProjectOp(projectKey, async () => {
+    const snapshot = await loadSuperworkProject({ projectName: projectKey });
+    const groups = options.group ? [options.group] : ["interfaces", "domains", "environments", "project"] as const;
+    const entries = groups.flatMap(group => (snapshot.testCatalog?.[group] ?? []).map(entry => ({ ...entry, group })));
+    const domainById = new Map(snapshot.environments.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
+    const interfaceDomainById = new Map(snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(item => [item.id, domain.id] as const))));
+    const filtered = entries.filter(entry => {
+      const targets = entry.targets;
+      const targetDomainId = (target: typeof targets[number]) => target.kind === "domain" ? target.id
+        : target.kind === "interface" ? interfaceDomainById.get(target.id) : undefined;
+      return (!options.environmentId || targets.some(target => target.kind === "environment" && target.id === options.environmentId
+        || (targetDomainId(target) && domainById.get(targetDomainId(target)!)?.environmentId === options.environmentId)))
+        && (!options.domainId || targets.some(target => targetDomainId(target) === options.domainId))
+        && (!options.interfaceId || targets.some(target => target.kind === "interface" && target.id === options.interfaceId));
+    });
+    const offset = options.offset ?? 0;
+    const limit = options.limit ?? 50;
+    return { total: filtered.length, offset, limit, tests: filtered.slice(offset, offset + limit) };
+  });
 }
 
 export async function readEntity(projectKey: string, target: EntityTarget) {

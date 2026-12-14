@@ -18,6 +18,18 @@ export type RoadmapPatch =
   | { op: "add" | "replace"; path: string; value: unknown }
   | { op: "remove"; path: string };
 
+export type RoadmapEntityOperation =
+  | { op: "add_task"; task: RoadmapDocument["launchPlans"]["current"]["tasks"][number] }
+  | { op: "reorder_tasks"; taskIds: string[] }
+  | { op: "update_task"; taskId: string; fields: Partial<Omit<RoadmapDocument["launchPlans"]["current"]["tasks"][number], "id">> }
+  | { op: "set_task_status"; taskId: string; status: "planned" | "in_progress" | "completed" }
+  | { op: "append_task_evidence"; taskId: string; evidence: string[] }
+  | { op: "merge_tasks"; sourceTaskIds: string[]; targetTask: RoadmapDocument["launchPlans"]["current"]["tasks"][number] }
+  | { op: "remove_task"; taskId: string }
+  | { op: "add_milestone"; milestone: RoadmapDocument["roadmap"]["milestones"][number] }
+  | { op: "update_milestone"; milestoneId: string; fields: Partial<Omit<RoadmapDocument["roadmap"]["milestones"][number], "id">> }
+  | { op: "remove_milestone"; milestoneId: string };
+
 export class RoadmapError extends Error {
   constructor(message: string, readonly code: "VALIDATION_ERROR" | "PATH_ERROR" | "GITHUB_ERROR" | "NOT_FOUND" = "VALIDATION_ERROR") {
     super(message);
@@ -87,6 +99,49 @@ export async function readProjectRoadmap(projectKey: string, options: { refreshT
   const tags = options.refreshTags ? await tryFetchGitHubTagRefs(projectKey) : cachedGitHubTagRefs(projectKey);
   if (!tags) void fetchGitHubTagRefs(projectKey).catch(() => undefined);
   return { projectKey, path: ROADMAP_PATH, document: tags ? normalizeReleasedLaunchPlan(document, tags.versions) : document };
+}
+
+export async function readProjectMilestone(projectKey: string, milestoneId: string) {
+  const { document } = await readProjectRoadmap(projectKey);
+  const milestone = document.roadmap.milestones.find(item => item.id === milestoneId);
+  if (!milestone) throw new RoadmapError(`找不到里程碑: ${milestoneId}`, "NOT_FOUND");
+  return { projectKey, milestone };
+}
+
+export async function readProjectTask(projectKey: string, taskId: string, options: { evidence?: "full" | "summary" | "omit" | "page"; evidenceOffset?: number; evidenceLimit?: number } = {}) {
+  const { document } = await readProjectRoadmap(projectKey);
+  const task = document.launchPlans.current.tasks.find(item => item.id === taskId);
+  if (!task) throw new RoadmapError(`找不到任务: ${taskId}`, "NOT_FOUND");
+  const mode = options.evidence ?? "omit";
+  const evidenceOffset = options.evidenceOffset ?? 0;
+  const evidenceLimit = options.evidenceLimit ?? 50;
+  const acceptanceEvidence = mode === "full" ? task.acceptanceEvidence
+    : mode === "summary" ? { total: task.acceptanceEvidence.length, preview: task.acceptanceEvidence.slice(0, 3) }
+      : mode === "page" ? { total: task.acceptanceEvidence.length, offset: evidenceOffset, limit: evidenceLimit, items: task.acceptanceEvidence.slice(evidenceOffset, evidenceOffset + evidenceLimit) }
+        : undefined;
+  return { projectKey, task: { ...task, acceptanceEvidence } };
+}
+
+export async function listProjectRoadmapTasks(projectKey: string, options: {
+  milestoneId?: string; offset?: number; limit?: number;
+  evidence?: "full" | "summary" | "omit" | "page"; evidenceOffset?: number; evidenceLimit?: number;
+} = {}) {
+  const { document } = await readProjectRoadmap(projectKey);
+  const filtered = document.launchPlans.current.tasks.filter(task => !options.milestoneId || task.milestoneIds.includes(options.milestoneId));
+  const offset = options.offset ?? 0;
+  const limit = options.limit ?? 50;
+  const evidenceMode = options.evidence ?? "omit";
+  const tasks = filtered.slice(offset, offset + limit).map(task => {
+    if (evidenceMode === "full") return task;
+    if (evidenceMode === "summary") return { ...task, acceptanceEvidence: { total: task.acceptanceEvidence.length, preview: task.acceptanceEvidence.slice(0, 3) } };
+    if (evidenceMode === "page") {
+      const evidenceOffset = options.evidenceOffset ?? 0;
+      const evidenceLimit = options.evidenceLimit ?? 50;
+      return { ...task, acceptanceEvidence: { total: task.acceptanceEvidence.length, offset: evidenceOffset, limit: evidenceLimit, items: task.acceptanceEvidence.slice(evidenceOffset, evidenceOffset + evidenceLimit) } };
+    }
+    return { ...task, acceptanceEvidence: undefined };
+  });
+  return { total: filtered.length, offset, limit, tasks };
 }
 
 type RemoteTag = { tag: string; commit: string; url: string; summary: string };
@@ -397,12 +452,85 @@ function applyPatch(document: unknown, patch: RoadmapPatch): unknown {
   return next;
 }
 
-export async function applyProjectRoadmapPatch(projectKey: string, patches: RoadmapPatch[]) {
-  const remoteTags = await tryFetchGitHubTagRefs(projectKey);
+function applyEntityOperation(document: RoadmapDocument, operation: RoadmapEntityOperation): RoadmapDocument {
+  const next = structuredClone(document);
+  const tasks = next.launchPlans.current.tasks;
+  const findTask = (taskId: string) => {
+    const index = tasks.findIndex(task => task.id === taskId);
+    if (index < 0) throw new RoadmapError(`找不到任务: ${taskId}`, "NOT_FOUND");
+    return index;
+  };
+  if (operation.op === "update_task") {
+    const index = findTask(operation.taskId);
+    tasks[index] = { ...tasks[index], ...structuredClone(operation.fields), id: operation.taskId };
+  } else if (operation.op === "add_task") {
+    if (tasks.some(task => task.id === operation.task.id)) throw new RoadmapError(`任务 ID 已存在: ${operation.task.id}`);
+    tasks.push(structuredClone(operation.task));
+    next.launchPlans.current.milestoneIds = [...new Set([...next.launchPlans.current.milestoneIds, ...operation.task.milestoneIds])];
+  } else if (operation.op === "reorder_tasks") {
+    if (operation.taskIds.length !== tasks.length || new Set(operation.taskIds).size !== operation.taskIds.length
+      || operation.taskIds.some(id => !tasks.some(task => task.id === id))) {
+      throw new RoadmapError("reorder_tasks 必须恰好包含当前所有任务 ID，且不能重复");
+    }
+    const byId = new Map(tasks.map(task => [task.id, task]));
+    next.launchPlans.current.tasks = operation.taskIds.map(id => byId.get(id)!);
+  } else if (operation.op === "set_task_status") {
+    tasks[findTask(operation.taskId)].status = operation.status;
+  } else if (operation.op === "append_task_evidence") {
+    if (!operation.evidence.length) throw new RoadmapError("追加的验收证据不能为空");
+    const task = tasks[findTask(operation.taskId)];
+    task.acceptanceEvidence.push(...operation.evidence);
+  } else if (operation.op === "merge_tasks") {
+    const ids = [...new Set(operation.sourceTaskIds)];
+    if (ids.length < 2 || ids.length !== operation.sourceTaskIds.length) throw new RoadmapError("合并任务至少需要两个且不重复的 sourceTaskIds");
+    const indexes = ids.map(findTask);
+    const existingTargetIndex = tasks.findIndex(task => task.id === operation.targetTask.id);
+    if (existingTargetIndex >= 0 && !ids.includes(operation.targetTask.id)) throw new RoadmapError(`合并目标任务 ID 已存在: ${operation.targetTask.id}`);
+    const merged = structuredClone(operation.targetTask);
+    const sources = indexes.map(index => tasks[index]);
+    merged.milestoneIds = [...new Set([...merged.milestoneIds, ...sources.flatMap(task => task.milestoneIds)])];
+    merged.acceptanceCriteria = [...new Set([...merged.acceptanceCriteria, ...sources.flatMap(task => task.acceptanceCriteria)])];
+    merged.acceptanceEvidence = [...new Set([...merged.acceptanceEvidence, ...sources.flatMap(task => task.acceptanceEvidence)])];
+    merged.relatedDocuments = [...new Map([...merged.relatedDocuments, ...sources.flatMap(task => task.relatedDocuments)].map(reference => [
+      reference.kind === "environment" || reference.kind === "domain" ? `${reference.kind}:${reference.id}` : `${reference.kind}:${reference.domainId}:${reference.id}`,
+      reference,
+    ])).values()];
+    merged.testTargets = [...new Map([...merged.testTargets, ...sources.flatMap(task => task.testTargets)].map(target => [
+      target.kind === "project" ? "project" : `${target.kind}:${target.id}`,
+      target,
+    ])).values()];
+    next.launchPlans.current.milestoneIds = [...new Set([...next.launchPlans.current.milestoneIds, ...merged.milestoneIds])];
+    const insertAt = Math.min(...indexes);
+    for (const index of [...indexes].sort((a, b) => b - a)) tasks.splice(index, 1);
+    tasks.splice(insertAt, 0, merged);
+  } else if (operation.op === "remove_task") {
+    tasks.splice(findTask(operation.taskId), 1);
+  } else if (operation.op === "add_milestone") {
+    if (next.roadmap.milestones.some(item => item.id === operation.milestone.id)) throw new RoadmapError(`里程碑 ID 已存在: ${operation.milestone.id}`);
+    next.roadmap.milestones.push(structuredClone(operation.milestone));
+    if (!next.launchPlans.current.milestoneIds.includes(operation.milestone.id)) next.launchPlans.current.milestoneIds.push(operation.milestone.id);
+  } else if (operation.op === "update_milestone") {
+    const milestone = next.roadmap.milestones.find(item => item.id === operation.milestoneId);
+    if (!milestone) throw new RoadmapError(`找不到里程碑: ${operation.milestoneId}`, "NOT_FOUND");
+    Object.assign(milestone, structuredClone(operation.fields), { id: operation.milestoneId });
+  } else {
+    const index = next.roadmap.milestones.findIndex(item => item.id === operation.milestoneId);
+    if (index < 0) throw new RoadmapError(`找不到里程碑: ${operation.milestoneId}`, "NOT_FOUND");
+    next.roadmap.milestones.splice(index, 1);
+    next.launchPlans.current.milestoneIds = next.launchPlans.current.milestoneIds.filter(id => id !== operation.milestoneId);
+    next.launchPlans.current.tasks = next.launchPlans.current.tasks.map(task => ({
+      ...task, milestoneIds: task.milestoneIds.filter(id => id !== operation.milestoneId),
+    }));
+  }
+  return next;
+}
+
+export async function applyProjectRoadmapPatch(projectKey: string, patches: Array<RoadmapPatch | RoadmapEntityOperation>) {
+  if (!patches.length || patches.length > 100) throw new RoadmapError("一次 Roadmap 修改需要包含 1 到 100 项操作");
+  const remoteTags = patches.some(patch => "path" in patch) ? await tryFetchGitHubTagRefs(projectKey) : null;
   return enqueue(projectKey, async () => {
-    if (!patches.length || patches.length > 50) throw new RoadmapError("一次 Roadmap 补丁需要包含 1 到 50 项操作");
     const target = await resolveRoadmapTarget(projectKey, true);
-    const rootReplacement = patches.length === 1 ? patches[0] : undefined;
+    const rootReplacement = patches.length === 1 && "path" in patches[0] ? patches[0] : undefined;
     let raw: unknown;
     try { raw = JSON.parse(await readFile(target, "utf8")) as unknown; }
     catch (error) {
@@ -414,12 +542,19 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
     catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
     if (remoteTags) baseline = normalizeReleasedLaunchPlan(baseline, remoteTags.versions);
     let next: RoadmapDocument;
-    if (rootReplacement?.op === "replace" && rootReplacement.path === "") {
+    if (patches.every(patch => !("path" in patch))) {
+      next = baseline;
+      for (const operation of patches as RoadmapEntityOperation[]) next = applyEntityOperation(next, operation);
+      try { next = parseRoadmapDocument(next); }
+      catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
+    } else if (patches.some(patch => !("path" in patch))) {
+      throw new RoadmapError("一次批量操作不能混用 ID 操作与 JSON Patch");
+    } else if (rootReplacement?.op === "replace" && rootReplacement.path === "") {
       try { next = parseRoadmapDocument(rootReplacement.value); }
       catch (error) { throw new RoadmapError(`Roadmap JSON 格式无效：${error instanceof Error ? error.message : String(error)}`); }
     } else {
       raw = baseline;
-      for (const patch of patches) raw = applyPatch(raw, patch);
+      for (const patch of patches as RoadmapPatch[]) raw = applyPatch(raw, patch);
       try { next = parseRoadmapDocument(raw); }
       catch (error) { throw new RoadmapError(`Roadmap 更新后不符合结构：${error instanceof Error ? error.message : String(error)}`); }
     }
@@ -466,6 +601,25 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Road
     } catch (error) {
       throw new RoadmapError(`保存 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
     }
-    return { projectKey, path: ROADMAP_PATH, applied: patches.map(patch => patch.op) };
+    return {
+      projectKey,
+      ok: true,
+      changed: patches.map(operation => {
+        if ("path" in operation) return { op: operation.op, path: operation.path };
+        switch (operation.op) {
+          case "add_task": return { op: operation.op, entityIds: [operation.task.id], fields: [] };
+          case "reorder_tasks": return { op: operation.op, entityIds: operation.taskIds, fields: [] };
+          case "update_task": return { op: operation.op, entityIds: [operation.taskId], fields: Object.keys(operation.fields) };
+          case "set_task_status": return { op: operation.op, entityIds: [operation.taskId], fields: ["status"] };
+          case "append_task_evidence": return { op: operation.op, entityIds: [operation.taskId], fields: ["acceptanceEvidence"] };
+          case "merge_tasks": return { op: operation.op, entityIds: [...operation.sourceTaskIds, operation.targetTask.id], fields: [] };
+          case "remove_task": return { op: operation.op, entityIds: [operation.taskId], fields: [] };
+          case "add_milestone": return { op: operation.op, entityIds: [operation.milestone.id], fields: [] };
+          case "update_milestone": return { op: operation.op, entityIds: [operation.milestoneId], fields: Object.keys(operation.fields) };
+          case "remove_milestone": return { op: operation.op, entityIds: [operation.milestoneId], fields: [] };
+        }
+      }),
+      diagnostics: { errors: 0, warnings: 0 },
+    };
   });
 }

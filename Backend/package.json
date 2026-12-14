@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --import tsx/esm src/boot.mjs",
     "start": "node --import tsx/esm src/boot.mjs",
+    "test": "node --import tsx/esm --test src/ProjectData/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
