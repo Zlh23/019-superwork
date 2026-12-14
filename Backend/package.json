@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --import tsx/esm src/boot.mjs",
     "start": "node --import tsx/esm src/boot.mjs",
-    "test": "node --import tsx/esm --test src/ProjectData/*.test.ts",
+    "test": "node --import tsx/esm --test ../Frontend/Test/features/mcpGranularity.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

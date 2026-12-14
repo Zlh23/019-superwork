@@ -120,13 +120,14 @@
             "id": "superwork-mcp-api"
           }
         ],
-        "verification": "验证地图默认精简、按 scope 返回目标索引和按需关系图；检查文档与 Roadmap 补丁原子提交及并发更新；核对 GitHub Tag 快照读取。搜索覆盖中英文精确关键词、语义相似查询、RRF 混排、类型/层级/计划筛选、结果上限、缓存命中与内容变更增量更新、并发请求、Embedding 故障诊断与关键词降级，并断言搜索过程不读取源码正文且不发出 GitHub 请求。自动化证据：`Frontend/Test/features/superworkMcp.test.mjs`、`Frontend/Test/features/projectSearch.test.mjs`、`Frontend/Test/features/documentWriteService.test.mjs`、`Frontend/Test/features/projectRoadmap.test.mjs`。",
-        "expectedOutput": "Interface 所有操作与真实输入输出一致；搜索结果按预期命中并融合排序、过滤正确且输出有界；缓存只重算变化条目；Embedding 不可用时关键词检索仍可用并提供诊断；搜索不读源码正文、不请求 GitHub。文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。",
+        "verification": "验证地图默认精简、按 scope 返回目标索引和按需关系图；检查文档与 Roadmap 补丁原子提交及并发更新；核对 GitHub Tag 快照读取。搜索覆盖中英文精确关键词、语义相似查询、RRF 混排、类型/层级/计划筛选、结果上限、缓存命中与内容变更增量更新、并发请求、Embedding 故障诊断与关键词降级，并断言搜索过程不读取源码正文且不发出 GitHub 请求。自动化证据：`Frontend/Test/features/superworkMcp.test.mjs`、`Frontend/Test/features/projectSearch.test.mjs`、`Frontend/Test/features/documentWriteService.test.mjs`、`Frontend/Test/features/projectRoadmap.test.mjs`。 新增自动化证据：`Frontend/Test/features/mcpGranularity.test.mjs`，覆盖默认索引不携带测试目录、单条测试 ID 读取、单任务省略/分页验收证据、ID 重排后目标修改和失败事务无部分写入。",
+        "expectedOutput": "Interface 所有操作与真实输入输出一致；搜索结果按预期命中并融合排序、过滤正确且输出有界；缓存只重算变化条目；Embedding 不可用时关键词检索仍可用并提供诊断；搜索不读源码正文、不请求 GitHub。文档与 Roadmap 补丁只改变目标字段并在非法输入时明确失败；GitHub 历史计划来自准确 Tag commit。 默认地图和任务响应只包含请求范围；显式读取才返回证据或全量数据；单项读取按稳定 ID 定位；ID 批量修改原子且不会生成悬空引用。",
         "files": [
           "Test/features/documentWriteService.test.mjs",
           "Test/features/projectRoadmap.test.mjs",
           "Test/features/projectSearch.test.mjs",
-          "Test/features/superworkMcp.test.mjs"
+          "Test/features/superworkMcp.test.mjs",
+          "Test/features/mcpGranularity.test.mjs"
         ],
         "command": [
           "node",

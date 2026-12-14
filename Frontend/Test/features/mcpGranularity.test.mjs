@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
-  const sourceProject = path.resolve(process.cwd(), "..");
+  const sourceProject = fileURLToPath(new URL("../../../", import.meta.url));
   const root = await mkdtemp(path.join(os.tmpdir(), "superwork-mcp-scope-"));
   const fixture = path.join(root, "fixture");
   process.env.SUPERWORK_PROJECTS_ROOT = root;
@@ -17,14 +18,16 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     }
 
     const [{ registerSuperworkMcpTools }, { registerProjectRoadmapMcpTools }, roadmap] = await Promise.all([
-      import("./superworkMcp"), import("./roadmapMcp"), import("./roadmapService"),
+      import("../../../Backend/src/ProjectData/superworkMcp.ts"),
+      import("../../../Backend/src/ProjectData/roadmapMcp.ts"),
+      import("../../../Backend/src/ProjectData/roadmapService.ts"),
     ]);
-    const tools = new Map<string, (input: any) => Promise<any>>();
-    const server = { registerTool(name: string, _definition: unknown, handler: (input: any) => Promise<any>) { tools.set(name, handler); } };
-    registerSuperworkMcpTools(server as never);
-    registerProjectRoadmapMcpTools(server as never);
-    const payload = async (tool: string, input: unknown) => {
-      const response = await tools.get(tool)!(input);
+    const tools = new Map();
+    const server = { registerTool(name, _definition, handler) { tools.set(name, handler); } };
+    registerSuperworkMcpTools(server);
+    registerProjectRoadmapMcpTools(server);
+    const payload = async (tool, input) => {
+      const response = await tools.get(tool)(input);
       assert.equal(response.isError, false, JSON.stringify(response));
       return JSON.parse(response.content[0].text);
     };
@@ -32,7 +35,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     const map = await payload("read_project_map", { projectKey: "fixture" });
     assert.equal("testCatalog" in map, false);
     assert.equal("graph" in map, false);
-    assert.ok(map.environments.every((environment: any) => environment.domains.every((domain: any) => Array.isArray(domain.features))));
+    assert.ok(map.environments.every(environment => environment.domains.every(domain => Array.isArray(domain.features))));
 
     const roadmapDocument = JSON.parse(await readFile(path.join(fixture, ".Superwork/roadmap.json"), "utf8"));
     const task = roadmapDocument.launchPlans.current.tasks[0];
@@ -52,7 +55,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
 
     const changedStatus = "completed";
     await roadmap.applyProjectRoadmapPatch("fixture", [
-      { op: "reorder_tasks", taskIds: [...roadmapDocument.launchPlans.current.tasks].reverse().map((item: any) => item.id) },
+      { op: "reorder_tasks", taskIds: [...roadmapDocument.launchPlans.current.tasks].reverse().map(item => item.id) },
       { op: "set_task_status", taskId: task.id, status: changedStatus },
     ]);
     assert.equal((await roadmap.readProjectTask("fixture", task.id)).task.status, changedStatus);

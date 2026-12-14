@@ -247,6 +247,12 @@
         "title": "优化 Data 详情阅读布局",
         "details": "Data 详情先呈现描述，再显示字段表格；保留两块内容边界但不显示其副标题或 Data 标题标记。",
         "status": "in_progress"
+      },
+      {
+        "id": "superwork-mcp-granular-access",
+        "title": "精细化 Superwork MCP 读取与修改",
+        "details": "让外部 Agent 能按稳定实体 ID 读取和原子更新项目、Roadmap、Plan 与测试记录；响应范围随请求目标而定。",
+        "status": "in_progress"
       }
     ]
   },
@@ -257,7 +263,8 @@
       "overview": "alpha-2.8 已发布。alpha-2.9 继续完成 Environment 图布局首个有效快照及时显示、受限搜索与持续优化、持久化和浏览器验收。",
       "milestoneIds": [
         "project-graph-layout-quality",
-        "data-detail-presentation"
+        "data-detail-presentation",
+        "superwork-mcp-granular-access"
       ],
       "tasks": [
         {
@@ -390,6 +397,57 @@
             "Backend 启动不再预先排入工作区全部项目图；按项目访问或文档变化刷新布局，避免 021 共享测量改动阻塞无关项目。实现提交 32c006a。",
             "浏览器人工验收：在 019 当前 024 ModuCut 页面确认 Project 图及 Linux 前端 Environment 图均完成布局、0 个交叉；021 长标题居中，计数圆标留白约 6px，节点边框紧凑且标题与端口不重叠。此次未运行自动化测试。"
           ]
+        },
+        {
+          "id": "superwork-mcp-read-write-granularity",
+          "title": "降低 Superwork MCP 的读取与修改颗粒度",
+          "details": "为项目地图、路线图和测试目录增加小范围读取与分页；默认精简证据和全量数据；为任务及里程碑提供稳定 ID 的原子修改。",
+          "milestoneIds": [
+            "superwork-mcp-granular-access"
+          ],
+          "acceptanceCriteria": [
+            "项目地图默认只返回项目、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细按需读取。",
+            "路线图可按 ID 读取单个里程碑或任务，任务列表可筛选分页；验收证据默认省略并支持摘要或分页。",
+            "测试目录可按目标和 ID 读取、筛选、分页，修改单条测试记录无需替换全目录。",
+            "路线图支持稳定 ID 的单项和原子批量操作；合并、删除、重排后引用有效，失败不产生部分写入。",
+            "默认写入响应只返回变更摘要，不回显完整路线图或测试目录。"
+          ],
+          "status": "in_progress",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "interface",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "acceptanceEvidence": []
         }
       ]
     }

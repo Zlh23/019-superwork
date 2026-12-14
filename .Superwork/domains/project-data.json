@@ -631,6 +631,10 @@
         {
           "title": "访问与更新",
           "contentMarkdown": "Roadmap/Plan 通过项目数据 API 读取，通过 Backend MCP 的 JSON Patch 局部修改；补丁串行校验并提交，不使用 revision。版本选择时默认只请求紧邻的上一已发布 Tag；本地当前 Plan 与 GitHub 历史定位并行加载。更早 Tag 仅在用户显式展开历史版本时枚举，且只有选中具体 Tag 后才读取其 Roadmap/Plan。校验里程 ID 唯一、版本认领目标存在，且任务只关联该版本已认领的里程。"
+        },
+        {
+          "title": "按需读取与稳定 ID 修改",
+          "contentMarkdown": "项目地图默认返回 Project、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细通过显式选项读取，并可将索引和诊断限定到 Environment 或 Domain。测试目录可按 Environment、Domain、Interface 或分组筛选、分页，也可按测试条目 ID 读取或局部修改。Roadmap 默认返回里程碑与任务状态索引；单个里程碑、任务和分页任务列表按稳定 ID 定位，验收证据默认省略，可显式请求摘要或分页。批量路线图操作以稳定 ID 更新、添加、重排、合并或删除任务及里程碑；一次操作先完成结构和引用校验，再原子写入。写入响应只返回变更 ID、字段和诊断摘要。"
         }
       ]
     },
@@ -692,9 +696,9 @@
         },
         {
           "name": "read_project_map",
-          "input": "{ projectKey, scope?, includeGraph?, includeDiagnostics? }",
+          "input": "{ projectKey, scope?, includeGraph?, includeDiagnostics?, includeTestCatalog? }",
           "output": "ProjectMap",
-          "description": "默认返回 Environment/Domain 索引及诊断数量；scope 展开实体索引。includeGraph 中，Domain 定义的 Interface 与调用方关系列在 graph.interfaces；外部 Environment 自己提供的 Interface 连同调用方列在对应 externalEnvironments.interfaces。includeDiagnostics 按需展开诊断。",
+          "description": "默认返回 Project、Environment、Domain 与实体 ID 索引，不附带测试目录或关系图。scope 可限定单个 Environment 或 Domain；includeTestCatalog、includeGraph、includeDiagnostics 分别显式请求完整测试目录、关系图与诊断明细。",
           "inputExample": "{ projectKey: \"019-superwork\", scope: { kind: \"domain\", id: \"project-data\" }, includeGraph: true, includeDiagnostics: false }",
           "outputExample": "{ \"graph\": { \"externalEnvironments\": [{ \"id\": \"external-agent\", \"interfaces\": [{ \"id\": \"superwork-mcp-api\", \"callers\": [{ \"externalEnvironmentId\": \"external-agent\" }] }] }], \"interfaces\": [{ \"interfaceId\": \"superwork-mcp-api\", \"definitionDomainId\": \"project-data\", \"callers\": [{ \"externalEnvironmentId\": \"external-agent\" }] }] }, \"diagnostics\": { \"errors\": [], \"warnings\": [] } }"
         },
@@ -724,9 +728,9 @@
         },
         {
           "name": "read_project_roadmap",
-          "input": "{ projectKey: string }",
-          "output": "{ projectKey, path, document: RoadmapDocument }",
-          "description": "读取项目里程与唯一的当前 Plan。Roadmap 使用 schemaVersion 6，包含 roadmap.milestones 与 launchPlans.current。",
+          "input": "{ projectKey, includeFull? }",
+          "output": "RoadmapStatusIndex | RoadmapDocument",
+          "description": "默认只返回里程碑和任务状态索引；includeFull=true 才返回完整 Roadmap 与 Launch Plan。单项读取和分页由 read_project_milestone、read_project_task、list_project_tasks 提供。",
           "inputExample": "{ projectKey: \"019-superwork\" }",
           "outputExample": "{ document: { schemaVersion: 6, roadmap: { milestones: [] }, launchPlans: { current: { summary: \"暂无计划\", overview: \"\", milestoneIds: [], tasks: [] } } } }"
         },
@@ -734,7 +738,7 @@
           "name": "apply_project_roadmap_patch",
           "input": "{ projectKey: string, patches: JsonPatch[] }",
           "output": "{ projectKey, path, applied: string[] }",
-          "description": "对 Roadmap JSON 使用 add、replace、remove 局部补丁；Backend 按项目串行校验并提交，无需 revision。使用 `/launchPlans/current/tag` 在发布前指定 alpha-数字.数字 格式的 Tag。",
+          "description": "保留 JSON Patch 作为显式批量接口。一般任务与里程碑修改使用 apply_project_roadmap_changes 的稳定 ID 操作；写入均经过完整结构和引用校验并原子提交。",
           "inputExample": "{ projectKey: \"019-superwork\", patches: [{ op: \"replace\", path: \"/launchPlans/current/tag\", value: \"alpha-2.0\" }] }",
           "outputExample": "{ projectKey: \"019-superwork\", path: \".Superwork/roadmap.json\", applied: [\"replace\"] }"
         },
@@ -761,6 +765,46 @@
           "description": "对项目文档和计划执行中文/英文加权关键词及 Embedding 语义混合检索，RRF 合并排序。默认搜索全部当前文档与本地 Tag 快照；可按实体类型、Environment/Domain 和计划范围过滤。向量增量缓存，返回有限摘录和实体路径。只索引源码路径，不读取源码正文；只读取本地 Tag 快照，不请求 GitHub。语义服务不可用时返回关键词结果及诊断。",
           "inputExample": "{ projectKey: \"019-superwork\", query: \"项目目录清单如何被读取\", types: [\"feature\", \"operation\", \"source\"], scope: { kind: \"domain\", id: \"project-data\" }, planScope: \"all\", limit: 8 }",
           "outputExample": "{ \"retrievalMode\": \"hybrid\", \"total\": 1, \"returned\": 1, \"truncated\": false, \"results\": [{ \"type\": \"operation\", \"id\": \"read_entity\", \"path\": \"Backend / ProjectData / Superwork 文档 MCP\", \"matchedField\": \"description\", \"excerpt\": \"按 ID 读取实体…\" }] }"
+        },
+        {
+          "name": "read_project_tests",
+          "input": "{ projectKey, group?, environmentId?, domainId?, interfaceId?, offset?, limit? }",
+          "output": "{ total, offset, limit, tests }",
+          "description": "按目录分组、Environment、Domain 或 Interface 筛选并分页读取测试条目；单项通过 read_entity 按 Test ID 读取。",
+          "inputExample": "{ projectKey: \"019-superwork\", domainId: \"project-data\", limit: 20 }",
+          "outputExample": "{ total: 4, offset: 0, limit: 20, tests: [{ id: \"...\", group: \"domains\" }] }"
+        },
+        {
+          "name": "read_project_milestone",
+          "input": "{ projectKey, milestoneId }",
+          "output": "{ projectKey, milestone }",
+          "description": "按稳定 ID 读取单个项目里程碑。",
+          "inputExample": "{ projectKey: \"019-superwork\", milestoneId: \"project-graph-layout-quality\" }",
+          "outputExample": "{ milestone: { id: \"project-graph-layout-quality\", title: \"...\", status: \"in_progress\" } }"
+        },
+        {
+          "name": "read_project_task",
+          "input": "{ projectKey, taskId, evidence?, evidenceOffset?, evidenceLimit? }",
+          "output": "{ projectKey, task }",
+          "description": "按稳定 ID 读取单个当前任务；默认省略 acceptanceEvidence，可显式返回摘要、完整证据或一页证据。",
+          "inputExample": "{ projectKey: \"019-superwork\", taskId: \"...\", evidence: \"page\", evidenceOffset: 0, evidenceLimit: 20 }",
+          "outputExample": "{ task: { id: \"...\", status: \"in_progress\", acceptanceEvidence: { total: 300, offset: 0, limit: 20, items: [...] } } }"
+        },
+        {
+          "name": "list_project_tasks",
+          "input": "{ projectKey, milestoneId?, offset?, limit?, evidence?, evidenceOffset?, evidenceLimit? }",
+          "output": "{ total, offset, limit, tasks }",
+          "description": "按里程碑筛选并分页读取当前任务；验收证据默认省略。",
+          "inputExample": "{ projectKey: \"019-superwork\", milestoneId: \"project-graph-layout-quality\", limit: 20 }",
+          "outputExample": "{ total: 3, offset: 0, limit: 20, tasks: [{ id: \"...\", status: \"in_progress\" }] }"
+        },
+        {
+          "name": "apply_project_roadmap_changes",
+          "input": "{ projectKey, changes: RoadmapEntityOperation[] }",
+          "output": "{ ok, changed, diagnostics }",
+          "description": "按稳定实体 ID 原子批量修改任务与里程碑；完整结构和关系校验通过后提交，默认只返回变更 ID、字段与诊断摘要。",
+          "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_task_status\", taskId: \"...\", status: \"completed\" }] }",
+          "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"] }], diagnostics: { errors: 0, warnings: 0 } }"
         }
       ],
       "scope": "external"
