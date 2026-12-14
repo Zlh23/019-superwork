@@ -242,12 +242,13 @@ superworkTest(
   "complete project inventory retires generated cases after stable-ID migration",
   () => {
     const file = "Frontend/Test/features/projectGraphLayout.test.mjs";
+    const historicalFileAlias = "Test/features/projectGraphLayout.test.mjs";
     const olderGeneratedRun = {
       runId: "old-generated-run-00000001",
       startedAt: "2026-10-01T00:00:00.000Z",
       complete: true,
       scope: { kind: "project" },
-      cases: [{ file, title: "removed case", testId: `${file}#removed case` }],
+      cases: [{ file: historicalFileAlias, title: "removed case", testId: `${historicalFileAlias}#removed case` }],
     };
     const latestStableIdRun = {
       runId: "new-stable-run-00000001",
@@ -258,6 +259,7 @@ superworkTest(
     };
     const inventory = selectLatestGeneratedIdsByFile([olderGeneratedRun, latestStableIdRun], new Set([file]));
     assert.deepEqual(inventory.get(file), new Set());
+    assert.deepEqual(inventory.get(historicalFileAlias), new Set());
   },
 );
 

@@ -66,7 +66,7 @@ export function selectLatestGeneratedIdsByFile(reports: Array<TestRunReport | nu
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt) || right.runId.localeCompare(left.runId))[0];
   if (latestProjectInventory) {
     for (const registeredFile of currentGeneratedFiles) {
-      const matchingFiles = new Set(latestProjectInventory.cases
+      const matchingFiles = new Set(reports.flatMap(report => report?.cases ?? [])
         .filter(testCase => testCase.file && (testCase.file === registeredFile
           || testCase.file.endsWith(`/${registeredFile}`)
           || registeredFile.endsWith(`/${testCase.file}`)))
