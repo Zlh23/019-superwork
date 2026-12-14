@@ -241,6 +241,12 @@
         "title": "允许项目根目录保存参考材料",
         "details": "项目根目录允许存在大小写精确的 Ref 参考材料目录，内容不作为 Environment 或 Domain 文档载入，也不触发结构警告。",
         "status": "completed"
+      },
+      {
+        "id": "data-detail-presentation",
+        "title": "优化 Data 详情阅读布局",
+        "details": "Data 详情先呈现描述，再显示字段表格；保留两块内容边界但不显示其副标题或 Data 标题标记。",
+        "status": "in_progress"
       }
     ]
   },
@@ -250,7 +256,8 @@
       "summary": "持续改进环境图布局",
       "overview": "alpha-2.8 已发布。alpha-2.9 继续完成 Environment 图布局首个有效快照及时显示、受限搜索与持续优化、持久化和浏览器验收。",
       "milestoneIds": [
-        "project-graph-layout-quality"
+        "project-graph-layout-quality",
+        "data-detail-presentation"
       ],
       "tasks": [
         {
@@ -309,6 +316,79 @@
           ],
           "acceptanceEvidence": [
             "静态检查与缓存状态核对（2026-12-03）：Backend 与 Frontend 的 `tsc --noEmit` 均通过；独立 Backend 已从当前源码重启。Backend Environment 布局缓存 GET 返回 HTTP 200、匹配输入快照，所有硬几何项均为 true。由于已有匹配快照，本轮没有触发新的布局搜索；新搜索的首快照与持续优化流程尚未实跑验收。"
+          ]
+        },
+        {
+          "id": "data-detail-description-first",
+          "title": "将 Data 描述移到字段表格上方",
+          "details": "Data 详情先展示描述，再展示字段表格；移除顶部 Data title/subtitle 标记以及描述、字段区的可见副标题，同时保留两个内容区块和版本比较标记。",
+          "milestoneIds": [
+            "data-detail-presentation"
+          ],
+          "acceptanceCriteria": [
+            "Data 详情中描述先于字段表格呈现。",
+            "Data title/subtitle 顶栏不再渲染；描述区和字段区仍有清晰独立容器，但不显示“描述”“字段”等副标题。",
+            "字段列名、Data 内容、版本比较中的描述与字段变更呈现保持正确。",
+            "Data 字段表格高于阅读区可视高度时，整个 Data 详情内容可纵向滚动到表格底部；字段表格不得被固定高度容器裁切。",
+            "名称、类型、必填、说明列之间提供可拖动分隔线；拖动调整时相邻列宽同步变化，表格总宽保持不变，列内容仍可完整查看。",
+            "初始列宽根据当前 Data 字段内容分配，尽量减少内容换行与表格总高度；用户手动调整后保留当前阅读中的列宽。"
+          ],
+          "status": "in_progress",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "domain-project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Data 阅读顺序与标题呈现：浏览器人工验收通过，描述在上、字段表格在下；Data title/subtitle 顶栏和两个可见副标题未显示。",
+            "长表格滚动回归：选中 ProjectData / “项目里程与版本任务”共 17 行字段。修复前 `.data-details` scrollHeight=502 与 clientHeight=502 相同，而字段区自身 scrollHeight=4470 被 327px 区域裁切；修复后详情 scrollHeight=4646、clientHeight=502，滚动至底部 scrollTop=4144，最后一行可达。019 Chrome 浏览器人工验收。",
+            "版本比较状态下的字段/描述差异视觉复核仍未进行；本轮未运行自动化测试。任务保持进行中。",
+            "列宽拖动与初始高度复核：019 Chrome 选中 ProjectData / RoadmapDocument（17 行字段，表格宽 463px）。初始列宽约为名称 26.8%、类型 26.5%、必填 9.6%、说明 37.1%；拖动名称/类型分隔线后变为 34.4%/18.9%，总宽保持不变，最后一行仍可通过 Data 详情滚动查看。固定布局与内容自适应初始比例使同一表格高度由约 4470px 降为约 1551px。浏览器人工验收。",
+            "字段差异/描述差异在版本比较模式下的视觉检查未做；本轮未运行自动化测试，任务保持进行中。"
+          ]
+        },
+        {
+          "id": "align-021-freeport-node-titles",
+          "title": "修正 021 FreePort 长标题对齐与节点宽度",
+          "details": "019 依赖的 021 FreePortGraphCanvas 将标题和输出数量圆标作为同一行整体居中，长标题视觉偏左，且保守过量的文字宽度估算使节点被撑宽。更新 021 源项目后，把 vendored 021 引用更新到已推送提交，并在当前 019 项目图中核对。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "FreePort Node 标题按节点中心对齐，输出数量圆标固定在标题行右侧。",
+            "标题宽度估算贴合当前字体实际宽度，减少长标题节点的多余宽度，且不裁切端口内容。",
+            "021 源项目变更已推送，019 vendored 指针使用该提交。",
+            "当前项目图与 Environment 图中短标题和长标题居中，节点宽度正常。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "frontend"
+            }
+          ],
+          "acceptanceEvidence": [
+            "021 源项目修复已推送至 feature/transparent-scrollbars，最终源提交 b8beb4c；019 当前分支 work/adaptive-graph-space-layout 已推送 vendored 指针更新提交 9732150。",
+            "Backend 启动不再预先排入工作区全部项目图；按项目访问或文档变化刷新布局，避免 021 共享测量改动阻塞无关项目。实现提交 32c006a。",
+            "浏览器人工验收：在 019 当前 024 ModuCut 页面确认 Project 图及 Linux 前端 Environment 图均完成布局、0 个交叉；021 长标题居中，计数圆标留白约 6px，节点边框紧凑且标题与端口不重叠。此次未运行自动化测试。"
           ]
         }
       ]

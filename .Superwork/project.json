@@ -141,6 +141,19 @@
             "title": "GitHub 历史 Tag 与 Roadmap",
             "subtitle": "git ls-remote · HTTPS raw content",
             "descriptionMarkdown": "## 描述\n读取 GitHub origin 的 Tag 列表，并按提交 ID 读取历史 `.Superwork/roadmap.json` 与项目文档快照。历史 Tag 与 Raw Content 服务提供只读版本数据，用于比较和版本列表展示。",
+            "parsedContract": {
+              "input": "",
+              "output": "",
+              "description": "读取 GitHub origin 的 Tag 列表，并按提交 ID 读取历史 `.Superwork/roadmap.json` 与项目文档快照。历史 Tag 与 Raw Content 服务提供只读版本数据，用于比较和版本列表展示。",
+              "inputExample": "",
+              "outputExample": "",
+              "issues": [
+                "缺少「输入」区块",
+                "缺少「输出」区块",
+                "缺少「输入示例」区块",
+                "缺少「输出示例」区块"
+              ]
+            },
             "operations": [
               {
                 "name": "listRemoteTags",
@@ -167,6 +180,7 @@
                 "outputExample": "{ \"id\": \"019-superwork\", \"environmentIds\": [\"frontend\", \"backend\"] }"
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-data"
@@ -184,6 +198,19 @@
             "title": "可选 Embedding HTTP API",
             "subtitle": "HTTP(S) · configurable base URL",
             "descriptionMarkdown": "## 描述\n配置 `SUPERWORK_EMBEDDING_BASE_URL` 后，项目搜索会调用外部 Embedding 服务检查健康状态、读取模型信息并生成查询或文档向量。未配置或服务不可用时，语义检索退化为关键词检索。",
+            "parsedContract": {
+              "input": "",
+              "output": "",
+              "description": "配置 `SUPERWORK_EMBEDDING_BASE_URL` 后，项目搜索会调用外部 Embedding 服务检查健康状态、读取模型信息并生成查询或文档向量。未配置或服务不可用时，语义检索退化为关键词检索。",
+              "inputExample": "",
+              "outputExample": "",
+              "issues": [
+                "缺少「输入」区块",
+                "缺少「输出」区块",
+                "缺少「输入示例」区块",
+                "缺少「输出示例」区块"
+              ]
+            },
             "operations": [
               {
                 "name": "GET /health",
@@ -210,6 +237,7 @@
                 "outputExample": "{ \"data\": [{ \"index\": 0, \"embedding\": [0.01, -0.02] }] }"
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-data"
@@ -237,6 +265,14 @@
             "title": "FreePort Graph Canvas",
             "subtitle": "React · Environment/Project graph rendering",
             "descriptionMarkdown": "## 描述\n以声明式 FreePortGraph 和可选的已保存布局快照呈现可交互图表；处理缩放、平移、Fit、Node/Port 选择和绘制。布局适配与业务文档 ID 映射由 ProjectExplorer 提供。\n\n## 输入\ngraph: FreePortGraph；可选 layoutSnapshot、layoutSeedCount、onSelect(selection) 与可访问标签。\n\n## 输出\n可交互图表；用户选择 Node/Port 时通过 onSelect 返回稳定 ID。\n\n## 输入示例\n```ts\n<FreePortGraphCanvas graph={graph} layoutSnapshot={snapshot} onSelect={handleSelect} />\n```\n\n## 输出示例\n```ts\n{ kind: \"port\", id: \"interface:project-agent-conversation\" }\n```",
+            "parsedContract": {
+              "input": "graph: FreePortGraph；可选 layoutSnapshot、layoutSeedCount、onSelect(selection) 与可访问标签。",
+              "output": "可交互图表；用户选择 Node/Port 时通过 onSelect 返回稳定 ID。",
+              "description": "以声明式 FreePortGraph 和可选的已保存布局快照呈现可交互图表；处理缩放、平移、Fit、Node/Port 选择和绘制。布局适配与业务文档 ID 映射由 ProjectExplorer 提供。",
+              "inputExample": "```ts\n<FreePortGraphCanvas graph={graph} layoutSnapshot={snapshot} onSelect={handleSelect} />\n```",
+              "outputExample": "```ts\n{ kind: \"port\", id: \"interface:project-agent-conversation\" }\n```",
+              "issues": []
+            },
             "operations": [
               {
                 "name": "FreePortGraphCanvas",
@@ -247,6 +283,7 @@
                 "outputExample": "{ kind: \"port\", id: \"interface:project-agent-conversation\" }"
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-explorer"
@@ -258,6 +295,14 @@
             "title": "FreePort Graph Layout Engine",
             "subtitle": "Algorithm A · geometry and persisted layout",
             "descriptionMarkdown": "## 描述\n根据 FreePortGraph 生成布局结果，供 ProjectData 后台为 Environment 图与项目图预计算并保存快照。\n\n## 输入\nFreePortRoutedGraph、画布宽高、spacing 与 seedCount。\n\n## 输出\nFreePortLayoutResult，包含节点 bounds、端口位置、连线路由、布局尺寸和几何检查。\n\n## 输入示例\n```ts\nlayoutFreePortGraph(graph, { width: 600, height: 400, spacing: 24, seedCount: 4 })\n```\n\n## 输出示例\n```ts\n{ optimized: { graphBounds: { width: 600, height: 400 }, routes: [...], geometryChecks: { ok: true } } }\n```",
+            "parsedContract": {
+              "input": "FreePortRoutedGraph、画布宽高、spacing 与 seedCount。",
+              "output": "FreePortLayoutResult，包含节点 bounds、端口位置、连线路由、布局尺寸和几何检查。",
+              "description": "根据 FreePortGraph 生成布局结果，供 ProjectData 后台为 Environment 图与项目图预计算并保存快照。",
+              "inputExample": "```ts\nlayoutFreePortGraph(graph, { width: 600, height: 400, spacing: 24, seedCount: 4 })\n```",
+              "outputExample": "```ts\n{ optimized: { graphBounds: { width: 600, height: 400 }, routes: [...], geometryChecks: { ok: true } } }\n```",
+              "issues": []
+            },
             "operations": [
               {
                 "name": "layoutFreePortGraph",
@@ -276,6 +321,7 @@
                 "outputExample": "\"freeport-algorithm-a:sha256:…\""
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-data"
@@ -287,6 +333,14 @@
             "title": "FreePort Node Sizing",
             "subtitle": "measureFreePortNodeSize · measured geometry",
             "descriptionMarkdown": "## 描述\n按标题、输出 Port 标签和输入 Port 数量测量节点尺寸，使图适配器的 Node bounds 与 FAE 渲染几何一致。\n\n## 输入\ntitle: string、outputPortLabels: string[]、可选 inputPortCount: number。\n\n## 输出\n{ width: number, height: number }，单位为布局像素。\n\n## 输入示例\n```ts\nmeasureFreePortNodeSize(\"ProjectExplorer\", [\"组件接口\"], 2)\n```\n\n## 输出示例\n```ts\n{ width: 154, height: 72 }\n```",
+            "parsedContract": {
+              "input": "title: string、outputPortLabels: string[]、可选 inputPortCount: number。",
+              "output": "{ width: number, height: number }，单位为布局像素。",
+              "description": "按标题、输出 Port 标签和输入 Port 数量测量节点尺寸，使图适配器的 Node bounds 与 FAE 渲染几何一致。",
+              "inputExample": "```ts\nmeasureFreePortNodeSize(\"ProjectExplorer\", [\"组件接口\"], 2)\n```",
+              "outputExample": "```ts\n{ width: 154, height: 72 }\n```",
+              "issues": []
+            },
             "operations": [
               {
                 "name": "measureFreePortNodeSize",
@@ -297,6 +351,7 @@
                 "outputExample": "{ width: 154, height: 72 }"
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-explorer"
@@ -311,6 +366,14 @@
             "title": "SelectMenu",
             "subtitle": "React · accessible menu and selection",
             "descriptionMarkdown": "## 描述\n提供受控或非受控的可访问下拉菜单，支持键盘操作、Portal 弹层定位和自定义选项呈现。项目列表与选择语义由 ProjectExplorer 提供。\n\n## 输入\noptions、value、placeholder、ariaLabel、定位参数、选项渲染函数与 onValueChange。\n\n## 输出\n带焦点与键盘行为的菜单；选择后通过 onValueChange 返回 option.value。\n\n## 输入示例\n```ts\n<SelectMenu options={projects} value={selected} ariaLabel=\"项目\" onValueChange={onSelect} />\n```\n\n## 输出示例\n```ts\nonValueChange(\"019-superwork\")\n```",
+            "parsedContract": {
+              "input": "options、value、placeholder、ariaLabel、定位参数、选项渲染函数与 onValueChange。",
+              "output": "带焦点与键盘行为的菜单；选择后通过 onValueChange 返回 option.value。",
+              "description": "提供受控或非受控的可访问下拉菜单，支持键盘操作、Portal 弹层定位和自定义选项呈现。项目列表与选择语义由 ProjectExplorer 提供。",
+              "inputExample": "```ts\n<SelectMenu options={projects} value={selected} ariaLabel=\"项目\" onValueChange={onSelect} />\n```",
+              "outputExample": "```ts\nonValueChange(\"019-superwork\")\n```",
+              "issues": []
+            },
             "operations": [
               {
                 "name": "SelectMenu",
@@ -321,6 +384,7 @@
                 "outputExample": "onValueChange(\"019-superwork\")"
               }
             ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "project-explorer"
@@ -332,6 +396,14 @@
             "title": "ScrollFadeViewport",
             "subtitle": "React · scroll viewport with edge state",
             "descriptionMarkdown": "## 描述\n提供可滚动视口，并按滚动位置、内容溢出和尺寸变化更新顶部/底部渐隐状态。WorkspaceLayout 通过适配层保留 019 的布局与渐隐配色。\n\n## 输入\nchildren、viewportClassName、contentClassName、edge 样式类、滚动属性和 onScroll。\n\n## 输出\n可滚动视口 DOM；overflow 时设置 data-edge-top/data-edge-bottom，滚动时触发 onScroll。\n\n## 输入示例\n```ts\n<ScrollFadeViewport className=\"task-list\" onScroll={handleScroll}>{items}</ScrollFadeViewport>\n```\n\n## 输出示例\n```ts\nviewport.dataset.edgeBottom = \"true\"\n```",
+            "parsedContract": {
+              "input": "children、viewportClassName、contentClassName、edge 样式类、滚动属性和 onScroll。",
+              "output": "可滚动视口 DOM；overflow 时设置 data-edge-top/data-edge-bottom，滚动时触发 onScroll。",
+              "description": "提供可滚动视口，并按滚动位置、内容溢出和尺寸变化更新顶部/底部渐隐状态。WorkspaceLayout 通过适配层保留 019 的布局与渐隐配色。",
+              "inputExample": "```ts\n<ScrollFadeViewport className=\"task-list\" onScroll={handleScroll}>{items}</ScrollFadeViewport>\n```",
+              "outputExample": "```ts\nviewport.dataset.edgeBottom = \"true\"\n```",
+              "issues": []
+            },
             "operations": [
               {
                 "name": "ScrollFadeViewport",
@@ -342,6 +414,29 @@
                 "outputExample": "viewport.dataset.edgeBottom = \"true\""
               }
             ],
+            "scope": "external",
+            "callers": [
+              {
+                "domainId": "workspace-layout"
+              }
+            ]
+          },
+          {
+            "id": "transparent-scrollbars",
+            "title": "透明滚动条样式",
+            "subtitle": "CSS · @021/frontend-engine-ui/transparent-scrollbars.css",
+            "descriptionMarkdown": "## 描述\nFAE 包公开的可选全局滚动条样式入口。滚动槽和角落背景透明；滑块保持可见，并在悬停/拖动时增强对比。\n\n## 输入\n在宿主应用根入口导入 `@021/frontend-engine-ui/transparent-scrollbars.css`。\n\n## 输出\n对浏览器原生滚动条应用透明轨道、低对比滑块和交互态样式；不更改 overflow、滚动位置、拖动、触控或键盘行为。",
+            "operations": [
+              {
+                "name": "transparent-scrollbars.css",
+                "input": "宿主根样式入口导入 FAE CSS 子路径。",
+                "output": "原生滚动区域使用透明滚动槽与可见滑块。",
+                "description": "按需启用的全局视觉样式，不引入自绘滚动轨道或 JavaScript 滚动逻辑。",
+                "inputExample": "import \"@021/frontend-engine-ui/transparent-scrollbars.css\";",
+                "outputExample": "滚动槽背景透明；滑块在 hover/active 时增强对比。"
+              }
+            ],
+            "scope": "external",
             "callers": [
               {
                 "domainId": "workspace-layout"
