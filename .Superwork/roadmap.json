@@ -365,6 +365,41 @@
             "列宽拖动与初始高度复核：019 Chrome 选中 ProjectData / RoadmapDocument（17 行字段，表格宽 463px）。初始列宽约为名称 26.8%、类型 26.5%、必填 9.6%、说明 37.1%；拖动名称/类型分隔线后变为 34.4%/18.9%，总宽保持不变，最后一行仍可通过 Data 详情滚动查看。固定布局与内容自适应初始比例使同一表格高度由约 4470px 降为约 1551px。浏览器人工验收。",
             "字段差异/描述差异在版本比较模式下的视觉检查未做；本轮未运行自动化测试，任务保持进行中。"
           ]
+        },
+        {
+          "id": "synchronize-validated-algorithm-b-021",
+          "title": "同步已在 021 验证的 Algorithm B 布局改进",
+          "details": "将 021 中已在 ModuCut Backend 失败数据上验证的 Algorithm B 路由与布局搜索改进同步到 019 使用的 021 vendor，并在 019 Backend 图中复核实际布局。交叉是评分惩罚项，不是硬失败；每个不同交点都要计入交叉数。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "019 vendor 的 Algorithm B 实现包含 021 已验证的跨节点联合位置搜索、端口方向与冲突路线重排，并且 019 的布局输入和持久化流程保持有效。",
+            "019 Backend 图可完整显示所有 Node、Interface 和关系线；硬几何检查通过，交叉按不同路线交点计分而不导致布局失败。",
+            "在 019 前端检查实际布局和缓存状态，记录交叉数、面积、线长、转折数及计算耗时。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            }
+          ],
+          "acceptanceEvidence": [
+            "021 浏览器验收：ModuCut Backend 失败数据完整显示 6 个 Node、20 个 Port、8 条关系；计得 2 个真实交点，交叉作为评分项而非硬失败。硬几何检查全部通过。布局范围 924.048×380.135，线长 3623，转折 20。对应 021 自动化回归 6/6 通过。",
+            "019 实际前端验收：024-ModuCut 的 Windows 后端 Environment 显示 6 个 Node、20 个 Port、8 条关系；计得 2 个交点。持久快照使用 algorithm-b-node-typescript-v17 与 021-algorithm-b-gpu-v7:631250e5；范围 924.048×380.135，线长 3623，转折 20。pairwiseClear、laneClean、portLabelsClean、orthogonal、groupBoundaryClean、routesClearOfNodes、nodesOutsideGroups 均为 true。",
+            "019 Frontend TypeScript 检查：`npx tsc --noEmit --pretty false`，退出码 0。"
+          ]
         }
       ]
     }

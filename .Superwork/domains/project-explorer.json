@@ -77,15 +77,15 @@
       "sections": [
         {
           "title": "空间测量",
-          "contentMarkdown": "Project 与每个 Environment 图均以规范化 FreePortGraph 输入计算稳定指纹，布局结果按项目/图作用域保存在本机用户数据目录。布局算法是 021 FreePortGraphCanvas 内的 Algorithm A；当前算法版本、图输入与固定间距/布局尺寸共同决定快照键。Algorithm A 的基准画布固定为 600×400（宽高比 3:2）；图内容超过基准画布时按所需空间扩展，不能把父视口尺寸作为布局输入。拓扑搜索先满足交叉与线路间距，再优化占地及形状。拓扑确定后，会尝试按短轴重排 Node 中心、重新布线；只有交叉、间距和节点避让不变差且形状评分改善时才接受。父视口只影响 Fit/缩放。Backend 启动时发现本机 Superwork 项目后，在单个隔离 Worker 中顺序预计算 Project 图和每个 Environment 图；Project、Environment、Domain 图文档变更会使关联项目的图输入重新生成并在后台排队计算。Project 图仍从所有 Environment 图派生，不保存独立业务模型。"
+          "contentMarkdown": "Project 与每个 Environment 图均以规范化 FreePortGraph 输入计算稳定指纹，布局结果按项目/图作用域保存在项目 `.Superwork/layouts/<engine-version>/`。当前布局使用 021 FreePortGraphCanvas 的 Algorithm B；布局引擎版本、图输入与固定间距共同决定快照键。Algorithm B 以 720×360 作为软目标，图可以超出目标，评分同时考虑面积、目标尺寸偏差、总线长、转折与交叉，不因超过软目标而判为硬约束失败。节点位置、Port 方向/顺序与正交路径共同参与搜索；交叉计入评分，Node/Port/Group 避让、正交路径与线路间距按硬几何规则验收。父视口只影响 Fit/缩放。"
         },
         {
           "title": "布局实现",
-          "contentMarkdown": "ProjectExplorer 在前端从 Superwork 关系数据构造与 Backend 预计算一致的 Project/Environment FreePortGraph。Backend 复用 021 的 Algorithm A，通过后台预计算任务生成完整的初始/优化几何结果并原子写入 `~/.local/share/superwork/graph-layouts/`（或 `XDG_DATA_HOME`）；计算不占用 HTTP 请求线程，且同一时间最多运行一个布局 Worker。图输入或算法版本未变时复用已保存快照，更新文档后重算最新图并替换旧快照。前端只以 GET 读取快照和 queued/running/failed 状态，按输入指纹匹配后渲染；没有匹配快照时不会在浏览器计算或回写。"
+          "contentMarkdown": "ProjectExplorer 在前端从 Superwork 关系数据构造与 Backend 预计算一致的 Project/Environment FreePortGraph。Backend 以 Node.js 复用 021 Algorithm B，发现图输入或算法版本缺少匹配快照时在后台队列中计算，并原子写入项目 `.Superwork/layouts/<engine-version>/`；每个 Project/Environment scope 使用独立文件。相同输入和算法版本直接读取快照；输入变化后排队重算并替换当前 scope 的快照。前端只以 GET 读取匹配输入指纹的快照和 queued/running/failed 状态，不在浏览器计算或回写。"
         },
         {
           "title": "连线与标签",
-          "contentMarkdown": "项目图只从所有 Environment 图派生 Environment 节点和节点间通信方向；相同方向关系合并为 Node-to-Node Edge，不创建或显示用于标记关系的虚构 Port，也不展示 Interface 明细或关系数量。Environment 图的 Edge 由 019 根据接口声明与调用方绑定构造，保留每个目标 Port；一对多关系以单条逻辑 Edge 输入，由 021 组件完成共享主干、分支和 junction 路由。项目图和 Environment 图的 Node、Port、Group 外观及连线布局均由 021 组件负责。"
+          "contentMarkdown": "项目图只从所有 Environment 图派生 Environment 节点和节点间通信方向；相同方向关系合并为 Node-to-Node Edge，不创建或显示用于标记关系的虚构 Port，也不展示 Interface 明细或关系数量。Environment 图的 Edge 由 019 根据接口声明与调用方绑定构造，保留每个目标 Port；一对多关系以单条逻辑 Edge 输入，由 021 组件完成共享主干、分支和 junction 路由。最终评估覆盖完整图的 Interface 顺序、节点避让、所有线路交叉及分支回折。项目图和 Environment 图的 Node、Port、Group 外观及连线布局均由 021 组件负责。"
         }
       ]
     },
