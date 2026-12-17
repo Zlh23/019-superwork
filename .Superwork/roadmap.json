@@ -313,6 +313,12 @@
         "title": "简化里程碑工作区存档",
         "details": "通过验收后以里程碑名称保存工作区快照，便于按历史溯源。",
         "status": "completed"
+      },
+      {
+        "id": "simplify-agent-workflow",
+        "title": "简化 Agent 工作流程",
+        "details": "检查从接手请求到验收存档的日常流程，定位重复步骤。",
+        "status": "completed"
       }
     ]
   },
@@ -334,7 +340,8 @@
         "switchable-milestone-focus",
         "pause-active-task-consistency",
         "align-agent-milestone-workflow",
-        "simplify-milestone-checkpoints"
+        "simplify-milestone-checkpoints",
+        "simplify-agent-workflow"
       ],
       "tasks": [
         {
@@ -1367,6 +1374,130 @@
           ],
           "acceptanceEvidence": [
             "完成工具采用仓库工作区快照，自动收集 Git 可提交的新增、修改和删除；提交标题仍取完整里程碑名称。Skill 与三处项目记录已同步。Backend TypeScript 检查通过，Superwork 文档写入诊断为零。"
+          ]
+        },
+        {
+          "id": "review-agent-workflow-friction",
+          "title": "复查 Agent 日常流程的复杂度",
+          "details": "对照现有 Skill 和实现，梳理完整流程，提出可精简步骤及优先级。",
+          "milestoneIds": [
+            "simplify-agent-workflow"
+          ],
+          "acceptanceCriteria": [
+            "覆盖接手、登记、执行、文档、验收和存档。",
+            "用现有 Skill 或代码定位复杂度的实际来源。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "只读复查覆盖项目识别、任务登记、接手、实现、文档同步、测试、任务收尾、里程碑存档和版本发布。最短路径应围绕任务原文按需加载，完整地图、诊断、历史报告和 Tag 查询分别留给确实需要的场景。相关源码与 Skill：Backend/src/ProjectData/agentContext.ts、Agent Skills 的 project-context 与 implementation。",
+            "019 给所有任务强制分配 Domain 测试范围，包括只读问题和讨论。Design Planning Skill 对探索阶段修改 Plan 的限制与入口的留痕要求存在歧义。建议简化只读任务必填内容，明示问题记录与实施授权的区别。依据：roadmapService.ts、superwork-flow-design-planning。",
+            "完成流程按 Domain 分别调用测试，执行缓存局限于单次调用，可能与任务验收重复，也可能跨 Domain 重跑相同命令。建议先合并里程碑范围去重，再讨论如何复用仍有效的测试证据；任务只保存报告指针和与验收有关的结论。依据：roadmapMcp.ts、testRunService.ts、superwork-action-test-evidence。",
+            "里程碑本机验收通过。Run ID a51b1a6f-5c01-4df4-91ad-a3447439bd1c"
+          ]
+        },
+        {
+          "id": "simplify-task-registration-and-resume",
+          "title": "简化任务登记和接手开工",
+          "details": "只读提问、讨论和调查直接答复。改动项目源码、配置或文档前登记任务。已知任务 ID 直接读取上下文，各项附加检查按需执行。",
+          "milestoneIds": [
+            "simplify-agent-workflow"
+          ],
+          "acceptanceCriteria": [
+            "共享 Skill、项目记录和 Agent 工作流一致区分只读提问与项目修改。",
+            "已知任务优先读任务上下文，额外读取根据实际工作需要触发。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "共享 AGENTS、Superwork Skill、019 工作流与项目记录一致规定：只读提问、讨论、调查和报告直接答复；修改源码、配置、文档或项目记录前确认里程碑任务。",
+            "已知任务直接通过 read_task_context 接手。Roadmap、地图与诊断、测试历史和 Git Tag 根据请求补读。AgentSkills 验收 1/1，通过 Run ID 4e5c8403-d232-4c7c-9d42-442485fd61c4。项目文档写入诊断为零。",
+            "里程碑本机验收通过。Run ID a51b1a6f-5c01-4df4-91ad-a3447439bd1c"
+          ]
+        },
+        {
+          "id": "deduplicate-milestone-local-tests",
+          "title": "合并里程碑本机测试并简化验收记录",
+          "details": "合并所有关联 Domain 测试，一次执行相同命令，任务记录验收结论和 Run ID。",
+          "milestoneIds": [
+            "simplify-agent-workflow"
+          ],
+          "acceptanceCriteria": [
+            "里程碑在本机一次性运行相关 Domain 的测试，相同执行命令只运行一次且保留各用例结果。",
+            "报告保留详尽证据，任务回填结论和 Run ID。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-test-view",
+              "id": "project-test-hierarchy"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "project-test-view"
+            }
+          ],
+          "acceptanceEvidence": [
+            "里程碑本机验收通过。Run ID a51b1a6f-5c01-4df4-91ad-a3447439bd1c"
           ]
         }
       ]

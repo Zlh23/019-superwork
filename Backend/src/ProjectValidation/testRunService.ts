@@ -147,9 +147,9 @@ export function selectTaskTests(
   return testCatalogEntries(snapshot).filter(entry => entry.owner && domainIds.has(entry.owner.domainId));
 }
 
-async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
+async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope | { kind: "milestone"; id: string }): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
   assertProjectKey(projectKey);
-  if (!isTestRunScope(scope)) throw new Error("测试目标格式无效");
+  if (scope.kind !== "milestone" && !isTestRunScope(scope)) throw new Error("测试目标格式无效");
   const projectDirectory = await resolveProjectDirectory(projectKey);
   const snapshot = await loadSuperworkProject({ root: projectDirectory });
   const scopeTargets = new Set<string>();
@@ -163,11 +163,29 @@ async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope):
       scopeTargets.add(`domain:${domain.id}`);
       for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
     }
-  } else if (scope.kind === "domain") {
-    scopeTargets.add(`${scope.kind}:${scope.id}`);
-    const domain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === scope.id);
-    if (!domain) throw new Error(`找不到 Domain：${scope.id}`);
-    for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
+  } else if (scope.kind === "domain" || scope.kind === "milestone") {
+    const domainIds = new Set<string>();
+    if (scope.kind === "domain") {
+      domainIds.add(scope.id);
+    } else {
+      const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+      if (!document.roadmap.milestones.some(milestone => milestone.id === scope.id)) {
+        throw new Error(`找不到里程碑：${scope.id}`);
+      }
+      for (const task of document.launchPlans.current.tasks) {
+        if (!task.milestoneIds.includes(scope.id)) continue;
+        for (const target of task.testTargets) {
+          if (target.kind === "domain") domainIds.add(target.id);
+        }
+      }
+    }
+    const domains = new Map(snapshot.environments.flatMap(item => item.domains.map(domain => [domain.id, domain] as const)));
+    for (const id of domainIds) {
+      const domain = domains.get(id);
+      if (!domain) throw new Error(`找不到 Domain：${id}`);
+      scopeTargets.add(`domain:${id}`);
+      for (const contract of domain.interfaces) scopeTargets.add(`interface:${contract.id}`);
+    }
   } else {
     scopeTargets.add(`${scope.kind}:${scope.id}`);
     const internal = snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(contract => contract.id === scope.id)));

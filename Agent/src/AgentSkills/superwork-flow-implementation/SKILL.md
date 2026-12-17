@@ -7,9 +7,9 @@ description: Implements an authorized Superwork project change while keeping the
 
 1. Load `superwork-action-project-context` to identify the project, current Plan, relevant records, source, tests, and existing worktree changes. If the request is to document an existing codebase and `.Superwork/project.json` is absent, load `superwork-action-project-document-bootstrap` to establish and complete the project records before continuing implementation.
    - Before performing an operation, compare its target and effect against the current user's explicit task authorization. Proceed with authorized read-only inspection and reversible routine operations (including authorized restart/recovery) without asking for confirmation again. A device takeover, newly scoped remote write/deployment, or publication is a distinct boundary; do not infer its authorization from permission to inspect or restart.
-   - Establish the source baseline from live repository state: read the current Plan tag, the most recent published Tag and its exact commit, current `HEAD`/candidate commit, tracked working-tree changes, and untracked files. Treat `HEAD` as the commit candidate and separately describe dirty/untracked content; never imply a commit SHA includes those changes. When reporting tests, record the report's actual source snapshot/revision and whether Backend currently considers it fresh for the candidate. Historical reports establish results only for their recorded source snapshot; rerun required checks after candidate changes. Do not ask the user to restate facts available from Git, Plan, or Backend reports.
-2. Read ProjectValidation's `project-validation-rules` and `.Superwork/test.json`. Treat those records as the project's policy authority.
-3. Establish the milestone task before implementation. Use `superwork-action-document-patch` to add or refine the current Plan task, acceptance criteria, related documents, and test targets.
+   - Inspect the relevant worktree changes before editing. Check the current branch, commit, and Tag history when required for version comparison or delivery. When reporting tests, identify the source state the report covers.
+2. Use the task's acceptance criteria and test targets to locate the applicable ProjectValidation rules and test records.
+3. Confirm the milestone task before changing the project. Use `superwork-action-document-patch` when the current Plan task, acceptance criteria, references, or test targets need updating.
 4. Use `superwork-action-relationship-trace` when the change crosses Domain or Environment boundaries. Align the real contract, caller, and project graph before implementation.
 5. Use `superwork-action-source-change` for code, configuration, dependency, or Skill source edits. Use `superwork-action-document-patch` for Superwork records; never edit `.Superwork` files directly.
 6. Use `superwork-action-test-evidence` for scoped checks and failure analysis. Use `superwork-action-screenshot-qa` when the change affects visible behavior.
@@ -35,7 +35,7 @@ When diagnosing a failure, keep direct observations, evidence-supported inferenc
 
 ## Compact traceable evidence
 
-In the Plan and conversation, summarize each acceptance check as passed, failed, unverified, or not applicable with a short reason. Include the run scope, source state, environment and time or Run ID, evidence class, a report/test ID/log locator, and only the failure reason needed to explain the result. Keep full logs and diagnostics in the existing test report and point to them by Run ID and test ID; preserve history, avoid duplicate log storage, and do not paste the same long output into multiple records. Record automated, browser, remote host/device, target application, and human observation results separately, each with its own locator. Use the current report contract without legacy fallback, aliases, or migration parsing.
+For automated tests, record the acceptance conclusion and Run ID in the Plan. Use the test report for case results, logs, source state, and diagnostics. Record separate observations when acceptance depends on manual or live-environment checks.
 
 ## Output
 

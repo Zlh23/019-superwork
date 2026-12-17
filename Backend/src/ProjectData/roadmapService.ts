@@ -525,7 +525,7 @@ function applyEntityOperation(document: RoadmapDocument, operation: RoadmapEntit
   return next;
 }
 
-export async function applyProjectRoadmapPatch(projectKey: string, patches: Array<RoadmapPatch | RoadmapEntityOperation>, options: { allowCompletion?: boolean } = {}) {
+export async function applyProjectRoadmapPatch(projectKey: string, patches: Array<RoadmapPatch | RoadmapEntityOperation>, options: { allowCompletion?: boolean; completionEvidence?: string } = {}) {
   if (!patches.length || patches.length > 100) throw new RoadmapError("一次 Roadmap 修改需要包含 1 到 100 项操作");
   const remoteTags = patches.some(patch => "path" in patch) ? await tryFetchGitHubTagRefs(projectKey) : null;
   return enqueue(projectKey, async () => {
@@ -579,6 +579,11 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Arra
         throw new RoadmapError(`里程碑「${milestone.title}」仍有未完成任务：${unfinished.map(task => task.title).join("、")}`);
       }
       if (!options.allowCompletion) throw new RoadmapError("里程碑必须通过 complete_project_milestone 完成，以先运行测试并保存到 GitHub");
+      if (options.completionEvidence) {
+        for (const task of next.launchPlans.current.tasks) {
+          if (task.milestoneIds.includes(milestone.id)) task.acceptanceEvidence.push(options.completionEvidence);
+        }
+      }
     }
 
     const project = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });

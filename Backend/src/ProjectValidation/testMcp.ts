@@ -64,7 +64,7 @@ export function registerProjectValidationTestTools(server: McpServer): void {
     "run_project_tests",
     {
       title: "按项目层级运行测试",
-      description: "运行指定范围的自动化测试；任务范围按登记 Domain 的测试归属选择，返回汇总与未通过预览；人工条目不进入自动报告。所选范围没有自动化条目时返回清楚说明，不生成伪运行报告。用 read_project_test_run 查看证据。",
+      description: "运行指定范围的自动化测试。任务按登记 Domain 选取测试，里程碑合并其任务登记的 Domain 范围。返回 Run ID、汇总和未通过预览。用 read_project_test_run 查看报告。",
       inputSchema: z.object({ projectKey: z.string().min(1), target: reportScopeSchema }).strict(),
     },
     async ({ projectKey, target }) => {

@@ -15,7 +15,7 @@
         },
         {
           "title": "任务与提交流程",
-          "contentMarkdown": "每项项目工作先登记到当前 Plan 的里程碑任务。项目可同时有多个当前里程碑。进行中的任务关联当前里程碑。暂停保留进度，完成的里程碑可返工。任务完成并同步受影响文档后，调用 complete_project_milestone。该操作运行本机测试，测试通过后自动收集 Git 可提交的项目工作区改动，以里程碑全名提交，推送并核对远端。"
+          "contentMarkdown": "只读提问、讨论、调查和报告问题直接答复。修改源码、配置、文档或项目记录前，在当前 Plan 确认归属里程碑的任务，优先复用匹配的未完成任务。项目可同时有多个当前里程碑。进行中的任务关联当前里程碑。暂停保留进度，完成的里程碑可返工。任务完成并同步受影响文档后，调用 complete_project_milestone 运行本机测试并保存工作区存档点。"
         },
         {
           "title": "版本发布流程",
@@ -23,7 +23,7 @@
         },
         {
           "title": "新会话接手",
-          "contentMarkdown": "由 superwork-flow-router 引导新会话读取 superwork-action-project-context。已知任务 ID 直读 read_task_context，只有描述时先检索再核实候选。对照原始标准、历史证据与当前测试，按用户授权选择只读、规划或实施。用 read_document_relations 查证调用方向，用 query_decision_sources 核对历史提议和当前约定，不依赖旧聊天或额外交接摘要。 按任务意图从 `Agent/src/AgentSkills/<skill-name>/SKILL.md` 读取所需流程。实现任务使用 `superwork-flow-implementation`。只读审查使用 `superwork-flow-maintenance-review`。019 的项目目录、契约和测试要求见 ProjectValidation 的 `project-validation-rules`，发布门禁见 `tag-release-quality-gate`。"
+          "contentMarkdown": "已知任务 ID 时先读取 read_task_context。已知文档 ID 时直接读取文档。目标只有描述时用 search_project 定位。按请求补读实际需要的 Roadmap、项目地图、诊断、测试报告或版本历史。涉及设计理由时查原始决策记录，涉及实现时核对相关源码与工作区。接手工作所需的任务范围、验收条件和证据保存在原任务中。"
         }
       ]
     }

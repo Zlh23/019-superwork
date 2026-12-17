@@ -5,21 +5,21 @@ description: Resumes an existing Superwork project in a new conversation and sel
 
 # Project Task Workflow Routing
 
-Read the selected project's current Plan task through Superwork MCP and treat its title, details, acceptance criteria, related records, test targets, and evidence as shared task context. Select one primary workflow and add other workflows only when the requested outcome requires them. This Skill helps an external Agent work with the project's records; the project does not create or maintain a nested task Agent conversation.
+Use Superwork MCP to read the records needed for the request. When work already has a Plan task, use its scope, acceptance criteria, references, and evidence as shared context. Select the workflow that matches the requested outcome.
 
 ## Resume from project records
 
-For a new conversation, load `superwork-action-project-context` first. Use the current request to choose the project and authorized action. When the user only asks where work stands, capture the question and answer in the task, then explain. When they ask to plan, use design planning. Implement only the work they authorized. An open task or a previous acceptance note does not grant permission.
+For a new conversation, load `superwork-action-project-context` first. With a known task ID, start with `read_task_context`. For a status question, explanation, discussion, investigation, or report of a defect, read the relevant records and answer in conversation. Read-only requests need no Plan task.
 
 Follow the original task and its references directly. Do not create or require a handoff summary, file, or prior conversation. If several candidates still fit after reading their details, ask which task the user means before making changes.
 
-## Register project work before execution
+## Confirm a task before changing the project
 
-Every project request has a current Plan task attached to a milestone. Apply this to questions, bug reports, read-only investigations, and small changes. Read only what is needed to locate and confirm the task initially.
+Before changing source, configuration, documentation, or project records, confirm a current Plan task attached to a milestone. An explicit request to record a finding is a project record change.
 
 - Reuse a matching unfinished task and record the new request there. Otherwise add a task under a matching unfinished milestone. If there is no suitable milestone, add the milestone and its first task in one Roadmap patch.
-- Record the request, scope and completion criteria before proceeding. A bug report authorizes recording the report. Proceed with investigation or changes only to the extent authorized by the request.
-- Write the conclusion and evidence back to the same task. Synchronize affected Superwork documents after a change. For a question, record a short answer and its source. Keep work open when its acceptance criteria still need evidence.
+- Record the change's scope and completion criteria, reusing the existing task details when they already cover the request.
+- Write the conclusion and evidence back to the same task. Synchronize affected Superwork documents. Keep the task open when acceptance still needs evidence.
 - If MCP cannot confirm or register a task, report the blocker. Projects without Superwork records first use the authorized document bootstrap flow.
 
 ## Route by intent

@@ -95,8 +95,9 @@ superworkTest(
     for (const tool of ["read_task_context", "read_document_relations", "query_decision_sources", "read_project_task"]) assert.ok(context.includes(tool));
     assert.match(context, /stale tests/u);
     assert.match(router, /ask which task/u);
-    assert.match(router, /Read the selected project's current Plan task through Superwork MCP/u);
-    assert.match(router, /does not create or maintain a nested task Agent conversation/u);
+    assert.match(router, /With a known task ID, start with `read_task_context`/u);
+    assert.match(router, /Read-only requests need no Plan task/u);
+    assert.match(router, /Before changing source, configuration, documentation, or project records, confirm a current Plan task attached to a milestone/u);
     assert.match(router, /milestone checkpoint in `superwork-action-github-delivery`/u);
     assert.match(router, /version Tag uses `superwork-flow-release`[^\n]*wait for the user's explicit confirmation/u);
     assert.match(implementation, /update its persistent record through Superwork MCP/u);

@@ -11,10 +11,10 @@ The user request, repository path, and requested scope.
 
 ## Procedure
 
-1. Confirm the repository and project key; inspect `git status`, recent commit, and existing diffs without discarding them.
-2. Check whether `.Superwork/project.json` exists. When it exists, use the project's MCP for document context. If the request describes behavior in natural language, refers to a prior decision/task, or does not identify the relevant entity by stable ID, call `search_project` early to discover likely Project, Roadmap, Feature, Interface, or source-path records. Search with the user's wording and, when useful, a second paraphrase; narrow with `types`, `scope`, or `planScope` only when that filter matches the request. Then read the returned Roadmap task/entity and its authoritative record before acting. For an exact stable ID or already-known target, read it directly without an unnecessary search. Search is a navigation and recall tool: it does not prove completeness, replace `read_project_map`/diagnostics for structural audits, or replace reading the full entity before editing. When the project exists, also read the current map and diagnostics, current Roadmap/Plan, and the relevant entity records. When `.Superwork/project.json` is absent, report that no project records or Plan exist and inspect repository-level context without pretending to have read them. If the user wants this existing codebase documented, hand off to `superwork-action-project-document-bootstrap`.
-3. Read the applicable reusable workflow/action Skills under `Agent/src/AgentSkills/` and the relevant ProjectValidation records. Skills are the documented source content of the Agent Environment, which represents external Agents rather than an internal runtime. For a source claim, locate the actual source and caller.
-4. Read current test status and recent run summaries where available. Distinguish untested/stale evidence from a failure and from an old pass.
+1. Use the known project key or resolve it with `list_projects` if needed. For an existing task ID, start with `read_task_context`. For a known document ID, use `read_entity`. Use `search_project` when the request describes a record by topic.
+2. Read the Roadmap when finding or registering work or when the request asks about the plan. Read the project map and diagnostics for structure or relationship questions that need them. Follow source references when the answer depends on implementation.
+3. Before changing the project, inspect the relevant worktree changes and the applicable project rules. Read test status or run history when the request or acceptance criteria depend on it. Read the branch and Tag history when investigating Git, comparing versions, or preparing delivery.
+4. For a repository without Superwork records, use available repository context. Use the document bootstrap action when the user asks to initialize those records.
 
 ## Resume a task without chat history
 
@@ -27,4 +27,4 @@ The user request, repository path, and requested scope.
 
 ## Output
 
-Return the project key, current Plan/task, relevant records and source paths, diagnostics, test freshness, existing worktree changes, and any missing context that materially blocks the requested action.
+Return the records and evidence needed for the request, with any gaps that materially affect the result.

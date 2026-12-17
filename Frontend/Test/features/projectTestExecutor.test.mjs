@@ -103,6 +103,41 @@ superworkTest(
     assert.equal(report.summary.total, expectedCount);
     assert.deepEqual(report.sourceFingerprints && Object.keys(report.sourceFingerprints).length > 0, true);
   }
+
+  const documents = path.join(fixture.projectRoot, ".Superwork");
+  const changeDocument = async (file, change) => {
+    const target = path.join(documents, file);
+    const document = JSON.parse(await readFile(target, "utf8"));
+    change(document);
+    await writeFile(target, JSON.stringify(document));
+  };
+  await changeDocument("project.json", document => {
+    document.projectGraph.domains.push({ id: "other", environmentId: "runtime", name: "Other", accent: "#336699" });
+  });
+  await changeDocument("environments/runtime.json", document => document.domainIds.push("other"));
+  await mkdir(path.join(fixture.projectRoot, "Runtime/src/Other"), { recursive: true });
+  await writeFile(path.join(documents, "domains/other.json"), JSON.stringify({
+    id: "other", environmentId: "runtime", name: "Other", intro: "Second domain.", data: [], features: [], interfaces: [],
+  }));
+  await changeDocument("test.json", document => {
+    const [entry] = document.testCatalog.domains;
+    document.testCatalog.domains.push({ ...entry, id: "test-domain-other", targets: [{ kind: "domain", id: "other" }] });
+  });
+  const tasks = ["demo", "other"].map(id => ({
+    id, title: id, details: "", milestoneIds: ["checkpoint"], status: "completed", acceptanceCriteria: ["Pass"],
+    relatedDocuments: [], testTargets: [{ kind: "domain", id }], acceptanceEvidence: [],
+  }));
+  await writeFile(path.join(documents, "roadmap.json"), JSON.stringify({
+    schemaVersion: 6, roadmap: { milestones: [{ id: "checkpoint", title: "Checkpoint", details: "", status: "current" }] },
+    launchPlans: { current: { summary: "Fixture", overview: "", milestoneIds: ["checkpoint"], tasks } },
+  }));
+  const testRoot = path.join(fixture.projectRoot, "Runtime/Test");
+  await writeFile(path.join(testRoot, "pass.mjs"), 'import { appendFileSync } from "node:fs"; appendFileSync("Test/invocations", "run\\n");');
+  const combined = await runProjectTests(projectKey, { kind: "milestone", id: "checkpoint" });
+  assert.equal(combined.state, "passed");
+  assert.deepEqual(combined.cases.map(entry => entry.testId).sort(), ["test-domain-demo", "test-domain-other", "test-interface-demo"]);
+  assert.equal(await readFile(path.join(testRoot, "invocations"), "utf8"), "run\nrun\n");
+  assert.equal((await readProjectTestRun(projectKey, combined.runId)).scope.kind, "milestone");
   },
 );
 

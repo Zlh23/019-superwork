@@ -61,7 +61,11 @@ export const testRunScopeSchema = z.discriminatedUnion("kind", [
 ]);
 export type TestRunScope = z.infer<typeof testRunScopeSchema>;
 
-export const reportScopeSchema = z.union([testRunScopeSchema, z.object({ kind: z.literal("task"), id: z.string().min(1) }).strict()]);
+export const reportScopeSchema = z.union([
+  testRunScopeSchema,
+  z.object({ kind: z.literal("task"), id: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("milestone"), id: z.string().min(1) }).strict(),
+]);
 export type ReportScope = z.infer<typeof reportScopeSchema>;
 
 export const testStatusCountsSchema = z.object({

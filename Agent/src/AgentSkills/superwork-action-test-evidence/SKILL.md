@@ -16,7 +16,7 @@ The changed behavior/files, matching Interface/Domain/Environment/Project target
 3. For each failure, inspect expected versus actual output and trace it to source. Fix only when authorized, then rerun the affected scope.
 4. Confirm that results belong to the current source state. Preserve historical runs but do not treat stale or untested cases as passing.
 5. Use the designated test reporting interface and document patch workflow to record concise evidence in the right test/run and Plan records.
-6. Keep Plan and conversation conclusions short: list each acceptance check with passed/failed/unverified/not applicable (with a reason), scope, environment and timestamp or Run ID, evidence class, report/test ID/log locator, and only the failure reason needed to explain the result. Keep full output and diagnostics in the existing report and link by Run ID plus test ID; do not paste long logs, delete history, or create a second log store.
+6. For an automated run, record the acceptance conclusion and Run ID in the task. Keep case details, output, source state, and diagnostics in the test report. Add a brief observation for any acceptance criterion that needs separate manual evidence.
 7. Keep automated, browser, remote host/device, target application, and human observation evidence separate. A report Run ID proves only its automated scope; record target-side or human status with its own environment and time/observation locator. Use the current report contract without legacy fallback, aliases, or migration parsing.
 8. In diagnosis notes, separate direct observations from inferences and unverified hypotheses. Link each claim to a test ID/run ID and output, log location, or environment-and-time-stamped observation; explain which facts support each inference.
 9. Before changing implementation or configuration, prefer the smallest safe test or observation that distinguishes the competing causes. Record its possible distinguishing outcomes; an inconclusive check leaves the alternatives unresolved.
@@ -26,4 +26,4 @@ The changed behavior/files, matching Interface/Domain/Environment/Project target
 
 ## Output
 
-Return a compact Plan-ready conclusion with scope, source revision, pass/fail/untested counts, run ID, per-acceptance status, outcome-layer status, evidence class and environment/time locator, report/test ID/log reference, necessary failure reason, diagnosis notes, access limits, and whether the evidence satisfies the Plan. Keep detailed output in the existing report. Claim end-to-end completion only with direct target-application/user-outcome evidence; keep human review distinct from automated results.
+Return the acceptance conclusion and Run ID. Explain any failed or unverified outcome that affects completion. Claim end-to-end completion when direct evidence covers the target application's behavior.

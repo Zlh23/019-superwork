@@ -41,7 +41,10 @@ function writeTestLayout(state: PersistedTestLayout): void {
 const stateLabel: Record<TestCaseResult["state"], string> = { passed: "通过", failed: "失败", untested: "未测" };
 function shortSha(sha: string | null) { return sha ? sha.slice(0, 10) : "无 Git commit"; }
 function scopeTitle(scope: ReportScope, targetLabels: Map<string, string>, projectName: string) {
-  return scope.kind === "project" ? `${projectName} · 全部` : scope.kind === "task" ? "任务 · " + scope.id : targetLabels.get(scope.id) || scope.id;
+  if (scope.kind === "project") return `${projectName} · 全部`;
+  if (scope.kind === "task") return `任务 · ${scope.id}`;
+  if (scope.kind === "milestone") return `里程碑 · ${scope.id}`;
+  return targetLabels.get(scope.id) || scope.id;
 }
 function StateBadge({ state, freshness }: { state: TestCaseResult["state"]; freshness?: TestCaseResult["freshness"] }) {
   const label = freshness === "stale" ? "已过期" : freshness === "never" ? "从未运行" : stateLabel[state];

@@ -622,7 +622,7 @@
       "sections": [
         {
           "title": "项目 Roadmap",
-          "contentMarkdown": "Roadmap 使用当前、计划、暂停、完成四种里程碑状态。项目可以有多个当前里程碑，也可以暂时没有当前里程碑。所有进行中的任务必须关联当前里程碑。暂停保留任务进度，完成的里程碑可以返工并恢复为当前或计划。里程碑只能通过 complete_project_milestone 完成，该操作要求关联任务全部完成、逐个运行其 Domain 范围的本机测试并全部通过，然后写入完成状态、以完整里程碑标题提交、推送 GitHub 并核对远端提交。"
+          "contentMarkdown": "只读提问、讨论、调查和报告问题直接答复。修改项目源码、配置、文档或项目记录前，先确认当前 Plan 中归属里程碑的任务。Roadmap 使用当前、计划、暂停、完成四种里程碑状态。项目可以有多个当前里程碑，也可以暂时没有当前里程碑。所有进行中的任务必须关联当前里程碑。暂停保留任务进度，完成的里程碑可以返工并恢复为当前或计划。里程碑只能通过 complete_project_milestone 完成，该操作要求关联任务全部完成、合并关联任务的 Domain 范围，运行一次本机验收并通过，然后写入完成状态、以完整里程碑标题提交、推送 GitHub 并核对远端提交。"
         },
         {
           "title": "版本 Launch Plan",
@@ -999,15 +999,15 @@
       "id": "complete-project-milestone",
       "title": "里程碑收尾",
       "subtitle": "complete_project_milestone",
-      "descriptionMarkdown": "## 描述\n通过本机测试验收里程碑并将结果保存到 GitHub。自动化测试全部通过后，完成里程碑状态更新及普通提交推送。\n\n## 输入\n项目 ID 和里程碑稳定 ID。\n\n## 输出\n里程碑状态、Domain 测试报告摘要、提交 SHA 和分支。\n\n## 输入示例\n```json\n{ \"projectKey\": \"019-superwork\", \"milestoneId\": \"release-history\" }\n```\n\n## 输出示例\n```json\n{ \"status\": \"completed\", \"reports\": [{ \"domainId\": \"project-data\", \"state\": \"passed\" }], \"commit\": \"…\", \"branch\": \"main\" }\n```",
+      "descriptionMarkdown": "## 描述\n合并关联任务的 Domain 测试，在本机运行一次。相同命令只执行一次。验收通过后将结论和 Run ID 写入关联任务，以里程碑全名创建普通提交并推送核对。\n\n## 输入\n项目 ID 和里程碑稳定 ID。\n\n## 输出\n里程碑状态、Run ID、合并测试报告摘要、提交 SHA 和分支。\n\n## 输入示例\n```json\n{ \"projectKey\": \"019-superwork\", \"milestoneId\": \"release-history\" }\n```\n\n## 输出示例\n```json\n{ \"status\": \"completed\", \"runId\": \"b2eb9148-efaa-4ef1-9624-7c4518fc1415\", \"commit\": \"…\", \"branch\": \"main\" }\n```",
       "operations": [
         {
           "name": "complete_project_milestone",
           "input": "{ projectKey, milestoneId }",
-          "output": "{ milestoneId, status, reports, commit, branch }",
-          "description": "检查关联任务均已完成，执行所有关联任务 Domain 的本机自动测试。全部通过后更新里程碑状态，使用里程碑完整名称创建 GitHub 普通提交并推送，核对远端分支提交。失败时保持未完成状态。",
+          "output": "{ milestoneId, status, runId, summary, commit, branch }",
+          "description": "合并关联任务的 Domain 测试，在本机运行一次。相同命令只执行一次。验收通过后将结论和 Run ID 写入关联任务，以里程碑全名创建普通提交并推送核对。",
           "inputExample": "{ projectKey: \"019-superwork\", milestoneId: \"milestone-id\" }",
-          "outputExample": "{ status: \"completed\", reports: [{ domainId: \"project-data\", state: \"passed\" }], commit: \"…\", branch: \"main\" }"
+          "outputExample": "{ status: \"completed\", runId: \"b2eb9148-efaa-4ef1-9624-7c4518fc1415\", summary: { total: 8, passed: 8, failed: 0, untested: 0 }, commit: \"…\", branch: \"main\" }"
         }
       ]
     }

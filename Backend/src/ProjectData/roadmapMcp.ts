@@ -55,20 +55,16 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         if (milestone.status === "completed") throw new RoadmapError("里程碑已完成，返工后可再次保存");
         const tasks = document.launchPlans.current.tasks.filter(task => task.milestoneIds.includes(milestoneId));
         if (!tasks.length || tasks.some(task => task.status !== "completed")) throw new RoadmapError("必须先完成里程碑的所有任务");
-        const targets = [...new Set(tasks.flatMap(task => task.testTargets.flatMap(target => target.kind === "domain" ? [target.id] : [])))];
-        if (!targets.length) throw new RoadmapError("里程碑任务没有 Domain 测试范围");
         projectDir = await resolveProjectDirectory(projectKey);
         const branch = (await execFileAsync("git", ["branch", "--show-current"], { cwd: projectDir })).stdout.trim();
         if (!branch) throw new RoadmapError("无法确定当前 Git 分支");
-        const reports = [];
-        for (const id of targets) {
-          const report = await runProjectTests(projectKey, { kind: "domain", id });
-          reports.push({ domainId: id, runId: report.runId, state: report.state, summary: report.summary });
-          if (report.state !== "passed") throw new RoadmapError(`Domain「${id}」测试未全部通过，里程碑保持未完成`);
+        const report = await runProjectTests(projectKey, { kind: "milestone", id: milestoneId });
+        if (report.state !== "passed") {
+          return result({ error: "里程碑本机验收未全部通过", runId: report.runId, summary: report.summary }, true);
         }
         await applyProjectRoadmapPatch(projectKey, [
           { op: "update_milestone", milestoneId, fields: { status: "completed" } },
-        ], { allowCompletion: true });
+        ], { allowCompletion: true, completionEvidence: `里程碑本机验收通过。Run ID ${report.runId}` });
         previousStatus = milestone.status;
         await execFileAsync("git", ["add", "-A", "--", "."], { cwd: projectDir });
         await execFileAsync("git", ["commit", "-m", milestone.title], { cwd: projectDir });
@@ -77,7 +73,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         await execFileAsync("git", ["push", "--no-follow-tags", "origin", `HEAD:refs/heads/${branch}`], { cwd: projectDir });
         const remote = (await execFileAsync("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`], { cwd: projectDir })).stdout.trim().split(/\s+/u)[0];
         if (remote !== commit) throw new RoadmapError("GitHub 分支未指向本次里程碑提交");
-        return result({ milestoneId, status: "completed", reports, commit, branch });
+        return result({ milestoneId, status: "completed", runId: report.runId, summary: report.summary, commit, branch });
       } catch (error) {
         const rollbackErrors = [];
         if (createdCommit && projectDir) {
