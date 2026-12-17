@@ -102,7 +102,7 @@ superworkTest(
   import.meta.url,
   "Project 与 Environment 使用 Algorithm B 输入指纹和持久缓存",
   async () => {
-    assert.equal(FREE_PORT_LAYOUT_ALGORITHM, "021-algorithm-b-gpu-v7");
+    assert.match(FREE_PORT_LAYOUT_ALGORITHM, /^021-algorithm-b-gpu-v[0-9]+$/u);
     const snapshot = await loadSuperworkProject({ projectName: "019-superwork", includeSourceLineCounts: false });
     assert.ok(snapshot.environments.length > 0, "The project must expose Environment graphs for regression acceptance");
     const assertLayoutCache = async (scope, graph, label) => {

@@ -10,12 +10,12 @@
       "title": "项目测试层级与证据呈现",
       "sections": [
         {
-          "title": "层级浏览",
-          "contentMarkdown": "测试项按 Interface、Domain、Environment、项目顺序组织，并支持折叠，便于从整体状态逐层定位到具体契约或范围。"
+          "title": "选中项测试",
+          "contentMarkdown": "右下角阅读器在源码后显示测试页签。只列出当前 Feature 或 Interface 直接拥有的测试，每条可展开查看方式、验证步骤、预期、实际结果、时间和证据。"
         },
         {
-          "title": "结果与诊断",
-          "contentMarkdown": "每项只使用通过、失败、未测三种状态。详情同时展示验证说明、期望输出、实际诊断与测试证据；文档结构诊断归入文档结构类别，项目行为验证归入项目测试。"
+          "title": "项目汇总",
+          "contentMarkdown": "自动测试放在其归属的 Feature 或 Interface 节点下。Project、Environment 和 Domain 只提供导航与汇总。未登记测试的节点不增加未测数。"
         }
       ]
     }
@@ -23,7 +23,7 @@
   "interfaces": [
     {
       "id": "test-window-component",
-      "title": "项目测试窗口",
+      "title": "测试窗口",
       "subtitle": "TestWindow(props)",
       "descriptionMarkdown": "## 描述\nProjectTestView 提供测试结果浮层及文档结构诊断视图；WorkspaceLayout 负责打开窗口并提供项目快照、测试状态版本和关闭回调。本接口包含被 WorkspaceLayout 直接调用的测试树与诊断规则能力。",
       "operations": [
@@ -37,11 +37,11 @@
         },
         {
           "name": "buildTestTree",
-          "input": "(projectId, projectName, environments, domains, cases)",
+          "input": "(projectId, projectName, environments, domains, cases, owners?: ReadonlyMap<string, TestOwner>)",
           "output": "TestTreeNode",
-          "description": "将 Interface、Domain、Environment、Project 测试目标组装为分层树。",
-          "inputExample": "buildTestTree(projectId, projectName, environments, domains, cases)",
-          "outputExample": "{ id: \"019-superwork\", kind: \"project\", title: \"019 Superwork\", children: [...] }"
+          "description": "将测试行放在其归属的 Feature 或 Interface 下，项目、环境和 Domain 节点用于汇总。",
+          "inputExample": "buildTestTree(projectId, projectName, environments, domains, cases, owners)",
+          "outputExample": "{ kind: \"project\", children: environmentNodes }"
         },
         {
           "name": "testStatusCounts",

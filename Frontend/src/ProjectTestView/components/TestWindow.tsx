@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { WorkspaceSplit, WorkspaceSplitProvider, type SplitDefinition } from "../../shared/workspaceSplit";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
-import type { CurrentTestStatus, TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "../../../../Backend/src/ProjectValidation/testRunContract";
+import type { CurrentTestStatus, ReportScope, TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "../../../../Backend/src/ProjectValidation/testRunContract";
 import { buildTestTree, testCaseState, testStatusCounts, testTreeNodeCounts, type TestTreeNode } from "../testPresentation";
 import styles from "./TestWindow.module.css";
 
@@ -40,11 +40,11 @@ function writeTestLayout(state: PersistedTestLayout): void {
 
 const stateLabel: Record<TestCaseResult["state"], string> = { passed: "通过", failed: "失败", untested: "未测" };
 function shortSha(sha: string | null) { return sha ? sha.slice(0, 10) : "无 Git commit"; }
-function scopeTitle(scope: TestRunScope, targetLabels: Map<string, string>, projectName: string) {
-  return scope.kind === "project" ? `${projectName} · 全部` : targetLabels.get(scope.id) || scope.id;
+function scopeTitle(scope: ReportScope, targetLabels: Map<string, string>, projectName: string) {
+  return scope.kind === "project" ? `${projectName} · 全部` : scope.kind === "task" ? "任务 · " + scope.id : targetLabels.get(scope.id) || scope.id;
 }
-function StateBadge({ state }: { state: TestCaseResult["state"] }) {
-  const label = stateLabel[state];
+function StateBadge({ state, freshness }: { state: TestCaseResult["state"]; freshness?: TestCaseResult["freshness"] }) {
+  const label = freshness === "stale" ? "已过期" : freshness === "never" ? "从未运行" : stateLabel[state];
   return <span className={`${styles.runState} ${styles[`runState_${state}`]}`}>{label}</span>;
 }
 
@@ -138,28 +138,26 @@ export function TestWindow(props: TestWindowProps) {
   const activeRun = runs.find(run => run.runId === activeRunId) || null;
   const visibleReport = activeReport?.runId === activeRunId ? activeReport : null;
   const visibleCases = currentSelected ? currentStatus?.cases ?? EMPTY_TEST_CASES : visibleReport?.cases ?? EMPTY_TEST_CASES;
-  const sortedCases = useMemo(() => [...visibleCases].sort((a, b) => {
+  const registrations = useMemo(() => new Map((currentStatus?.ownedTests ?? []).map(test => [test.id, test])), [currentStatus]);
+  const owners = useMemo(() => new Map([...registrations].map(([id, test]) => [id, test.owner])), [registrations]);
+  const sortedCases = useMemo(() => visibleCases.map(item => {
+    const title = registrations.get(item.testId)?.title;
+    return title ? { ...item, title } : item;
+  }).sort((a, b) => {
     const order = { failed: 0, untested: 1, passed: 2 };
     return order[testCaseState(a)] - order[testCaseState(b)] || a.title.localeCompare(b.title);
-  }), [visibleCases]);
-  const targetCases = useMemo(() => initialTarget && initialTarget.kind !== "project"
-    ? sortedCases.filter(item => item.targetIds.includes(initialTarget.id))
-    : sortedCases, [initialTarget, sortedCases]);
-  const manualEntries = useMemo(() => {
-    const entries = currentStatus?.manualEntries ?? [];
-    if (!initialTarget || initialTarget.kind === "project") return entries;
-    const ids = new Set([initialTarget.id]);
-    if (initialTarget.kind === "environment" || initialTarget.kind === "domain") {
-      const scopedDomains = domains.filter(domain => initialTarget.kind === "domain"
-        ? domain.id === initialTarget.id
-        : domain.environmentId === initialTarget.id);
-      for (const domain of scopedDomains) {
-        ids.add(domain.id);
-        for (const contract of domain.interfaces) ids.add(contract.id);
-      }
-    }
-    return entries.filter(entry => entry.targets.some(target => ids.has(target.id)));
-  }, [currentStatus, domains, initialTarget]);
+  }), [registrations, visibleCases]);
+  const targetCases = useMemo(() => {
+    if (!initialTarget || initialTarget.kind === "project") return sortedCases;
+    return sortedCases.filter(item => {
+      const owner = owners.get(item.testId);
+      if (!owner) return item.targetIds.includes(initialTarget.id);
+      if (initialTarget.kind === "domain") return owner.domainId === initialTarget.id;
+      if (initialTarget.kind === "interface") return owner.kind === "interface" && owner.id === initialTarget.id;
+      return domains.some(domain => domain.id === owner.domainId && domain.environmentId === initialTarget.id);
+    });
+  }, [domains, initialTarget, owners, sortedCases]);
+  const staleCount = targetCases.filter(c => c.freshness === "stale").length;
   const filteredCases = useMemo(() => {
     const query = caseQuery.trim().toLocaleLowerCase();
     return targetCases.filter(item => {
@@ -180,7 +178,7 @@ export function TestWindow(props: TestWindowProps) {
     }
     return labels;
   }, [domains, environments, projectId, projectName]);
-  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, targetCases), [domains, environments, projectId, projectName, targetCases]);
+  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, targetCases, owners), [domains, environments, owners, projectId, projectName, targetCases]);
   const visibleTestIds = useMemo(() => new Set(filteredCases.map(item => item.testId)), [filteredCases]);
   const coverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, targetCases), [domains, environments, projectId, targetCases]);
   const currentCoverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, currentStatus?.cases ?? EMPTY_TEST_CASES), [currentStatus, domains, environments, projectId]);
@@ -191,8 +189,8 @@ export function TestWindow(props: TestWindowProps) {
   const renderNode = (node: TestTreeNode) => {
     const counts = testTreeNodeCounts(node, targetCases);
     const rows = node.cases.filter(item => visibleTestIds.has(item.testId));
-    const directlyCovered = node.coverageIds.some(id => targetCases.some(item => item.targetIds.includes(id)));
-    return <details key={node.id} className="source-tree-directory" open={node.kind !== "interface"}>
+    if (!counts.failed && !counts.untested && !counts.passed) return null;
+    return <details key={node.id} className="source-tree-directory" open={node.kind !== "interface" && node.kind !== "feature"}>
       <summary className={styles.treeSummary}>
         <span className="source-tree-directory__name">{node.title}</span>
         <span className={styles.treeCounts}>
@@ -204,9 +202,9 @@ export function TestWindow(props: TestWindowProps) {
       <div className={`source-tree-children ${styles.treeChildren}`}>
         {node.children.map(renderNode)}
         {rows.map(item => <button key={item.testId} type="button" className={`${styles.caseItem} ${activeCase?.testId === item.testId ? styles.caseSelected : ""}`} onClick={() => setSelectedTestId(item.testId)} aria-current={activeCase?.testId === item.testId ? "true" : undefined}>
-          <span className={styles.caseTitle}>{item.title}</span><small className={styles.caseDuration}>{item.durationMs == null ? "" : `${Math.round(item.durationMs)} ms`}</small><StateBadge state={testCaseState(item)} />
+          <span className={styles.caseTitle}>{item.title}</span><small className={styles.caseDuration}>{item.durationMs == null ? "" : `${Math.round(item.durationMs)} ms`}</small><StateBadge state={testCaseState(item)} freshness={item.freshness} />
         </button>)}
-        {!directlyCovered ? <div className={styles.treeCoverageEmpty}><span>无直接测试</span><StateBadge state="untested" /></div> : null}
+
       </div>
     </details>;
   };
@@ -216,16 +214,17 @@ export function TestWindow(props: TestWindowProps) {
         <header className={styles.header}>
           <div className={styles.headerTitle}><h2 id="project-test-title">项目测试{initialTarget ? ` · ${scopeTitle(initialTarget, targetLabels, projectName)}` : ""}</h2><span className={styles.project}>{projectName}</span></div>
           <div className={styles.headerActions}>
-            {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>当前状态</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
+            {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>自动套件</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
               : activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
             <button type="button" className={styles.close} onClick={onClose} aria-label="关闭测试" title="关闭">×</button>
           </div>
         </header>
         <section className={styles.summary} aria-label="测试结果">
           <div className={styles.summaryCounts}>
-            <span className={styles.summaryPassed}>通过 <strong>{summaries?.passed || 0}</strong></span>
+            <span>自动套件</span><span className={styles.summaryPassed}>通过 <strong>{summaries?.passed || 0}</strong></span>
             <span className={styles.summaryFailed}>失败 <strong>{summaries?.failed || 0}</strong></span>
-            <span className={styles.summaryUntested}>未测 <strong>{summaries?.untested || 0}</strong></span>
+            <span className={styles.summaryUntested}>未测 <strong>{summaries.untested - staleCount}</strong></span>
+            {staleCount > 0 && <span className={styles.summaryUntested}>已过期 <strong>{staleCount}</strong></span>}
           </div>
           {currentSelected && currentStatus ? <time>源码核对于 {formatTime(currentStatus.observedAt)}</time> : activeRun ? <time>{formatTime(activeRun.startedAt)}</time> : null}
         </section>
@@ -233,11 +232,11 @@ export function TestWindow(props: TestWindowProps) {
           <WorkspaceSplit id={TEST_COLUMNS.id} className={styles.content} style={{ "--domain-accent": "#8290a0" } as CSSProperties}>
             <nav className={styles.runList} aria-label="运行">
               <header className={styles.panelHeader}><h3>运行</h3><span aria-live="polite">{loading ? "读取中…" : ""}</span></header>
-              <button type="button" className={`${styles.runItem} ${currentSelected ? styles.runItemSelected : ""}`} onClick={() => { setSelectedRunId("current"); setSelectedTestId(""); }}>
-                <span className={styles.runItemTop}><StateBadge state={currentState} /><small>当前</small></span><span className={styles.runScope}>当前测试状态</span><strong>{currentStatus?.summary.total ?? 0} 项</strong><time>{currentStatus ? formatTime(currentStatus.observedAt) : loading ? "读取中…" : "不可用"}</time>
+              <button type="button" className={`${styles.runItem} ${currentSelected ? styles.runItemSelected : ""}`} onClick={() => { setCaseQuery(""); setSelectedRunId("current"); setSelectedTestId(""); }}>
+                <span className={styles.runItemTop}><StateBadge state={currentState} /><small>当前</small></span><span className={styles.runScope}>当前自动套件</span><strong>{currentStatus?.summary.total ?? 0} 项</strong><time>{currentStatus ? formatTime(currentStatus.observedAt) : loading ? "读取中…" : "不可用"}</time>
               </button>
               {!loading && !runs.length ? <p className={styles.empty}>{error ? `读取失败：${error}` : "暂无历史运行"}</p> : null}
-              {runs.map(run => <button key={run.runId} type="button" className={`${styles.runItem} ${activeRun?.runId === run.runId ? styles.runItemSelected : ""}`} onClick={() => { setSelectedRunId(run.runId); setSelectedTestId(""); }}>
+              {runs.map(run => <button key={run.runId} type="button" className={`${styles.runItem} ${activeRun?.runId === run.runId ? styles.runItemSelected : ""}`} onClick={() => { setCaseQuery(""); setSelectedRunId(run.runId); setSelectedTestId(""); }}>
                 <span className={styles.runItemTop}><StateBadge state={run.state} /><small>{shortSha(run.commit)}</small></span><span className={styles.runScope} title={scopeTitle(run.scope, targetLabels, projectName)}>{scopeTitle(run.scope, targetLabels, projectName)}</span><strong>{run.caseCount} 项</strong><time>{formatTime(run.startedAt)}</time>
               </button>)}
               {error && runs.length ? <p className={styles.inlineError}>{error} · 正在自动重试</p> : null}
@@ -251,21 +250,12 @@ export function TestWindow(props: TestWindowProps) {
                 </select>
               </div>
               {renderNode(testTree)}
-              {currentSelected && manualEntries.length ? <section className={styles.detailSection} aria-label="人工测试目录">
-                <h4>人工测试（独立于自动运行）</h4>
-                {manualEntries.map(entry => <article key={entry.id} className={styles.caseItem}>
-                  <strong className={styles.caseTitle}>{entry.title}</strong>
-                  <div className={styles.targetList}>{entry.targets.map(target => <code key={`${target.kind}:${target.id}`}>{targetLabels.get(target.id) || target.id}</code>)}</div>
-                  <p>{entry.verification}</p>
-                  <small>预期：{entry.expectedOutput}</small>
-                </article>)}
-              </section> : null}
               {(currentSelected ? Boolean(currentStatus) : Boolean(visibleReport)) && filteredCases.length === 0 ? <p className={styles.caseListEmpty}>{targetCases.length ? "无匹配项" : "无测试项"}</p> : null}
               {!currentSelected && !visibleReport && activeRun && detailLoading ? <p className={styles.caseListEmpty}>读取中…</p> : null}
             </section>
             <main className={styles.detail} aria-label="测试详情">
               {activeCase ? <>
-                <header className={styles.detailHeader}><div><span className={styles.detailEyebrow}>{activeCase.file || "未知文件"} · {activeCase.testId}</span><h3>{activeCase.title}</h3></div><StateBadge state={testCaseState(activeCase)} /></header>
+                <header className={styles.detailHeader}><div><span className={styles.detailEyebrow}>{activeCase.file || "原生套件"} · {activeCase.testId}</span><h3>{activeCase.title}</h3></div><StateBadge state={testCaseState(activeCase)} freshness={activeCase.freshness} /></header>
                 <div className={styles.detailBody}>
               {detailError ? <p className={styles.detailRefreshError}>{detailError} · 正在自动重试</p> : null}
                   <section className={styles.detailSection}><h4>关联目标</h4>{activeCase.targetIds.length ? <div className={styles.targetList}>{activeCase.targetIds.map(id => <code key={id}>{targetLabels.get(id) || id}</code>)}</div> : <p className={styles.muted}>未关联目标</p>}</section>

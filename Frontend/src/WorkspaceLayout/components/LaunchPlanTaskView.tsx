@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { groupMilestoneTasks } from "../workspace/milestoneTasks";
 import { ScrollFadeViewport } from "./ScrollFadeViewport";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
-import type { CurrentVersionTask, CurrentVersionDocumentReference, LaunchPlan, ProjectMilestone } from "../../../../Backend/src/ProjectData/roadmapContract";
+import type { CurrentVersionTask, CurrentVersionDocumentReference, ProjectMilestone } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { TestRunScope } from "../../../../Backend/src/ProjectValidation/testRunContract";
 import { testTreeNodeCounts, type TestTreeNode } from "../../ProjectTestView/testPresentation";
 
@@ -47,7 +48,7 @@ function relatedDocumentType(reference: CurrentVersionDocumentReference): string
   return reference.kind === "data" ? "Data" : reference.kind === "feature" ? "Feature" : "Interface";
 }
 
-function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
+export function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
   task: CurrentVersionTask;
   milestones: ProjectMilestone[];
   testTree: TestTreeNode;
@@ -66,9 +67,9 @@ function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, test
       <h4>完成标准与人工验收标准</h4>
       <ul>{task.acceptanceCriteria.map((criterion, index) => <li key={`${index}:${criterion}`}>{criterion}</li>)}</ul>
     </section>
-    <section className="project-plan-launch-task__evidence" aria-label="人工验收记录">
-      <h4>人工验收记录</h4>
-      {task.acceptanceEvidence.length ? <ul>{task.acceptanceEvidence.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul> : <p>尚无人工验收记录。</p>}
+    <section className="project-plan-launch-task__evidence" aria-label="任务记录与验收证据">
+      <h4>任务记录与验收证据</h4>
+      {task.acceptanceEvidence.length ? <ul>{task.acceptanceEvidence.map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul> : <p>尚无任务记录或验收证据。</p>}
     </section>
   </>;
   const related = <>
@@ -110,7 +111,7 @@ function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, test
     </section>
   </>;
   return <section className="project-plan-task-detail">
-    <header className="project-plan-task-detail__header"><h2>{task.title}</h2><span data-status={task.status}>{task.status === "completed" ? "已完成" : "未完成"}</span></header>
+    <header className="project-plan-task-detail__header"><h2>{task.title}</h2><span data-status={task.status}>{TASK_LABELS[task.status]}</span></header>
     <div className="project-plan-task-detail-tabs" role="tablist" aria-label={`${task.title} 任务详情`}>
       {([ ["context", "任务上下文"], ["related", "关联"] ] as const).map(([tab, label]) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "is-active" : ""} onClick={() => setActiveTab(tab)}>{label}</button>)}
     </div>
@@ -121,49 +122,53 @@ function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRun, test
   </section>;
 }
 
-const TASK_STATUS_TABS: Array<{ status: "unfinished" | "completed"; title: string }> = [
-  { title: "未完成", status: "unfinished" },
-  { title: "已完成", status: "completed" },
-];
+const MILESTONE_FILTERS = [
+  { id: "in_progress", title: "进行中" },
+  { id: "planned", title: "计划中" },
+  { id: "completed", title: "已完成" },
+] as const;
+const TASK_LABELS = { planned: "计划中", in_progress: "进行中", completed: "已完成" };
 
-export function LaunchPlanTaskView({ plan, milestones, testTree, hasTestRun, testCommit, projectName, environments, domains, onOpenTests, onOpenDocument }: {
-  plan: LaunchPlan;
+export function MilestoneTaskView({ tasks, milestones, selectedTaskId, onSelectTask }: {
+  tasks: CurrentVersionTask[];
   milestones: ProjectMilestone[];
-  testTree: TestTreeNode;
-  hasTestRun: boolean;
-  testCommit?: string;
-  projectName: string;
-  environments: Array<Pick<SuperworkEnvironment, "id" | "name">>;
-  domains: SuperworkDomain[];
-  onOpenTests: (target?: TestRunScope) => void;
-  onOpenDocument: (reference: CurrentVersionDocumentReference) => void;
+  selectedTaskId?: string;
+  onSelectTask: (task: CurrentVersionTask) => void;
 }) {
-  const [activeStatus, setActiveStatus] = useState<"unfinished" | "completed">("unfinished");
-  const [selectedTaskId, setSelectedTaskId] = useState("");
-  const activeTasks = plan.tasks.filter(task => activeStatus === "unfinished" ? task.status !== "completed" : task.status === "completed");
-  const selectedTask = activeTasks.find(task => task.id === selectedTaskId) ?? activeTasks[0] ?? null;
-  const selectStatus = (status: "unfinished" | "completed") => {
-    setActiveStatus(status);
-    const firstTask = plan.tasks.find(task => status === "unfinished" ? task.status !== "completed" : task.status === "completed");
-    setSelectedTaskId(firstTask?.id ?? "");
-  };
-  return <div className="project-plan-launch">
-    <div className="project-plan-launch__tab-content">
-      <aside className="project-plan-task-browser" aria-label="当前 Plan 任务">
-        <div className="project-plan-content-tabs project-plan-task-browser__status" role="group" aria-label="按任务状态筛选">
-          {TASK_STATUS_TABS.map(group => <button key={group.status} type="button" aria-pressed={activeStatus === group.status} className={`project-plan-content-tabs__tab${activeStatus === group.status ? " is-active" : ""}`} data-status={group.status} onClick={() => selectStatus(group.status)}>
-            <span>{group.title}</span><small>{plan.tasks.filter(task => group.status === "unfinished" ? task.status !== "completed" : task.status === "completed").length}</small>
-          </button>)}
+  const [filter, setFilter] = useState<ProjectMilestone["status"]>();
+  const groups = useMemo(() => groupMilestoneTasks(milestones, tasks), [milestones, tasks]);
+  const counts = { in_progress: 0, planned: 0, completed: 0 };
+  for (const { milestone } of groups) counts[milestone.status] += 1;
+  const activeFilter = filter ?? MILESTONE_FILTERS.find(item => counts[item.id])?.id;
+  const visible = groups.filter(group => group.milestone.status === activeFilter);
+  return <div className="project-plan-milestone-list" aria-label="里程碑及所属任务">
+    <div className="project-plan-content-tabs project-plan-milestone-status" role="group" aria-label="按里程碑状态筛选">
+      {MILESTONE_FILTERS.map(item => <button type="button" key={item.id} aria-pressed={activeFilter === item.id}
+        className={`project-plan-content-tabs__tab${activeFilter === item.id ? " is-active" : ""}`}
+        onClick={() => setFilter(item.id)}>
+        <span>{item.title}</span><small>{counts[item.id]}</small>
+      </button>)}
+    </div>
+    <div className="project-plan-milestone-cards" key={activeFilter}>
+      {visible.map(({ milestone, tasks: linkedTasks }) => <details key={milestone.id} className="project-plan-milestone">
+        <summary className="project-plan-milestone__toggle">
+          <span>{milestone.title}</span><small>{linkedTasks.length} 个任务</small>
+        </summary>
+        <div className="project-plan-milestone__body">
+          <section aria-label="里程碑说明" className="project-plan-milestone__description">
+            <p>{milestone.details || "尚未记录里程碑说明。"}</p>
+          </section>
+          <section aria-label="所属任务" className="project-plan-milestone__tasks">
+            {linkedTasks.map(task => <button key={task.id} type="button" aria-pressed={selectedTaskId === task.id}
+              className={`project-plan-task-browser__item${selectedTaskId === task.id ? " is-selected" : ""}`}
+              onClick={() => onSelectTask(task)}>
+              <span>{task.title}</span><small>{TASK_LABELS[task.status]}</small>
+            </button>)}
+            {!linkedTasks.length && <p className="project-plan-tab-empty">此版本暂无任务。</p>}
+          </section>
         </div>
-        <ScrollFadeViewport className="project-plan-task-list-region" viewportClassName="project-plan-task-browser__list" aria-label={`${TASK_STATUS_TABS.find(group => group.status === activeStatus)?.title}任务`}>
-          {activeTasks.length ? activeTasks.map(task => <button key={task.id} type="button" className={`project-plan-task-browser__item${selectedTask?.id === task.id ? " is-selected" : ""}`} aria-pressed={selectedTask?.id === task.id} onClick={() => setSelectedTaskId(task.id)}>
-            <span>{task.title}</span>
-          </button>) : <p className="project-plan-tab-empty">{TASK_STATUS_TABS.find(group => group.status === activeStatus)?.title}暂无任务。</p>}
-        </ScrollFadeViewport>
-      </aside>
-      <div className="project-plan-launch__task-content" aria-live="polite">
-        {selectedTask ? <CurrentVersionTaskDetail key={selectedTask.id} task={selectedTask} milestones={milestones} testTree={testTree} hasTestRun={hasTestRun} testCommit={testCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={onOpenTests} onOpenDocument={onOpenDocument}/> : <p className="project-plan-tab-empty">选择左侧任务以查看详情。</p>}
-      </div>
+      </details>)}
+      {!visible.length && <p className="project-plan-tab-empty">此状态暂无里程碑。</p>}
     </div>
   </div>;
 }

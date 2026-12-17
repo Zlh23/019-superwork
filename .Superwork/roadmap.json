@@ -95,7 +95,7 @@
       {
         "id": "agent-skill-role-separation",
         "title": "明确共享 Agent Skills 与任务记录职责",
-        "details": "可复用的外部 Agent 执行方法保存在 Agent Environment 的 AgentSkills Domain（Agent/src/AgentSkills），由外部 Agent 按 AGENTS.md 和任务需要读取；项目 Roadmap/Plan 保存共享任务目标、验收标准和证据。019 不创建或管理内部项目 Agent 会话、thread、模型配置或写入锁。",
+        "details": "可复用的外部 Agent 执行方法保存在 Agent Environment 的 AgentSkills Domain（Agent/src/AgentSkills），由外部 Agent 根据项目文档和任务需要读取；项目 Roadmap/Plan 保存共享任务目标、验收标准和证据。019 不创建或管理内部项目 Agent 会话、thread、模型配置或写入锁。",
         "status": "completed"
       },
       {
@@ -180,7 +180,7 @@
         "id": "project-graph-layout-quality",
         "title": "完成 Project 图布局几何验收",
         "details": "修复 Project 图当前的布局车道/间距违规。继续使用 021 算法 A 和 Backend 持久化快照；不可只看交叉数为零，必须确认 laneClean、pairwiseClear、端口标签、正交路由及边界检查全部通过。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "workbench-current-layout-adjustments",
@@ -246,13 +246,49 @@
         "id": "data-detail-presentation",
         "title": "优化 Data 详情阅读布局",
         "details": "Data 详情先呈现描述，再显示字段表格；保留两块内容边界但不显示其副标题或 Data 标题标记。",
-        "status": "in_progress"
+        "status": "completed"
       },
       {
         "id": "superwork-mcp-granular-access",
         "title": "精细化 Superwork MCP 读取与修改",
         "details": "让外部 Agent 能按稳定实体 ID 读取和原子更新项目、Roadmap、Plan 与测试记录；响应范围随请求目标而定。",
-        "status": "in_progress"
+        "status": "completed"
+      },
+      {
+        "id": "interface-title-length-contract",
+        "title": "统一 Superwork Interface 正式名称长度",
+        "details": "所有 Superwork 项目的内部 Domain 与外部 Environment Interface 正式标题不超过六个计量字符。每个拉丁字母 A–Z 计 0.5；汉字、数字、空格、标点及其他字符各计 1。完整契约保留在 subtitle、description 和 operations。",
+        "status": "completed"
+      },
+      {
+        "id": "agent-change-context",
+        "title": "让外部 Agent 依据项目文档理解任务并接续工作",
+        "details": "以 Superwork 项目文档、当前计划和验收记录为共同依据。外部 Agent 能按任务读取上下文，沿已记录的关系查找相关对象，追溯有原文依据的设计决策。新会话由 Skill 指导，直接查阅并核实原始记录。本阶段不建立代码变更映射，不自动判断同步遗漏，不生成交接摘要。",
+        "status": "completed"
+      },
+      {
+        "id": "behavior-acceptance",
+        "title": "让测试归属功能与接口，并按任务范围复测",
+        "details": "019 的测试直接归属 Feature 或 Interface。任务按一个或多个 Domain 选择复测。源码旁的测试页签展示选中项的测试及其证据。",
+        "status": "completed"
+      },
+      {
+        "id": "milestone-owned-work",
+        "title": "以里程碑组织任务并记录所有项目工作",
+        "details": "工作台按里程碑呈现任务，项目工作先建立可追踪任务，再执行与验收。",
+        "status": "completed"
+      },
+      {
+        "id": "simplify-milestone-reader",
+        "title": "简化里程碑列表和任务阅读",
+        "details": "里程碑卡片纵向展开。任务详情与项目文档共用阅读区域。",
+        "status": "completed"
+      },
+      {
+        "id": "reliable-github-releases",
+        "title": "让 Superwork 统筹 GitHub 版本发布与历史",
+        "details": "梳理版本计划、提交、发布校验、Tag 与历史快照，找出实际执行和文档契约的差距。",
+        "status": "completed"
       }
     ]
   },
@@ -260,11 +296,17 @@
     "current": {
       "tag": "alpha-2.10",
       "summary": "持续改进环境图布局",
-      "overview": "alpha-2.9 已发布。alpha-2.10 保留未完成的 Environment 布局优化与 Data 详情字段布局任务，继续完成图布局持久化验收和字段差异视觉复核。",
+      "overview": "alpha-2.9 已发布。alpha-2.10 完成 Environment 布局首个有效快照与持续优化验收、Data 详情版本比较验收，以及所有 Superwork Interface 标题长度规则和遗留文档修复。",
       "milestoneIds": [
         "project-graph-layout-quality",
         "data-detail-presentation",
-        "superwork-mcp-granular-access"
+        "interface-title-length-contract",
+        "agent-change-context",
+        "behavior-acceptance",
+        "project-model-alignment",
+        "milestone-owned-work",
+        "simplify-milestone-reader",
+        "reliable-github-releases"
       ],
       "tasks": [
         {
@@ -282,7 +324,7 @@
             "跨 Environment 回归检查报告失败 scope 与几何项；浏览器确认显示持久化快照。",
             "Frontend/vendor/021-FAE 固定到包含最新 Algorithm B 的 021 commit；Backend worker 调用该提交的 B 实现，Frontend 渲染其已持久化快照，算法版本变化会使布局缓存键失效。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "environment",
@@ -309,10 +351,6 @@
           ],
           "testTargets": [
             {
-              "kind": "environment",
-              "id": "backend"
-            },
-            {
               "kind": "domain",
               "id": "project-explorer"
             },
@@ -322,7 +360,12 @@
             }
           ],
           "acceptanceEvidence": [
-            "静态检查与缓存状态核对（2026-12-03）：Backend 与 Frontend 的 `tsc --noEmit` 均通过；独立 Backend 已从当前源码重启。Backend Environment 布局缓存 GET 返回 HTTP 200、匹配输入快照，所有硬几何项均为 true。由于已有匹配快照，本轮没有触发新的布局搜索；新搜索的首快照与持续优化流程尚未实跑验收。"
+            "2026-12-16 | 根因已修复：021 Algorithm B 会通过 onIncumbent 发布首个完整可行布局；019 Backend 包装层此前没有转发该回调。Backend wrapper 现在透传 incumbent，Worker 收到后立即向布局服务发送首快照。",
+            "2026-12-16 | 在临时克隆的 019 .Superwork 上只移除 Backend Environment 快照，保留其他 scope 缓存。通过真实 freePortLayoutService 缓存未命中路径验证：约 3.0 秒写入首个 geometryChecks.ok=true 快照；之后状态仍为 running，搜索持续至约 10.0 秒并更新当前最好分数。临时目录结束后清理，未改变生产快照。",
+            "2026-12-16 | 实际 019 浏览器显示已持久化的 Backend Environment 图，0 crossings；当前缓存快照 geometryChecks.ok=true。扫描当前 Algorithm B v17 下四个 scope 快照，geometryChecks.ok 均为 true、crossings 均为 0。",
+            "2026-12-16 | Backend 与 Frontend TypeScript 检查通过。项目焦点文档测试 22/22 通过；Backend 首快照行为另由上述真实 Worker/服务缓存未命中运行验收。",
+            "2026-12-16 | 021 GitHub alpha-1.4 已发布，Tag peeled commit 1fae44872f3266ed6feba6d322d034b50d2a8fa6；019 Frontend/vendor/021-FAE 检出 alpha-1.4 并重启 019 Frontend/Backend。真实 019 Backend Environment 页面触发新缓存算法-b-node-typescript-v20:021-algorithm-b-gpu-v6:9c9c8f97；持久化快照更新时间 2026-12-16 21:05 CST，状态 ready，8 节点、10 routes、0 crossings、14 bends、总长度 1797，geometryChecks.ok/pairwiseClear/laneClean/portLabelsClean/orthogonal/groupBoundaryClean/routesClearOfNodes/nodesOutsideGroups 均为 true。Chrome 019 页面截图可见 Backend Environment 图，缓存文件 .Superwork/layouts/algorithm-b-node-typescript-v20/cfb080cff5a8bbe669864e9ea1866c839bd524957c90978e1dc4e9bfc1d22ff2.json。",
+            "2026-12-16 | 019 子模块引用更新已提交并推送：work/adaptive-graph-space-layout 提交 7e6537b（Update vendored 021 engine to alpha-1.4），仅包含 Frontend/vendor/021-FAE 指针变更。"
           ]
         },
         {
@@ -340,7 +383,7 @@
             "名称、类型、必填、说明列之间提供可拖动分隔线；拖动调整时相邻列宽同步变化，表格总宽保持不变，列内容仍可完整查看。",
             "初始列宽根据当前 Data 字段内容分配，尽量减少内容换行与表格总高度；用户手动调整后保留当前阅读中的列宽。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "domain",
@@ -359,11 +402,10 @@
             }
           ],
           "acceptanceEvidence": [
-            "Data 阅读顺序与标题呈现：浏览器人工验收通过，描述在上、字段表格在下；Data title/subtitle 顶栏和两个可见副标题未显示。",
-            "长表格滚动回归：选中 ProjectData / “项目里程与版本任务”共 17 行字段。修复前 `.data-details` scrollHeight=502 与 clientHeight=502 相同，而字段区自身 scrollHeight=4470 被 327px 区域裁切；修复后详情 scrollHeight=4646、clientHeight=502，滚动至底部 scrollTop=4144，最后一行可达。019 Chrome 浏览器人工验收。",
-            "版本比较状态下的字段/描述差异视觉复核仍未进行；本轮未运行自动化测试。任务保持进行中。",
-            "列宽拖动与初始高度复核：019 Chrome 选中 ProjectData / RoadmapDocument（17 行字段，表格宽 463px）。初始列宽约为名称 26.8%、类型 26.5%、必填 9.6%、说明 37.1%；拖动名称/类型分隔线后变为 34.4%/18.9%，总宽保持不变，最后一行仍可通过 Data 详情滚动查看。固定布局与内容自适应初始比例使同一表格高度由约 4470px 降为约 1551px。浏览器人工验收。",
-            "字段差异/描述差异在版本比较模式下的视觉检查未做；本轮未运行自动化测试，任务保持进行中。"
+            "Data 阅读器描述位于字段表格之前；Data 标题栏和描述/字段副标题隐藏，保留独立内容区。019 Chrome 浏览器人工验收。",
+            "17 字段 RoadmapDocument 表格可滚动至最后一行；列宽拖动后相邻列同步调整且表格总宽不变，内容换行与表格高度减少。019 Chrome 浏览器人工验收。",
+            "历史比较浏览器验收：选择 alpha-2.4 后开启比较，选中已移除的「项目 Agent 会话索引」Data；详情逐行显示移除标记，旧 schemaVersion、projects 等字段可见。",
+            "历史数据中没有同一 Data 的字段/描述修改样本。使用 DataDetails 的渲染验收夹具验证不同描述显示“上一版本描述”折叠项，字段类型、必填与说明均显示原值；描述先于表格且不渲染 Data 标题栏。"
           ]
         },
         {
@@ -391,8 +433,8 @@
           ],
           "testTargets": [
             {
-              "kind": "environment",
-              "id": "backend"
+              "kind": "domain",
+              "id": "project-data"
             }
           ],
           "acceptanceEvidence": [
@@ -400,6 +442,648 @@
             "019 实际前端验收：024-ModuCut 的 Windows 后端 Environment 显示 6 个 Node、20 个 Port、8 条关系；计得 2 个交点。持久快照使用 algorithm-b-node-typescript-v17 与 021-algorithm-b-gpu-v7:631250e5；范围 924.048×380.135，线长 3623，转折 20。pairwiseClear、laneClean、portLabelsClean、orthogonal、groupBoundaryClean、routesClearOfNodes、nodesOutsideGroups 均为 true。",
             "019 Frontend TypeScript 检查：`npx tsc --noEmit --pretty false`，退出码 0。",
             "按用户要求将 Frontend/vendor/021-FAE 更新至 GitHub tag alpha-1.3（021 提交 09cb8951c0e88cb44df5ddd2a7c6442feef5f395），更新 019 子模块引用。`npm --prefix Frontend run typecheck` 通过。"
+          ]
+        },
+        {
+          "id": "short-interface-names-six-units",
+          "title": "统一 Interface 名称为六字以内",
+          "details": "统一所有 Superwork 文档中的 Interface 正式标题为六个计量字符以内，并通过当前 ProjectValidation loader 校验；为无法读取的 007 与 022 文档增加一次性、原子化 MCP 修复，将误放在 Domain 中的 testCatalog 搬到 .Superwork/test.json，再用标准 MCP 修正超长标题。",
+          "milestoneIds": [
+            "interface-title-length-contract"
+          ],
+          "acceptanceCriteria": [
+            "全局 Agent 规则与 019 ProjectValidation 文档明确规定标题计量方式：拉丁字母 A–Z 每个 0.5，其他字符每个 1，最大六个。",
+            "019 项目读取 loader 校验内部与外部 Interface title；超过六个计量字符时给出所属文件与 Interface ID 的诊断。",
+            "Superwork MCP 可对遗留的 project-validation Domain testCatalog 执行显式一次性迁移：新建 .Superwork/test.json、从 Domain 移除 testCatalog、完整校验后原子提交；若目标 test.json 已存在则拒绝覆盖。",
+            "修复 007 和 022 遗留 testCatalog 位置并将超长 Interface 正式标题改为符合规则的短标题，所有测试目录条目与 Interface 绑定保持有效。",
+            "所有 15 个可读取项目内部与外部 Interface 标题均不超限，项目文档诊断无错误；图中 Port 标签显示对应正式短标题。",
+            "自动化测试覆盖 Latin、汉字和混合字符计量，以及超限标题的 loader 诊断。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "project-validation-rules"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-12-16 | Frontend 自动化测试覆盖 A-Z 半字符计数、汉字/数字/空格/标点一字符计数、内部与外部 Interface 标题校验；文档 MCP 迁移测试覆盖原子迁移、显式人工化与拒绝覆盖。焦点测试 22/22 通过。",
+            "2026-12-16 | 通过 Superwork MCP 将 007 与 022 的 testCatalog 迁移至项目级 .Superwork/test.json；保留测试信息，并把不符合标准 Test/ 源码目录的 007 自动测试条目标记为人工验证。通过 MCP 将两处超长 Interface title 缩短。",
+            "2026-12-16 | 全部 15 个登记项目均通过 MCP 项目地图审计：诊断 errors=0，内部 Domain 与外部 Environment Interface 标题均不超过六个计量字符。019 当前图中 Port 直接显示正式短标题。Frontend、Backend typecheck 通过。"
+          ]
+        },
+        {
+          "id": "trace-agent-change-impact",
+          "title": "沿项目文档查询已记录的依赖关系",
+          "details": "从指定的 Domain、Feature 或 Interface 出发，只沿已有的显式引用和接口绑定查找相关对象。让 Agent 自行核查依赖，不从源码差异推断影响范围。",
+          "milestoneIds": [
+            "agent-change-context"
+          ],
+          "acceptanceCriteria": [
+            "返回关联对象的稳定 ID、关系方向及出处，能够回到对应文档核对。",
+            "用跨 Domain 接口和循环引用验证查询范围、去重与终止行为。",
+            "没有显式关系时说明未找到记录，不据此断言没有影响。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-loader"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "read_document_relations 已上线。mcpGranularity.test.mjs 验证循环、去重、跨域方向、跳数和无绑定提示。本机 9664/api/mcp 查询 project-data 得到指向 project-validation 的 task-test-status，project-roadmap-records 返回 3 个明确任务引用并标注所属域范围。 2026-12-16 本机工作区，项目自动化 Run 35246044-c34a-4d00-a4fc-4a222f4795ce 通过 39/39，当前源码 7477983b5889 核对 37/37。"
+          ]
+        },
+        {
+          "id": "read-agent-task-context",
+          "title": "按任务 ID 一次读取任务与关联记录",
+          "details": "以当前计划中的任务为入口，通过 MCP 读取任务原文、里程碑、验收标准、已有证据、显式关联的文档和测试目标。仅使用已保存的引用，不推断文件或提交属于哪个任务。",
+          "milestoneIds": [
+            "agent-change-context"
+          ],
+          "acceptanceCriteria": [
+            "一次调用可取得任务目标、状态、验收标准、里程碑和关联记录的稳定 ID 及必要内容。",
+            "任务中的历史验收证据与测试目标当前状态分开呈现，长内容提供继续读取原文的方式。",
+            "分别验证任务不存在、任务无关联、引用失效三种情况，不补造关联。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "test-results-tree-and-status-summary"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "read_task_context 已上线。本机按 read-agent-task-context 读出 3 份文档及 3 个测试范围。mcpGranularity.test.mjs 验证不存在的任务、无关联、失效引用、500 条证据预览与分页入口。实测已完成任务 backend-environment-layout-geometry 保留 4 条历史证据，当前目标在重测前未测、重测后通过。 2026-12-16 本机工作区，项目自动化 Run 35246044-c34a-4d00-a4fc-4a222f4795ce 通过 39/39，当前源码 7477983b5889 核对 37/37。"
+          ]
+        },
+        {
+          "id": "query-agent-design-decisions",
+          "title": "从原始记录查证设计决策",
+          "details": "按问题或实体检索现有项目文档、任务和本地版本记录。先定位候选，再读取原文，只有明确记载的理由和备选方案才作为决策依据。",
+          "milestoneIds": [
+            "agent-change-context"
+          ],
+          "acceptanceCriteria": [
+            "每条结论可追溯到具体文档或任务 ID、所在版本或当前工作区及相关原文。",
+            "用设计发生过调整的案例验证，区分讨论过的方案、历史决定和当前约定。",
+            "仅有最终方案时明确说明未记录理由或备选方案，历史资料缺失时标明可查范围。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-hybrid-search"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "published-document-snapshot"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "query_decision_sources 已上线。projectSearch.test.mjs 验证提议、历史采用、当前调整、缺失快照、无匹配和离线原文检索。本机查到 9 份历史计划，报告 23 个不可检索标签。alpha-2.9 的 project-graph-layout-quality 记录算法 A，当前 synchronize-validated-algorithm-b-021 任务记录算法 B。Skill 要求缺少理由或备选时明确说明。 2026-12-16 本机工作区，项目自动化 Run 35246044-c34a-4d00-a4fc-4a222f4795ce 通过 39/39，当前源码 7477983b5889 核对 37/37。"
+          ]
+        },
+        {
+          "id": "prepare-agent-work-handoff",
+          "title": "完善新会话接手 Superwork 项目的 Skill",
+          "details": "完善现有工作流路由与项目上下文 Skill，指导新会话从用户请求出发，定位项目、阅读当前计划和任务原文、核实关联文档与验收证据，再选择下一步工作流。直接使用现有记录，不新增交接摘要、交接文件或专用生成接口。",
+          "milestoneIds": [
+            "agent-change-context"
+          ],
+          "acceptanceCriteria": [
+            "指定任务 ID 时直接读取原任务。仅有自然语言描述时先检索候选并核实原文，仍有歧义时向用户澄清。",
+            "Skill 指明如何对照任务状态、验收标准、历史证据与当前测试状态，区分已完成、仍需验证和未执行的工作。",
+            "用 019 的真实任务验证新会话不依赖旧聊天即可找到权威记录、说明下一步及依据，并按用户授权选择只读、规划或实施流程。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "test-results-tree-and-status-summary"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "已更新项目入口、流程路由、上下文和关系追踪 Skill。检查 9 个流程、13 个动作，名称与引用均有效。用无聊天历史的独立 Node 进程经 9664/api/mcp 验证 ID 直读与“新会话接手”检索，定位 prepare-agent-work-handoff、关联 Skill 原文及 3 项标准。重测前识别当前证据缺口，重测后 4 个目标通过，下一步为按用户授权记录验收。未启动其他 Agent，未生成交接文件。 2026-12-16 本机工作区，项目自动化 Run 35246044-c34a-4d00-a4fc-4a222f4795ce 通过 39/39，当前源码 7477983b5889 核对 37/37。"
+          ]
+        },
+        {
+          "id": "use-current-021-algorithm-b-v26",
+          "title": "让 019 引用当前 021 v26 Algorithm B",
+          "details": "将 019 的 021 FAE 子模块更新到当前 Algorithm B v26 源码提交（使用普通 Git commit，不创建 Tag），使 Backend worker 与 Frontend 共用该版本并让缓存身份随算法版本更新。",
+          "milestoneIds": [
+            "project-graph-layout-quality"
+          ],
+          "acceptanceCriteria": [
+            "021 v26 源码提交已推送至现有 GitHub 分支，未创建 Tag；019 子模块指针指向该精确提交。",
+            "019 的 Backend worker 导入该子模块中的 Algorithm B，且缓存引擎身份为 v26。",
+            "重启/读取 019 实际 Backend 图布局并确认新算法版本已生成或加载快照；记录几何验收、交叉数和尺寸。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "2026-12-17 | 021 Algorithm B v26 源码推送到 GitHub 分支 feature/transparent-scrollbars，提交 ef020083d61bafb827b26acef556cd347091655d；未创建 Tag。019 的子模块指针已提交并推送到 work/adaptive-graph-space-layout，019 提交 691b7a630b7a54f32267b1fb3501986975246e1e 指向上述 021 提交。",
+            "2026-12-17 | 019 vendor 的 freePortLayoutCacheIdentity 显示 algorithm-b-node-typescript-v26；Backend worker 从该 vendor 导入 layoutFreePortGraphGpu。重启 superwork-019-backend.service 后 /health 返回 ready。",
+            "2026-12-17 | 019 Backend Environment 布局请求产生 cacheKey algorithm-b-node-typescript-v26:021-algorithm-b-gpu-v6:9c9c8f97；当前返回 queued，尚无 v26 快照，尺寸、交叉数和几何验收仍待实际快照生成后核对。",
+            "2026-12-17 | 019 本机 Frontend 页面打开 019 Superwork，并显示新生成的 Backend Environment 图（非占位/排队画面）；Backend API 对 v26 cacheKey 返回 snapshotAvailable=true。当前快照范围 675×376 px、0 crossings；geometryChecks.ok、pairwiseClear、laneClean、portLabelsClean、orthogonal、groupBoundaryClean、routesClearOfNodes、nodesOutsideGroups 均为 true。快照于 2026-12-17T12:34:24.553Z 更新；后台优化任务仍在运行，后续可能继续更新快照。"
+          ]
+        },
+        {
+          "id": "native-test-suites",
+          "title": "按多个 Domain 去重复测已归属测试",
+          "details": "任务明确登记复测 Domain。通过 MCP 预览并执行这些 Domain 的 Feature 与 Interface 测试。同一原生调用仅运行一次。",
+          "milestoneIds": [
+            "behavior-acceptance"
+          ],
+          "acceptanceCriteria": [
+            "多个 Domain 的测试均被选中，其他 Domain 测试不运行。",
+            "相同工作目录与命令共用一次进程执行。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "hierarchical-test-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "本机 MCP 对 test-evidence-clarity 任务的 project-validation 与 project-test-view 两个 Domain 运行 5 项自动测试，全部通过。报告 20a78934-4cdb-4f60-b183-87ac5c409772。projectTestExecutor.test.mjs 验证排除无关 Domain，以及共享命令只启动一次。 全量自动化通过 24/24，报告 0830bba8-e100-4616-a352-4a32da3cd86e，本机未提交工作区，当前指纹 b8f17e10a69bcf10e85e5b8cbe900f0ba9585b23866c85fa6d863b807792c81f。"
+          ]
+        },
+        {
+          "id": "scenario-verification",
+          "title": "让 Feature 和 Interface 直接拥有测试",
+          "details": "每条测试登记具体 owner。实测的环境、结果和证据直接归入测试 ID。",
+          "milestoneIds": [
+            "behavior-acceptance"
+          ],
+          "acceptanceCriteria": [
+            "019 的测试均关联有效的 Feature 或 Interface。",
+            "操作记录和自动报告独立保存，证据过期后保留之前的结果。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "MCP 回读 26 项均有直接 owner，17 项归 Feature，9 项归 Interface，文档校验无诊断。projectTestExecutor.test.mjs 核对独立操作证据与过期后历史保留。 全量自动化通过 24/24，报告 0830bba8-e100-4616-a352-4a32da3cd86e，本机未提交工作区，当前指纹 b8f17e10a69bcf10e85e5b8cbe900f0ba9585b23866c85fa6d863b807792c81f。"
+          ]
+        },
+        {
+          "id": "test-evidence-clarity",
+          "title": "在阅读器中查看选中项的测试详情",
+          "details": "在源码右侧加入测试页签，按当前选中 Feature 或 Interface 显示可展开的测试详情和结果。",
+          "milestoneIds": [
+            "behavior-acceptance"
+          ],
+          "acceptanceCriteria": [
+            "切换 Feature 与 Interface 会更新测试列表，空列表有提示。",
+            "展开卡片能读取验证步骤、预期、实际结果与证据。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-test-view",
+              "id": "project-test-hierarchy"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-test-view"
+            }
+          ],
+          "acceptanceEvidence": [
+            "本机浏览器核对源码右侧测试页签。切换同域 Feature 与 Interface 后列表更新，展开显示预期、实际、时间和运行报告 ID。真实操作记录 dcda4139-ef87-4ff2-8f57-1ef712dfc660。 全量自动化通过 24/24，报告 0830bba8-e100-4616-a352-4a32da3cd86e，本机未提交工作区，当前指纹 b8f17e10a69bcf10e85e5b8cbe900f0ba9585b23866c85fa6d863b807792c81f。",
+            "清除自动测试窗口的旧分层条目，目录回读 Feature 17 项、Interface 9 项。浏览器打开项目测试并展开 Feature，确认测试显示在归属项下且无旧标题。专项回归 40 项通过，项目复测 f2f134e4-1233-4809-80a4-91db0e1a45eb 通过 24/24，任务复测 a2015a9c-dfaf-4aa0-b733-f146423cab86 通过 5/5。"
+          ]
+        },
+        {
+          "id": "remove-agent-markdown-requirement",
+          "title": "以 Superwork 文档校验项目结构",
+          "details": "移除 Agent Markdown 缺失提示与暂存依赖，确保项目可直接通过 Superwork 文档识别和验证。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "有无 AGENTS.md 都不改变 Superwork 结构诊断。",
+            "初始化与文档补丁可在无 AGENTS.md 的项目中完成，Superwork 文档仍正常校验。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-document-diagnostics"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "本机 019 任务范围自动化通过 13/13，运行 e4c150be-54ba-4971-b8b9-591f81caf309。新增回归核对无 AGENTS.md 项目的初始化、补丁及诊断等价性。通过重启后的本机 MCP 读 025（项目根无 AGENTS.md），项目可读，诊断仅报告实际源码目录问题。019 文档诊断 0 错误、0 警告。"
+          ]
+        },
+        {
+          "id": "migrate-root-agent-rules",
+          "title": "将 019 根目录项目规则归入 Superwork",
+          "details": "核对根目录协作说明与已登记规则，迁移缺失内容，移除根目录 AGENTS.md。",
+          "milestoneIds": [
+            "project-model-alignment"
+          ],
+          "acceptanceCriteria": [
+            "原文件中仍生效的项目规则可以在对应 Superwork 记录中定位。",
+            "根目录文件移除后可通过 MCP 读取项目、规则和工作计划，结构诊断正常。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-writer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-hybrid-search"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "逐条核对原根目录说明后，将 MCP 地址、索引与实体读取顺序、精简补丁边界、连接不可用处理、搜索核实和技能路由补入 019 的 Project、ProjectData 与 AgentSkills 文档。原生启动、目录契约、测试和发布规则保留在现有权威记录。逐项回读核对后删除根目录 AGENTS.md。删除后本机 MCP 读取项目、Roadmap 与结构诊断成功，0 错误、0 警告。关联 Domain 的任务回归通过 13/13，运行 6027cf42-0b82-43fa-89e8-2b3b34a83d4b。"
+          ]
+        },
+        {
+          "id": "unify-milestone-task-workflow",
+          "title": "合并里程碑与任务视图并建立任务优先工作流程",
+          "details": "在同一视图显示里程碑及其任务。共享 Superwork Skill 指导所有项目先定位或登记里程碑任务，再分析、修改或验收，并将结果同步回原任务。",
+          "milestoneIds": [
+            "milestone-owned-work"
+          ],
+          "acceptanceCriteria": [
+            "里程碑下可直接找到任务及其详情，保留当前与历史版本浏览。",
+            "共享 Skill 明确覆盖细小问题、bug 和只读分析，优先复用匹配的任务与里程碑。",
+            "项目规则和验收证据记录于 Superwork。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "实施前以原子补丁建立 milestone-owned-work 与本任务。019 工作台已合并里程碑与任务入口，保留所选版本的任务归属、详情和证据。通过本机浏览器核对当前 alpha-2.10 与历史 alpha-2.9，历史图布局里程碑展开显示两个所属任务，当前任务可打开上下文与关联。共享 Superwork Skill 和本机全局协作规则明确任务优先流程，AgentSkills 与项目任务文档已同步。前后端类型检查通过。20 个定向回归通过。任务范围自动化通过 16/16，报告 d0bdcd7c-1aa1-447b-9d3c-95458d1643da，本机未提交工作区。"
+          ]
+        },
+        {
+          "id": "show-milestone-tasks-in-document-reader",
+          "title": "将任务详情移到共享阅读器",
+          "details": "首行仅用三个里程碑状态筛选，下方纵向排列可展开卡片。展开后左侧是里程碑说明，右侧是所属任务。选任务时在下方详情阅读器展示其上下文、关联和证据；选文档时切回文档。",
+          "milestoneIds": [
+            "simplify-milestone-reader"
+          ],
+          "acceptanceCriteria": [
+            "列表没有独立项目里程碑标题行，三种筛选和纵向折叠卡片可用。",
+            "展开卡片只显示里程碑说明和任务列表。点击任务在共享阅读器显示上下文和关联。",
+            "任务与 Feature、Interface、Data 切换时阅读焦点互斥，版本切换不保留上一版本任务。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "workspace-focus-navigation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "本机浏览器核对首行三个状态、纵向折叠卡片及展开后的说明和任务两列。任务的上下文与关联在下方共享阅读器显示。依次切换 Feature、Data、Interface 及历史版本，任务详情和焦点随选择释放。定向前端回归 12 项通过，前端类型检查通过。任务范围自动化通过 3/3，运行 51501574-8b6a-4e01-99ea-fd7dbc2266ab。"
+          ]
+        },
+        {
+          "id": "audit-github-release-management",
+          "title": "审查现行 GitHub 版本管理",
+          "details": "只读检查版本生命周期、实际 Git 状态、发布脚本及版本历史入口，记录缺陷和可选改进。",
+          "milestoneIds": [
+            "reliable-github-releases"
+          ],
+          "acceptanceCriteria": [
+            "说明目前从任务提交到 GitHub Tag 与历史显示的路径。",
+            "以源码和实际状态区分已确认问题与待验证风险。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "只读审查。通过本机版本接口读取 GitHub 上一版本 alpha-2.9，提交 12033d4，历史快照含 42 个里程碑与 4 项任务。当前候选 alpha-2.10，工作区分支 work/adaptive-graph-space-layout，HEAD 691b7a6，未包含在本地 origin/main 跟踪引用，且工作区有改动。未执行发布。",
+            "确认发布脚本在同一次调用中检查并推送 Tag，无准备记录、确认绑定、推送后远端核对或 Plan 递进。脚本只接收 Alpha 编号，Roadmap 契约及 Skill 支持自定义 Tag。CI 在分支、PR 和部分 Tag 推送事件运行，但发布脚本不核对候选提交的 GitHub 检查或目标分支包含关系，也没有运行 Backend 类型检查。",
+            "确认读计划和 JSON Patch 可能按同名远端 Tag 推导换版并过滤当前已完成项，ID 补丁直接以落盘记录为基线。历史按 Tag commit 读文档，本地测试报告按当前段及前一段裁剪，已发布版本没有独立永久证据索引。建议先实现候选、准备、确认、推送核对及明确归档动作，再接入按精确提交的 CI 与发布证据。"
+          ]
+        },
+        {
+          "id": "define-single-milestone-checkpoints",
+          "title": "明确单里程碑与 GitHub 保存点规则",
+          "details": "同时最多只有一个进行中的里程碑。里程碑内所有任务完成，按本机所需范围验收并同步 Superwork 文档后，使用里程碑名称作为 Git 提交标题，将普通提交推送到 GitHub。核对远端包含该提交后，再开始下一个里程碑。里程碑保存点不创建 Git Tag，不依赖 GitHub CI。Git Tag 单独用于用户主动决定发布的版本。",
+          "milestoneIds": [
+            "reliable-github-releases"
+          ],
+          "acceptanceCriteria": [
+            "项目记录明确同时最多有一个进行中的里程碑。",
+            "本机验收通过后的里程碑保存点是普通 Git 提交，提交标题与里程碑名称一致。",
+            "普通里程碑保存点不创建 Git Tag。只有用户明确决定发布新版本时，才进入 Tag 发布流程。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "根据用户确认的方向记录单里程碑、本机验证和 GitHub 保存点的设计约束。本项为设计记录，没有运行检查、执行推送或变更发布流程。",
+            "根据用户澄清，里程碑保存点采用普通 Git 提交，提交标题为里程碑名称。Git Tag 留给用户主动选择发布的新版本。本次只修订设计记录。"
+          ]
+        },
+        {
+          "id": "implement-milestone-github-checkpoints",
+          "title": "落实单里程碑和 GitHub 提交保存点",
+          "details": "校验同时最多一个进行中的里程碑。里程碑完成时以本机验收和文档同步为准，用里程碑名称作普通 Git 提交标题并推送核对。Git Tag 只用于明确要求发布的新版本。",
+          "milestoneIds": [
+            "reliable-github-releases"
+          ],
+          "acceptanceCriteria": [
+            "Roadmap 拒绝同时存在两个进行中的里程碑，拒绝完成仍有未完成任务的里程碑。",
+            "项目文档和共享 Skill 约定按里程碑做普通提交并以本机验收为准。",
+            "当前里程碑用名称作为提交标题，推送到现有 GitHub 分支并核对提交。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "本机 Superwork 项目自动验收 24/24 通过，Run ID a98cd9ed-7071-4e4d-9072-8d88231cfade。暂存版本独立通过前后端 TypeScript 检查、Frontend Lint 和 Roadmap/Skill 契约回归 12/12。",
+            "Roadmap 回归覆盖两种补丁入口、拒绝第二个进行中的里程碑、拒绝在同一批次切换活动里程碑、拒绝关闭仍有未完成任务的里程碑，且拒绝操作不改写文件。",
+            "Agent 工作流和项目的 Roadmap、AgentSkills、ProjectValidation 对应记录已同步。通过本机验收后，以该里程碑的完整标题在项目现有 GitHub 分支保存一次普通提交。"
           ]
         }
       ]

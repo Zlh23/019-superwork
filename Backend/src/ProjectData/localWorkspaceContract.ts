@@ -16,6 +16,7 @@ export type SuperworkFeature = {
 };
 export type TestCatalogTargetKind = "interface" | "domain" | "environment" | "project";
 type TestCatalogEntryBase = {
+  owner?: import("./acceptanceContract").TestOwner;
   id: string;
   title: string;
   targets: Array<{ kind: TestCatalogTargetKind; id: string }>;
@@ -24,9 +25,10 @@ type TestCatalogEntryBase = {
 };
 export type TestCatalogEntry = TestCatalogEntryBase & (
   | { files: string[]; command: string[]; workingDirectory: string; execution: "automated" }
-  | { files: []; command?: never; workingDirectory?: never; execution: "manual" }
+  | { method?: "human" | "agent" | "device"; files: []; command?: never; workingDirectory?: never; execution: "manual" }
 );
 export type TestCatalog = {
+  features?: TestCatalogEntry[];
   interfaces: TestCatalogEntry[];
   domains: TestCatalogEntry[];
   environments: TestCatalogEntry[];

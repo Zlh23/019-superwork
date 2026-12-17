@@ -472,7 +472,7 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择后，Backend 读取项目、Environment 与 Domain 文档生成工作台快照。源码归属只由 Environment 内部的 `<Environment>/src/<Domain>/` 路径决定；外部 Environment（如 021 FAE）的源码不作为内部 Domain 的源码清单读取。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 展开实体索引，`includeDiagnostics` 返回诊断明细，`includeGraph` 返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
+          "contentMarkdown": "项目选择后，Backend 读取项目、Environment 与 Domain 文档生成工作台快照。源码归属只由 Environment 内部的 `<Environment>/src/<Domain>/` 路径决定；外部 Environment（如 021 FAE）的源码不作为内部 Domain 的源码清单读取。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 可将地图限定到 Environment 或 Domain，`includeDiagnostics` 返回诊断明细，`includeGraph` 显式返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
         },
         {
           "title": "结构校验",
@@ -481,6 +481,10 @@
         {
           "title": "当前限制",
           "contentMarkdown": "目录与关系问题作为诊断返回，不阻止可解析内容显示。项目根目录由 `SUPERWORK_PROJECTS_ROOT` 指定，未设置时解析到 `/home/zlh/projects`。"
+        },
+        {
+          "title": "已登记的文档关系",
+          "contentMarkdown": "`read_document_relations` 按稳定引用查询当前任务的 relatedDocuments 和项目图已验证的接口绑定。沿调用方和定义方逐层展开，保留方向、双向标记、接口 ID 和来源，限制 1 到 5 跳并去重。Feature 只提供所属域上下文。没有绑定不代表没有影响。"
         }
       ]
     },
@@ -556,11 +560,11 @@
         },
         {
           "title": "警告",
-          "contentMarkdown": "警告表示项目仍可展示，但结构或关系需要修正：项目图 Interface 没有匹配到定义、定义归属错误、缺少调用方、调用方重复或引用无效；Domain Interface 未被项目图声明；外部 Environment 未连接 Interface；有源码文件的 Domain 完全没有 Feature 文档；项目根目录项不符合 Environment 文件夹与 Agent Markdown 规则；Domain 源码目录缺失、为空或无法读取。诊断保留错误/警告级别以及消息中的 Environment、Domain、Interface 或路径上下文。"
+          "contentMarkdown": "警告表示项目仍可展示，但结构或关系需要修正：项目图 Interface 没有匹配到定义、定义归属错误、缺少调用方、调用方重复或引用无效；Domain Interface 未被项目图声明；外部 Environment 未连接 Interface；有源码文件的 Domain 完全没有 Feature 文档；项目根目录项不符合 已登记的 Environment 目录规则；Domain 源码目录缺失、为空或无法读取。诊断保留错误/警告级别以及消息中的 Environment、Domain、Interface 或路径上下文。"
         },
         {
           "title": "不产生诊断的合法情况",
-          "contentMarkdown": "Data 或 Interface 数组为空本身不报错，因为某个 Domain 可以确实没有该类实体；输入/输出明确说明为空是完整合同；同一 Domain 内的实现细节和自调用通过 Feature 描述，不作为跨 Domain Interface 或图关系；只有一个 Environment 且没有跨 Environment 通信也不报错。源码行数不会直接决定 Feature 数量，但有源码的 Domain 若一个 Feature 都没有会警告文档覆盖缺失；除此之外不按行数机械设数量阈值，应按独立的用户可见行为和架构职责拆分 Feature，避免把多个能力合并成笼统条目。"
+          "contentMarkdown": "项目根目录有无 AGENT.md 或 AGENTS.md 均不产生诊断。Data 或 Interface 数组为空本身不报错，因为某个 Domain 可以确实没有该类实体；输入/输出明确说明为空是完整合同；同一 Domain 内的实现细节和自调用通过 Feature 描述，不作为跨 Domain Interface 或图关系；只有一个 Environment 且没有跨 Environment 通信也不报错。源码行数不会直接决定 Feature 数量，但有源码的 Domain 若一个 Feature 都没有会警告文档覆盖缺失；除此之外不按行数机械设数量阈值，应按独立的用户可见行为和架构职责拆分 Feature，避免把多个能力合并成笼统条目。"
         },
         {
           "title": "布局快照检查与补算",
@@ -582,7 +586,7 @@
         },
         {
           "title": "局部补丁与并发",
-          "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Interface/Domain 变更会同步项目图。"
+          "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Interface/Domain 变更会同步项目图。 写入前先读取必要的项目索引和目标实体，只提交变更范围内的字段或子项。补丁结果包含诊断。只有需要核实关系或索引时才重读地图。"
         },
         {
           "title": "首次初始化",
@@ -590,7 +594,7 @@
         },
         {
           "title": "边界",
-          "contentMarkdown": "文档 MCP 只写入 `.Superwork` 项目、Environment、Domain 与 Roadmap 文档；拒绝任意路径与源码修改。"
+          "contentMarkdown": "文档 MCP 只写入 `.Superwork` Project、Environment、Domain、Test 与 Roadmap 文档；拒绝任意路径与源码修改。 以当前 MCP 工具 Schema 为准。MCP 不可用时停止文档写入，说明阻塞并保留可独立完成的工作。"
         }
       ]
     },
@@ -618,7 +622,7 @@
       "sections": [
         {
           "title": "项目 Roadmap",
-          "contentMarkdown": "以 `.Superwork/roadmap.json` 保存项目定位与项目里程。`roadmap.milestones` 中每个里程有稳定 ID、标题、详情和状态；项目里程表达项目长期要达成的结果，不拆成执行步骤。"
+          "contentMarkdown": "Roadmap 维护里程碑的目标与状态。每个当前 Plan 任务引用至少一个有效里程碑 ID，工作台按这个关系展开任务。问题、缺陷、只读调查、修改和验证都先登记任务；任务记录包含请求、范围、结论与验收证据。当前项目最多有一个进行中的里程碑。MCP 两种 Roadmap 写入方式都拒绝同时启动两个里程碑、在同一批操作里关闭旧里程碑并开启新里程碑、以及关闭仍有未完成任务的里程碑。"
         },
         {
           "title": "版本 Launch Plan",
@@ -626,7 +630,7 @@
         },
         {
           "title": "版本递进与保留规则",
-          "contentMarkdown": "每完成一个 Plan 任务，先同步相关 Superwork 文档，再将该任务的实现形成一个 GitHub 普通提交；任务提交不创建或推送 Tag。只有用户审阅上传准备并在后续明确确认后，才把拟发布 Tag 指向已准备的提交并推送。Tag 推送成功后，当前候选版本自动递进到下一个默认 Alpha 小版本。小版本递进保留未完成任务与里程，并从活动 Plan 移除已完成任务；大版本递进（例如 2.5→3.0）清空此前里程和任务，旧 Tag 快照继续保留历史状态。自定义 Tag 发布后，默认候选仍按最新已发布 Alpha 序列递进。"
+          "contentMarkdown": "所有关联任务完成、Superwork 文档同步且本机验收通过后，将里程碑标记为完成。用完整里程碑名称作为一次普通 Git 提交的标题，推送至项目现有 GitHub 分支，核对远端已包含该提交后才启动下一里程碑。Git Tag 用于用户另行明确要求并确认的版本发布。Tag 发布后默认 Alpha 小版本递进并清理已完成任务，保留未完成任务和里程碑。明确递进大版本时清空此前活动里程与任务，历史 Tag 快照仍保留原记录。自定义 Tag 不改变默认 Alpha 序列。"
         },
         {
           "title": "访问与更新",
@@ -635,6 +639,10 @@
         {
           "title": "按需读取与稳定 ID 修改",
           "contentMarkdown": "项目地图默认返回 Project、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细通过显式选项读取，并可将索引和诊断限定到 Environment 或 Domain。测试目录可按 Environment、Domain、Interface 或分组筛选、分页，也可按测试条目 ID 读取或局部修改。Roadmap 默认返回里程碑与任务状态索引；单个里程碑、任务和分页任务列表按稳定 ID 定位，验收证据默认省略，可显式请求摘要或分页。批量路线图操作以稳定 ID 更新、添加、重排、合并或删除任务及里程碑；一次操作先完成结构和引用校验，再原子写入。写入响应只返回变更 ID、字段和诊断摘要。 完整测试目录只通过显式批量操作 `replace_test_catalog` 整体替换；常规测试记录通过 Test ID 定位并局部修改。"
+        },
+        {
+          "title": "任务上下文",
+          "contentMarkdown": "`read_task_context` 一次读取当前任务、里程碑、关联文档预览和验收标准。历史证据预览与当前测试目标统计分开返回，可按 ID 续读原文。无关联返回空集合，失效引用逐项标记，找不到任务返回 NOT_FOUND。"
         }
       ]
     },
@@ -644,7 +652,7 @@
       "sections": [
         {
           "title": "搜索范围",
-          "contentMarkdown": "为 Agent 建立统一的项目搜索入口。索引项目定位、Roadmap 任务、当前 Launch Plan、本地仓库 Tag 快照中的版本 Launch Plan，以及所有 Environment、Domain、Data 标题和字段、Feature 标题和详情章节、Interface 标题/说明/操作、源码路径和归属。每个条目保留稳定实体 ID、父级层级路径和可继续读取的定位信息。源码正文不进入索引。"
+          "contentMarkdown": "为 Agent 建立统一的项目搜索入口。索引项目定位、Roadmap 任务、当前 Launch Plan、本地仓库 Tag 快照中的版本 Launch Plan，以及所有 Environment、Domain、Data 标题和字段、Feature 标题和详情章节、Interface 标题/说明/操作、源码路径和归属。每个条目保留稳定实体 ID、父级层级路径和可继续读取的定位信息。源码正文不进入索引。 已知稳定 ID 时直接读取目标记录。目标不明确、以自然语言描述任务或查找历史决策时，先用 `search_project` 定位候选，再读取完整记录核实。结构审查使用项目地图和诊断。"
         },
         {
           "title": "召回与排序",
@@ -657,6 +665,10 @@
         {
           "title": "结果与运行边界",
           "contentMarkdown": "返回有界数量的匹配项，包含类型、稳定 ID、层级路径、命中字段、简短摘录及是否截断，不回传整份项目 JSON、长文档或源码正文。搜索只枚举源码路径与归属，不读取源码文件内容；GitHub Tag 历史只从本地已有 Git 快照读取，搜索路径绝不触发远端网络请求。Embedding 服务未配置、超时或契约错误时仍返回关键词结果，并附 retrievalMode 与简明诊断。"
+        },
+        {
+          "title": "设计决策原文",
+          "contentMarkdown": "`query_decision_sources` 独立使用本地关键词，按问题或实体 ID 检索当前文档、任务及本地 Tag 的里程碑和计划，覆盖验收记录与显式文档引用。按页给出工作区或 Tag 和提交、记录 ID、字段原文及历史缺口。检索不调用语义服务，不推断采纳状态和未记录的理由。"
         }
       ]
     },
@@ -682,7 +694,7 @@
   "interfaces": [
     {
       "id": "superwork-mcp-api",
-      "title": "Superwork 文档 MCP",
+      "title": "文档 MCP",
       "subtitle": "POST /api/mcp · Backend HTTP",
       "descriptionMarkdown": "## 描述\nBackend 在 `127.0.0.1:9666/api/mcp` 提供本机 Streamable HTTP MCP，为外部 Agent 提供项目初始化、项目索引、实体读取、批量文档补丁、Roadmap/Plan 更新、测试控制与项目混合搜索。Frontend 不承载 MCP 业务逻辑，只代理 `/api/mcp` 到 Backend。新项目先用 `initialize_project_documents` 建立 Project、Environment、Domain 文档与空 Roadmap；实体细节随后用局部补丁补全。搜索组合中英文关键词与语义召回，返回可定位摘录；源码按需读取，搜索不读取源码正文或请求 GitHub。响应使用紧凑 JSON；实体上下文、诊断明细和关系图按需读取。Backend 串行校验并提交文档。\n\n## 输入\nStreamable HTTP JSON-RPC 请求；方法为 `initialize`、`tools/list` 或 `tools/call`。工具调用输入由当次 MCP Schema 定义，包括 `projectKey`、目标实体与局部补丁。\n\n## 输出\nMCP JSON-RPC 响应封装的工具结果；读取操作返回紧凑项目数据，写入操作返回变更项与结构诊断。无效参数或文档校验失败会返回工具错误，不提交无效文档。\n\n## 输入示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": { \"name\": \"read_project_map\", \"arguments\": { \"projectKey\": \"019-superwork\", \"includeDiagnostics\": true } } }\n```\n\n## 输出示例\n```json\n{ \"jsonrpc\": \"2.0\", \"id\": 8, \"result\": { \"content\": [{ \"type\": \"text\", \"text\": \"{\\\"project\\\":{\\\"id\\\":\\\"019-superwork\\\"},\\\"diagnostics\\\":{\\\"errors\\\":[],\\\"warnings\\\":[]}}\" }] } }\n```",
       "operations": [
@@ -805,13 +817,37 @@
           "description": "按稳定实体 ID 原子批量修改任务与里程碑；完整结构和关系校验通过后提交，默认只返回变更 ID、字段与诊断摘要。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_task_status\", taskId: \"...\", status: \"completed\" }] }",
           "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"] }], diagnostics: { errors: 0, warnings: 0 } }"
+        },
+        {
+          "name": "read_document_relations",
+          "input": "{ projectKey, target, depth?: 1..5 }",
+          "output": "{ target, owner, tasks, depth, edges, scope, notice? }",
+          "description": "按 Domain、Feature 或内外部 Interface 查显式任务引用和接口绑定，默认 1 跳。from 为调用方，to 为定义方，Feature 只展示所属域关系。",
+          "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"domain\", id: \"project-data\" } }",
+          "outputExample": "{ owner: \"domain:project-data\", depth: 1 }"
+        },
+        {
+          "name": "read_task_context",
+          "input": "{ projectKey, taskId }",
+          "output": "{ task, milestones, documents, historicalEvidence, currentTests, readMore }",
+          "description": "读取当前任务原文与引用。每段文档和最近三条历史证据各预览 600 字符，保留截断和续读信息。当前测试按目标另行统计，缺失引用显式标明。",
+          "inputExample": "{ projectKey: \"019-superwork\", taskId: \"read-agent-task-context\" }",
+          "outputExample": "{ task: { id: \"read-agent-task-context\" }, historicalEvidence: { total: 0 } }"
+        },
+        {
+          "name": "query_decision_sources",
+          "input": "{ projectKey, query, offset?: number, limit?: 1..20 }",
+          "output": "{ scope, historicalPlans, diagnostics, total, results, nextOffset }",
+          "description": "用关键词或实体 ID 查询工作区及本地 Tag 的计划原文，返回版本、记录、命中字段与出处。候选不能直接视为已采纳的决定。",
+          "inputExample": "{ projectKey: \"019-superwork\", query: \"agent-change-context\" }",
+          "outputExample": "{ results: [], nextOffset: null }"
         }
       ],
       "scope": "external"
     },
     {
       "id": "project-data-runtime-services",
-      "title": "本地项目数据服务",
+      "title": "本地数据服务",
       "subtitle": "resolveProjectDirectory / loadSuperworkProject / readProjectRoadmap / publishProjectRealtimeEvent",
       "descriptionMarkdown": "## 描述\nProjectData 向 ProjectValidation 提供项目目录解析、文档快照读取、Roadmap 读取和变更事件发布能力。测试运行服务使用这些操作解析并校验测试目标，并在报告落盘后通知工作台刷新。",
       "operations": [
@@ -851,7 +887,7 @@
     },
     {
       "id": "frontend-backend-http-api",
-      "title": "Frontend–Backend HTTP API",
+      "title": "前后端 API",
       "subtitle": "HTTP · 127.0.0.1:9666",
       "descriptionMarkdown": "## 描述\nFrontend 通过本机 HTTP API 请求 Backend 的项目、源码、计划、测试状态与测试报告；ProjectTestView 通过测试查询路由读取报告。SSE 路由只推送项目变更通知。",
       "parsedContract": {

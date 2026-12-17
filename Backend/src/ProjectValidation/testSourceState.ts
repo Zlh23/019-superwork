@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "../ProjectData/localWorkspaceData";
 
@@ -14,14 +14,17 @@ function addPaths(target: Set<string>, paths: Iterable<string>): void {
   for (const item of paths) target.add(item.split(path.sep).join("/"));
 }
 
-function targetKey(kind: string, id: string): string {
-  return `${kind}:${id}`;
+async function nativeInputs(root: string, dir: string, files: Set<string>) {
+  const absolute = await realpath(path.join(root, dir));
+  if (absolute !== root && !absolute.startsWith(root + path.sep)) throw new Error("测试工作目录越界");
+  for (const item of await readdir(absolute, { withFileTypes: true })) {
+    const name = path.posix.join(dir, item.name);
+    if (item.isDirectory() && !["node_modules",".git",".next",".Superwork","dist","build","coverage","test-results",".venv","__pycache__"].includes(item.name)) {
+      await nativeInputs(root, name, files);
+    } else if (item.isFile() && /(?:^|\/)(?:tests?|specs?|__tests__)\/|(?:^|[._/-])(?:test|spec)[._-]/iu.test(name)) files.add(name);
+  }
 }
 
-const PROJECT_WIDE_FILES = [
-  ".Superwork/project.json",
-  ".Superwork/test.json",
-];
 const TEST_RUNTIME_CONFIG_FILES = [
   "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
   "pyproject.toml", "poetry.lock", "requirements.txt", "Pipfile", "Pipfile.lock", "pytest.ini", "tox.ini",
@@ -34,7 +37,7 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
 
   const filesByScope = new Map<string, Set<string>>();
   const allSourceFiles = new Set(snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.sourceInventory.map(file => file.path))));
-  const allTestFiles = new Set<string>();
+  const definitions = new Map<string, string>();
   const scopes: TestSourceScope[] = [`project:${snapshot.project.id}`];
   for (const environment of snapshot.environments) {
     scopes.push(`environment:${environment.id}`);
@@ -88,31 +91,33 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
   }
 
   const catalog = snapshot.testCatalog;
-  const entries = catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project].filter(entry => entry.execution === "automated") : [];
-  const runtimeConfigs = new Set<string>();
+  const entries = catalog ? Object.values(catalog).flat().filter(entry => entry.execution === "automated") : [];
+  filesByScope.get("project:" + snapshot.project.id)!.add(".Superwork/project.json");
   for (const entry of entries) {
-    const testFiles = entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file));
-    addPaths(allTestFiles, testFiles);
-    for (const configFile of TEST_RUNTIME_CONFIG_FILES) {
-      runtimeConfigs.add(path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), configFile));
-    }
-    for (const target of entry.targets) {
-      const key = targetKey(target.kind, target.id);
-      const scopeFiles = filesByScope.get(key);
-      if (!scopeFiles) throw new Error(`测试目录引用了无法建立源码状态的目标：${key}`);
-      addPaths(scopeFiles, testFiles);
+    const key = "suite:" + entry.id;
+    const files = new Set(entry.files.map(file => path.posix.join(entry.workingDirectory, file)));
+    for (const config of TEST_RUNTIME_CONFIG_FILES) files.add(path.posix.join(entry.workingDirectory, config));
+    if (!entry.files.length) await nativeInputs(root, entry.workingDirectory, files);
+    filesByScope.set(key, files);
+    definitions.set(key, JSON.stringify([entry.command, entry.workingDirectory, entry.files, entry.targets, entry.owner, entry.expectedOutput]));
+  }
+  for (const entry of Object.values(catalog ?? {}).flat()) {
+    if (entry.execution === "manual") {
+      const key = "observation:" + entry.id;
+      filesByScope.set(key, new Set());
+      definitions.set(key, JSON.stringify(entry));
     }
   }
-  addPaths(filesByScope.get(`project:${snapshot.project.id}`)!, allTestFiles);
-
-  for (const scopeFiles of filesByScope.values()) addPaths(scopeFiles, [...PROJECT_WIDE_FILES, ...runtimeConfigs]);
-
-  const allPaths = new Set([...allSourceFiles, ...allTestFiles, ...PROJECT_WIDE_FILES, ...runtimeConfigs, ...[...filesByScope.values()].flatMap(files => [...files])]);
+  const allPaths = new Set([...filesByScope.values()].flatMap(files => [...files]));
   const fileDigests = new Map<string, string>();
   await Promise.all([...allPaths].map(async relative => {
     const absolute = path.resolve(root, relative);
     if (!absolute.startsWith(`${root}${path.sep}`)) throw new Error(`源码状态路径越界：${relative}`);
-    try { fileDigests.set(relative, digest(await readFile(absolute))); }
+    try {
+      const resolved = await realpath(absolute);
+      if (!resolved.startsWith(root + path.sep)) throw new Error("测试输入路径越界");
+      fileDigests.set(relative, digest(await readFile(resolved)));
+    }
     catch (error) {
       if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") fileDigests.set(relative, digest("<missing>"));
       else throw error;
@@ -122,6 +127,7 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
   const fingerprints: TestSourceFingerprints = {};
   for (const [scope, files] of filesByScope) {
     const parts = [...files].sort().map(file => `${file}\0${fileDigests.get(file) ?? digest("<missing>")}`);
+    if (definitions.has(scope)) parts.push(definitions.get(scope)!);
     fingerprints[scope] = digest(parts.join("\n"));
   }
   const revision = digest(Object.entries(fingerprints).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}\0${value}`).join("\n"));

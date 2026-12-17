@@ -91,13 +91,13 @@ async function readRoadmapDocument(target: string): Promise<RoadmapDocument> {
   }
 }
 
-export async function readProjectRoadmap(projectKey: string, options: { refreshTags?: boolean } = {}) {
+export async function readProjectRoadmap(projectKey: string, options: { refreshTags?: boolean; localOnly?: boolean } = {}) {
   const document = await enqueue(projectKey, async () => {
     const target = await resolveRoadmapTarget(projectKey);
     return readRoadmapDocument(target);
   });
   const tags = options.refreshTags ? await tryFetchGitHubTagRefs(projectKey) : cachedGitHubTagRefs(projectKey);
-  if (!tags) void fetchGitHubTagRefs(projectKey).catch(() => undefined);
+  if (!tags && !options.localOnly) void fetchGitHubTagRefs(projectKey).catch(() => undefined);
   return { projectKey, path: ROADMAP_PATH, document: tags ? normalizeReleasedLaunchPlan(document, tags.versions) : document };
 }
 
@@ -570,12 +570,34 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Arra
       catch (error) { throw new RoadmapError(`大版本递进后的 Roadmap 无效：${error instanceof Error ? error.message : String(error)}`); }
     }
 
+    const activeMilestones = next.roadmap.milestones.filter(milestone => milestone.status === "in_progress");
+    if (activeMilestones.length > 1) throw new RoadmapError("同一项目只能有一个进行中的里程碑");
+
+    const activeMilestone = activeMilestones[0];
+    const previouslyActive = baseline.roadmap.milestones.filter(milestone => milestone.status === "in_progress");
+    if (activeMilestone && previouslyActive.length && !previouslyActive.some(milestone => milestone.id === activeMilestone.id)) {
+      throw new RoadmapError("请先完成当前里程碑并保存 GitHub 提交，再启动下一个里程碑");
+    }
+
+    const previouslyCompleted = new Set(baseline.roadmap.milestones
+      .filter(milestone => milestone.status === "completed").map(milestone => milestone.id));
+    for (const milestone of next.roadmap.milestones) {
+      if (milestone.status !== "completed" || previouslyCompleted.has(milestone.id)) continue;
+      const unfinished = next.launchPlans.current.tasks.filter(task => task.status !== "completed" && task.milestoneIds.includes(milestone.id));
+      if (unfinished.length) {
+        throw new RoadmapError(`里程碑「${milestone.title}」仍有未完成任务：${unfinished.map(task => task.title).join("、")}`);
+      }
+    }
+
     const project = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
     const environments = new Map(project.environments.map(environment => [environment.id, environment]));
     const domains = new Map(project.environments.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
     const milestoneIds = new Set(next.roadmap.milestones.map(milestone => milestone.id));
     for (const task of next.launchPlans.current.tasks) {
       if (task.milestoneIds.some(id => !milestoneIds.has(id))) throw new RoadmapError(`当前版本任务「${task.title}」关联了不存在的项目里程`);
+      if (project.project.id === "019-superwork" && (!task.testTargets.length || task.testTargets.some(target => target.kind !== "domain" || !domains.has(target.id)))) {
+        throw new RoadmapError(`任务「${task.title}」必须关联一个或多个有效 Domain 作为复测范围`);
+      }
       for (const reference of task.relatedDocuments) {
         const valid = reference.kind === "environment"
           ? environments.has(reference.id)

@@ -9,6 +9,7 @@ import {
   DocumentPathError,
   DocumentValidationError,
   applyProjectPatch,
+  initializeProjectDocuments,
   loadQueuedSuperworkProject,
   readDocument,
   readProjectMap,
@@ -38,7 +39,6 @@ async function copySnakeUnderCatalog() {
   const projectKey = "tmp-snake-docs";
   const root = path.join(catalog, projectKey);
   await createTestSnakeProject(root);
-  await writeFile(path.join(root, "AGENTS.md"), "# test\n");
   return { catalog, projectKey, root };
 }
 
@@ -50,7 +50,6 @@ async function copySuperworkUnderCatalog() {
   await Promise.all([".Superwork", "Frontend", "Backend", "Agent"].map(item =>
     cp(path.join(projectRoot, item), path.join(root, item), { recursive: true }),
   ));
-  await cp(path.join(projectRoot, "AGENTS.md"), path.join(root, "AGENTS.md"));
   return { catalog, projectKey, root };
 }
 
@@ -129,6 +128,76 @@ test("无效 schema 与越权文档 ID 被拒绝且不落盘", async t => {
     () => readDocument({ projectKey, kind: "domain", id: "../project" }),
     error => error instanceof DocumentPathError,
   );
+});
+
+test("ProjectValidation 测试目录迁移会原子搬到 test.json 并保留目录内容", async t => {
+  const { catalog, projectKey, root } = await copySuperworkUnderCatalog();
+  t.after(() => rm(catalog, { recursive: true, force: true }));
+  withProjectsRoot(t, catalog);
+
+  const domainPath = path.join(root, ".Superwork/domains/project-validation.json");
+  const testPath = path.join(root, ".Superwork/test.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  const canonicalTestDocument = JSON.parse(await readFile(testPath, "utf8"));
+  const catalogBefore = structuredClone(canonicalTestDocument.testCatalog);
+  catalogBefore.interfaces.push({
+    id: "legacy-test-path",
+    title: "Legacy test path",
+    targets: [{ kind: "project", id: "019-superwork" }],
+    verification: "Run the legacy project-specific check at src/legacy.test.mjs.",
+    expectedOutput: "The legacy check passes.",
+    files: ["src/legacy.test.mjs"],
+    command: ["node", "--test"],
+    workingDirectory: "Frontend",
+    execution: "automated",
+  });
+  domain.testCatalog = catalogBefore;
+  await writeFile(domainPath, `${JSON.stringify(domain, null, 2)}\n`);
+  await rm(testPath);
+  await assert.rejects(loadSuperworkProject({ root, projectName: "019 Superwork" }), /Domain 不接受 testCatalog/u);
+
+  const result = await applyProjectPatch(projectKey, [{ op: "migrate_project_validation_test_catalog", manualizeTestIds: ["legacy-test-path"] }]);
+  assert.equal(result.isError, undefined);
+  const migratedDomain = JSON.parse(await readFile(domainPath, "utf8"));
+  const migratedTestDocument = JSON.parse(await readFile(testPath, "utf8"));
+  const expectedCatalog = structuredClone(catalogBefore);
+  const expectedLegacyEntry = expectedCatalog.interfaces.find(entry => entry.id === "legacy-test-path");
+  expectedLegacyEntry.execution = "manual";
+  expectedLegacyEntry.files = [];
+  delete expectedLegacyEntry.command;
+  delete expectedLegacyEntry.workingDirectory;
+  assert.equal(Object.hasOwn(migratedDomain, "testCatalog"), false);
+  assert.deepEqual(migratedTestDocument.testCatalog, expectedCatalog);
+  assert.equal(migratedTestDocument.schemaVersion, 1);
+  assert.equal(migratedTestDocument.id, "test");
+  const migratedLegacyEntry = migratedTestDocument.testCatalog.interfaces.find(entry => entry.id === "legacy-test-path");
+  assert.equal(migratedLegacyEntry.execution, "manual");
+  assert.deepEqual(migratedLegacyEntry.files, []);
+  assert.equal(migratedLegacyEntry.verification, "Run the legacy project-specific check at src/legacy.test.mjs.");
+  const loaded = await loadSuperworkProject({ root, projectName: "019 Superwork" });
+  assert.ok(!loaded.rootErrors.some(error => /Domain 不接受 testCatalog/u.test(error)));
+});
+
+test("测试目录迁移遇到已存在的 test.json 时拒绝覆盖且不改动源文档", async t => {
+  const { catalog, projectKey, root } = await copySuperworkUnderCatalog();
+  t.after(() => rm(catalog, { recursive: true, force: true }));
+  withProjectsRoot(t, catalog);
+
+  const domainPath = path.join(root, ".Superwork/domains/project-validation.json");
+  const testPath = path.join(root, ".Superwork/test.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  const sourceCatalog = JSON.parse(await readFile(testPath, "utf8")).testCatalog;
+  domain.testCatalog = sourceCatalog;
+  await writeFile(domainPath, `${JSON.stringify(domain, null, 2)}\n`);
+  const originalDomain = await readFile(domainPath, "utf8");
+  const originalTest = await readFile(testPath, "utf8");
+
+  await assert.rejects(
+    applyProjectPatch(projectKey, [{ op: "migrate_project_validation_test_catalog" }]),
+    /已存在；为避免覆盖或错误合并/u,
+  );
+  assert.equal(await readFile(domainPath, "utf8"), originalDomain);
+  assert.equal(await readFile(testPath, "utf8"), originalTest);
 });
 
 test("拒绝通过 Superwork 文档目录符号链接写到项目外", async t => {
@@ -522,4 +591,26 @@ test("项目队列使 MCP 读与 UI queued reader / GET /api/project 看不到�
   assert.equal("documents" in routeSnapshot, false);
   const backendDisk = JSON.parse(await readFile(path.join(root, ".Superwork/environments/backend.json"), "utf8"));
   assert.match(backendDisk.introduction, /queue-visible-b/);
+});
+
+test("项目初始化和文档补丁可在没有 AGENTS.md 的目录中完成", async t => {
+  const catalog = await mkdtemp(path.join(os.tmpdir(), "superwork-init-"));
+  t.after(() => rm(catalog, { recursive: true, force: true }));
+  withProjectsRoot(t, catalog);
+  const projectKey = "099-document-only";
+  const root = path.join(catalog, projectKey);
+  await mkdir(path.join(root, "Runtime"), { recursive: true });
+
+  const initialized = await initializeProjectDocuments({
+    projectKey, name: "Document-only project", purposeMarkdown: "Project model.",
+    startupInstructionsMarkdown: "No startup required.",
+    environments: [{ id: "runtime", name: "Runtime", introduction: "Project runtime.", dependencies: [], domains: [] }],
+  });
+  assert.deepEqual(initialized.diagnostics, { errors: 0, warnings: 0 });
+  const patch = await applyProjectPatch(projectKey, [{
+    op: "set_field", target: { kind: "project", id: "project" }, field: "purposeMarkdown", value: "Updated model.",
+  }]);
+  assert.deepEqual(patch.diagnostics, { errors: [], warnings: [] });
+  assert.equal((await loadSuperworkProject({ root })).project.purposeMarkdown, "Updated model.");
+  await assert.rejects(readFile(path.join(root, "AGENTS.md")), { code: "ENOENT" });
 });

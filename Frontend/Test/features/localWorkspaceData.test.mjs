@@ -67,6 +67,41 @@ test("Domain 文档拒绝 testCatalog，Project 级目标引用由项目索引�
   assert.ok(project.rootErrors.some(error => /Project 测试条目.*不存在的 domain「missing-domain」/u.test(error)));
 });
 
+test("Interface 正式标题按拉丁半字符计量并限制为六个计量字符", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const domainPath = path.join(root, ".Superwork/domains/snake-game-service.json");
+  const projectPath = path.join(root, ".Superwork/project.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  const project = JSON.parse(await readFile(projectPath, "utf8"));
+  domain.interfaces[0].title = "ABCDEFGHIJKL"; // 12 Latin letters = 6 units.
+  project.projectGraph.externalEnvironments = [{
+    id: "external-service",
+    name: "External Service",
+    interfaces: [{
+      id: "external-service-api",
+      title: "ABCD中",
+      subtitle: "HTTP API",
+      descriptionMarkdown: "## 输入\nGET /api/example\n\n## 输出\nHTTP 200 Example\n\n## 描述\n读取示例。\n\n## 输入示例\nGET /api/example\n\n## 输出示例\n{ ok: true }",
+      callers: [{ domainId: "snake-game-ui" }],
+    }],
+  }];
+  await writeFile(domainPath, JSON.stringify(domain));
+  await writeFile(projectPath, JSON.stringify(project));
+
+  const valid = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(!valid.rootErrors.some(error => /Interface.*名称为/u.test(error)));
+
+  domain.interfaces[0].title = "ABCDEFGHIJK中"; // 11 Latin letters + one CJK character = 6.5 units.
+  project.projectGraph.externalEnvironments[0].interfaces[0].title = "外部接口12345";
+  await writeFile(domainPath, JSON.stringify(domain));
+  await writeFile(projectPath, JSON.stringify(project));
+
+  const invalid = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(invalid.rootErrors.some(error => error.includes("snake-game-service.json") && error.includes("snake-game-http-api") && error.includes("6.5")));
+  assert.ok(invalid.rootErrors.some(error => error.includes("project.json") && error.includes("external-service-api")));
+});
+
 test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -85,7 +120,7 @@ test("源码路径越界或指向根目录外的符号链接时拒绝读取", as
   await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /源码不在任何受管理的 Domain 源码清单中/);
 });
 
-test("测试目录只接受 Environment 根的 Test/，并诊断错误大小写及生产源码中的测试文件", async t => {
+test("项目原生测试目录和同目录测试文件不触发结构警告", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "Frontend/Test"), { recursive: true });
@@ -96,6 +131,17 @@ test("测试目录只接受 Environment 根的 Test/，并诊断错误大小写�
   await mkdir(path.join(root, "Frontend/test"), { recursive: true });
   await writeFile(path.join(root, "Frontend/src/SnakeGameUI/canvas.test.mjs"), "export {};\n");
   const invalid = await loadSuperworkProject({ root, projectName: "Test Snake" });
-  assert.ok(invalid.rootWarnings.some(warning => /测试目录「test」.*Test\//u.test(warning)));
-  assert.ok(invalid.rootWarnings.some(warning => /Frontend\/src\/SnakeGameUI\/canvas\.test\.mjs.*Frontend\/Test\//u.test(warning)));
+  assert.ok(!invalid.rootWarnings.some(warning => /测试目录|测试源码/u.test(warning)));
+});
+
+
+test("Superwork 项目结构诊断不依赖 Agent Markdown", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const before = await loadSuperworkProject({ root });
+  assert.ok(!before.rootWarnings.some(warning => /Agent Markdown|AGENTS?\.md/u.test(warning)));
+  await writeFile(path.join(root, "AGENTS.md"), "# Optional client instructions");
+  const after = await loadSuperworkProject({ root });
+  assert.deepEqual(after.rootErrors, before.rootErrors);
+  assert.deepEqual(after.rootWarnings, before.rootWarnings);
 });

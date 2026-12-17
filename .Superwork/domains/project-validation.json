@@ -380,15 +380,15 @@
       "sections": [
         {
           "title": "项目结构规则",
-          "contentMarkdown": "校验项目、Environment、Domain 与源码目录的归属关系，确保文档索引引用的实体、目录和文件真实存在。所有测试源码及测试专属 fixture、support、runner、reporter 与说明文件唯一放在所属 Environment 根下的大小写精确 `Test/<可选分组>/<文件>`。测试文件不得放在项目根目录或 Environment/src/<Domain>/；生产源码（包括 Backend/src/ProjectValidation 中测试执行与证据模块）继续归属 Environment/src/<Domain>/。"
+          "contentMarkdown": "校验项目、Environment、Domain 与源码目录的归属关系，确保文档索引引用的实体、目录和文件真实存在。原生测试沿用项目的测试目录和框架。登记路径必须位于项目内。"
         },
         {
           "title": "关系与契约规则",
-          "contentMarkdown": "跨 Domain 调用必须声明 Interface 并绑定实际调用 Domain。由本项目 Domain 提供的 Interface 放在提供方 Domain 中；由外部服务提供的 Interface 放在对应外部 Environment 的 interfaces 中，并列出本项目的调用方 Domain。外部 Environment 只能在其接口实际参与连接时保留。Environment 外部调用均须记录真实协议、调用方和可选性。只有同一 Domain 内部协作不单独建 Interface，归入对应 Feature。"
+          "contentMarkdown": "跨 Domain 调用必须声明 Interface 并绑定实际调用 Domain。由本项目 Domain 提供的 Interface 放在提供方 Domain 中；由外部服务提供的 Interface 放在对应外部 Environment 的 interfaces 中，并列出本项目的调用方 Domain。外部 Environment 只能在其接口实际参与连接时保留。Environment 外部调用均须记录真实协议、调用方和可选性。只有同一 Domain 内部协作不单独建 Interface，归入对应 Feature。\\n\\n所有 Superwork 项目的 Interface 正式名称（title）最多六个计量字符：每个拉丁字母（A–Z，不区分大小写）计 0.5；汉字、数字、空格、标点及其他字符各计 1。名称必须简短且能辨认用途，详细契约保留在 subtitle、description 和 operations 中。此规则适用于所有 Superwork 项目，并覆盖内部 Domain Interface 与外部 Environment Interface；019 的项目读取校验器也会对所读取项目检查该规则。"
         },
         {
           "title": "测试与交付判定",
-          "contentMarkdown": "测试按 Interface、Domain、Environment 和 Project 分层登记，自动运行必须有预期输出与实际诊断；语义检查由 Agent 按项目事实审查。TestCatalog 自动条目的 workingDirectory 必须精确指向 Environment 根，files 必须使用大小写精确的 `Test/` 相对路径；目录诊断发现错误大小写的测试目录与放在 Environment/src/<Domain>/ 中的测试源码。关系图布局回归需覆盖共享分叉前后本应连续的正交线段在坐标归一化后保持同一直线，并验证真实端点/分支关系、避障、交叉数和路由诊断。端到端验收从用户目标行为倒推，按适用情况区分服务启动/连通、接口行为、目标应用行为及设备或资源恢复；各层报告通过、失败、未验证或不适用及其原因，并标明自动化、浏览器、远程主机/实机或人工证据的目标、环境和可追溯位置。低层服务或接口通过不能替代目标应用行为；Mock/Fake 结果不证明实机行为。设备或资源移交分别记录资源类别/身份、移交前所有权/连接、相关驱动或本地配置与原环境功能基线、目标端实际能力行为、归还结果及原环境驱动/配置/功能恢复。USB/HID 输入或外设功能、音频播放/采集、摄像头采集/视频按类别独立验收；移动或枚举成功不是功能验收，一类资源成功不能证明另一类通过。未实际操作的真实资源项保持未测/未验证，Fake/Mock/模拟传输不能记作实机目标、归还或恢复通过。没有目标行为证据时不得声称 E2E 完成，必要目标不可访问时保持未验证。操作授权依据当前用户对话的明确范围判断：只读检查与授权内可逆运维/重启恢复不重复确认；设备接管遵循项目资源规则；新增远端写入目标与文件清单必须按目标项目规则先预览核对，并由当前用户明确授权该目标及清单后才能写入；部署预览不阻断无关诊断。发布采用准备和发布两阶段，初次请求只授权准备，只有用户后续明确确认才可发布；Agent 自报授权或自动报告不构成用户授权。发布 Tag 前要求当前提交的必需检查通过，失败或缺少证据时不得判定达标。结果记录采用精简摘要：逐验收项标 passed/failed/unverified/not applicable（不适用附原因），并记录范围、环境、时间或 Run ID、证据类别及稳定报告/测试项/日志定位；失败只写必要原因。长 stdout/stderr 与原始事件保留在既有 Backend 测试报告中，通过 Run ID 与 testId 分页读取，不复制进 Plan/对话，也不新建日志存储。自动化、浏览器、远程主机/设备、目标应用与人工观察分开记录；自动化报告保留源码状态和 pass/fail/untested 计数，人工/实机状态独立。只按当前报告契约读取和写入，不添加旧结构回退、别名或迁移层。\n\n.Superwork/test.json 是项目级测试目录的唯一位置，包含 interfaces、domains、environments、project 四组。条目的 targets 使用真实 Project、Environment、Domain、Interface 稳定 ID，并由项目索引验证。测试按层级登记表示覆盖范围，不表示为文档结构而存在。ProjectValidation 是 019 的真实运行时 Domain，负责测试执行、报告采集和状态查询；它不持有目录，也不是其他项目登记或查询测试的前置条件。自动化文件、fixture、runner、reporter 和专属说明放在所属 Environment 根下大小写精确的 Test/；workingDirectory 指向 Environment 根。人工条目保留在 test.json，并与自动运行报告分开。"
+          "contentMarkdown": "每条测试直接归属 Feature 或 Interface，预期与证据记录到测试。任务登记一个或多个 Domain 作为复测范围。关系图布局回归需覆盖共享分叉前后本应连续的正交线段在坐标归一化后保持同一直线，并验证真实端点/分支关系、避障、交叉数和路由诊断。端到端验收从用户目标行为倒推，按适用情况区分服务启动/连通、接口行为、目标应用行为及设备或资源恢复；各层报告通过、失败、未验证或不适用及其原因，并标明自动化、浏览器、远程主机/实机或人工证据的目标、环境和可追溯位置。低层服务或接口通过不能替代目标应用行为；Mock/Fake 结果不证明实机行为。设备或资源移交分别记录资源类别/身份、移交前所有权/连接、相关驱动或本地配置与原环境功能基线、目标端实际能力行为、归还结果及原环境驱动/配置/功能恢复。USB/HID 输入或外设功能、音频播放/采集、摄像头采集/视频按类别独立验收；移动或枚举成功不是功能验收，一类资源成功不能证明另一类通过。未实际操作的真实资源项保持未测/未验证，Fake/Mock/模拟传输不能记作实机目标、归还或恢复通过。没有目标行为证据时不得声称 E2E 完成，必要目标不可访问时保持未验证。操作授权依据当前用户对话的明确范围判断：只读检查与授权内可逆运维/重启恢复不重复确认；设备接管遵循项目资源规则；新增远端写入目标与文件清单必须按目标项目规则先预览核对，并由当前用户明确授权该目标及清单后才能写入；部署预览不阻断无关诊断。发布采用准备和发布两阶段，初次请求只授权准备，只有用户后续明确确认才可发布；Agent 自报授权或自动报告不构成用户授权。发布 Tag 前要求当前提交的必需检查通过，失败或缺少证据时不得判定达标。结果记录采用精简摘要：逐验收项标 passed/failed/unverified/not applicable（不适用附原因），并记录范围、环境、时间或 Run ID、证据类别及稳定报告/测试项/日志定位；失败只写必要原因。长 stdout/stderr 与原始事件保留在既有 Backend 测试报告中，通过 Run ID 与 testId 分页读取，不复制进 Plan/对话，也不新建日志存储。自动化、浏览器、远程主机/设备、目标应用与人工观察分开记录；自动化报告保留源码状态和 pass/fail/untested 计数，人工/实机状态独立。只按当前报告契约读取和写入，不添加旧结构回退、别名或迁移层。\n\n.Superwork/test.json 是项目级测试目录的唯一位置，包含 interfaces、domains、environments、project 四组。条目的 targets 使用真实 Project、Environment、Domain、Interface 稳定 ID，并由项目索引验证。测试按层级登记表示覆盖范围，不表示为文档结构而存在。ProjectValidation 是 019 的真实运行时 Domain，负责测试执行、报告采集和状态查询；它不持有目录，也不是其他项目登记或查询测试的前置条件。自动化文件、fixture、runner、reporter 和专属说明放在所属 Environment 根下大小写精确的 Test/；workingDirectory 指向 Environment 根。人工条目保留在 test.json，并与自动运行报告分开。"
         }
       ]
     },
@@ -415,16 +415,12 @@
       "title": "层级测试目录与范围选择",
       "sections": [
         {
-          "title": "目录结构",
-          "contentMarkdown": ".Superwork/test.json 是项目级测试目录的唯一位置，包含 interfaces、domains、environments、project 四组。条目的 targets 使用真实 Project、Environment、Domain、Interface 稳定 ID，并由项目索引验证。测试按层级登记表示覆盖范围，不表示为文档结构而存在。ProjectValidation 是 019 的真实运行时 Domain，负责测试执行、报告采集和状态查询；它不持有目录，也不是其他项目登记或查询测试的前置条件。自动化文件、fixture、runner、reporter 和专属说明放在所属 Environment 根下大小写精确的 Test/；workingDirectory 指向 Environment 根。人工条目保留在 test.json，并与自动运行报告分开。"
+          "title": "测试归属",
+          "contentMarkdown": "019 每条测试直接登记一个 Feature 或 Interface owner，包含 Domain ID 与实体 ID。项目沿用原生自动化命令，工作目录和显式测试文件限定在项目内。"
         },
         {
-          "title": "范围选择",
-          "contentMarkdown": "按目标层级选择被测项目自身登记的测试：Interface 选择直接关联条目；Domain 包含自身与内部 Interface；Environment 包含自身、所属 Domain 与 Interface；Project 运行该项目全部登记的 automated 条目。Backend 只负责调度和采集，不把项目测试替换成 Backend/test。"
-        },
-        {
-          "title": "执行模式",
-          "contentMarkdown": "automated 条目声明项目原生测试命令 argv、所属 Environment 根作为 workingDirectory，并声明该 Environment/Test/ 下相对路径的测试文件。Backend 不经 shell 启动命令，校验工作目录精确指向登记 Environment 根、测试文件留在其中的 Test/ 目录，设置执行时限并采集退出状态与输出。manual 条目只记录人工验证方式和预期结果，不进入自动运行报告；当所选范围没有 automated 条目时，运行入口明确说明原因且不生成报告。"
+          "title": "按任务复测",
+          "contentMarkdown": "任务的 testTargets 记录一个或多个 Domain。读取任务上下文可看到选中的测试，按任务运行只收集这些 Domain 下的测试。相同工作目录和原生命令只启动一次。人工、Agent 或实机测试按实际方法补录观察。"
         }
       ]
     },
@@ -433,16 +429,12 @@
       "title": "项目测试结果树与状态汇总",
       "sections": [
         {
-          "title": "层级呈现",
-          "contentMarkdown": "项目运行结果按 Project → Environment → Domain → Interface 的父级路径组织，支持逐层折叠与展开，并保留目标搜索和范围定位。此树只包含已登记的具体项目测试，不包含 Superwork 文档结构检查。"
+          "title": "结果有效性",
+          "contentMarkdown": "按已登记自动测试统计通过、失败、未运行和过期。历史报告保留实际结果。外部接口支持按稳定 ID 查询。"
         },
         {
-          "title": "状态汇总",
-          "contentMarkdown": "每个节点汇总通过、失败、未测三态及覆盖用例数；父级状态由其下属用例聚合，不显示跳过或待办作为第四种状态。当前状态只将源码指纹变化影响到的用例显示为未测，无关用例保留原结果。若测试已从文件路径派生的临时 ID 改为登记的稳定 ID，当前状态只呈现稳定 ID 对应的结果，不把旧 ID 重复计为未测；历史运行仍可查看。"
-        },
-        {
-          "title": "结果证据",
-          "contentMarkdown": "每条自动化用例必须展示预期输出、实际输出和诊断；人工验证条目不混入运行报告树，避免将未执行项误认为一次运行结果。项目测试入口和文档结构诊断入口分离。 面向 Plan/对话的结论可压缩为验收项状态、范围/环境/时间或 Run ID、证据类别、失败原因和指向该报告/日志及 testId 的定位；详细实际输出与诊断继续由现有报告详情分页提供。浏览器、远端目标/设备和人工观察须标为独立证据，不能并入 automated 运行状态。"
+          "title": "操作证据",
+          "contentMarkdown": "人工、Agent 或设备验证记录在对应测试 ID 下。记录环境、预期、实测、证据、时间与源码版本。"
         }
       ]
     },
@@ -451,8 +443,8 @@
       "title": "Tag 发布质量门禁",
       "sections": [
         {
-          "title": "任务提交与 Tag 分离",
-          "contentMarkdown": "每个已完成任务在文档同步后形成一个 GitHub 普通提交，任务提交不打 Tag。初次上传请求只进入准备阶段；用户审阅准备结果并在后续明确确认后，才发布 Tag。Tag 必须指向已准备并核对的精确提交。Tag 成功推送后更新当前候选版本号；不得把提交、上传准备或任务完成误当成 Tag 发布。"
+          "title": "里程碑保存点与版本 Tag",
+          "contentMarkdown": "里程碑关闭前执行相关本机检查并同步 Superwork 记录，关联任务全部完成后保存一次普通 Git 提交，标题使用完整里程碑名称。推送到现有 GitHub 分支并核对远端后，再开启下一里程碑。普通保存点以本机验收结果为准。Git Tag 只用于用户另行明确要求并确认的版本发布，指向已核对的候选提交。"
         },
         {
           "title": "版本递进与计划清理",
@@ -472,15 +464,15 @@
   "interfaces": [
     {
       "id": "project-validation-test-runs",
-      "title": "项目测试控制与查询 MCP",
+      "title": "测试查询",
       "subtitle": "run_project_tests / read_current_project_test_status / list_project_test_runs / read_project_test_run / resolve_test_review",
       "descriptionMarkdown": "## 描述\n外部 Agent 通过 Backend Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测。完整 Project 运行同时作为当前登记测试文件的权威用例清单；已迁移到稳定 Superwork ID 的文件不会继续显示旧 file#title 用例。运行报告独立存储于 Frontend/test-results/superwork-runs/<projectKey>/<runId>.json；当前 Plan 与上一已发布版本的报告保留，版本窗口推进时旧报告和索引引用清理。Frontend `npm run lint` 检查 019 自有代码并跳过 `Frontend/vendor/**` 外部子模块。MCP 默认分页且省略原始事件。",
       "operations": [
         {
           "name": "run_project_tests",
-          "input": "{ projectKey, target }",
+          "input": "{ projectKey, target: Project | Environment | Domain | Interface | Task }",
           "output": "{ runId, scope, state, summary, nonPassingCases }",
-          "description": "按 projectKey 加载该项目自己的测试目录与命令。Project 运行全部登记的 automated 条目；Interface、Domain、Environment 范围只运行关联条目。Backend 在项目根目录边界内以 argv 启动项目原生测试命令，采集退出状态和有界 stdout/stderr，并返回范围、三态汇总及最多 5 个失败用例预览。",
+          "description": "Task 范围按一个或多个 Domain 查询直接归属 Feature 或 Interface 的测试。同一原生命令执行一次，操作测试独立记录。",
           "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"interface\", id: \"superwork-mcp-api\" } }",
           "outputExample": "{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, state: \"passed\", summary: { total: 1, passed: 1, failed: 0, untested: 0 }, nonPassingCases: [] }"
         },
@@ -515,13 +507,29 @@
           "description": "读取保留窗口内最新报告经当前源码快照核对后的测试状态。target 可指定 Project、Environment、Domain 或 Interface；返回层级范围内的分页用例摘要。代码变化影响到的用例状态为 untested，未受影响的结果保留；过期版本报告不参与当前状态。",
           "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"domain\", id: \"project-validation\" }, limit: 20 }",
           "outputExample": "{ observedAt: \"…\", sourceRevision: \"sha256…\", state: \"untested\", summary: { total: 12, passed: 9, failed: 1, untested: 2 }, totalCases: 12, offset: 0, nextOffset: null, cases: [{ testId: \"test-case-id\", state: \"untested\", sourceScopes: [\"domain:project-validation\"], expectedOutput: \"…\", actualOutput: \"源码变化，旧结果已失效。\" }] }"
+        },
+        {
+          "name": "discover_test_suites",
+          "input": "{ projectKey }",
+          "output": "{ candidates }",
+          "description": "发现 npm test 入口，不直接执行。",
+          "inputExample": "{ projectKey: \"019-superwork\" }",
+          "outputExample": "{ candidates: [{ workingDirectory: \"Frontend\", command: [\"npm\", \"test\"], files: [] }] }"
+        },
+        {
+          "name": "record_acceptance_observation",
+          "input": "{ projectKey, testId, method, environment, actual, evidence, outcome, sourceRevision }",
+          "output": "验收观察记录",
+          "description": "按测试 ID 记录真实操作的环境、实测、结论、证据与源码版本。",
+          "inputExample": "{ projectKey: \"019-superwork\", testId: \"feature-acceptance-display\", method: \"agent\", environment: \"本机浏览器\", actual: \"显示关联场景\", evidence: \"浏览器查看记录\", outcome: \"passed\", sourceRevision }",
+          "outputExample": "{ id, recordedAt, method: \"agent\", outcome: \"passed\" }"
         }
       ],
       "scope": "external"
     },
     {
       "id": "test-report-ingress",
-      "title": "测试报告接收",
+      "title": "报告接收",
       "subtitle": "POST /api/test-runs",
       "descriptionMarkdown": "## 描述\n接收项目测试进程提交的完整运行报告，并保存到报告所属项目的独立运行记录。调用方是具体项目中的测试进程，`projectKey` 标识报告归属；Backend 调度运行的测试由 Backend 汇总并使用同一报告持久化服务。报告的 Git commit 字段可空；但当本地 Tag 能识别出当前版本保留窗口时，commit 为空或落在窗口之外的报告会被拒绝，因为无法可靠归属到当前版本或上一版本。没有可识别本地版本窗口的项目仍可提交空 commit 报告。",
       "operations": [
@@ -532,6 +540,22 @@
           "description": "提交一个完整测试运行报告。Backend 校验报告结构和项目目录；如果项目存在可识别的两版本保留窗口，报告必须包含属于当前 Plan 或上一已发布版本范围的 Git commit。没有可识别版本窗口时允许 commit 为空。保存后发布该项目的测试变更事件；报告超过 5 MB 时拒绝请求。",
           "inputExample": "{ schemaVersion: 5, runId: \"12345678-1234-1234-1234-123456789012\", projectKey: \"019-superwork\", scope: { kind: \"project\" }, commit: \"40 位 Git SHA 或 null\", startedAt: \"2026-11-04T08:00:00.000Z\", finishedAt: \"2026-11-04T08:00:12.000Z\", state: \"passed\", exitCode: 0, complete: true, summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: { \"project:019-superwork\": \"64 位 SHA-256\" }, cases: [{ testId: \"test-example\", title: \"报告可保存\", state: \"passed\", expectedOutput: \"报告已保存\", actualOutput: \"报告已保存\", targetIds: [\"test-report-ingress\"], sourceScopes: [\"project:019-superwork\"], requiresReview: false, review: { state: \"not-required\" }, events: [] }] }",
           "outputExample": "HTTP 201 { runId: \"12345678-1234-1234-1234-123456789012\", stored: true }"
+        }
+      ]
+    },
+    {
+      "id": "task-test-status",
+      "title": "任务测试状态",
+      "subtitle": "readTaskTestTargets",
+      "descriptionMarkdown": "## 描述\nProjectValidation 为 ProjectData 的任务查询提供按显式测试目标汇总的当前状态。",
+      "operations": [
+        {
+          "name": "readTaskTestTargets",
+          "input": "projectKey, snapshot, targets: TestRunScope[]",
+          "output": "Promise<{ observedAt?, sourceRevision?, targets, error? }> ",
+          "description": "只读取当前证据，按项目、环境、域或接口统计自动用例并单列人工数量。目标失效返回错误，未指定目标时不运行或推断测试。",
+          "inputExample": "readTaskTestTargets(\"019-superwork\", snapshot, [])",
+          "outputExample": "{ targets: [] }"
         }
       ]
     }

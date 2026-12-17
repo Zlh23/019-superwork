@@ -113,6 +113,32 @@ test("Roadmap JSON Patch preserves the structured contract and serializes concur
   );
 });
 
+test("Roadmap closes the current milestone before starting another and rejects incomplete milestones", async t => {
+  const { projectKey, projectDir } = await useFixture(t, "milestone-checkpoint");
+  const currentId = "build-workbench";
+  const next = { id: "next-milestone", title: "Next milestone", details: "", status: "planned" };
+  const completeCurrent = { op: "update_milestone", milestoneId: currentId, fields: { status: "completed" } };
+  const completeTask = { op: "set_task_status", taskId: "add-structured-data", status: "completed" };
+  const startNext = { op: "update_milestone", milestoneId: next.id, fields: { status: "in_progress" } };
+  await applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "", value: initialDocument }]);
+  await applyProjectRoadmapPatch(projectKey, [{ op: "add_milestone", milestone: next }]);
+
+  const roadmapPath = path.join(projectDir, ".Superwork", "roadmap.json");
+  const original = await readFile(roadmapPath, "utf8");
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [startNext]), /只能有一个进行中/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [
+    { op: "replace", path: "/roadmap/milestones/0/status", value: "completed" },
+  ]), /未完成任务：Add structured data/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeTask, completeCurrent, startNext]), /再启动下一个/u);
+  assert.equal(await readFile(roadmapPath, "utf8"), original);
+
+  await applyProjectRoadmapPatch(projectKey, [completeTask, completeCurrent]);
+  await applyProjectRoadmapPatch(projectKey, [startNext]);
+  const result = await readProjectRoadmap(projectKey);
+  assert.deepEqual(result.document.roadmap.milestones.map(milestone => milestone.status), ["completed", "in_progress"]);
+  assert.equal(result.document.launchPlans.current.tasks[0].status, "completed");
+});
+
 test("Roadmap read returns an empty structured document when .Superwork is absent", async t => {
   const { projectDir } = await useFixture(t, "roadmap-empty");
   await rm(path.join(projectDir, ".Superwork"), { recursive: true, force: true });

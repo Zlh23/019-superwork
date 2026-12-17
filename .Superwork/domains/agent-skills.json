@@ -2,7 +2,7 @@
   "id": "agent-skills",
   "environmentId": "agent",
   "name": "AgentSkills",
-  "intro": "保存面向外部 Agent 的可复用工作流与动作 Skill。Skills 描述审查、实现、文档更新、测试证据、协作和发布准备等工作方法；项目的当前目标、决策、验收标准及证据仍记录在 Superwork Roadmap/Plan。外部 Agent 按根目录 AGENTS.md 和任务需要读取对应 Skill，通过 Superwork MCP 操作项目记录。此 Domain 记录外部 Agent 可用的指导内容，不代表 019 内部托管 Agent。",
+  "intro": "保存面向外部 Agent 的可复用工作流与动作 Skill。Skills 描述审查、实现、文档更新、测试证据、协作和发布准备等工作方法；项目的当前目标、决策、验收标准及证据仍记录在 Superwork Roadmap/Plan。外部 Agent 从 Superwork 项目文档及任务定位对应 Skill，通过 Superwork MCP 操作项目记录。此 Domain 记录外部 Agent 可用的指导内容，不代表 019 内部托管 Agent。",
   "data": [],
   "features": [
     {
@@ -15,11 +15,15 @@
         },
         {
           "title": "任务与提交流程",
-          "contentMarkdown": "外部 Agent 按普通 Plan 任务执行。每完成一个任务，先通过 Superwork MCP 同步改动代码对应的文档、核对诊断，再为该任务创建一个 Git 提交并推送到当前项目分支；不创建 Tag。一个任务的提交不得混入其他尚未完成任务的改动。"
+          "contentMarkdown": "每项项目工作先登记到当前 Plan 的里程碑任务，包括问题、缺陷、只读调查、小修改和验证。复用目标和范围相符的未完成任务，否则在匹配的未完成里程碑下登记；无匹配里程碑时一次新增里程碑及任务。回填结论、验收证据和状态，同步受影响文档。一个项目最多有一个进行中的里程碑。全部关联任务完成且本机验收通过后，按 superwork-action-github-delivery 用里程碑完整名称提交一次，推送到项目现有 GitHub 分支，核对远端后再开启下一个。"
         },
         {
           "title": "版本发布流程",
-          "contentMarkdown": "收到上传/发布请求时先完成上传准备：确认任务与文档、工作树、候选提交和项目要求的检查，报告准确的候选 Tag 与 commit。必须等待用户后续明确确认，才创建并推送 Tag。Tag 推送成功后通过 MCP 更新当前 Plan：默认 Alpha 小版本加一，移除已完成任务并保留未完成任务与里程；若用户明确指定大版本，清空旧里程与任务。自定义 Tag 不改变默认 Alpha 递进序列。"
+          "contentMarkdown": "用户单独要求发布版本时，按 superwork-flow-release 确认本机验收通过的候选提交与拟发布 Tag。用户后续明确确认后创建、推送并核对 Tag。Tag 推送成功后通过 MCP 更新当前 Plan：默认 Alpha 小版本加一，移除已完成任务并保留未完成任务和里程碑。用户明确递进大版本时清空旧活动里程与任务。自定义 Tag 不改变默认 Alpha 序列。"
+        },
+        {
+          "title": "新会话接手",
+          "contentMarkdown": "由 superwork-flow-router 引导新会话读取 superwork-action-project-context。已知任务 ID 直读 read_task_context，只有描述时先检索再核实候选。对照原始标准、历史证据与当前测试，按用户授权选择只读、规划或实施。用 read_document_relations 查证调用方向，用 query_decision_sources 核对历史提议和当前约定，不依赖旧聊天或额外交接摘要。 按任务意图从 `Agent/src/AgentSkills/<skill-name>/SKILL.md` 读取所需流程。实现任务使用 `superwork-flow-implementation`。只读审查使用 `superwork-flow-maintenance-review`。019 的项目目录、契约和测试要求见 ProjectValidation 的 `project-validation-rules`，发布门禁见 `tag-release-quality-gate`。"
         }
       ]
     }

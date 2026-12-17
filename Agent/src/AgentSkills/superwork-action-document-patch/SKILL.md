@@ -17,6 +17,10 @@ The project key, stable record IDs, intended field changes, and evidence availab
 4. Re-read the changed record when later work depends on it, and inspect returned diagnostics.
 5. Record only observed evidence. Update status only after comparing implementation and verification with the acceptance criteria.
 
+## Interface operation fields
+
+When editing an Interface operation, `operations[].name` is the operation name shown in the Name column. `operations[].input` contains only the inputs: for a function-like operation, write the parameter names and types from inside the parentheses, without repeating the function name or wrapping the parameters as a call. For example, `name: "writeApplicationEvent"` pairs with `input: "level, source, event, message"`, not `log_event(level, source, event, message)`. Keep a full invocation only in `inputExample` when a call example is useful. `operations[].output` describes the returned value or result, without restating the operation name.
+
 ## Output
 
 Report changed record IDs/paths, resulting status, diagnostics, and the evidence entered. If MCP is unavailable, preserve the intended change in conversation and report the blocker without bypassing MCP.

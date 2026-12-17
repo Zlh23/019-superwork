@@ -1,9 +1,10 @@
+import type { TestOwner } from "../../../Backend/src/ProjectData/acceptanceContract";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
 import type { TestCaseResult, TestCaseState } from "../../../Backend/src/ProjectValidation/testRunContract";
 
 export type TestTreeNode = {
   id: string;
-  kind: "project" | "environment" | "domain" | "interface";
+  kind: "project" | "environment" | "domain" | "interface" | "feature";
   title: string;
   cases: TestCaseResult[];
   children: TestTreeNode[];
@@ -48,17 +49,23 @@ export function buildTestTree(
   environments: Array<Pick<SuperworkEnvironment, "id" | "name">>,
   domains: SuperworkDomain[],
   cases: TestCaseResult[],
+  owners: ReadonlyMap<string, TestOwner> = new Map(),
 ): TestTreeNode {
   const interfaceIds = new Set(domains.flatMap(domain => domain.interfaces.map(item => item.id)));
   const domainIds = new Set(domains.map(domain => domain.id));
   const environmentIds = new Set(environments.map(environment => environment.id));
   const entityOwners = domainForEntity(domains);
+  function ownerKey(owner: TestOwner) {
+    return JSON.stringify([owner.domainId, owner.kind, owner.id]);
+  }
   const casesByTarget = new Map<string, TestCaseResult[]>();
 
   for (const item of cases) {
     const targetId = primaryTargetId(item, interfaceIds, domainIds, environmentIds, projectId, entityOwners);
-    if (!targetId) continue;
-    casesByTarget.set(targetId, [...(casesByTarget.get(targetId) || []), item]);
+
+    const assigned = owners.get(item.testId);
+    const owner = assigned ? ownerKey(assigned) : targetId ?? projectId;
+    casesByTarget.set(owner, [...(casesByTarget.get(owner) || []), item]);
   }
 
   const sorted = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => a.name.localeCompare(b.name));
@@ -68,14 +75,17 @@ export function buildTestTree(
     title: domain.name,
     cases: casesByTarget.get(domain.id) || [],
     coverageIds: [domain.id, ...domain.data.map(item => item.id), ...domain.features.map(item => item.id)],
-    children: sorted(domain.interfaces.map(item => ({ id: item.id, name: item.title }))).map(item => ({
-      id: item.id,
-      kind: "interface",
-      title: item.name,
-      cases: casesByTarget.get(item.id) || [],
-      coverageIds: [item.id],
-      children: [],
-    })),
+    children: (["feature", "interface"] as const).flatMap(kind => {
+      const entries = kind === "feature" ? domain.features : domain.interfaces;
+      return sorted(entries.map(item => ({ id: item.id, name: item.title }))).map(item => {
+        const owned = casesByTarget.get(ownerKey({ kind, domainId: domain.id, id: item.id }));
+        return {
+          id: item.id, kind, title: item.name,
+          cases: owned ?? (kind === "interface" ? casesByTarget.get(item.id) ?? [] : []),
+          coverageIds: [item.id], children: [],
+        };
+      });
+    }),
   }));
 
   return {
@@ -96,24 +106,18 @@ export function buildTestTree(
 }
 
 export function testTreeNodeCounts(node: TestTreeNode, allCases: TestCaseResult[]): TestStatusCounts {
-  const counts: TestStatusCounts = { passed: 0, failed: 0, untested: 0 };
-  const subtreeCases = new Map<string, TestCaseResult>();
-  const visit = (current: TestTreeNode) => {
-    for (const item of current.cases) subtreeCases.set(item.testId, item);
-    for (const child of current.children) visit(child);
-  };
-  visit(node);
-  for (const item of node.cases) counts[testCaseState(item)] += 1;
-  for (const child of node.children) {
-    const childCounts = testTreeNodeCounts(child, allCases);
-    counts.passed += childCounts.passed;
-    counts.failed += childCounts.failed;
-    counts.untested += childCounts.untested;
+  const cases = new Map<string, TestCaseResult>();
+  function collect(parent: TestTreeNode) {
+    parent.cases.forEach(item => cases.set(item.testId, item));
+    parent.children.forEach(collect);
   }
+  collect(node);
+  return countCases(node.kind === "project" ? allCases : [...cases.values()]);
+}
 
-  const coveredIds = new Set(allCases.flatMap(item => item.targetIds));
-  const isCovered = node.coverageIds.some(id => coveredIds.has(id));
-  if (!isCovered) counts.untested += 1;
+function countCases(cases: TestCaseResult[]) {
+  const counts = { passed: 0, failed: 0, untested: 0 };
+  for (const item of cases) counts[testCaseState(item)] += 1;
   return counts;
 }
 
@@ -123,17 +127,5 @@ export function testStatusCounts(
   domains: SuperworkDomain[],
   cases: TestCaseResult[],
 ): TestStatusCounts {
-  const counts: TestStatusCounts = { passed: 0, failed: 0, untested: 0 };
-  const interfaceIds = new Set(domains.flatMap(domain => domain.interfaces.map(item => item.id)));
-  const domainIds = new Set(domains.map(domain => domain.id));
-  const environmentIds = new Set(environments.map(environment => environment.id));
-  const entityOwners = domainForEntity(domains);
-  const covered = new Set<string>();
-  for (const item of cases) {
-    counts[testCaseState(item)] += 1;
-    for (const targetId of coverageTargetIds(item, interfaceIds, domainIds, environmentIds, projectId, entityOwners)) covered.add(targetId);
-  }
-  const targets = [projectId, ...environments.map(item => item.id), ...domains.flatMap(domain => [domain.id, ...domain.interfaces.map(item => item.id)])];
-  for (const id of targets) if (!covered.has(id)) counts.untested += 1;
-  return counts;
+  return countCases(cases);
 }

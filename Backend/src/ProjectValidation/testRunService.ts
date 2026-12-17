@@ -1,3 +1,4 @@
+import { observationResults, appendObservation, observationInput } from "./acceptance";
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -5,7 +6,7 @@ import path from "node:path";
 import { loadSuperworkProject, resolveProjectDirectory } from "../ProjectData/localWorkspaceData";
 import { readProjectRoadmap } from "../ProjectData/roadmapService";
 import { publishProjectRealtimeEvent } from "../ProjectData/projectEventHub";
-import { testRunReportSchema, testRunScopeSchema, type CurrentTestStatus, type TestCaseResult, type TestRunReport, type TestRunScope, type TestRunSummary } from "./testRunContract";
+import { testRunReportSchema, testRunScopeSchema, type CurrentTestStatus, type TestCaseResult, type TestRunReport, type TestRunScope, type ReportScope, type TestRunSummary } from "./testRunContract";
 import { captureTestSourceFingerprints, isTestCaseFresh, type TestSourceFingerprints } from "./testSourceState";
 
 const runtimeRoot = path.resolve(process.cwd());
@@ -127,7 +128,23 @@ type ResolvedCatalogEntry = NonNullable<ReturnType<typeof testCatalogEntries>[nu
 
 function testCatalogEntries(snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>) {
   const catalog = snapshot.testCatalog;
-  return catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project] : [];
+  if (!catalog) return [];
+  const entries = Object.values(catalog).flat();
+  return entries;
+}
+
+export function selectTaskTests(
+  snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>,
+  task: Awaited<ReturnType<typeof readProjectRoadmap>>["document"]["launchPlans"]["current"]["tasks"][number],
+  strict = false,
+) {
+  const validDomains = new Set(snapshot.environments.flatMap(environment => environment.domains.map(domain => domain.id)));
+  const domainIds = new Set(task.testTargets.flatMap(target => {
+    if (target.kind === "domain" && validDomains.has(target.id)) return [target.id];
+    if (strict) throw new Error("任务复测范围必须是有效的 Domain");
+    return [];
+  }));
+  return testCatalogEntries(snapshot).filter(entry => entry.owner && domainIds.has(entry.owner.domainId));
 }
 
 async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
@@ -221,9 +238,6 @@ async function executeCatalogEntry(projectDirectory: string, projectKey: string,
           ...process.env,
           SUPERWORK_TEST_PROJECT_KEY: projectKey,
           SUPERWORK_TEST_RUN_ID: runId,
-          SUPERWORK_TEST_ID: entry.id,
-          SUPERWORK_TEST_TARGETS: JSON.stringify(entry.targets),
-          SUPERWORK_TEST_EXPECTED_OUTPUT: entry.expectedOutput,
         },
       });
       let settled = false;
@@ -254,8 +268,17 @@ async function executeCatalogEntry(projectDirectory: string, projectKey: string,
   return { ...result, stdout, stderr, timedOut, durationMs: Date.now() - startedAt };
 }
 
-export async function runProjectTests(projectKey: string, scope: TestRunScope, limits: ProjectTestExecutionLimits = {}): Promise<TestRunReport> {
-  const { projectDirectory, entries } = await resolveTestScopeEntries(projectKey, scope);
+export async function runProjectTests(projectKey: string, scope: ReportScope, limits: ProjectTestExecutionLimits = {}): Promise<TestRunReport> {
+  const { projectDirectory, entries } = scope.kind === "task"
+    ? await (async () => {
+      const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+      const task = document.launchPlans.current.tasks.find(item => item.id === scope.id);
+      if (!task) throw new Error("找不到当前任务");
+      const projectDirectory = await resolveProjectDirectory(projectKey);
+      const snapshot = await loadSuperworkProject({ root: projectDirectory, includeSourceLineCounts: false });
+      return { projectDirectory, entries: selectTaskTests(snapshot, task, true) };
+    })()
+    : await resolveTestScopeEntries(projectKey, scope);
   const automatedEntries = entries.filter(entry => entry.execution === "automated");
   if (automatedEntries.length === 0) {
     throw new Error(entries.length
@@ -272,10 +295,14 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope, l
   const maxEntryMs = limits.maxEntryMs ?? MAX_ENTRY_MS;
   const runDeadline = Date.now() + maxRunMs;
   let timedOut = false;
+  const executions = new Map<string, Awaited<ReturnType<typeof executeCatalogEntry>>>();
   for (const entry of automatedEntries) {
-    const sourceScopes = entry.targets.map(target => `${target.kind}:${target.id}`);
+    const ownerScope = entry.owner && (entry.owner.kind === "interface" ? "interface:" + entry.owner.id : "domain:" + entry.owner.domainId);
+    const sourceScopes = [...new Set([...(ownerScope ? [ownerScope] : entry.targets.map(target => `${target.kind}:${target.id}`)), "suite:" + entry.id])];
+    const invocation = JSON.stringify([path.normalize(entry.workingDirectory), ...entry.command, ...entry.files]);
+    const cached = executions.get(invocation);
     const remaining = runDeadline - Date.now();
-    if (remaining <= 0) {
+    if (!cached && remaining <= 0) {
       timedOut = true;
       cases.push({
         testId: entry.id, title: entry.title, state: "untested", expectedOutput: entry.expectedOutput,
@@ -287,7 +314,7 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope, l
     }
     let result: Awaited<ReturnType<typeof executeCatalogEntry>>;
     try {
-      result = await executeCatalogEntry(projectDirectory, projectKey, runId, entry, Math.min(maxEntryMs, remaining));
+      result = cached ?? await executeCatalogEntry(projectDirectory, projectKey, runId, entry, Math.min(maxEntryMs, remaining));
     } catch (error) {
       result = {
         exitCode: 126, signal: null, stdout: "", stderr: "", timedOut: false,
@@ -295,7 +322,9 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope, l
         error: error instanceof Error ? error.message : String(error),
       };
     }
-    const state = result.exitCode === 0 && !result.timedOut ? "passed" : "failed";
+    executions.set(invocation, result);
+    const noTests = entry.command.includes("--test") && /^(?:ℹ |# )?tests 0\s*$/mu.test(result.stdout);
+    const state = result.exitCode !== 0 || result.timedOut ? "failed" : noTests ? "untested" : "passed";
     const output = [
       `工作目录：${entry.workingDirectory}`,
       `命令参数：${JSON.stringify([...entry.command, ...entry.files])}`,
@@ -306,14 +335,14 @@ export async function runProjectTests(projectKey: string, scope: TestRunScope, l
     ].filter(Boolean).join("\n\n").slice(-20_500);
     cases.push({
       testId: entry.id, title: entry.title, file: entry.files.length === 1 ? `${entry.workingDirectory}/${entry.files[0]}` : undefined,
-      state, expectedOutput: entry.expectedOutput, actualOutput: output, durationMs: result.durationMs,
+      state, expectedOutput: entry.expectedOutput, actualOutput: output, durationMs: cached ? 0 : result.durationMs,
       targetIds: entry.targets.map(target => target.id), sourceScopes, requiresReview: false,
       review: { state: "not-required" },
       events: [
         ...(result.stdout.trim() ? [{ type: "test:stdout", message: result.stdout.trim() }] : []),
         ...(result.stderr.trim() ? [{ type: "test:stderr", message: result.stderr.trim() }] : []),
         ...(result.error ? [{ type: "test:spawn-error", message: result.error }] : []),
-        { type: state === "passed" ? "test:pass" : "test:fail", message: output, at: new Date().toISOString() },
+        { type: state === "passed" ? "test:pass" : state === "failed" ? "test:fail" : "test:untested", message: output, at: new Date().toISOString() },
       ],
     });
   }
@@ -582,8 +611,7 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   const supersededGeneratedIds = new Set<string>();
   const retiredGeneratedIds = new Set<string>();
   const generatedFilePresence = new Map<string, Promise<boolean>>();
-  const catalog = snapshot.testCatalog;
-  const catalogEntries = catalog ? [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project] : [];
+  const catalogEntries = testCatalogEntries(snapshot);
   const currentCatalogIds = new Set(catalogEntries.filter(entry => entry.execution === "automated").map(entry => entry.id));
   const currentGeneratedFiles = new Set(catalogEntries
     .filter(entry => entry.execution === "automated")
@@ -614,7 +642,8 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   }
   const latestCases = new Map<string, { result: TestCaseResult; report: TestRunReport }>();
   const currentSourceScopes = new Set([
-    `project:${projectKey}`,
+    `project:${snapshot.project.id}`,
+    ...snapshot.project.projectGraph.externalEnvironments.flatMap(e => e.interfaces.map(i => "interface:" + i.id)),
     ...snapshot.environments.map(environment => `environment:${environment.id}`),
     ...snapshot.environments.flatMap(environment => environment.domains.map(domain => `domain:${domain.id}`)),
     ...snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(contract => `interface:${contract.id}`))),
@@ -638,27 +667,82 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   }
 
   const observedAt = new Date().toISOString();
-  const cases = [...latestCases.values()].map(({ result, report }) => resolveCurrentTestCase(result, report.sourceFingerprints, fingerprints, observedAt))
-    .sort((left, right) => left.testId.localeCompare(right.testId));
+  const cases: TestCaseResult[] = [...latestCases.values()].map(({ result, report }) => ({ ...resolveCurrentTestCase(result, report.sourceFingerprints, fingerprints, observedAt), latestRunId: report.runId, finishedAt: report.finishedAt }));
+  for (const entry of catalogEntries) {
+    if (entry.execution !== "automated" || latestCases.has(entry.id)) continue;
+    cases.push({ testId: entry.id, title: entry.title, state: "untested", freshness: "never",
+      expectedOutput: entry.expectedOutput, actualOutput: "暂无该套件的运行记录", targetIds: entry.targets.map(t => t.id),
+      sourceScopes: entry.targets.map(t => t.kind + ":" + t.id), requiresReview: false, review: { state: "not-required" }, events: [] });
+  }
+  cases.sort((a,b) => a.testId.localeCompare(b.testId));
   const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
   for (const testCase of cases) summary[testCase.state] += 1;
   const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
-  const manualEntries = catalogEntries.filter(entry => entry.execution === "manual").map(entry => ({
-    id: entry.id, title: entry.title, targets: entry.targets, verification: entry.verification, expectedOutput: entry.expectedOutput,
-  }));
-  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases, manualEntries };
+  const manualEntries = await observationResults(reportDirectory(projectKey), catalogEntries, fingerprints);
+  const ownedTests = catalogEntries.flatMap(({ id, title, owner, verification, expectedOutput, execution }) =>
+    owner ? [{ id, title, owner, verification, expectedOutput, execution }] : []);
+  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases, manualEntries, ownedTests };
+}
+
+export async function recordObservation(raw: unknown) {
+  const input = observationInput.parse(raw);
+  const { projectKey } = input;
+  assertProjectKey(projectKey);
+  const row = await withProjectWriteQueue(projectKey, async () => {
+    const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+    const entry = testCatalogEntries(snapshot).find(e => e.id === input.testId);
+    if (entry?.execution !== "manual") throw new Error("找不到登记的操作测试");
+    const { fingerprints, revision } = await captureTestSourceFingerprints(projectKey);
+    if (input.sourceRevision !== revision) throw new Error("项目已变化，请重新核实验收对象");
+    return appendObservation(reportDirectory(projectKey), entry, fingerprints, input);
+  });
+  publishProjectRealtimeEvent(projectKey, ["tests"]);
+  return row;
 }
 
 export function resolveCurrentTestCase(result: TestCaseResult, recorded: TestSourceFingerprints, current: TestSourceFingerprints, observedAt: string): TestCaseResult {
-  if (isTestCaseFresh(result.sourceScopes, recorded, current)) return structuredClone(result);
+  if (isTestCaseFresh(result.sourceScopes, recorded, current)) return { ...structuredClone(result), freshness: result.state === "untested" ? "not-run" : "current" };
   const reason = "自本次证据采集后，关联源码或测试目标发生变化；此前结果保留在运行历史中，当前状态已重置为未测。";
   return {
     ...structuredClone(result),
     state: "untested",
-    actualOutput: reason,
+    freshness: "stale", actualOutput: reason, previousActualOutput: result.actualOutput,
     ...(result.requiresReview ? { review: { state: "pending" } } : {}),
     events: [...result.events, { type: "test:invalidated", message: reason, at: observedAt }],
   };
+}
+
+export async function readTaskTestTargets(projectKey: string, snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>, targets: TestRunScope[], selectedIds: string[] = []) {
+  if (!targets.length && !selectedIds.length) return { targets: [] };
+  try {
+    const status = await readCurrentProjectTestStatus(projectKey);
+    const manualTests = status.manualEntries?.filter(entry => selectedIds.includes(entry.id)) ?? [];
+    const automaticTests = status.cases.filter(entry => selectedIds.includes(entry.testId))
+      .map(({ testId, state, freshness }) => ({ testId, state, freshness }));
+    return { observedAt: status.observedAt, sourceRevision: status.sourceRevision, manualTests, automaticTests, targets: targets.map(target => {
+      try {
+        const { state, summary, manualEntries } = selectCurrentTestStatus(status, { targetIds: testScopeIds(snapshot, target), limit: 1 });
+        return { target, state, summary, manualCount: manualEntries.length };
+      } catch (error) { return { target, error: String(error) }; }
+    }) };
+  } catch (error) { return { error: String(error), targets }; }
+}
+
+export function testScopeIds(snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>, target: TestRunScope) {
+  if (target.kind === "project") return undefined;
+  if (target.kind === "environment") {
+    const environment = snapshot.environments.find(item => item.id === target.id);
+    if (!environment) throw new Error(`找不到 Environment：${target.id}`);
+    return [environment.id, ...environment.domains.flatMap(domain => [domain.id, ...domain.interfaces.map(item => item.id)])];
+  } else if (target.kind === "domain") {
+    const domain = snapshot.environments.flatMap(item => item.domains).find(item => item.id === target.id);
+    if (!domain) throw new Error(`找不到 Domain：${target.id}`);
+    return [domain.id, ...domain.interfaces.map(item => item.id)];
+  } else {
+    const found = snapshot.environments.some(environment => environment.domains.some(domain => domain.interfaces.some(item => item.id === target.id)));
+    if (!found && !snapshot.project.projectGraph.externalEnvironments.some(e => e.interfaces.some(i => i.id === target.id))) throw new Error(`找不到 Interface：${target.id}`);
+    return [target.id];
+  }
 }
 
 export function selectCurrentTestStatus(

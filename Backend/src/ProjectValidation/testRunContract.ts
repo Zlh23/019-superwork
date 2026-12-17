@@ -1,3 +1,5 @@
+import { testOwnerSchema } from "../ProjectData/acceptanceContract";
+import { acceptanceResult } from "./acceptance";
 import { z } from "zod";
 
 export const testCaseStateSchema = z.enum(["passed", "failed", "untested"]);
@@ -24,6 +26,10 @@ export const testRunEventSchema = z.object({
 }).strict();
 
 export const testCaseResultSchema = z.object({
+  previousActualOutput: z.string().optional(),
+  latestRunId: z.string().optional(),
+  finishedAt: z.string().datetime().optional(),
+  freshness: z.enum(["current","stale","never","not-run"]).optional(),
   testId: z.string().min(1),
   title: z.string().min(1),
   file: z.string().min(1).optional(),
@@ -55,6 +61,9 @@ export const testRunScopeSchema = z.discriminatedUnion("kind", [
 ]);
 export type TestRunScope = z.infer<typeof testRunScopeSchema>;
 
+export const reportScopeSchema = z.union([testRunScopeSchema, z.object({ kind: z.literal("task"), id: z.string().min(1) }).strict()]);
+export type ReportScope = z.infer<typeof reportScopeSchema>;
+
 export const testStatusCountsSchema = z.object({
   total: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
@@ -66,7 +75,7 @@ export const testRunReportSchema = z.object({
   schemaVersion: z.literal(5),
   runId: z.string().regex(/^[a-zA-Z0-9-]{16,80}$/u),
   projectKey: z.string().min(1),
-  scope: testRunScopeSchema,
+  scope: reportScopeSchema,
   commit: z.string().regex(/^[a-f0-9]{7,40}$/iu).nullable(),
   startedAt: z.string().datetime(),
   finishedAt: z.string().datetime(),
@@ -111,7 +120,8 @@ export const currentTestStatusSchema = z.object({
   state: testCaseStateSchema,
   summary: testStatusCountsSchema,
   cases: z.array(testCaseResultSchema),
-  manualEntries: z.array(z.object({
+  ownedTests: z.array(z.object({ id: z.string(), title: z.string(), owner: testOwnerSchema, verification: z.string(), expectedOutput: z.string(), execution: z.enum(["automated", "manual"]) })).optional(),
+  manualEntries: z.array(acceptanceResult.extend({
     id: z.string().min(1),
     title: z.string().min(1),
     targets: z.array(z.object({ kind: z.enum(["interface", "domain", "environment", "project"]), id: z.string().min(1) }).strict()),

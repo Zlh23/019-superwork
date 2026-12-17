@@ -125,3 +125,41 @@ test('saved workbench ratios restore within the supported numeric range',t=>{
  assert.ok(Math.abs(loaded2.splits.workspaceShell.reduce((sum,value)=>sum+value,0)-1)<1e-9);
  assert.deepEqual(loaded2.splits.roadmapReaderSections,[.56,.44]);
 });
+
+test("里程碑卡片呈现说明和所属任务，任务详情独立渲染", async () => {
+  const { MilestoneTaskView, CurrentVersionTaskDetail } = await import("../../../Frontend/src/WorkspaceLayout/components/LaunchPlanTaskView.tsx");
+  const { groupMilestoneTasks } = await import("../../../Frontend/src/WorkspaceLayout/workspace/milestoneTasks.ts");
+  const milestones = [
+    {id:"active", title:"当前里程碑", details:"验证当前行为。", status:"in_progress"},
+    {id:"planned", title:"其他里程碑", details:"", status:"planned"},
+  ];
+  const task = (id, title, status, milestoneIds) => ({ id, title, status, milestoneIds,
+    details:"任务记录", acceptanceCriteria:["验收项"], acceptanceEvidence:[], relatedDocuments:[], testTargets:[] });
+  const tasks = [
+    task("done", "已完成任务", "completed", ["active"]),
+    task("fix", "修复中任务", "in_progress", ["active", "planned"]),
+    task("separate", "其他计划任务", "planned", ["planned"]),
+  ];
+  assert.deepEqual(groupMilestoneTasks(milestones, tasks).map(group => group.tasks.map(item => item.id)), [
+    ["fix", "done"], ["fix", "separate"],
+  ]);
+  const tree = { id:"fixture", kind:"project", title:"Fixture", cases:[], children:[], coverageIds:[] };
+  const content = renderToStaticMarkup(React.createElement(MilestoneTaskView, {
+    tasks, milestones, onSelectTask(){},
+  }));
+  const dom = new JSDOM(content);
+  const browser = dom.window.document.querySelector('[aria-label="里程碑及所属任务"]');
+  assert.deepEqual([...browser.querySelector('[role="group"]').querySelectorAll("button span")].map(node => node.textContent), ["进行中", "计划中", "已完成"]);
+  const group = browser.querySelector("details.project-plan-milestone");
+  assert.equal(group.hasAttribute("open"), false);
+  assert.match(group.querySelector('[aria-label="里程碑说明"]').textContent, /验证当前行为/u);
+  assert.match(group.querySelector('[aria-label="所属任务"]').textContent, /修复中任务.*已完成任务/u);
+  assert.doesNotMatch(group.textContent, /其他计划任务|验收项/u);
+  const detail = renderToStaticMarkup(React.createElement(CurrentVersionTaskDetail, {
+    task: tasks[1], milestones, testTree: tree, hasTestRun:false, projectName:"Fixture", environments:[], domains:[],
+    onOpenTests(){}, onOpenDocument(){},
+  }));
+  assert.match(detail, /任务上下文.*验收项/u);
+  assert.match(detail, />关联</u);
+  dom.window.close();
+});

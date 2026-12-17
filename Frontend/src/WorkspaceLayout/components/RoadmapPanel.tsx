@@ -4,12 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { ScrollFadeViewport } from "./ScrollFadeViewport";
-import { ProjectMilestoneList } from "./ProjectMilestoneList";
-import { LaunchPlanTaskView, testScopeKey } from "./LaunchPlanTaskView";
+import { CurrentVersionTaskDetail, MilestoneTaskView, testScopeKey } from "./LaunchPlanTaskView";
 import { VersionSelector, type GitHubVersion } from "./VersionSelector";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { buildTestTree, testStatusCounts, type TestStatusCounts } from "../../ProjectTestView/testPresentation";
-import type { CurrentVersionDocumentReference, LaunchPlan, ProjectMilestone, RoadmapDocument } from "../../../../Backend/src/ProjectData/roadmapContract";
+import type { CurrentVersionTask, CurrentVersionDocumentReference, LaunchPlan, ProjectMilestone, RoadmapDocument } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { CurrentTestStatus, TestCaseResult, TestRunScope, TestRunSummary } from "../../../../Backend/src/ProjectValidation/testRunContract";
 
 const TestWindow = lazy(() => import("../../ProjectTestView/components/TestWindow").then(module => ({ default: module.TestWindow })));
@@ -18,7 +17,7 @@ type RoadmapResponse = { document: RoadmapDocument; error?: string };
 type VersionListResponse = { repository: string; currentTag?: string; publishedCurrentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
 type VersionPlanResponse = { tag: string; commit: string; url: string; launchPlan: LaunchPlan | null; milestones: ProjectMilestone[]; hasSnapshot: boolean; hasLaunchPlan: boolean; error?: string };
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget, readerTarget, readerTaskId, onSelectTask }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null; readerTarget: HTMLDivElement | null; readerTaskId?: string; onSelectTask: (task: CurrentVersionTask) => void }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
@@ -38,7 +37,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const [roadmapRetryAttempt, setRoadmapRetryAttempt] = useState(0);
   const [testRetryAttempt, setTestRetryAttempt] = useState(0);
   const [isTestOpen, setIsTestOpen] = useState(false);
-  const [activeRoadmapTab, setActiveRoadmapTab] = useState<"milestones" | "tasks">("milestones");
   const [selectedTestTarget, setSelectedTestTarget] = useState<TestRunScope | null>(null);
   const [testCounts, setTestCounts] = useState<TestStatusCounts | null>(null);
   const [testRunsState, setTestRunsState] = useState<{ projectKey: string; runs: TestRunSummary[] }>({ projectKey: "", runs: EMPTY_TEST_RUNS });
@@ -216,10 +214,8 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
       : currentPlan.tasks,
   } : currentPlan;
   const launchPlanToShow = selected === "current" ? currentPlanForDisplay : (selectedTag ? activeVersionPlan?.launchPlan : null);
-  const hasCurrentPlanContent = Boolean(currentPlanForDisplay && (currentPlanForDisplay.overview || currentPlanForDisplay.milestoneIds.length || currentPlanForDisplay.tasks.length));
   const milestonesToShow = selected === "current" ? roadmapContent?.milestones : activeVersionPlan?.milestones;
-  const milestoneCount = selectedTag && !activeVersionPlan ? "…" : loading && selected === "current" ? "…" : milestonesToShow?.length ?? 0;
-  const taskCount = selectedTag && !activeVersionPlan ? "…" : loading && selected === "current" ? "…" : launchPlanToShow?.tasks.length ?? 0;
+  const readerTask = launchPlanToShow?.tasks.find(task => task.id === readerTaskId);
   const selectedTestEvidence = selectedTag
     ? tagTestEvidence?.projectKey === projectKey && tagTestEvidence.tag === selectedTag ? tagTestEvidence : null
     : currentTestEvidence?.projectKey === projectKey ? currentTestEvidence : null;
@@ -239,37 +235,25 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   return <>
     {versionSelector}
     {toolbarActions}
-    <section className="project-plan-column project-plan-layout project-plan-single-panel" aria-label="项目里程与当前任务">
-      <header className="project-plan-column__header project-plan-roadmap-header">
-        <div className="project-plan-roadmap-tabs" role="tablist" aria-label="项目里程内容">
-          <button type="button" role="tab" id="project-roadmap-milestones-tab" aria-controls="project-roadmap-content-panel" aria-selected={activeRoadmapTab === "milestones"} className={`project-plan-roadmap-tab${activeRoadmapTab === "milestones" ? " is-active" : ""}`} onClick={() => setActiveRoadmapTab("milestones")}>
-            <span>项目里程</span><small>{milestoneCount}</small>
-          </button>
-          <button type="button" role="tab" id="project-roadmap-tasks-tab" aria-controls="project-roadmap-content-panel" aria-selected={activeRoadmapTab === "tasks"} className={`project-plan-roadmap-tab${activeRoadmapTab === "tasks" ? " is-active" : ""}`} onClick={() => setActiveRoadmapTab("tasks")}>
-            <span>当前任务</span><small>{taskCount}</small>
-          </button>
-        </div>
-        {activeRoadmapTab === "tasks" && selectedTag && selectedVersion ? <a href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看</a> : null}
-      </header>
-      <ScrollFadeViewport id="project-roadmap-content-panel" role="tabpanel" aria-labelledby={activeRoadmapTab === "milestones" ? "project-roadmap-milestones-tab" : "project-roadmap-tasks-tab"} className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">
-        {activeRoadmapTab === "milestones"
-          ? loading ? <p className="workbench-empty">正在读取项目里程…</p>
-            : error ? <p className="project-plan-pane__error" role="alert">{error}</p>
-              : selectedTag && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的项目里程快照…</p>
-                : selectedTag && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
-                  : selectedTag && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。</p>
-                    : milestonesToShow?.length ? <ProjectMilestoneList key={`${projectKey}:${selected}`} roadmap={selected === "current" ? roadmapContent! : { milestones: milestonesToShow }} versionMilestoneIds={launchPlanToShow?.milestoneIds ?? []} versionLabel={selected === "current" ? currentPlanForDisplay?.tag ?? "" : selectedTag}/>
-                      : <p className="workbench-empty">目前没有项目里程。Agent 可通过 MCP 添加里程并维护状态。</p>
-          : selected.startsWith("tag:") && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的 Plan 快照…</p>
-            : selected.startsWith("tag:") && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
-              : selected.startsWith("tag:") && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">这个 Tag 的提交中没有项目里程快照。后续 Tag 会按其提交保存的里程和 Plan。</p>
-                : selected.startsWith("tag:") && !activeVersionPlan?.hasLaunchPlan ? <p className="workbench-empty">这个 Tag 的记录中没有可展示的 Plan。</p>
-                  : selected === "current" && !hasCurrentPlanContent ? <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>
-                    : launchPlanToShow ? <LaunchPlanTaskView key={`${projectKey}:${selected}`} plan={launchPlanToShow} milestones={milestonesToShow ?? []} testTree={testTree} hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments} domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>
-                      : <p className="workbench-empty">当前没有 Plan 内容。Agent 可通过 MCP 添加版本任务、完成标准和关联测试目标。</p>}
+    <section className="project-plan-column project-plan-layout project-plan-single-panel" aria-label="项目里程碑">
+      <ScrollFadeViewport className="project-plan-content-region" viewportClassName="project-plan-pane__body" aria-live="polite">
+        {selected === "current" && loading ? <p className="workbench-empty">正在读取项目里程碑…</p>
+          : selected === "current" && error ? <p className="project-plan-pane__error" role="alert">{error}</p>
+            : selectedTag && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的里程碑和任务…</p>
+              : selectedTag && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
+                : selectedTag && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">该版本没有项目里程碑快照。</p>
+                  : milestonesToShow?.length ? <MilestoneTaskView key={`${projectKey}:${selected}`} tasks={launchPlanToShow?.tasks ?? []} milestones={milestonesToShow} selectedTaskId={readerTaskId} onSelectTask={onSelectTask}/>
+                    : <p className="workbench-empty">暂无项目里程碑。</p>}
+        {selectedTag && selectedVersion && activeVersionPlan?.hasSnapshot && <a className="project-plan-milestone-history" href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看版本</a>}
       </ScrollFadeViewport>
       {versionsLoading ? <footer className="project-plan-github-status" role="status">正在向 GitHub 拉取上一版本…</footer> : null}
     </section>
+    {readerTarget && readerTask ? createPortal(
+      <CurrentVersionTaskDetail key={readerTask.id} task={readerTask} milestones={milestonesToShow ?? []} testTree={testTree}
+        hasTestRun={relevantTestEvidence} testCommit={evidenceCommit} projectName={projectName} environments={environments}
+        domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>,
+      readerTarget,
+    ) : readerTarget && readerTaskId ? createPortal(<p className="workbench-empty">此版本没有该任务。</p>, readerTarget) : null}
     {isTestOpen ? <Suspense fallback={null}><TestWindow key={selectedTestTarget ? testScopeKey(selectedTestTarget) : "all"} projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} domains={domains} testRunsRevision={testRunsRevision} initialTarget={selectedTestTarget ?? undefined} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
   </>;
 }

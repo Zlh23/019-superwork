@@ -1,3 +1,4 @@
+import { observationMethod, testOwnerSchema } from "./acceptanceContract";
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, realpath, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -5,7 +6,7 @@ import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourc
 import type { LocalProjectOption } from "./localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "./interfaceContract";
 
-type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[] };
+type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[]; interfaceNameErrors: string[] };
 type TestRecord = { schemaVersion: 1; id: "test"; testCatalog: TestCatalog };
 const SUPERWORK_SCHEMA_VERSION = 8;
 type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; dependencies: string[]; domainIds: string[] };
@@ -69,7 +70,7 @@ function requiredStringArray(record: Record<string, unknown>, key: string, sourc
   return value;
 }
 
-function validateProjectGraph(value: unknown, source: string, contractErrors: string[] = []): ProjectGraph {
+function validateProjectGraph(value: unknown, source: string, contractErrors: string[] = [], interfaceNameErrors: string[] = []): ProjectGraph {
   if (!isRecord(value) || !Array.isArray(value.environments) || !Array.isArray(value.domains)) {
     throw new Error(`${source}: projectGraph 格式无效`);
   }
@@ -84,7 +85,7 @@ function validateProjectGraph(value: unknown, source: string, contractErrors: st
     if (!isRecord(item)) return { id: "", name: "", interfaces: [] };
     const interfaces = Array.isArray(item.interfaces) ? item.interfaces.map((iface, ifaceIndex) => {
       if (!isRecord(iface)) throw new Error(`${source}:projectGraph.externalEnvironments[${index}].interfaces[${ifaceIndex}] 格式无效`);
-      const record = validateInterface(iface, `${source}:projectGraph.externalEnvironments[${index}].interfaces[${ifaceIndex}]`, contractErrors);
+      const record = validateInterface(iface, `${source}:projectGraph.externalEnvironments[${index}].interfaces[${ifaceIndex}]`, contractErrors, interfaceNameErrors);
       const callers = (Array.isArray(iface.callers) ? iface.callers : []).map(caller => {
         if (!isRecord(caller) || typeof caller.domainId !== "string" || !caller.domainId.trim()) throw new Error(`${source}: 外部 Interface「${record.title}」的 callers 必须声明 Domain`);
         return { domainId: caller.domainId.trim() };
@@ -171,7 +172,8 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
   if (!isRecord(value) || value.schemaVersion !== SUPERWORK_SCHEMA_VERSION) throw new Error(`${source}: schemaVersion 必须为 ${SUPERWORK_SCHEMA_VERSION}`);
   if (value.testCatalog !== undefined) throw new Error(`${source}: testCatalog 必须放在独立的 .Superwork/test.json 文档中`);
   const contractErrors: string[] = [];
-  const projectGraph = validateProjectGraph(value.projectGraph, source, contractErrors);
+  const interfaceNameErrors: string[] = [];
+  const projectGraph = validateProjectGraph(value.projectGraph, source, contractErrors, interfaceNameErrors);
   if (contractErrors.length) throw new Error(contractErrors.join("\n"));
   const result: ProjectRecord = {
     schemaVersion: SUPERWORK_SCHEMA_VERSION,
@@ -181,6 +183,7 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
     startupInstructionsMarkdown: requiredString(value, "startupInstructionsMarkdown", source),
     projectGraph,
     environmentIds: requiredStringArray(value, "environmentIds", source),
+    interfaceNameErrors,
   };
   return result;
 }
@@ -237,6 +240,7 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
   if (!isRecord(value) || groups.some(group => !Array.isArray(value[group]))) {
     throw new Error(`${relative}: testCatalog 必须包含 interfaces、domains、environments、project 四个数组`);
   }
+  if (value.features !== undefined && !Array.isArray(value.features)) throw new Error("features 必须是数组");
   const seenIds = new Set<string>();
   const validateEntry = (entry: unknown, source: string): TestCatalogEntry => {
     if (!isRecord(entry) || !Array.isArray(entry.targets) || !Array.isArray(entry.files)) {
@@ -260,9 +264,7 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
       if (path.isAbsolute(normalized) || /^[a-zA-Z]:/u.test(normalized) || normalized.split("/").some(part => !part || part === "." || part === "..") || /[*?\[\]{}]/u.test(normalized)) {
         throw new Error(`${source}: files 必须是工作目录内的明确相对路径`);
       }
-      if (!normalized.startsWith("Test/")) {
-        throw new Error(`${source}: automated 测试文件必须位于大小写精确的 Test/ 目录中`);
-      }
+      if (normalized.startsWith("-") || normalized.includes("\0")) throw new Error(`${source}: 测试文件路径无效`);
       return normalized;
     });
     if (new Set(files).size !== files.length) throw new Error(`${source}: 测试文件不能重复`);
@@ -270,7 +272,7 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
     let command: string[] | undefined;
     let workingDirectory: string | undefined;
     if (entry.execution === "automated") {
-      if (!files.length) throw new Error(`${source}: automated 条目必须登记测试文件`);
+      if (entry.method !== undefined) throw new Error("自动测试不接受观察方式");
       if (!Array.isArray(entry.command) || !entry.command.length || entry.command.some(item => typeof item !== "string" || !item.trim() || item.includes("\0"))) {
         throw new Error(`${source}: automated 条目必须声明非空 command 参数数组`);
       }
@@ -283,23 +285,26 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
     if (entry.execution === "manual" && (files.length || entry.command !== undefined || entry.workingDirectory !== undefined)) {
       throw new Error(`${source}: manual 条目不能登记自动化命令或测试文件`);
     }
+    if (entry.scenario !== undefined) throw new Error("测试应直接登记 owner");
     const base = {
       id,
       title,
       targets,
+      ...(entry.owner === undefined ? {} : { owner: testOwnerSchema.parse(entry.owner) }),
       verification: requiredString(entry, "verification", source),
       expectedOutput: requiredString(entry, "expectedOutput", source),
     };
     if (entry.execution === "automated") {
       return { ...base, files, command: command!, workingDirectory: workingDirectory!, execution: "automated" };
     }
-    return { ...base, files: [], execution: "manual" };
+    return { ...base, files: [], execution: "manual", ...(entry.method === undefined ? {} : { method: observationMethod.parse(entry.method) }) };
   };
   const interfaces = value.interfaces as unknown[];
   const domains = value.domains as unknown[];
   const environments = value.environments as unknown[];
   const project = value.project as unknown[];
   return {
+    ...(Array.isArray(value.features) ? { features: value.features.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.features[${index}]`)) } : {}),
     interfaces: interfaces.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.interfaces[${index}]`)),
     domains: domains.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.domains[${index}]`)),
     environments: environments.map((entry, index) => validateEntry(entry, `${relative}:testCatalog.environments[${index}]`)),
@@ -307,10 +312,16 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
   };
 }
 
-function validateInterface(value: unknown, relative: string, contractErrors: string[]): InterfaceRecord {
+function interfaceTitleUnits(title: string): number {
+  return Array.from(title).reduce((units, character) => units + (/[A-Za-z]/u.test(character) ? 0.5 : 1), 0);
+}
+
+function validateInterface(value: unknown, relative: string, contractErrors: string[], interfaceNameErrors: string[] = contractErrors): InterfaceRecord {
   if (!isRecord(value)) throw new Error(`${relative}: Interface 格式无效`);
   const id = requiredString(value, "id", relative);
   const title = requiredString(value, "title", relative);
+  const titleUnits = interfaceTitleUnits(title);
+  if (titleUnits > 6) interfaceNameErrors.push(`${relative}: Interface「${title}」(${id})名称为 ${titleUnits} 个计量字符，超过上限 6`);
   const subtitle = requiredString(value, "subtitle", relative);
   const descriptionMarkdown = typeof value.descriptionMarkdown === "string" ? value.descriptionMarkdown : "";
   const operations = Array.isArray(value.operations) ? value.operations.map((item, index) => {
@@ -417,7 +428,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   const rawTestDocument = await readOptionalJson<unknown>(dataDir, "test.json");
   const testDocument = rawTestDocument === undefined ? undefined : validateTestDocument(rawTestDocument);
   const graphWarnings: string[] = [];
-  const interfaceErrors: string[] = [];
+  const interfaceErrors: string[] = [...project.interfaceNameErrors];
   const environments: EnvironmentRecord[] = [];
   for (const id of project.environmentIds) {
     const relative = `environments/${id}.json`;
@@ -470,13 +481,9 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   const rootEntries = await readdir(projectDir, { withFileTypes: true });
   const environmentNames = new Set(environments.map(environment => environment.name));
   const rootWarnings: string[] = graphWarnings;
-  let hasAgentMarkdown = false;
   for (const entry of rootEntries) {
     if (entry.name.startsWith(".")) continue;
-    if (/^agents?\.md$/i.test(entry.name) && entry.isFile()) {
-      hasAgentMarkdown = true;
-      continue;
-    }
+    if (/^agents?\.md$/iu.test(entry.name)) continue;
     if (entry.name === "Ref" && entry.isDirectory()) continue;
     if (environmentNames.has(entry.name) && entry.isDirectory()) continue;
     const caseInsensitiveEnvironmentName = [...environmentNames].find(name => name.toLocaleLowerCase() === entry.name.toLocaleLowerCase());
@@ -488,14 +495,13 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       rootWarnings.push(`Environment「${entry.name}」对应的根目录项必须是同名文件夹`);
       continue;
     }
-    rootWarnings.push(`项目根目录包含非 Environment 文件夹或 Agent Markdown 的项目项「${entry.name}」`);
+    rootWarnings.push(`项目根目录包含未登记为 Environment 的项目项「${entry.name}」`);
   }
   for (const name of environmentNames) {
     if (rootEntries.some(entry => entry.name === name && entry.isDirectory())) continue;
     if (rootEntries.some(entry => entry.name.toLocaleLowerCase() === name.toLocaleLowerCase() && entry.isDirectory())) continue;
     rootWarnings.push(`项目根目录缺少与 Environment「${name}」同名的文件夹`);
   }
-  if (!hasAgentMarkdown) rootWarnings.push("项目根目录缺少 Agent Markdown 文档（AGENT.md 或 AGENTS.md）");
   const selectedEnvironment = options.environmentName ? environments.find(item => item.name === options.environmentName) : undefined;
   if (options.environmentName && !selectedEnvironment) throw new Error(`Environment 不存在: ${options.environmentName}`);
 
@@ -543,39 +549,35 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
-  for (const environment of environmentData) {
-    try {
-      const entries = await readdir(path.join(projectDir, environment.name), { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory() && /^(?:test|tests)$/iu.test(entry.name) && entry.name !== "Test") {
-          rootWarnings.push(`Environment「${environment.name}」的测试目录「${entry.name}」大小写或名称不符合唯一规范；应使用 Test/`);
-        }
-      }
-    } catch {
-      // The Environment root diagnostic above already reports missing roots.
-    }
-    for (const domain of environment.domains) {
-      for (const source of domain.sourceInventory) {
-        const relative = source.path.slice(`${environment.name}/src/${domain.name}/`.length);
-        const segments = relative.split("/");
-        const misplacedTestPath = segments.some(segment => /^(?:test|tests)$/iu.test(segment))
-          || /(?:^|[._-])(?:test|spec)[._-][^/]+$/iu.test(segments.at(-1) || "");
-        if (misplacedTestPath) {
-          rootWarnings.push(`测试源码「${source.path}」位于生产源码树；测试源码及专属支持材料应放在「${environment.name}/Test/」`);
-        }
-      }
-    }
-  }
   project.projectGraph.domains = project.projectGraph.domains.map(graphDomain => {
     const domain = domainById.get(graphDomain.id);
     return graphDomain;
   });
   const testCatalog = testDocument?.testCatalog;
   if (testCatalog) {
-    const environmentRootNames = new Set(environmentData.map(environment => environment.name));
-    for (const entry of [...testCatalog.interfaces, ...testCatalog.domains, ...testCatalog.environments, ...testCatalog.project]) {
-      if (entry.execution === "automated" && !environmentRootNames.has(entry.workingDirectory)) {
-        interfaceErrors.push(`Project 测试条目「${entry.title}」的 workingDirectory 必须精确指向所属 Environment 根目录`);
+    if (project.id === "019-superwork") {
+      if (testCatalog.domains.length || testCatalog.environments.length || testCatalog.project.length) {
+        interfaceErrors.push("019 测试目录只允许 Feature 或 Interface 测试");
+      }
+      for (const entry of testCatalog.features ?? []) {
+        if (entry.owner?.kind !== "feature") interfaceErrors.push(`Feature 测试 ${entry.id} 的归属类型不符`);
+      }
+      for (const entry of testCatalog.interfaces) {
+        if (entry.owner?.kind !== "interface") interfaceErrors.push(`Interface 测试 ${entry.id} 的归属类型不符`);
+      }
+    }
+    for (const entry of Object.values(testCatalog).flat() as TestCatalogEntry[]) {
+      if (!entry.owner && project.id === "019-superwork") interfaceErrors.push(`测试 ${entry.id} 必须关联 Feature 或 Interface`);
+      if (entry.owner) {
+        const domain = domainById.get(entry.owner.domainId);
+        const owned = entry.owner.kind === "feature" ? domain?.features : domain?.interfaces;
+        if (!owned?.some(entity => entity.id === entry.owner?.id)) interfaceErrors.push(`测试 ${entry.id} 的归属不存在`);
+      }
+      if (entry.execution === "automated") {
+        try {
+          const dir = entry.workingDirectory === "." ? projectDir : await resolveContainedPath(projectDir, entry.workingDirectory);
+          if (!(await stat(dir)).isDirectory()) throw new Error();
+        } catch { interfaceErrors.push(`测试条目 ${entry.id} 的工作目录不可用`); }
       }
       for (const target of entry.targets) {
         const exists = target.kind === "project" ? target.id === project.id
@@ -706,29 +708,6 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   }
   for (const external of project.projectGraph.externalEnvironments) {
     if (!usedExternalEnvironmentIds.has(external.id)) rootWarnings.push(`外部 Environment「${external.name}」没有连接任何 Interface`);
-  }
-  for (const environment of environmentData) {
-    try {
-      const entries = await readdir(path.join(projectDir, environment.name), { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory() && /^(?:test|tests)$/iu.test(entry.name) && entry.name !== "Test") {
-          rootWarnings.push(`Environment「${environment.name}」的测试目录「${entry.name}」大小写或名称不符合唯一规范；应使用 Test/`);
-        }
-      }
-    } catch {
-      // The Environment root diagnostic already reports missing Environment directories.
-    }
-    for (const domain of environment.domains) {
-      const domainPrefix = `${environment.name}/src/${domain.name}/`;
-      for (const source of domain.sourceInventory) {
-        const relative = source.path.slice(domainPrefix.length);
-        const segments = relative.split("/");
-        if (segments.some(segment => /^(?:test|tests)$/iu.test(segment))
-          || /(?:^|[._-])(?:test|spec)[._-][^/]+$/iu.test(segments.at(-1) || "")) {
-          rootWarnings.push(`测试源码「${source.path}」位于生产源码树；测试源码及专属支持材料应放在「${environment.name}/Test/」`);
-        }
-      }
-    }
   }
   const domainRelations = calls.flatMap(call => {
     if (!call.callerDomainId || call.callerDomainId === call.definitionDomainId) return [];

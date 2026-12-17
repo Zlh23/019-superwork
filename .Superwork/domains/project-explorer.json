@@ -15,7 +15,7 @@
         },
         {
           "title": "接口与外部通信",
-          "contentMarkdown": "当前 Environment 的每个 Domain 及其已声明 Interface 都进入 021 FreePortGraph 模型：Domain 映射为 Node，Interface 映射为该 Node 的 Port；无连接的 Interface 也保留为可见 Port。跨 Environment 的目标 Interface 显示在对应 peer Environment 节点上，并连到本地真实调用 Domain。通信关系由接口声明和调用方绑定派生，不创建虚构 Interface；一个来源连接多个目标时，适配为一条带多个目标 Port 的逻辑 Edge，由 021 组件生成共享主干、分支和 junction。\n\n021 FAE 是项目图中的外部 Environment（`021-fae`），不属于任何内部 Domain。其图画布、Algorithm A 布局、Node 尺寸、SelectMenu 与 ScrollFadeViewport 能力作为外部 Interface 登记，并按实际调用方绑定到 ProjectExplorer、ProjectData 或 WorkspaceLayout。Environment 图以外部 Environment 及其被消费的接口 Port 表示依赖，不在 Domain 卡片上叠加模块标签。"
+          "contentMarkdown": "当前 Environment 的每个 Domain 及其已声明 Interface 都进入 021 FreePortGraph 模型：Domain 映射为 Node，Interface 映射为该 Node 的 Port；无连接的 Interface 也保留为可见 Port。跨 Environment 的目标 Interface 显示在对应 peer Environment 节点上，并连到本地真实调用 Domain。通信关系由接口声明和调用方绑定派生，不创建虚构 Interface；一个来源连接多个目标时，适配为一条带多个目标 Port 的逻辑 Edge，由 021 组件生成共享主干、分支和 junction。图上的 Interface Port 标签直接使用 Interface 文档的正式名称（title）；正式名称是所有 Superwork 项目的文档结构规则，最多六个计量字符，不通过 021 适配层另外生成缩写。详细协议和行为写在 Interface 的 subtitle、description 与 operations 中。\\n\\n021 FAE 是项目图中的外部 Environment（`021-fae`），不属于任何内部 Domain。其图画布、Algorithm A 布局、Node 尺寸、SelectMenu 与 ScrollFadeViewport 能力作为外部 Interface 登记，并按实际调用方绑定到 ProjectExplorer、ProjectData 或 WorkspaceLayout。Environment 图以外部 Environment 及其被消费的接口 Port 表示依赖，不在 Domain 卡片上叠加模块标签。"
         },
         {
           "title": "选择与呈现",

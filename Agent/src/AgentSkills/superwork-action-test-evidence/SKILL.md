@@ -11,8 +11,8 @@ The changed behavior/files, matching Interface/Domain/Environment/Project target
 
 ## Procedure
 
-1. Read `.Superwork/test.json` and current test freshness. Choose the smallest meaningful scope; use the full project scope for project-wide or release checks. ProjectValidation provides the runtime and does not own the catalog.
-2. Run the registered test operation and other required checks. Capture the run ID, source revision, target, counts, and relevant output.
+1. Read the current task and test freshness through Superwork MCP. In 019, each test has a Feature or Interface owner, and task testTargets identify one or more Domains. Preview owned tests in `read_task_context`. Use project scope for project-wide or release checks.
+2. Run `run_project_tests` with target kind `task` and the current task ID. Identical native invocations run once. Use `discover_test_suites` to find npm test commands. For a human, Agent or device observation, use `record_acceptance_observation` with the test ID, source revision, environment, outcome, actual result and evidence locator.
 3. For each failure, inspect expected versus actual output and trace it to source. Fix only when authorized, then rerun the affected scope.
 4. Confirm that results belong to the current source state. Preserve historical runs but do not treat stale or untested cases as passing.
 5. Use the designated test reporting interface and document patch workflow to record concise evidence in the right test/run and Plan records.

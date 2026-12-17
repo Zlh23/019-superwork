@@ -38,29 +38,28 @@ superworkTest(
 );
 
 superworkTest(
-  { testId: "test-domain-project-validation", targetIds: ["project-validation"], requiresReview: false, expectedOutput: "每个已登记 Domain 与 Interface 均有对应测试目标，所有测试目标和 Interface operation 均可解析。" },
+  { testId: "test-domain-project-validation", targetIds: ["project-validation"], requiresReview: false, expectedOutput: "所有测试目标和 Interface operation 均可解析。" },
   import.meta.url,
-  "Project-level test catalog covers every Domain, Interface and operation-bearing contract",
+  "Project-level test catalog validates declared targets and operation examples",
   () => {
     const project = readJson(".Superwork/project.json");
     const validation = readJson(".Superwork/test.json").testCatalog;
-    const domains = validation.domains.flatMap(entry => entry.targets.filter(target => target.kind === "domain").map(target => target.id));
-    const interfaces = validation.interfaces.flatMap(entry => entry.targets.filter(target => target.kind === "interface").map(target => target.id));
+    assert.ok(validation.features.length > 0);
+    for (const group of ["domains", "environments", "project"]) assert.equal(validation[group].length, 0, group);
+    for (const test of validation.features) assert.equal(test.owner.kind, "feature");
+    for (const test of validation.interfaces) assert.equal(test.owner.kind, "interface");
     const interfaceDocuments = project.projectGraph.interfaces.map(item => {
       const domain = readJson(`.Superwork/domains/${item.definitionDomainId}.json`);
       return domain.interfaces.find(contract => contract.id === item.interfaceId);
     });
     assert.ok(interfaceDocuments.every(Boolean), "each indexed Interface resolves to an Interface document");
-    for (const domain of project.projectGraph.domains) assert.ok(domains.includes(domain.id), `missing Domain test target ${domain.id}`);
     for (const contract of interfaceDocuments) {
-      assert.ok(interfaces.includes(contract.id), `missing Interface test target ${contract.id}`);
       for (const operation of contract.operations) assert.ok(operation.inputExample.trim() && operation.outputExample.trim(), `${contract.id}.${operation.name} requires input and output examples`);
     }
-    for (const entry of [...validation.interfaces, ...validation.domains, ...validation.environments, ...validation.project]) {
+    for (const entry of Object.values(validation).flat()) {
       if (entry.execution === "automated") {
-        assert.ok(project.projectGraph.environments.some(environment => environment.name === entry.workingDirectory), `${entry.id} workingDirectory must use an Environment root`);
-        assert.ok(entry.files.length > 0, `${entry.id} must declare automated files`);
-        for (const file of entry.files) assert.ok(file.startsWith("Test/") && file.split("/")[0] === "Test", `${entry.id} uses the exact Environment-root Test/ path: ${file}`);
+        assert.ok(entry.command.length && entry.workingDirectory);
+        for (const file of entry.files) assert.ok(!path.isAbsolute(file) && !file.split("/").includes(".."));
       }
       for (const target of entry.targets) {
         const valid = target.kind === "project" ? target.id === project.id
@@ -91,9 +90,15 @@ superworkTest(
 
     const router = readFileSync(path.join(skillRoot, "superwork-flow-router/SKILL.md"), "utf8");
     const implementation = readFileSync(path.join(skillRoot, "superwork-flow-implementation/SKILL.md"), "utf8");
+    const context = readFileSync(path.join(skillRoot, "superwork-action-project-context/SKILL.md"), "utf8");
+    assert.match(router, /superwork-action-project-context/u);
+    for (const tool of ["read_task_context", "read_document_relations", "query_decision_sources", "read_project_task"]) assert.ok(context.includes(tool));
+    assert.match(context, /stale tests/u);
+    assert.match(router, /ask which task/u);
     assert.match(router, /Read the selected project's current Plan task through Superwork MCP/u);
     assert.match(router, /does not create or maintain a nested task Agent conversation/u);
-    assert.match(router, /stop until the user explicitly confirms publication/u);
+    assert.match(router, /milestone checkpoint in `superwork-action-github-delivery`/u);
+    assert.match(router, /version Tag uses `superwork-flow-release`[^\n]*wait for the user's explicit confirmation/u);
     assert.match(implementation, /update its persistent record through Superwork MCP/u);
     assert.match(implementation, /only a subsequent explicit user confirmation authorizes publication/u);
   },

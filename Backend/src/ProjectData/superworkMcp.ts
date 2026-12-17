@@ -15,7 +15,10 @@ import {
   type EntityTarget,
   type ProjectPatch,
 } from "./documentWriteService";
-import { projectSearchTypes, searchProject } from "./projectSearch";
+import { readTaskContext, recordedRelations } from "./agentContext";
+import { loadSuperworkProject } from "./localWorkspaceData";
+import { readProjectRoadmap, RoadmapError } from "./roadmapService";
+import { decisionSources, projectSearchTypes, searchProject } from "./projectSearch";
 
 const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
@@ -35,8 +38,9 @@ const callerSchema = z.object({
 });
 const patchSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown().describe("字段值；传 null 会移除该字段") }),
+  z.object({ op: z.literal("migrate_project_validation_test_catalog"), manualizeTestIds: z.array(z.string().min(1)).optional() }).strict(),
   z.object({ op: z.literal("replace_test_catalog"), testCatalog: z.object({
-    interfaces: z.array(z.unknown()), domains: z.array(z.unknown()), environments: z.array(z.unknown()), project: z.array(z.unknown()),
+    features: z.array(z.unknown()).optional(), interfaces: z.array(z.unknown()), domains: z.array(z.unknown()), environments: z.array(z.unknown()), project: z.array(z.unknown()),
   }).strict() }).strict(),
   z.object({
     op: z.literal("set_entity_item_fields"),
@@ -130,7 +134,7 @@ function textResult(payload: unknown, isError = false) {
 }
 
 function toolError(error: unknown) {
-  if (error instanceof DocumentConflictError) {
+  if (error instanceof RoadmapError || error instanceof DocumentConflictError) {
     return textResult(
       {
         error: error.message,
@@ -146,6 +150,45 @@ function toolError(error: unknown) {
 }
 
 export function registerSuperworkMcpTools(server: McpServer): void {
+  const projectKeySchema = z.string().min(1);
+  const id = z.string().min(1);
+  server.registerTool("read_task_context", {
+    title: "读取任务上下文",
+    description: "按当前任务 ID 读取原文、里程碑、显式引用、历史验收证据预览与当前测试状态。",
+    inputSchema: z.object({ projectKey: projectKeySchema, taskId: id }).strict(),
+  }, async ({ projectKey, taskId }) => {
+    try { return textResult(await readTaskContext(projectKey, taskId)); }
+    catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("read_document_relations", {
+    title: "查询文档关系",
+    description: "查询显式任务引用和接口调用方向。Feature 的绑定仅表示所属 Domain 的关系。depth 为查询跳数，默认 1。",
+    inputSchema: z.object({ projectKey: projectKeySchema, depth: z.number().int().min(1).max(5).default(1),
+      target: z.union([
+        z.object({ kind: z.literal("domain"), id }).strict(),
+        z.object({ kind: z.enum(["feature", "interface"]), domainId: id, id }).strict(),
+        z.object({ kind: z.literal("interface"), externalEnvironmentId: id, id }).strict(),
+      ]),
+    }).strict(),
+  }, async ({ projectKey, target, depth }) => {
+    try {
+      const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+      const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+      return textResult(recordedRelations(snapshot, document, target, depth));
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("query_decision_sources", {
+    title: "查证设计决策",
+    description: "按问题关键词或实体 ID 查当前文档和本地版本计划原文。区分提议、历史决定和当前约定，缺少理由时明确说明。",
+    inputSchema: z.object({ projectKey: projectKeySchema, query: z.string().trim().min(1).max(500),
+      offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(20).default(5) }).strict(),
+  }, async ({ projectKey, query, offset, limit }) => {
+    try { return textResult(await decisionSources(projectKey, query, offset, limit)); }
+    catch (error) { return toolError(error); }
+  });
+
   server.registerTool(
     "initialize_project_documents",
     {
@@ -213,7 +256,7 @@ export function registerSuperworkMcpTools(server: McpServer): void {
       description: "按 ID 在 read_entity 中读取单条测试；此工具可按 Environment、Domain、Interface 或目录分组筛选并分页列出测试条目。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
-        group: z.enum(["interfaces", "domains", "environments", "project"]).optional(),
+        group: z.enum(["features", "interfaces", "domains", "environments", "project"]).optional(),
         environmentId: z.string().min(1).optional(),
         domainId: z.string().min(1).optional(),
         interfaceId: z.string().min(1).optional(),

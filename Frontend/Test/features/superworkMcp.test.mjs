@@ -63,14 +63,19 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   const names = (listPayload.result?.tools || []).map(tool => tool.name).sort();
   assert.deepEqual(names, [
     "apply_project_patch",
+    "discover_test_suites",
     "initialize_project_documents",
     "list_project_test_runs",
     "list_projects",
+    "query_decision_sources",
     "read_current_project_test_status",
+    "read_document_relations",
     "read_entity",
     "read_project_map",
     "read_project_test_run",
     "read_project_tests",
+    "read_task_context",
+    "record_acceptance_observation",
     "resolve_test_review",
     "run_project_tests",
     "search_project",
@@ -141,7 +146,7 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   assert.match(invalidTargetPayload.result?.content?.[0]?.text || "", /找不到 Interface/u);
 });
 
-test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保持原文档不变", async t => {
+test("MCP 拒绝越界和绝对测试路径并保持原文档不变", async t => {
   const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-catalog-paths-"));
   const projectKey = "019-superwork";
   const destination = path.join(projectsRoot, projectKey);
@@ -159,7 +164,6 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
       filter: source => !["node_modules", "vendor", ".next", "test-results", ".git"].some(segment => source.split(path.sep).includes(segment)),
     });
   }
-  await cp(path.join(sourceRoot, "AGENTS.md"), path.join(destination, "AGENTS.md"));
   process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
 
   const projectDocumentPath = path.join(destination, ".Superwork/test.json");
@@ -187,8 +191,7 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
     .find(entry => entry.execution === "automated");
   assert.ok(firstEntry?.files.length);
   for (const [index, invalidPath] of [
-    firstEntry.files[0].replace(/^Test\//u, "test/"),
-    `src/ProjectValidation/${firstEntry.files[0].slice("Test/".length)}`,
+    "../outside.mjs", "/tmp/external.mjs",
   ].entries()) {
     const invalidCatalog = structuredClone(originalCatalog);
     const entry = [...invalidCatalog.interfaces, ...invalidCatalog.domains, ...invalidCatalog.environments, ...invalidCatalog.project]
@@ -196,7 +199,7 @@ test("MCP 拒绝小写或非 Test/ Environment-root 的 TestCatalog 路径并保
     entry.files[0] = invalidPath;
     const result = await callPatch(40 + index, invalidCatalog);
     assert.equal(result?.isError, true);
-    assert.match(result.content[0].text, /Test\//u);
+    assert.match(result.content[0].text, /相对路径/u);
     assert.equal(await readFile(projectDocumentPath, "utf8"), originalText);
   }
   const domainCatalogResult = (await readJsonRpc(await mcpPost(handler, {

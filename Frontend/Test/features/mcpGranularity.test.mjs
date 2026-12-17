@@ -46,12 +46,41 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     const fullTask = await payload("read_project_task", { projectKey: "fixture", taskId: task.id, evidence: "full" });
     assert.ok(Buffer.byteLength(JSON.stringify(compactTask)) * 100 < Buffer.byteLength(JSON.stringify(fullTask)));
 
-    const testEntry = JSON.parse(await readFile(path.join(fixture, ".Superwork/test.json"), "utf8")).testCatalog.domains[0];
-    const tests = await payload("read_project_tests", { projectKey: "fixture", domainId: testEntry.targets[0].id, limit: 1 });
+    const testEntry = JSON.parse(await readFile(path.join(fixture, ".Superwork/test.json"), "utf8")).testCatalog.features[0];
+    const tests = await payload("read_project_tests", { projectKey: "fixture", domainId: testEntry.owner.domainId, limit: 1 });
     assert.equal(tests.tests.length, 1);
     const singleTest = await payload("read_entity", { projectKey: "fixture", target: { kind: "test", id: testEntry.id } });
     assert.equal(singleTest.entity.id, testEntry.id);
     assert.equal(Array.isArray(singleTest.entity.targets), true);
+
+    const context = await payload("read_task_context", { projectKey: "fixture", taskId: task.id });
+    assert.equal(context.historicalEvidence.total, 500);
+    assert.equal(context.historicalEvidence.items.length, 3);
+    assert.ok(context.historicalEvidence.items.every(item => item.truncated));
+    assert.deepEqual(context.task.acceptanceCriteria, task.acceptanceCriteria);
+    assert.equal(context.documents.length, task.relatedDocuments.length);
+    assert.equal(context.milestones[0].id, task.milestoneIds[0]);
+    assert.equal(context.currentTests.targets.length, task.testTargets.length);
+    assert.ok((await tools.get("read_task_context")({ projectKey: "fixture", taskId: "does-not-exist" })).isError);
+    const relations = await payload("read_document_relations", { projectKey: "fixture", depth: 1,
+      target: { kind: "interface", domainId: "project-data", id: "superwork-mcp-api" } });
+    assert.ok(relations.edges.some(e => e.from === "external:external-agent" && e.to === "domain:project-data"));
+    assert.ok(relations.edges.every(e => e.interfaceId === "superwork-mcp-api"));
+
+    const original = structuredClone(task);
+    const writePlan = () => writeFile(path.join(fixture, ".Superwork/roadmap.json"), JSON.stringify(roadmapDocument));
+    const readContext = () => payload("read_task_context", { projectKey: "fixture", taskId: task.id });
+    task.relatedDocuments = [];
+    task.testTargets = [];
+    await writePlan();
+    const empty = await readContext();
+    assert.deepEqual(empty.documents, []);
+    assert.deepEqual(empty.currentTests.targets, []);
+    task.relatedDocuments = [{ kind: "domain", id: "absent" }];
+    await writePlan();
+    assert.equal((await readContext()).documents[0].missing, true);
+    Object.assign(task, original);
+    await writePlan();
 
     const changedStatus = "completed";
     await roadmap.applyProjectRoadmapPatch("fixture", [
@@ -67,4 +96,21 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("relations follow registered directions, handle cycles and distinguish Feature ownership", async () => {
+  const { recordedRelations } = await import("../../../Backend/src/ProjectData/agentContext.ts");
+  const target = { kind: "feature", domainId: "a", id: "f" };
+  const snapshot = { environments: [{ domains: [{ id: "a", features: [{ id: "f" }] }] }],
+    project: { projectGraph: { communications: [["a","b"],["b","c"],["c","a"],["a","b"]].map(([from,to]) =>
+      ({ callerDomainId: from, definitionDomainId: to, interfaceId: from + to })) } } };
+  const document = { launchPlans: { current: { tasks: [{ id: "t", relatedDocuments: [target] }] } } };
+  const read = depth => recordedRelations(snapshot, document, target, depth);
+  assert.equal(read(1).edges.length, 2);
+  assert.equal(read(5).edges.length, 3);
+  assert.equal(read(5).edges.find(e => e.interfaceId === "bc").hop, 2);
+  assert.equal(read(1).tasks[0].taskId, "t");
+  assert.match(read(1).scope, /不代表/u);
+  snapshot.project.projectGraph.communications = [];
+  assert.match(read(1).notice, /不能据此/u);
 });

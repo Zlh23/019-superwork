@@ -33,6 +33,7 @@ type SearchEntry = {
   environmentId?: string;
   domainId?: string;
   planCategory?: PlanCategory;
+  historyTag?: string;
   matchedField: string;
   fields: SearchField[];
   semanticText: string;
@@ -147,11 +148,11 @@ function makeEntries(snapshot: SuperworkProjectData, roadmap: RoadmapDocument, l
     const milestoneIndex = new Map(milestones.map(milestone => [milestone.id, milestone]));
     const claimedMilestones = plan.milestoneIds.map(id => milestoneIndex.get(id)).filter((milestone): milestone is NonNullable<typeof milestone> => Boolean(milestone));
     const overviewFields = [field("version", label, 9), field("summary", plan.summary, 9), field("overview", plan.overview, 5), ...claimedMilestones.map(milestone => field("milestone", milestone.title, 8))].filter((value): value is SearchField => value !== null);
-    if (overviewFields.length) addEntry(entries, { type: "launchPlan", id: `plan:${label}`, path: `${label} / Launch Plan`, breadcrumbs: [snapshot.project.name, label, "Launch Plan"], fields: overviewFields, planCategory: category, matchedField: "launch plan" });
+    if (overviewFields.length) addEntry(entries, { type: "launchPlan", id: `plan:${label}`, path: `${label} / Launch Plan`, breadcrumbs: [snapshot.project.name, label, "Launch Plan"], fields: overviewFields, planCategory: category, historyTag: category === "published" ? label : undefined, matchedField: "launch plan" });
     for (const task of plan.tasks) {
       const taskMilestones = task.milestoneIds.map(id => milestoneIndex.get(id)).filter((milestone): milestone is NonNullable<typeof milestone> => Boolean(milestone));
       const fields = [field("version", label, 7), field("task id", task.id, 9), field("title", task.title, 10), field("details", task.details, 4), ...taskMilestones.map(milestone => field("milestone", milestone.title, 8)), ...task.acceptanceCriteria.map((criterion, index) => field(`acceptance criterion ${index + 1}`, criterion, 3))].filter((value): value is SearchField => value !== null);
-      addEntry(entries, { type: "launchPlan", id: task.id, path: `${label} / ${task.title}`, breadcrumbs: [snapshot.project.name, label, "Launch Plan", task.title], fields, planCategory: category, matchedField: "launch task" });
+      addEntry(entries, { type: "launchPlan", id: task.id, path: `${label} / ${task.title}`, breadcrumbs: [snapshot.project.name, label, "Launch Plan", task.title], fields, planCategory: category, historyTag: category === "published" ? label : undefined, matchedField: "launch task" });
     }
   };
   addPlan(roadmap.launchPlans.current, "current", "Current Plan");
@@ -242,13 +243,12 @@ async function readLocalLaunchPlans(projectKey: string, projectDirectory: string
         const plan = document.launchPlans.current;
         if (plan && (plan.overview.trim() || plan.milestoneIds.length || plan.tasks.length)) plans.push({ tag, commit, plan, milestones: document.roadmap.milestones });
         else unavailableSnapshots += 1;
-      } catch (error) {
-        const gitError = error as NodeJS.ErrnoException & { stderr?: string };
-        const message = String(gitError.stderr ?? gitError.message ?? "");
-        if (!/does not exist in|exists on disk, but not in/iu.test(message)) unavailableSnapshots += 1;
+      } catch {
+        unavailableSnapshots += 1;
       }
     }));
   }
+  plans.sort((a, b) => b.tag.localeCompare(a.tag, "en", { numeric: true }));
   const diagnostic = unavailableSnapshots > 0
     ? `${unavailableSnapshots} 个本地 Tag 没有可搜索的有效 Roadmap 快照。`
     : undefined;
@@ -505,7 +505,7 @@ function rankReciprocalRankFusion(lexical: RankedEntry[], semantic: Array<{ entr
 export async function searchProject(request: ProjectSearchRequest) {
   const limit = request.limit ?? 8;
   const snapshot = await loadSuperworkProject({ projectName: request.projectKey, includeSourceLineCounts: false });
-  const roadmap = (await readProjectRoadmap(request.projectKey)).document;
+  const roadmap = (await readProjectRoadmap(request.projectKey, { localOnly: true })).document;
   const diagnostics: string[] = [];
   let localPlans: LocalPlanSnapshot[] = [];
   try {
@@ -569,4 +569,56 @@ export function clearProjectSearchCachesForTests(): void {
   vectorRequests.clear();
   projectIndexCache.clear();
   localTagCache.clear();
+}
+
+// Return source text, never infer a decision from a hit or send evidence to an embedding service.
+export async function decisionSources(projectKey: string, query: string, offset: number, limit: number) {
+  const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+  const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+  const diagnostics: string[] = [];
+  let plans: LocalPlanSnapshot[] = [];
+  try {
+    const local = await readLocalLaunchPlans(projectKey, await resolveProjectDirectory(projectKey));
+    plans = local.plans;
+    if (local.diagnostic) diagnostics.push(local.diagnostic);
+  } catch { diagnostics.push("无法读取本地 Tag，仅查当前工作区。"); }
+  if (!plans.length) diagnostics.push("没有可查的本地历史计划。");
+  const entries = makeEntries(snapshot, document, plans).filter(e => e.type !== "source" && e.key.endsWith(":0"));
+  for (const { tag, milestones } of plans) {
+    for (const m of milestones) {
+      entries.push({ key: tag + ":" + m.id, type: "milestone", id: m.id, planCategory: "published", historyTag: tag,
+        path: tag + " / " + m.title, breadcrumbs: [snapshot.project.name, tag, m.title],
+        matchedField: "milestone", semanticText: "", fields: [
+          { name: "id", value: m.id, weight: 10 }, { name: "title", value: m.title, weight: 10 },
+          { name: "details", value: m.details, weight: 4 },
+        ] });
+    }
+  }
+  const versions = new Map(plans.map(p => [p.tag, p]));
+  const historyOf = (entry: SearchEntry) => entry.historyTag ? versions.get(entry.historyTag) : undefined;
+  for (const entry of entries) {
+    if (entry.type !== "launchPlan") continue;
+    const plan = historyOf(entry)?.plan ?? document.launchPlans.current;
+    const task = plan.tasks.find(t => t.id === entry.id);
+    if (!task) continue;
+    task.acceptanceEvidence.forEach((value, i) => entry.fields.push({ name: "acceptanceEvidence[" + i + "]", value, weight: 5 }));
+    task.relatedDocuments.forEach((ref, i) => entry.fields.push({ name: "relatedDocuments[" + i + "]", value: ref.id, weight: 8 }));
+  }
+  const ranked = scoreKeywords(query, entries);
+  const results = ranked.slice(offset, offset + limit).map(({ entry, field: matchedField }) => {
+    const history = historyOf(entry);
+    const plan = history?.plan ?? document.launchPlans.current;
+    const task = entry.type === "launchPlan" ? plan.tasks.find(t => t.id === entry.id) : undefined;
+    const fields = entry.fields.filter(f => f.name === matchedField || ["details", "description", "overview", "introduction", "purpose"].includes(f.name));
+    return {
+      version: history ? { tag: history.tag, commit: history.commit } : { workspace: true, tag: plan.tag },
+      type: entry.type, id: entry.id, domainId: entry.domainId, environmentId: entry.environmentId,
+      path: entry.path, taskStatus: task?.status, matchedField,
+      fields: fields.map(({ name, value }) => ({ name, value })),
+      ...(task ? { evidenceCount: task.acceptanceEvidence.length } : {}),
+    };
+  });
+  return { projectKey, query, scope: "当前项目文档及计划、本地 Tag 的 Roadmap；仅关键词检索。结果为原文候选，任务状态不证明方案被采纳。未记载的理由与备选方案不得推断。",
+    historicalPlans: plans.length, diagnostics, total: ranked.length, results,
+    nextOffset: offset + limit < ranked.length ? offset + limit : null };
 }

@@ -85,7 +85,6 @@ export async function createTestSnakeProject(root) {
   for (const environment of environments) await writeJson(path.join(root, `.Superwork/environments/${environment.id}.json`), environment);
   for (const item of domains) await writeJson(path.join(root, `.Superwork/domains/${item.id}.json`), item);
   await writeJson(path.join(root, ".Superwork/roadmap.json"), roadmap);
-  await writeFile(path.join(root, "AGENTS.md"), "# Test fixture\n");
   await mkdir(path.join(root, "Frontend/src/SnakeGameUI"), { recursive: true });
   await mkdir(path.join(root, "Backend/src/SnakeGameService"), { recursive: true });
   await writeFile(path.join(root, "Frontend/src/SnakeGameUI/app.js"), "export const board = '棋盘绘制';\n");
