@@ -68,7 +68,7 @@ export async function createTestSnakeProject(root) {
   };
   const roadmap = {
     schemaVersion: 6,
-    roadmap: { milestones: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "in_progress" }] },
+    roadmap: { milestones: [{ id: "fixture-roadmap-task", title: "Fixture roadmap item", details: "Search the durable project goal.", status: "current" }] },
     launchPlans: { current: { summary: "搜索测试计划", overview: "A local published-plan-search-sentinel plan overview.", milestoneIds: ["fixture-roadmap-task"], tasks: [{
       id: "fixture-launch-task",
       title: "Fixture launch task",

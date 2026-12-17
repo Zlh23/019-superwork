@@ -35,12 +35,14 @@ export function SourceTree({
   accentColor,
   selectedPath,
   onFileSelect,
+  proxyDomainId,
 }: {
   node: SourceTreeNode;
   maxLines?: number;
   accentColor?: string;
   selectedPath?: string | null;
   onFileSelect?: (path: string) => void;
+  proxyDomainId?: string;
 }) {
   let displayNode = node;
   const displayNames = node.name ? [node.name] : [];
@@ -60,6 +62,8 @@ export function SourceTree({
         key={file.path}
         className={`domain-design-source-item${selectedPath === file.path ? " is-selected" : ""}`}
         title={file.path}
+        data-hover-proxy-key={file.path}
+        data-hover-proxy-domain={proxyDomainId}
         onClick={() => onFileSelect(file.path)}
         style={sourceStyle}
       >
@@ -87,7 +91,7 @@ export function SourceTree({
   };
 
   const children = <div className="source-tree-children">
-    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} accentColor={accentColor} selectedPath={selectedPath} onFileSelect={onFileSelect} />)}
+    {displayNode.directories.map(directory => <SourceTree key={directory.path} node={directory} maxLines={maxLines} accentColor={accentColor} selectedPath={selectedPath} onFileSelect={onFileSelect} proxyDomainId={proxyDomainId} />)}
     {displayNode.files.map(renderFile)}
   </div>;
 

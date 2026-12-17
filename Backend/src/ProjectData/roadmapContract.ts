@@ -4,7 +4,7 @@ export const projectMilestoneSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
   title: z.string().min(1),
   details: z.string(),
-  status: z.enum(["planned", "in_progress", "completed"]),
+  status: z.enum(["current", "planned", "paused", "completed"]),
 }).strict();
 
 export const launchPlanTestTargetSchema = z.discriminatedUnion("kind", [

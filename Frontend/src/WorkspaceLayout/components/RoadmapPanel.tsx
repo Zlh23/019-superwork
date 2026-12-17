@@ -19,6 +19,7 @@ type VersionPlanResponse = { tag: string; commit: string; url: string; launchPla
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
 export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget, readerTarget, readerTaskId, onSelectTask }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null; readerTarget: HTMLDivElement | null; readerTaskId?: string; onSelectTask: (task: CurrentVersionTask) => void }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
+  const [milestoneStatusError, setMilestoneStatusError] = useState("");
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
   const [versionsError, setVersionsError] = useState("");
   const [hasEarlierVersions, setHasEarlierVersions] = useState(false);
@@ -222,6 +223,45 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const relevantTestEvidence = Boolean(selectedTestEvidence && (!selectedTag || selectedTestEvidence.commit === activeVersionPlan?.commit));
   const evidenceCommit = relevantTestEvidence ? selectedTestEvidence?.commit : undefined;
   const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, relevantTestEvidence ? selectedTestEvidence?.cases ?? [] : []), [domains, environments, projectId, projectName, relevantTestEvidence, selectedTestEvidence]);
+  const setMilestoneStatus = async (milestone: ProjectMilestone, status: ProjectMilestone["status"]) => {
+    setMilestoneStatusError("");
+    const changes = [];
+    if (status === "current") {
+      const current = roadmap?.document.roadmap.milestones.find(item => item.status === "current");
+      if (current && current.id !== milestone.id) changes.push({ op: "update_milestone", milestoneId: current.id, fields: { status: "paused" } });
+    }
+    changes.push({ op: "update_milestone", milestoneId: milestone.id, fields: { status } });
+    try {
+      const response = await fetch("/api/mcp", {
+        method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: "apply_project_roadmap_changes", arguments: { projectKey, changes } } }),
+      });
+      const payload = await response.text();
+      const message = payload.split("\n").find(line => line.startsWith("data: "));
+      const result = message ? JSON.parse(message.slice(6)) as { result?: { isError?: boolean; content?: Array<{ text?: string }> } } : null;
+      if (!response.ok || !result || result.result?.isError) throw new Error(result?.result?.content?.[0]?.text || "保存里程碑状态失败");
+      const refreshed = await fetch(`/api/roadmap?${new URLSearchParams({ projectKey })}`, { cache: "no-store" });
+      if (!refreshed.ok) throw new Error("读取更新后的里程碑失败");
+      setRoadmap(await refreshed.json() as RoadmapResponse);
+    } catch (cause) {
+      setMilestoneStatusError(cause instanceof Error ? cause.message : "保存里程碑状态失败");
+    }
+  };
+  const completeMilestone = async (milestone: ProjectMilestone) => {
+    setMilestoneStatusError("");
+    try {
+      const response = await fetch("/api/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: "complete_project_milestone", arguments: { projectKey, milestoneId: milestone.id } } }) });
+      const payload = await response.text();
+      const message = payload.split("\n").find(line => line.startsWith("data: "));
+      const result = message ? JSON.parse(message.slice(6)) as { result?: { isError?: boolean; content?: Array<{ text?: string }> } } : null;
+      if (!response.ok || !result || result.result?.isError) throw new Error(result?.result?.content?.[0]?.text || "里程碑测试或 GitHub 保存失败");
+      const refreshed = await fetch(`/api/roadmap?${new URLSearchParams({ projectKey })}`, { cache: "no-store" });
+      if (!refreshed.ok) throw new Error("读取更新后的里程碑失败");
+      setRoadmap(await refreshed.json() as RoadmapResponse);
+    } catch (cause) {
+      setMilestoneStatusError(cause instanceof Error ? cause.message : "里程碑测试或 GitHub 保存失败");
+    }
+  };
   const versionSelector = toolbarVersionTarget ? createPortal(<VersionSelector selected={selected} currentPlan={currentPlanForDisplay} versions={versions} versionsLoading={versionsLoading} versionsError={versionsError} hasEarlierVersions={hasEarlierVersions} earlierVersionsLoading={earlierVersionsLoading} earlierVersionsError={earlierVersionsError} onLoadEarlier={() => void loadEarlierVersions()} onSelect={value => { setSelected(value); onSelectedVersionChange?.(value); }}/>, toolbarVersionTarget) : null;
   const toolbarActions = toolbarActionsTarget ? createPortal(<>
     <button type="button" className="project-plan-test-button" onClick={() => { setSelectedTestTarget(null); setIsTestOpen(true); }} aria-haspopup="dialog" aria-expanded={isTestOpen} aria-label={testCounts ? `项目测试：通过 ${testCounts.passed}，失败 ${testCounts.failed}，未测 ${testCounts.untested}` : "项目测试结果读取中"}>
@@ -242,7 +282,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
             : selectedTag && !activeVersionPlan ? <p className="workbench-empty">正在读取 {selectedTag} 的里程碑和任务…</p>
               : selectedTag && activeVersionPlan?.error ? <p className="project-plan-pane__error" role="alert">{activeVersionPlan.error}</p>
                 : selectedTag && !activeVersionPlan?.hasSnapshot ? <p className="workbench-empty">该版本没有项目里程碑快照。</p>
-                  : milestonesToShow?.length ? <MilestoneTaskView key={`${projectKey}:${selected}`} tasks={launchPlanToShow?.tasks ?? []} milestones={milestonesToShow} selectedTaskId={readerTaskId} onSelectTask={onSelectTask}/>
+                  : milestonesToShow?.length ? <>{milestoneStatusError && selected === "current" && <p role="alert" className="project-plan-pane__error">{milestoneStatusError}</p>}<MilestoneTaskView key={`${projectKey}:${selected}`} tasks={launchPlanToShow?.tasks ?? []} milestones={milestonesToShow} selectedTaskId={readerTaskId} onSelectTask={onSelectTask} onSetMilestoneStatus={selected === "current" ? setMilestoneStatus : undefined} onCompleteMilestone={selected === "current" ? completeMilestone : undefined}/></>
                     : <p className="workbench-empty">暂无项目里程碑。</p>}
         {selectedTag && selectedVersion && activeVersionPlan?.hasSnapshot && <a className="project-plan-milestone-history" href={selectedVersion.url} target="_blank" rel="noreferrer">在 GitHub 查看版本</a>}
       </ScrollFadeViewport>

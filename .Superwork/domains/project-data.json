@@ -622,7 +622,7 @@
       "sections": [
         {
           "title": "项目 Roadmap",
-          "contentMarkdown": "Roadmap 维护里程碑的目标与状态。每个当前 Plan 任务引用至少一个有效里程碑 ID，工作台按这个关系展开任务。问题、缺陷、只读调查、修改和验证都先登记任务；任务记录包含请求、范围、结论与验收证据。当前项目最多有一个进行中的里程碑。MCP 两种 Roadmap 写入方式都拒绝同时启动两个里程碑、在同一批操作里关闭旧里程碑并开启新里程碑、以及关闭仍有未完成任务的里程碑。"
+          "contentMarkdown": "Roadmap 使用当前、计划、暂停、完成四种里程碑状态。项目可以有多个当前里程碑，也可以暂时没有当前里程碑。所有进行中的任务必须关联当前里程碑。暂停保留任务进度，完成的里程碑可以返工并恢复为当前或计划。里程碑只能通过 complete_project_milestone 完成，该操作要求关联任务全部完成、逐个运行其 Domain 范围的本机测试并全部通过，然后写入完成状态、以完整里程碑标题提交、推送 GitHub 并核对远端提交。"
         },
         {
           "title": "版本 Launch Plan",
@@ -630,7 +630,7 @@
         },
         {
           "title": "版本递进与保留规则",
-          "contentMarkdown": "所有关联任务完成、Superwork 文档同步且本机验收通过后，将里程碑标记为完成。用完整里程碑名称作为一次普通 Git 提交的标题，推送至项目现有 GitHub 分支，核对远端已包含该提交后才启动下一里程碑。Git Tag 用于用户另行明确要求并确认的版本发布。Tag 发布后默认 Alpha 小版本递进并清理已完成任务，保留未完成任务和里程碑。明确递进大版本时清空此前活动里程与任务，历史 Tag 快照仍保留原记录。自定义 Tag 不改变默认 Alpha 序列。"
+          "contentMarkdown": "里程碑完成前，完成其关联任务、同步 Superwork 文档并通过任务关联范围的本机测试。完成时以完整里程碑名称作为普通 Git 提交标题，推送至项目现有 GitHub 分支并核对远端已包含该提交。完成里程碑允许返工并恢复为当前或计划。Git Tag 只用于用户另行明确要求并确认的版本发布。"
         },
         {
           "title": "访问与更新",
@@ -638,7 +638,7 @@
         },
         {
           "title": "按需读取与稳定 ID 修改",
-          "contentMarkdown": "项目地图默认返回 Project、Environment、Domain 与实体 ID 索引；测试目录、关系图和诊断明细通过显式选项读取，并可将索引和诊断限定到 Environment 或 Domain。测试目录可按 Environment、Domain、Interface 或分组筛选、分页，也可按测试条目 ID 读取或局部修改。Roadmap 默认返回里程碑与任务状态索引；单个里程碑、任务和分页任务列表按稳定 ID 定位，验收证据默认省略，可显式请求摘要或分页。批量路线图操作以稳定 ID 更新、添加、重排、合并或删除任务及里程碑；一次操作先完成结构和引用校验，再原子写入。写入响应只返回变更 ID、字段和诊断摘要。 完整测试目录只通过显式批量操作 `replace_test_catalog` 整体替换；常规测试记录通过 Test ID 定位并局部修改。"
+          "contentMarkdown": "项目 Roadmap 与当前 Plan 按稳定 ID 读取和更新。里程碑状态为当前、计划、暂停、完成，最多一个里程碑为当前。切换状态使用稳定 ID 更新操作，原子批量操作可同时暂停当前里程碑并将另一里程碑设为当前。里程碑仍有关联未完成任务时不允许设为完成。任务状态和里程碑状态使用各自的枚举。批量更新先完成结构与引用校验，再原子写入。"
         },
         {
           "title": "任务上下文",
@@ -814,7 +814,7 @@
           "name": "apply_project_roadmap_changes",
           "input": "{ projectKey, changes: RoadmapEntityOperation[] }",
           "output": "{ ok, changed, diagnostics }",
-          "description": "按稳定实体 ID 原子批量修改任务与里程碑；完整结构和关系校验通过后提交，默认只返回变更 ID、字段与诊断摘要。",
+          "description": "按稳定 ID 原子更新任务与里程碑状态。设置里程碑完成状态必须使用 complete_project_milestone。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_task_status\", taskId: \"...\", status: \"completed\" }] }",
           "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"] }], diagnostics: { errors: 0, warnings: 0 } }"
         },
@@ -994,6 +994,22 @@
         }
       ],
       "scope": "external"
+    },
+    {
+      "id": "complete-project-milestone",
+      "title": "里程碑收尾",
+      "subtitle": "complete_project_milestone",
+      "descriptionMarkdown": "## 描述\n通过本机测试验收里程碑并将结果保存到 GitHub。自动化测试全部通过后，完成里程碑状态更新及普通提交推送。\n\n## 输入\n项目 ID 和里程碑稳定 ID。\n\n## 输出\n里程碑状态、Domain 测试报告摘要、提交 SHA 和分支。\n\n## 输入示例\n```json\n{ \"projectKey\": \"019-superwork\", \"milestoneId\": \"release-history\" }\n```\n\n## 输出示例\n```json\n{ \"status\": \"completed\", \"reports\": [{ \"domainId\": \"project-data\", \"state\": \"passed\" }], \"commit\": \"…\", \"branch\": \"main\" }\n```",
+      "operations": [
+        {
+          "name": "complete_project_milestone",
+          "input": "{ projectKey, milestoneId }",
+          "output": "{ milestoneId, status, reports, commit, branch }",
+          "description": "检查关联任务均已完成，执行所有关联任务 Domain 的本机自动测试。全部通过后更新里程碑状态，使用里程碑完整名称创建 GitHub 普通提交并推送，核对远端分支提交。失败时保持未完成状态。",
+          "inputExample": "{ projectKey: \"019-superwork\", milestoneId: \"milestone-id\" }",
+          "outputExample": "{ status: \"completed\", reports: [{ domainId: \"project-data\", state: \"passed\" }], commit: \"…\", branch: \"main\" }"
+        }
+      ]
     }
   ]
 }

@@ -2,6 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { applyProjectRoadmapPatch, listGitHubLaunchVersions, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap, readProjectMilestone, readProjectTask, listProjectRoadmapTasks } from "./roadmapService";
 import { projectMilestoneSchema, launchPlanTaskSchema } from "./roadmapContract";
+import { runProjectTests } from "../ProjectValidation/testRunService";
+import { resolveProjectDirectory } from "./localWorkspaceData";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const taskFieldsSchema = launchPlanTaskSchema.omit({ id: true }).partial().strict().refine(value => Object.keys(value).length > 0, "fields 不能为空");
 const milestoneFieldsSchema = projectMilestoneSchema.omit({ id: true }).partial().strict().refine(value => Object.keys(value).length > 0, "fields 不能为空");
@@ -28,6 +34,44 @@ function errorResult(error: unknown) {
 }
 
 export function registerProjectRoadmapMcpTools(server: McpServer): void {
+  server.registerTool(
+    "complete_project_milestone",
+    {
+      title: "测试并保存已完成里程碑",
+      description: "要求里程碑的所有任务先完成，运行各任务 Domain 范围的本机测试，测试通过后标记完成并按里程碑名称提交、推送和核对 GitHub 保存点。",
+      inputSchema: z.object({ projectKey: z.string().min(1), milestoneId: z.string().min(1) }).strict(),
+    },
+    async ({ projectKey, milestoneId }) => {
+      try {
+        const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+        const milestone = document.roadmap.milestones.find(item => item.id === milestoneId);
+        if (!milestone) throw new RoadmapError(`找不到里程碑：${milestoneId}`, "NOT_FOUND");
+        const tasks = document.launchPlans.current.tasks.filter(task => task.milestoneIds.includes(milestoneId));
+        if (!tasks.length || tasks.some(task => task.status !== "completed")) throw new RoadmapError("必须先完成里程碑的所有任务");
+        const targets = [...new Set(tasks.flatMap(task => task.testTargets.flatMap(target => target.kind === "domain" ? [target.id] : [])))];
+        if (!targets.length) throw new RoadmapError("里程碑任务没有 Domain 测试范围");
+        const reports = [];
+        for (const id of targets) {
+          const report = await runProjectTests(projectKey, { kind: "domain", id });
+          reports.push({ domainId: id, runId: report.runId, state: report.state, summary: report.summary });
+          if (report.state !== "passed") throw new RoadmapError(`Domain「${id}」测试未全部通过，里程碑保持未完成`);
+        }
+        await applyProjectRoadmapPatch(projectKey, [
+          { op: "update_milestone", milestoneId, fields: { status: "completed" } },
+        ], { allowCompletion: true });
+        const projectDir = await resolveProjectDirectory(projectKey);
+        const branch = (await execFileAsync("git", ["branch", "--show-current"], { cwd: projectDir })).stdout.trim();
+        if (!branch) throw new RoadmapError("无法确定当前 Git 分支");
+        await execFileAsync("git", ["add", "-A", "--", ".", ":(exclude).Superwork/layouts/**"], { cwd: projectDir });
+        await execFileAsync("git", ["commit", "-m", milestone.title], { cwd: projectDir });
+        const commit = (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: projectDir })).stdout.trim();
+        await execFileAsync("git", ["push", "--no-follow-tags", "origin", `HEAD:refs/heads/${branch}`], { cwd: projectDir });
+        const remote = (await execFileAsync("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`], { cwd: projectDir })).stdout.trim().split(/\s+/u)[0];
+        if (remote !== commit) throw new RoadmapError("GitHub 分支未指向本次里程碑提交");
+        return result({ milestoneId, status: "completed", reports, commit, branch });
+      } catch (error) { return errorResult(error); }
+    },
+  );
   server.registerTool(
     "list_project_launch_versions",
     {

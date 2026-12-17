@@ -137,6 +137,18 @@
             "domainId": "project-data"
           }
         ]
+      },
+      {
+        "interfaceId": "complete-project-milestone",
+        "definitionDomainId": "project-data",
+        "callers": [
+          {
+            "domainId": "agent-skills"
+          },
+          {
+            "domainId": "workspace-layout"
+          }
+        ]
       }
     ],
     "callbackRelations": [],

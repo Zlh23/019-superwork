@@ -15,7 +15,7 @@ import {
 
 const initialDocument = {
   schemaVersion: 6,
-  roadmap: { milestones: [{ id: "build-workbench", title: "Build the workbench", details: "Support project planning.", status: "in_progress" }] },
+  roadmap: { milestones: [{ id: "build-workbench", title: "Build the workbench", details: "Support project planning.", status: "current" }] },
   launchPlans: {
     current: {
       summary: "紧凑版本计划",
@@ -113,29 +113,32 @@ test("Roadmap JSON Patch preserves the structured contract and serializes concur
   );
 });
 
-test("Roadmap closes the current milestone before starting another and rejects incomplete milestones", async t => {
+test("Roadmap supports parallel current milestones and requires tested completion", async t => {
   const { projectKey, projectDir } = await useFixture(t, "milestone-checkpoint");
   const currentId = "build-workbench";
   const next = { id: "next-milestone", title: "Next milestone", details: "", status: "planned" };
   const completeCurrent = { op: "update_milestone", milestoneId: currentId, fields: { status: "completed" } };
   const completeTask = { op: "set_task_status", taskId: "add-structured-data", status: "completed" };
-  const startNext = { op: "update_milestone", milestoneId: next.id, fields: { status: "in_progress" } };
+  const startNext = { op: "update_milestone", milestoneId: next.id, fields: { status: "current" } };
   await applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "", value: initialDocument }]);
   await applyProjectRoadmapPatch(projectKey, [{ op: "add_milestone", milestone: next }]);
 
   const roadmapPath = path.join(projectDir, ".Superwork", "roadmap.json");
   const original = await readFile(roadmapPath, "utf8");
-  await assert.rejects(applyProjectRoadmapPatch(projectKey, [startNext]), /只能有一个进行中/u);
+  await applyProjectRoadmapPatch(projectKey, [startNext]);
+  assert.deepEqual((await readProjectRoadmap(projectKey)).document.roadmap.milestones.map(milestone => milestone.status), ["current", "current"]);
   await assert.rejects(applyProjectRoadmapPatch(projectKey, [
     { op: "replace", path: "/roadmap/milestones/0/status", value: "completed" },
   ]), /未完成任务：Add structured data/u);
-  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeTask, completeCurrent, startNext]), /再启动下一个/u);
-  assert.equal(await readFile(roadmapPath, "utf8"), original);
-
-  await applyProjectRoadmapPatch(projectKey, [completeTask, completeCurrent]);
+  await applyProjectRoadmapPatch(projectKey, [{ op: "update_milestone", milestoneId: currentId, fields: { status: "paused" } }]);
+  assert.equal((await readProjectRoadmap(projectKey)).document.launchPlans.current.tasks[0].status, "planned");
+  assert.notEqual(await readFile(roadmapPath, "utf8"), original);
+  await applyProjectRoadmapPatch(projectKey, [completeTask]);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeCurrent]), /complete_project_milestone/u);
+  await applyProjectRoadmapPatch(projectKey, [completeCurrent], { allowCompletion: true });
   await applyProjectRoadmapPatch(projectKey, [startNext]);
   const result = await readProjectRoadmap(projectKey);
-  assert.deepEqual(result.document.roadmap.milestones.map(milestone => milestone.status), ["completed", "in_progress"]);
+  assert.deepEqual(result.document.roadmap.milestones.map(milestone => milestone.status), ["completed", "current"]);
   assert.equal(result.document.launchPlans.current.tasks[0].status, "completed");
 });
 

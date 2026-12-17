@@ -130,7 +130,7 @@ test("里程碑卡片呈现说明和所属任务，任务详情独立渲染", as
   const { MilestoneTaskView, CurrentVersionTaskDetail } = await import("../../../Frontend/src/WorkspaceLayout/components/LaunchPlanTaskView.tsx");
   const { groupMilestoneTasks } = await import("../../../Frontend/src/WorkspaceLayout/workspace/milestoneTasks.ts");
   const milestones = [
-    {id:"active", title:"当前里程碑", details:"验证当前行为。", status:"in_progress"},
+    {id:"active", title:"当前里程碑", details:"验证当前行为。", status:"current"},
     {id:"planned", title:"其他里程碑", details:"", status:"planned"},
   ];
   const task = (id, title, status, milestoneIds) => ({ id, title, status, milestoneIds,
@@ -149,7 +149,7 @@ test("里程碑卡片呈现说明和所属任务，任务详情独立渲染", as
   }));
   const dom = new JSDOM(content);
   const browser = dom.window.document.querySelector('[aria-label="里程碑及所属任务"]');
-  assert.deepEqual([...browser.querySelector('[role="group"]').querySelectorAll("button span")].map(node => node.textContent), ["进行中", "计划中", "已完成"]);
+  assert.deepEqual([...browser.querySelector('[role="group"]').querySelectorAll("button span")].map(node => node.textContent), ["当前", "计划", "暂停", "完成"]);
   const group = browser.querySelector("details.project-plan-milestone");
   assert.equal(group.hasAttribute("open"), false);
   assert.match(group.querySelector('[aria-label="里程碑说明"]').textContent, /验证当前行为/u);

@@ -386,7 +386,7 @@ superworkTest(
 
     await writeFile(path.join(fixture.projectRoot, ".Superwork/roadmap.json"), JSON.stringify({
       schemaVersion: 6,
-      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "in_progress" }] },
+      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "current" }] },
       launchPlans: { current: { tag: "alpha-2.1", summary: "History", overview: "Fixture", milestoneIds: ["release-history"], tasks: [] } },
     }));
     execFileSync("git", ["init", "--quiet", "-b", "main"], { cwd: fixture.projectRoot });
@@ -427,7 +427,7 @@ superworkTest(
     git(["tag", "alpha-2.1", currentReleaseWorkCommit]);
     await writeFile(path.join(fixture.projectRoot, ".Superwork/roadmap.json"), JSON.stringify({
       schemaVersion: 6,
-      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "in_progress" }] },
+      roadmap: { milestones: [{ id: "release-history", title: "Release history", details: "", status: "current" }] },
       launchPlans: { current: { tag: "alpha-2.2", summary: "History", overview: "Fixture", milestoneIds: ["release-history"], tasks: [] } },
     }));
     const nextReleaseWorkCommit = commit("alpha 2.2 work");

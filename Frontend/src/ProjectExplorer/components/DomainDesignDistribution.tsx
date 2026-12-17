@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useState, useRef, useId, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useId, type CSSProperties } from "react";
 import { computeDistributionGeometry, computeItems, resolveTabNavigation, type DistributionGroup } from "../domainDistributionModel";
 import { ChangeBadge } from "./ChangeBadge";
 import { buildSourceTree, SourceTree } from "./SourceTree";
+import { registerHoverProxyAction } from "../../shared/hoverProxyActions";
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
   const radians = (degrees - 90) * Math.PI / 180;
@@ -38,6 +39,16 @@ export function DesignDistribution({
   const hoverSourceId = suppliedHoverSourceId ?? generatedHoverSourceId;
   const [rows, setRows] = useState<number[]>([]);
   const groupKey = groups.map((group) => `${group.id}:${group.title}`).join("\u0000");
+  const items = computeItems(groups);
+  const sourceFileKey = items.flatMap(item => item.stats.map(file => `${item.id}:${file.path}`)).join("\u0000");
+
+  useEffect(() => {
+    if (!onSelectSourceFile) return;
+    const unregister = items.flatMap(item => item.stats.map(file =>
+      registerHoverProxyAction(item.id, file.path, () => onSelectSourceFile(item.id, file.path))
+    ));
+    return () => unregister.forEach(dispose => dispose());
+  }, [onSelectSourceFile, sourceFileKey]);
 
   useLayoutEffect(() => {
     const legend = legendRef.current;
@@ -65,8 +76,6 @@ export function DesignDistribution({
     observer.observe(legend);
     return () => observer.disconnect();
   }, [groupKey, groups]);
-
-  const items = computeItems(groups);
 
   if (!items.length) return <p>暂无分布</p>;
 
@@ -214,7 +223,7 @@ export function DesignDistribution({
             <strong>{item.title}</strong>
             <span className="distribution-navigation__hover-source-label">源码文件</span>
           </div>
-          <SourceTree node={buildSourceTree(item.stats.map(file => file.path), new Map(item.stats.map(file => [file.path, file.lineCount])))} maxLines={Math.max(0, ...item.stats.map(file => file.lineCount))} accentColor={item.color} onFileSelect={onSelectSourceFile ? path => onSelectSourceFile(item.id, path) : undefined} />
+          <SourceTree node={buildSourceTree(item.stats.map(file => file.path), new Map(item.stats.map(file => [file.path, file.lineCount])))} maxLines={Math.max(0, ...item.stats.map(file => file.lineCount))} accentColor={item.color} onFileSelect={onSelectSourceFile ? path => onSelectSourceFile(item.id, path) : undefined} proxyDomainId={item.id} />
         </div>)}
       </div> : null}
     </section>

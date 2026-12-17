@@ -123,21 +123,25 @@ export function CurrentVersionTaskDetail({ task, milestones, testTree, hasTestRu
 }
 
 const MILESTONE_FILTERS = [
-  { id: "in_progress", title: "进行中" },
-  { id: "planned", title: "计划中" },
-  { id: "completed", title: "已完成" },
+  { id: "current", title: "当前" },
+  { id: "planned", title: "计划" },
+  { id: "paused", title: "暂停" },
+  { id: "completed", title: "完成" },
 ] as const;
+const MILESTONE_LABELS = { current: "当前", planned: "计划", paused: "暂停", completed: "完成" };
 const TASK_LABELS = { planned: "计划中", in_progress: "进行中", completed: "已完成" };
 
-export function MilestoneTaskView({ tasks, milestones, selectedTaskId, onSelectTask }: {
+export function MilestoneTaskView({ tasks, milestones, selectedTaskId, onSelectTask, onSetMilestoneStatus, onCompleteMilestone }: {
   tasks: CurrentVersionTask[];
   milestones: ProjectMilestone[];
   selectedTaskId?: string;
   onSelectTask: (task: CurrentVersionTask) => void;
+  onSetMilestoneStatus?: (milestone: ProjectMilestone, status: ProjectMilestone["status"]) => void;
+  onCompleteMilestone?: (milestone: ProjectMilestone) => void;
 }) {
-  const [filter, setFilter] = useState<ProjectMilestone["status"]>();
+  const [filter, setFilter] = useState<ProjectMilestone["status"]>("current");
   const groups = useMemo(() => groupMilestoneTasks(milestones, tasks), [milestones, tasks]);
-  const counts = { in_progress: 0, planned: 0, completed: 0 };
+  const counts = { current: 0, planned: 0, paused: 0, completed: 0 };
   for (const { milestone } of groups) counts[milestone.status] += 1;
   const activeFilter = filter ?? MILESTONE_FILTERS.find(item => counts[item.id])?.id;
   const visible = groups.filter(group => group.milestone.status === activeFilter);
@@ -152,11 +156,19 @@ export function MilestoneTaskView({ tasks, milestones, selectedTaskId, onSelectT
     <div className="project-plan-milestone-cards" key={activeFilter}>
       {visible.map(({ milestone, tasks: linkedTasks }) => <details key={milestone.id} className="project-plan-milestone">
         <summary className="project-plan-milestone__toggle">
-          <span>{milestone.title}</span><small>{linkedTasks.length} 个任务</small>
+          <span>{milestone.title}</span><small>{MILESTONE_LABELS[milestone.status]} · {linkedTasks.length} 个任务</small>
         </summary>
         <div className="project-plan-milestone__body">
           <section aria-label="里程碑说明" className="project-plan-milestone__description">
             <p>{milestone.details || "尚未记录里程碑说明。"}</p>
+            {(onSetMilestoneStatus || onCompleteMilestone) && <div className="project-plan-milestone__actions">
+              {milestone.status !== "completed" && onCompleteMilestone && <button type="button" onClick={() => onCompleteMilestone?.(milestone)}>测试并完成 · 上传保存点</button>}
+              {milestone.status === "completed" && onSetMilestoneStatus
+                ? <><button type="button" onClick={() => onSetMilestoneStatus(milestone, "planned")}>返工计划</button><button type="button" onClick={() => onSetMilestoneStatus(milestone, "current")}>返工并设为当前</button></>
+                : milestone.status === "current"
+                ? <button type="button" onClick={() => onSetMilestoneStatus?.(milestone, "paused")}>暂停</button>
+                : <button type="button" onClick={() => onSetMilestoneStatus?.(milestone, "current")}>{milestone.status === "paused" ? "恢复为当前" : "设为当前"}</button>}
+            </div>}
           </section>
           <section aria-label="所属任务" className="project-plan-milestone__tasks">
             {linkedTasks.map(task => <button key={task.id} type="button" aria-pressed={selectedTaskId === task.id}

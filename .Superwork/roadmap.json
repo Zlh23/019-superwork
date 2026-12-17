@@ -289,6 +289,12 @@
         "title": "让 Superwork 统筹 GitHub 版本发布与历史",
         "details": "梳理版本计划、提交、发布校验、Tag 与历史快照，找出实际执行和文档契约的差距。",
         "status": "completed"
+      },
+      {
+        "id": "switchable-milestone-focus",
+        "title": "支持暂停和切换当前里程碑",
+        "details": "里程碑使用当前、计划、暂停、完成四种状态。切换可保留原里程碑及任务进度。",
+        "status": "completed"
       }
     ]
   },
@@ -306,7 +312,8 @@
         "project-model-alignment",
         "milestone-owned-work",
         "simplify-milestone-reader",
-        "reliable-github-releases"
+        "reliable-github-releases",
+        "switchable-milestone-focus"
       ],
       "tasks": [
         {
@@ -1084,6 +1091,120 @@
             "本机 Superwork 项目自动验收 24/24 通过，Run ID a98cd9ed-7071-4e4d-9072-8d88231cfade。暂存版本独立通过前后端 TypeScript 检查、Frontend Lint 和 Roadmap/Skill 契约回归 12/12。",
             "Roadmap 回归覆盖两种补丁入口、拒绝第二个进行中的里程碑、拒绝在同一批次切换活动里程碑、拒绝关闭仍有未完成任务的里程碑，且拒绝操作不改写文件。",
             "Agent 工作流和项目的 Roadmap、AgentSkills、ProjectValidation 对应记录已同步。通过本机验收后，以该里程碑的完整标题在项目现有 GitHub 分支保存一次普通提交。"
+          ]
+        },
+        {
+          "id": "implement-milestone-focus-switch",
+          "title": "实现四态里程碑与焦点切换",
+          "details": "提供四个筛选项及暂停、启用和恢复操作。切换原子保存，保留任务状态。",
+          "milestoneIds": [
+            "switchable-milestone-focus"
+          ],
+          "acceptanceCriteria": [
+            "界面展示当前、计划、暂停、完成四种状态，并从里程碑卡片操作。",
+            "项目最多只有一个当前里程碑。切换时原里程碑暂停，任务状态保持，完成仍遵循本机验收和 GitHub 保存点。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Roadmap Schema 与 Backend 状态约束采用当前、计划、暂停、完成四种状态；最多一个当前，不要求必须存在当前。切换时批量暂停原当前项并激活目标项，任务状态不变。",
+            "当前项目计划记录该实现里程碑为 current，实施任务为 in_progress，符合先有当前里程碑再执行任务的约束。",
+            "工作台提供四种状态筛选，并在展开的当前、计划、暂停卡片中提供暂停、设为当前和恢复为当前操作。历史版本不显示状态操作。Superwork 项目文档及共享 Superwork Skill 已同步规则。",
+            "未运行自动测试或构建检查。"
+          ]
+        },
+        {
+          "id": "implement-parallel-milestone-completion",
+          "title": "实现并行里程碑和测试后完成保存",
+          "details": "允许多个里程碑并行当前。正在执行的任务必须关联当前里程碑。完成须测试后形成普通 GitHub 保存提交，支持完成后重开。",
+          "milestoneIds": [
+            "switchable-milestone-focus"
+          ],
+          "acceptanceCriteria": [
+            "Roadmap 允许多个当前里程碑，活动任务只能关联当前里程碑。",
+            "完成前通过任务范围的本机测试，完成时形成普通 GitHub 保存点，允许完成项返工并回到当前或计划。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Roadmap 支持多个 current，并允许零个 current；MCP/Core 拒绝将进行中任务关联到非 current 里程碑。",
+            "普通里程碑状态更新和 JSON Patch 拒绝直接关闭里程碑。complete_project_milestone 要求所有关联任务已完成，运行关联 Domain 本机测试，通过后写入 completed，使用里程碑标题创建普通提交、推送并核对远端。",
+            "已完成里程碑可返工为计划或当前。四个状态筛选保持同一行。",
+            "ProjectData 自动测试通过 11/11，Run ID 8e157944-db18-4d3b-bf01-a8e7a88e727d。WorkspaceLayout 通过 2/2，Run ID ec18df2d-1cdd-48b8-955e-0ab5420c14ea。AgentSkills 通过 1/1，Run ID 3389cb6d-3cea-4bcd-ad3a-dd9c5932a3db。Roadmap 与工作台定向回归通过 12/12。Backend 和 Frontend TypeScript 检查通过。Frontend Lint 0 errors，存在 DomainDesignDistribution.tsx 既有 hook dependency warning。"
+          ]
+        },
+        {
+          "id": "layout-milestone-status-tabs",
+          "title": "将四个里程碑筛选项排成一行",
+          "details": "调整四态筛选布局，在窄窗口也保持同一行且可见、可操作。",
+          "milestoneIds": [
+            "switchable-milestone-focus"
+          ],
+          "acceptanceCriteria": [
+            "当前、计划、暂停、完成四个筛选按钮始终在同一行展示并可操作。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "当前、计划、暂停、完成四个状态按钮使用四等分网格保持单行展示。"
           ]
         }
       ]

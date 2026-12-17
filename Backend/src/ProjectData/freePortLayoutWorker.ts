@@ -68,9 +68,22 @@ try {
     const snapshot: FreePortLayoutSnapshot = { key: snapshotKey, result: { initial: layout, optimized: layout } };
     parentPort?.postMessage({ type: "complete", key: cacheKey, snapshot, elapsedMs: 0, scorer: "deterministic-isolated-node-layout", optimizationStopped: false });
   } else {
-    const result = await layoutFreePortGraphOnBackend(input.graph, progress => {
-      parentPort?.postMessage({ type: "progress", key: cacheKey, progress });
-    });
+    const result = await layoutFreePortGraphOnBackend(
+      input.graph,
+      progress => parentPort?.postMessage({ type: "progress", key: cacheKey, progress }),
+      incumbent => parentPort?.postMessage({
+        type: "incumbent",
+        key: cacheKey,
+        snapshot: { key: snapshotKey, result: incumbent.result },
+        score: incumbent.score,
+        stage: incumbent.stage,
+        elapsedMs: incumbent.elapsedMs,
+        gpuCandidates: incumbent.gpuCandidates,
+        exactCandidates: incumbent.exactCandidates,
+        generation: incumbent.generation,
+        generations: incumbent.generations,
+      }),
+    );
     if (result.algorithm !== "B") throw new Error(`预期 021 Algorithm B，实际返回 ${result.algorithm}。`);
     if (!result.hardValid || result.result.optimized.geometryChecks?.ok !== true) throw new Error("021 Algorithm B 后端布局未通过硬几何约束。");
     const snapshot: FreePortLayoutSnapshot = { key: snapshotKey, result: result.result };

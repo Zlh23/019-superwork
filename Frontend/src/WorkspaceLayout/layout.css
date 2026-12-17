@@ -541,7 +541,7 @@
 }
 
 
-.project-plan-milestone-status {grid-template-columns:repeat(3,minmax(0,1fr));flex:none;}
+.project-plan-milestone-status {grid-template-columns:repeat(4,minmax(0,1fr));flex:none;}
 .project-plan-milestone {min-width:0;border:1px solid #303a45;border-radius:6px;background:#191f27;}
 .project-plan-milestone__toggle {display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:6px;padding:8px;background:transparent;border:0;color:#d7e1eb;text-align:left;cursor:pointer;}
 .project-plan-milestone__toggle span {min-width:0;overflow-wrap:anywhere;}

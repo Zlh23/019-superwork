@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { runHoverProxyAction } from "../../shared/hoverProxyActions";
 
 const HOVER_WINDOW_ID = "global-hover-window";
 const SHOW_DELAY_MS = 450;
-const PIN_DELAY_MS = 450;
-const HIDE_DELAY_MS = 180;
+const HIDE_DELAY_MS = 800;
 
 function migrateTitle(element: HTMLElement) {
   const title = element.getAttribute("title");
@@ -82,6 +82,20 @@ export function GlobalHoverWindow() {
             }
           });
           windowElement.replaceChildren(...content);
+          windowElement.querySelectorAll<HTMLElement>("[data-hover-proxy-key]").forEach(proxy => {
+            let activated = false;
+            const activate = (event: Event) => {
+              if (activated) return;
+              const path = proxy.dataset.hoverProxyKey;
+              const domainId = proxy.dataset.hoverProxyDomain;
+              if (!path || !domainId) return;
+              if (!runHoverProxyAction(domainId, path)) return;
+              activated = true;
+              event.preventDefault();
+            };
+            proxy.addEventListener("pointerdown", activate);
+            proxy.addEventListener("click", activate);
+          });
           windowElement.classList.add("is-rich");
           return true;
         }
@@ -120,6 +134,7 @@ export function GlobalHoverWindow() {
         showTimer = 0;
         if (activeElement !== element || !fillHoverWindow(element)) return;
         windowElement.hidden = false;
+        pinned = windowElement.classList.contains("is-rich");
         positionHoverWindow(pointerX, pointerY);
       }, SHOW_DELAY_MS);
     };
@@ -149,12 +164,8 @@ export function GlobalHoverWindow() {
       pointerY = event.clientY;
       if (inHoverWindowRegion(event.target)) {
         clearTimer(hideTimer); hideTimer = 0;
-        if (!windowElement.hidden && !pinned && !pinTimer) {
-          pinTimer = window.setTimeout(() => {
-            pinTimer = 0;
-            if (!windowElement.hidden && inHoverWindowRegion(document.elementFromPoint(pointerX, pointerY))) pinned = true;
-          }, PIN_DELAY_MS);
-        }
+        clearTimer(pinTimer); pinTimer = 0;
+        if (!windowElement.hidden) pinned = true;
         return;
       }
       const element = findHoverTrigger(event.target);
@@ -185,8 +196,14 @@ export function GlobalHoverWindow() {
     };
     const onFocusOut = (event: FocusEvent) => {
       if (!activeElement || findHoverTrigger(event.target) !== activeElement) return;
-      const related = event.relatedTarget;
-      if (!(related instanceof Node && activeElement.contains(related))) hideHoverWindow();
+      if (windowElement.classList.contains("is-rich")) return;
+      const trigger = activeElement;
+      window.setTimeout(() => {
+        if (activeElement !== trigger) return;
+        const focused = document.activeElement;
+        if (focused instanceof Node && (trigger.contains(focused) || windowElement.contains(focused))) return;
+        hideHoverWindow();
+      }, 0);
     };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") hideHoverWindow(); };
     const onWindowBlur = () => hideHoverWindow();
