@@ -330,7 +330,7 @@
         "id": "limit-task-registration-to-code",
         "title": "仅为代码修改强制登记任务",
         "details": "同步代码修改与文档修改的登记边界，并修订相应的工作流契约测试。",
-        "status": "current"
+        "status": "completed"
       },
       {
         "id": "reduce-agent-mcp-context",
@@ -1583,7 +1583,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "AgentSkills 契约测试通过。Run ID a74ef7fc-ab20-4681-99af-dcdf61619b14"
+            "AgentSkills 契约测试通过。Run ID a74ef7fc-ab20-4681-99af-dcdf61619b14",
+            "里程碑本机验收通过。Run ID c89c6357-7236-4dc5-8385-10ca1d96d98f"
           ]
         },
         {
