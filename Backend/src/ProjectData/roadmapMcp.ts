@@ -42,6 +42,9 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
       inputSchema: z.object({ projectKey: z.string().min(1), milestoneId: z.string().min(1) }).strict(),
     },
     async ({ projectKey, milestoneId }) => {
+      let markedCompleted = false;
+      let createdCommit = "";
+      let projectDir = "";
       try {
         const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
         const milestone = document.roadmap.milestones.find(item => item.id === milestoneId);
@@ -50,6 +53,19 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         if (!tasks.length || tasks.some(task => task.status !== "completed")) throw new RoadmapError("必须先完成里程碑的所有任务");
         const targets = [...new Set(tasks.flatMap(task => task.testTargets.flatMap(target => target.kind === "domain" ? [target.id] : [])))];
         if (!targets.length) throw new RoadmapError("里程碑任务没有 Domain 测试范围");
+        projectDir = await resolveProjectDirectory(projectKey);
+        const documentPaths = new Set([".Superwork/roadmap.json"]);
+        for (const reference of tasks.flatMap(task => task.relatedDocuments)) {
+          if (reference.kind === "environment") documentPaths.add(`.Superwork/environments/${reference.id}.json`);
+          else if (reference.kind === "domain") documentPaths.add(`.Superwork/domains/${reference.id}.json`);
+          else if ("domainId" in reference) documentPaths.add(`.Superwork/domains/${reference.domainId}.json`);
+        }
+        const status = (await execFileAsync("git", ["status", "--porcelain=v1", "-uall"], { cwd: projectDir })).stdout;
+        const unstaged = status.split("\n").filter(Boolean).filter(line => {
+          const file = line.slice(3).replace(/^.* -> /u, "");
+          return line[1] !== " " && !documentPaths.has(file) && !file.startsWith(".Superwork/layouts/");
+        });
+        if (unstaged.length) throw new RoadmapError("请先暂存本里程碑验收过的变更；完成操作不会自动暂存其他工作树改动");
         const reports = [];
         for (const id of targets) {
           const report = await runProjectTests(projectKey, { kind: "domain", id });
@@ -59,17 +75,34 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         await applyProjectRoadmapPatch(projectKey, [
           { op: "update_milestone", milestoneId, fields: { status: "completed" } },
         ], { allowCompletion: true });
-        const projectDir = await resolveProjectDirectory(projectKey);
+        markedCompleted = true;
         const branch = (await execFileAsync("git", ["branch", "--show-current"], { cwd: projectDir })).stdout.trim();
         if (!branch) throw new RoadmapError("无法确定当前 Git 分支");
-        await execFileAsync("git", ["add", "-A", "--", ".", ":(exclude).Superwork/layouts/**"], { cwd: projectDir });
+        await execFileAsync("git", ["add", "--", ...documentPaths], { cwd: projectDir });
         await execFileAsync("git", ["commit", "-m", milestone.title], { cwd: projectDir });
         const commit = (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: projectDir })).stdout.trim();
+        createdCommit = commit;
         await execFileAsync("git", ["push", "--no-follow-tags", "origin", `HEAD:refs/heads/${branch}`], { cwd: projectDir });
         const remote = (await execFileAsync("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`], { cwd: projectDir })).stdout.trim().split(/\s+/u)[0];
         if (remote !== commit) throw new RoadmapError("GitHub 分支未指向本次里程碑提交");
         return result({ milestoneId, status: "completed", reports, commit, branch });
-      } catch (error) { return errorResult(error); }
+      } catch (error) {
+        const rollbackErrors = [];
+        if (createdCommit && projectDir) {
+          try {
+            const head = (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: projectDir })).stdout.trim();
+            if (head === createdCommit) await execFileAsync("git", ["reset", "--soft", "HEAD^"], { cwd: projectDir });
+          } catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
+        }
+        if (markedCompleted && projectDir) {
+          try {
+            await applyProjectRoadmapPatch(projectKey, [{ op: "update_milestone", milestoneId, fields: { status: "current" } }]);
+          } catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
+        }
+        return errorResult(rollbackErrors.length
+          ? new Error(`${error instanceof Error ? error.message : String(error)}；恢复未完成状态失败：${rollbackErrors.join("；")}`)
+          : error);
+      }
     },
   );
   server.registerTool(

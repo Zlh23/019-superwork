@@ -301,6 +301,12 @@
         "title": "保持暂停里程碑的任务状态一致",
         "details": "暂停里程碑时将进行中任务退回计划，保留任务详情与验收证据，使当前任务约束保持有效。",
         "status": "completed"
+      },
+      {
+        "id": "align-agent-milestone-workflow",
+        "title": "对齐 Agent 里程碑完成与并行流程",
+        "details": "统一并行当前里程碑的 Agent 规则、工作台切换行为及 GitHub 保存失败恢复，避免错误完成或混入无关变更。",
+        "status": "completed"
       }
     ]
   },
@@ -320,7 +326,8 @@
         "simplify-milestone-reader",
         "reliable-github-releases",
         "switchable-milestone-focus",
-        "pause-active-task-consistency"
+        "pause-active-task-consistency",
+        "align-agent-milestone-workflow"
       ],
       "tasks": [
         {
@@ -1250,6 +1257,66 @@
           "acceptanceEvidence": [
             "暂停操作在同一批 Roadmap 更新中将关联的进行中任务退回计划，再将里程碑设为暂停。既有任务详情和验收证据不被清除。",
             "Roadmap 自动回归 6/6 通过。ProjectData 11/11 通过，Run ID 1686f5cc-630b-42c0-9ec8-44bd8c94db8c。WorkspaceLayout 2/2 通过，Run ID 653e036f-f816-421e-b54c-7a573fe73722。前后端 TypeScript 检查通过。"
+          ]
+        },
+        {
+          "id": "fix-milestone-workflow-mismatches",
+          "title": "修复里程碑流程的三处不一致",
+          "details": "同步 GitHub Delivery Skill 的并行规则；修正设为当前时误暂停其他当前项；让测试后保存流程只标记在远端验证成功后完成，且保存提交只含已完成里程碑对应的范围。",
+          "milestoneIds": [
+            "align-agent-milestone-workflow"
+          ],
+          "acceptanceCriteria": [
+            "Agent Skills 明确多个 current milestone 可并行，进行中 task 必须关联 current milestone。",
+            "设置 milestone 为 current 不会自动暂停其他 current milestone。",
+            "测试失败、commit/push/远端核验失败时 milestone 保持未完成。",
+            "提交不会自动 stage 未关联的工作树改动。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "GitHub Delivery Skill 已改为支持多个当前里程碑及进行中任务归属规则。工作台将目标设为当前时不再自动暂停其他当前里程碑。",
+            "complete_project_milestone 先检查工作树。Agent 必须预先暂存本次验收的源码改动，完成入口只暂存关联任务文档与 Roadmap。提交、推送或远端核验失败时，工具软重置本次本地提交并把里程碑恢复为当前。",
+            "后端与前端 TypeScript 检查通过。Roadmap 与工作台定向回归 13/13 通过。ProjectValidation Domain 5/5 通过，Run ID 7178fa2c-7af8-49e8-b450-54ffeb3feb90。里程碑完成入口将再运行 AgentSkills、WorkspaceLayout、ProjectData、ProjectValidation 四个 Domain 的验收。"
           ]
         }
       ]

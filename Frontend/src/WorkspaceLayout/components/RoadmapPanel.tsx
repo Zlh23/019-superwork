@@ -233,10 +233,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
         }
       }
     }
-    if (status === "current") {
-      const current = roadmap?.document.roadmap.milestones.find(item => item.status === "current");
-      if (current && current.id !== milestone.id) changes.push({ op: "update_milestone", milestoneId: current.id, fields: { status: "paused" } });
-    }
     changes.push({ op: "update_milestone", milestoneId: milestone.id, fields: { status } });
     try {
       const response = await fetch("/api/mcp", {

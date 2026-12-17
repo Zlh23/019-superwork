@@ -11,8 +11,8 @@ The explicit GitHub operation, repository identity, requested version/tag, and c
 
 ## Milestone checkpoint
 
-1. Inspect the configured GitHub remote, branch, working tree and current Plan. Work on one active milestone at a time.
-2. Finish the milestone's tasks, synchronize affected Superwork documents through MCP, and run the relevant checks locally. Record results and mark the tasks and milestone complete through MCP after acceptance. Keep unrelated unfinished changes out of the checkpoint.
+1. Inspect the configured GitHub remote, branch, working tree and current Plan. Multiple milestones may be current at once. Every in-progress task must belong to a current milestone.
+2. Finish the milestone's tasks, synchronize affected Superwork documents through MCP, run the relevant checks locally, and stage only the accepted checkpoint changes. Use the milestone completion action to rerun its task Domain tests and save the checkpoint.
 3. Create one ordinary Git commit with the exact milestone title as its subject. Push it to the configured branch and verify that the remote branch contains the commit. Proceed to the next milestone only after verification. Report the commit and destination. Keep Git Tags for explicit version releases.
 
 ## Version Tag
