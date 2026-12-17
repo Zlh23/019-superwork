@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { applyProjectRoadmapPatch, listGitHubLaunchVersions, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap, readProjectMilestone, readProjectTask, listProjectRoadmapTasks } from "./roadmapService";
+import { applyProjectRoadmapPatch, listGitHubLaunchVersions, publishProjectRelease, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap, readProjectMilestone, readProjectTask, listProjectRoadmapTasks } from "./roadmapService";
 import { projectMilestoneSchema, launchPlanTaskSchema } from "./roadmapContract";
 import { runProjectTests } from "../ProjectValidation/testRunService";
 import { resolveProjectDirectory } from "./localWorkspaceData";
@@ -35,6 +35,17 @@ function errorResult(error: unknown) {
 }
 
 export function registerProjectRoadmapMcpTools(server: McpServer): void {
+  server.registerTool("publish_project_release", {
+    title: "发布当前版本",
+    description: "用户要求发布时，验收当前本地候选提交并推送当前 Plan 的 GitHub Tag。远端核对通过后推进本地小版本并清理已归档的完成记录。",
+    inputSchema: z.object({ projectKey: z.string().min(1) }).strict(),
+  }, async ({ projectKey }) => {
+    if (projectsSavingCheckpoint.has(projectKey)) return errorResult(new RoadmapError("项目正在执行 Git 保存操作"));
+    projectsSavingCheckpoint.add(projectKey);
+    try { return result(await publishProjectRelease(projectKey)); }
+    catch (error) { return errorResult(error); }
+    finally { projectsSavingCheckpoint.delete(projectKey); }
+  });
   server.registerTool(
     "complete_project_milestone",
     {

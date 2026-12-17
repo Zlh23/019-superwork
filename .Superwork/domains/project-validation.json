@@ -444,19 +444,19 @@
       "sections": [
         {
           "title": "里程碑保存点与版本 Tag",
-          "contentMarkdown": "完成里程碑前，完成关联任务、同步文档并通过关联 Domain 的本机测试。完成操作统一收集项目中 Git 可提交的工作区改动，以里程碑全名形成普通提交，推送当前分支并核对远端，供后续回查。Git Tag 按用户明确要求和版本发布流程执行。"
+          "contentMarkdown": "普通里程碑存档以对应本机验收为准。发布版本时调用 publish_project_release。Tag 指向通过本机验收的当前候选提交。"
         },
         {
           "title": "版本递进与计划清理",
-          "contentMarkdown": "默认 Alpha 版本按 `alpha-M.m` 递增小版本，例如最新 `alpha-2.5` 后候选为 `alpha-2.6`；用户明确指定的自定义 Tag 名优先。Tag 发布后，小版本从活动 Plan 清除已完成任务，保留未完成任务与项目里程；大版本递进清空旧里程与任务。Git Tag 中保存的 Roadmap/Plan 快照作为历史记录。该规则适用于所有使用 Superwork 的项目。"
+          "contentMarkdown": "发布的是当前本地 Plan 的 Tag。GitHub Tag 保留发布时的 Roadmap 和 Plan。远端核对成功后，本地候选小版本号加一，例如 alpha-2.10 发布后本地进入 alpha-2.11，并清理已归档的完成里程碑及任务、保留未完成工作。自定义 Tag 继续采用最新 Alpha 序列确定下一默认候选。"
         },
         {
           "title": "发布前检查",
-          "contentMarkdown": "发布检查从当前 Git 与 Plan 读取最近已发布 Tag 及 commit、当前候选 Tag、HEAD/candidate commit 和工作树状态（tracked 未提交改动及 untracked 文件），再针对拟发布的精确 commit 执行项目要求的发布检查。报告必须记录实际 sourceRevision/精确 commit；已发布基线报告只证明对应旧快照，不能替代当前候选结果。dirty candidate 可用于迭代验收，但不能作为 Tag 发布门禁证据。"
+          "contentMarkdown": "发布命令检查当前工作区与候选提交，运行本机项目自动测试。验收结果必须属于拟发布的提交，发布前再次确认工作区和提交未变化。"
         },
         {
           "title": "放行条件与发布证据",
-          "contentMarkdown": "只有工作树没有 tracked 未提交改动和 untracked 文件、项目要求的检查成功、报告完整且没有失败或未测用例，并且每份发布门禁报告的 commit 与拟打 Tag 的 commit 完全一致时，才报告准备就绪。准备就绪后停止并等待用户明确确认；未获确认不得创建或推送 Tag。发布操作记录实际使用的 Tag、提交和检查结果；Tag 快照保留该版本的里程与任务状态。"
+          "contentMarkdown": "只有工作区干净且当前候选提交的本机项目测试通过时，发布命令才创建和推送当前 Tag。远端核对成功后推进本地 Plan。发布回执包含 Tag、提交、Run ID 与本地清理结果。"
         }
       ]
     }

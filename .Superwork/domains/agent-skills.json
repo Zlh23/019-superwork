@@ -19,7 +19,7 @@
         },
         {
           "title": "版本发布流程",
-          "contentMarkdown": "用户单独要求发布版本时，按 superwork-flow-release 确认本机验收通过的候选提交与拟发布 Tag。用户后续明确确认后创建、推送并核对 Tag。Tag 推送成功后通过 MCP 更新当前 Plan：默认 Alpha 小版本加一，移除已完成任务并保留未完成任务和里程碑。用户明确递进大版本时清空旧活动里程与任务。自定义 Tag 不改变默认 Alpha 序列。"
+          "contentMarkdown": "用户明确要求发布当前版本时，调用 publish_project_release。MCP 使用当前本地 Plan 的 Tag 完成本机验收、发布和远端核对。GitHub Tag 保留发布时的里程碑与任务。成功后本地小版本加一，移除已归档的完成项并保留未完成工作。"
         },
         {
           "title": "新会话接手",

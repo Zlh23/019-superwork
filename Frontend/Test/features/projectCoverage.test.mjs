@@ -100,9 +100,9 @@ superworkTest(
     assert.match(router, /Before changing project code, confirm a current Plan task attached to a milestone/u);
     assert.match(router, /Documentation-only changes, including project records, can be made directly/u);
     assert.match(router, /milestone checkpoint in `superwork-action-github-delivery`/u);
-    assert.match(router, /version Tag uses `superwork-flow-release`[^\n]*wait for the user's explicit confirmation/u);
+    assert.match(router, /An explicit user request to publish the current version authorizes `publish_project_release`/u);
     assert.match(implementation, /update its persistent record through Superwork MCP/u);
-    assert.match(implementation, /only a subsequent explicit user confirmation authorizes publication/u);
+    assert.match(implementation, /For an explicit request to publish the current version, call the `publish_project_release` MCP tool/u);
   },
 );
 

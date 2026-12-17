@@ -14,7 +14,7 @@ import type { CurrentTestStatus, TestCaseResult, TestRunScope, TestRunSummary } 
 const TestWindow = lazy(() => import("../../ProjectTestView/components/TestWindow").then(module => ({ default: module.TestWindow })));
 
 type RoadmapResponse = { document: RoadmapDocument; error?: string };
-type VersionListResponse = { repository: string; currentTag?: string; publishedCurrentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
+type VersionListResponse = { repository: string; currentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
 type VersionPlanResponse = { tag: string; commit: string; url: string; launchPlan: LaunchPlan | null; milestones: ProjectMilestone[]; hasSnapshot: boolean; hasLaunchPlan: boolean; error?: string };
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
 export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget, readerTarget, readerTaskId, onSelectTask }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null; readerTarget: HTMLDivElement | null; readerTaskId?: string; onSelectTask: (task: CurrentVersionTask) => void }) {
@@ -28,7 +28,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const [earlierVersionsError, setEarlierVersionsError] = useState("");
   const [versionPlan, setVersionPlan] = useState<VersionPlanResponse | null>(null);
   const [resolvedCurrentTag, setResolvedCurrentTag] = useState<string | null>(null);
-  const [publishedCurrentTag, setPublishedCurrentTag] = useState<string | null>(null);
   const [selected, setSelected] = useState("current");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -135,7 +134,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
         if (!response.ok) throw new Error(body.error || "读取上一版本失败");
         if (active) {
           setResolvedCurrentTag(body.currentTag ?? null);
-          setPublishedCurrentTag(body.publishedCurrentTag ?? null);
           setVersions(body.versions ?? []);
           setHasEarlierVersions(Boolean(body.hasEarlierVersions));
           setVersionsError("");
@@ -209,10 +207,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const currentPlan = roadmap?.document.launchPlans.current;
   const currentPlanForDisplay = currentPlan ? {
     ...currentPlan,
-    tag: resolvedCurrentTag ?? currentPlan.tag,
-    tasks: currentPlan.tag && publishedCurrentTag === currentPlan.tag
-      ? currentPlan.tasks.filter(task => task.status !== "completed")
-      : currentPlan.tasks,
+    tag: currentPlan.tag ?? resolvedCurrentTag ?? undefined,
   } : currentPlan;
   const launchPlanToShow = selected === "current" ? currentPlanForDisplay : (selectedTag ? activeVersionPlan?.launchPlan : null);
   const milestonesToShow = selected === "current" ? roadmapContent?.milestones : activeVersionPlan?.milestones;

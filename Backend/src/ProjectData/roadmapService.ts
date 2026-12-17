@@ -91,11 +91,24 @@ async function readRoadmapDocument(target: string): Promise<RoadmapDocument> {
   }
 }
 
+async function saveRoadmapDocument(target: string, document: RoadmapDocument) {
+  const serialized = `${JSON.stringify(document, null, 2)}\n`;
+  if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 10 MiB");
+  const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await writeFile(temp, serialized, "utf8");
+    await rename(temp, target);
+  } catch (error) {
+    throw new RoadmapError(`保存 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
+  }
+}
+
 export async function readProjectRoadmap(projectKey: string, options: { refreshTags?: boolean; localOnly?: boolean } = {}) {
   const document = await enqueue(projectKey, async () => {
     const target = await resolveRoadmapTarget(projectKey);
     return readRoadmapDocument(target);
   });
+  if (options.localOnly) return { projectKey, path: ROADMAP_PATH, document };
   const tags = options.refreshTags ? await tryFetchGitHubTagRefs(projectKey) : cachedGitHubTagRefs(projectKey);
   if (!tags && !options.localOnly) void fetchGitHubTagRefs(projectKey).catch(() => undefined);
   return { projectKey, path: ROADMAP_PATH, document: tags ? normalizeReleasedLaunchPlan(document, tags.versions) : document };
@@ -260,17 +273,89 @@ function incrementAlphaVersion(tag?: string): string {
 }
 
 function normalizeReleasedLaunchPlan(document: RoadmapDocument, versions: RemoteTag[]): RoadmapDocument {
+  if (document.launchPlans.current.tag) return document;
   const next = structuredClone(document);
-  const plan = next.launchPlans.current;
-  const latestAlpha = latestAlphaVersion(versions)?.tag;
-  const publishedTag = plan.tag && versions.some(version => version.tag === plan.tag);
-  if (publishedTag) {
-    plan.tag = incrementAlphaVersion(latestAlpha ?? plan.tag);
-    plan.tasks = plan.tasks.filter(task => task.status !== "completed");
-  } else if (!plan.tag || (/^alpha-\d+\.\d+$/u.test(plan.tag) && latestAlpha && compareVersionTags(plan.tag, latestAlpha) <= 0)) {
-    plan.tag = incrementAlphaVersion(latestAlpha);
-  }
+  next.launchPlans.current.tag = incrementAlphaVersion(latestAlphaVersion(versions)?.tag);
   return next;
+}
+
+export async function finalizeProjectRelease(projectKey: string, tag: string, commit: string) {
+  const { repository, versions } = await fetchGitHubTagRefsUncached(projectKey);
+  if (versions.find(version => version.tag === tag)?.commit !== commit) {
+    throw new RoadmapError("GitHub Tag 尚未指向发布提交", "GITHUB_ERROR");
+  }
+  const published = await readHistoricalRoadmap(projectKey, commit, repository);
+  if (published?.launchPlans.current.tag !== tag) {
+    throw new RoadmapError("已发布提交的 Plan 与 Tag 不一致");
+  }
+  const nextTag = incrementAlphaVersion(/^alpha-\d+\.\d+$/u.test(tag) ? tag : latestAlphaVersion(versions)?.tag);
+  return enqueue(projectKey, async () => {
+    const target = await resolveRoadmapTarget(projectKey);
+    const document = await readRoadmapDocument(target);
+    const plan = document.launchPlans.current;
+    if (plan.tag === nextTag) return { tag, nextTag, removedMilestones: 0, removedTasks: 0 };
+    if (plan.tag !== tag) throw new RoadmapError("本地当前 Plan 已切换版本");
+
+    const archivedMilestones = new Set(published.roadmap.milestones.filter(item => item.status === "completed").map(item => item.id));
+    const archivedTasks = new Set(published.launchPlans.current.tasks.filter(item => item.status === "completed").map(item => item.id));
+    const removing = new Set(document.roadmap.milestones
+      .filter(item => item.status === "completed" && archivedMilestones.has(item.id)).map(item => item.id));
+    const remainingTasks = plan.tasks.filter(task => task.status !== "completed" || !archivedTasks.has(task.id));
+    for (const task of remainingTasks) {
+      if (task.status !== "completed" && task.milestoneIds.every(id => removing.has(id))) {
+        const milestone = document.roadmap.milestones.find(item => item.id === task.milestoneIds[0])!;
+        milestone.status = "planned";
+        removing.delete(milestone.id);
+      }
+    }
+    const removedTasks = plan.tasks.length - remainingTasks.length;
+    document.roadmap.milestones = document.roadmap.milestones.filter(item => !removing.has(item.id));
+    plan.milestoneIds = plan.milestoneIds.filter(id => !removing.has(id));
+    plan.tasks = remainingTasks.map(task => ({ ...task, milestoneIds: task.milestoneIds.filter(id => !removing.has(id)) }))
+      .filter(task => task.milestoneIds.length);
+    plan.tag = nextTag;
+    await saveRoadmapDocument(target, parseRoadmapDocument(document));
+    tagRefCache.delete(projectKey);
+    versionCache.delete(projectKey);
+    return { tag, nextTag, removedMilestones: removing.size, removedTasks: removedTasks + remainingTasks.length - plan.tasks.length };
+  });
+}
+
+export async function publishProjectRelease(projectKey: string) {
+  const projectDir = await resolveProjectDirectory(projectKey);
+  const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+  const tag = document.launchPlans.current.tag;
+  if (!tag) throw new RoadmapError("当前 Plan 尚未指定发布 Tag");
+  const commit = (await git(projectDir, ["rev-parse", "HEAD"])).stdout.trim();
+  const { versions } = await fetchGitHubTagRefsUncached(projectKey);
+  const existing = versions.find(version => version.tag === tag);
+  if (existing) {
+    if (existing.commit !== commit) throw new RoadmapError("GitHub 上的当前 Tag 指向其他提交", "GITHUB_ERROR");
+    return { ...await finalizeProjectRelease(projectKey, tag, commit), commit };
+  }
+
+  const assertCandidate = async () => {
+    const [{ stdout: status }, { stdout: head }] = await Promise.all([
+      git(projectDir, ["status", "--porcelain"]),
+      git(projectDir, ["rev-parse", "HEAD"]),
+    ]);
+    if (status.trim() || head.trim() !== commit) throw new RoadmapError("发布候选提交已变化或工作区有未提交改动");
+  };
+  await assertCandidate();
+  const { runProjectTests } = await import("../ProjectValidation/testRunService");
+  const report = await runProjectTests(projectKey, { kind: "project" });
+  if (report.state !== "passed" || report.commit !== commit) {
+    throw new RoadmapError(`发布候选的本机测试未通过。Run ID ${report.runId}`);
+  }
+  await assertCandidate();
+
+  const ref = `refs/tags/${tag}`;
+  const localCommit = await git(projectDir, ["rev-parse", "--verify", `${ref}^{commit}`])
+    .then(result => result.stdout.trim(), () => null);
+  if (localCommit && localCommit !== commit) throw new RoadmapError("本地同名 Tag 指向其他提交");
+  if (!localCommit) await git(projectDir, ["tag", "-a", "-m", `Release ${tag}`, "--", tag, commit]);
+  await git(projectDir, ["push", "--no-follow-tags", "origin", ref]);
+  return { ...await finalizeProjectRelease(projectKey, tag, commit), commit, runId: report.runId };
 }
 
 export async function findPreviousGitHubLaunchVersion(projectKey: string, currentTag: string) {
@@ -614,15 +699,7 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Arra
       }
     }
 
-    const serialized = `${JSON.stringify(next, null, 2)}\n`;
-    if (Buffer.byteLength(serialized, "utf8") > MAX_ROADMAP_BYTES) throw new RoadmapError("Roadmap 文件不能超过 10 MiB");
-    const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
-    try {
-      await writeFile(temp, serialized, "utf8");
-      await rename(temp, target);
-    } catch (error) {
-      throw new RoadmapError(`保存 Roadmap 失败：${error instanceof Error ? error.message : String(error)}`, "PATH_ERROR");
-    }
+    await saveRoadmapDocument(target, next);
     return {
       projectKey,
       ok: true,

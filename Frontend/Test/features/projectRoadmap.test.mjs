@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   applyProjectRoadmapPatch,
+  finalizeProjectRelease,
   listEarlierGitHubLaunchVersions,
   listGitHubLaunchVersions,
   listPreviousGitHubLaunchVersion,
@@ -209,6 +210,60 @@ test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", 
   assert.equal(historical.launchPlan.overview, "Version 1.2.0 snapshot");
   assert.equal(historical.launchPlan.tasks[0].title, "Add structured data");
   assert.deepEqual(historical.milestones.map(item => item.id), ["build-workbench"]);
+});
+
+test("Published Tag keeps its completed milestones while the next local Plan drops them", async t => {
+  const { root, projectKey, projectDir } = await useFixture(t, "release-archive", "fixture-release-archive");
+  const bin = path.join(root, "bin");
+  const previousPath = process.env.PATH;
+  const previousFetch = globalThis.fetch;
+  const refs = path.join(root, "refs");
+  const commit = "b".repeat(40);
+  const tag = "alpha-2.10";
+  const snapshot = structuredClone(initialDocument);
+  const plan = snapshot.launchPlans.current;
+  plan.tag = tag;
+  snapshot.roadmap.milestones[0].status = "completed";
+  snapshot.roadmap.milestones.push({ id: "continue", title: "Continue", details: "", status: "paused" });
+  plan.milestoneIds.push("continue");
+  plan.tasks[0].status = "completed";
+  plan.tasks.push({ ...plan.tasks[0], id: "carry-forward", status: "planned", milestoneIds: ["build-workbench", "continue"] });
+  const roadmap = path.join(projectDir, ".Superwork", "roadmap.json");
+  await writeFile(roadmap, JSON.stringify(snapshot));
+  await writeFile(refs, "");
+  await mkdir(bin);
+  const script = [
+    "#!/bin/sh",
+    'case "$*" in',
+    '  *"remote get-url origin"*) printf "%s\\n" "git@github.com:owner/repo.git" ;;',
+    `  *"ls-remote --tags origin"*) cat "${refs}" ;;`,
+    "  *) exit 1 ;;",
+    "esac",
+  ].join("\n");
+  await writeFile(path.join(bin, "git"), script, { mode: 0o755 });
+  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
+  globalThis.fetch = async () => new Response(JSON.stringify(snapshot));
+  t.after(() => {
+    globalThis.fetch = previousFetch;
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+
+  await assert.rejects(finalizeProjectRelease(projectKey, tag, commit), /尚未指向发布提交/u);
+  assert.deepEqual(JSON.parse(await readFile(roadmap, "utf8")), snapshot);
+  await writeFile(refs, `${commit} refs/tags/${tag}\n`);
+  assert.deepEqual(await finalizeProjectRelease(projectKey, tag, commit), {
+    tag, nextTag: "alpha-2.11", removedMilestones: 1, removedTasks: 1,
+  });
+  const local = JSON.parse(await readFile(roadmap, "utf8"));
+  assert.deepEqual(local.roadmap.milestones.map(item => item.id), ["continue"]);
+  assert.deepEqual(local.launchPlans.current.milestoneIds, ["continue"]);
+  assert.deepEqual(local.launchPlans.current.tasks.map(task => [task.id, task.milestoneIds]), [["carry-forward", ["continue"]]]);
+  assert.equal(local.launchPlans.current.tag, "alpha-2.11");
+  const history = await readGitHubLaunchPlan(projectKey, tag);
+  assert.deepEqual(history.milestones, snapshot.roadmap.milestones);
+  assert.deepEqual(history.launchPlan.tasks, plan.tasks);
+  assert.equal((await finalizeProjectRelease(projectKey, tag, commit)).removedMilestones, 0);
 });
 
 test("default history lookup reads one prior Tag summary; older Tags have no plans read until selected", async t => {

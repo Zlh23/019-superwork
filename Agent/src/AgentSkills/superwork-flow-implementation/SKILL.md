@@ -16,7 +16,7 @@ description: Implements an authorized Superwork project change while keeping the
 7. If a check exposes a defect, return to the relevant record/source step, fix it, and rerun affected checks.
 8. For code work, update its persistent record through Superwork MCP with the implementation summary, collected evidence, and remaining work. Use the applicable implementation checks to decide whether to close the task. Report the UI review as a user check until the user has confirmed it.
 
-For remote writes, apply the target project's own gate to every new target and file list: preview first, verify the exact destination and files, and execute only when the current user conversation authorizes that destination and list. This preview gate applies to the write, not unrelated read-only diagnosis. Publication follows the two-stage release Skill; a request or Agent assertion can authorize preparation but only a subsequent explicit user confirmation authorizes publication.
+For new deployment destinations, preview and verify the destination and file list against the user's authorization. For an explicit request to publish the current version, call the `publish_project_release` MCP tool.
 
 ## Outcome-based acceptance
 

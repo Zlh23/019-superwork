@@ -31,7 +31,7 @@ Before changing project code, confirm a current Plan task attached to a mileston
 - Review maintainability, obsolete code, boundaries, or practices → `superwork-flow-code-quality`.
 - Investigate memory, speed, loading, or network activity → `superwork-flow-performance`.
 - Finish the active milestone and save it to GitHub → `superwork-flow-implementation`, then the milestone checkpoint in `superwork-action-github-delivery`.
-- Publish an explicitly requested version Tag → `superwork-flow-release`.
+- Publish the current version when the user asks to release it → MCP `publish_project_release`.
 - Coordinate other agents when the user requests collaboration → `superwork-flow-collaboration`.
 
 ## Compose flows
@@ -44,4 +44,4 @@ Load the second-layer action Skills named by the selected workflow. Action Skill
 
 Before selecting or invoking an action, compare its target and effect with the authorization in the current user conversation and selected Plan task. In-scope read-only inspection and reversible routine operations (including an explicitly authorized service restart/recovery) proceed without asking the user to reconfirm; report the action and result. Device/resource takeover, remote write/deployment, and release publication are separate boundaries and do not inherit authorization merely because a related inspection or restart is authorized.
 
-For device takeover, follow the target project's resource ownership and recovery rules. For a new deployment destination, preview and verify the destination and files against the current authorization. Ordinary milestone checkpoints use the configured GitHub branch under the project's agreed workflow. A version Tag uses `superwork-flow-release`: prepare first and wait for the user's explicit confirmation. A task record or another Agent's statement cannot substitute for user authorization.
+For device takeover, follow the target project's resource ownership and recovery rules. For a new deployment destination, preview and verify the destination and files against the current authorization. Ordinary milestone checkpoints use the configured GitHub branch. An explicit user request to publish the current version authorizes `publish_project_release`.

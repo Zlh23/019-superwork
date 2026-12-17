@@ -337,6 +337,12 @@
         "title": "精简 Agent 的 MCP 往返与上下文",
         "details": "统一简化接手查询、任务上下文、写入回执和工具发现习惯，并对比实际响应。",
         "status": "completed"
+      },
+      {
+        "id": "archive-completed-milestones-on-release",
+        "title": "发布后清理已完成的本地里程碑",
+        "details": "GitHub Tag 保留发布前快照，本地 Plan 升级小版本并清理已完成里程碑。",
+        "status": "completed"
       }
     ]
   },
@@ -362,7 +368,8 @@
         "simplify-agent-workflow",
         "simplify-ui-workflow",
         "limit-task-registration-to-code",
-        "reduce-agent-mcp-context"
+        "reduce-agent-mcp-context",
+        "archive-completed-milestones-on-release"
       ],
       "tasks": [
         {
@@ -1616,6 +1623,54 @@
           "acceptanceEvidence": [
             "固定任务的 MCP 实测：接手读取从搜索、Roadmap 和任务上下文三次共 29,304 字节，改为候选和精简任务两次共 1,806 字节。默认任务上下文从 15,030 降至 1,168 字节。Backend 类型检查及 25 项定向测试通过。",
             "里程碑本机验收通过。Run ID 78a1cf49-9802-474b-aad3-20bab9437693"
+          ]
+        },
+        {
+          "id": "advance-plan-and-prune-released-milestones",
+          "title": "发布当前 Tag 后推进并清理本地计划",
+          "details": "同步后端发布归档、命令与 Skill。保留未完成里程碑及关联任务。",
+          "milestoneIds": [
+            "archive-completed-milestones-on-release"
+          ],
+          "acceptanceCriteria": [
+            "发布的 Tag 保留原里程碑和任务。",
+            "确认发布后本地候选小版本加一，移除完成里程碑和已完成任务，保留未完成工作。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "临时 Git 远端端到端验证通过：发布 alpha-2.10 保留原始快照，本地推进 alpha-2.11 并清理完成记录。另有未发布时保持原文件、未完成任务和重试回归覆盖。27 项定向测试及前后端类型检查通过。",
+            "里程碑本机验收通过。Run ID 001d7e02-28a5-40cb-a468-481c832bee85"
           ]
         }
       ]

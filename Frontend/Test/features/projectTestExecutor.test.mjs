@@ -7,6 +7,7 @@ import path from "node:path";
 import { selectTaskTests, recordObservation, ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
 import { captureTestSourceFingerprints } from "../../../Backend/src/ProjectValidation/testSourceState.ts";
 import { readProjectMap } from "../../../Backend/src/ProjectData/documentWriteService.ts";
+import { publishProjectRelease } from "../../../Backend/src/ProjectData/roadmapService.ts";
 import { superworkTest } from "../testKit.mjs";
 
 async function createFixture(root, key, mode = "pass", catalogMode = "present") {
@@ -70,6 +71,64 @@ async function createFixture(root, key, mode = "pass", catalogMode = "present") 
   }));
   return { projectRoot, reportDirectory: path.resolve("test-results/superwork-runs", key) };
 }
+
+superworkTest(
+  { testId: "test-project-publish-and-prune", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "发布入口实际创建并推送 Tag；历史提交保留已完成里程碑，本地 Plan 在验证后递进并清理。" },
+  import.meta.url,
+  "release publishes the current candidate and prunes only the local Plan",
+  async t => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "superwork-release-"));
+    const key = `release-${randomUUID()}`;
+    const { projectRoot, reportDirectory } = await createFixture(root, key);
+    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
+    const previousPath = process.env.PATH;
+    t.after(async () => {
+      process.env.PATH = previousPath;
+      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
+      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
+      await rm(reportDirectory, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true });
+    });
+    process.env.SUPERWORK_PROJECTS_ROOT = root;
+    const gitBinary = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const git = (args, cwd = projectRoot) => execFileSync(gitBinary, args, { cwd, encoding: "utf8" }).trim();
+    const bare = path.join(root, "remote.git");
+    git(["init", "--quiet", "--bare", bare], root);
+    git(["init", "--quiet"]);
+    git(["remote", "add", "origin", bare]);
+    const milestone = { id: "done", title: "Done", details: "", status: "completed" };
+    const snapshot = { schemaVersion: 6, roadmap: { milestones: [milestone] }, launchPlans: {
+      current: { tag: "alpha-2.10", summary: "Release", overview: "", milestoneIds: ["done"], tasks: [] },
+    } };
+    const roadmap = path.join(projectRoot, ".Superwork", "roadmap.json");
+    await writeFile(roadmap, JSON.stringify(snapshot));
+    git(["add", "-A"]);
+    git(["-c", "user.email=fixture@example.invalid", "-c", "user.name=Fixture", "commit", "--quiet", "-m", "Release candidate"]);
+    git(["config", "user.email", "fixture@example.invalid"]);
+    git(["config", "user.name", "Fixture"]);
+    const bin = path.join(root, "bin");
+    await mkdir(bin);
+    await writeFile(path.join(bin, "git"), [
+      "#!/bin/sh",
+      'case "$*" in',
+      '  *"remote get-url origin"*) printf "%s\\n" "https://github.com/owner/repo.git" ;;',
+      `  *) exec "${gitBinary}" "$@" ;;`,
+      "esac",
+    ].join("\n"), { mode: 0o755 });
+    process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
+
+    const result = await publishProjectRelease(key);
+    assert.equal(result.tag, "alpha-2.10");
+    assert.equal(result.nextTag, "alpha-2.11");
+    assert.equal(result.removedMilestones, 1);
+    assert.ok(result.runId);
+    assert.equal(git(["rev-parse", "refs/tags/alpha-2.10^{commit}"], bare), result.commit);
+    assert.deepEqual(JSON.parse(git(["show", "refs/tags/alpha-2.10:.Superwork/roadmap.json"], bare)), snapshot);
+    const current = JSON.parse(await readFile(roadmap, "utf8"));
+    assert.equal(current.launchPlans.current.tag, "alpha-2.11");
+    assert.deepEqual(current.roadmap.milestones, []);
+  },
+);
 
 superworkTest(
   { testId: "test-interface-project-validation-project-executor-scopes", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "Interface、Domain、Environment 与 Project 范围分别运行所选项目目录中绑定的测试，并返回完整通过报告。" },
