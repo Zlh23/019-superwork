@@ -13,22 +13,21 @@ For a new conversation, load `superwork-action-project-context` first. With a kn
 
 Follow the original task and its references directly. Do not create or require a handoff summary, file, or prior conversation. If several candidates still fit after reading their details, ask which task the user means before making changes.
 
-## Confirm a task before changing the project
+## Confirm a task before changing code
 
-Before changing source, configuration, documentation, or project records, confirm a current Plan task attached to a milestone. An explicit request to record a finding is a project record change.
+Before changing project code, confirm a current Plan task attached to a milestone. Documentation-only changes, including project records, can be made directly.
 
 - Reuse a matching unfinished task and record the new request there. Otherwise add a task under a matching unfinished milestone. If there is no suitable milestone, add the milestone and its first task in one Roadmap patch.
 - Record the change's scope and completion criteria, reusing the existing task details when they already cover the request.
 - Write the conclusion and evidence back to the same task. Synchronize affected Superwork documents. Keep the task open when acceptance still needs evidence.
-- If MCP cannot confirm or register a task, report the blocker. Projects without Superwork records first use the authorized document bootstrap flow.
+- If a code task cannot be confirmed or registered, report the blocker for the code change. Projects without Superwork records can use the document bootstrap flow.
 
 ## Route by intent
 
-- Change behavior, documents, or code → `superwork-flow-implementation`.
+- Change behavior, UI, documents, or code → `superwork-flow-implementation`.
 - Create Superwork records for an existing codebase with no `.Superwork/project.json` → `superwork-flow-implementation`, then load `superwork-action-project-document-bootstrap`.
 - Inspect alignment between records, relationships, callers, and source → `superwork-flow-maintenance-review`.
 - Explore options or agree on a durable direction → `superwork-flow-design-planning`.
-- Fix a visible interaction or layout problem → `superwork-flow-ui-repair`.
 - Review maintainability, obsolete code, boundaries, or practices → `superwork-flow-code-quality`.
 - Investigate memory, speed, loading, or network activity → `superwork-flow-performance`.
 - Finish the active milestone and save it to GitHub → `superwork-flow-implementation`, then the milestone checkpoint in `superwork-action-github-delivery`.
@@ -37,7 +36,7 @@ Before changing source, configuration, documentation, or project records, confir
 
 ## Compose flows
 
-Use the implementation flow after a review finds a fix and the user asks to resolve it. Use design planning before implementation when the user asks to agree on an approach. Use release only after implementation and required evidence are complete. A screenshot or browser issue adds the screenshot QA action; it does not replace the relevant project workflow.
+Use the implementation flow when the user asks to fix a finding. Use design planning when the user asks to agree on an approach. Use release after implementation and required evidence are complete. Treat a supplied UI screenshot as context for the requested change. The user checks the resulting interface in actual use.
 
 Load the second-layer action Skills named by the selected workflow. Action Skills define how to perform an operation; this router only selects and sequences workflows.
 

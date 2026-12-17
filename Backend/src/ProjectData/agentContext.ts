@@ -21,30 +21,35 @@ function preview(value: string, size = 600) {
   return { text: value.slice(0, size), truncated: value.length > size };
 }
 
-export async function readTaskContext(projectKey: string, taskId: string) {
+export async function readTaskContext(projectKey: string, taskId: string, include: readonly ("documents" | "tests" | "evidence")[] = []) {
   const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
   const plan = document.launchPlans.current;
   const record = plan.tasks.find(t => t.id === taskId);
   if (!record) throw new RoadmapError(`找不到当前任务: ${taskId}`, "NOT_FOUND");
   const { acceptanceEvidence, ...task } = record;
-  const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
-  const documents = task.relatedDocuments.map(target => {
+  const base = {
+    projectKey, task,
+    milestones: document.roadmap.milestones.filter(m => task.milestoneIds.includes(m.id)).map(({ id, title, status }) => ({ id, title, status })),
+    evidenceCount: acceptanceEvidence.length,
+  };
+  const snapshot = include.includes("documents") || include.includes("tests")
+    ? await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false })
+    : undefined;
+  const documents = snapshot && include.includes("documents") ? task.relatedDocuments.map(target => {
     const item = resolveDocument(snapshot, target);
     if (!item) return { target, missing: true };
     const description = "sections" in item ? item.sections.map(s => s.title + "\n" + s.contentMarkdown).join("\n")
       : "intro" in item ? item.intro : "introduction" in item ? item.introduction : item.descriptionMarkdown;
     return { target, title: "title" in item ? item.title : item.name, ...preview(description) };
-  });
-  const tests = selectTaskTests(snapshot, record);
-  const currentTests = await readTaskTestTargets(projectKey, snapshot, task.testTargets, tests.map(test => test.id));
+  }) : undefined;
+  const tests = snapshot && include.includes("tests") ? selectTaskTests(snapshot, record) : undefined;
+  const currentTests = snapshot && tests ? await readTaskTestTargets(projectKey, snapshot, task.testTargets, tests.map(test => test.id)) : undefined;
   return {
-    projectKey, tag: plan.tag, task, documents, currentTests,
-    selectedTests: tests.map(({ id, title, owner, execution }) => ({ id, title, owner, execution })),
-    milestones: task.milestoneIds.map(id => document.roadmap.milestones.find(m => m.id === id) ?? { id, missing: true }),
-    historicalEvidence: { total: acceptanceEvidence.length, offset: Math.max(0, acceptanceEvidence.length - 3),
-      items: acceptanceEvidence.slice(-3).map(value => preview(value)) },
-    readMore: { documents: "read_entity(projectKey, target)", evidence: { tool: "read_project_task", projectKey, taskId, evidence: "page", evidenceOffset: 0 },
-      tests: "read_current_project_test_status(projectKey, target)" },
+    ...base,
+    ...(documents && { documents }),
+    ...(tests && { currentTests, selectedTests: tests.map(({ id, title, owner, execution }) => ({ id, title, owner, execution })) }),
+    ...(include.includes("evidence") && { historicalEvidence: { total: acceptanceEvidence.length, offset: Math.max(0, acceptanceEvidence.length - 3),
+      items: acceptanceEvidence.slice(-3).map(value => preview(value)) } }),
   };
 }
 

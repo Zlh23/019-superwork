@@ -563,6 +563,36 @@ export async function searchProject(request: ProjectSearchRequest) {
   };
 }
 
+export async function findProjectWork(projectKey: string, query: string) {
+  const [snapshot, { document }] = await Promise.all([
+    loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false }),
+    readProjectRoadmap(projectKey, { localOnly: true }),
+  ]);
+  const hits = scoreKeywords(query, makeEntries(snapshot, document, []));
+  const milestones = new Map(document.roadmap.milestones.map(({ id, title, status }) => [id, { id, title, status }]));
+  const tasks = new Map(document.launchPlans.current.tasks.map(task => [task.id, task]));
+  const taskHits = hits.filter(({ entry }) => entry.matchedField === "launch task");
+  const taskIds = [...new Set(taskHits.map(({ entry }) => entry.id))].slice(0, 4);
+  const matchedMilestones = hits.flatMap(({ entry }) => entry.type === "milestone" && milestones.get(entry.id)?.status !== "completed" ? [entry.id] : []);
+  const milestoneIds = [...new Set([...matchedMilestones, ...[...milestones.values()].filter(item => item.status === "current").map(item => item.id)])].slice(0, 4);
+  const documents = new Map<string, { kind: string; id: string; domainId: string; path: string }>();
+  for (const { entry } of hits) {
+    if (!entry.domainId || !["data", "feature", "interface", "source"].includes(entry.type)) continue;
+    const key = JSON.stringify([entry.type, entry.domainId, entry.id]);
+    if (!documents.has(key)) documents.set(key, { kind: entry.type, id: entry.id, domainId: entry.domainId, path: entry.path });
+    if (documents.size === 4) break;
+  }
+  return {
+    projectKey,
+    tasks: taskIds.flatMap(id => {
+      const task = tasks.get(id);
+      return task ? [{ id, title: task.title, status: task.status, milestones: task.milestoneIds.map(id => milestones.get(id)) }] : [];
+    }),
+    milestones: milestoneIds.map(id => ({ ...milestones.get(id), matched: matchedMilestones.includes(id) })),
+    documents: [...documents.values()],
+  };
+}
+
 export function clearProjectSearchCachesForTests(): void {
   embeddingInfoCache.clear();
   vectorCache.clear();

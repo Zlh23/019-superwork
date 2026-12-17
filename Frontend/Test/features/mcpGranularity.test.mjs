@@ -53,7 +53,12 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     assert.equal(singleTest.entity.id, testEntry.id);
     assert.equal(Array.isArray(singleTest.entity.targets), true);
 
-    const context = await payload("read_task_context", { projectKey: "fixture", taskId: task.id });
+    const compactContext = await payload("read_task_context", { projectKey: "fixture", taskId: task.id });
+    assert.equal(compactContext.evidenceCount, 500);
+    for (const key of ["documents", "historicalEvidence", "selectedTests", "currentTests"]) assert.equal(key in compactContext, false);
+    const found = await payload("find_project_work", { projectKey: "fixture", query: task.title });
+    assert.equal(found.tasks.find(item => item.id === task.id)?.milestones[0].id, task.milestoneIds[0]);
+    const context = await payload("read_task_context", { projectKey: "fixture", taskId: task.id, include: ["documents", "tests", "evidence"] });
     assert.equal(context.historicalEvidence.total, 500);
     assert.equal(context.historicalEvidence.items.length, 3);
     assert.ok(context.historicalEvidence.items.every(item => item.truncated));
@@ -69,7 +74,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
 
     const original = structuredClone(task);
     const writePlan = () => writeFile(path.join(fixture, ".Superwork/roadmap.json"), JSON.stringify(roadmapDocument));
-    const readContext = () => payload("read_task_context", { projectKey: "fixture", taskId: task.id });
+    const readContext = () => payload("read_task_context", { projectKey: "fixture", taskId: task.id, include: ["documents", "tests"] });
     task.relatedDocuments = [];
     task.testTargets = [];
     await writePlan();
@@ -83,10 +88,11 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     await writePlan();
 
     const changedStatus = "completed";
-    await roadmap.applyProjectRoadmapPatch("fixture", [
+    const receipt = await roadmap.applyProjectRoadmapPatch("fixture", [
       { op: "reorder_tasks", taskIds: [...roadmapDocument.launchPlans.current.tasks].reverse().map(item => item.id) },
       { op: "set_task_status", taskId: task.id, status: changedStatus },
     ]);
+    assert.equal(receipt.changed[1].status, changedStatus);
     assert.equal((await roadmap.readProjectTask("fixture", task.id)).task.status, changedStatus);
 
     const beforeRejectedChange = await readFile(path.join(fixture, ".Superwork/roadmap.json"), "utf8");

@@ -11,10 +11,10 @@ The project key, stable record IDs, intended field changes, and evidence availab
 
 ## Procedure
 
-1. Discover the current MCP tool schemas. Read the target Roadmap, Plan, or entity before patching.
+1. Use the connected MCP tool schema. Read the target record when its existing fields affect the patch. A known task or entity ID and the needed fields are sufficient for a focused update.
 2. Put durable project outcomes in Roadmap and version-scoped work, acceptance criteria, related documents, and test targets in the current Plan.
 3. Apply the smallest focused patch through the Roadmap patch tool or project document patch tool. Never edit `.Superwork` files directly.
-4. Re-read the changed record when later work depends on it, and inspect returned diagnostics.
+4. Use the returned change IDs, final status, and diagnostics as the receipt. Read again only when later work needs fields outside the receipt.
 5. Record only observed evidence. Update status only after comparing implementation and verification with the acceptance criteria.
 
 ## Interface operation fields

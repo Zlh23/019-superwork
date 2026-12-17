@@ -64,6 +64,7 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
   assert.deepEqual(names, [
     "apply_project_patch",
     "discover_test_suites",
+    "find_project_work",
     "initialize_project_documents",
     "list_project_test_runs",
     "list_projects",

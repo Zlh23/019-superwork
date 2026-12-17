@@ -5,7 +5,7 @@ description: Reviews project documents, source, relationships, and test evidence
 
 # Read-Only Project Review
 
-Use this workflow for read-only reviews. Give findings in conversation. An explicit request to record findings uses the project document patch action with a milestone task.
+Use this workflow for read-only reviews. Give findings in conversation. When asked to record findings, use the project document patch action.
 
 1. Load `superwork-action-project-context` and establish the task's scope. If the task says “whole project,” inspect all Environments and Domains; otherwise stay within the named scope and relevant callers.
 2. Read the project's own `project-validation-rules` and `.Superwork/test.json`. Apply the rules recorded for that project instead of inventing or repeating policy.
@@ -15,4 +15,4 @@ Use this workflow for read-only reviews. Give findings in conversation. An expli
 6. Validate each candidate finding against the source and document evidence. Report only actionable discrepancies; a clean automatic diagnostic does not settle semantic questions, and an unverified suspicion is not a finding.
 7. Report the findings by priority. Include the affected record or source location, concrete evidence, and impact. State the inspected scope and any material gap in coverage.
 
-If the user requests a fix, confirm a Plan task and continue through `superwork-flow-implementation`. Use the review evidence to define acceptance.
+If the user requests a fix, continue through `superwork-flow-implementation`. Confirm a milestone task for code changes and use the review evidence to define acceptance.

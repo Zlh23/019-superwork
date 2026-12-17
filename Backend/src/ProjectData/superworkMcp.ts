@@ -18,7 +18,7 @@ import {
 import { readTaskContext, recordedRelations } from "./agentContext";
 import { loadSuperworkProject } from "./localWorkspaceData";
 import { readProjectRoadmap, RoadmapError } from "./roadmapService";
-import { decisionSources, projectSearchTypes, searchProject } from "./projectSearch";
+import { decisionSources, findProjectWork, projectSearchTypes, searchProject } from "./projectSearch";
 
 const entityTargetSchema = z.union([
   z.object({ kind: z.literal("project"), id: z.literal("project") }),
@@ -154,10 +154,19 @@ export function registerSuperworkMcpTools(server: McpServer): void {
   const id = z.string().min(1);
   server.registerTool("read_task_context", {
     title: "读取任务上下文",
-    description: "按当前任务 ID 读取原文、里程碑、显式引用、历史验收证据预览与当前测试状态。",
-    inputSchema: z.object({ projectKey: projectKeySchema, taskId: id }).strict(),
-  }, async ({ projectKey, taskId }) => {
-    try { return textResult(await readTaskContext(projectKey, taskId)); }
+    description: "按 ID 读取任务、里程碑状态和关联 ID。按需展开文档、测试或验收证据。",
+    inputSchema: z.object({ projectKey: projectKeySchema, taskId: id, include: z.array(z.enum(["documents", "tests", "evidence"])).max(3).optional() }).strict(),
+  }, async ({ projectKey, taskId, include }) => {
+    try { return textResult(await readTaskContext(projectKey, taskId, include)); }
+    catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("find_project_work", {
+    title: "定位项目任务",
+    description: "按请求描述定位当前 Plan 的任务、所属里程碑状态及相关项目文档。已知任务 ID 请直接读取任务上下文。",
+    inputSchema: z.object({ projectKey: projectKeySchema, query: z.string().trim().min(1).max(500) }).strict(),
+  }, async ({ projectKey, query }) => {
+    try { return textResult(await findProjectWork(projectKey, query)); }
     catch (error) { return toolError(error); }
   });
 

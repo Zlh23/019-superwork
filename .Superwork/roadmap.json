@@ -319,6 +319,24 @@
         "title": "简化 Agent 工作流程",
         "details": "检查从接手请求到验收存档的日常流程，定位重复步骤。",
         "status": "completed"
+      },
+      {
+        "id": "simplify-ui-workflow",
+        "title": "简化 UI 修改流程",
+        "details": "使用通用实施流程处理 UI 修改，由用户在实际使用中确认界面效果。",
+        "status": "current"
+      },
+      {
+        "id": "limit-task-registration-to-code",
+        "title": "仅为代码修改强制登记任务",
+        "details": "同步代码修改与文档修改的登记边界，并修订相应的工作流契约测试。",
+        "status": "current"
+      },
+      {
+        "id": "reduce-agent-mcp-context",
+        "title": "精简 Agent 的 MCP 往返与上下文",
+        "details": "统一简化接手查询、任务上下文、写入回执和工具发现习惯，并对比实际响应。",
+        "status": "completed"
       }
     ]
   },
@@ -341,7 +359,10 @@
         "pause-active-task-consistency",
         "align-agent-milestone-workflow",
         "simplify-milestone-checkpoints",
-        "simplify-agent-workflow"
+        "simplify-agent-workflow",
+        "simplify-ui-workflow",
+        "limit-task-registration-to-code",
+        "reduce-agent-mcp-context"
       ],
       "tasks": [
         {
@@ -1498,6 +1519,103 @@
           ],
           "acceptanceEvidence": [
             "里程碑本机验收通过。Run ID a51b1a6f-5c01-4df4-91ad-a3447439bd1c"
+          ]
+        },
+        {
+          "id": "remove-dedicated-ui-repair-workflow",
+          "title": "移除 UI 修复与截图验收 Skill",
+          "details": "删除专门 Skill 和自动路由，更新项目文档。",
+          "milestoneIds": [
+            "simplify-ui-workflow"
+          ],
+          "acceptanceCriteria": [
+            "UI 修改沿用通用实施流程，用户确认界面效果。",
+            "Agent Skill 和项目文档没有指向已删除流程的入口。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "AgentSkills 验收通过。Run ID f5d547c3-49e3-40da-b7e2-39d240844d1b"
+          ]
+        },
+        {
+          "id": "update-code-only-task-policy-check",
+          "title": "更新代码修改登记规则的契约测试",
+          "details": "更新 Agent Skill 回归断言，覆盖代码修改先登记和单独更新文档直接进行。",
+          "milestoneIds": [
+            "limit-task-registration-to-code"
+          ],
+          "acceptanceCriteria": [
+            "AgentSkills 契约测试验证新的任务登记边界。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "AgentSkills 契约测试通过。Run ID a74ef7fc-ab20-4681-99af-dcdf61619b14"
+          ]
+        },
+        {
+          "id": "streamline-agent-mcp-requests",
+          "title": "实现精简的 MCP 接手流程",
+          "details": "一次查询候选任务与里程碑状态，精简默认任务上下文，使用写入回执和已知工具，实测往返与响应。",
+          "milestoneIds": [
+            "reduce-agent-mcp-context"
+          ],
+          "acceptanceCriteria": [
+            "接手查询返回少量可定位的任务、归属里程碑和项目文档。",
+            "任务上下文默认精简且支持按需展开；已知工具无需重复发现，写入成功后可直接消费回执。",
+            "使用固定示例对比 MCP 往返和响应体积。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "固定任务的 MCP 实测：接手读取从搜索、Roadmap 和任务上下文三次共 29,304 字节，改为候选和精简任务两次共 1,806 字节。默认任务上下文从 15,030 降至 1,168 字节。Backend 类型检查及 25 项定向测试通过。",
+            "里程碑本机验收通过。Run ID 78a1cf49-9802-474b-aad3-20bab9437693"
           ]
         }
       ]

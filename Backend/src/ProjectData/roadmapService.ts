@@ -629,15 +629,15 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Arra
       changed: patches.map(operation => {
         if ("path" in operation) return { op: operation.op, path: operation.path };
         switch (operation.op) {
-          case "add_task": return { op: operation.op, entityIds: [operation.task.id], fields: [] };
+          case "add_task": return { op: operation.op, entityIds: [operation.task.id], fields: [], status: next.launchPlans.current.tasks.find(task => task.id === operation.task.id)?.status };
           case "reorder_tasks": return { op: operation.op, entityIds: operation.taskIds, fields: [] };
-          case "update_task": return { op: operation.op, entityIds: [operation.taskId], fields: Object.keys(operation.fields) };
-          case "set_task_status": return { op: operation.op, entityIds: [operation.taskId], fields: ["status"] };
+          case "update_task": return { op: operation.op, entityIds: [operation.taskId], fields: Object.keys(operation.fields), status: next.launchPlans.current.tasks.find(task => task.id === operation.taskId)?.status };
+          case "set_task_status": return { op: operation.op, entityIds: [operation.taskId], fields: ["status"], status: next.launchPlans.current.tasks.find(task => task.id === operation.taskId)?.status };
           case "append_task_evidence": return { op: operation.op, entityIds: [operation.taskId], fields: ["acceptanceEvidence"] };
           case "merge_tasks": return { op: operation.op, entityIds: [...operation.sourceTaskIds, operation.targetTask.id], fields: [] };
           case "remove_task": return { op: operation.op, entityIds: [operation.taskId], fields: [] };
-          case "add_milestone": return { op: operation.op, entityIds: [operation.milestone.id], fields: [] };
-          case "update_milestone": return { op: operation.op, entityIds: [operation.milestoneId], fields: Object.keys(operation.fields) };
+          case "add_milestone": return { op: operation.op, entityIds: [operation.milestone.id], fields: [], status: next.roadmap.milestones.find(milestone => milestone.id === operation.milestone.id)?.status };
+          case "update_milestone": return { op: operation.op, entityIds: [operation.milestoneId], fields: Object.keys(operation.fields), status: next.roadmap.milestones.find(milestone => milestone.id === operation.milestoneId)?.status };
           case "remove_milestone": return { op: operation.op, entityIds: [operation.milestoneId], fields: [] };
         }
       }),

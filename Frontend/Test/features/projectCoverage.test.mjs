@@ -97,7 +97,8 @@ superworkTest(
     assert.match(router, /ask which task/u);
     assert.match(router, /With a known task ID, start with `read_task_context`/u);
     assert.match(router, /Read-only requests need no Plan task/u);
-    assert.match(router, /Before changing source, configuration, documentation, or project records, confirm a current Plan task attached to a milestone/u);
+    assert.match(router, /Before changing project code, confirm a current Plan task attached to a milestone/u);
+    assert.match(router, /Documentation-only changes, including project records, can be made directly/u);
     assert.match(router, /milestone checkpoint in `superwork-action-github-delivery`/u);
     assert.match(router, /version Tag uses `superwork-flow-release`[^\n]*wait for the user's explicit confirmation/u);
     assert.match(implementation, /update its persistent record through Superwork MCP/u);

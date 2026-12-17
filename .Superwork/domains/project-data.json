@@ -622,7 +622,7 @@
       "sections": [
         {
           "title": "项目 Roadmap",
-          "contentMarkdown": "只读提问、讨论、调查和报告问题直接答复。修改项目源码、配置、文档或项目记录前，先确认当前 Plan 中归属里程碑的任务。Roadmap 使用当前、计划、暂停、完成四种里程碑状态。项目可以有多个当前里程碑，也可以暂时没有当前里程碑。所有进行中的任务必须关联当前里程碑。暂停保留任务进度，完成的里程碑可以返工并恢复为当前或计划。里程碑只能通过 complete_project_milestone 完成，该操作要求关联任务全部完成、合并关联任务的 Domain 范围，运行一次本机验收并通过，然后写入完成状态、以完整里程碑标题提交、推送 GitHub 并核对远端提交。"
+          "contentMarkdown": "修改项目代码前，先在当前 Plan 确认归属里程碑的任务，优先复用匹配的未完成任务。仅修改文档或项目记录可直接更新。只读问题直接答复。Roadmap 使用当前、计划、暂停、完成四种里程碑状态。项目可以有多个当前里程碑，也可以暂时没有当前里程碑。所有进行中的任务必须关联当前里程碑。暂停保留任务进度，完成的里程碑可以返工并恢复为当前或计划。里程碑只能通过 complete_project_milestone 完成，该操作要求关联任务全部完成、合并关联任务的 Domain 范围，运行一次本机验收并通过，然后写入完成状态、以完整里程碑标题提交、推送 GitHub 并核对远端提交。"
         },
         {
           "title": "版本 Launch Plan",
@@ -642,7 +642,7 @@
         },
         {
           "title": "任务上下文",
-          "contentMarkdown": "`read_task_context` 一次读取当前任务、里程碑、关联文档预览和验收标准。历史证据预览与当前测试目标统计分开返回，可按 ID 续读原文。无关联返回空集合，失效引用逐项标记，找不到任务返回 NOT_FOUND。"
+          "contentMarkdown": "已知任务 ID 时，read_task_context 默认只返回任务、里程碑状态、关联 ID 和证据数量。文档预览、测试详情和历史证据可按需展开。只有任务描述时，find_project_work 一次返回候选任务、里程碑状态和文档定位。Roadmap 批量修改回执提供变更 ID、状态和诊断。"
         }
       ]
     },
@@ -814,9 +814,9 @@
           "name": "apply_project_roadmap_changes",
           "input": "{ projectKey, changes: RoadmapEntityOperation[] }",
           "output": "{ ok, changed, diagnostics }",
-          "description": "按稳定 ID 原子更新任务与里程碑状态。设置里程碑完成状态必须使用 complete_project_milestone。",
+          "description": "按稳定 ID 批量更新任务和里程碑。新增或更新操作回传批次结束时的状态。完成里程碑使用 complete_project_milestone。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_task_status\", taskId: \"...\", status: \"completed\" }] }",
-          "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"] }], diagnostics: { errors: 0, warnings: 0 } }"
+          "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"], status: \"completed\" }], diagnostics: { errors: 0, warnings: 0 } }"
         },
         {
           "name": "read_document_relations",
@@ -828,11 +828,11 @@
         },
         {
           "name": "read_task_context",
-          "input": "{ projectKey, taskId }",
-          "output": "{ task, milestones, documents, historicalEvidence, currentTests, readMore }",
-          "description": "读取当前任务原文与引用。每段文档和最近三条历史证据各预览 600 字符，保留截断和续读信息。当前测试按目标另行统计，缺失引用显式标明。",
+          "input": "{ projectKey, taskId, include? }",
+          "output": "{ projectKey, task, milestones, evidenceCount, documents?, historicalEvidence?, currentTests?, selectedTests? }",
+          "description": "默认读取任务、里程碑状态、关联 ID 和历史证据数量。include 按需展开 documents、tests 或 evidence。",
           "inputExample": "{ projectKey: \"019-superwork\", taskId: \"read-agent-task-context\" }",
-          "outputExample": "{ task: { id: \"read-agent-task-context\" }, historicalEvidence: { total: 0 } }"
+          "outputExample": "{ task: { id: \"read-agent-task-context\" }, milestones: [], evidenceCount: 0 }"
         },
         {
           "name": "query_decision_sources",
@@ -841,6 +841,14 @@
           "description": "用关键词或实体 ID 查询工作区及本地 Tag 的计划原文，返回版本、记录、命中字段与出处。候选不能直接视为已采纳的决定。",
           "inputExample": "{ projectKey: \"019-superwork\", query: \"agent-change-context\" }",
           "outputExample": "{ results: [], nextOffset: null }"
+        },
+        {
+          "name": "find_project_work",
+          "input": "{ projectKey, query }",
+          "output": "{ projectKey, tasks, milestones, documents }",
+          "description": "按关键词查找当前计划任务、里程碑状态和相关文档，各返回最多四项。当前里程碑可作为补充选项，matched 表示关键词是否命中。",
+          "inputExample": "{ projectKey: \"019-superwork\", query: \"里程碑本机测试\" }",
+          "outputExample": "{ tasks: [{ id: \"deduplicate-milestone-local-tests\", status: \"completed\" }], milestones: [], documents: [] }"
         }
       ],
       "scope": "external"
