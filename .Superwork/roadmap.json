@@ -307,6 +307,12 @@
         "title": "对齐 Agent 里程碑完成与并行流程",
         "details": "统一并行当前里程碑的 Agent 规则、工作台切换行为及 GitHub 保存失败恢复，避免错误完成或混入无关变更。",
         "status": "completed"
+      },
+      {
+        "id": "simplify-milestone-checkpoints",
+        "title": "简化里程碑工作区存档",
+        "details": "通过验收后以里程碑名称保存工作区快照，便于按历史溯源。",
+        "status": "completed"
       }
     ]
   },
@@ -327,7 +333,8 @@
         "reliable-github-releases",
         "switchable-milestone-focus",
         "pause-active-task-consistency",
-        "align-agent-milestone-workflow"
+        "align-agent-milestone-workflow",
+        "simplify-milestone-checkpoints"
       ],
       "tasks": [
         {
@@ -1317,6 +1324,49 @@
             "GitHub Delivery Skill 已改为支持多个当前里程碑及进行中任务归属规则。工作台将目标设为当前时不再自动暂停其他当前里程碑。",
             "complete_project_milestone 先检查工作树。Agent 必须预先暂存本次验收的源码改动，完成入口只暂存关联任务文档与 Roadmap。提交、推送或远端核验失败时，工具软重置本次本地提交并把里程碑恢复为当前。",
             "后端与前端 TypeScript 检查通过。Roadmap 与工作台定向回归 13/13 通过。ProjectValidation Domain 5/5 通过，Run ID 7178fa2c-7af8-49e8-b450-54ffeb3feb90。里程碑完成入口将再运行 AgentSkills、WorkspaceLayout、ProjectData、ProjectValidation 四个 Domain 的验收。"
+          ]
+        },
+        {
+          "id": "snapshot-workspace-on-milestone-completion",
+          "title": "完成里程碑时统一保存项目改动",
+          "details": "取消预先暂存以及按任务关联文档筛选提交内容的要求。沿用本机验收和远端确认。",
+          "milestoneIds": [
+            "simplify-milestone-checkpoints"
+          ],
+          "acceptanceCriteria": [
+            "完成操作自动纳入 Git 可提交的项目变更，无需预先暂存。",
+            "以里程碑名称形成普通提交，保留本机验收及远端核对。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "tag-release-quality-gate"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "完成工具采用仓库工作区快照，自动收集 Git 可提交的新增、修改和删除；提交标题仍取完整里程碑名称。Skill 与三处项目记录已同步。Backend TypeScript 检查通过，Superwork 文档写入诊断为零。"
           ]
         }
       ]
