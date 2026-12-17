@@ -142,6 +142,23 @@ test("Roadmap supports parallel current milestones and requires tested completio
   assert.equal(result.document.launchPlans.current.tasks[0].status, "completed");
 });
 
+test("Roadmap allows pausing only after an active task is returned to planned", async t => {
+  const { projectKey } = await useFixture(t, "pause-active-task");
+  const document = structuredClone(initialDocument);
+  document.launchPlans.current.tasks[0].status = "in_progress";
+  await applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "", value: document }]);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [
+    { op: "update_milestone", milestoneId: "build-workbench", fields: { status: "paused" } },
+  ]), /只能关联当前里程碑/u);
+  await applyProjectRoadmapPatch(projectKey, [
+    { op: "set_task_status", taskId: "add-structured-data", status: "planned" },
+    { op: "update_milestone", milestoneId: "build-workbench", fields: { status: "paused" } },
+  ]);
+  const result = await readProjectRoadmap(projectKey);
+  assert.equal(result.document.roadmap.milestones[0].status, "paused");
+  assert.equal(result.document.launchPlans.current.tasks[0].status, "planned");
+});
+
 test("Roadmap read returns an empty structured document when .Superwork is absent", async t => {
   const { projectDir } = await useFixture(t, "roadmap-empty");
   await rm(path.join(projectDir, ".Superwork"), { recursive: true, force: true });

@@ -295,6 +295,12 @@
         "title": "支持暂停和切换当前里程碑",
         "details": "里程碑使用当前、计划、暂停、完成四种状态。切换可保留原里程碑及任务进度。",
         "status": "completed"
+      },
+      {
+        "id": "pause-active-task-consistency",
+        "title": "保持暂停里程碑的任务状态一致",
+        "details": "暂停里程碑时将进行中任务退回计划，保留任务详情与验收证据，使当前任务约束保持有效。",
+        "status": "completed"
       }
     ]
   },
@@ -313,7 +319,8 @@
         "milestone-owned-work",
         "simplify-milestone-reader",
         "reliable-github-releases",
-        "switchable-milestone-focus"
+        "switchable-milestone-focus",
+        "pause-active-task-consistency"
       ],
       "tasks": [
         {
@@ -1205,6 +1212,44 @@
           ],
           "acceptanceEvidence": [
             "当前、计划、暂停、完成四个状态按钮使用四等分网格保持单行展示。"
+          ]
+        },
+        {
+          "id": "pause-milestone-task-state",
+          "title": "暂停里程碑时暂存进行中任务",
+          "details": "点击暂停时在同一批操作中将关联的进行中任务改为计划，再暂停里程碑。",
+          "milestoneIds": [
+            "pause-active-task-consistency"
+          ],
+          "acceptanceCriteria": [
+            "暂停含进行中任务的里程碑时，任务退回计划且里程碑转为暂停，任务记录和验收证据保留。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "暂停操作在同一批 Roadmap 更新中将关联的进行中任务退回计划，再将里程碑设为暂停。既有任务详情和验收证据不被清除。",
+            "Roadmap 自动回归 6/6 通过。ProjectData 11/11 通过，Run ID 1686f5cc-630b-42c0-9ec8-44bd8c94db8c。WorkspaceLayout 2/2 通过，Run ID 653e036f-f816-421e-b54c-7a573fe73722。前后端 TypeScript 检查通过。"
           ]
         }
       ]

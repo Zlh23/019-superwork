@@ -225,7 +225,14 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
   const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, relevantTestEvidence ? selectedTestEvidence?.cases ?? [] : []), [domains, environments, projectId, projectName, relevantTestEvidence, selectedTestEvidence]);
   const setMilestoneStatus = async (milestone: ProjectMilestone, status: ProjectMilestone["status"]) => {
     setMilestoneStatusError("");
-    const changes = [];
+    const changes: Array<Record<string, unknown>> = [];
+    if (status === "paused") {
+      for (const task of roadmap?.document.launchPlans.current.tasks ?? []) {
+        if (task.status === "in_progress" && task.milestoneIds.includes(milestone.id)) {
+          changes.push({ op: "set_task_status", taskId: task.id, status: "planned" });
+        }
+      }
+    }
     if (status === "current") {
       const current = roadmap?.document.roadmap.milestones.find(item => item.status === "current");
       if (current && current.id !== milestone.id) changes.push({ op: "update_milestone", milestoneId: current.id, fields: { status: "paused" } });
