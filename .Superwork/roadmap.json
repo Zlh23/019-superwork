@@ -324,7 +324,7 @@
         "id": "simplify-ui-workflow",
         "title": "简化 UI 修改流程",
         "details": "使用通用实施流程处理 UI 修改，由用户在实际使用中确认界面效果。",
-        "status": "current"
+        "status": "completed"
       },
       {
         "id": "limit-task-registration-to-code",
@@ -1554,7 +1554,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "AgentSkills 验收通过。Run ID f5d547c3-49e3-40da-b7e2-39d240844d1b"
+            "AgentSkills 验收通过。Run ID f5d547c3-49e3-40da-b7e2-39d240844d1b",
+            "里程碑本机验收通过。Run ID 3902ce7f-8d5b-4bb7-bd9c-ed69e7067d6e"
           ]
         },
         {
