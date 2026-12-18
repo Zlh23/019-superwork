@@ -343,6 +343,12 @@
         "title": "发布后清理已完成的本地里程碑",
         "details": "GitHub Tag 保留发布前快照，本地 Plan 升级小版本并清理已完成里程碑。",
         "status": "completed"
+      },
+      {
+        "id": "test-card-presentation",
+        "title": "改善测试详情卡片的层次呈现",
+        "details": "在右下文档阅读器的测试页签中，优化单条测试折叠卡片的状态识别与展开内容组织，沿用当前整体布局和视觉风格。",
+        "status": "current"
       }
     ]
   },
@@ -369,7 +375,8 @@
         "simplify-ui-workflow",
         "limit-task-registration-to-code",
         "reduce-agent-mcp-context",
-        "archive-completed-milestones-on-release"
+        "archive-completed-milestones-on-release",
+        "test-card-presentation"
       ],
       "tasks": [
         {
@@ -1673,6 +1680,38 @@
           "acceptanceEvidence": [
             "临时 Git 远端端到端验证通过：发布 alpha-2.10 保留原始快照，本地推进 alpha-2.11 并清理完成记录。另有未发布时保持原文件、未完成任务和重试回归覆盖。27 项定向测试及前后端类型检查通过。",
             "里程碑本机验收通过。Run ID 001d7e02-28a5-40cb-a468-481c832bee85"
+          ]
+        },
+        {
+          "id": "refine-owned-test-card-layout",
+          "title": "整理测试卡片收起态与详情层次",
+          "details": "让收起卡片能快速辨认测试名称、状态和验证方式；展开后清楚区分验证步骤、预期标准、实际结果及证据元数据。保持现有测试字段与交互完整。",
+          "milestoneIds": [
+            "test-card-presentation"
+          ],
+          "acceptanceCriteria": [
+            "收起态将测试名称、状态和自动化/人工验证方式分层显示，较长名称仍可读，展开提示清楚。",
+            "展开态按验证步骤、预期结果、最近实际结果分组；时间、Run ID、环境和人工证据作为次级信息呈现。",
+            "结果长文本可完整读取，失败、过期、通过、未运行的状态辨识清楚。",
+            "保持现有工作台整体布局与深色视觉风格，只调整测试卡片内部层次。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-test-view",
+              "id": "project-test-hierarchy"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-test-view"
+            }
+          ],
+          "acceptanceEvidence": [
+            "Updated OwnedTests with a structured collapsed header for test name, verification method, and status; expanded details separate steps, expected output, latest result, and evidence metadata. Added dedicated compact styling for state colors, responsive guide sections, and scrollable long results without changing the workbench layout.",
+            "Updated the project-test-hierarchy Feature record to describe the card presentation. Automated and browser UI checks were not run; the user can review the rendered UI in normal use."
           ]
         }
       ]

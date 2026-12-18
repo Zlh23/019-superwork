@@ -41,18 +41,32 @@ export function OwnedTests({ projectKey, owner, revision }: { projectKey: string
       const observation = manual?.history[0];
       const lastResult = result?.previousActualOutput ?? result?.actualOutput ?? observation?.actual;
       const timestamp = result?.finishedAt ?? observation?.recordedAt;
-      return <details key={test.id} className="feature-detail-card">
-        <summary>{test.title} · {labels[state]}</summary>
-        <div className="feature-detail-card__content">
-          <dl>
-            <dt>验证方式</dt><dd>{manual ? methods[manual.method] : "自动化"}</dd>
-            <dt>验证步骤</dt><dd>{test.verification}</dd>
-            <dt>预期结果</dt><dd>{test.expectedOutput}</dd>
-            <dt>{state === "stale" ? "上次实际结果" : "实际结果"}</dt><dd><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{lastResult ?? "暂无运行记录"}</pre></dd>
+      return <details key={test.id} className="owned-test-card" data-state={state}>
+        <summary className="owned-test-card__summary">
+          <span className="owned-test-card__title">{test.title}</span>
+          <span className="owned-test-card__method">{manual ? methods[manual.method] : "自动化"}</span>
+          <span className="owned-test-card__state"><span aria-hidden="true" />{labels[state]}</span>
+        </summary>
+        <div className="owned-test-card__content">
+          <div className="owned-test-card__guides">
+            <section className="owned-test-card__section" aria-label="验证步骤">
+              <h4>验证步骤</h4>
+              <p>{test.verification}</p>
+            </section>
+            <section className="owned-test-card__section" aria-label="预期结果">
+              <h4>预期结果</h4>
+              <p>{test.expectedOutput}</p>
+            </section>
+          </div>
+          <section className="owned-test-card__result" aria-label={state === "stale" ? "上次实际结果" : "最近实际结果"}>
+            <h4>{state === "stale" ? "上次实际结果" : "最近实际结果"}</h4>
+            <pre>{lastResult ?? "暂无运行记录"}</pre>
+          </section>
+          {timestamp || result?.latestRunId || observation ? <dl className="owned-test-card__evidence">
             {timestamp && <><dt>记录时间</dt><dd>{new Date(timestamp).toLocaleString()}</dd></>}
-            {result?.latestRunId && <><dt>运行报告 ID</dt><dd><code>{result.latestRunId}</code></dd></>}
-            {observation && <><dt>环境与证据</dt><dd>{observation.environment} · {observation.evidence}</dd></>}
-          </dl>
+            {result?.latestRunId && <><dt>Run ID</dt><dd><code>{result.latestRunId}</code></dd></>}
+            {observation && <><dt>验证环境</dt><dd>{observation.environment}</dd><dt>人工证据</dt><dd>{observation.evidence}</dd></>}
+          </dl> : null}
         </div>
       </details>;
     })}
