@@ -354,7 +354,7 @@
         "id": "executable-tests",
         "title": "测试自动执行和异常复核",
         "details": "统一测试定义、运行与结果消费。",
-        "status": "current"
+        "status": "completed"
       },
       {
         "id": "repair-document-comparison",
@@ -1793,7 +1793,8 @@
           "acceptanceEvidence": [
             "019 已统一 26 项测试登记，24 项退出码判定，2 项结构化判定。更新执行器、指纹、复核回写、里程碑与发布验收、工作台、MCP 及 Agent 流程。前后端 tsc --noEmit 均通过。运行中的 MCP tools/list 已提供 testIds、selection、target，移除人工填报入口。项目地图诊断 0 错误 0 警告。没有执行测试，26 项均未运行，未产生验收 Run ID。",
             "实现 complete_project_task：每次执行当前任务登记的测试范围；仅当前 Run 完整且所有用例通过时，通过内部原子状态写入记录 Run ID。Roadmap 服务拒绝所有非完成工具的 completed 状态转换，覆盖 ID 操作、update_task、JSON Patch 与整文档替换；MCP 在完成执行期间阻止普通写入。覆盖失败、待复核、未测试、无测试范围、成功和重复完成。验证 Run ID：58801a63-f545-4ab8-b133-7e39d6126b55，任务范围 18/18 通过。",
-            "任务测试全部通过。Run ID f0dc4271-d485-4ffa-8d50-7783060d680b"
+            "任务测试全部通过。Run ID f0dc4271-d485-4ffa-8d50-7783060d680b",
+            "里程碑本机验收通过。Run ID 295e3454-1e45-4201-b8bd-cacdfde2e976"
           ]
         },
         {
@@ -1841,7 +1842,8 @@
             "在 019 工作台实际核对：两张 Feature 卡片各显示“1 项测试未运行或已过期”；ProjectData Domain 标签与 Backend Environment 标签都汇总显示 2 项未测。",
             "按用户纠正后的显示规则：Feature 保留 7×7 红/黄小点且不显示数字；Domain 与 Environment 均显示 18px 带白色数字的红/黄汇总徽标。失败优先并显示失败数，否则显示未测数。",
             "工作台实测 DOM：两个 Feature 指示点尺寸均为 7×7 且无可见文本，各自 aria-label 报告 1 项未测；Domain 与 Environment 两个汇总徽标均为 18×18 并显示数字 2。",
-            "通过对话 Superwork MCP 运行任务定向测试 12/12，0 失败、0 待复核。Run ID ffb26c2b-9459-4ee7-8ac2-4b72c7bffa22。"
+            "通过对话 Superwork MCP 运行任务定向测试 12/12，0 失败、0 待复核。Run ID ffb26c2b-9459-4ee7-8ac2-4b72c7bffa22。",
+            "里程碑本机验收通过。Run ID 295e3454-1e45-4201-b8bd-cacdfde2e976"
           ]
         },
         {
@@ -1923,7 +1925,8 @@
           ],
           "acceptanceEvidence": [
             "更新共享 Superwork Skill、019 的实施与测试证据 Skill，要求项目源代码、配置、Skill 和项目记录每次修改后运行覆盖改动的定向用例；失败后修复并重跑。更新 AgentSkills 工作流断言及 MCP 测试定义。",
-            "通过对话中的 Superwork MCP 运行 agent-skills Domain 定向测试：1/1 通过，Run ID ae536dc9-80c9-48d7-9132-66ff79d0ecb6。"
+            "通过对话中的 Superwork MCP 运行 agent-skills Domain 定向测试：1/1 通过，Run ID ae536dc9-80c9-48d7-9132-66ff79d0ecb6。",
+            "里程碑本机验收通过。Run ID 295e3454-1e45-4201-b8bd-cacdfde2e976"
           ]
         },
         {
