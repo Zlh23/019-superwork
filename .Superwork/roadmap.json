@@ -360,7 +360,7 @@
         "id": "repair-document-comparison",
         "title": "修复文档比较模式",
         "details": "让工作台从选择比较范围到读取历史快照、启用比较和呈现文档变化的流程稳定可用。",
-        "status": "current"
+        "status": "completed"
       },
       {
         "id": "feature-prototypes",
@@ -1885,7 +1885,8 @@
           "acceptanceEvidence": [
             "复现根因：alpha-2.9 的历史 Roadmap 将三个已完成里程碑保存为旧状态值 in_progress；历史快照读取对整份 Roadmap 执行当前 Schema 校验，令 GET /api/project/document-comparison 返回 502，比较模式不能启用。",
             "比较快照不再读取无关的历史 Roadmap 和 Launch Plan，仅加载参与差异呈现的 Project、Environment 与 Domain 文档。通过 MCP 更新版本比较 HTTP 测试定义，并在测试中加入旧 Roadmap 状态场景。",
-            "重启实际运行的 Backend 与 Frontend 服务后，GET /api/project/document-comparison?projectKey=019-superwork 返回 HTTP 200，Tag 为 alpha-2.9、包含 3 个 Environment。浏览器中点击“比较模式”后 aria-pressed=true，并显示 ProjectData/Backend 等新增和修改计数。自动化测试套件未运行。"
+            "重启实际运行的 Backend 与 Frontend 服务后，GET /api/project/document-comparison?projectKey=019-superwork 返回 HTTP 200，Tag 为 alpha-2.9、包含 3 个 Environment。浏览器中点击“比较模式”后 aria-pressed=true，并显示 ProjectData/Backend 等新增和修改计数。自动化测试套件未运行。",
+            "里程碑本机验收通过。Run ID 556696e7-873e-4f13-ba5a-e252dac044f2"
           ]
         },
         {
