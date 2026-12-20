@@ -46,7 +46,7 @@
           "id": "local-document-diagnostics"
         },
         "verification": "执行项目文档与契约回归套件。",
-        "expectedOutput": "工作区结构、关联目标、接口契约与外部 Agent Skill 通过此套件的实际断言；实施 Skill 明确每次源代码、配置、Skill 或项目记录改动后运行定向测试，并在失败后修复重跑。",
+        "expectedOutput": "工作区结构、关联目标、接口契约与外部 Agent Skill 通过实际断言；Test Evidence Skill 要求每次改动后运行全项目未运行、过期或失败的测试，范围外失败应报告而不擅自扩大修复。",
         "files": [
           "Test/features/projectCoverage.test.mjs"
         ],
