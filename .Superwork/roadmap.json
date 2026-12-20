@@ -348,6 +348,24 @@
         "id": "test-card-presentation",
         "title": "改善测试详情卡片的层次呈现",
         "details": "在右下文档阅读器的测试页签中，优化单条测试折叠卡片的状态识别与展开内容组织，沿用当前整体布局和视觉风格。",
+        "status": "completed"
+      },
+      {
+        "id": "executable-tests",
+        "title": "测试自动执行和异常复核",
+        "details": "统一测试定义、运行与结果消费。",
+        "status": "current"
+      },
+      {
+        "id": "repair-document-comparison",
+        "title": "修复文档比较模式",
+        "details": "让工作台从选择比较范围到读取历史快照、启用比较和呈现文档变化的流程稳定可用。",
+        "status": "current"
+      },
+      {
+        "id": "feature-prototypes",
+        "title": "用独立原型验证 Feature 的底层能力",
+        "details": "Feature 原型是一种特殊测试。Feature 可选 prototype 说明对应 Test Catalog 的 prototype: true 测试和 Environment Test/prototypes/<domainId>/<featureId>/ 专属目录。特殊测试参与正式测试运行和 Feature 状态。",
         "status": "current"
       }
     ]
@@ -376,7 +394,10 @@
         "limit-task-registration-to-code",
         "reduce-agent-mcp-context",
         "archive-completed-milestones-on-release",
-        "test-card-presentation"
+        "test-card-presentation",
+        "executable-tests",
+        "repair-document-comparison",
+        "feature-prototypes"
       ],
       "tasks": [
         {
@@ -1711,7 +1732,385 @@
           ],
           "acceptanceEvidence": [
             "Updated OwnedTests with a structured collapsed header for test name, verification method, and status; expanded details separate steps, expected output, latest result, and evidence metadata. Added dedicated compact styling for state colors, responsive guide sections, and scrollable long results without changing the workbench layout.",
-            "Updated the project-test-hierarchy Feature record to describe the card presentation. Automated and browser UI checks were not run; the user can review the rendered UI in normal use."
+            "Updated the project-test-hierarchy Feature record to describe the card presentation. Automated and browser UI checks were not run; the user can review the rendered UI in normal use.",
+            "里程碑本机验收通过。Run ID 8ddfc881-9983-46c0-ac89-eef820a567df"
+          ]
+        },
+        {
+          "id": "unify-test-execution",
+          "title": "统一测试执行与三态判定",
+          "details": "测试定义绑定执行与判定代码，统一 MCP、界面、Agent 和现有测试；任务完成必须先自动运行其登记的测试，全部通过后才能写入已完成状态。",
+          "milestoneIds": [
+            "executable-tests"
+          ],
+          "acceptanceCriteria": [
+            "按 ID、未完成、全量或目标范围执行测试，自动保存证据和三态结果，只回传异常。",
+            "将任务状态改为已完成的唯一正式动作先运行该任务登记的测试范围；全部通过后原子写入已完成状态，并保存 Run ID。",
+            "测试失败、待复核、未运行、范围未登记或执行异常时，任务保持未完成，并返回结果和可定位证据。",
+            "普通 Roadmap 补丁和前端操作不能绕过任务完成测试门禁；里程碑完成仍运行其全部关联 Domain 测试。",
+            "更新 MCP、前端、Agent Skill 与测试，覆盖成功完成、失败阻止、待复核阻止、空测试范围和重复完成请求。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "019 已统一 26 项测试登记，24 项退出码判定，2 项结构化判定。更新执行器、指纹、复核回写、里程碑与发布验收、工作台、MCP 及 Agent 流程。前后端 tsc --noEmit 均通过。运行中的 MCP tools/list 已提供 testIds、selection、target，移除人工填报入口。项目地图诊断 0 错误 0 警告。没有执行测试，26 项均未运行，未产生验收 Run ID。",
+            "实现 complete_project_task：每次执行当前任务登记的测试范围；仅当前 Run 完整且所有用例通过时，通过内部原子状态写入记录 Run ID。Roadmap 服务拒绝所有非完成工具的 completed 状态转换，覆盖 ID 操作、update_task、JSON Patch 与整文档替换；MCP 在完成执行期间阻止普通写入。覆盖失败、待复核、未测试、无测试范围、成功和重复完成。验证 Run ID：58801a63-f545-4ab8-b133-7e39d6126b55，任务范围 18/18 通过。",
+            "任务测试全部通过。Run ID f0dc4271-d485-4ffa-8d50-7783060d680b"
+          ]
+        },
+        {
+          "id": "feature-test-status-indicator",
+          "title": "持续显示 Feature 测试状态",
+          "details": "工作台持续读取当前测试结果，并将 Feature 测试状态汇总到所属 Domain 和 Environment 标签。失败显示红色且优先于未测黄色；Feature 只显示小状态点，Domain 与 Environment 标签显示带白色数量的大徽标。",
+          "milestoneIds": [
+            "executable-tests"
+          ],
+          "acceptanceCriteria": [
+            "Feature 测试状态随最新报告和源码变化更新，不依赖重新点击 Feature。",
+            "失败数量大于零时 Feature、Domain、Environment 的状态均为红色；同层失败与未测并存时红色优先，Domain/Environment 数字显示失败数量。",
+            "无失败但未测/过期数量大于零时，所属 Feature 显示黄色小点，Domain 和 Environment 显示黄色数字徽标并显示未测数量。",
+            "Feature 状态点保持小圆点且不显示数字；Domain 与 Environment 状态徽标更大并显示白色数字。",
+            "全部测试当前通过或没有测试时无状态点。",
+            "自动化测试覆盖 Feature 小状态点、Domain/Environment 数字徽标、层级传递及红色优先级。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-test-view",
+              "id": "project-test-hierarchy"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-test-view"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "DocumentWorkbench 按 projectKey/testRunsRevision 读取当前测试状态，工作台事件变化后刷新。状态按 Feature 直接拥有的测试汇总传至 FeatureCard 标题控件。失败/拒绝复核显示红点并覆盖黄点，未运行/过期/待复核显示黄点，全部通过和无测试无点。前端 TypeScript 检查通过。MCP Run ID 7c957826-593c-46bb-af0d-fb8ad97fea0d，专用状态映射用例通过。实际浏览器视觉体验尚未人工核对。",
+            "将测试指示映射扩展为 Feature、Domain、Environment 三层。仅聚合 Feature 直接拥有的测试；失败/拒绝复核记红色，过期/未运行/待复核记黄色。每层状态按失败优先，徽标数字显示当前颜色对应的失败或未测数。",
+            "Feature 卡片与 Domain 标签显示较大的红/黄数字徽标；Environment 标签显示汇总红/黄状态点。工作台将同一映射传给 Environment 与 Domain 面板，标签辅助说明包含类别和数量。",
+            "通过对话 Superwork MCP 按任务目标执行 12 项定向测试：12/12 通过、0 失败、0 待复核。Run ID 8f33049b-7f95-49d8-bb12-2c0f0051d023。Frontend TypeScript 检查通过。",
+            "在 019 工作台实际核对：两张 Feature 卡片各显示“1 项测试未运行或已过期”；ProjectData Domain 标签与 Backend Environment 标签都汇总显示 2 项未测。",
+            "按用户纠正后的显示规则：Feature 保留 7×7 红/黄小点且不显示数字；Domain 与 Environment 均显示 18px 带白色数字的红/黄汇总徽标。失败优先并显示失败数，否则显示未测数。",
+            "工作台实测 DOM：两个 Feature 指示点尺寸均为 7×7 且无可见文本，各自 aria-label 报告 1 项未测；Domain 与 Environment 两个汇总徽标均为 18×18 并显示数字 2。",
+            "通过对话 Superwork MCP 运行任务定向测试 12/12，0 失败、0 待复核。Run ID ffb26c2b-9459-4ee7-8ac2-4b72c7bffa22。"
+          ]
+        },
+        {
+          "id": "fix-document-comparison-workbench",
+          "title": "修复工作台文档比较模式",
+          "details": "定位并修复用户无法正常使用比较模式的问题，核实版本选择、历史文档读取、比较状态和差异显示的完整交互链。",
+          "milestoneIds": [
+            "repair-document-comparison"
+          ],
+          "acceptanceCriteria": [
+            "选择当前或历史版本后，比较按钮按所选范围加载正确的上一版本文档快照。",
+            "加载状态、加载错误、启用比较和关闭比较均正确呈现在工作台。",
+            "比较结果正确传递到 Project、Environment、Domain 和实体详情文档。",
+            "定向自动化用例覆盖修复的用户交互和失败路径。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "roadmap-window"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "published-document-snapshot"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "复现根因：alpha-2.9 的历史 Roadmap 将三个已完成里程碑保存为旧状态值 in_progress；历史快照读取对整份 Roadmap 执行当前 Schema 校验，令 GET /api/project/document-comparison 返回 502，比较模式不能启用。",
+            "比较快照不再读取无关的历史 Roadmap 和 Launch Plan，仅加载参与差异呈现的 Project、Environment 与 Domain 文档。通过 MCP 更新版本比较 HTTP 测试定义，并在测试中加入旧 Roadmap 状态场景。",
+            "重启实际运行的 Backend 与 Frontend 服务后，GET /api/project/document-comparison?projectKey=019-superwork 返回 HTTP 200，Tag 为 alpha-2.9、包含 3 个 Environment。浏览器中点击“比较模式”后 aria-pressed=true，并显示 ProjectData/Backend 等新增和修改计数。自动化测试套件未运行。"
+          ]
+        },
+        {
+          "id": "require-focused-tests-after-changes",
+          "title": "将修改后定向测试设为默认步骤",
+          "details": "修订共享 Superwork Skill 与 019 实施/测试 Skill，明确每次代码、配置或 Skill 修改后自动运行直接覆盖变更的测试；测试失败时修复并重跑，报告实际证据。",
+          "milestoneIds": [
+            "executable-tests"
+          ],
+          "acceptanceCriteria": [
+            "共享 Superwork Skill 不再把测试限定为用户显式请求；项目改动后必须运行覆盖变更的定向测试。",
+            "019 实施流程和测试证据流程写明修改后测试、失败修复与重跑、证据报告。",
+            "AgentSkills 工作流测试断言该默认要求，且通过 MCP 同步项目测试定义。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-validation",
+              "id": "automated-test-run-reporting"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "更新共享 Superwork Skill、019 的实施与测试证据 Skill，要求项目源代码、配置、Skill 和项目记录每次修改后运行覆盖改动的定向用例；失败后修复并重跑。更新 AgentSkills 工作流断言及 MCP 测试定义。",
+            "通过对话中的 Superwork MCP 运行 agent-skills Domain 定向测试：1/1 通过，Run ID ae536dc9-80c9-48d7-9132-66ff79d0ecb6。"
+          ]
+        },
+        {
+          "id": "feature-prototype-record",
+          "title": "保存原型说明并定位实验目录",
+          "details": "通过现有 Feature 文档和 MCP 读写 prototype。由后端统一定位项目内的实验目录并报告是否存在。",
+          "milestoneIds": [
+            "feature-prototypes"
+          ],
+          "acceptanceCriteria": [
+            "省略字段时不建目录、不报警。拒绝空白、非字符串。MCP 可新增、修改、移除说明，重新加载和版本比较可识别变化。",
+            "同名 Feature 分属不同 Domain 时互不覆盖。标题变化不改变目录。拒绝路径越界和指向项目外的链接。",
+            "目录缺失不阻塞项目读取。移除说明保留实验文件，孤立目录不形成原型。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "domain-document"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-loader"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-superwork-writer"
+            },
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 2fd1d204-52d1-42c4-b5dc-9d170ae4f7a0"
+          ]
+        },
+        {
+          "id": "feature-prototype-display",
+          "title": "在 Feature 左下角显示星形并关联原型详情",
+          "details": "为拥有原型说明的 Feature 增加独立「原型」阅读器页签，使用专属呈现格式展示说明和实验目录。",
+          "milestoneIds": [
+            "feature-prototypes"
+          ],
+          "acceptanceCriteria": [
+            "仅有 prototype 字段的 Feature 显示左下角星形标志和「原型」页签，标志与右上测试点独立并可同时显示。",
+            "Feature 页签展示 Markdown 原型说明、目录路径和目录状态，不将原型说明嵌入详情页。没有 prototype 的 Feature 不显示此页签。",
+            "Feature 选择变化、比较模式、URL reader 参数与浏览器后退可正确处理原型页签，切换阅读器页签后保持当前 Feature。",
+            "前端测试验证有/无 prototype、两个指示同时显示、专属页签及说明目录内容。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "domain-project-explorer"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "published-document-snapshot"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 2488ec12-e26d-4941-b683-19f5514f02c2",
+            "任务测试全部通过。Run ID bcc737ce-1b23-4136-abf9-c719f619e28b"
+          ]
+        },
+        {
+          "id": "feature-prototype-reproduction",
+          "title": "验证原型可按说明独立重建",
+          "details": "同步 Agent Skill 和项目文档，用临时项目验证从原型说明到独立实验的完整过程。",
+          "milestoneIds": [
+            "feature-prototypes"
+          ],
+          "acceptanceCriteria": [
+            "说明写明待验证的问题、最少依赖和输入、制作步骤、运行命令、预期现象和失败判据。仅在需要独立验证的 Feature 使用。",
+            "在临时项目按说明创建并运行实验，使用成功和失败输入验证判据。删除实验目录后可依照同一说明重建，无需启动完整应用。",
+            "打开文档不自动执行原型。实验不计入正式测试结果，不替代任务完成时的自动测试。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "local-document-diagnostics"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 212a66fe-9a5b-4804-b7a3-386708d9a8e2"
+          ]
+        },
+        {
+          "id": "prototype-as-special-test",
+          "title": "将原型目录纳入测试体系",
+          "details": "把 Feature 原型重构为测试系统中的特殊 Prototype 测试。每个原型独立放在 Test/prototypes/<domainId>/<featureId>/，有原型说明却缺少对应目录或入口时，该特殊测试显示失败。",
+          "milestoneIds": [
+            "feature-prototypes"
+          ],
+          "acceptanceCriteria": [
+            "Feature 原型说明与唯一对应的 Prototype 测试目录/入口双向关联。缺少目录、入口或说明时定向原型测试判失败。",
+            "原型材料位于现有 Test 目录内部的独立 Prototype 子树，不再使用项目根 .prototype。",
+            "原型测试进入正式 TestCatalog、Run 状态及 Feature 测试指示，并以专属 Prototype 卡片样式呈现。",
+            "原型阅读器页签只呈现 Prototype 测试内容和目录，不混入 Feature 详情。",
+            "旧里程碑完成仍由用户指定的统一收尾动作处理。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-test-view",
+              "id": "project-test-hierarchy"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-data",
+              "id": "project-roadmap-records"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "domain-project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            },
+            {
+              "kind": "domain",
+              "id": "project-test-view"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 5455783d-b4d5-4913-9cd4-882d2fbe7f1e"
           ]
         }
       ]

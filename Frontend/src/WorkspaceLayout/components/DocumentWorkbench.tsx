@@ -1,6 +1,6 @@
 "use client";
 import { OwnedTests } from "../../ProjectTestView/components/OwnedTests";
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from "react";
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from "react";
 import {useDocumentFocus} from "../navigation/useDocumentFocus";
 import { focusToken, readFeatureFocus, writeFeatureFocus, type FeatureFocus, type FocusInput } from "../navigation/focusModel";
 import {useFocusPresentation} from "../navigation/useFocusPresentation";
@@ -11,6 +11,7 @@ import {ProjectGraphView} from "../../ProjectExplorer/components/ProjectGraphVie
 import {InterfaceFeatureDetails} from "../../ProjectExplorer/components/InterfaceFeatureDetails";
 import {DataDetails} from "../../ProjectExplorer/components/DataDetails";
 import {FeatureDetails} from "../../ProjectExplorer/components/FeatureDetails";
+import {FeaturePrototypePanel} from "../../ProjectExplorer/components/FeaturePrototypePanel";
 import {ProjectDockBar} from "../../ProjectExplorer/components/ProjectDockBar";
 import {SourceReader} from "../../ProjectExplorer/components/SourceReader";
 import type {LocalProjectOption,SuperworkData,SuperworkFeature,SuperworkInterface} from "../../../../Backend/src/ProjectData/localWorkspaceContract";
@@ -21,6 +22,8 @@ import { DiagnosticsConsolePanel } from "./DiagnosticsConsolePanel";
 import { RoadmapPanel } from "./RoadmapPanel";
 import type { CurrentVersionDocumentReference, CurrentVersionTask } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { ProjectDocumentComparisonSnapshot } from "../../../../Backend/src/ProjectData/projectDocumentComparison";
+import type { CurrentTestStatus } from "../../../../Backend/src/ProjectValidation/testRunContract";
+import { deriveTestStatusIndicators } from "../../ProjectTestView/testPresentation";
 import { compareEntity } from "../../ProjectExplorer/documentComparison";
 type Props={initialProjects:LocalProjectOption[];initialListError?:string};
 type FeatureSelection={domainId:string;entityType:"Data"|"Feature"|"Interface";featureId:string};
@@ -77,7 +80,21 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
 function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const workspace=useProjectWorkspace(initialProjects,initialListError);
   const payload=workspace.project;
+  const [testStatus,setTestStatus]=useState<CurrentTestStatus|null>(null);
+  useEffect(()=>{
+    const projectKey=workspace.selected;
+    if(!projectKey){setTestStatus(null);return;}
+    const controller=new AbortController();
+    void fetch("/api/test-runs/current?"+new URLSearchParams({projectKey}),{signal:controller.signal})
+      .then(response=>{if(!response.ok)throw new Error("测试状态读取失败");return response.json() as Promise<CurrentTestStatus>;})
+      .then(value=>{if(!controller.signal.aborted)setTestStatus(value);})
+      .catch(()=>{if(!controller.signal.aborted)setTestStatus(null);});
+    return ()=>controller.abort();
+  },[workspace.selected,workspace.testRunsRevision]);
   const scopedEnvironments=payload?.environments || [];
+  const featureTestIndicators=useMemo(()=>testStatus
+    ? deriveTestStatusIndicators(testStatus.ownedTests??[],testStatus.cases,scopedEnvironments)
+    : {features:new Map(),domains:new Map(),environments:new Map()},[scopedEnvironments,testStatus]);
   const navigation=useDocumentFocus(workspace.selected,scopedEnvironments,Boolean(payload));
   const [openFeatures,setOpenFeatures]=useState<FeatureFocus[]>([]);
   const [selectedSourceId,setSelectedSourceId]=useState("");
@@ -114,7 +131,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       setDocumentComparison({projectKey:workspace.selected,targetVersion:"current",enabled:false,loading:false,tag:"",snapshot:null,error:""});
     }
   },[documentComparison.projectKey,workspace.selected]);
-  const [readerMode,setReaderMode]=useState<"details"|"source"|"tests">("details");
+  const [readerMode,setReaderMode]=useState<"details"|"source"|"tests"|"prototype">("details");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   const [toolbarActionsTarget,setToolbarActionsTarget]=useState<HTMLDivElement|null>(null);
   const [toolbarVersionTarget,setToolbarVersionTarget]=useState<HTMLDivElement|null>(null);
@@ -123,7 +140,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial Focus is restored from the browser URL.
     setSelectedSourceId(url.searchParams.get("source") || "");
     const readerMode=url.searchParams.get("reader");
-    if(readerMode==="source"||readerMode==="details"||readerMode==="tests")setReaderMode(readerMode);
+    if(readerMode==="source"||readerMode==="details"||readerMode==="tests"||readerMode==="prototype")setReaderMode(readerMode);
     else if(readerMode){
       url.searchParams.set("reader","details");
       window.history.replaceState(null,"",url.pathname+url.search);
@@ -131,7 +148,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     const sourceLine=Number(url.searchParams.get("sourceLine"));
     setSelectedSourceLine(Number.isSafeInteger(sourceLine)&&sourceLine>0?sourceLine:null);
   },[]);
-  const setReaderModeInUrl=useCallback((mode:"details"|"source"|"tests")=>{
+  const setReaderModeInUrl=useCallback((mode:"details"|"source"|"tests"|"prototype")=>{
     setReaderMode(mode);
     const url=new URL(window.location.href);
     url.searchParams.set("reader",mode);
@@ -202,7 +219,9 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   };
   const selectFeatureDetails=(selection:FeatureSelection,fallback?:{path:string;line:number}|null)=>{
     setTaskFocus(null);
-    if(readerMode!=="tests")setReaderModeInUrl("details");
+    const feature=selection.entityType==="Feature"?scopedEnvironments.flatMap(item=>item.domains).find(item=>item.id===selection.domainId)?.features.find(item=>item.id===selection.featureId):undefined;
+    if(readerMode==="prototype"&&feature?.prototype) { /* Keep the prototype tab when changing between Features that have prototypes. */ }
+    else if(readerMode!=="tests")setReaderModeInUrl("details");
     if(fallback)selectSourceFile(fallback.path,fallback.line,selection);
     else {setSelectedFeatureSelection(selection);setSelectedSourceId("");setSelectedSourceLine(null);}
   };
@@ -243,8 +262,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const selectedProjectName=workspace.projects.find(project=>project.id===workspace.selected)?.name||workspace.selected;
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectKey={workspace.selected} projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus}/></main>;
-  const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectKey={workspace.selected} projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus} testIndicators={featureTestIndicators}/></main>;
+  const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,testIndicators:featureTestIndicators,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   const projectToolbar=<div className="workbench-task-toolbar workbench-global-toolbar" role="toolbar" aria-label="项目工具栏">
     <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
     <div className="workbench-global-toolbar-actions" ref={setToolbarActionsTarget}>
@@ -279,7 +298,8 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                 <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
                   <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
                   {!focusedTask && <><button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
-                  <button type="button" role="tab" id="workbench-reading-tab-tests" aria-controls="workbench-reading-panel" aria-selected={readerMode==="tests"} className={`workbench-reading-tab${readerMode==="tests"?" is-active":""}`} onClick={()=>setReaderModeInUrl("tests")}>测试</button></>}
+                  <button type="button" role="tab" id="workbench-reading-tab-tests" aria-controls="workbench-reading-panel" aria-selected={readerMode==="tests"} className={`workbench-reading-tab${readerMode==="tests"?" is-active":""}`} onClick={()=>setReaderModeInUrl("tests")}>测试</button>
+                  {selection?.entityType==="Feature"&&currentReaderFeature&&"prototype" in currentReaderFeature&&currentReaderFeature.prototype?<button type="button" role="tab" id="workbench-reading-tab-prototype" aria-controls="workbench-reading-panel" aria-selected={readerMode==="prototype"} className={`workbench-reading-tab workbench-reading-tab--prototype${readerMode==="prototype"?" is-active":""}`} onClick={()=>setReaderModeInUrl("prototype")}><span aria-hidden="true">★</span>原型</button>:null}</>}
                   {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
                 </div>
                 <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={`workbench-reading-tab-${readerMode}`}>
@@ -287,6 +307,10 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
                     ? testOwner
                       ? <OwnedTests key={workspace.selected} projectKey={workspace.selected} owner={testOwner} revision={workspace.testRunsRevision}/>
                       : <p className="workbench-empty">选择 Feature 或 Interface 查看测试</p>
+                    : readerMode==="prototype"
+                      ? selection?.entityType==="Feature"&&currentReaderFeature&&"sections" in currentReaderFeature&&"prototype" in currentReaderFeature
+                        ? <FeaturePrototypePanel feature={currentReaderFeature} domainId={selection.domainId} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled}/>
+                        : <p className="workbench-empty">所选 Feature 没有原型实验</p>
                     : readerMode==="details"
                     ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
                       ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>

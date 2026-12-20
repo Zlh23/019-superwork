@@ -2,13 +2,30 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { applyProjectRoadmapPatch, listGitHubLaunchVersions, publishProjectRelease, RoadmapError, readGitHubLaunchPlan, readProjectRoadmap, readProjectMilestone, readProjectTask, listProjectRoadmapTasks } from "./roadmapService";
 import { projectMilestoneSchema, launchPlanTaskSchema } from "./roadmapContract";
-import { runProjectTests } from "../ProjectValidation/testRunService";
+import { runAcceptanceGate, runProjectTests } from "../ProjectValidation/testRunService";
+import type { TestRunReport } from "../ProjectValidation/testRunContract";
 import { resolveProjectDirectory } from "./localWorkspaceData";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const projectsSavingCheckpoint = new Set<string>();
+
+export async function completeTaskWithTestReport(projectKey: string, taskId: string, report: TestRunReport) {
+  const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+  const task = document.launchPlans.current.tasks.find(item => item.id === taskId);
+  if (!task) throw new RoadmapError(`找不到任务：${taskId}`, "NOT_FOUND");
+  if (task.status === "completed") throw new RoadmapError("任务已完成");
+  if (report.scope.kind !== "task" || report.scope.id !== taskId) throw new RoadmapError("测试报告范围与当前任务不一致");
+  if (!report.complete || report.state !== "passed" || report.summary.total < 1
+    || report.summary.passed !== report.summary.total || report.summary.failed || report.summary.review || report.summary.untested) {
+    throw new RoadmapError("任务测试未全部通过，任务保持未完成");
+  }
+  await applyProjectRoadmapPatch(projectKey, [
+    { op: "set_task_status", taskId, status: "completed" },
+  ], { allowTaskCompletion: true, taskCompletionEvidence: `任务测试全部通过。Run ID ${report.runId}` });
+  return { taskId, status: "completed" as const, runId: report.runId, summary: report.summary };
+}
 
 const taskFieldsSchema = launchPlanTaskSchema.omit({ id: true }).partial().strict().refine(value => Object.keys(value).length > 0, "fields 不能为空");
 const milestoneFieldsSchema = projectMilestoneSchema.omit({ id: true }).partial().strict().refine(value => Object.keys(value).length > 0, "fields 不能为空");
@@ -69,7 +86,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         projectDir = await resolveProjectDirectory(projectKey);
         const branch = (await execFileAsync("git", ["branch", "--show-current"], { cwd: projectDir })).stdout.trim();
         if (!branch) throw new RoadmapError("无法确定当前 Git 分支");
-        const report = await runProjectTests(projectKey, { kind: "milestone", id: milestoneId });
+        const report = await runAcceptanceGate(projectKey, { kind: "milestone", id: milestoneId });
         if (report.state !== "passed") {
           return result({ error: "里程碑本机验收未全部通过", runId: report.runId, summary: report.summary }, true);
         }
@@ -105,6 +122,31 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
       } finally {
         projectsSavingCheckpoint.delete(projectKey);
       }
+    },
+  );
+  server.registerTool(
+    "complete_project_task",
+    {
+      title: "测试并完成任务",
+      description: "运行任务登记的测试范围；仅所有测试通过时才写入 completed，并保存测试 Run ID。失败、待复核、未测试或无测试范围都会阻止完成。",
+      inputSchema: z.object({ projectKey: z.string().min(1), taskId: z.string().min(1) }).strict(),
+    },
+    async ({ projectKey, taskId }) => {
+      if (projectsSavingCheckpoint.has(projectKey)) return errorResult(new RoadmapError("项目正在执行另一个完成或保存操作"));
+      projectsSavingCheckpoint.add(projectKey);
+      try {
+        const { document } = await readProjectRoadmap(projectKey, { localOnly: true });
+        const task = document.launchPlans.current.tasks.find(item => item.id === taskId);
+        if (!task) throw new RoadmapError(`找不到任务：${taskId}`, "NOT_FOUND");
+        if (task.status === "completed") throw new RoadmapError("任务已完成");
+        if (!task.testTargets.length) throw new RoadmapError("任务没有登记测试范围，不能完成");
+        let report;
+        try { report = await runProjectTests(projectKey, { kind: "task", id: taskId }); }
+        catch (error) { throw new RoadmapError(`任务测试未能完成，任务保持未完成：${error instanceof Error ? error.message : String(error)}`); }
+        try { return result(await completeTaskWithTestReport(projectKey, taskId, report)); }
+        catch (error) { return result({ error: error instanceof Error ? error.message : String(error), taskId, status: task.status, runId: report.runId, state: report.state, summary: report.summary }, true); }
+      } catch (error) { return errorResult(error); }
+      finally { projectsSavingCheckpoint.delete(projectKey); }
     },
   );
   server.registerTool(
@@ -225,6 +267,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
       inputSchema: z.object({ projectKey: z.string().min(1), changes: z.array(roadmapEntityOperationSchema).min(1).max(100) }).strict(),
     },
     async ({ projectKey, changes }) => {
+      if (projectsSavingCheckpoint.has(projectKey)) return errorResult(new RoadmapError("项目正在执行完成或保存操作"));
       try { return result(await applyProjectRoadmapPatch(projectKey, changes)); }
       catch (error) { return errorResult(error); }
     },
@@ -245,6 +288,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
       }).strict(),
     },
     async ({ projectKey, patches }) => {
+      if (projectsSavingCheckpoint.has(projectKey)) return errorResult(new RoadmapError("项目正在执行完成或保存操作"));
       try {
         return result(await applyProjectRoadmapPatch(projectKey, patches));
       }

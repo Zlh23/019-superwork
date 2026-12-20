@@ -167,52 +167,10 @@
       "descriptionMarkdown": "持久化于 `.Superwork/domains/` 的 Domain 记录，包含领域职责和它拥有的 Data、Feature、Interface 契约。读取后会附加扫描得到的源码清单。",
       "fields": [
         {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "Domain 稳定 ID。"
-        },
-        {
-          "name": "environmentId",
-          "type": "string",
-          "required": true,
-          "description": "所属 Environment 的稳定 ID。"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Domain 显示名称，并对应 Environment 下的源码目录。"
-        },
-        {
-          "name": "intro",
-          "type": "string",
-          "required": true,
-          "description": "Domain 的职责与核心内容简介。"
-        },
-        {
-          "name": "data",
-          "type": "SuperworkData[]",
-          "required": true,
-          "description": "该 Domain 拥有的数据结构定义。"
-        },
-        {
-          "name": "features",
-          "type": "SuperworkFeature[]",
-          "required": true,
-          "description": "该 Domain 拥有的功能与行为说明。"
-        },
-        {
-          "name": "interfaces",
-          "type": "SuperworkInterface[]",
-          "required": true,
-          "description": "该 Domain 定义的调用契约。"
-        },
-        {
-          "name": "kind",
-          "type": "\"vendor\"",
+          "name": "features[].prototype",
+          "type": "string?",
           "required": false,
-          "description": "特殊 Domain 类型标记；vendor 表示该 Domain 管理 Environment/vendor 下的子模块。"
+          "description": "Feature 可选的 Prototype 特殊测试说明。对应测试目录位于 Environment 测试根目录 Test/prototypes/<domainId>/<featureId>/，由稳定 ID 派生，并在 Test Catalog 登记。"
         }
       ]
     },
@@ -476,7 +434,7 @@
         },
         {
           "title": "结构校验",
-          "contentMarkdown": "校验 schema、归属关系、ID 唯一性及项目图绑定。Environment 依赖必须作为独立的外部前提维护，不得从环境间调用关系推断。Interface 输入、输出、描述与示例必须满足文档契约。"
+          "contentMarkdown": "严格校验项目、Environment、Domain、Data、Feature 与 Interface 文档。Feature 原型由可选非空 Markdown `prototype` 字段说明，材料位于 Environment 测试根目录 `Test/prototypes/<domainId>/<featureId>/`。目录入口需登记为 owner 指向对应 Feature 的 `prototype: true` 特殊测试。目录或测试入口缺失时 Prototype 测试失败。"
         },
         {
           "title": "当前限制",
@@ -586,7 +544,7 @@
         },
         {
           "title": "局部补丁与并发",
-          "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Interface/Domain 变更会同步项目图。 写入前先读取必要的项目索引和目标实体，只提交变更范围内的字段或子项。补丁结果包含诊断。只有需要核实关系或索引时才重读地图。"
+          "contentMarkdown": "MCP 补丁在项目写入队列中基于最新文档原子提交，不需要 Agent 传 revision。已有实体字段用 `set_field`；修改 Interface operation、Feature section 或 Data field 时用 `set_entity_item_fields`，只传稳定实体 ID、子项键和变更字段；新增实体才提交完整实体。Feature 的可选 `prototype` 字段通过 `set_field` 写入非空 Markdown 说明。Interface/Domain 变更会同步项目图。"
         },
         {
           "title": "首次初始化",
@@ -670,7 +628,8 @@
           "title": "设计决策原文",
           "contentMarkdown": "`query_decision_sources` 独立使用本地关键词，按问题或实体 ID 检索当前文档、任务及本地 Tag 的里程碑和计划，覆盖验收记录与显式文档引用。按页给出工作区或 Tag 和提交、记录 ID、字段原文及历史缺口。检索不调用语义服务，不推断采纳状态和未记录的理由。"
         }
-      ]
+      ],
+      "prototype": "## 原型实验\n此 Feature 关联 Prototype 特殊测试 `test-prototype-project-hybrid-search`，材料放在 `Frontend/Test/prototypes/project-data/project-hybrid-search/`。它独立验证关键词与语义召回的融合排序，并检查 Embedding 服务不可用时是否保留关键词结果和诊断。实验使用最小检索语料、两组排序输入和不可达的 Embedding 服务地址。测试入口重复运行必须给出相同排序与关键词回退结果；缺少本目录或入口时 Prototype 测试失败。"
     },
     {
       "id": "published-document-snapshot",
@@ -814,7 +773,7 @@
           "name": "apply_project_roadmap_changes",
           "input": "{ projectKey, changes: RoadmapEntityOperation[] }",
           "output": "{ ok, changed, diagnostics }",
-          "description": "按稳定 ID 批量更新任务和里程碑。新增或更新操作回传批次结束时的状态。完成里程碑使用 complete_project_milestone。",
+          "description": "按稳定 ID 批量更新任务和里程碑。普通更新不能把任务设为 completed；任务完成只能通过 complete_project_task，在当前尝试的任务测试全部通过后写入完成状态和 Run ID。里程碑完成使用 complete_project_milestone。",
           "inputExample": "{ projectKey: \"019-superwork\", changes: [{ op: \"set_task_status\", taskId: \"...\", status: \"completed\" }] }",
           "outputExample": "{ ok: true, changed: [{ op: \"set_task_status\", entityIds: [\"...\"], fields: [\"status\"], status: \"completed\" }], diagnostics: { errors: 0, warnings: 0 } }"
         },
@@ -857,6 +816,14 @@
           "description": "读取当前本地 Plan 的 Tag，在本机验收候选提交并推送 GitHub Tag。确认远端后保存下一小版本的本地计划，清理已归档的完成里程碑和任务。",
           "inputExample": "{ projectKey: \"019-superwork\" }",
           "outputExample": "{ tag: \"alpha-2.10\", nextTag: \"alpha-2.11\", commit: \"…\", removedMilestones: 3, removedTasks: 8 }"
+        },
+        {
+          "name": "complete_project_task",
+          "input": "{ projectKey, taskId }",
+          "output": "{ taskId, status, runId, summary }",
+          "description": "运行任务登记的测试范围；仅本次运行全部通过时才将任务设为 completed，并保存 Run ID。失败、待复核、未测试、无范围或执行异常都会阻止完成。",
+          "inputExample": "{ projectKey: \"019-superwork\", taskId: \"unify-test-execution\" }",
+          "outputExample": "{ taskId: \"unify-test-execution\", status: \"completed\", runId: \"...\", summary: { total: 3, passed: 3, failed: 0, review: 0, untested: 0 } }"
         }
       ],
       "scope": "external"

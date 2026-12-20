@@ -132,7 +132,7 @@ async function finalizeReport(exitCode, signal) {
       state: "untested",
       exitCode,
       complete: false,
-      summary: { total: 0, passed: 0, failed: 0, untested: 0 },
+      summary: { total: 0, passed: 0, failed: 0, review: 0, untested: 0 },
       sourceFingerprints: sourceState.fingerprints,
       cases: [],
       interruption: signal || (timedOut ? "timeout" : "reporter-output-missing"),
@@ -143,7 +143,7 @@ async function finalizeReport(exitCode, signal) {
   report.finishedAt = new Date().toISOString();
   report.state = !report.complete ? "untested"
     : report.cases.some(item => item.state === "failed") || exitCode !== 0 ? "failed"
-      : report.cases.some(item => item.state === "untested") ? "untested" : "passed";
+      : report.cases.some(item => item.state === "untested") ? "untested" : report.summary.review ? "review" : "passed";
   const reportPath = path.join(artifactDirectory, `${runId}.json`);
   const tempPath = `${reportPath}.tmp`;
   await writeFile(tempPath, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 });

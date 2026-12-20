@@ -17,7 +17,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
       await symlink(path.join(sourceProject, directory), path.join(fixture, directory), "dir");
     }
 
-    const [{ registerSuperworkMcpTools }, { registerProjectRoadmapMcpTools }, roadmap] = await Promise.all([
+    const [{ registerSuperworkMcpTools }, roadmapMcp, roadmap] = await Promise.all([
       import("../../../Backend/src/ProjectData/superworkMcp.ts"),
       import("../../../Backend/src/ProjectData/roadmapMcp.ts"),
       import("../../../Backend/src/ProjectData/roadmapService.ts"),
@@ -25,7 +25,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     const tools = new Map();
     const server = { registerTool(name, _definition, handler) { tools.set(name, handler); } };
     registerSuperworkMcpTools(server);
-    registerProjectRoadmapMcpTools(server);
+    roadmapMcp.registerProjectRoadmapMcpTools(server);
     const payload = async (tool, input) => {
       const response = await tools.get(tool)(input);
       assert.equal(response.isError, false, JSON.stringify(response));
@@ -39,6 +39,39 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
 
     const roadmapDocument = JSON.parse(await readFile(path.join(fixture, ".Superwork/roadmap.json"), "utf8"));
     const task = roadmapDocument.launchPlans.current.tasks[0];
+    assert.ok(tools.has("complete_project_task"), "task completion test gate is registered");
+    const registeredTargets = task.testTargets;
+    const registeredStatus = task.status;
+    task.status = "planned";
+    task.testTargets = [];
+    await writeFile(path.join(fixture, ".Superwork/roadmap.json"), `${JSON.stringify(roadmapDocument, null, 2)}\n`);
+    const noScope = await tools.get("complete_project_task")({ projectKey: "fixture", taskId: task.id });
+    assert.equal(noScope.isError, true);
+    assert.match(noScope.content[0].text, /没有登记测试范围/u);
+    assert.equal((await roadmap.readProjectTask("fixture", task.id)).task.status, "planned");
+    task.testTargets = registeredTargets;
+    task.status = "planned";
+    await writeFile(path.join(fixture, ".Superwork/roadmap.json"), `${JSON.stringify(roadmapDocument, null, 2)}\n`);
+    for (const state of ["failed", "review", "untested"]) {
+      await assert.rejects(roadmapMcp.completeTaskWithTestReport("fixture", task.id, {
+        scope: { kind: "task", id: task.id }, runId: `blocked-${state}`, state, complete: true,
+        summary: { total: 1, passed: 0, failed: state === "failed" ? 1 : 0, review: state === "review" ? 1 : 0, untested: state === "untested" ? 1 : 0 },
+      }));
+      assert.equal((await roadmap.readProjectTask("fixture", task.id)).task.status, "planned");
+    }
+    const passedRunId = "passed-task-run";
+    const completion = await roadmapMcp.completeTaskWithTestReport("fixture", task.id, {
+      scope: { kind: "task", id: task.id }, runId: passedRunId, state: "passed", complete: true,
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 },
+    });
+    assert.equal(completion.status, "completed");
+    assert.equal((await roadmap.readProjectTask("fixture", task.id)).task.status, "completed");
+    await assert.rejects(roadmapMcp.completeTaskWithTestReport("fixture", task.id, {
+      scope: { kind: "task", id: task.id }, runId: "duplicate", state: "passed", complete: true,
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 },
+    }), /已完成/u);
+    task.status = registeredStatus;
+    await writeFile(path.join(fixture, ".Superwork/roadmap.json"), `${JSON.stringify(roadmapDocument, null, 2)}\n`);
     task.acceptanceEvidence = Array.from({ length: 500 }, (_, index) => `${index}: ${"historical evidence ".repeat(80)}`);
     await writeFile(path.join(fixture, ".Superwork/roadmap.json"), `${JSON.stringify(roadmapDocument, null, 2)}\n`);
     const compactTask = await payload("read_project_task", { projectKey: "fixture", taskId: task.id });

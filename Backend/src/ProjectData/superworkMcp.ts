@@ -38,7 +38,6 @@ const callerSchema = z.object({
 });
 const patchSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown().describe("字段值；传 null 会移除该字段") }),
-  z.object({ op: z.literal("migrate_project_validation_test_catalog"), manualizeTestIds: z.array(z.string().min(1)).optional() }).strict(),
   z.object({ op: z.literal("replace_test_catalog"), testCatalog: z.object({
     features: z.array(z.unknown()).optional(), interfaces: z.array(z.unknown()), domains: z.array(z.unknown()), environments: z.array(z.unknown()), project: z.array(z.unknown()),
   }).strict() }).strict(),

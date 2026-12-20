@@ -72,8 +72,7 @@ test("Roadmap JSON Patch preserves the structured contract and serializes concur
   await applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "", value: initialDocument }]);
   await applyProjectRoadmapPatch(projectKey, [
     { op: "add", path: "/roadmap/milestones/-", value: { id: "another-milestone", title: "Another milestone", details: "Details", status: "planned" } },
-    { op: "replace", path: "/launchPlans/current/tasks/0/status", value: "completed" },
-    { op: "remove", path: "/launchPlans/current/tasks/0/testTargets/0" },
+    { op: "replace", path: "/launchPlans/current/summary", value: "Edited" },
   ]);
   const beforeConcurrentAppend = (await readProjectRoadmap(projectKey)).document;
   await Promise.all([
@@ -82,8 +81,8 @@ test("Roadmap JSON Patch preserves the structured contract and serializes concur
   ]);
   const after = await readProjectRoadmap(projectKey);
   assert.deepEqual(after.document.roadmap.milestones.map(milestone => milestone.id), ["build-workbench", "another-milestone", "concurrent-a", "concurrent-b"]);
-  assert.equal(after.document.launchPlans.current.tasks[0].status, "completed");
-  assert.deepEqual(after.document.launchPlans.current.tasks[0].testTargets, []);
+  assert.equal(after.document.launchPlans.current.tasks[0].status, "planned");
+  assert.deepEqual(after.document.launchPlans.current.tasks[0].testTargets, [{ kind: "project" }]);
   assert.notDeepEqual(beforeConcurrentAppend.roadmap.milestones, after.document.roadmap.milestones);
 
   const persisted = JSON.parse(await readFile(path.join(projectDir, ".Superwork", "roadmap.json"), "utf8"));
@@ -134,8 +133,11 @@ test("Roadmap supports parallel current milestones and requires tested completio
   await applyProjectRoadmapPatch(projectKey, [{ op: "update_milestone", milestoneId: currentId, fields: { status: "paused" } }]);
   assert.equal((await readProjectRoadmap(projectKey)).document.launchPlans.current.tasks[0].status, "planned");
   assert.notEqual(await readFile(roadmapPath, "utf8"), original);
-  await applyProjectRoadmapPatch(projectKey, [completeTask]);
-  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeCurrent]), /complete_project_milestone/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeTask]), /complete_project_task/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [{ op: "update_task", taskId: "add-structured-data", fields: { status: "completed" } }]), /complete_project_task/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [{ op: "replace", path: "/launchPlans/current/tasks/0/status", value: "completed" }]), /complete_project_task/u);
+  await assert.rejects(applyProjectRoadmapPatch(projectKey, [completeCurrent]), /未完成任务/u);
+  await applyProjectRoadmapPatch(projectKey, [completeTask], { allowTaskCompletion: true, taskCompletionEvidence: "测试通过。Run ID fixture" });
   await applyProjectRoadmapPatch(projectKey, [completeCurrent], { allowCompletion: true });
   await applyProjectRoadmapPatch(projectKey, [startNext]);
   const result = await readProjectRoadmap(projectKey);

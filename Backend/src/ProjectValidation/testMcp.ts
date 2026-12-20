@@ -1,8 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { discoverSuites, observationInput } from "./acceptance";
-import { recordObservation, testScopeIds, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, resolveTestReview, runProjectTests, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "./testRunService";
-import { reportScopeSchema } from "./testRunContract";
+import { discoverSuites } from "./acceptance";
+import { unfinishedTests, testScopeIds, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, resolveTestReview, runProjectTests, selectCurrentTestStatus, selectProjectTestRunDetails, summarizeNonPassingTestCases } from "./testRunService";
 import { resolveProjectDirectory, loadSuperworkProject } from "../ProjectData/localWorkspaceData";
 
 const testScopeSchema = z.discriminatedUnion("kind", [
@@ -30,18 +29,11 @@ export function registerProjectValidationTestTools(server: McpServer): void {
       return textResult({ candidates: await discoverSuites(root, await loadSuperworkProject({ root, includeSourceLineCounts: false })) });
     } catch (error) { return toolError(error); }
   });
-  server.registerTool("record_acceptance_observation", {
-    description: "记录实际人工、Agent 操作或设备验证。先读当前状态，传入验证时的 sourceRevision、环境、实测和证据定位。不会修改自动报告。",
-    inputSchema: observationInput,
-  }, async input => {
-    try { return textResult(await recordObservation(input)); }
-    catch (error) { return toolError(error); }
-  });
   server.registerTool(
     "read_current_project_test_status",
     {
       title: "读取当前测试状态",
-      description: "从项目 .Superwork/test.json 读取测试目录，按当前源码快照核对最新自动化结果；freshness 区分 stale、never、not-run 和 current，manualEntries 含验收测试及独立证据，历史运行保留。没有测试目录时返回未测和 0 个自动用例；人工条目单独返回。可按项目层级分页读取。",
+      description: "按当前源码和测试定义读取统一结果。freshness 区分 current、stale、never 和 not-run，review 表示需复核。",
       inputSchema: z.object({
         projectKey: z.string().min(1),
         target: testScopeSchema.optional(),
@@ -63,16 +55,36 @@ export function registerProjectValidationTestTools(server: McpServer): void {
   server.registerTool(
     "run_project_tests",
     {
-      title: "按项目层级运行测试",
-      description: "运行指定范围的自动化测试。任务按登记 Domain 选取测试，里程碑合并其任务登记的 Domain 范围。返回 Run ID、汇总和未通过预览。用 read_project_test_run 查看报告。",
-      inputSchema: z.object({ projectKey: z.string().min(1), target: reportScopeSchema }).strict(),
+      title: "执行项目测试",
+      description: "三选一：testIds 指定测试，selection 为 all 或 unfinished，target 按层级执行。unfinished 仅跑未测、过期及失败项，已有待复核证据返回原 Run ID。仅返回汇总和异常。",
+      inputSchema: z.object({
+        projectKey: z.string().trim().min(1),
+        testIds: z.array(z.string().trim().min(1)).min(1).optional(),
+        selection: z.enum(["all", "unfinished"]).optional(),
+        target: z.union([testScopeSchema,
+          z.object({kind: z.literal("task"), id: z.string().min(1)}).strict(),
+          z.object({kind: z.literal("milestone"), id: z.string().min(1)}).strict(),
+        ]).optional(),
+      }).strict().refine(input => [input.testIds, input.selection, input.target].filter(Boolean).length === 1,
+        "必须且只能指定 testIds、selection 或 target 之一"),
     },
-    async ({ projectKey, target }) => {
+    async ({ projectKey, testIds, selection, target }) => {
       try {
-        const report = await runProjectTests(projectKey, target);
+        const current = selection === "unfinished" ? await unfinishedTests(projectKey) : undefined;
+        const pendingReviews = current?.pendingReviews ?? [];
+        const ids = current?.ids ?? testIds;
+        if (ids?.length === 0) {
+          return textResult({ runId: null, executed: 0, state: current?.state, summary: current?.summary, pendingReviews, exceptions: [] });
+        }
+        const report = await runProjectTests(projectKey, target ?? (ids
+          ? { kind: "tests", ids: [...new Set(ids)] } : { kind: "project" }));
         return textResult({
+          executed: report.cases.length,
+          pendingReviews,
+          exceptions: report.cases.filter(item => item.state !== "passed")
+            .map(({ testId, state }) => ({ testId, state })),
           runId: report.runId,
-          scope: report.scope,
+          scope: report.scope.kind === "tests" ? { kind: "tests", count: report.scope.ids.length } : report.scope,
           commit: report.commit,
           state: report.state,
           complete: report.complete,

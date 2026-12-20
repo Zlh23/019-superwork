@@ -69,7 +69,6 @@ export type EntityTarget =
 
 export type ProjectPatch =
   | { op: "set_field"; target: EntityTarget; field: string; value: unknown }
-  | { op: "migrate_project_validation_test_catalog"; manualizeTestIds?: string[] }
   | { op: "replace_test_catalog"; testCatalog: { features?: unknown[]; interfaces: unknown[]; domains: unknown[]; environments: unknown[]; project: unknown[] } }
   | {
       op: "set_entity_item_fields";
@@ -186,7 +185,7 @@ async function validateUpdatedProject(projectKey: string, updates: DocumentUpdat
         await writeText(path.join(stagingDomainDir, ".keep"), "");
       }
     }
-    const stagedSnapshot = await loadSuperworkProject({ root: stagingProject, projectName: projectKey });
+    const stagedSnapshot = await loadSuperworkProject({ root: stagingProject, projectName: projectKey, strictTestCatalog: updates.some(update => update.kind === "test") });
     for (const environment of stagedSnapshot.environments) {
       for (const domain of environment.domains) {
         const directory = path.join(stagingProject, environment.name, "src", domain.name);
@@ -194,7 +193,7 @@ async function validateUpdatedProject(projectKey: string, updates: DocumentUpdat
         if ((await readdir(directory)).length === 0) await writeText(path.join(directory, ".keep"), "");
       }
     }
-    return await loadSuperworkProject({ root: stagingProject, projectName: projectKey });
+    return await loadSuperworkProject({ root: stagingProject, projectName: projectKey, strictTestCatalog: updates.some(update => update.kind === "test") });
   } finally {
     await rm(stagingRoot, { recursive: true, force: true });
   }
@@ -296,11 +295,11 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
-    case "test": return new Set(["title", "owner", "method", "targets", "verification", "expectedOutput", "files", "command", "workingDirectory", "execution"]);
+    case "test": return new Set(["title", "owner", "targets", "verification", "expectedOutput", "files", "command", "workingDirectory", "judge"]);
     case "environment": return new Set(["name", "introduction", "dependencies"]);
     case "domain": return new Set(["name", "intro"]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
-    case "feature": return new Set(["title", "sections"]);
+    case "feature": return new Set(["title", "sections", "prototype"]);
     case "interface": return new Set(["title", "subtitle", "descriptionMarkdown", "operations"]);
   }
 }
@@ -546,74 +545,6 @@ async function applyProjectPatchLocked(
   };
 
   for (const change of changes) {
-    if (change.op === "migrate_project_validation_test_catalog") {
-      const projectDir = await resolveProjectDirectory(projectKey);
-      const domainId = "project-validation";
-      const domainPath = documentRelativePath("domain", domainId);
-      const testPath = documentRelativePath("test", "test");
-      const originalDomainContent = await readRawDocument(projectDir, domainPath);
-      const domainContent = structuredClone(originalDomainContent);
-      if (!isRecord(domainContent) || domainContent.id !== domainId) {
-        throw new DocumentValidationError(`${domainPath}: Domain ID 必须为 ${domainId}`);
-      }
-      const rawTestCatalog = domainContent.testCatalog;
-      if (!isRecord(rawTestCatalog)) {
-        throw new DocumentValidationError(`${domainPath}: 没有可迁移的 testCatalog`);
-      }
-      const testCatalog = structuredClone(rawTestCatalog) as Record<string, unknown>;
-      const manualizeTestIds = new Set(change.manualizeTestIds ?? []);
-      for (const group of ["features", "interfaces", "domains", "environments", "project"]) {
-        const entries = testCatalog[group];
-        if (!Array.isArray(entries)) continue;
-        for (const entry of entries) {
-          if (!isRecord(entry) || !manualizeTestIds.has(String(entry.id))) continue;
-          if (entry.execution !== "automated") throw new DocumentValidationError(`测试条目「${String(entry.id)}」不是 automated，不能转为 manual`);
-          entry.execution = "manual";
-          entry.files = [];
-          delete entry.command;
-          delete entry.workingDirectory;
-        }
-      }
-      const foundManualizeIds = new Set<string>();
-      for (const group of ["features", "interfaces", "domains", "environments", "project"]) {
-        const entries = testCatalog[group];
-        if (!Array.isArray(entries)) continue;
-        for (const entry of entries) {
-          if (isRecord(entry) && manualizeTestIds.has(String(entry.id))) foundManualizeIds.add(String(entry.id));
-        }
-      }
-      if (foundManualizeIds.size !== manualizeTestIds.size) {
-        const missing = [...manualizeTestIds].filter(id => !foundManualizeIds.has(id));
-        throw new DocumentValidationError(`找不到需要转为 manual 的测试条目: ${missing.join(", ")}`);
-      }
-      if (await readRawDocumentIfExists(projectDir, testPath) !== undefined) {
-        throw new DocumentValidationError(`${testPath} 已存在；为避免覆盖或错误合并，拒绝迁移`);
-      }
-      delete domainContent.testCatalog;
-      const domainKey = `domain:${domainId}`;
-      if (documents.has(domainKey)) throw new DocumentValidationError(`${domainPath} 在同一补丁中不能重复修改`);
-      documents.set(domainKey, {
-        projectKey,
-        kind: "domain",
-        id: domainId,
-        expectedRevision: documentContentRevision(originalDomainContent),
-        content: domainContent,
-      });
-      documents.set("test:test", {
-        projectKey,
-        kind: "test",
-        id: "test",
-        expectedRevision: null,
-        content: { schemaVersion: 1, id: "test", testCatalog },
-      });
-      const entryCount = ["features", "interfaces", "domains", "environments", "project"].reduce((count, group) => {
-        const entries = testCatalog[group];
-        return count + (Array.isArray(entries) ? entries.length : 0);
-      }, 0);
-      touched.push({ op: change.op, domainId, testEntryCount: entryCount });
-      continue;
-    }
-
     if (change.op === "replace_test_catalog") {
       const testDocument = await loadForPatch({ kind: "test", id: "test" });
       testDocument.testCatalog = structuredClone(change.testCatalog);
@@ -1052,6 +983,7 @@ export async function readProjectTests(projectKey: string, options: {
   return enqueueProjectOp(projectKey, async () => {
     const snapshot = await loadSuperworkProject({ projectName: projectKey });
     const groups = options.group ? [options.group] : ["features", "interfaces", "domains", "environments", "project"] as const;
+    if (snapshot.testCatalogError) throw new DocumentValidationError(snapshot.testCatalogError);
     const entries = groups.flatMap(group => (snapshot.testCatalog?.[group] ?? []).map(entry => ({ ...entry, group })));
     const domainById = new Map(snapshot.environments.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
     const interfaceDomainById = new Map(snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(item => [item.id, domain.id] as const))));

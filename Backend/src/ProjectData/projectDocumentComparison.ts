@@ -1,10 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { findGitHubLaunchVersion, findPreviousGitHubLaunchVersion } from "./roadmapService";
-import { parseRoadmapDocument } from "./roadmapContract";
 import { resolveProjectDirectory } from "./localWorkspaceData";
 import type { ProjectGraph, SuperworkEnvironment, SuperworkProjectData } from "./localWorkspaceContract";
-import type { LaunchPlan, ProjectMilestone } from "./roadmapContract";
 
 const execFileAsync = promisify(execFile);
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
@@ -14,8 +12,6 @@ export type ProjectDocumentComparisonSnapshot = {
   commit: string;
   project: SuperworkProjectData["project"];
   environments: SuperworkEnvironment[];
-  roadmap: ProjectMilestone[];
-  launchPlan: LaunchPlan | null;
 };
 
 async function readHistoricalDocument(projectDirectory: string, repository: string, commit: string, relativePath: string, optional = false): Promise<unknown | null> {
@@ -62,8 +58,6 @@ function stringArray(value: unknown, label: string): string[] {
 
 async function readProjectDocumentSnapshot(projectKey: string, version: { tag: string; commit: string; url: string }, repository: string): Promise<ProjectDocumentComparisonSnapshot> {
   const projectDirectory = await resolveProjectDirectory(projectKey);
-  const roadmapPath = ".Superwork/roadmap.json";
-  const roadmapDocument = parseRoadmapDocument(await readHistoricalDocument(projectDirectory, repository, version.commit, roadmapPath));
   const projectPath = ".Superwork/project.json";
   const projectDoc = record(await readHistoricalDocument(projectDirectory, repository, version.commit, projectPath), projectPath);
   let testCatalog: SuperworkProjectData["testCatalog"];
@@ -121,8 +115,6 @@ async function readProjectDocumentSnapshot(projectKey: string, version: { tag: s
     },
     environments,
     ...(testCatalog ? { testCatalog } : {}),
-    roadmap: roadmapDocument.roadmap.milestones,
-    launchPlan: roadmapDocument.launchPlans.current,
   };
 }
 

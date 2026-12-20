@@ -41,7 +41,7 @@ superworkTest(
       state: "passed",
       exitCode: 0,
       complete: true,
-      summary: { total: 1, passed: 1, failed: 0, untested: 0 },
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 },
       sourceFingerprints: { [`project:${projectKey}`]: fingerprint },
       cases: [{
         testId: "ingress-contract-case",
@@ -151,7 +151,7 @@ superworkTest(
       environmentIds: ["backend", "frontend"],
       projectGraph: { environments: [{ id: "backend", name: "Backend" }, { id: "frontend", name: "Frontend" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
     }));
-    await writeFile(path.join(documents, "test.json"), JSON.stringify({ schemaVersion: 1, id: "test", testCatalog: { interfaces: [], domains: [], environments: [], project: [{ id: "space-name-test", title: "Space name test", targets: [{ kind: "project", id: projectKey }], verification: "Resolve one project-local test file.", expectedOutput: "The project-local test file is selected.", files: ["Test/probe.mjs"], command: ["node"], workingDirectory: "Frontend", execution: "automated" }] } }));
+    await writeFile(path.join(documents, "test.json"), JSON.stringify({ schemaVersion: 1, id: "test", testCatalog: { interfaces: [], domains: [], environments: [], project: [{ id: "space-name-test", title: "Space name test", targets: [{ kind: "project", id: projectKey }], verification: "Resolve one project-local test file.", expectedOutput: "The project-local test file is selected.", files: ["Test/probe.mjs"], command: ["node"], workingDirectory: "Frontend", judge: "exit-code" }] } }));
     await writeFile(path.join(documents, "environments/backend.json"), JSON.stringify({ id: "backend", name: "Backend", file: "environments/backend.json", introduction: "Fixture.", dependencies: [], domainIds: [] }));
     await writeFile(path.join(documents, "environments/frontend.json"), JSON.stringify({ id: "frontend", name: "Frontend", file: "environments/frontend.json", introduction: "Fixture.", dependencies: [], domainIds: [] }));
     process.env.SUPERWORK_PROJECTS_ROOT = root;
@@ -184,7 +184,7 @@ superworkTest(
       state: "failed",
       exitCode: 1,
       complete: true,
-      summary: { total: 7, passed: 6, failed: 1, untested: 0 },
+      summary: { total: 7, passed: 6, failed: 1, review: 0, untested: 0 },
       cases: [
         { testId: "case-one", title: "First", state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["domain-a"], sourceScopes: ["domain:domain-a"], requiresReview: false, review: { state: "not-required" }, events: [{ type: "test:result", message: "Pass" }] },
         { testId: "case-two", title: "Second", state: "failed", expectedOutput: longOutput, actualOutput: longOutput, targetIds: ["domain-a"], sourceScopes: ["domain:domain-a"], requiresReview: false, review: { state: "not-required" }, events: [{ type: "test:fail", message: longOutput }] },
@@ -270,7 +270,7 @@ superworkTest(
   () => {
     const status = {
       projectKey: "fixture", observedAt: "2026-11-02T00:00:00.000Z", sourceRevision: "a".repeat(64), state: "untested",
-      summary: { total: 3, passed: 1, failed: 1, untested: 1 },
+      summary: { total: 3, passed: 1, failed: 1, review: 0, untested: 1 },
       cases: [
         { testId: "pass", title: "Pass", state: "passed", expectedOutput: "yes", actualOutput: "yes", targetIds: ["interface-a"], sourceScopes: ["interface:interface-a"], requiresReview: false, review: { state: "not-required" }, events: [] },
         { testId: "stale", title: "Stale", state: "untested", expectedOutput: "yes", actualOutput: "source changed", targetIds: ["interface-b"], sourceScopes: ["interface:interface-b"], requiresReview: false, review: { state: "not-required" }, events: [] },
@@ -281,7 +281,7 @@ superworkTest(
     assert.equal(page.totalCases, 1);
     assert.equal(page.cases[0].state, "untested");
     assert.deepEqual(page.targetIds, ["interface-b"]);
-    assert.deepEqual(page.summary, { total: 1, passed: 0, failed: 0, untested: 1 });
+    assert.deepEqual(page.summary, { total: 1, passed: 0, failed: 0, review: 0, untested: 1 });
     const filteredPass = selectCurrentTestStatus({ ...status, cases: [status.cases[0]], state: "failed" }, { targetIds: ["interface-a"] });
     assert.equal(filteredPass.state, "passed", "the selected scope status is derived only from its filtered cases");
     const source = {

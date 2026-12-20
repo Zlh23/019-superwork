@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import type { TestOwner } from "../../../../Backend/src/ProjectData/acceptanceContract";
 import type { CurrentTestStatus } from "../../../../Backend/src/ProjectValidation/testRunContract";
 
-const labels = { passed: "通过", failed: "失败", stale: "已过期", untested: "未运行" };
-const methods = { human: "人工观察", agent: "Agent 操作", device: "设备实测" };
+const labels = { passed: "通过", failed: "失败", review: "待复核", stale: "已过期", untested: "未运行" };
+
 
 export function OwnedTests({ projectKey, owner, revision }: { projectKey: string; owner: TestOwner; revision: number }) {
   const [status, setStatus] = useState<CurrentTestStatus>();
@@ -36,15 +36,13 @@ export function OwnedTests({ projectKey, owner, revision }: { projectKey: string
   return <div className="feature-details" aria-label="当前文档的测试" key={owner.domainId + ":" + owner.kind + ":" + owner.id}>
     {entries.map(test => {
       const result = status.cases.find(item => item.testId === test.id);
-      const manual = status.manualEntries?.find(item => item.id === test.id);
-      const state = result?.freshness === "stale" ? "stale" : result?.state ?? manual?.state ?? "untested";
-      const observation = manual?.history[0];
-      const lastResult = result?.previousActualOutput ?? result?.actualOutput ?? observation?.actual;
-      const timestamp = result?.finishedAt ?? observation?.recordedAt;
-      return <details key={test.id} className="owned-test-card" data-state={state}>
+      const state = result?.freshness === "stale" ? "stale" : result?.state ?? "untested";
+      const lastResult = result?.previousActualOutput ?? result?.actualOutput;
+      const timestamp = result?.finishedAt;
+      return <details key={test.id} className={`owned-test-card${test.prototype ? " owned-test-card--prototype" : ""}`} data-state={state} data-test-kind={test.prototype ? "prototype" : "standard"}>
         <summary className="owned-test-card__summary">
           <span className="owned-test-card__title">{test.title}</span>
-          <span className="owned-test-card__method">{manual ? methods[manual.method] : "自动化"}</span>
+          <span className="owned-test-card__method">{test.prototype ? "★ Prototype 测试" : test.judge === "json" ? "JSON 判定" : "退出码判定"}</span>
           <span className="owned-test-card__state"><span aria-hidden="true" />{labels[state]}</span>
         </summary>
         <div className="owned-test-card__content">
@@ -62,10 +60,10 @@ export function OwnedTests({ projectKey, owner, revision }: { projectKey: string
             <h4>{state === "stale" ? "上次实际结果" : "最近实际结果"}</h4>
             <pre>{lastResult ?? "暂无运行记录"}</pre>
           </section>
-          {timestamp || result?.latestRunId || observation ? <dl className="owned-test-card__evidence">
+          {timestamp || result?.latestRunId || result?.review.rationale ? <dl className="owned-test-card__evidence">
             {timestamp && <><dt>记录时间</dt><dd>{new Date(timestamp).toLocaleString()}</dd></>}
             {result?.latestRunId && <><dt>Run ID</dt><dd><code>{result.latestRunId}</code></dd></>}
-            {observation && <><dt>验证环境</dt><dd>{observation.environment}</dd><dt>人工证据</dt><dd>{observation.evidence}</dd></>}
+            {result?.review.rationale && <><dt>复核依据</dt><dd>{result.review.rationale}</dd><dt>证据</dt><dd>{result.review.evidence}</dd></>}
           </dl> : null}
         </div>
       </details>;

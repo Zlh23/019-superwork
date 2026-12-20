@@ -12,9 +12,10 @@ description: Implements an authorized Superwork project change while keeping the
 3. Confirm the milestone task before changing project code. For documentation-only requests, update the relevant documents directly. Use `superwork-action-document-patch` for Superwork records.
 4. Use `superwork-action-relationship-trace` when the change crosses Domain or Environment boundaries. Align the real contract, caller, and project graph before implementation.
 5. Use `superwork-action-source-change` for code, configuration, dependency, or Skill source edits. Use `superwork-action-document-patch` for Superwork records; never edit `.Superwork` files directly.
-6. Use `superwork-action-test-evidence` for applicable automated checks and failure analysis. For UI changes, summarize the affected screen and interaction for the user to check in actual use. User review of the interface may follow implementation and milestone archival.
+6. After every source, configuration, Skill, or project-record change, use `superwork-action-test-evidence` to run the directly affected registered tests. This is a required implementation step even when the user did not separately ask for testing. Prefer focused test IDs or the matching task/Domain target; do not run the full project suite by default for a local change. If checks fail, fix the cause and rerun affected checks before closing the task. For UI changes, summarize the affected screen and interaction for the user to check in actual use; that review supplements automated checks where they apply.
 7. If a check exposes a defect, return to the relevant record/source step, fix it, and rerun affected checks.
-8. For code work, update its persistent record through Superwork MCP with the implementation summary, collected evidence, and remaining work. Use the applicable implementation checks to decide whether to close the task. Report the UI review as a user check until the user has confirmed it.
+8. A task status can become `completed` only by calling `complete_project_task`, which reruns its registered test scope at completion time and records the successful Run ID as evidence. Do not use `apply_project_roadmap_changes`, `apply_project_roadmap_patch`, or a UI status editor to mark a task complete. Any failed, review, untested, empty-scope, or execution-error outcome leaves the task open; fix the cause and call the completion action again.
+9. For code work, update its persistent record through Superwork MCP with the implementation summary, collected evidence, and remaining work. Use the applicable implementation checks to decide whether to close the task. Report the UI review as a user check until the user has confirmed it.
 
 For new deployment destinations, preview and verify the destination and file list against the user's authorization. For an explicit request to publish the current version, call the `publish_project_release` MCP tool.
 
@@ -35,7 +36,7 @@ When diagnosing a failure, keep direct observations, evidence-supported inferenc
 
 ## Compact traceable evidence
 
-For automated tests, record the acceptance conclusion and Run ID in the Plan. Use the test report for case results, logs, source state, and diagnostics. Record separate observations when acceptance depends on manual or live-environment checks.
+For test runs, record the acceptance conclusion and Run ID in the Plan. Use the test report for case results, logs, source state, and diagnostics. Capture environment evidence in the executable check. Inspect failures and pending reviews only. Resolve reviews against their original run ID.
 
 ## Output
 

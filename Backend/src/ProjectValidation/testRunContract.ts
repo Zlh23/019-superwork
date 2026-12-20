@@ -1,8 +1,7 @@
 import { testOwnerSchema } from "../ProjectData/acceptanceContract";
-import { acceptanceResult } from "./acceptance";
 import { z } from "zod";
 
-export const testCaseStateSchema = z.enum(["passed", "failed", "untested"]);
+export const testCaseStateSchema = z.enum(["passed", "failed", "review", "untested"]);
 export type TestCaseState = z.infer<typeof testCaseStateSchema>;
 
 export const testReviewSchema = z.object({
@@ -44,6 +43,11 @@ export const testCaseResultSchema = z.object({
   review: testReviewSchema,
   events: z.array(testRunEventSchema),
 }).strict().superRefine((testCase, context) => {
+  if ((testCase.state === "review") !== (testCase.review.state === "pending")
+    || (testCase.review.state === "accepted" && testCase.state !== "passed")
+    || (testCase.review.state === "rejected" && testCase.state !== "failed")) {
+    context.addIssue({ code: "custom", message: "测试状态与复核结论不一致" });
+  }
   if (!testCase.requiresReview && testCase.review.state !== "not-required") {
     context.addIssue({ code: "custom", path: ["review", "state"], message: "无需语义审查的用例必须使用 not-required 状态" });
   }
@@ -63,6 +67,7 @@ export type TestRunScope = z.infer<typeof testRunScopeSchema>;
 
 export const reportScopeSchema = z.union([
   testRunScopeSchema,
+  z.object({ kind: z.literal("tests"), ids: z.array(z.string().min(1)).min(1) }).strict(),
   z.object({ kind: z.literal("task"), id: z.string().min(1) }).strict(),
   z.object({ kind: z.literal("milestone"), id: z.string().min(1) }).strict(),
 ]);
@@ -73,6 +78,7 @@ export const testStatusCountsSchema = z.object({
   passed: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   untested: z.number().int().nonnegative(),
+  review: z.number().int().nonnegative(),
 }).strict();
 
 export const testRunReportSchema = z.object({
@@ -91,14 +97,14 @@ export const testRunReportSchema = z.object({
   cases: z.array(testCaseResultSchema),
   interruption: z.string().min(1).optional(),
 }).strict().superRefine((report, context) => {
-  const counts = { total: report.cases.length, passed: 0, failed: 0, untested: 0 };
+  const counts = { total: report.cases.length, passed: 0, failed: 0, review: 0, untested: 0 };
   for (const [index, testCase] of report.cases.entries()) {
     counts[testCase.state] += 1;
     for (const [scopeIndex, scope] of testCase.sourceScopes.entries()) {
       if (!report.sourceFingerprints[scope]) context.addIssue({ code: "custom", path: ["cases", index, "sourceScopes", scopeIndex], message: `测试项缺少对应源码状态快照：${scope}` });
     }
   }
-  for (const key of ["total", "passed", "failed", "untested"] as const) {
+  for (const key of ["total", "passed", "failed", "review", "untested"] as const) {
     if (report.summary[key] !== counts[key]) {
       context.addIssue({ code: "custom", path: ["summary", key], message: `汇总 ${key} 必须与 cases 一致` });
     }
@@ -109,7 +115,7 @@ export const testRunReportSchema = z.object({
   }
   const expectedState: TestCaseState = !report.complete ? "untested"
     : counts.failed > 0 || report.exitCode !== 0 ? "failed"
-      : counts.untested > 0 ? "untested" : "passed";
+      : counts.untested > 0 ? "untested" : counts.review > 0 ? "review" : "passed";
   if (report.state !== expectedState) {
     context.addIssue({ code: "custom", path: ["state"], message: `整体状态应为 ${expectedState}` });
   }
@@ -124,13 +130,6 @@ export const currentTestStatusSchema = z.object({
   state: testCaseStateSchema,
   summary: testStatusCountsSchema,
   cases: z.array(testCaseResultSchema),
-  ownedTests: z.array(z.object({ id: z.string(), title: z.string(), owner: testOwnerSchema, verification: z.string(), expectedOutput: z.string(), execution: z.enum(["automated", "manual"]) })).optional(),
-  manualEntries: z.array(acceptanceResult.extend({
-    id: z.string().min(1),
-    title: z.string().min(1),
-    targets: z.array(z.object({ kind: z.enum(["interface", "domain", "environment", "project"]), id: z.string().min(1) }).strict()),
-    verification: z.string().min(1),
-    expectedOutput: z.string().min(1),
-  }).strict()).optional(),
+  ownedTests: z.array(z.object({ id: z.string(), title: z.string(), owner: testOwnerSchema, verification: z.string(), expectedOutput: z.string(), judge: z.enum(["exit-code", "json"]) })).optional(),
 }).strict();
 export type CurrentTestStatus = z.infer<typeof currentTestStatusSchema>;

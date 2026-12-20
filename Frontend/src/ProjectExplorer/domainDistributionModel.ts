@@ -1,6 +1,7 @@
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
 import { DISTRIBUTION_PALETTE, sortByName } from "./displayModel";
 import type { ChangeCounts } from "./documentComparison";
+import type { TestStatusBadgeValue } from "../shared/testStatusIndicator";
 
 export type FileStat = { path: string; lineCount: number };
 export type DistributionGroup = {
@@ -12,6 +13,7 @@ export type DistributionGroup = {
   domain?: string;
   interfaceCount?: number;
   changeCounts?: ChangeCounts;
+  testIndicator?: TestStatusBadgeValue;
 };
 export type DistributionItem = DistributionGroup & {
   stats: FileStat[];

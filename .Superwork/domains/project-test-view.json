@@ -11,11 +11,11 @@
       "sections": [
         {
           "title": "选中项测试",
-          "contentMarkdown": "右下角阅读器在源码后显示测试页签。只列出当前 Feature 或 Interface 直接拥有的测试。收起卡片显示测试名称、自动化或人工验证方式及当前状态。展开后分组显示验证步骤、预期结果和最近实际结果；记录时间、Run ID、验证环境和人工证据作为次级元数据。长结果文本可换行并滚动完整查看。卡片状态颜色仅用于状态标记和结果边线，保持工作台整体布局与配色克制。"
+          "contentMarkdown": "阅读器只列出当前 Feature 或 Interface 直接拥有的测试。卡片显示名称、判定方式与状态。展开显示步骤、预期、实际输出、Run ID、时间及复核证据。工作台持续订阅测试状态更新，无需重新选择 Feature。Feature 可点击标题控件右上角显示状态点。失败显示红点并优先于其他状态；没有失败但存在未运行、过期或待复核测试时显示黄点；全部当前通过或未拥有测试时不显示状态点。"
         },
         {
           "title": "项目汇总",
-          "contentMarkdown": "自动测试放在其归属的 Feature 或 Interface 节点下。Project、Environment 和 Domain 只提供导航与汇总。未登记测试的节点不增加未测数。"
+          "contentMarkdown": "项目测试窗按归属分组，可筛选通过、失败、待复核与未运行，过期证据独立标识。"
         }
       ]
     }
@@ -47,9 +47,9 @@
           "name": "testStatusCounts",
           "input": "(projectId, environments, domains, cases)",
           "output": "TestStatusCounts",
-          "description": "统计项目或选定测试范围内通过、失败、未测数量。",
+          "description": "统计项目或选定测试范围内通过、失败、待复核、未运行数量。",
           "inputExample": "testStatusCounts(projectId, environments, domains, cases)",
-          "outputExample": "{ passed: 8, failed: 1, untested: 3 }"
+          "outputExample": "{ passed: 8, failed: 1, review: 0, untested: 3 }"
         },
         {
           "name": "testTreeNodeCounts",
@@ -57,7 +57,7 @@
           "output": "TestStatusCounts",
           "description": "统计测试树节点及其子节点的测试结果。",
           "inputExample": "testTreeNodeCounts(node, cases)",
-          "outputExample": "{ passed: 2, failed: 0, untested: 1 }"
+          "outputExample": "{ passed: 2, failed: 0, review: 0, untested: 1 }"
         },
         {
           "name": "buildDocumentDiagnostics",

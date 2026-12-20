@@ -11,7 +11,7 @@
       "sections": [
         {
           "title": "Skill 归属",
-          "contentMarkdown": "可复用的外部 Agent 执行方法位于 Agent Environment 的 AgentSkills Domain（`Agent/src/AgentSkills/`）。Skill 解释可复用流程；项目 Roadmap/Plan 保存本次任务目标、决策、验收标准和证据。019 不创建或管理内部项目 Agent 会话、thread、模型配置或写入锁。"
+          "contentMarkdown": "每个 Agent Skill 位于 `Agent/src/AgentSkills/<skill-id>/SKILL.md`，由该仓库维护和发布。`superwork-action-feature-prototype` 规定可选 Feature 原型的说明内容、稳定目录位置和独立复现实验方式。"
         },
         {
           "title": "任务与提交流程",
@@ -24,6 +24,10 @@
         {
           "title": "新会话接手",
           "contentMarkdown": "已知任务 ID 时先读取 read_task_context。已知文档 ID 时直接读取文档。目标只有描述时，用 find_project_work 一次定位任务、里程碑状态和项目文档。任务上下文按需展开文档、测试或证据。已连接的工具契约可复用，写入后读取回执即可确认已提交的状态。按请求补读实际需要的 Roadmap、项目地图、诊断、测试报告或版本历史。涉及设计理由时查原始决策记录，涉及实现时核对相关源码与工作区。接手工作所需的任务范围、验收条件和证据保存在原任务中。 UI 修改也使用通用实施流程，按适用范围执行项目自动化检查。界面呈现和交互体验由用户在实际使用中确认。"
+        },
+        {
+          "title": "测试执行与异常复核",
+          "contentMarkdown": "run_project_tests 的 testIds、selection、target 三选一。testIds 接受非空测试 ID 数组，未知 ID 整批拒绝。selection=all 运行全部，unfinished 执行未运行、已过期和失败项，当前待复核项返回原 runId，不重复运行。target 按项目、环境、域、接口、任务或里程碑选取。相同工作目录和完整参数仅执行一次。通过项自动归档。Agent 仅读取异常，失败项修复后按 ID 重跑。review 通过 resolve_test_review 提交 accepted 或 rejected、理由和证据，更新原报告及汇总为通过或失败。过期、被新运行替代及已处理的证据不可再裁决。"
         }
       ]
     }

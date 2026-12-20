@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { superworkTest } from "../testKit.mjs";
@@ -8,6 +8,28 @@ import { readProjectMap } from "../../../Backend/src/ProjectData/documentWriteSe
 
 const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const readJson = relative => JSON.parse(readFileSync(path.join(projectRoot, relative), "utf8"));
+
+superworkTest(
+  { testId: "test-feature-prototype-registration", targetIds: ["project-data"], requiresReview: false, expectedOutput: "每个 Feature 原型都有独立 Test/prototypes 目录和登记的 Prototype 特殊测试，目录或入口缺失时本测试失败。" },
+  import.meta.url,
+  "Feature Prototype specs have dedicated registered test directories",
+  () => {
+    const testCatalog = readJson(".Superwork/test.json").testCatalog;
+    const entries = testCatalog.features.filter(entry => entry.prototype === true);
+    const features = readdirSync(path.join(projectRoot, ".Superwork/domains"))
+      .filter(name => name.endsWith(".json"))
+      .flatMap(name => { const domain = readJson(`.Superwork/domains/${name}`); return domain.features.filter(feature => feature.prototype).map(feature => ({ domain, feature })); });
+    assert.ok(features.length > 0, "This project must keep at least one documented Feature Prototype example");
+    for (const { domain, feature } of features) {
+      const matches = entries.filter(entry => entry.owner?.kind === "feature" && entry.owner.domainId === domain.id && entry.owner.id === feature.id);
+      assert.equal(matches.length, 1, `${domain.id}/${feature.id} must have exactly one Prototype test`);
+      const directory = path.join(projectRoot, "Frontend/Test/prototypes", domain.id, feature.id);
+      assert.ok(existsSync(directory), `missing Prototype directory for ${domain.id}/${feature.id}`);
+      assert.ok(matches[0].files.some(file => file.startsWith(`Test/prototypes/${domain.id}/${feature.id}/`)), `Prototype test must execute a file from ${domain.id}/${feature.id}`);
+      for (const file of matches[0].files) assert.ok(existsSync(path.join(projectRoot, matches[0].workingDirectory, file)), `missing Prototype test file ${file}`);
+    }
+  },
+);
 
 superworkTest(
   { testId: "test-environment-agent", targetIds: ["agent"], requiresReview: false, expectedOutput: "Agent Environment 明确属于外部 Agent 工作环境，并将 AgentSkills Domain 映射到实际 Skill 文件目录。" },
@@ -57,7 +79,8 @@ superworkTest(
       for (const operation of contract.operations) assert.ok(operation.inputExample.trim() && operation.outputExample.trim(), `${contract.id}.${operation.name} requires input and output examples`);
     }
     for (const entry of Object.values(validation).flat()) {
-      if (entry.execution === "automated") {
+      {
+        assert.ok(["exit-code", "json"].includes(entry.judge));
         assert.ok(entry.command.length && entry.workingDirectory);
         for (const file of entry.files) assert.ok(!path.isAbsolute(file) && !file.split("/").includes(".."));
       }
@@ -90,6 +113,7 @@ superworkTest(
 
     const router = readFileSync(path.join(skillRoot, "superwork-flow-router/SKILL.md"), "utf8");
     const implementation = readFileSync(path.join(skillRoot, "superwork-flow-implementation/SKILL.md"), "utf8");
+    const testEvidence = readFileSync(path.join(skillRoot, "superwork-action-test-evidence/SKILL.md"), "utf8");
     const context = readFileSync(path.join(skillRoot, "superwork-action-project-context/SKILL.md"), "utf8");
     assert.match(router, /superwork-action-project-context/u);
     for (const tool of ["read_task_context", "read_document_relations", "query_decision_sources", "read_project_task"]) assert.ok(context.includes(tool));
@@ -102,6 +126,9 @@ superworkTest(
     assert.match(router, /milestone checkpoint in `superwork-action-github-delivery`/u);
     assert.match(router, /An explicit user request to publish the current version authorizes `publish_project_release`/u);
     assert.match(implementation, /update its persistent record through Superwork MCP/u);
+    assert.match(implementation, /After every source, configuration, Skill, or project-record change/u);
+    assert.match(testEvidence, /Run tests after every project source, configuration, Skill, or project-record change/u);
+    assert.match(testEvidence, /do not omit a relevant check because the user did not explicitly ask to test/u);
     assert.match(implementation, /For an explicit request to publish the current version, call the `publish_project_release` MCP tool/u);
   },
 );
@@ -161,6 +188,7 @@ superworkTest(
     }
     const explorerOperations = operationNames("project-explorer", "project-explorer-component-api");
     const documentWorkbenchSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx"), "utf8");
+    assert.match(documentWorkbenchSource, /<EnvironmentPanel[^>]*testIndicators=\{featureTestIndicators\}/u, "Environment tabs receive the same aggregated indicators as Domain tabs");
     const domainDistributionSource = readFileSync(path.join(projectRoot, "Frontend/src/ProjectExplorer/components/DomainDesignDistribution.tsx"), "utf8");
     for (const operation of ["buildSourceTree"]) {
       assert.ok(explorerOperations.has(operation), `WorkspaceLayout calls undocumented ProjectExplorer operation ${operation}`);

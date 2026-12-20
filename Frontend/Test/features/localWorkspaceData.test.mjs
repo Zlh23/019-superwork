@@ -60,7 +60,7 @@ test("Domain 文档拒绝 testCatalog，Project 级目标引用由项目索引�
   const testPath = path.join(root, ".Superwork/test.json");
   const testDocument = { schemaVersion: 1, id: "test", testCatalog: { interfaces: [], domains: [], environments: [], project: [{
     id: "unknown-domain-target", title: "Unknown target", targets: [{ kind: "domain", id: "missing-domain" }],
-    verification: "Check target validation.", expectedOutput: "An invalid target is diagnosed.", files: [], execution: "manual",
+    verification: "Check target validation.", expectedOutput: "An invalid target is diagnosed.", files: [], judge: "exit-code", workingDirectory: ".", command: ["node", "-e", "process.exit(0)"],
   }] } };
   await writeFile(testPath, JSON.stringify(testDocument));
   const project = await loadSuperworkProject({ root, projectName: "Test Snake" });
@@ -110,6 +110,32 @@ test("Domain 内不同实体类型的 ID 重复时拒绝加载", async t => {
   domain.features[0].id = domain.features[1].id;
   await writeFile(domainPath, JSON.stringify(domain));
   await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" }), /ID 必须在 Domain 内唯一/);
+});
+
+test("Feature 原型说明可选，目录按 Domain 和 Feature ID 定位并阻止外部符号链接", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const domainPath = path.join(root, ".Superwork/domains/snake-game-ui.json");
+  const domain = JSON.parse(await readFile(domainPath, "utf8"));
+  const feature = domain.features[0];
+  feature.prototype = "## 问题\n验证底层能力。";
+  await writeFile(domainPath, JSON.stringify(domain));
+  let loaded = await loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" });
+  let prototype = loaded.environments[0].domains.find(item => item.id === "snake-game-ui").features[0];
+  assert.equal(prototype.prototypeDirectory, `Frontend/Test/prototypes/snake-game-ui/${feature.id}`);
+  assert.equal(prototype.prototypeDirectoryExists, false);
+  await mkdir(path.join(root, prototype.prototypeDirectory), { recursive: true });
+  loaded = await loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" });
+  prototype = loaded.environments[0].domains.find(item => item.id === "snake-game-ui").features[0];
+  assert.equal(prototype.prototypeDirectoryExists, true);
+  await rm(path.join(root, prototype.prototypeDirectory), { recursive: true, force: true });
+  loaded = await loadSuperworkProject({ root, projectName: "Test Snake", environmentName: "Frontend" });
+  prototype = loaded.environments[0].domains.find(item => item.id === "snake-game-ui").features[0];
+  assert.equal(prototype.prototypeDirectoryExists, false);
+  await mkdir(path.join(root, prototype.prototypeDirectory), { recursive: true });
+  feature.prototype = "   ";
+  await writeFile(domainPath, JSON.stringify(domain));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake" }), /prototype 必须/u);
 });
 
 test("源码路径越界或指向根目录外的符号链接时拒绝读取", async t => {

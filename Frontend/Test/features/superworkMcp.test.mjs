@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createMcpHandler } from "mcp-handler";
 import { registerSuperworkMcpTools } from "../../../Backend/src/ProjectData/superworkMcp.ts";
@@ -76,7 +77,6 @@ test("MCP Streamable HTTP initialize 与 tools/list 可用", async () => {
     "read_project_test_run",
     "read_project_tests",
     "read_task_context",
-    "record_acceptance_observation",
     "resolve_test_review",
     "run_project_tests",
     "search_project",
@@ -189,7 +189,7 @@ test("MCP 拒绝越界和绝对测试路径并保持原文档不变", async t =>
     return (await readJsonRpc(response)).result;
   };
   const firstEntry = [...originalCatalog.interfaces, ...originalCatalog.domains, ...originalCatalog.environments, ...originalCatalog.project]
-    .find(entry => entry.execution === "automated");
+    .find(entry => entry.judge === "exit-code");
   assert.ok(firstEntry?.files.length);
   for (const [index, invalidPath] of [
     "../outside.mjs", "/tmp/external.mjs",
@@ -216,7 +216,7 @@ test("MCP 拒绝越界和绝对测试路径并保持原文档不变", async t =>
 
 test("无 ProjectValidation Domain 的项目可通过 MCP 登记、读取和查询 Test JSON", async t => {
   const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-mcp-project-test-json-"));
-  const projectKey = "test-snake";
+  const projectKey = "test-snake-" + randomUUID();
   const projectRoot = path.join(projectsRoot, projectKey);
   const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
   t.after(async () => {
@@ -233,8 +233,8 @@ test("无 ProjectValidation Domain 的项目可通过 MCP 登记、读取和查�
     jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args },
   }))).result;
   const catalog = { interfaces: [], domains: [], environments: [], project: [{
-    id: "manual-project-check", title: "Manual project check", targets: [{ kind: "project", id: "test-snake-fixture" }],
-    verification: "Check the project behavior manually.", expectedOutput: "The project behavior matches its acceptance criteria.", files: [], execution: "manual",
+    id: "project-check", title: "Project check", targets: [{ kind: "project", id: "test-snake-fixture" }],
+    verification: "Run the project check.", expectedOutput: "The project behavior matches its acceptance criteria.", files: [], judge: "exit-code", workingDirectory: ".", command: ["node", "-e", "process.exit(0)"],
   }] };
   const patchResult = await call(1, "apply_project_patch", { projectKey, changes: [
     { op: "replace_test_catalog", testCatalog: catalog },
@@ -243,11 +243,16 @@ test("无 ProjectValidation Domain 的项目可通过 MCP 登记、读取和查�
   const statusResult = await call(2, "read_current_project_test_status", { projectKey });
   const status = JSON.parse(statusResult.content[0].text);
   assert.equal(status.state, "untested");
-  assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
-  assert.equal(status.manualEntries[0].id, "manual-project-check");
-  const runResult = await call(3, "run_project_tests", { projectKey, target: { kind: "project" } });
-  assert.equal(runResult.isError, true);
-  assert.match(runResult.content[0].text, /只有人工测试项，没有可自动执行项/u);
+  assert.deepEqual(status.summary, { total: 1, passed: 0, failed: 0, review: 0, untested: 1 });
+  assert.equal(status.cases[0].testId, "project-check");
+  const runResult = await call(3, "run_project_tests", { projectKey, selection: "unfinished" });
+  assert.equal(runResult.isError, false);
+  const result = JSON.parse(runResult.content[0].text);
+  assert.equal(result.summary.passed, 1);
+  assert.deepEqual(result.exceptions, []);
+  const completed = JSON.parse((await call(4, "read_current_project_test_status", { projectKey })).content[0].text);
+  assert.equal(completed.summary.passed, 1);
+  assert.equal(completed.cases[0].state, "passed");
 });
 
 test("MCP 路由护栏在跨源时先于 handler 拒绝", async () => {

@@ -342,8 +342,8 @@ export async function publishProjectRelease(projectKey: string) {
     if (status.trim() || head.trim() !== commit) throw new RoadmapError("发布候选提交已变化或工作区有未提交改动");
   };
   await assertCandidate();
-  const { runProjectTests } = await import("../ProjectValidation/testRunService");
-  const report = await runProjectTests(projectKey, { kind: "project" });
+  const { runAcceptanceGate } = await import("../ProjectValidation/testRunService");
+  const report = await runAcceptanceGate(projectKey, { kind: "project" });
   if (report.state !== "passed" || report.commit !== commit) {
     throw new RoadmapError(`发布候选的本机测试未通过。Run ID ${report.runId}`);
   }
@@ -610,7 +610,7 @@ function applyEntityOperation(document: RoadmapDocument, operation: RoadmapEntit
   return next;
 }
 
-export async function applyProjectRoadmapPatch(projectKey: string, patches: Array<RoadmapPatch | RoadmapEntityOperation>, options: { allowCompletion?: boolean; completionEvidence?: string } = {}) {
+export async function applyProjectRoadmapPatch(projectKey: string, patches: Array<RoadmapPatch | RoadmapEntityOperation>, options: { allowCompletion?: boolean; completionEvidence?: string; allowTaskCompletion?: boolean; taskCompletionEvidence?: string } = {}) {
   if (!patches.length || patches.length > 100) throw new RoadmapError("一次 Roadmap 修改需要包含 1 到 100 项操作");
   const remoteTags = patches.some(patch => "path" in patch) ? await tryFetchGitHubTagRefs(projectKey) : null;
   return enqueue(projectKey, async () => {
@@ -653,6 +653,16 @@ export async function applyProjectRoadmapPatch(projectKey: string, patches: Arra
       next.launchPlans.current.tasks = next.launchPlans.current.tasks.filter(task => !task.milestoneIds.some(id => oldMilestoneIds.has(id)));
       try { next = parseRoadmapDocument(next); }
       catch (error) { throw new RoadmapError(`大版本递进后的 Roadmap 无效：${error instanceof Error ? error.message : String(error)}`); }
+    }
+
+    const previousTasks = new Map(baseline.launchPlans.current.tasks.map(task => [task.id, task]));
+    const completedTasks = next.launchPlans.current.tasks.filter(task => task.status === "completed"
+      && previousTasks.get(task.id)?.status !== "completed");
+    if (completedTasks.length && !options.allowTaskCompletion) {
+      throw new RoadmapError("任务必须通过 complete_project_task 完成，以先运行任务测试并保存 Run ID");
+    }
+    if (completedTasks.length && options.allowTaskCompletion && options.taskCompletionEvidence) {
+      for (const task of completedTasks) task.acceptanceEvidence.push(options.taskCompletionEvidence);
     }
 
     const previouslyCompleted = new Set(baseline.roadmap.milestones

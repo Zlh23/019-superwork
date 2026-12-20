@@ -2,7 +2,7 @@
   "id": "project-validation",
   "environmentId": "backend",
   "name": "ProjectValidation",
-  "intro": "在 Backend 环境提供 019 Superwork 的真实测试运行时：按 Interface、Domain、Environment 和 Project 范围选择项目级目录登记的 automated 条目，执行并收集报告、当前状态和历史证据。测试目录独立保存在 .Superwork/test.json；其他项目无需声明 ProjectValidation Domain 即可登记或查询测试。Superwork 文档结构和关系诊断由 ProjectData 负责。",
+  "intro": "读取项目 .Superwork/test.json 中的可执行测试。按选定范围调用项目程序，校验结论、保存证据、核对源码和测试定义的有效性，向 Agent 返回汇总与异常，向工作台提供当前状态和历史报告。",
   "data": [
     {
       "id": "test-run-report",
@@ -30,9 +30,9 @@
         },
         {
           "name": "scope",
-          "type": "TestRunScope",
+          "type": "ReportScope",
           "required": true,
-          "description": "本次运行的 Project、Environment、Domain 或 Interface 范围。"
+          "description": "运行范围。"
         },
         {
           "name": "commit",
@@ -54,9 +54,9 @@
         },
         {
           "name": "state",
-          "type": "passed | failed | untested",
+          "type": "passed | failed | review | untested",
           "required": true,
-          "description": "根据全部用例状态和报告完整性得出的整体结果。"
+          "description": "运行结论为通过、未通过或需要复核。untested 表示没有有效执行结果。"
         },
         {
           "name": "exitCode",
@@ -74,7 +74,7 @@
           "name": "summary",
           "type": "TestStatusCounts",
           "required": true,
-          "description": "用例总数以及通过、失败、未测数量。"
+          "description": "总数与通过、失败、待复核、未运行各项计数。"
         },
         {
           "name": "cases",
@@ -84,15 +84,15 @@
         },
         {
           "name": "scope.kind",
-          "type": "project | environment | domain | interface",
+          "type": "project | environment | domain | interface | task | milestone | tests",
           "required": true,
-          "description": "报告覆盖层级；project 时不带 id，其余层级必须带稳定 ID。"
+          "description": "按范围或指定测试执行。"
         },
         {
           "name": "scope.id",
           "type": "string",
           "required": false,
-          "description": "Environment、Domain 或 Interface 范围的稳定 ID。"
+          "description": "环境、域、接口、任务或里程碑 ID。"
         },
         {
           "name": "summary.total",
@@ -129,6 +129,18 @@
           "type": "Record<string, SHA-256>",
           "required": true,
           "description": "运行开始时对项目、Environment、Domain、Interface 源码范围采集的指纹；每个用例的 sourceScopes 必须能在此找到对应指纹。"
+        },
+        {
+          "name": "summary.review",
+          "type": "nonnegative integer",
+          "description": "待复核数量。",
+          "required": true
+        },
+        {
+          "name": "scope.ids",
+          "type": "string[]",
+          "description": "tests 范围的测试 ID。",
+          "required": false
         }
       ]
     },
@@ -136,7 +148,7 @@
       "id": "test-case-result",
       "title": "测试用例结果",
       "subtitle": "TestCaseResult",
-      "descriptionMarkdown": "测试报告中的单条用例记录，保存预期结果、实际结果、三态状态、关联目标、源码范围指纹绑定和语义审查证据；当前状态按 sourceScopes 判断旧结果是否仍有效。",
+      "descriptionMarkdown": "通过项自动归档。Agent 仅读取异常，失败项修复后按 ID 重跑。review 通过 resolve_test_review 提交 accepted 或 rejected、理由和证据，更新原报告及汇总为通过或失败。过期、被新运行替代及已处理的证据不可再裁决。",
       "fields": [
         {
           "name": "testId",
@@ -164,9 +176,9 @@
         },
         {
           "name": "state",
-          "type": "passed | failed | untested",
+          "type": "passed | failed | review | untested",
           "required": true,
-          "description": "用例本次运行的三态结果。"
+          "description": "运行结论为通过、未通过或需要复核。untested 表示没有有效执行结果。"
         },
         {
           "name": "expectedOutput",
@@ -196,7 +208,7 @@
           "name": "requiresReview",
           "type": "boolean",
           "required": true,
-          "description": "结果是否还需要 Agent 进行语义审查。"
+          "description": "判定程序要求复核时为真，保留复核历史。"
         },
         {
           "name": "review",
@@ -341,36 +353,42 @@
         },
         {
           "name": "TestCatalogEntry",
-          "type": "{id,title,targets,files,execution,verification,expectedOutput,command,workingDirectory}",
+          "type": "{id,title,owner,targets,verification,expectedOutput,command,workingDirectory,files,judge}",
           "required": true,
-          "description": "稳定测试 ID 与标题、目标集合、明确测试文件、automated/manual 执行方式、验证步骤和预期输出。automated 必须声明 argv command 与项目内 workingDirectory；manual 不登记命令和文件。"
+          "description": "019 每项关联一个 Feature 或 Interface，使用稳定 ID 和可执行命令。"
         },
         {
           "name": "files",
           "type": "string[]",
           "required": true,
-          "description": "automated 条目的明确测试文件路径，相对 workingDirectory；执行前解析并确认仍位于项目根目录内。manual 条目为空数组。"
-        },
-        {
-          "name": "execution",
-          "type": "automated | manual",
-          "required": true,
-          "description": "automated 由 Backend 执行所声明的项目原生命令；manual 仅显示验证说明并保持未测。"
+          "description": "追加到命令末尾的项目内相对文件名，按工作目录解析，允许空数组。"
         },
         {
           "name": "command",
           "type": "string[]",
-          "required": false,
-          "description": "automated 条目必填；可执行程序及参数数组，Backend 使用 shell=false 启动。"
+          "required": true,
+          "description": "可执行程序和参数，包含判定逻辑的程序与测试定义一起维护。"
         },
         {
           "name": "workingDirectory",
           "type": "string",
-          "required": false,
-          "description": "automated 条目必填；相对项目根目录的目录，测试文件路径相对该目录。"
+          "required": true,
+          "description": "相对项目根目录的工作目录。"
+        },
+        {
+          "name": "features",
+          "type": "TestCatalogEntry[]",
+          "description": "按 Feature 归属的测试。",
+          "required": false
+        },
+        {
+          "name": "judge",
+          "type": "exit-code | json",
+          "description": "每项测试定义 command、workingDirectory、files 和 judge。Backend 在项目内按 argv 执行 command 并追加 files，不启用 shell。exit-code 由测试程序中的断言判定，退出码 0 通过。json 由同一程序在 stdout 最后一行输出 {state:\"passed\"|\"failed\"|\"review\",reason:string,evidence?:string}，reason 必填。启动错误、超时、非零退出、无效判定或 Node 报告零测试均失败。",
+          "required": true
         }
       ],
-      "descriptionMarkdown": "ProjectValidation Domain 文档中的结构化测试目录。每个条目以稳定 ID 标识测试目标，记录目标、验证步骤与预期结果。automated 条目声明可执行程序 argv、项目内工作目录和相对工作目录的测试文件；Backend 在项目根目录边界内运行项目自己的测试工具并采集结果。manual 条目不进入自动运行。"
+      "descriptionMarkdown": "项目 .Superwork/test.json 是唯一执行目录。每项测试定义 command、workingDirectory、files 和 judge。Backend 在项目内按 argv 执行 command 并追加 files，不启用 shell。exit-code 由测试程序中的断言判定，退出码 0 通过。json 由同一程序在 stdout 最后一行输出 {state:\"passed\"|\"failed\"|\"review\",reason:string,evidence?:string}，reason 必填。启动错误、超时、非零退出、无效判定或 Node 报告零测试均失败。"
     }
   ],
   "features": [
@@ -388,7 +406,7 @@
         },
         {
           "title": "测试与交付判定",
-          "contentMarkdown": "每条测试直接归属 Feature 或 Interface，任务登记一个或多个 Domain 作为复测范围。项目可有多个或没有当前里程碑。每个进行中的任务必须关联当前里程碑。里程碑有当前、计划、暂停、完成四态，已完成项可恢复为当前或计划。里程碑完成专用操作合并关联任务的 Domain 测试后运行一次本机验收。相同工作目录和完整参数的命令只执行一次，报告保留每个用例的结果。失败、超时或没有可执行的测试时无法完成。全部通过且关联任务已完成后，将验收结论和同一个 Run ID 写入关联任务，再写入完成状态，以里程碑完整名称提交普通 Git commit、推送当前 GitHub 分支并核对远端。"
+          "contentMarkdown": "每条测试直接归属 Feature 或 Interface，任务登记一个或多个 Domain 作为复测范围。项目可有多个或没有当前里程碑。每个进行中的任务必须关联当前里程碑。里程碑有当前、计划、暂停、完成四态，已完成项可恢复为当前或计划。里程碑完成专用操作合并关联任务的 Domain 测试后运行一次本机验收。相同工作目录和完整参数的命令只执行一次，报告保留每个用例的结果。失败、待复核、未运行、超时或没有可执行的测试时无法完成。全部通过且关联任务已完成后，将验收结论和同一个 Run ID 写入关联任务，再写入完成状态，以里程碑完整名称提交普通 Git commit、推送当前 GitHub 分支并核对远端。 里程碑和发布验收重试时，只有同一提交、同一范围、所有条目仍指向同一份完整报告且指纹有效，才复用含复核记录且无失败和未运行项的报告。待复核阻止放行。"
         }
       ]
     },
@@ -398,7 +416,7 @@
       "sections": [
         {
           "title": "运行与报告",
-          "contentMarkdown": "Backend 根据被选项目 .Superwork/test.json 中的测试目录启动每个 automated 条目的原生测试命令。命令以 argv 数组和项目内工作目录声明，不经过 shell；测试文件路径相对该工作目录解析。Backend 限定工作目录与测试文件留在项目根目录内，为每条测试设置执行时限与有界输出采集，并记录退出状态、stdout/stderr、预期结果、项目提交（若有）和源码范围指纹，按 automated 目录条目生成结构化报告。manual 条目与自动运行结果分开；没有 automated 条目时明确提示且不生成报告。 Plan 与对话只需记录范围、源码状态、pass/fail/untested 计数、环境/时间或 Run ID、失败原因和报告定位；完整 stdout/stderr 留在既有 <projectKey>/<runId>.json 报告，通过 Run ID 与 testId 读取，不复制长日志，也不创建第二份日志存储。报告中的 automated 结果与浏览器、远端主机/设备、目标应用及人工观察状态分开。\n\nInterface 源码范围按所有权建立：Domain 内的 Interface 纳入定义 Domain 的源码与文档；由外部 Environment 提供的 Interface 纳入项目关系文档及内部调用 Domain 的源码与文档。测试目录可以直接把外部 Interface 作为目标，源码快照会覆盖其协议与真实调用方。"
+          "contentMarkdown": "每项测试定义 command、workingDirectory、files 和 judge。Backend 在项目内按 argv 执行 command 并追加 files，不启用 shell。exit-code 由测试程序中的断言判定，退出码 0 通过。json 由同一程序在 stdout 最后一行输出 {state:\"passed\"|\"failed\"|\"review\",reason:string,evidence?:string}，reason 必填。启动错误、超时、非零退出、无效判定或 Node 报告零测试均失败。run_project_tests 的 testIds、selection、target 三选一。testIds 接受非空测试 ID 数组，未知 ID 整批拒绝。selection=all 运行全部，unfinished 执行未运行、已过期和失败项，当前待复核项返回原 runId，不重复运行。target 按项目、环境、域、接口、任务或里程碑选取。相同工作目录和完整参数仅执行一次。"
         },
         {
           "title": "报告接收与持久化",
@@ -420,7 +438,7 @@
         },
         {
           "title": "按任务复测",
-          "contentMarkdown": "任务的 testTargets 记录一个或多个 Domain。读取任务上下文可看到选中的测试，按任务运行只收集这些 Domain 下的测试。相同工作目录和原生命令只启动一次。人工、Agent 或实机测试按实际方法补录观察。"
+          "contentMarkdown": "任务按 testTargets 的 Domain 选择直接归属的测试。run_project_tests 的 testIds、selection、target 三选一。testIds 接受非空测试 ID 数组，未知 ID 整批拒绝。selection=all 运行全部，unfinished 执行未运行、已过期和失败项，当前待复核项返回原 runId，不重复运行。target 按项目、环境、域、接口、任务或里程碑选取。相同工作目录和完整参数仅执行一次。"
         }
       ]
     },
@@ -430,11 +448,11 @@
       "sections": [
         {
           "title": "结果有效性",
-          "contentMarkdown": "按已登记自动测试统计通过、失败、未运行和过期。历史报告保留实际结果。外部接口支持按稳定 ID 查询。"
+          "contentMarkdown": "按测试 ID 统计通过、失败、待复核和未运行。源码或测试定义变化使旧结果过期，历史证据保留。"
         },
         {
-          "title": "操作证据",
-          "contentMarkdown": "人工、Agent 或设备验证记录在对应测试 ID 下。记录环境、预期、实测、证据、时间与源码版本。"
+          "title": "异常处理",
+          "contentMarkdown": "通过项自动归档。Agent 仅读取异常，失败项修复后按 ID 重跑。review 通过 resolve_test_review 提交 accepted 或 rejected、理由和证据，更新原报告及汇总为通过或失败。过期、被新运行替代及已处理的证据不可再裁决。"
         }
       ]
     },
@@ -466,15 +484,15 @@
       "id": "project-validation-test-runs",
       "title": "测试查询",
       "subtitle": "run_project_tests / read_current_project_test_status / list_project_test_runs / read_project_test_run / resolve_test_review",
-      "descriptionMarkdown": "## 描述\n外部 Agent 通过 Backend Streamable HTTP MCP 按 Project、Environment、Domain 或 Interface 运行测试，读取当前源码状态下的有效结果及历史运行证据，并提交语义审查。当前状态逐项核对源码范围指纹，代码变化后受影响用例返回未测。完整 Project 运行同时作为当前登记测试文件的权威用例清单；已迁移到稳定 Superwork ID 的文件不会继续显示旧 file#title 用例。运行报告独立存储于 Frontend/test-results/superwork-runs/<projectKey>/<runId>.json；当前 Plan 与上一已发布版本的报告保留，版本窗口推进时旧报告和索引引用清理。Frontend `npm run lint` 检查 019 自有代码并跳过 `Frontend/vendor/**` 外部子模块。MCP 默认分页且省略原始事件。",
+      "descriptionMarkdown": "## 描述\nrun_project_tests 的 testIds、selection、target 三选一。testIds 接受非空测试 ID 数组，未知 ID 整批拒绝。selection=all 运行全部，unfinished 执行未运行、已过期和失败项，当前待复核项返回原 runId，不重复运行。target 按项目、环境、域、接口、任务或里程碑选取。相同工作目录和完整参数仅执行一次。通过项自动归档。Agent 仅读取异常，失败项修复后按 ID 重跑。review 通过 resolve_test_review 提交 accepted 或 rejected、理由和证据，更新原报告及汇总为通过或失败。过期、被新运行替代及已处理的证据不可再裁决。\n\n## 输入\n{projectKey, testIds?:string[], selection?:\"all\"|\"unfinished\", target?:ReportScope}\n\n## 输出\n{runId,executed,state,summary,pendingReviews,exceptions?,nonPassingCases?,omittedNonPassingCases?,scope?,commit?,complete?}\n\n## 输入示例\n{projectKey:\"019-superwork\",selection:\"unfinished\"}\n\n## 输出示例\n{runId:null,executed:0,state:\"review\",summary:{total:26,passed:25,failed:0,review:1,untested:0},pendingReviews:[{testId:\"feature-acceptance-display\",runId:\"12345678-1234-1234-1234-123456789012\"}]}",
       "operations": [
         {
           "name": "run_project_tests",
-          "input": "{ projectKey, target: Project | Environment | Domain | Interface | Task }",
-          "output": "{ runId, scope, state, summary, nonPassingCases }",
-          "description": "Task 范围按一个或多个 Domain 查询直接归属 Feature 或 Interface 的测试。同一原生命令执行一次，操作测试独立记录。",
-          "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"interface\", id: \"superwork-mcp-api\" } }",
-          "outputExample": "{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, state: \"passed\", summary: { total: 1, passed: 1, failed: 0, untested: 0 }, nonPassingCases: [] }"
+          "input": "{projectKey, testIds?:string[], selection?:\"all\"|\"unfinished\", target?:ReportScope}",
+          "output": "{runId,executed,state,summary,pendingReviews,exceptions?,nonPassingCases?,omittedNonPassingCases?,scope?,commit?,complete?}",
+          "description": "run_project_tests 的 testIds、selection、target 三选一。testIds 接受非空测试 ID 数组，未知 ID 整批拒绝。selection=all 运行全部，unfinished 执行未运行、已过期和失败项，当前待复核项返回原 runId，不重复运行。target 按项目、环境、域、接口、任务或里程碑选取。相同工作目录和完整参数仅执行一次。",
+          "inputExample": "{projectKey:\"019-superwork\",selection:\"unfinished\"}",
+          "outputExample": "{runId:null,executed:0,state:\"review\",summary:{total:26,passed:25,failed:0,review:1,untested:0},pendingReviews:[{testId:\"feature-acceptance-display\",runId:\"12345678-1234-1234-1234-123456789012\"}]}"
         },
         {
           "name": "list_project_test_runs",
@@ -482,7 +500,7 @@
           "output": "{ runs: TestRunSummary[] }",
           "description": "按时间倒序读取保留窗口内的测试运行摘要；默认返回 10 项。窗口外报告及索引记录会在查询时清理。",
           "inputExample": "{ projectKey: \"019-superwork\", limit: 5 }",
-          "outputExample": "{ runs: [{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, commit: \"40 位 SHA\", state: \"failed\", complete: true, summary: { total: 6, passed: 5, failed: 1, untested: 0 }, startedAt: \"…\" }] }"
+          "outputExample": "{ runs: [{ runId: \"run-uuid\", scope: { kind: \"interface\", id: \"superwork-mcp-api\" }, commit: \"40 位 SHA\", state: \"failed\", complete: true, summary: { total: 6, passed: 5, failed: 1, review: 0, untested: 0 }, startedAt: \"…\" }] }"
         },
         {
           "name": "read_project_test_run",
@@ -496,9 +514,9 @@
           "name": "resolve_test_review",
           "input": "{ projectKey, runId, testId, decision, rationale, evidence }",
           "output": "{ testCase: { testId, state, review } }",
-          "description": "为 requiresReview 用例保存带理由和证据的结论；返回精简状态，不重复返回原始运行事件。",
+          "description": "通过项自动归档。Agent 仅读取异常，失败项修复后按 ID 重跑。review 通过 resolve_test_review 提交 accepted 或 rejected、理由和证据，更新原报告及汇总为通过或失败。过期、被新运行替代及已处理的证据不可再裁决。",
           "inputExample": "{ projectKey: \"019-superwork\", runId: \"run-uuid\", testId: \"review-contract-alignment\", decision: \"rejected\", rationale: \"实现缺少文档声明的错误响应\", evidence: \"Frontend/src/ProjectData/superworkMcp.ts\" }",
-          "outputExample": "{ testCase: { testId: \"review-contract-alignment\", state: \"untested\", review: { state: \"rejected\", rationale: \"实现缺少错误响应\", evidence: \"...\" } } }"
+          "outputExample": "{testCase:{testId:\"review-contract-alignment\",state:\"passed\",review:{state:\"accepted\",rationale:\"画面符合预期\",evidence:\"frame.png\",decidedAt:\"2026-12-20T00:00:00Z\"}}}"
         },
         {
           "name": "read_current_project_test_status",
@@ -506,7 +524,7 @@
           "output": "{ observedAt, sourceRevision, state, summary, totalCases, offset, nextOffset, cases }",
           "description": "读取保留窗口内最新报告经当前源码快照核对后的测试状态。target 可指定 Project、Environment、Domain 或 Interface；返回层级范围内的分页用例摘要。代码变化影响到的用例状态为 untested，未受影响的结果保留；过期版本报告不参与当前状态。",
           "inputExample": "{ projectKey: \"019-superwork\", target: { kind: \"domain\", id: \"project-validation\" }, limit: 20 }",
-          "outputExample": "{ observedAt: \"…\", sourceRevision: \"sha256…\", state: \"untested\", summary: { total: 12, passed: 9, failed: 1, untested: 2 }, totalCases: 12, offset: 0, nextOffset: null, cases: [{ testId: \"test-case-id\", state: \"untested\", sourceScopes: [\"domain:project-validation\"], expectedOutput: \"…\", actualOutput: \"源码变化，旧结果已失效。\" }] }"
+          "outputExample": "{ observedAt: \"…\", sourceRevision: \"sha256…\", state: \"untested\", summary: { total: 12, passed: 9, failed: 1, review: 0, untested: 2 }, totalCases: 12, offset: 0, nextOffset: null, cases: [{ testId: \"test-case-id\", state: \"untested\", sourceScopes: [\"domain:project-validation\"], expectedOutput: \"…\", actualOutput: \"源码变化，旧结果已失效。\" }] }"
         },
         {
           "name": "discover_test_suites",
@@ -515,14 +533,6 @@
           "description": "发现 npm test 入口，不直接执行。",
           "inputExample": "{ projectKey: \"019-superwork\" }",
           "outputExample": "{ candidates: [{ workingDirectory: \"Frontend\", command: [\"npm\", \"test\"], files: [] }] }"
-        },
-        {
-          "name": "record_acceptance_observation",
-          "input": "{ projectKey, testId, method, environment, actual, evidence, outcome, sourceRevision }",
-          "output": "验收观察记录",
-          "description": "按测试 ID 记录真实操作的环境、实测、结论、证据与源码版本。",
-          "inputExample": "{ projectKey: \"019-superwork\", testId: \"feature-acceptance-display\", method: \"agent\", environment: \"本机浏览器\", actual: \"显示关联场景\", evidence: \"浏览器查看记录\", outcome: \"passed\", sourceRevision }",
-          "outputExample": "{ id, recordedAt, method: \"agent\", outcome: \"passed\" }"
         }
       ],
       "scope": "external"
@@ -538,7 +548,7 @@
           "input": "TestRunReport",
           "output": "{ runId: string; stored: true }",
           "description": "提交一个完整测试运行报告。Backend 校验报告结构和项目目录；如果项目存在可识别的两版本保留窗口，报告必须包含属于当前 Plan 或上一已发布版本范围的 Git commit。没有可识别版本窗口时允许 commit 为空。保存后发布该项目的测试变更事件；报告超过 5 MB 时拒绝请求。",
-          "inputExample": "{ schemaVersion: 5, runId: \"12345678-1234-1234-1234-123456789012\", projectKey: \"019-superwork\", scope: { kind: \"project\" }, commit: \"40 位 Git SHA 或 null\", startedAt: \"2026-11-04T08:00:00.000Z\", finishedAt: \"2026-11-04T08:00:12.000Z\", state: \"passed\", exitCode: 0, complete: true, summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: { \"project:019-superwork\": \"64 位 SHA-256\" }, cases: [{ testId: \"test-example\", title: \"报告可保存\", state: \"passed\", expectedOutput: \"报告已保存\", actualOutput: \"报告已保存\", targetIds: [\"test-report-ingress\"], sourceScopes: [\"project:019-superwork\"], requiresReview: false, review: { state: \"not-required\" }, events: [] }] }",
+          "inputExample": "{ schemaVersion: 5, runId: \"12345678-1234-1234-1234-123456789012\", projectKey: \"019-superwork\", scope: { kind: \"project\" }, commit: \"40 位 Git SHA 或 null\", startedAt: \"2026-11-04T08:00:00.000Z\", finishedAt: \"2026-11-04T08:00:12.000Z\", state: \"passed\", exitCode: 0, complete: true, summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 }, sourceFingerprints: { \"project:019-superwork\": \"64 位 SHA-256\" }, cases: [{ testId: \"test-example\", title: \"报告可保存\", state: \"passed\", expectedOutput: \"报告已保存\", actualOutput: \"报告已保存\", targetIds: [\"test-report-ingress\"], sourceScopes: [\"project:019-superwork\"], requiresReview: false, review: { state: \"not-required\" }, events: [] }] }",
           "outputExample": "HTTP 201 { runId: \"12345678-1234-1234-1234-123456789012\", stored: true }"
         }
       ]
@@ -551,9 +561,9 @@
       "operations": [
         {
           "name": "readTaskTestTargets",
-          "input": "projectKey, snapshot, targets: TestRunScope[]",
-          "output": "Promise<{ observedAt?, sourceRevision?, targets, error? }> ",
-          "description": "只读取当前证据，按项目、环境、域或接口统计自动用例并单列人工数量。目标失效返回错误，未指定目标时不运行或推断测试。",
+          "input": "projectKey, snapshot, targets: TestRunScope[], selectedIds?: string[]",
+          "output": "Promise<{observedAt?,sourceRevision?,tests?,targets,error?}>",
+          "description": "按任务目标汇总当前有效结果，并返回选中测试的 ID、状态和有效性。",
           "inputExample": "readTaskTestTargets(\"019-superwork\", snapshot, [])",
           "outputExample": "{ targets: [] }"
         }

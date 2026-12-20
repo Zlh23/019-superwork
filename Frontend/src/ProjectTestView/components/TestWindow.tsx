@@ -38,10 +38,11 @@ function writeTestLayout(state: PersistedTestLayout): void {
   } catch { /* Layout persistence is optional. */ }
 }
 
-const stateLabel: Record<TestCaseResult["state"], string> = { passed: "通过", failed: "失败", untested: "未测" };
+const stateLabel: Record<TestCaseResult["state"], string> = { passed: "通过", failed: "失败", review: "待复核", untested: "未运行" };
 function shortSha(sha: string | null) { return sha ? sha.slice(0, 10) : "无 Git commit"; }
 function scopeTitle(scope: ReportScope, targetLabels: Map<string, string>, projectName: string) {
   if (scope.kind === "project") return `${projectName} · 全部`;
+  if (scope.kind === "tests") return "指定测试 · " + scope.ids.length + " 项";
   if (scope.kind === "task") return `任务 · ${scope.id}`;
   if (scope.kind === "milestone") return `里程碑 · ${scope.id}`;
   return targetLabels.get(scope.id) || scope.id;
@@ -65,7 +66,7 @@ export function TestWindow(props: TestWindowProps) {
   const [selectedRunId, setSelectedRunId] = useState("");
   const [selectedTestId, setSelectedTestId] = useState("");
   const [caseQuery, setCaseQuery] = useState("");
-  const [caseFilter, setCaseFilter] = useState<"all" | "failed" | "untested" | "passed">("all");
+  const [caseFilter, setCaseFilter] = useState<"all" | "failed" | "review" | "untested" | "passed">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryAttempt, setRetryAttempt] = useState(0);
@@ -147,7 +148,7 @@ export function TestWindow(props: TestWindowProps) {
     const title = registrations.get(item.testId)?.title;
     return title ? { ...item, title } : item;
   }).sort((a, b) => {
-    const order = { failed: 0, untested: 1, passed: 2 };
+    const order = { failed: 0, review: 1, untested: 2, passed: 3 };
     return order[testCaseState(a)] - order[testCaseState(b)] || a.title.localeCompare(b.title);
   }), [registrations, visibleCases]);
   const targetCases = useMemo(() => {
@@ -187,19 +188,20 @@ export function TestWindow(props: TestWindowProps) {
   const currentCoverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, currentStatus?.cases ?? EMPTY_TEST_CASES), [currentStatus, domains, environments, projectId]);
   const activeCase = filteredCases.find(item => item.testId === selectedTestId) || filteredCases[0] || null;
   const summaries = coverageCounts;
-  const currentState = currentCoverageCounts.failed ? "failed" : currentCoverageCounts.untested || !currentStatus?.cases.length ? "untested" : "passed";
+  const currentState = currentCoverageCounts.failed ? "failed" : currentCoverageCounts.untested || !currentStatus?.cases.length ? "untested" : currentCoverageCounts.review ? "review" : "passed";
 
   const renderNode = (node: TestTreeNode) => {
     const counts = testTreeNodeCounts(node, targetCases);
     const rows = node.cases.filter(item => visibleTestIds.has(item.testId));
-    if (!counts.failed && !counts.untested && !counts.passed) return null;
+    if (!counts.failed && !counts.review && !counts.untested && !counts.passed) return null;
     return <details key={node.id} className="source-tree-directory" open={node.kind !== "interface" && node.kind !== "feature"}>
       <summary className={styles.treeSummary}>
         <span className="source-tree-directory__name">{node.title}</span>
         <span className={styles.treeCounts}>
           {counts.passed ? <small className={styles.treePassed}>通过 {counts.passed}</small> : null}
           {counts.failed ? <small className={styles.treeFailed}>失败 {counts.failed}</small> : null}
-          {counts.untested ? <small className={styles.treeUntested}>未测 {counts.untested}</small> : null}
+          {counts.review ? <small className={styles.treeUntested}>待复核 {counts.review}</small> : null}
+          {counts.untested ? <small className={styles.treeUntested}>未运行 {counts.untested}</small> : null}
         </span>
       </summary>
       <div className={`source-tree-children ${styles.treeChildren}`}>
@@ -217,16 +219,17 @@ export function TestWindow(props: TestWindowProps) {
         <header className={styles.header}>
           <div className={styles.headerTitle}><h2 id="project-test-title">项目测试{initialTarget ? ` · ${scopeTitle(initialTarget, targetLabels, projectName)}` : ""}</h2><span className={styles.project}>{projectName}</span></div>
           <div className={styles.headerActions}>
-            {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>自动套件</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
+            {currentSelected && currentStatus ? <div className={styles.headerRun}><StateBadge state={currentStatus.state} /><small>测试项</small><small>{currentStatus.sourceRevision.slice(0, 10)}</small></div>
               : activeRun ? <div className={styles.headerRun}><StateBadge state={activeRun.state} /><small>{scopeTitle(activeRun.scope, targetLabels, projectName)}</small><small>{shortSha(activeRun.commit)}</small></div> : null}
             <button type="button" className={styles.close} onClick={onClose} aria-label="关闭测试" title="关闭">×</button>
           </div>
         </header>
         <section className={styles.summary} aria-label="测试结果">
           <div className={styles.summaryCounts}>
-            <span>自动套件</span><span className={styles.summaryPassed}>通过 <strong>{summaries?.passed || 0}</strong></span>
+            <span>测试项</span><span className={styles.summaryPassed}>通过 <strong>{summaries?.passed || 0}</strong></span>
             <span className={styles.summaryFailed}>失败 <strong>{summaries?.failed || 0}</strong></span>
-            <span className={styles.summaryUntested}>未测 <strong>{summaries.untested - staleCount}</strong></span>
+            <span className={styles.summaryUntested}>待复核 <strong>{summaries.review}</strong></span>
+            <span className={styles.summaryUntested}>未运行 <strong>{summaries.untested - staleCount}</strong></span>
             {staleCount > 0 && <span className={styles.summaryUntested}>已过期 <strong>{staleCount}</strong></span>}
           </div>
           {currentSelected && currentStatus ? <time>源码核对于 {formatTime(currentStatus.observedAt)}</time> : activeRun ? <time>{formatTime(activeRun.startedAt)}</time> : null}
@@ -236,7 +239,7 @@ export function TestWindow(props: TestWindowProps) {
             <nav className={styles.runList} aria-label="运行">
               <header className={styles.panelHeader}><h3>运行</h3><span aria-live="polite">{loading ? "读取中…" : ""}</span></header>
               <button type="button" className={`${styles.runItem} ${currentSelected ? styles.runItemSelected : ""}`} onClick={() => { setCaseQuery(""); setSelectedRunId("current"); setSelectedTestId(""); }}>
-                <span className={styles.runItemTop}><StateBadge state={currentState} /><small>当前</small></span><span className={styles.runScope}>当前自动套件</span><strong>{currentStatus?.summary.total ?? 0} 项</strong><time>{currentStatus ? formatTime(currentStatus.observedAt) : loading ? "读取中…" : "不可用"}</time>
+                <span className={styles.runItemTop}><StateBadge state={currentState} /><small>当前</small></span><span className={styles.runScope}>当前测试项</span><strong>{currentStatus?.summary.total ?? 0} 项</strong><time>{currentStatus ? formatTime(currentStatus.observedAt) : loading ? "读取中…" : "不可用"}</time>
               </button>
               {!loading && !runs.length ? <p className={styles.empty}>{error ? `读取失败：${error}` : "暂无历史运行"}</p> : null}
               {runs.map(run => <button key={run.runId} type="button" className={`${styles.runItem} ${activeRun?.runId === run.runId ? styles.runItemSelected : ""}`} onClick={() => { setCaseQuery(""); setSelectedRunId(run.runId); setSelectedTestId(""); }}>
@@ -249,7 +252,7 @@ export function TestWindow(props: TestWindowProps) {
               <div className={styles.caseFilters}>
                 <input aria-label="搜索测试项" value={caseQuery} onChange={event => setCaseQuery(event.target.value)} placeholder="搜索" />
                 <select aria-label="筛选测试状态" value={caseFilter} onChange={event => setCaseFilter(event.target.value as typeof caseFilter)}>
-                  <option value="all">全部</option><option value="failed">失败</option><option value="untested">未测</option><option value="passed">通过</option>
+                  <option value="all">全部</option><option value="failed">失败</option><option value="review">待复核</option><option value="untested">未运行</option><option value="passed">通过</option>
                 </select>
               </div>
               {renderNode(testTree)}
@@ -264,7 +267,7 @@ export function TestWindow(props: TestWindowProps) {
                   <section className={styles.detailSection}><h4>关联目标</h4>{activeCase.targetIds.length ? <div className={styles.targetList}>{activeCase.targetIds.map(id => <code key={id}>{targetLabels.get(id) || id}</code>)}</div> : <p className={styles.muted}>未关联目标</p>}</section>
                   <section className={styles.detailSection}><h4>预期结果</h4><pre className={styles.expectation}>{activeCase.expectedOutput}</pre></section>
                   <section className={styles.detailSection}><h4>实际结果</h4><pre className={styles.actualOutput}>{activeCase.actualOutput}</pre></section>
-                  {activeCase.requiresReview ? <section className={styles.reviewBox}><h4>语义审查 · {activeCase.review.state === "pending" ? "待审查" : activeCase.review.state}</h4>{activeCase.review.rationale ? <p>{activeCase.review.rationale}</p> : null}{activeCase.review.evidence ? <pre>{activeCase.review.evidence}</pre> : null}</section> : null}
+                  {activeCase.requiresReview ? <section className={styles.reviewBox}><h4>复核 · {activeCase.review.state === "pending" ? "待复核" : activeCase.review.state === "accepted" ? "已接受" : "已拒绝"}</h4>{activeCase.review.rationale ? <p>{activeCase.review.rationale}</p> : null}{activeCase.review.evidence ? <pre>{activeCase.review.evidence}</pre> : null}</section> : null}
                   <section className={styles.detailSection}><h4>诊断与输出</h4><div className={styles.rawEvents}>{activeCase.events.filter(event => event.type !== "test:result").length ? activeCase.events.filter(event => event.type !== "test:result").map((event, index) => <article key={`${event.type}-${index}`}><span>{event.type}</span>{event.message ? <pre>{event.message}</pre> : null}{event.error ? <pre>{JSON.stringify(event.error, null, 2)}</pre> : null}</article>) : <article><span>运行证据</span><pre>{activeCase.actualOutput}</pre></article>}</div></section>
                 </div>
               </> : <div className={styles.detailEmpty}><strong>{currentSelected ? currentStatus ? targetCases.length ? "无匹配项" : "当前没有测试结果" : "读取中…" : activeRun && detailLoading ? "读取中…" : activeRun ? detailError || (visibleReport && targetCases.length ? "无匹配项" : "无测试项") : "选择当前状态或历史运行"}</strong>{activeRun && detailError ? <small>正在自动重试</small> : null}</div>}

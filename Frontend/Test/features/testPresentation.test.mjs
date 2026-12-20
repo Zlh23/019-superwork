@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { testStatusCounts, testTreeNodeCounts, buildTestTree } from "../../../Frontend/src/ProjectTestView/testPresentation.ts";
+import { testStatusCounts, testTreeNodeCounts, buildTestTree, deriveTestStatusIndicators } from "../../../Frontend/src/ProjectTestView/testPresentation.ts";
 import { superworkTest } from "../testKit.mjs";
 
 const environments = [
@@ -18,7 +18,7 @@ const cases = [
 ];
 
 superworkTest(
-  { testId: "test-domain-project-validation-presentation", targetIds: ["project-validation"], requiresReview: false, expectedOutput: "测试树按 Project、Environment、Domain、Interface 嵌套并按名称排序；汇总统计三种状态，不虚构未登记测试。" },
+  { testId: "test-domain-project-validation-presentation", targetIds: ["project-validation"], requiresReview: false, expectedOutput: "测试树按 Project、Environment、Domain、Interface 嵌套并按名称排序；汇总包含待复核及未运行，不虚构未登记测试。" },
   import.meta.url,
   "Test presentation preserves document hierarchy and counts only real tests",
   () => {
@@ -28,7 +28,7 @@ superworkTest(
     assert.deepEqual(tree.children[1].children[0].children.map(node => node.id), ["interface-z"]);
 
     const counts = testStatusCounts("project-id", environments, domains, cases);
-    assert.deepEqual(counts, { passed: 2, failed: 1, untested: 1 });
+    assert.deepEqual(counts, { passed: 2, failed: 1, review: 0, untested: 1 });
     assert.deepEqual(testTreeNodeCounts(tree, cases), counts);
   },
 );
@@ -50,6 +50,52 @@ superworkTest(
     assert.deepEqual(domain.children.map(child => [child.kind, child.cases[0]?.testId]), [
       ["feature", "project-test"], ["interface", "environment-test"],
     ]);
-    assert.deepEqual(testTreeNodeCounts(domain, cases), { passed: 1, failed: 1, untested: 0 });
+    assert.deepEqual(testTreeNodeCounts(domain, cases), { passed: 1, failed: 1, review: 0, untested: 0 });
+  },
+);
+
+superworkTest(
+  { testId: "test-domain-feature-status-indicator", targetIds: ["project-test-view", "project-explorer", "workspace-layout"], requiresReview: false, expectedOutput: "Feature 仅显示红/黄小点；Domain 和 Environment 标签显示失败或未测数量，红色优先。" },
+  import.meta.url,
+  "Feature test indicators keep failure precedence and ignore passing tests",
+  () => {
+    const ownedTests = [
+      { id: "pending", owner: { kind: "feature", domainId: "domain-a", id: "feature-one" } },
+      { id: "failed", owner: { kind: "feature", domainId: "domain-a", id: "feature-one" } },
+      { id: "passed", owner: { kind: "feature", domainId: "domain-a", id: "feature-two" } },
+      { id: "other", owner: { kind: "interface", domainId: "domain-a", id: "api-one" } },
+      { id: "domain-b-pending", owner: { kind: "feature", domainId: "domain-b", id: "feature-three" } },
+      { id: "domain-c-stale", owner: { kind: "feature", domainId: "domain-c", id: "feature-four" } },
+    ];
+    const resultCase = (testId, state, freshness = "current", reviewState = "not-required") => ({
+      testId, state, freshness, review: { state: reviewState },
+    });
+    const environments = [
+      { id: "environment-one", domains: [{ id: "domain-a" }, { id: "domain-b" }] },
+      { id: "environment-two", domains: [{ id: "domain-c" }] },
+    ];
+    const indicators = deriveTestStatusIndicators(ownedTests, [
+      resultCase("pending", "untested", "never"), resultCase("failed", "failed"),
+      resultCase("passed", "passed"), resultCase("other", "failed"),
+      resultCase("domain-b-pending", "review"), resultCase("domain-c-stale", "passed", "stale"),
+    ], environments);
+    assert.deepEqual([...indicators.features], [
+      ["feature-one", { state: "failed", count: 1, failed: 1, untested: 1 }],
+      ["feature-three", { state: "untested", count: 1, failed: 0, untested: 1 }],
+      ["feature-four", { state: "untested", count: 1, failed: 0, untested: 1 }],
+    ]);
+    assert.deepEqual([...indicators.domains], [
+      ["domain-a", { state: "failed", count: 1, failed: 1, untested: 1 }],
+      ["domain-b", { state: "untested", count: 1, failed: 0, untested: 1 }],
+      ["domain-c", { state: "untested", count: 1, failed: 0, untested: 1 }],
+    ]);
+    assert.deepEqual([...indicators.environments], [
+      ["environment-one", { state: "failed", count: 1, failed: 1, untested: 2 }],
+      ["environment-two", { state: "untested", count: 1, failed: 0, untested: 1 }],
+    ]);
+    assert.deepEqual([...deriveTestStatusIndicators(ownedTests, [
+      resultCase("pending", "review"), resultCase("passed", "passed"), resultCase("other", "failed"),
+    ], environments).features], [["feature-one", { state: "untested", count: 1, failed: 0, untested: 1 }]]);
+    assert.deepEqual([...deriveTestStatusIndicators(ownedTests, [resultCase("passed", "passed")], environments).features], []);
   },
 );

@@ -271,7 +271,10 @@
 .feature-detail-card__content > :first-child {margin-top:0;}
 .feature-detail-card__content > :last-child {margin-bottom:0;}
 .owned-test-card {--test-state-color:#8793a2;flex:none;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--domain-accent,#8290a0) 30%,#343c46);border-radius:6px;background:#151a20;}
+.owned-test-card--prototype {border-color:color-mix(in srgb,#d6b65d 48%,#343c46);background:linear-gradient(120deg,color-mix(in srgb,#d6b65d 5%,#151a20),#151a20 55%);}
+.owned-test-card--prototype .owned-test-card__method {color:#e1c86d;}
 .owned-test-card[data-state="passed"] {--test-state-color:#80bd98;}
+.owned-test-card[data-state="review"] {--test-state-color:#c5adff;}
 .owned-test-card[data-state="failed"] {--test-state-color:#e38a8a;}
 .owned-test-card[data-state="stale"] {--test-state-color:#d7b06b;}
 .owned-test-card__summary {display:flex;min-width:0;min-height:40px;align-items:center;gap:8px;padding:7px 10px;color:#dce4ed;font-size:var(--font-body);cursor:pointer;list-style:none;}

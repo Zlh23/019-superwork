@@ -82,6 +82,22 @@ test('tablist structure is correctly formed', () => {
   assert.match(html, /aria-orientation="horizontal"/);
 });
 
+test('Domain and Environment status tabs both display numbered badges', () => {
+  const failingDomain = { ...groups[0], testIndicator: { state: 'failed', count: 3, failed: 3, untested: 2 } };
+  const domainHtml = renderToStaticMarkup(
+    React.createElement(DesignDistribution, { groups: [failingDomain], activeId: failingDomain.id, onChange() {}, label: 'Domain' })
+  );
+  assert.match(domainHtml, /aria-label="Annotations，3 项测试失败"/);
+  assert.match(domainHtml, /class="test-status-badge is-failed distribution-navigation__test-indicator"[^>]*data-count="3">3<\/span>/);
+
+  const failingEnvironment = { ...failingDomain, title: 'UI Environment' };
+  const environmentHtml = renderToStaticMarkup(
+    React.createElement(DesignDistribution, { groups: [failingEnvironment], activeId: failingEnvironment.id, onChange() {}, label: 'Environment' })
+  );
+  assert.match(environmentHtml, /aria-label="UI Environment，3 项测试失败"/);
+  assert.match(environmentHtml, /class="test-status-badge is-failed distribution-navigation__test-indicator"[^>]*data-count="3">3<\/span>/);
+});
+
 test('SVG chart renders with correct viewBox and geometricPrecision', () => {
   const html = renderToStaticMarkup(
     React.createElement(DesignDistribution, { groups, activeId: domainA.name, onChange() {}, label: 'Environment' })

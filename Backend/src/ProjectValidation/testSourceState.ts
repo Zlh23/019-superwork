@@ -91,7 +91,7 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
   }
 
   const catalog = snapshot.testCatalog;
-  const entries = catalog ? Object.values(catalog).flat().filter(entry => entry.execution === "automated") : [];
+  const entries = catalog ? Object.values(catalog).flat() : [];
   filesByScope.get("project:" + snapshot.project.id)!.add(".Superwork/project.json");
   for (const entry of entries) {
     const key = "suite:" + entry.id;
@@ -99,14 +99,7 @@ export async function captureTestSourceFingerprints(projectKey: string): Promise
     for (const config of TEST_RUNTIME_CONFIG_FILES) files.add(path.posix.join(entry.workingDirectory, config));
     if (!entry.files.length) await nativeInputs(root, entry.workingDirectory, files);
     filesByScope.set(key, files);
-    definitions.set(key, JSON.stringify([entry.command, entry.workingDirectory, entry.files, entry.targets, entry.owner, entry.expectedOutput]));
-  }
-  for (const entry of Object.values(catalog ?? {}).flat()) {
-    if (entry.execution === "manual") {
-      const key = "observation:" + entry.id;
-      filesByScope.set(key, new Set());
-      definitions.set(key, JSON.stringify(entry));
-    }
+    definitions.set(key, JSON.stringify(entry));
   }
   const allPaths = new Set([...filesByScope.values()].flatMap(files => [...files]));
   const fileDigests = new Map<string, string>();

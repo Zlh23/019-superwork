@@ -46,7 +46,7 @@
           "id": "local-document-diagnostics"
         },
         "verification": "执行项目文档与契约回归套件。",
-        "expectedOutput": "工作区结构、关联目标、接口契约与外部 Agent Skill 通过此套件的实际断言。",
+        "expectedOutput": "工作区结构、关联目标、接口契约与外部 Agent Skill 通过此套件的实际断言；实施 Skill 明确每次源代码、配置、Skill 或项目记录改动后运行定向测试，并在失败后修复重跑。",
         "files": [
           "Test/features/projectCoverage.test.mjs"
         ],
@@ -57,7 +57,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-external-runtime-providers",
@@ -93,7 +93,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "Test/features/localWorkspaceData.test.mjs#本地工作区从 Test Snake 描述文件和源码生成页面数据",
@@ -123,7 +123,7 @@
           "^本地工作区从 Test Snake 描述文件和源码生成页面数据$"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "Test/features/localWorkspaceData.test.mjs#缺少 Domain JSON 时明确拒绝返回部分数据",
@@ -153,7 +153,7 @@
           "^缺少 Domain JSON 时明确拒绝返回部分数据$"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "Test/features/localWorkspaceData.test.mjs#Domain 内不同实体类型的 ID 重复时拒绝加载",
@@ -183,7 +183,7 @@
           "^Domain 内不同实体类型的 ID 重复时拒绝加载$"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "Test/features/localWorkspaceData.test.mjs#源码路径越界或指向根目录外的符号链接时拒绝读取",
@@ -213,7 +213,7 @@
           "^源码路径越界或指向根目录外的符号链接时拒绝读取$"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "Test/features/localWorkspaceData.test.mjs#测试目录只接受 Environment 根的 Test/，并诊断错误大小写及生产源码中的测试文件",
@@ -243,7 +243,7 @@
           "^项目原生测试目录和同目录测试文件不触发结构警告$"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-project-data",
@@ -274,7 +274,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-project-explorer",
@@ -291,7 +291,7 @@
           "id": "domain-project-explorer"
         },
         "verification": "检查项目图与 Environment 图的当前 021 适配链；断言本地 Domain/未连接 Interface、外部 peer 与一对多目标按真实文档关系映射，项目图只派生 Environment 节点与 Node-to-Node 关系。自动化证据：`Frontend/Test/features/projectGraphLayout.test.mjs`、`Frontend/Test/features/environmentGraph021Adapter.test.mjs`，以及文档和阅读器检查。几何、路线和点击效果由现用 021 组件的集成前端验收，不再将废弃的 019 ELK 渲染器测试当作证据。",
-        "expectedOutput": "当前 019 生产入口使用 021 FreePortGraphCanvas 与持久化布局快照；Domain/Port、peer、fan-out 和项目图派生数据正确，无未声明或虚构的关系。",
+        "expectedOutput": "当前 019 生产入口使用 021 FreePortGraphCanvas 与持久化布局快照；Domain/Port、peer、fan-out 和项目图派生数据正确。Feature 保留红/黄小状态点；Domain 与 Environment 标签收到所属 Feature 测试汇总并显示带数字的状态徽标。",
         "files": [
           "Test/features/documents/aspect-features.test.mjs",
           "Test/features/documents/designDistribution.test.mjs",
@@ -309,7 +309,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-project-validation-presentation",
@@ -325,8 +325,8 @@
           "domainId": "project-test-view",
           "id": "project-test-hierarchy"
         },
-        "verification": "构造 Project → Environment → Domain → Interface 测试树，核对同级按字符顺序排列，并验证通过/失败/未测计数会包含没有测试覆盖的文档目标。自动化证据：`Frontend/Test/features/testPresentation.test.mjs`。",
-        "expectedOutput": "层级与字符顺序稳定；三态计数只包含通过、失败、未测，且未覆盖目标计入未测。",
+        "verification": "检查测试树层级、归属、排序和按已登记测试汇总。",
+        "expectedOutput": "按通过、失败、待复核、未运行统计，未登记的节点不计入未运行。",
         "files": [
           "Test/features/testPresentation.test.mjs"
         ],
@@ -337,7 +337,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-workspace-layout",
@@ -354,7 +354,7 @@
           "id": "multi-column-workbench"
         },
         "verification": "检查项目焦点恢复、Environment/Domain/实体/源码导航、多栏拖动和布局持久化、工具栏与 Roadmap 窗口入口，以及由工作台打开测试浮窗的组合。自动化证据：`Frontend/Test/layout/workbench.test.mjs`、`Frontend/Test/features/layout/resizing.test.mjs`、`Frontend/Test/features/context/context-state.test.mjs`。\n\n补充自动化证据：`Frontend/Test/features/layout/colorManagementIntegration.test.mjs`、`Frontend/Test/features/layout/colors.test.mjs`、`Frontend/Test/features/layout/desktopWindow.test.mjs`、`Frontend/Test/layout/framework-entry.test.mjs`。任务上下文与关联页签由工作台任务记录契约覆盖。测试不依赖项目内对话线程、Agent 配置弹窗或实时对话流。",
-        "expectedOutput": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确；不反向拥有 ProjectData 或 ProjectExplorer 的数据加载职责。；分页重叠历史及重复 snapshot 按 turn ID 唯一化，连续更新保留最新状态和内容，前端渲染 key 唯一且无 React duplicate-key warning。",
+        "expectedOutput": "WorkspaceLayout 负责组合和导航；状态来源与持久化范围正确。工作台持续读取测试结果，将 Feature 失败/未测状态按 Domain 和 Environment 归属向上传递；Feature 仅显示小状态点，Domain/Environment 显示数字徽标，红色优先。分页重叠历史及重复 snapshot 按 turn ID 唯一化，连续更新保留最新状态和内容，前端渲染 key 唯一且无 React duplicate-key warning。",
         "files": [
           "Test/features/context/context-state.test.mjs",
           "Test/features/layout/colorManagementIntegration.test.mjs",
@@ -373,7 +373,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-project-test-view",
@@ -390,7 +390,7 @@
           "id": "project-test-hierarchy"
         },
         "verification": "检查项目测试窗口的展示、分类与汇总行为；同时覆盖测试状态、文档结构诊断的呈现契约。自动化证据：`Frontend/Test/features/testWindow.test.mjs`、`Frontend/Test/features/testPresentation.test.mjs`。",
-        "expectedOutput": "项目测试界面按层级显示测试项，三态统计与证据内容一致；分类、折叠和结果展示行为有自动化断言。",
+        "expectedOutput": "测试树按层级统计最新结果；Feature 状态显示失败/未测小点且不带数字，状态向 Domain、Environment 标签汇总并显示数字，失败优先且数字对应失败数，纯未测显示未测数。",
         "files": [
           "Test/features/testWindow.test.mjs",
           "Test/features/testPresentation.test.mjs"
@@ -402,7 +402,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-domain-workspace-layout-project-session",
@@ -435,7 +435,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-021-external-environment-graph",
@@ -459,10 +459,16 @@
           "domainId": "project-explorer",
           "id": "project-environment-diagrams"
         },
-        "verification": "在 019 Environment 图中检查 021 FAE 是否作为外部 Environment 节点出现；逐项核对 FAE 外部 Interface 的定义与真实调用方，确认 ProjectExplorer、WorkspaceLayout、ProjectData 的消费关系映射到对应接口。",
+        "verification": "读取工程图、外部接口和消费域文档，逐项检查 021 FAE 的唯一归属、接口和调用方。新增未知接口交复核。",
         "expectedOutput": "021 FAE 只作为外部 Environment 提供接口；其实际调用方均有正确 Interface 绑定；相关 Domain 文档不包含旧模块归属字段或叠加标签。",
-        "files": [],
-        "execution": "manual"
+        "files": [
+          "Test/graphBindings.mjs"
+        ],
+        "command": [
+          "node"
+        ],
+        "workingDirectory": "Frontend",
+        "judge": "json"
       },
       {
         "id": "feature-acceptance-display",
@@ -478,11 +484,18 @@
           "domainId": "project-test-view",
           "id": "project-test-hierarchy"
         },
-        "verification": "在右下角打开测试页签，切换 Feature 和 Interface，展开测试卡片。",
+        "verification": "在 JSDOM 挂载真实 OwnedTests 组件，使用受控状态响应切换同名 Feature 和 Interface，展开并核对测试名称、预期、实际输出、复核状态和 Run ID。",
         "expectedOutput": "仅显示当前项直接拥有的测试及其预期、实际结果和证据。",
-        "files": [],
-        "execution": "manual",
-        "method": "agent"
+        "files": [
+          "Test/ownedCards.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm"
+        ],
+        "workingDirectory": "Frontend",
+        "judge": "json"
       },
       {
         "id": "test-environment-backend-layout-geometry",
@@ -524,7 +537,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-project-runtime-usability",
@@ -552,7 +565,64 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
+      },
+      {
+        "id": "test-domain-feature-status-indicator",
+        "title": "Feature 标题测试状态点",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-test-view"
+          }
+        ],
+        "owner": {
+          "kind": "feature",
+          "domainId": "project-test-view",
+          "id": "project-test-hierarchy"
+        },
+        "verification": "验证 Feature 状态映射失败红点优先、未运行/过期/待复核黄点、全通过无点，Interface 测试不影响 Feature。工作台通过测试版本事件持续刷新状态。",
+        "expectedOutput": "Feature 标题控件右上角反映当前所属测试状态；未测试无需点击 Feature 即随测试报告变化更新。",
+        "files": [
+          "Test/features/testPresentation.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Frontend",
+        "judge": "exit-code"
+      },
+      {
+        "id": "test-prototype-project-hybrid-search",
+        "title": "Prototype：项目混合搜索",
+        "targets": [
+          {
+            "kind": "domain",
+            "id": "project-data"
+          }
+        ],
+        "owner": {
+          "kind": "feature",
+          "domainId": "project-data",
+          "id": "project-hybrid-search"
+        },
+        "verification": "运行独立的 Feature Prototype 测试目录。",
+        "expectedOutput": "Prototype 专属测试文件存在，且 Feature 上记录了对应实验契约。",
+        "files": [
+          "Test/prototypes/project-data/project-hybrid-search/prototype.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--test"
+        ],
+        "workingDirectory": "Frontend",
+        "judge": "exit-code",
+        "prototype": true
       }
     ],
     "interfaces": [
@@ -588,7 +658,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-project-directory-resolution",
@@ -616,7 +686,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-project-explorer-component-api",
@@ -652,7 +722,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-project-validation-test-runs",
@@ -668,8 +738,8 @@
           "domainId": "project-validation",
           "id": "project-validation-test-runs"
         },
-        "verification": "为 Project、Environment、Domain、Interface 调用 MCP 运行；验证 read_current_project_test_status 的层级过滤与分页、代码变化后的三态失效、无关范围保留、历史报告不改写；并检查最近运行摘要、详情分页、失败预览、原始事件显式读取及语义审查。自动化证据：`Frontend/Test/features/testRunReporting.test.mjs`、`Frontend/Test/features/superworkMcp.test.mjs`。",
-        "expectedOutput": "当前状态按源码范围指纹区分受影响与无关测试；受影响项当前为未测，未受影响项保持原通过或失败结果，历史运行仍可读取；MCP 输出有界，未知绑定退回项目范围。",
+        "verification": "按指定 ID、未完成、全量及目标范围选择测试。核对重复命令、三态判定、复核写回、报告分页和失效处理。",
+        "expectedOutput": "通过项自动存证，返回汇总和异常。有效待复核项保留原 Run ID。复核后更新原报告和计数，过期证据拒绝裁决。",
         "files": [
           "Test/features/superworkMcp.test.mjs",
           "Test/features/testRunReporting.test.mjs",
@@ -682,7 +752,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-superwork-mcp-api",
@@ -718,7 +788,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-test-window-component",
@@ -746,7 +816,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-test-report-ingress",
@@ -778,7 +848,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-http-version-document-comparison",
@@ -794,8 +864,8 @@
           "domainId": "project-data",
           "id": "frontend-backend-http-api"
         },
-        "verification": "选择已发布 Tag 读取 Project、Environment、Domain、Roadmap 与当前 Plan 快照；验证历史文档从不可变 Tag commit 读取，Tag 缺失或文档无效时返回清晰错误。该用例验证唯一的 GET /api/project/document-comparison HTTP 契约。自动化证据：Frontend/Test/features/projectDocumentComparison.test.mjs。",
-        "expectedOutput": "所选 Tag 的项目文档快照包含正确 Tag、commit、项目索引、Environment/Domain、Roadmap 和 Plan；未知 Tag 返回明确错误，不影响当前工作区文档。",
+        "verification": "选择已发布 Tag 读取 Project、Environment 与 Domain 文档；验证历史文档从不可变 Tag commit 读取，旧 Roadmap 状态值不影响比较，Tag 缺失或文档无效时返回清晰错误。该用例验证唯一的 GET /api/project/document-comparison HTTP 契约。自动化证据：`Frontend/Test/features/projectDocumentComparison.test.mjs`。",
+        "expectedOutput": "所选 Tag 的项目文档快照包含正确 Tag、commit、项目索引及 Environment/Domain；历史 Roadmap 状态不同不阻断文档读取；未知 Tag 返回明确错误，不影响当前工作区文档。",
         "files": [
           "Test/features/projectDocumentComparison.test.mjs"
         ],
@@ -806,7 +876,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       },
       {
         "id": "test-interface-frontend-backend-http-api",
@@ -835,7 +905,7 @@
           "--test"
         ],
         "workingDirectory": "Frontend",
-        "execution": "automated"
+        "judge": "exit-code"
       }
     ],
     "domains": [],

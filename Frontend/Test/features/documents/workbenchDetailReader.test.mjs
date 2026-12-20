@@ -15,7 +15,7 @@ const documentStyles = readFileSync(new URL("../../../../Frontend/src/ProjectExp
 function makeSnapshot() {
   const domainId = "workspace-domain";
   const environmentId = "workspace-environment";
-  const feature = { id: "feature-a", title: "项目选择行为", sections: [
+  const feature = { id: "feature-a", title: "项目选择行为", prototype: "## 独立验证\n用最小输入验证行为。", prototypeDirectory: ".prototype/workspace-domain/feature-a", prototypeDirectoryExists: false, sections: [
     { title: "行为", contentMarkdown: "选择项目后加载完整快照。" },
     { title: "失败处理", contentMarkdown: "失败时保留可重试入口。" },
   ] };
@@ -133,6 +133,21 @@ test("Reader mode toggles between details and selected source", async t => {
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "source");
   await act(async () => { dom.window.document.querySelector("#workbench-reading-tab-details").click(); await flush(); });
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "details");
+});
+
+test("Feature prototype has its own reader tab and keeps the selected Feature", async t => {
+  const { dom, flush } = await mountWorkbench(t);
+  const feature = [...dom.window.document.querySelectorAll(".feature-card")].find(card => card.textContent.includes("项目选择行为"));
+  await act(async () => { feature.querySelector(".feature-card__title").click(); await flush(); });
+  const prototypeTab = dom.window.document.querySelector("#workbench-reading-tab-prototype");
+  assert.ok(prototypeTab);
+  assert.equal(dom.window.document.querySelector(".feature-details")?.textContent.includes("原型制作说明") || false, false);
+  await act(async () => { prototypeTab.click(); await flush(); });
+  assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "prototype");
+  assert.equal(prototypeTab.getAttribute("aria-selected"), "true");
+  assert.match(dom.window.document.querySelector(".feature-prototype-panel")?.textContent || "", /独立验证/u);
+  assert.match(dom.window.document.querySelector(".feature-prototype-panel")?.textContent || "", /尚未创建/u);
+  assert.match(dom.window.document.querySelector(".feature-card__title")?.textContent || "", /项目选择行为/u);
 });
 
 test("Roadmap and document reader remain mounted in resizable stacked panes", async t => {

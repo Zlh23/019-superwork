@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { selectTaskTests, recordObservation, ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
+import { selectTaskTests, resolveTestReview, ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
 import { captureTestSourceFingerprints } from "../../../Backend/src/ProjectValidation/testSourceState.ts";
 import { readProjectMap } from "../../../Backend/src/ProjectData/documentWriteService.ts";
 import { publishProjectRelease } from "../../../Backend/src/ProjectData/roadmapService.ts";
@@ -25,9 +25,7 @@ async function createFixture(root, key, mode = "pass", catalogMode = "present") 
   await writeFile(path.join(testRoot, "fail.mjs"), "process.exit(7);\n");
   await writeFile(path.join(testRoot, "hang.mjs"), "setInterval(() => {}, 1000);\n");
 
-  const entries = mode === "manual" ? [
-    { id: "manual-project-fixture", title: "Manual project check", targets: [{ kind: "project", id: key }], files: [], execution: "manual" },
-  ] : mode === "pass" ? [
+  const entries = mode === "pass" ? [
     { id: "test-interface-demo", title: "Interface test", targets: [{ kind: "interface", id: "demo-api" }], files: ["Test/pass.mjs"] },
     { id: "test-domain-demo", title: "Domain test", targets: [{ kind: "domain", id: "demo" }], files: ["Test/pass.mjs"] },
     { id: "test-environment-runtime", title: "Environment test", targets: [{ kind: "environment", id: "runtime" }], files: ["Test/pass.mjs"] },
@@ -46,7 +44,7 @@ async function createFixture(root, key, mode = "pass", catalogMode = "present") 
   };
   // The hierarchy fixture uses four distinct invocations. Identity tests need just one suite.
   if (mode === "pass" && !key.startsWith("scope-")) entries.splice(0, 3);
-  const catalogEntry = entry => ({ ...entry, verification: "Run the declared project check.", expectedOutput: "The registered project test result is reported.", ...(entry.execution === "manual" ? {} : { command: key.startsWith("scope-") ? ["node", "--title=" + entry.id] : ["node"], workingDirectory: "Runtime", execution: "automated" }) });
+  const catalogEntry = entry => ({ ...entry, verification: "Run the declared project check.", expectedOutput: "The registered project test result is reported.", command: key.startsWith("scope-") ? ["node", "--title=" + entry.id] : ["node"], workingDirectory: "Runtime", judge: "exit-code" });
   const testCatalog = catalogMode === "present" ? {
     interfaces: entries.filter(entry => entry.targets[0].kind === "interface").map(catalogEntry),
     domains: entries.filter(entry => entry.targets[0].kind === "domain").map(catalogEntry),
@@ -220,34 +218,8 @@ superworkTest(
     assert.equal(map.environments[0].domains.some(domain => domain.id === "project-validation"), false);
     const status = await readCurrentProjectTestStatus(projectKey);
     assert.equal(status.state, "untested");
-    assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
-    await assert.rejects(runProjectTests(projectKey, { kind: "project" }), /没有登记测试项，没有可自动执行项/u);
-  },
-);
-
-superworkTest(
-  { testId: "test-interface-project-validation-manual-only-catalog", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "只有人工项目测试项时当前自动状态不伪造运行结果，自动运行入口明确说明没有自动化条目。" },
-  import.meta.url,
-  "manual-only catalogs stay out of automated run results",
-  async t => {
-    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-test-manual-only-"));
-    const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
-    const projectKey = `manual-only-${randomUUID()}`;
-    const fixture = await createFixture(projectsRoot, projectKey, "manual");
-    process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
-    t.after(async () => {
-      if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
-      else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
-      await rm(fixture.reportDirectory, { recursive: true, force: true });
-      await rm(projectsRoot, { recursive: true, force: true });
-    });
-    const status = await readCurrentProjectTestStatus(projectKey);
-    assert.equal(status.state, "untested");
-    assert.equal(status.summary.total, 0);
-    assert.equal(status.manualEntries.length, 1);
-    assert.equal(status.manualEntries[0].id, "manual-project-fixture");
-    await assert.rejects(runProjectTests(projectKey, { kind: "project" }), /只有人工测试项，没有可自动执行项/u);
-    assert.deepEqual(await listProjectTestRuns(projectKey), []);
+    assert.deepEqual(status.summary, { total: 0, passed: 0, failed: 0, review: 0, untested: 0 });
+    await assert.rejects(runProjectTests(projectKey, { kind: "project" }), /没有登记测试项/u);
   },
 );
 
@@ -272,7 +244,7 @@ superworkTest(
     await rm(path.join(projectsRoot, projectKey, ".Superwork/test.json"));
     const current = await readCurrentProjectTestStatus(projectKey);
     assert.equal(current.state, "untested");
-    assert.deepEqual(current.summary, { total: 0, passed: 0, failed: 0, untested: 0 });
+    assert.deepEqual(current.summary, { total: 0, passed: 0, failed: 0, review: 0, untested: 0 });
     const historical = await readProjectTestRun(projectKey, report.runId);
     assert.equal(historical.state, "passed");
   },
@@ -308,7 +280,7 @@ superworkTest(
       state: "passed",
       exitCode: 0,
       complete: true,
-      summary: { total: 1, passed: 1, failed: 0, untested: 0 },
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 },
       sourceFingerprints: fingerprints,
       cases: [{ title, file, state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["demo-api"], sourceScopes: ["interface:demo-api"], requiresReview: false, review: { state: "not-required" }, events: [] }],
     };
@@ -353,7 +325,7 @@ superworkTest(
       state: "passed",
       exitCode: 0,
       complete: true,
-      summary: { total: 1, passed: 1, failed: 0, untested: 0 },
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 },
       sourceFingerprints: fingerprints,
     };
     const makeCase = title => ({
@@ -402,7 +374,7 @@ superworkTest(
     await ingestTestRun({
       schemaVersion: 5, runId, projectKey, scope: { kind: "project" }, commit: null,
       startedAt: now, finishedAt: now, state: "passed", exitCode: 0, complete: true,
-      summary: { total: 4, passed: 4, failed: 0, untested: 0 }, sourceFingerprints: fingerprints,
+      summary: { total: 4, passed: 4, failed: 0, review: 0, untested: 0 }, sourceFingerprints: fingerprints,
       cases: [
         makeCase("test-project-fixture", "Current stable catalog entry", undefined),
         makeCase("Runtime/Test/pass.mjs#registered generated case", "registered generated case", "Runtime/Test/pass.mjs"),
@@ -416,7 +388,7 @@ superworkTest(
       "Runtime/Test/pass.mjs#registered generated case",
       "test-project-fixture",
     ]);
-    assert.deepEqual(status.summary, { total: 2, passed: 2, failed: 0, untested: 0 });
+    assert.deepEqual(status.summary, { total: 2, passed: 2, failed: 0, review: 0, untested: 0 });
     assert.equal((await listProjectTestRuns(projectKey)).length, 1, "the complete historical run remains readable");
     assert.equal((await listProjectTestRuns(projectKey))[0].runId, runId);
   },
@@ -444,12 +416,12 @@ superworkTest(
     await ingestTestRun({
       schemaVersion: 5, runId: randomUUID(), projectKey, scope: { kind: "project" }, commit: null,
       startedAt: now, finishedAt: now, state: "passed", exitCode: 0, complete: true,
-      summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: { ...fingerprints, "domain:removed-domain": "a".repeat(64) },
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 }, sourceFingerprints: { ...fingerprints, "domain:removed-domain": "a".repeat(64) },
       cases: [{ testId: "retired-domain-case", title: "Removed domain", state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["removed-domain"], sourceScopes: ["domain:removed-domain"], requiresReview: false, review: { state: "not-required" }, events: [] }],
     });
 
     const status = await readCurrentProjectTestStatus(projectKey);
-    assert.deepEqual(status.summary, { total: 1, passed: 0, failed: 0, untested: 1 });
+    assert.deepEqual(status.summary, { total: 1, passed: 0, failed: 0, review: 0, untested: 1 });
     assert.equal(status.cases[0].freshness, "never");
     assert.equal((await listProjectTestRuns(projectKey)).length, 1, "removed target evidence stays in run history");
   },
@@ -496,7 +468,7 @@ superworkTest(
     const reportAt = (runId, reportCommit, startedAt) => ({
       schemaVersion: 5, runId, projectKey, scope: { kind: "project" }, commit: reportCommit,
       startedAt, finishedAt: startedAt, state: "passed", exitCode: 0, complete: true,
-      summary: { total: 1, passed: 1, failed: 0, untested: 0 }, sourceFingerprints: fingerprints,
+      summary: { total: 1, passed: 1, failed: 0, review: 0, untested: 0 }, sourceFingerprints: fingerprints,
       cases: [{ testId: "test-project-fixture", title: "Retention case", state: "passed", expectedOutput: "Pass", actualOutput: "Pass", targetIds: ["project-validation"], sourceScopes: [`project:${projectKey}`], requiresReview: false, review: { state: "not-required" }, events: [] }],
     });
     const expired = reportAt(randomUUID(), ancientCommit, "2026-01-01T00:00:00.000Z");
@@ -567,8 +539,8 @@ superworkTest(
 );
 
 superworkTest(
-  { testId: "acceptance-lifecycle", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "相同命令只运行一次，自动与实际操作分别留证，过期证据保留。" },
-  import.meta.url, "Owned tests share a command and retain observation evidence", async t => {
+  { testId: "acceptance-lifecycle", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "相同命令只运行一次，复核结论更新原报告，过期证据保留。" },
+  import.meta.url, "Owned tests share a command and retain review evidence", async t => {
     const root = await mkdtemp(path.join(os.tmpdir(), "sw-acceptance-"));
     const key = "behavior-" + randomUUID();
     const old = process.env.SUPERWORK_PROJECTS_ROOT;
@@ -589,33 +561,25 @@ superworkTest(
     suite.owner = { kind: "interface", domainId: "demo", id: "demo-api" };
     await writeFile(path.join(fixture.projectRoot, "Runtime/Test/pass.mjs"), "import {appendFileSync} from 'node:fs'; appendFileSync('invocations', 'run');");
     entries.push({ ...suite, id: "duplicate" });
-    const observed = { id: "observed", execution: "manual", method: "agent", title: "Verify readiness", targets: suite.targets,
-      owner: suite.owner, verification: "Open the application", expectedOutput: "Ready", files: [] };
+    const observed = { ...suite, id: "observed", judge: "json",
+      command: ["node", "-e", 'console.log(JSON.stringify({state:"review", reason:"Check readiness", evidence:"event 1"}))'] };
     entries.push(observed);
     const save = () => writeFile(file, JSON.stringify(doc));
     await save();
     const read = () => readCurrentProjectTestStatus(key);
     assert.equal((await read()).cases[0].freshness, "never");
     const run = await runProjectTests(key, {kind:"project"});
-    assert.equal(run.summary.total, 2);
+    assert.equal(run.summary.total, 3);
     assert.equal(await readFile(path.join(fixture.projectRoot, "Runtime/invocations"), "utf8"), "run");
-    assert.equal(run.state, "passed");
-    const current = await read();
-    assert.equal(current.manualEntries[0].state, "untested");
-    const evidence = { projectKey:key, testId:observed.id, environment:"isolated fixture", actual:"Ready", outcome:"passed",
-      evidence:"fixture event 1", sourceRevision: current.sourceRevision };
-    await assert.rejects(recordObservation({...evidence,method:"human"}), /未登记/u);
-    await recordObservation({...evidence,method:"agent",outcome:"failed",actual:"Offline"});
-    assert.equal((await read()).manualEntries[0].state, "failed");
-    await recordObservation({...evidence,method:"agent"});
-    assert.equal((await read()).manualEntries[0].state, "passed");
+    assert.equal(run.state, "review");
+    const evidence = { projectKey:key, runId:run.runId, testId:observed.id, rationale:"Ready", evidence:"event 1", decision:"accepted" };
+    await resolveTestReview(evidence);
+    assert.equal((await read()).state, "passed");
     observed.expectedOutput = "New expectation";
     await save();
     const updated = await read();
-    assert.equal(updated.manualEntries[0].history.length, 2);
-    assert.equal(updated.manualEntries[0].state, "stale");
+    assert.equal(updated.cases.find(item => item.testId === observed.id).freshness, "stale");
     assert.equal(updated.cases[0].state, "passed");
-    await assert.rejects(recordObservation({...evidence,method:"agent"}), /变化/u);
     await writeFile(path.join(fixture.projectRoot, "Runtime/Test/pass.mjs"), "process.exit(1)");
     assert.equal((await read()).cases[0].freshness, "stale");
     assert.equal((await readProjectTestRun(key,run.runId)).state,"passed");
@@ -625,7 +589,7 @@ superworkTest(
 superworkTest(
   { testId: "task-domain-selection", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "任务只选择关联 Domain 内 Feature 或 Interface 拥有的测试。" },
   import.meta.url, "task selection spans declared domains and excludes unrelated owners", () => {
-    const owned = (id, domainId, kind = "feature") => ({ id, execution:"automated", targets:[], owner:{ kind, domainId, id } });
+    const owned = (id, domainId, kind = "feature") => ({ id, judge: "exit-code", targets:[], owner:{ kind, domainId, id } });
     const snapshot = { environments:[{domains:[{id:"a"},{id:"b"},{id:"c"}]}], testCatalog:{
       interfaces:[], environments:[], domains:[], project:[owned("one","a"), owned("two","b","interface"), owned("outside","c")],
     }};

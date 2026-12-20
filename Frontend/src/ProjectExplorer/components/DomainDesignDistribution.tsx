@@ -5,6 +5,7 @@ import { computeDistributionGeometry, computeItems, resolveTabNavigation, type D
 import { ChangeBadge } from "./ChangeBadge";
 import { buildSourceTree, SourceTree } from "./SourceTree";
 import { registerHoverProxyAction } from "../../shared/hoverProxyActions";
+import { TestStatusBadge } from "./TestStatusBadge";
 
 function polarPoint(cx: number, cy: number, radius: number, degrees: number) {
   const radians = (degrees - 90) * Math.PI / 180;
@@ -185,7 +186,7 @@ export function DesignDistribution({
                       type="button"
                       role="tab"
                       aria-selected={item.id === activeId}
-                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.changeCounts?`新增 ${item.changeCounts.added}，移除 ${item.changeCounts.removed}，修改 ${item.changeCounts.modified}`:""].filter(Boolean).join("，")}
+                      aria-label={[item.title,item.interfaceCount!==undefined?String(item.interfaceCount)+" 个 Interface":"",item.changeCounts?`新增 ${item.changeCounts.added}，移除 ${item.changeCounts.removed}，修改 ${item.changeCounts.modified}`:"",item.testIndicator?(item.testIndicator.state === "failed" ? `${item.testIndicator.count} 项测试失败` : `${item.testIndicator.count} 项测试未运行或已过期`):""].filter(Boolean).join("，")}
                       className={`domain-design-distribution__legend-item${item.id === activeId ? " is-active" : ""}`}
                       style={{ "--distribution-color": item.color } as CSSProperties}
                       data-env={item.envName}
@@ -208,6 +209,7 @@ export function DesignDistribution({
                       </span>
                       {item.interfaceCount!==undefined?<span className="distribution-navigation__changes" style={{marginLeft:"auto"}} aria-hidden="true">Interface {item.interfaceCount}</span>:null}
                       <ChangeBadge changes={item.changeCounts} label={label === "Domain" ? "Domain 变更" : "Environment 变更"}/>
+                      {item.testIndicator ? <TestStatusBadge indicator={item.testIndicator} className="distribution-navigation__test-indicator" /> : null}
                     </button>
                   </div>
                 )

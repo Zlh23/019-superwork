@@ -1,4 +1,4 @@
-import { observationMethod, testOwnerSchema } from "./acceptanceContract";
+import { testOwnerSchema } from "./acceptanceContract";
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, realpath, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -21,6 +21,11 @@ function projectsRoot(override?: string): string {
 
 function isSafeDirectoryName(value: string): boolean {
   return !!value && value !== "." && value !== ".." && !value.startsWith(".") && !/[\\/\0]/.test(value);
+}
+
+function prototypeDirectoryFor(projectDir: string, _environmentName: string, domainId: string, featureId: string): string {
+  if (![domainId, featureId].every(value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value))) throw new Error("Prototype 路径 ID 无效");
+  return path.join(projectDir, "Frontend", "Test", "prototypes", domainId, featureId);
 }
 
 export async function resolveProjectDirectory(projectKey: string, root?: string): Promise<string> {
@@ -224,6 +229,7 @@ function validateData(value: unknown, relative: string): DataRecord {
 
 function validateFeature(value: unknown, relative: string): FeatureRecord {
   if (!isRecord(value) || !Array.isArray(value.sections) || value.sections.length < 2) throw new Error(`${relative}: Feature 必须包含至少两个详情 section`);
+  if (value.prototype !== undefined && (typeof value.prototype !== "string" || !value.prototype.trim())) throw new Error(`${relative}: prototype 必须是非空 Markdown 字符串`);
   return {
     id: requiredString(value, "id", relative),
     title: requiredString(value, "title", relative),
@@ -232,6 +238,7 @@ function validateFeature(value: unknown, relative: string): FeatureRecord {
       if (!isRecord(item)) throw new Error(`${source} 格式无效`);
       return { title: requiredString(item, "title", source), contentMarkdown: requiredString(item, "contentMarkdown", source) };
     }),
+    ...(typeof value.prototype === "string" ? { prototype: value.prototype } : {}),
   };
 }
 
@@ -268,23 +275,15 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
       return normalized;
     });
     if (new Set(files).size !== files.length) throw new Error(`${source}: 测试文件不能重复`);
-    if (entry.execution !== "automated" && entry.execution !== "manual") throw new Error(`${source}: execution 必须是 automated 或 manual`);
-    let command: string[] | undefined;
-    let workingDirectory: string | undefined;
-    if (entry.execution === "automated") {
-      if (entry.method !== undefined) throw new Error("自动测试不接受观察方式");
-      if (!Array.isArray(entry.command) || !entry.command.length || entry.command.some(item => typeof item !== "string" || !item.trim() || item.includes("\0"))) {
-        throw new Error(`${source}: automated 条目必须声明非空 command 参数数组`);
-      }
-      command = entry.command as string[];
-      workingDirectory = requiredString(entry, "workingDirectory", source).replaceAll("\\", "/");
-      if (path.isAbsolute(workingDirectory) || /^[a-zA-Z]:/u.test(workingDirectory) || workingDirectory.split("/").some(part => part === "..")) {
+    if (!Array.isArray(entry.command) || !entry.command.length || entry.command.some(item => typeof item !== "string" || !item.trim() || item.includes("\0"))) throw new Error(`${source}: 必须声明非空 command 参数数组`);
+    const command = entry.command as string[];
+    const workingDirectory = requiredString(entry, "workingDirectory", source).replaceAll("\\", "/");
+    if (path.isAbsolute(workingDirectory) || /^[a-zA-Z]:/u.test(workingDirectory) || workingDirectory.split("/").some(part => part === "..")) {
         throw new Error(`${source}: workingDirectory 必须位于项目根目录内`);
-      }
     }
-    if (entry.execution === "manual" && (files.length || entry.command !== undefined || entry.workingDirectory !== undefined)) {
-      throw new Error(`${source}: manual 条目不能登记自动化命令或测试文件`);
-    }
+    if (entry.judge !== "exit-code" && entry.judge !== "json") throw new Error(`${source}: judge 必须是 exit-code 或 json`);
+    if (entry.prototype !== undefined && (typeof entry.prototype !== "boolean" || entry.prototype && entry.owner?.kind !== "feature")) throw new Error(`${source}: 原型测试必须是布尔值且归属 Feature`);
+    if (entry.method !== undefined || entry.execution !== undefined) throw new Error(`${source}: 不接受人工执行字段`);
     if (entry.scenario !== undefined) throw new Error("测试应直接登记 owner");
     const base = {
       id,
@@ -294,10 +293,7 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
       verification: requiredString(entry, "verification", source),
       expectedOutput: requiredString(entry, "expectedOutput", source),
     };
-    if (entry.execution === "automated") {
-      return { ...base, files, command: command!, workingDirectory: workingDirectory!, execution: "automated" };
-    }
-    return { ...base, files: [], execution: "manual", ...(entry.method === undefined ? {} : { method: observationMethod.parse(entry.method) }) };
+    return { ...base, files, command, workingDirectory, judge: entry.judge, ...(entry.prototype === true ? { prototype: true } : {}) };
   };
   const interfaces = value.interfaces as unknown[];
   const domains = value.domains as unknown[];
@@ -420,15 +416,23 @@ async function readSource(root: string, relative: string): Promise<string> {
   return readFile(source, "utf8");
 }
 
-export async function loadSuperworkProject(options: { projectName?: string; root?: string; environmentName?: string; includeSourceLineCounts?: boolean }): Promise<SuperworkProjectData> {
+export async function loadSuperworkProject(options: { projectName?: string; root?: string; environmentName?: string; includeSourceLineCounts?: boolean; strictTestCatalog?: boolean }): Promise<SuperworkProjectData> {
   if (!options.projectName && !options.root) throw new Error("必须指定项目目录名");
   const projectDir = options.root ? path.resolve(options.root) : await resolveProjectDirectory(options.projectName!, process.env.SUPERWORK_PROJECTS_ROOT);
   const dataDir = await resolveContainedPath(projectDir, ".Superwork");
   const project = await validateProject(await readJson<unknown>(dataDir, "project.json"));
-  const rawTestDocument = await readOptionalJson<unknown>(dataDir, "test.json");
-  const testDocument = rawTestDocument === undefined ? undefined : validateTestDocument(rawTestDocument);
+  let testDocument: TestRecord | undefined;
+  let testCatalogError: string | undefined;
+  try {
+    const raw = await readOptionalJson<unknown>(dataDir, "test.json");
+    if (raw !== undefined) testDocument = validateTestDocument(raw);
+  } catch (error) {
+    if (options.strictTestCatalog) throw error;
+    testCatalogError = "测试目录无效：" + (error instanceof Error ? error.message : String(error));
+  }
   const graphWarnings: string[] = [];
   const interfaceErrors: string[] = [...project.interfaceNameErrors];
+  if (testCatalogError) interfaceErrors.push(testCatalogError);
   const environments: EnvironmentRecord[] = [];
   for (const id of project.environmentIds) {
     const relative = `environments/${id}.json`;
@@ -535,6 +539,21 @@ export async function loadSuperworkProject(options: { projectName?: string; root
       if (domain.features.length === 0 && sourceInventory.length > 0) {
         rootWarnings.push(`Domain「${domain.name}」有源码文件但没有 Feature 文档，无法从项目文档了解其行为能力`);
       }
+      const features = await Promise.all(domain.features.map(async feature => {
+        if (!feature.prototype) return feature;
+        const directory = prototypeDirectoryFor(projectDir, environment.name, domain.id, feature.id);
+        let exists = false;
+        try {
+          const resolved = await realpath(directory);
+          if (resolved === projectDir || resolved.startsWith(projectDir + path.sep)) {
+            exists = (await stat(resolved)).isDirectory();
+          }
+        } catch (error) {
+          if (error instanceof Error && error.message.startsWith("Prototype 目录越界")) throw error;
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+        return { ...feature, prototypeDirectory: path.relative(projectDir, directory).split(path.sep).join("/"), prototypeDirectoryExists: exists };
+      }));
       return {
         id: domain.id,
         environmentId: domain.environmentId,
@@ -542,7 +561,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         intro: domain.intro,
         sourceInventory,
         data: domain.data,
-        features: domain.features,
+        features,
         interfaces: domain.interfaces,
       } satisfies SuperworkDomain;
     }));
@@ -573,7 +592,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         const owned = entry.owner.kind === "feature" ? domain?.features : domain?.interfaces;
         if (!owned?.some(entity => entity.id === entry.owner?.id)) interfaceErrors.push(`测试 ${entry.id} 的归属不存在`);
       }
-      if (entry.execution === "automated") {
+      {
         try {
           const dir = entry.workingDirectory === "." ? projectDir : await resolveContainedPath(projectDir, entry.workingDirectory);
           if (!(await stat(dir)).isDirectory()) throw new Error();
@@ -587,7 +606,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
                 || project.projectGraph.externalEnvironments.some(environment => environment.interfaces.some(contract => contract.id === target.id));
         if (!exists) interfaceErrors.push(`Project 测试条目「${entry.title}」关联了不存在的 ${target.kind}「${target.id}」`);
       }
-      if (entry.execution === "automated") for (const file of entry.files) {
+      for (const file of entry.files) {
         try {
           const absolute = await resolveContainedPath(projectDir, path.posix.join(entry.workingDirectory, file));
           if (!(await stat(absolute)).isFile()) throw new Error("不是文件");
@@ -730,6 +749,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   return {
     project: { id: project.id, name: project.name, purposeMarkdown: project.purposeMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
     environments: environmentData,
+    ...(testCatalogError ? { testCatalogError } : {}),
     ...(testDocument ? { testCatalog: testDocument.testCatalog } : {}),
     rootErrors: [...new Set(interfaceErrors)],
     rootWarnings: [...new Set(rootWarnings)],

@@ -12,16 +12,17 @@ import { DesignDistribution } from "./DomainDesignDistribution";
 import { DesignDescription, EntityTypeHeading } from "./DesignDescription";
 import { InterfaceFeaturePane } from "./InterfaceFeaturePane";
 import { countDomainChanges, countEnvironmentChanges, countChanges, compareEntityLists } from "../documentComparison";
+import type { TestStatusIndicatorMaps } from "../../shared/testStatusIndicator";
 
-type EnvironmentPanelProps = { projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
-type DomainPanelProps = { projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
+type EnvironmentPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
+type DomainPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
 
 function domainHoverSourceId(domainId: string) {
   const encoded = Array.from(domainId, character => character.codePointAt(0)!.toString(16)).join("-");
   return `domain-source-${encoded}`;
 }
 
-export function EnvironmentPanel({ projectKey, projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus }: EnvironmentPanelProps) {
+export function EnvironmentPanel({ projectKey, projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, testIndicators }: EnvironmentPanelProps) {
   const env = environments.find(item => item.name === view.activeName);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
   const environmentId = projectGraph.environments.find(item => item.name === env?.name)?.id;
@@ -45,6 +46,7 @@ export function EnvironmentPanel({ projectKey, projectGraph, environments, previ
       title: displayEnvName(group.title),
       envName: group.id,
       changeCounts: comparisonActive ? countEnvironmentChanges(current, previous) : undefined,
+      testIndicator: current ? testIndicators?.environments.get(current.id) : undefined,
     };
   });
   return <div className="env-panel doc-tabbed flex min-h-0 flex-col overflow-hidden">
@@ -53,7 +55,7 @@ export function EnvironmentPanel({ projectKey, projectGraph, environments, previ
   </div>;
 }
 
-export function DomainPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, onSelectSourceFile, openFeatures, onOpenFeaturesChange, selectedEntity, onSelectFeature, onSelectInterface, part = "all" }: DomainPanelProps) {
+export function DomainPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, onSelectSourceFile, openFeatures, onOpenFeaturesChange, selectedEntity, onSelectFeature, onSelectInterface, testIndicators, part = "all" }: DomainPanelProps) {
   const env = environments.find(item => item.name === view.activeName);
   const domain = env?.domains.find(item => item.name === view.sectionId);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
@@ -87,7 +89,7 @@ export function DomainPanel({ projectGraph, environments, previousEnvironments =
   const selectorGroups = environmentDistributionGroups(env.domains).map(group => {
     const current = env.domains.find(item => item.name === group.id);
     const previous = current && previousEnv?.domains.find(item => item.id === current.id);
-    return { ...group, stats: current ? environmentDistributionGroups([current])[0]?.stats || [] : [], color: colors[group.id], envName: env.name, domain: group.id, changeCounts: comparisonActive ? countDomainChanges(current, previous) : undefined };
+    return { ...group, stats: current ? environmentDistributionGroups([current])[0]?.stats || [] : [], color: colors[group.id], envName: env.name, domain: group.id, changeCounts: comparisonActive ? countDomainChanges(current, previous) : undefined, testIndicator: current ? testIndicators?.domains.get(current.id) : undefined };
   });
   const sourceHoverId = domainHoverSourceId(domain.id);
   const selector = <DesignDistribution label="Domain" showHeading={false} groups={selectorGroups} activeId={domain.name} onChange={name => onDocsFocus({ envName: env.name, domain: name })} onSelectSourceFile={onSelectSourceFile} hoverSourceId={sourceHoverId} />;
@@ -106,7 +108,7 @@ export function DomainPanel({ projectGraph, environments, previousEnvironments =
         <EntityTypeHeading key="feature-heading" title="Feature" count={domain.features.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.features, previousDomain?.features || []).map(item => item.change)) : undefined} />,
       ]}>
         <div className="domain-entities-pane domain-data-pane"><DesignDescription key={`${domain.id}:data`} entities={domain.data} previousEntities={previousDomain?.data} comparisonActive={comparisonActive} entityKind="data" collectionTitle="Data" showHeading={false} openFeatures={selectionForKind("data")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Data", entity as SuperworkData); }} /></div>
-        <div className="domain-entities-pane domain-features-pane"><DesignDescription key={`${domain.id}:features`} entities={domain.features} previousEntities={previousDomain?.features} comparisonActive={comparisonActive} entityKind="feature" collectionTitle="Feature" showHeading={false} openFeatures={selectionForKind("feature")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Feature", entity as SuperworkFeature); }} /></div>
+        <div className="domain-entities-pane domain-features-pane"><DesignDescription key={`${domain.id}:features`} entities={domain.features} previousEntities={previousDomain?.features} comparisonActive={comparisonActive} entityKind="feature" collectionTitle="Feature" testIndicators={testIndicators?.features} showHeading={false} openFeatures={selectionForKind("feature")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Feature", entity as SuperworkFeature); }} /></div>
       </WorkspaceSplit>
     </WorkspaceSplit>
   </div>;

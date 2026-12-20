@@ -47,7 +47,7 @@ export async function readTaskContext(projectKey: string, taskId: string, includ
   return {
     ...base,
     ...(documents && { documents }),
-    ...(tests && { currentTests, selectedTests: tests.map(({ id, title, owner, execution }) => ({ id, title, owner, execution })) }),
+    ...(tests && { currentTests, selectedTests: tests.map(({ id, title, owner, judge }) => ({ id, title, owner, judge })) }),
     ...(include.includes("evidence") && { historicalEvidence: { total: acceptanceEvidence.length, offset: Math.max(0, acceptanceEvidence.length - 3),
       items: acceptanceEvidence.slice(-3).map(value => preview(value)) } }),
   };

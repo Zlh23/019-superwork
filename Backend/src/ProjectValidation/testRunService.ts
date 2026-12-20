@@ -1,4 +1,4 @@
-import { observationResults, appendObservation, observationInput } from "./acceptance";
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -127,6 +127,7 @@ export async function isGeneratedTestFilePresent(projectDirectory: string, file:
 type ResolvedCatalogEntry = NonNullable<ReturnType<typeof testCatalogEntries>[number]>;
 
 function testCatalogEntries(snapshot: Awaited<ReturnType<typeof loadSuperworkProject>>) {
+  if (snapshot.testCatalogError) throw new Error(snapshot.testCatalogError);
   const catalog = snapshot.testCatalog;
   if (!catalog) return [];
   const entries = Object.values(catalog).flat();
@@ -147,11 +148,20 @@ export function selectTaskTests(
   return testCatalogEntries(snapshot).filter(entry => entry.owner && domainIds.has(entry.owner.domainId));
 }
 
-async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope | { kind: "milestone"; id: string }): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
+async function resolveTestScopeEntries(projectKey: string, scope: Exclude<ReportScope, {kind:"task"}>): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {
   assertProjectKey(projectKey);
-  if (scope.kind !== "milestone" && !isTestRunScope(scope)) throw new Error("测试目标格式无效");
+  if (scope.kind !== "milestone" && scope.kind !== "tests" && !isTestRunScope(scope)) throw new Error("测试目标格式无效");
   const projectDirectory = await resolveProjectDirectory(projectKey);
   const snapshot = await loadSuperworkProject({ root: projectDirectory });
+  if (scope.kind === "tests") {
+    const catalog = new Map(testCatalogEntries(snapshot).map(entry => [entry.id, entry]));
+    const entries = [...new Set(scope.ids)].map(id => {
+      const entry = catalog.get(id);
+      if (!entry) throw new Error("未登记的测试 ID：" + id);
+      return entry;
+    });
+    return { projectDirectory, entries };
+  }
   const scopeTargets = new Set<string>();
   if (scope.kind === "project") {
     // Project scope includes every registered test entry.
@@ -202,8 +212,7 @@ async function resolveTestScopeEntries(projectKey: string, scope: TestRunScope |
 
 export async function resolveTestScopeFiles(projectKey: string, scope: TestRunScope): Promise<string[]> {
   const { entries } = await resolveTestScopeEntries(projectKey, scope);
-  return [...new Set(entries.flatMap(entry => entry.execution === "automated"
-    ? entry.files.map(file => path.posix.join(entry.workingDirectory, file)) : []))]
+  return [...new Set(entries.flatMap(entry => entry.files.map(file => path.posix.join(entry.workingDirectory, file))))]
     .sort((left, right) => left.localeCompare(right));
 }
 
@@ -229,7 +238,6 @@ function stopChildProcess(child: ReturnType<typeof spawn>, signal: NodeJS.Signal
 async function executeCatalogEntry(projectDirectory: string, projectKey: string, runId: string, entry: ResolvedCatalogEntry, timeoutMs: number): Promise<{
   exitCode: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; timedOut: boolean; durationMs: number; error?: string;
 }> {
-  if (entry.execution !== "automated") throw new Error(`${entry.id}: 执行器只能运行 automated 测试`);
   const startedAt = Date.now();
   const root = await realpath(projectDirectory);
   const workingDirectory = await realpath(path.resolve(root, entry.workingDirectory));
@@ -286,6 +294,60 @@ async function executeCatalogEntry(projectDirectory: string, projectKey: string,
   return { ...result, stdout, stderr, timedOut, durationMs: Date.now() - startedAt };
 }
 
+const verdictSchema = z.object({
+  state: z.enum(["passed", "failed", "review"]),
+  reason: z.string().trim().min(1).max(4000),
+  evidence: z.string().trim().min(1).max(4000).optional(),
+}).strict();
+
+function judgeResult(judge: ResolvedCatalogEntry["judge"], result: Awaited<ReturnType<typeof executeCatalogEntry>>,
+  noTests: boolean): { state: TestCaseResult["state"]; detail?: string } {
+  if (result.exitCode !== 0 || result.timedOut) return { state: "failed" };
+  if (noTests) return { state: "failed", detail: "命令未发现任何测试" };
+  if (judge === "exit-code") return { state: "passed" };
+  try {
+    const verdict = verdictSchema.parse(JSON.parse(result.stdout.trimEnd().split("\n").at(-1) ?? ""));
+    return { state: verdict.state, detail: [verdict.reason, verdict.evidence].filter(Boolean).join("\n") };
+  } catch {
+    return { state: "failed", detail: "判定程序没有输出有效的 JSON 结论" };
+  }
+}
+
+/** Only catalog IDs are executable. Native reporter subcases remain drill-down evidence. */
+export async function unfinishedTests(projectKey: string) {
+  const status = await readCurrentProjectTestStatus(projectKey);
+  const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
+  const registered = new Set(testCatalogEntries(snapshot).map(entry => entry.id));
+  const items = status.cases.filter(item => registered.has(item.testId));
+  const pendingReviews = status.cases.filter(item => item.state === "review")
+    .map(item => ({ testId: item.testId, runId: item.latestRunId }));
+  const ids = items.filter(item => item.state === "failed" || item.state === "untested").map(item => item.testId);
+  return { ids, pendingReviews, summary: status.summary, state: status.state };
+}
+
+// A gate retry must not overwrite the decision it just requested.
+export async function runAcceptanceGate(projectKey: string, scope: { kind: "project" } | { kind: "milestone"; id: string }) {
+  const { projectDirectory, entries } = await resolveTestScopeEntries(projectKey, scope);
+  if (entries.length) {
+    const index = await withProjectWriteQueue(projectKey, () => loadTestRunIndexUnlocked(projectKey));
+    const runId = index.latestCases[entries[0].id]?.runId;
+    if (runId && entries.every(entry => index.latestCases[entry.id]?.runId === runId)) {
+      const previous = await readTestRunReportFile(projectKey, runId).catch(() => null);
+      if (previous?.complete && previous.scope.kind === scope.kind &&
+          (scope.kind === "project" || (previous.scope.kind === "milestone" && previous.scope.id === scope.id)) &&
+          previous.cases.length === entries.length && previous.cases.some(item => item.requiresReview) &&
+          previous.cases.every(item => item.state === "passed" || item.state === "review") &&
+          previous.commit === gitOutput(projectDirectory, ["rev-parse", "HEAD"])) {
+        const { fingerprints } = await captureTestSourceFingerprints(projectKey);
+        if (previous.cases.every(item => isTestCaseFresh(item.sourceScopes, previous.sourceFingerprints, fingerprints))) {
+          return previous;
+        }
+      }
+    }
+  }
+  return runProjectTests(projectKey, scope);
+}
+
 export async function runProjectTests(projectKey: string, scope: ReportScope, limits: ProjectTestExecutionLimits = {}): Promise<TestRunReport> {
   const { projectDirectory, entries } = scope.kind === "task"
     ? await (async () => {
@@ -297,12 +359,7 @@ export async function runProjectTests(projectKey: string, scope: ReportScope, li
       return { projectDirectory, entries: selectTaskTests(snapshot, task, true) };
     })()
     : await resolveTestScopeEntries(projectKey, scope);
-  const automatedEntries = entries.filter(entry => entry.execution === "automated");
-  if (automatedEntries.length === 0) {
-    throw new Error(entries.length
-      ? "所选范围只有人工测试项，没有可自动执行项；请按条目中的验证方式人工检查并单独记录证据。"
-      : "所选范围没有登记测试项，没有可自动执行项。可在 Project 测试目录登记自动化条目后运行。");
-  }
+  if (!entries.length) throw new Error("所选范围没有登记测试项");
   const sourceState = await captureTestSourceFingerprints(projectKey);
   const runId = randomUUID();
   const startedAt = new Date().toISOString();
@@ -314,9 +371,10 @@ export async function runProjectTests(projectKey: string, scope: ReportScope, li
   const runDeadline = Date.now() + maxRunMs;
   let timedOut = false;
   const executions = new Map<string, Awaited<ReturnType<typeof executeCatalogEntry>>>();
-  for (const entry of automatedEntries) {
+  for (const entry of entries) {
     const ownerScope = entry.owner && (entry.owner.kind === "interface" ? "interface:" + entry.owner.id : "domain:" + entry.owner.domainId);
-    const sourceScopes = [...new Set([...(ownerScope ? [ownerScope] : entry.targets.map(target => `${target.kind}:${target.id}`)), "suite:" + entry.id])];
+    const sourceScopes = [...new Set([...(ownerScope ? [ownerScope] : []),
+      ...entry.targets.map(target => target.kind + ":" + target.id), "suite:" + entry.id])];
     const invocation = JSON.stringify([path.normalize(entry.workingDirectory), ...entry.command, ...entry.files]);
     const cached = executions.get(invocation);
     const remaining = runDeadline - Date.now();
@@ -342,7 +400,7 @@ export async function runProjectTests(projectKey: string, scope: ReportScope, li
     }
     executions.set(invocation, result);
     const noTests = entry.command.includes("--test") && /^(?:ℹ |# )?tests 0\s*$/mu.test(result.stdout);
-    const state = result.exitCode !== 0 || result.timedOut ? "failed" : noTests ? "untested" : "passed";
+    const { state, detail } = judgeResult(entry.judge, result, noTests);
     const output = [
       `工作目录：${entry.workingDirectory}`,
       `命令参数：${JSON.stringify([...entry.command, ...entry.files])}`,
@@ -350,22 +408,23 @@ export async function runProjectTests(projectKey: string, scope: ReportScope, li
       result.error ? `启动错误：${result.error}` : "",
       result.stdout.trim() ? `stdout:\n${result.stdout.trim()}` : "",
       result.stderr.trim() ? `stderr:\n${result.stderr.trim()}` : "",
+      detail,
     ].filter(Boolean).join("\n\n").slice(-20_500);
     cases.push({
       testId: entry.id, title: entry.title, file: entry.files.length === 1 ? `${entry.workingDirectory}/${entry.files[0]}` : undefined,
       state, expectedOutput: entry.expectedOutput, actualOutput: output, durationMs: cached ? 0 : result.durationMs,
-      targetIds: entry.targets.map(target => target.id), sourceScopes, requiresReview: false,
-      review: { state: "not-required" },
+      targetIds: entry.targets.map(target => target.id), sourceScopes, requiresReview: state === "review",
+      review: { state: state === "review" ? "pending" : "not-required" },
       events: [
         ...(result.stdout.trim() ? [{ type: "test:stdout", message: result.stdout.trim() }] : []),
         ...(result.stderr.trim() ? [{ type: "test:stderr", message: result.stderr.trim() }] : []),
         ...(result.error ? [{ type: "test:spawn-error", message: result.error }] : []),
-        { type: state === "passed" ? "test:pass" : state === "failed" ? "test:fail" : "test:untested", message: output, at: new Date().toISOString() },
+        { type: state === "passed" ? "test:pass" : state === "failed" ? "test:fail" : state === "review" ? "test:review" : "test:untested", message: output, at: new Date().toISOString() },
       ],
     });
   }
 
-  const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
+  const summary = { total: cases.length, passed: 0, failed: 0, review: 0, untested: 0 };
   for (const item of cases) summary[item.state] += 1;
   const complete = !timedOut;
   const report: TestRunReport = {
@@ -376,7 +435,7 @@ export async function runProjectTests(projectKey: string, scope: ReportScope, li
     commit,
     startedAt,
     finishedAt: new Date().toISOString(),
-    state: !complete ? "untested" : summary.failed ? "failed" : summary.untested ? "untested" : "passed",
+    state: !complete ? "untested" : summary.failed ? "failed" : summary.untested ? "untested" : summary.review ? "review" : "passed",
     exitCode: complete ? (summary.failed ? 1 : 0) : 124,
     complete,
     summary,
@@ -477,10 +536,11 @@ async function pruneExpiredReports(projectKey: string): Promise<void> {
   for (const file of files) {
     let report: unknown;
     try { report = JSON.parse(await readFile(path.join(directory, file), "utf8")); }
-    catch { await unlink(path.join(directory, file)).catch(() => undefined); continue; }
+    catch { continue; }
     const runId = file.slice(0, -5);
     const parsedReport = isReport(report) && report.projectKey === projectKey && report.runId === runId ? report : null;
-    const keep = Boolean(parsedReport?.commit && containsRetainedCommit(retained, parsedReport.commit));
+    if (!parsedReport) continue;
+    const keep = Boolean(parsedReport.commit && containsRetainedCommit(retained, parsedReport.commit));
     if (!keep) await unlink(path.join(directory, file)).catch(() => undefined);
   }
 }
@@ -623,16 +683,15 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   ]);
   const runIds = [...new Set(Object.values(index.latestCases).map(item => item.runId))];
   const reports = await Promise.all(runIds.map(async runId => {
-    try { return await readProjectTestRun(projectKey, runId); }
+    try { return await readTestRunReportFile(projectKey, runId); }
     catch { return null; }
   }));
   const supersededGeneratedIds = new Set<string>();
   const retiredGeneratedIds = new Set<string>();
   const generatedFilePresence = new Map<string, Promise<boolean>>();
   const catalogEntries = testCatalogEntries(snapshot);
-  const currentCatalogIds = new Set(catalogEntries.filter(entry => entry.execution === "automated").map(entry => entry.id));
+  const currentCatalogIds = new Set(catalogEntries.map(entry => entry.id));
   const currentGeneratedFiles = new Set(catalogEntries
-    .filter(entry => entry.execution === "automated")
     .flatMap(entry => entry.files.map(file => path.posix.join(entry.workingDirectory.replaceAll("\\", "/"), file).replace(/^\.\//u, ""))));
   const isCurrentCatalogCase = (testCase: TestCaseResult): boolean => {
     if (currentCatalogIds.has(testCase.testId)) return true;
@@ -642,7 +701,6 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
       || testCase.file!.endsWith(`/${registeredFile}`));
   };
   const currentWorkingDirectories = [...new Set(catalogEntries
-    .filter(entry => entry.execution === "automated")
     .map(entry => entry.workingDirectory))];
   for (const report of reports) {
     if (!report) continue;
@@ -687,35 +745,18 @@ export async function readCurrentProjectTestStatus(projectKey: string): Promise<
   const observedAt = new Date().toISOString();
   const cases: TestCaseResult[] = [...latestCases.values()].map(({ result, report }) => ({ ...resolveCurrentTestCase(result, report.sourceFingerprints, fingerprints, observedAt), latestRunId: report.runId, finishedAt: report.finishedAt }));
   for (const entry of catalogEntries) {
-    if (entry.execution !== "automated" || latestCases.has(entry.id)) continue;
+    if (latestCases.has(entry.id)) continue;
     cases.push({ testId: entry.id, title: entry.title, state: "untested", freshness: "never",
       expectedOutput: entry.expectedOutput, actualOutput: "暂无该套件的运行记录", targetIds: entry.targets.map(t => t.id),
       sourceScopes: entry.targets.map(t => t.kind + ":" + t.id), requiresReview: false, review: { state: "not-required" }, events: [] });
   }
   cases.sort((a,b) => a.testId.localeCompare(b.testId));
-  const summary = { total: cases.length, passed: 0, failed: 0, untested: 0 };
+  const summary = { total: cases.length, passed: 0, failed: 0, review: 0, untested: 0 };
   for (const testCase of cases) summary[testCase.state] += 1;
-  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
-  const manualEntries = await observationResults(reportDirectory(projectKey), catalogEntries, fingerprints);
-  const ownedTests = catalogEntries.flatMap(({ id, title, owner, verification, expectedOutput, execution }) =>
-    owner ? [{ id, title, owner, verification, expectedOutput, execution }] : []);
-  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases, manualEntries, ownedTests };
-}
-
-export async function recordObservation(raw: unknown) {
-  const input = observationInput.parse(raw);
-  const { projectKey } = input;
-  assertProjectKey(projectKey);
-  const row = await withProjectWriteQueue(projectKey, async () => {
-    const snapshot = await loadSuperworkProject({ projectName: projectKey, includeSourceLineCounts: false });
-    const entry = testCatalogEntries(snapshot).find(e => e.id === input.testId);
-    if (entry?.execution !== "manual") throw new Error("找不到登记的操作测试");
-    const { fingerprints, revision } = await captureTestSourceFingerprints(projectKey);
-    if (input.sourceRevision !== revision) throw new Error("项目已变化，请重新核实验收对象");
-    return appendObservation(reportDirectory(projectKey), entry, fingerprints, input);
-  });
-  publishProjectRealtimeEvent(projectKey, ["tests"]);
-  return row;
+  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : summary.review ? "review" : "passed";
+  const ownedTests = catalogEntries.flatMap(({ id, title, owner, verification, expectedOutput, judge }) =>
+    owner ? [{ id, title, owner, verification, expectedOutput, judge }] : []);
+  return { projectKey, observedAt, sourceRevision: revision, state, summary, cases, ownedTests };
 }
 
 export function resolveCurrentTestCase(result: TestCaseResult, recorded: TestSourceFingerprints, current: TestSourceFingerprints, observedAt: string): TestCaseResult {
@@ -725,7 +766,7 @@ export function resolveCurrentTestCase(result: TestCaseResult, recorded: TestSou
     ...structuredClone(result),
     state: "untested",
     freshness: "stale", actualOutput: reason, previousActualOutput: result.actualOutput,
-    ...(result.requiresReview ? { review: { state: "pending" } } : {}),
+    requiresReview: false, review: { state: "not-required" },
     events: [...result.events, { type: "test:invalidated", message: reason, at: observedAt }],
   };
 }
@@ -734,13 +775,12 @@ export async function readTaskTestTargets(projectKey: string, snapshot: Awaited<
   if (!targets.length && !selectedIds.length) return { targets: [] };
   try {
     const status = await readCurrentProjectTestStatus(projectKey);
-    const manualTests = status.manualEntries?.filter(entry => selectedIds.includes(entry.id)) ?? [];
-    const automaticTests = status.cases.filter(entry => selectedIds.includes(entry.testId))
+    const tests = status.cases.filter(entry => selectedIds.includes(entry.testId))
       .map(({ testId, state, freshness }) => ({ testId, state, freshness }));
-    return { observedAt: status.observedAt, sourceRevision: status.sourceRevision, manualTests, automaticTests, targets: targets.map(target => {
+    return { observedAt: status.observedAt, sourceRevision: status.sourceRevision, tests, targets: targets.map(target => {
       try {
-        const { state, summary, manualEntries } = selectCurrentTestStatus(status, { targetIds: testScopeIds(snapshot, target), limit: 1 });
-        return { target, state, summary, manualCount: manualEntries.length };
+        const { state, summary } = selectCurrentTestStatus(status, { targetIds: testScopeIds(snapshot, target), limit: 1 });
+        return { target, state, summary };
       } catch (error) { return { target, error: String(error) }; }
     }) };
   } catch (error) { return { error: String(error), targets }; }
@@ -769,16 +809,16 @@ export function selectCurrentTestStatus(
 ) {
   const targetIds = options.targetIds ? new Set(options.targetIds) : null;
   const filtered = targetIds ? status.cases.filter(testCase => testCase.targetIds.some(id => targetIds.has(id))) : status.cases;
-  const manualEntries = (status.manualEntries ?? []).filter(entry => !targetIds || entry.targets.some(target => targetIds.has(target.id)));
   const offset = Math.max(0, options.offset ?? 0);
   const limit = Math.max(1, Math.min(50, options.limit ?? 20));
   const summary = targetIds ? {
     total: filtered.length,
     passed: filtered.filter(item => item.state === "passed").length,
     failed: filtered.filter(item => item.state === "failed").length,
+    review: filtered.filter(item => item.state === "review").length,
     untested: filtered.filter(item => item.state === "untested").length,
   } : status.summary;
-  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : "passed";
+  const state = summary.failed > 0 ? "failed" : summary.total === 0 || summary.untested > 0 ? "untested" : summary.review ? "review" : "passed";
   const cases = filtered.slice(offset, offset + limit).map(item => {
     const expected = previewTestOutput(item.expectedOutput);
     const actual = previewTestOutput(item.actualOutput);
@@ -803,7 +843,6 @@ export function selectCurrentTestStatus(
     offset,
     nextOffset: offset + cases.length < filtered.length ? offset + cases.length : null,
     cases,
-    manualEntries,
   };
 }
 
@@ -902,14 +941,26 @@ export async function resolveTestReview(input: {
   projectKey: string; runId: string; testId: string; decision: "accepted" | "rejected"; rationale: string; evidence: string;
 }): Promise<TestCaseResult> {
   return withProjectWriteQueue(input.projectKey, async () => {
-    await loadTestRunIndexUnlocked(input.projectKey);
+    const index = await loadTestRunIndexUnlocked(input.projectKey);
     const report = await readTestRunReportFile(input.projectKey, input.runId);
     const testCase = report.cases.find(item => item.testId === input.testId);
     if (!testCase) throw new Error("找不到指定的 testId");
-    if (!testCase.requiresReview) throw new Error("此测试项不需要语义审查");
+    if (testCase.state !== "review" || testCase.review.state !== "pending") throw new Error("此项不处于待复核状态");
+    const current = await captureTestSourceFingerprints(input.projectKey);
+    if (index.latestCases[input.testId]?.runId !== input.runId ||
+        !isTestCaseFresh(testCase.sourceScopes, report.sourceFingerprints, current.fingerprints)) {
+      throw new Error("测试证据已过期，请重新运行");
+    }
     if (!input.rationale.trim() || !input.evidence.trim()) throw new Error("语义审查必须包含理由与证据");
     testCase.review = { state: input.decision, rationale: input.rationale, evidence: input.evidence, decidedAt: new Date().toISOString() };
-    await persistReportUnlocked(report);
+    testCase.state = input.decision === "accepted" ? "passed" : "failed";
+    report.summary.review--;
+    report.summary[testCase.state]++;
+    if (report.complete) {
+      report.exitCode = report.summary.failed ? 1 : 0;
+      report.state = report.summary.failed ? "failed" : report.summary.untested ? "untested" : report.summary.review ? "review" : "passed";
+    }
+    await persistReportUnlocked(testRunReportSchema.parse(report));
     return testCase;
   });
 }

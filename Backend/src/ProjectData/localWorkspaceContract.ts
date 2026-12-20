@@ -13,6 +13,9 @@ export type SuperworkFeature = {
   id: string;
   title: string;
   sections: Array<{ title: string; contentMarkdown: string }>;
+  prototype?: string;
+  prototypeDirectory?: string;
+  prototypeDirectoryExists?: boolean;
 };
 export type TestCatalogTargetKind = "interface" | "domain" | "environment" | "project";
 type TestCatalogEntryBase = {
@@ -23,10 +26,7 @@ type TestCatalogEntryBase = {
   verification: string;
   expectedOutput: string;
 };
-export type TestCatalogEntry = TestCatalogEntryBase & (
-  | { files: string[]; command: string[]; workingDirectory: string; execution: "automated" }
-  | { method?: "human" | "agent" | "device"; files: []; command?: never; workingDirectory?: never; execution: "manual" }
-);
+export type TestCatalogEntry = TestCatalogEntryBase & { files: string[]; command: string[]; workingDirectory: string; judge: "exit-code" | "json"; prototype?: boolean };
 export type TestCatalog = {
   features?: TestCatalogEntry[];
   interfaces: TestCatalogEntry[];
@@ -116,6 +116,7 @@ export type SuperworkProjectData = {
   project: { id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };
   environments: SuperworkEnvironment[];
   testCatalog?: TestCatalog;
+  testCatalogError?: string;
   rootErrors: string[];
   rootWarnings: string[];
 };

@@ -39,11 +39,12 @@ function documentedCoverageByFile() {
     const catalog = document.testCatalog;
     if (!catalog) return { coverage, sourceScopesByTestId: new Map() };
     const sourceScopesByTestId = new Map();
-    for (const entry of [...catalog.interfaces, ...catalog.domains, ...catalog.environments, ...catalog.project]) {
-      if (entry.execution !== "automated") continue;
+    for (const entry of Object.values(catalog).flat()) {
       const targetIds = entry.targets.map(target => target.id);
       const sourceScopes = entry.targets.map(target => `${target.kind}:${target.id}`);
-      sourceScopesByTestId.set(entry.id, sourceScopes);
+      sourceScopes.push("suite:" + entry.id);
+      if (entry.owner) sourceScopes.push(entry.owner.kind === "interface" ? "interface:" + entry.owner.id : "domain:" + entry.owner.domainId);
+      sourceScopesByTestId.set(entry.id, [...new Set(sourceScopes)]);
       for (const relativeFile of entry.files) {
         const existing = coverage.get(relativeFile) || { targetIds: [], expectations: [], sourceScopes: [] };
         existing.targetIds = [...new Set([...existing.targetIds, ...targetIds])];
@@ -109,21 +110,21 @@ export default async function* superworkReporter(source) {
         title,
         file: metadata?.file ? path.relative(process.cwd(), metadata.file).split(path.sep).join("/") : file ? path.relative(process.cwd(), file).split(path.sep).join("/") : undefined,
         line: data.line,
-        state: resultState,
+        state: resultState === "passed" && metadata?.requiresReview ? "review" : resultState,
         expectedOutput: expectedOutput.trim() || `用例：${title}`,
         actualOutput,
         durationMs: data.details?.duration_ms,
         targetIds,
         sourceScopes,
-        requiresReview: metadata?.requiresReview || false,
-        review: { state: metadata?.requiresReview ? "pending" : "not-required" },
+        requiresReview: resultState === "passed" && Boolean(metadata?.requiresReview),
+        review: { state: resultState === "passed" && metadata?.requiresReview ? "pending" : "not-required" },
         events,
       });
       pendingEvents.delete(`${file}:${data.line || ""}`);
     }
   }
 
-  const tally = { total: cases.length, passed: 0, failed: 0, untested: 0 };
+  const tally = { total: cases.length, passed: 0, failed: 0, review: 0, untested: 0 };
   for (const item of cases) tally[item.state] += 1;
   const report = {
     schemaVersion: 5,
@@ -133,7 +134,7 @@ export default async function* superworkReporter(source) {
     commit: process.env.SUPERWORK_TEST_COMMIT || "",
     startedAt,
     finishedAt: now(),
-    state: tally.failed ? "failed" : tally.untested ? "untested" : "passed",
+    state: tally.failed ? "failed" : tally.untested ? "untested" : tally.review ? "review" : "passed",
     exitCode: null,
     complete: true,
     summary: tally,

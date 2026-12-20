@@ -1,6 +1,7 @@
 import type { TestOwner } from "../../../Backend/src/ProjectData/acceptanceContract";
 import type { SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
 import type { TestCaseResult, TestCaseState } from "../../../Backend/src/ProjectValidation/testRunContract";
+import type { TestStatusBadgeValue, TestStatusIndicatorMaps } from "../shared/testStatusIndicator";
 
 export type TestTreeNode = {
   id: string;
@@ -11,11 +12,12 @@ export type TestTreeNode = {
   coverageIds: string[];
 };
 
-export type TestStatusCounts = { passed: number; failed: number; untested: number };
+export type TestStatusCounts = { passed: number; failed: number; review: number; untested: number };
 
 export function testCaseState(item: TestCaseResult): TestCaseState {
   if (item.state === "failed" || item.review.state === "rejected") return "failed";
-  if (item.state === "untested" || (item.requiresReview && item.review.state !== "accepted")) return "untested";
+  if (item.state === "untested") return "untested";
+  if (item.state === "review" || (item.requiresReview && item.review.state !== "accepted")) return "review";
   return "passed";
 }
 
@@ -116,7 +118,7 @@ export function testTreeNodeCounts(node: TestTreeNode, allCases: TestCaseResult[
 }
 
 function countCases(cases: TestCaseResult[]) {
-  const counts = { passed: 0, failed: 0, untested: 0 };
+  const counts = { passed: 0, failed: 0, review: 0, untested: 0 };
   for (const item of cases) counts[testCaseState(item)] += 1;
   return counts;
 }
@@ -128,4 +130,56 @@ export function testStatusCounts(
   cases: TestCaseResult[],
 ): TestStatusCounts {
   return countCases(cases);
+}
+
+type IndicatorCounts = { failed: number; untested: number };
+
+function indicatorState(item: TestCaseResult): "failed" | "untested" | undefined {
+  if (item.state === "failed" || item.review.state === "rejected") return "failed";
+  if (item.freshness !== "current" || item.state === "untested" || item.state === "review") return "untested";
+  return undefined;
+}
+
+function indicatorMap(countsById: Map<string, IndicatorCounts>): Map<string, TestStatusBadgeValue> {
+  const result = new Map<string, TestStatusBadgeValue>();
+  for (const [id, counts] of countsById) {
+    const state = counts.failed > 0 ? "failed" : counts.untested > 0 ? "untested" : undefined;
+    if (state) result.set(id, { state, count: state === "failed" ? counts.failed : counts.untested, ...counts });
+  }
+  return result;
+}
+
+export function deriveTestStatusIndicators(
+  ownedTests: Array<{ id: string; owner: TestOwner }>,
+  cases: TestCaseResult[],
+  environments: SuperworkEnvironment[],
+): TestStatusIndicatorMaps {
+  const featureCounts = new Map<string, IndicatorCounts>();
+  const domainCounts = new Map<string, IndicatorCounts>();
+  const environmentCounts = new Map<string, IndicatorCounts>();
+  const environmentByDomainId = new Map(environments.flatMap(environment => environment.domains.map(domain => [domain.id, environment.id] as const)));
+  const add = (countsById: Map<string, IndicatorCounts>, id: string, state: "failed" | "untested") => {
+    const counts = countsById.get(id) ?? { failed: 0, untested: 0 };
+    counts[state] += 1;
+    countsById.set(id, counts);
+  };
+
+  for (const entry of ownedTests) {
+    if (entry.owner.kind !== "feature") continue;
+    const item = cases.find(test => test.testId === entry.id);
+    if (!item) continue;
+    const state = indicatorState(item);
+    if (!state) continue;
+    const domainId = entry.owner.domainId;
+    const environmentId = environmentByDomainId.get(domainId);
+    add(featureCounts, entry.owner.id, state);
+    add(domainCounts, domainId, state);
+    if (environmentId) add(environmentCounts, environmentId, state);
+  }
+
+  return {
+    features: indicatorMap(featureCounts),
+    domains: indicatorMap(domainCounts),
+    environments: indicatorMap(environmentCounts),
+  };
 }

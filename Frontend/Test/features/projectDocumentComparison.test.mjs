@@ -22,7 +22,7 @@ async function readJsonFiles(directory, prefix = "") {
 }
 
 superworkTest(
-  { testId: "test-interface-previous-project-document-snapshot-api", targetIds: ["previous-project-document-snapshot-api"], requiresReview: false, expectedOutput: "指定已发布 Tag 时返回该 Tag 的 Project、Environment、Domain、Roadmap 与当前 Plan 文档快照；GitHub Tag 不存在时返回明确错误。" },
+  { testId: "test-interface-previous-project-document-snapshot-api", targetIds: ["previous-project-document-snapshot-api"], requiresReview: false, expectedOutput: "指定已发布 Tag 时返回该 Tag 的 Project、Environment 与 Domain 文档快照；历史 Roadmap 使用旧状态值时不影响文档比较，GitHub Tag 不存在时返回明确错误。" },
   import.meta.url,
   "previous project document snapshot API loads a complete selected Tag snapshot",
   async t => {
@@ -51,6 +51,9 @@ superworkTest(
     process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
     process.env.PATH = `${fakeBin}${path.delimiter}${oldPath || ""}`;
     const historicalFiles = await readJsonFiles(path.join(fixtureRoot, ".Superwork"));
+    const historicalRoadmap = JSON.parse(historicalFiles.get("roadmap.json"));
+    historicalRoadmap.roadmap.milestones[0].status = "in_progress";
+    historicalFiles.set("roadmap.json", JSON.stringify(historicalRoadmap));
     globalThis.fetch = async input => {
       const url = new URL(String(input));
       const relativePath = url.pathname.split(`/${commit}/`)[1];
@@ -76,8 +79,8 @@ superworkTest(
     assert.equal(payload.previous.project.id, "019-superwork");
     assert.ok(payload.previous.environments.length > 0);
     assert.ok(payload.previous.environments.some(environment => environment.domains.length > 0));
-    assert.ok(Array.isArray(payload.previous.roadmap));
-    assert.ok(payload.previous.launchPlan);
+    assert.equal(Object.hasOwn(payload.previous, "roadmap"), false);
+    assert.equal(Object.hasOwn(payload.previous, "launchPlan"), false);
 
     const missing = await GET(new Request(`http://127.0.0.1/api/project/document-comparison?projectKey=${projectKey}&tag=alpha-9.9`));
     assert.equal(missing.status, 502);
