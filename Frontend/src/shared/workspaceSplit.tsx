@@ -8,7 +8,7 @@ import {
   WorkspaceSplit,
   type WorkspaceSplitDefinition,
   type WorkspaceSplitProps,
-} from "@021/frontend-engine-ui/workspace-layout";
+} from "@021/frontend-engine-ui/layout";
 
 export type SplitDefinition = WorkspaceSplitDefinition;
 export type PersistedLayoutState = { splits: Record<string, number[]> };

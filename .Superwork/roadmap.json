@@ -73,18 +73,18 @@
         },
         {
           "id": "consume-021-workspace-layout-in-019",
-          "title": "用 021 布局 API 渲染 019 工作台",
-          "details": "将 019 的树形布局组件逻辑迁移到 @021/frontend-engine-ui/workspace-layout；019 提供现有 WORKBENCH_LAYOUT_TREE、布局持久化与 ResizeDivider，维持现有 DOM 样式和交互结构。",
+          "title": "用 021 三域公开模块支持 019 工作台",
+          "details": "更新 019 对 021 的消费：工作区布局从 @021/frontend-engine-ui/layout 导入；Backend、集成测试使用 Algorithms Domain 的源码位置；保留 019 的领域布局树、持久化、样式和所有业务面板。",
           "milestoneIds": [
             "021-workspace-layout-consumption"
           ],
           "acceptanceCriteria": [
-            "019 从 021 workspace-layout 公开子路径导入共享 Provider、Split 与递归树渲染器。",
-            "布局树定义、面板内容、存储读写与 CSS 仍由 019 管理，分隔线键盘/指针行为保持一致。",
-            "019 全量 MCP 测试通过，且类型检查没有新增布局适配错误。",
-            "021 套件完整执行，类型检查通过；旧 Algorithm A 无消费者并已从 021 移除。"
+            "019 从 @021/frontend-engine-ui/layout 导入工作区 Provider、Split、递归树渲染器及图画布呈现组件。",
+            "019 Backend 与集成测试中直接使用的算法源码路径迁移到 vendor/021-FAE/Frontend Engine/src/Algorithms/graph；没有落入旧 package 内部路径。",
+            "布局树定义、面板内容、持久化与 CSS 仍由 019 管理，指针与键盘分隔线行为保持一致。",
+            "019 全量 MCP 测试通过，新增布局和算法路径无类型或运行时回归。"
           ],
-          "status": "in_progress",
+          "status": "completed",
           "relatedDocuments": [
             {
               "kind": "feature",
@@ -98,7 +98,9 @@
               "id": "workspace-layout"
             }
           ],
-          "acceptanceEvidence": []
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 79cc3068-89b6-45a1-b19a-2b3fec76f986"
+          ]
         }
       ]
     }

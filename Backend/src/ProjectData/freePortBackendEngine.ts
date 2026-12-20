@@ -1,6 +1,6 @@
-import { layoutFreePortGraphGpu, type AlgorithmGpuResult, type GpuLayoutProgress, type Options } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/algorithmGpu/freePortLayoutGpu";
-import { scoreFreePortCandidatesOnNode } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/algorithmGpu/freePortLayoutNodeScorer";
-import type { FreePortGraph } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout";
+import { layoutFreePortGraphGpu, type AlgorithmGpuResult, type GpuLayoutProgress, type Options } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/algorithmGpu/freePortLayoutGpu";
+import { scoreFreePortCandidatesOnNode } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/algorithmGpu/freePortLayoutNodeScorer";
+import type { FreePortGraph } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayout";
 
 export type NodeAlgorithmBResponse = AlgorithmGpuResult & { algorithm: "B" };
 

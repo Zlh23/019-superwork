@@ -1,1 +1,1 @@
-export { FREE_PORT_LAYOUT_ENGINE_VERSION, freePortLayoutCacheKey } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayoutCacheIdentity";
+export { FREE_PORT_LAYOUT_ENGINE_VERSION, freePortLayoutCacheKey } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayoutCacheIdentity";

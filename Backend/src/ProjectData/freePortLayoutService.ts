@@ -6,9 +6,9 @@ import { listLocalProjects, loadSuperworkProject, resolveProjectDirectory } from
 import { environmentFreePortGraph, projectFreePortGraph } from "./freePortGraphInput";
 import type { ProjectGraph } from "./localWorkspaceContract";
 import { readFreePortLayout, writeFreePortLayout } from "./freePortLayoutStore";
-import { freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout";
+import { freePortLayoutSnapshotKey, type FreePortGraph, type FreePortLayoutSnapshot } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayout";
 import { freePortLayoutCacheKey } from "./freePortLayoutIdentity";
-import type { GpuLayoutProgress } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/algorithmGpu/freePortLayoutGpu";
+import type { GpuLayoutProgress } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/algorithmGpu/freePortLayoutGpu";
 
 export type FreePortLayoutJobStatus = { status: "idle" | "queued" | "running" | "ready" | "stopped" | "failed"; key: string; message?: string; elapsedMs?: number; scorer?: string; snapshotAvailable?: boolean; bestScore?: number; progress?: GpuLayoutProgress };
 type Job = { projectKey: string; scope: string; key: string; graph: FreePortGraph };

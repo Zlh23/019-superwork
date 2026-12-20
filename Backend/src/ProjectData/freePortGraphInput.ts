@@ -4,7 +4,7 @@ import {
   type FreePortNode,
   type FreePortNodeEdge,
   type FreePortPortEdge,
-} from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout.ts";
+} from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayout.ts";
 import type { ProjectGraph } from "./localWorkspaceContract";
 
 const fallbackColor = "#8290a0";

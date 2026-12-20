@@ -1,8 +1,8 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { layoutFreePortGraphOnBackend } from "./freePortBackendEngine";
-import type { FreePortBounds, FreePortGraph, FreePortLayout, FreePortLayoutSnapshot } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout";
+import type { FreePortBounds, FreePortGraph, FreePortLayout, FreePortLayoutSnapshot } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayout";
 import { freePortLayoutCacheKey } from "./freePortLayoutIdentity";
-import { freePortLayoutSnapshotKey } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/ArchitectureEngine/packages/frontend-engine-ui/src/graph/freePortLayout";
+import { freePortLayoutSnapshotKey } from "../../../Frontend/vendor/021-FAE/Frontend Engine/src/Algorithms/graph/freePortLayout";
 
 type WorkerInput = { graph: FreePortGraph; key: string };
 const input = workerData as WorkerInput;
