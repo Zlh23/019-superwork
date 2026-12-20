@@ -366,7 +366,7 @@
         "id": "feature-prototypes",
         "title": "用独立原型验证 Feature 的底层能力",
         "details": "Feature 原型是一种特殊测试。Feature 可选 prototype 说明对应 Test Catalog 的 prototype: true 测试和 Environment Test/prototypes/<domainId>/<featureId>/ 专属目录。特殊测试参与正式测试运行和 Feature 状态。",
-        "status": "current"
+        "status": "completed"
       }
     ]
   },
@@ -1972,7 +1972,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 2fd1d204-52d1-42c4-b5dc-9d170ae4f7a0"
+            "任务测试全部通过。Run ID 2fd1d204-52d1-42c4-b5dc-9d170ae4f7a0",
+            "里程碑本机验收通过。Run ID 460c6836-06fc-46c3-a83a-fd13ed1a6e0e"
           ]
         },
         {
@@ -2013,7 +2014,8 @@
           ],
           "acceptanceEvidence": [
             "任务测试全部通过。Run ID 2488ec12-e26d-4941-b683-19f5514f02c2",
-            "任务测试全部通过。Run ID bcc737ce-1b23-4136-abf9-c719f619e28b"
+            "任务测试全部通过。Run ID bcc737ce-1b23-4136-abf9-c719f619e28b",
+            "里程碑本机验收通过。Run ID 460c6836-06fc-46c3-a83a-fd13ed1a6e0e"
           ]
         },
         {
@@ -2056,7 +2058,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 212a66fe-9a5b-4804-b7a3-386708d9a8e2"
+            "任务测试全部通过。Run ID 212a66fe-9a5b-4804-b7a3-386708d9a8e2",
+            "里程碑本机验收通过。Run ID 460c6836-06fc-46c3-a83a-fd13ed1a6e0e"
           ]
         },
         {
@@ -2114,7 +2117,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 5455783d-b4d5-4913-9cd4-882d2fbe7f1e"
+            "任务测试全部通过。Run ID 5455783d-b4d5-4913-9cd4-882d2fbe7f1e",
+            "里程碑本机验收通过。Run ID 460c6836-06fc-46c3-a83a-fd13ed1a6e0e"
           ]
         }
       ]
