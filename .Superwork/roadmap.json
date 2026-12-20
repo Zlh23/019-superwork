@@ -7,6 +7,12 @@
         "title": "用树形空间模型表达工作台布局",
         "details": "以声明式树形布局数据表达工作台中的平面区域、分割和同一区域的标签切换；分隔线作为分割节点的交互控制。保持当前视觉与行为不变，仅重构数据模型和组合代码。",
         "status": "completed"
+      },
+      {
+        "id": "021-workspace-layout-consumption",
+        "title": "从 021 消费树形工作区布局",
+        "details": "让 021 提供树形平面布局的通用组件与交互，019 保留领域布局树、面板内容、持久化及视觉样式，并以该 API 完成工作台布局渲染。",
+        "status": "current"
       }
     ]
   },
@@ -16,7 +22,8 @@
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
-        "workspace-pane-layout-model"
+        "workspace-pane-layout-model",
+        "021-workspace-layout-consumption"
       ],
       "tasks": [
         {
@@ -63,6 +70,35 @@
             "任务测试全部通过。Run ID d07e4f5d-c282-4ce6-b593-96be62d600f5",
             "里程碑本机验收通过。Run ID 30eb80b7-9163-4c56-bf0b-5a5026c7a752"
           ]
+        },
+        {
+          "id": "consume-021-workspace-layout-in-019",
+          "title": "用 021 布局 API 渲染 019 工作台",
+          "details": "将 019 的树形布局组件逻辑迁移到 @021/frontend-engine-ui/workspace-layout；019 提供现有 WORKBENCH_LAYOUT_TREE、布局持久化与 ResizeDivider，维持现有 DOM 样式和交互结构。",
+          "milestoneIds": [
+            "021-workspace-layout-consumption"
+          ],
+          "acceptanceCriteria": [
+            "019 从 021 workspace-layout 公开子路径导入共享 Provider、Split 与递归树渲染器。",
+            "布局树定义、面板内容、存储读写与 CSS 仍由 019 管理，分隔线键盘/指针行为保持一致。",
+            "019 全量 MCP 测试通过，且类型检查没有新增布局适配错误。",
+            "021 套件完整执行，类型检查通过；旧 Algorithm A 无消费者并已从 021 移除。"
+          ],
+          "status": "in_progress",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": []
         }
       ]
     }
