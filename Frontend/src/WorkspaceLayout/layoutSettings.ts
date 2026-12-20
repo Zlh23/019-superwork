@@ -1,4 +1,4 @@
-import {DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE} from "./workspace/workbenchLayoutTree";
+import {DIVIDER_SIZE_PX,findSplitDefinition,WORKBENCH_LAYOUT_TREE} from "../shared/workbenchLayoutTree";
 
 export {DIVIDER_SIZE_PX};
 export type PersistedLayoutState = { splits: Record<string, number[]> };

@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import type { SuperworkData, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { colorsForDomains, displayEnvName } from "../displayModel";
 import type { DocumentNavigation, FeatureFocus, FocusInput } from "../../WorkspaceLayout/navigation/focusModel";
-import { WorkspaceSplit } from "../../shared/workspaceSplit";
+import { WorkspaceLayoutTree, type SplitDefinition } from "../../shared/workspaceSplit";
+import { findSplitDefinition } from "../../shared/workbenchLayoutTree";
 import { ProjectGraphView } from "./ProjectGraphView";
 import { DomainOverview } from "./OverviewSectionsView";
 import { computeItems, environmentDistributionGroups, projectDistributionGroups } from "../domainDistributionModel";
@@ -55,7 +56,7 @@ export function EnvironmentPanel({ projectKey, projectGraph, environments, previ
   </div>;
 }
 
-export function DomainPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, onSelectSourceFile, openFeatures, onOpenFeaturesChange, selectedEntity, onSelectFeature, onSelectInterface, testIndicators, part = "all" }: DomainPanelProps) {
+export function DomainPanel({ projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, onSelectSourceFile, openFeatures, onOpenFeaturesChange, selectedEntity, onSelectFeature, onSelectInterface, testIndicators, part = "all", layoutDefinition }: DomainPanelProps & { layoutDefinition?: SplitDefinition }) {
   const env = environments.find(item => item.name === view.activeName);
   const domain = env?.domains.find(item => item.name === view.sectionId);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
@@ -100,17 +101,19 @@ export function DomainPanel({ projectGraph, environments, previousEnvironments =
   const distributionItems = computeItems(selectorGroups);
   const lineCount = distributionItems.reduce((sum, item) => sum + item.lineCount, 0), fileCount = distributionItems.reduce((sum, item) => sum + item.fileCount, 0);
   const polygonHeading = <div className="workbench-polygon-heading" style={{ "--domain-accent": colors[domain.name] } as CSSProperties}><div className="workbench-polygon-heading__domain"><span>Domain</span><small>{lineCount} 行 · {fileCount} 文件</small></div></div>;
+  const renderDomainRegion = (region: string, nestedLayout: SplitDefinition | null): ReactNode => {
+    if (region === "domainOverview") return <div className="domain-design-desc domain-overview-scroll"><DomainOverview markdown={domain.intro} previousMarkdown={previousDomain?.intro} comparisonActive={comparisonActive} /></div>;
+    if (region === "domainEntities" && nestedLayout) return <WorkspaceLayoutTree definition={nestedLayout} splitProps={{domainDataFeature:{className:"domain-entities-split",headerRowMode:"overlay",headerRow:[
+      <EntityTypeHeading key="data-heading" title="Data" count={domain.data.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.data, previousDomain?.data || []).map(item => item.change)) : undefined} />,
+      <EntityTypeHeading key="feature-heading" title="Feature" count={domain.features.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.features, previousDomain?.features || []).map(item => item.change)) : undefined} />,
+    ]}}} renderRegion={renderDomainRegion}/>;
+    if (region === "domainData") return <div className="domain-entities-pane domain-data-pane"><DesignDescription key={`${domain.id}:data`} entities={domain.data} previousEntities={previousDomain?.data} comparisonActive={comparisonActive} entityKind="data" collectionTitle="Data" showHeading={false} openFeatures={selectionForKind("data")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Data", entity as SuperworkData); }} /></div>;
+    if (region === "domainFeatures") return <div className="domain-entities-pane domain-features-pane"><DesignDescription key={`${domain.id}:features`} entities={domain.features} previousEntities={previousDomain?.features} comparisonActive={comparisonActive} entityKind="feature" collectionTitle="Feature" testIndicators={testIndicators?.features} showHeading={false} openFeatures={selectionForKind("feature")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Feature", entity as SuperworkFeature); }} /></div>;
+    throw new Error(`Unknown Domain layout region: ${region}`);
+  };
+  const domainLayout = layoutDefinition ?? findSplitDefinition("domainFeatureContent");
   const content = <div className="doc-tabbed-panel domain-content-body domain-design-document" style={{ "--domain-accent": colors[domain.name] } as CSSProperties} data-env={env.name} data-domain={domain.name} data-entity-type="Domain">
-    <WorkspaceSplit id="domainFeatureContent" className="domain-design-content-split">
-      <div className="domain-design-desc domain-overview-scroll"><DomainOverview markdown={domain.intro} previousMarkdown={previousDomain?.intro} comparisonActive={comparisonActive} /></div>
-      <WorkspaceSplit id="domainDataFeature" className="domain-entities-split" headerRowMode="overlay" headerRow={[
-        <EntityTypeHeading key="data-heading" title="Data" count={domain.data.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.data, previousDomain?.data || []).map(item => item.change)) : undefined} />,
-        <EntityTypeHeading key="feature-heading" title="Feature" count={domain.features.length} changes={comparisonActive ? countChanges(compareEntityLists(domain.features, previousDomain?.features || []).map(item => item.change)) : undefined} />,
-      ]}>
-        <div className="domain-entities-pane domain-data-pane"><DesignDescription key={`${domain.id}:data`} entities={domain.data} previousEntities={previousDomain?.data} comparisonActive={comparisonActive} entityKind="data" collectionTitle="Data" showHeading={false} openFeatures={selectionForKind("data")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Data", entity as SuperworkData); }} /></div>
-        <div className="domain-entities-pane domain-features-pane"><DesignDescription key={`${domain.id}:features`} entities={domain.features} previousEntities={previousDomain?.features} comparisonActive={comparisonActive} entityKind="feature" collectionTitle="Feature" testIndicators={testIndicators?.features} showHeading={false} openFeatures={selectionForKind("feature")} onOpenFeaturesChange={onOpenFeaturesChange} focusKind={focusKind} focusId={focusId} onSelectFeature={entity => { onDocsFocus({ envName: env.name, domain: domain.name }); onSelectFeature?.(domain.id, "Feature", entity as SuperworkFeature); }} /></div>
-      </WorkspaceSplit>
-    </WorkspaceSplit>
+    {domainLayout ? <WorkspaceLayoutTree definition={domainLayout} splitProps={{domainFeatureContent:{className:"domain-design-content-split"}}} renderRegion={renderDomainRegion}/> : null}
   </div>;
   if (part === "selector") return selector;
   if (part === "interfaces") return interfaces;

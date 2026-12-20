@@ -120,7 +120,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     Object.assign(task, original);
     await writePlan();
 
-    const changedStatus = "completed";
+    const changedStatus = "planned";
     const receipt = await roadmap.applyProjectRoadmapPatch("fixture", [
       { op: "reorder_tasks", taskIds: [...roadmapDocument.launchPlans.current.tasks].reverse().map(item => item.id) },
       { op: "set_task_status", taskId: task.id, status: changedStatus },

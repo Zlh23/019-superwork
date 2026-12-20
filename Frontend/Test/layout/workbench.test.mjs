@@ -8,7 +8,7 @@ import {DocumentWorkbench} from '../../../Frontend/src/WorkspaceLayout/component
 import {ResizeDivider} from '../../../Frontend/src/shared/ResizeDivider.tsx';
 import {InterfaceFeaturePane} from '../../../Frontend/src/ProjectExplorer/components/InterfaceFeaturePane.tsx';
 import {readPersistedLayout,writePersistedLayout} from '../../../Frontend/src/WorkspaceLayout/layoutSettings.ts';
-import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../../Frontend/src/WorkspaceLayout/workspace/workbenchLayoutTree.ts';
+import {findSplitDefinition,WORKBENCH_LAYOUT_TREE} from '../../../Frontend/src/shared/workbenchLayoutTree.ts';
 import {WorkspaceLayoutProvider} from '../../../Frontend/src/WorkspaceLayout/workspace/WorkspaceLayout.tsx';
 const projectSnapshot={project:{id:'sample',name:'sample',purposeMarkdown:'A sample workbench.',startupInstructionsMarkdown:'npm run dev',projectGraph:{environments:[],externalEnvironments:[],domains:[],interfaces:[],callbackRelations:[],communications:[],domainRelations:[]}},environments:[],rootErrors:[],rootWarnings:[]};;
 test('工作台分别呈现源码与问题面板等内容分区',async t=>{
@@ -70,6 +70,7 @@ test('layout split defaults are defined by the shared workbench tree',()=>{
  assert.equal(findSplitDefinition('environmentContent'),undefined);
  assert.equal(findSplitDefinition('roadmapReaderSections').axis,'vertical');
  assert.deepEqual(findSplitDefinition('domainFeatureContent').sizes,[.24,.76]);
+ assert.deepEqual(findSplitDefinition('domainDataFeature').sizes,[.42,.58]);
  assert.equal(findSplitDefinition('aspectInterfaceContent'),undefined);
 });
 

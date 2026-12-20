@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { WorkspaceSplitProvider, type SplitDefinition } from "../../shared/workspaceSplit";
 import { readPersistedLayout, writePersistedLayout } from "../layoutSettings";
-import { WORKBENCH_LAYOUT_TREE } from "./workbenchLayoutTree";
+import { WORKBENCH_LAYOUT_TREE } from "../../shared/workbenchLayoutTree";
 
 export { WorkspaceSplit } from "../../shared/workspaceSplit";
 export type { WorkspaceSplitProps } from "../../shared/workspaceSplit";

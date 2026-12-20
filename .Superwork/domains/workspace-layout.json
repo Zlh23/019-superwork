@@ -2,7 +2,7 @@
   "id": "workspace-layout",
   "environmentId": "frontend",
   "name": "WorkspaceLayout",
-  "intro": "作为工作台组合入口，管理分栏结构、已保存比例、文档焦点导航与项目任务/Plan；消费 ProjectData 的项目状态和计划数据，并组合 ProjectExplorer 的图表、详情、源码视图及 ProjectValidation 的测试浮窗。项目定位由项目任务数据提供，在项目图上方展示。",
+  "intro": "作为工作台组合入口，管理分栏结构、已保存比例、文档焦点导航与项目任务/Plan；工作台布局层级由 shared/workbenchLayoutTree.ts 的命名区域树描述，并由 WorkspaceLayoutTree 递归组合，区域组件只提供对应内容。消费 ProjectData 的项目状态和计划数据，并组合 ProjectExplorer 的图表、详情、源码视图及 ProjectValidation 的测试浮窗。项目定位由项目任务数据提供，在项目图上方展示。",
   "data": [
     {
       "id": "workbench-layout-tree",

@@ -2,7 +2,7 @@
   "id": "project-explorer",
   "environmentId": "frontend",
   "name": "ProjectExplorer",
-  "intro": "负责项目与 Environment/Domain 关系图、文档详情和源码阅读器。项目图从本项目所有 Environment 图的通信边界汇总派生，并使用 021 FAE 的 FreePortGraphCanvas 布局和渲染；Environment 图也使用该组件。Domain 文档区显示 Data 与 Feature，Interface 可从关系图聚焦后在阅读器查看。源码树作为设计分布详情的一部分，点击文件后由 SourceReader 读取。WorkspaceLayout 组合这些视图并提供选择回调；项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
+  "intro": "负责项目与 Environment/Domain 关系图、文档详情和源码阅读器。项目图从本项目所有 Environment 图的通信边界汇总派生，并使用 021 FAE 的 FreePortGraphCanvas 布局和渲染；Environment 图也使用该组件。Domain 文档区显示 Data 与 Feature，Interface 可从关系图聚焦后在阅读器查看。源码树作为设计分布详情的一部分，点击文件后由 SourceReader 读取。工作台共享布局树决定 Domain 内容区的嵌套平面关系，ProjectExplorer 的区域内容不自行排列工作台分栏。WorkspaceLayout 组合这些视图并提供选择回调；项目发现、文档加载与校验、源码读取、文件变更同步和文档写入由 ProjectData 提供。",
   "data": [],
   "features": [
     {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ResizeDivider } from "./ResizeDivider";
 
 export type SplitDefinition = {
@@ -172,4 +172,20 @@ export function WorkspaceSplit({ id, className = "", children, headerRow, header
     })}
     {overlay}
   </div>;
+}
+
+export function WorkspaceLayoutTree({ definition, renderRegion, splitProps = {} }: {
+  definition: SplitDefinition;
+  renderRegion: (region: string, nestedLayout: SplitDefinition | null) => ReactNode;
+  splitProps?: Record<string, Omit<WorkspaceSplitProps, "id" | "children">>;
+}) {
+  const render = (node: SplitDefinition): ReactNode => <WorkspaceSplit key={node.id} id={node.id} {...splitProps[node.id]}>
+    {node.children.map(child => "id" in child
+      ? render(child)
+      : (() => {
+        const pane = renderRegion(child.region, child.layout ?? null);
+        return isValidElement(pane) ? cloneElement(pane, { key: child.region }) : pane;
+      })())}
+  </WorkspaceSplit>;
+  return render(definition);
 }

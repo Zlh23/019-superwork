@@ -7,7 +7,7 @@ import {JSDOM} from 'jsdom';
 import {ResizeDivider} from '../../../../Frontend/src/shared/ResizeDivider.tsx';
 import {readPersistedLayout, writePersistedLayout} from '../../../../Frontend/src/WorkspaceLayout/layoutSettings.ts';
 import {WorkspaceLayoutProvider, WorkspaceSplit} from '../../../../Frontend/src/WorkspaceLayout/workspace/WorkspaceLayout.tsx';
-import {DIVIDER_SIZE_PX, findSplitDefinition, WORKBENCH_LAYOUT_TREE} from '../../../../Frontend/src/WorkspaceLayout/workspace/workbenchLayoutTree.ts';
+import {DIVIDER_SIZE_PX, findSplitDefinition, WORKBENCH_LAYOUT_TREE} from '../../../../Frontend/src/shared/workbenchLayoutTree.ts';
 
 function splitNodes(node = WORKBENCH_LAYOUT_TREE, result = []) {
   result.push(node);
@@ -56,7 +56,7 @@ test('WORKBENCH_LAYOUT_TREE centrally defines unique split nodes, ordered childr
     assert.ok(node.minSizes.every(size => Number.isFinite(size) && size > 0));
     assert.equal(typeof node.cascade, 'boolean');
   }
-  assert.deepEqual(nodes.find(node => node.id === 'workspaceShell').children.map(child => 'region' in child ? child.region : child.id), ['environmentColumn', 'domain', 'rightWorkspace']);
+  assert.deepEqual(nodes.find(node => node.id === 'workspaceShell').children.map(child => 'region' in child ? child.region : child.id), ['visualData', 'domainContent', 'rightWorkspace']);
 });
 
 test('WORKBENCH_LAYOUT_TREE exports a stable root with the workbench pane defaults', () => {
@@ -82,6 +82,7 @@ test('findSplitDefinition locates nested split nodes and returns undefined for a
   assert.equal(findSplitDefinition('roadmapReaderSections').labels[1], '文档阅读器');
   assert.equal(findSplitDefinition('roadmapReaderSections').axis, 'vertical');
   assert.equal(findSplitDefinition('domainFeatureContent').axis, 'vertical');
+  assert.equal(findSplitDefinition('domainDataFeature').axis, 'horizontal');
   assert.equal(findSplitDefinition('not-a-split'), undefined);
 });
 
@@ -91,6 +92,17 @@ test('right workspace places roadmap above the document reader in one vertically
   assert.equal(workspace.layout.id, 'roadmapReaderSections');
   assert.deepEqual(workspace.layout.children.map(child => child.region), ['roadmap', 'documentReader']);
   assert.deepEqual(workspace.layout.sizes, [0.56, 0.44]);
+});
+
+test('workbench tree records only rendered workspace panes and their real split relationships', () => {
+  const visualData = WORKBENCH_LAYOUT_TREE.children[0];
+  const rightWorkspace = WORKBENCH_LAYOUT_TREE.children[2];
+  assert.equal(visualData.region, 'visualData');
+  assert.equal(visualData.layout.id, 'environmentColumn');
+  assert.deepEqual(visualData.layout.children.map(child => child.region), ['projectSummary', 'environment']);
+  assert.equal(rightWorkspace.region, 'rightWorkspace');
+  assert.equal(rightWorkspace.layout.id, 'roadmapReaderSections');
+  assert.deepEqual(rightWorkspace.layout.children.map(child => child.region), ['roadmap', 'documentReader']);
 });
 
 test('WorkspaceSplit renders one track and one labeled separator between each pane', async t => {
