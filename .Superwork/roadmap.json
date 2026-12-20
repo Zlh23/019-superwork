@@ -372,7 +372,7 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.10",
+      "tag": "alpha-2.11",
       "summary": "持续改进环境图布局",
       "overview": "alpha-2.9 已发布。alpha-2.10 完成 Environment 布局首个有效快照与持续优化验收、Data 详情版本比较验收，以及所有 Superwork Interface 标题长度规则和遗留文档修复。",
       "milestoneIds": [
