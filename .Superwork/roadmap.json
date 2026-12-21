@@ -73,14 +73,14 @@
         },
         {
           "id": "consume-021-workspace-layout-in-019",
-          "title": "更新并验证 019 消费最新 021",
-          "details": "将 019 的 Frontend/vendor/021-FAE 子模块更新到 021 master 最新主线提交，确保工作区布局、算法源码和界面消费与最新 021 版本一致。保留 019 的领域布局树、持久化、样式和业务面板。",
+          "title": "固定并验证 019 消费 021 alpha-1.5",
+          "details": "让 019 的 Frontend/vendor/021-FAE 子模块固定到 021 GitHub Tag alpha-1.5 对应提交 aadeaf564e3a2e28ef69463ad63884dfbdaae6f1。确认共享布局与算法源码路径仍可消费，保留 019 的领域布局树、持久化、样式和业务面板。",
           "milestoneIds": [
             "021-workspace-layout-consumption"
           ],
           "acceptanceCriteria": [
-            "019 的 021 子模块固定到 021 master 最新提交 6a1f8db 或其后续主线提交。",
-            "019 从 @021/frontend-engine-ui/layout 导入工作区 Provider、Split 和递归树渲染器；Backend 使用 021 Algorithms Domain 的源码位置。",
+            "019 的 021 子模块检出 Tag alpha-1.5 指向的提交 aadeaf564e3a2e28ef69463ad63884dfbdaae6f1。",
+            "019 从 @021/frontend-engine-ui/layout 导入工作区布局；Backend 使用同一子模块 Algorithms Domain 源码位置。",
             "019 的布局树、面板、持久化、CSS 和交互保持现有行为。",
             "019 全项目登记测试通过，类型检查无新增错误。"
           ],
@@ -100,7 +100,8 @@
           ],
           "acceptanceEvidence": [
             "任务测试全部通过。Run ID 79cc3068-89b6-45a1-b19a-2b3fec76f986",
-            "任务测试全部通过。Run ID 2dbd01b7-e4b7-4caf-be17-7958f69134f2"
+            "任务测试全部通过。Run ID 2dbd01b7-e4b7-4caf-be17-7958f69134f2",
+            "任务测试全部通过。Run ID f7f6a0c4-beb4-4318-a678-c6157f58ab9d"
           ]
         }
       ]
