@@ -15,15 +15,15 @@ import { InterfaceFeaturePane } from "./InterfaceFeaturePane";
 import { countDomainChanges, countEnvironmentChanges, countChanges, compareEntityLists } from "../documentComparison";
 import type { TestStatusIndicatorMaps } from "../../shared/testStatusIndicator";
 
-type EnvironmentPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void };
-type DomainPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
+type EnvironmentPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectKey: string; projectGraph: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectExternalInterface?: (externalEnvironmentId: string, interfaceId: string) => void };
+type DomainPanelProps = { testIndicators?: TestStatusIndicatorMaps; projectGraph?: ProjectGraph; environments: SuperworkEnvironment[]; previousEnvironments?: SuperworkEnvironment[]; comparisonActive?: boolean; view: DocumentNavigation; onDocsFocus: (target: FocusInput) => void; onSelectSourceFile?: (domainName: string, path: string) => void; openFeatures?: FeatureFocus[]; onOpenFeaturesChange?: (features: FeatureFocus[]) => void; selectedEntity?: { domainId: string; entityType: "Data" | "Feature" | "Interface"; featureId: string } | null; onSelectFeature?: (domainId: string, entityType: "Data" | "Feature", feature: SuperworkData | SuperworkFeature) => void; onSelectInterface?: (domainId: string, feature: SuperworkInterface) => void; onSelectExternalInterface?: (externalEnvironmentId: string, interfaceId: string) => void; part?: "all" | "selector" | "content" | "interfaces" | "polygonHeading" };
 
 function domainHoverSourceId(domainId: string) {
   const encoded = Array.from(domainId, character => character.codePointAt(0)!.toString(16)).join("-");
   return `domain-source-${encoded}`;
 }
 
-export function EnvironmentPanel({ projectKey, projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, testIndicators }: EnvironmentPanelProps) {
+export function EnvironmentPanel({ projectKey, projectGraph, environments, previousEnvironments = [], comparisonActive = false, view, onDocsFocus, onSelectExternalInterface, testIndicators }: EnvironmentPanelProps) {
   const env = environments.find(item => item.name === view.activeName);
   const previousEnv = comparisonActive ? previousEnvironments.find(item => item.id === env?.id) : undefined;
   const environmentId = projectGraph.environments.find(item => item.name === env?.name)?.id;
@@ -35,6 +35,11 @@ export function EnvironmentPanel({ projectKey, projectGraph, environments, previ
   };
   const selectGraphInterface = (interfaceId: string) => {
     const definition = projectGraph.interfaces.find(item => item.interfaceId === interfaceId);
+    if (!definition) {
+      const externalOwner = projectGraph.externalEnvironments.find(environment => environment.interfaces?.some(item => item.id === interfaceId));
+      if (externalOwner) onSelectExternalInterface?.(externalOwner.id, interfaceId);
+      return;
+    }
     const domain = definition && projectGraph.domains.find(item => item.id === definition.definitionDomainId);
     const owner = domain && projectGraph.environments.find(item => item.id === domain.environmentId);
     if (domain && owner) onDocsFocus({ envName: owner.name, domain: domain.name, interface: interfaceId });

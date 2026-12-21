@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { ScrollFadeViewport } from "./ScrollFadeViewport";
 import { CurrentVersionTaskDetail, MilestoneTaskView, testScopeKey } from "./LaunchPlanTaskView";
 import { VersionSelector, type GitHubVersion } from "./VersionSelector";
-import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
+import type { ProjectGraphExternalEnvironment, SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { buildTestTree, testStatusCounts, type TestStatusCounts } from "../../ProjectTestView/testPresentation";
 import type { CurrentVersionTask, CurrentVersionDocumentReference, LaunchPlan, ProjectMilestone, RoadmapDocument } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { CurrentTestStatus, TestCaseResult, TestRunScope, TestRunSummary } from "../../../../Backend/src/ProjectValidation/testRunContract";
@@ -17,7 +17,7 @@ type RoadmapResponse = { document: RoadmapDocument; error?: string };
 type VersionListResponse = { repository: string; currentTag?: string; versions: GitHubVersion[]; hasEarlierVersions?: boolean; error?: string };
 type VersionPlanResponse = { tag: string; commit: string; url: string; launchPlan: LaunchPlan | null; milestones: ProjectMilestone[]; hasSnapshot: boolean; hasLaunchPlan: boolean; error?: string };
 const EMPTY_TEST_RUNS: TestRunSummary[] = [];
-export function RoadmapPanel({ projectKey, projectId, projectName, environments, domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget, readerTarget, readerTaskId, onSelectTask }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null; readerTarget: HTMLDivElement | null; readerTaskId?: string; onSelectTask: (task: CurrentVersionTask) => void }) {
+export function RoadmapPanel({ projectKey, projectId, projectName, environments, externalEnvironments = [], domains, roadmapRevision, testRunsRevision, onOpenDocument, comparisonEnabled = false, comparisonLoading = false, comparisonTag = "", comparisonError = "", onToggleComparison, onSelectedVersionChange, toolbarActionsTarget, toolbarVersionTarget, readerTarget, readerTaskId, onSelectTask }: { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; externalEnvironments?: ProjectGraphExternalEnvironment[]; domains: SuperworkDomain[]; roadmapRevision: number; testRunsRevision: number; onOpenDocument: (reference: CurrentVersionDocumentReference) => void; comparisonEnabled?: boolean; comparisonLoading?: boolean; comparisonTag?: string; comparisonError?: string; onToggleComparison?: () => void; onSelectedVersionChange?: (value: string) => void; toolbarActionsTarget: HTMLDivElement | null; toolbarVersionTarget: HTMLDivElement | null; readerTarget: HTMLDivElement | null; readerTaskId?: string; onSelectTask: (task: CurrentVersionTask) => void }) {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [milestoneStatusError, setMilestoneStatusError] = useState("");
   const [versions, setVersions] = useState<GitHubVersion[]>([]);
@@ -217,7 +217,7 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
     : currentTestEvidence?.projectKey === projectKey ? currentTestEvidence : null;
   const relevantTestEvidence = Boolean(selectedTestEvidence && (!selectedTag || selectedTestEvidence.commit === activeVersionPlan?.commit));
   const evidenceCommit = relevantTestEvidence ? selectedTestEvidence?.commit : undefined;
-  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, relevantTestEvidence ? selectedTestEvidence?.cases ?? [] : []), [domains, environments, projectId, projectName, relevantTestEvidence, selectedTestEvidence]);
+  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, relevantTestEvidence ? selectedTestEvidence?.cases ?? [] : [], new Map(), externalEnvironments), [domains, environments, externalEnvironments, projectId, projectName, relevantTestEvidence, selectedTestEvidence]);
   const setMilestoneStatus = async (milestone: ProjectMilestone, status: ProjectMilestone["status"]) => {
     setMilestoneStatusError("");
     const changes: Array<Record<string, unknown>> = [];
@@ -292,6 +292,6 @@ export function RoadmapPanel({ projectKey, projectId, projectName, environments,
         domains={domains} onOpenTests={target => { setSelectedTestTarget(target ?? null); setIsTestOpen(true); }} onOpenDocument={onOpenDocument}/>,
       readerTarget,
     ) : readerTarget && readerTaskId ? createPortal(<p className="workbench-empty">此版本没有该任务。</p>, readerTarget) : null}
-    {isTestOpen ? <Suspense fallback={null}><TestWindow key={selectedTestTarget ? testScopeKey(selectedTestTarget) : "all"} projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} domains={domains} testRunsRevision={testRunsRevision} initialTarget={selectedTestTarget ?? undefined} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
+    {isTestOpen ? <Suspense fallback={null}><TestWindow key={selectedTestTarget ? testScopeKey(selectedTestTarget) : "all"} projectKey={projectKey} projectId={projectId} projectName={projectName} environments={environments} externalEnvironments={externalEnvironments} domains={domains} testRunsRevision={testRunsRevision} initialTarget={selectedTestTarget ?? undefined} onClose={() => setIsTestOpen(false)} /></Suspense> : null}
   </>;
 }

@@ -194,7 +194,7 @@ superworkTest(
     }
     const explorerOperations = operationNames("project-explorer", "project-explorer-component-api");
     const documentWorkbenchSource = readFileSync(path.join(projectRoot, "Frontend/src/WorkspaceLayout/components/DocumentWorkbench.tsx"), "utf8");
-    assert.match(documentWorkbenchSource, /<EnvironmentPanel[^>]*testIndicators=\{featureTestIndicators\}/u, "Environment tabs receive the same aggregated indicators as Domain tabs");
+    assert.match(documentWorkbenchSource, /<EnvironmentPanel[\s\S]*?testIndicators=\{featureTestIndicators\}/u, "Environment tabs receive the same aggregated indicators as Domain tabs");
     const domainDistributionSource = readFileSync(path.join(projectRoot, "Frontend/src/ProjectExplorer/components/DomainDesignDistribution.tsx"), "utf8");
     for (const operation of ["buildSourceTree"]) {
       assert.ok(explorerOperations.has(operation), `WorkspaceLayout calls undocumented ProjectExplorer operation ${operation}`);

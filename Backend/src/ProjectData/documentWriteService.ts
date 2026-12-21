@@ -992,6 +992,13 @@ export async function readProjectTests(projectKey: string, options: {
       const targets = entry.targets;
       if (entry.owner) {
         const owner = entry.owner;
+        if ("externalEnvironmentId" in owner) {
+          const external = snapshot.project.projectGraph.externalEnvironments.find(item => item.id === owner.externalEnvironmentId);
+          const callers = external?.interfaces.find(item => item.id === owner.id)?.callers ?? [];
+          return (!options.environmentId || callers.some(caller => domainById.get(caller.domainId)?.environmentId === options.environmentId))
+            && (!options.domainId || callers.some(caller => caller.domainId === options.domainId))
+            && (!options.interfaceId || owner.id === options.interfaceId);
+        }
         return (!options.environmentId || domainById.get(owner.domainId)?.environmentId === options.environmentId)
           && (!options.domainId || owner.domainId === options.domainId)
           && (!options.interfaceId || (owner.kind === "interface" && owner.id === options.interfaceId));

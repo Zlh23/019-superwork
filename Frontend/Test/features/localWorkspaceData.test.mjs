@@ -49,6 +49,34 @@ test("Environment 按归属加载多个独立部署配置并拒绝旧 dependenci
   await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake" }), /不再接受 dependencies/u);
 });
 
+test("外部 Interface 可拥有测试目录并按外部 Environment 校验归属", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const projectPath = path.join(root, ".Superwork/project.json");
+  const project = JSON.parse(await readFile(projectPath, "utf8"));
+  project.projectGraph.externalEnvironments = [{
+    id: "provider", name: "External Provider", interfaces: [{
+      id: "provider-api", title: "Provider API", subtitle: "HTTP", callers: [{ domainId: "snake-game-ui" }],
+      descriptionMarkdown: "## 描述\nExternal provider contract.\n\n## 输入\nrequest\n\n## 输出\nresponse\n\n## 输入示例\n`request()`\n\n## 输出示例\n`response`",
+      operations: [{ name: "request", input: "request", output: "response", description: "Calls the provider.", inputExample: "request()", outputExample: "response" }],
+    }],
+  }];
+  await writeFile(projectPath, JSON.stringify(project));
+  const catalog = {
+    schemaVersion: 1, id: "test", testCatalog: { features: [], interfaces: [{
+      id: "provider-api-contract", title: "Provider API contract", targets: [{ kind: "interface", id: "provider-api" }],
+      owner: { kind: "interface", externalEnvironmentId: "provider", id: "provider-api" },
+      verification: "Verify the provider API contract.", expectedOutput: "The provider API contract is available.",
+      files: ["src/SnakeGameUI/app.js"], command: ["node", "--check"], workingDirectory: "Frontend", judge: "exit-code",
+    }], domains: [], environments: [], project: [] },
+  };
+  await writeFile(path.join(root, ".Superwork/test.json"), JSON.stringify(catalog));
+  const loaded = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.equal(loaded.project.projectGraph.externalEnvironments[0].interfaces[0].id, "provider-api");
+  assert.equal(loaded.testCatalog?.interfaces[0].owner?.kind, "interface");
+  assert.equal(loaded.testCatalog?.interfaces[0].owner?.externalEnvironmentId, "provider");
+});
+
 test("项目根目录允许 Ref 参考资料文件夹", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));

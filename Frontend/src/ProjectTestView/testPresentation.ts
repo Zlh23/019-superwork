@@ -1,5 +1,5 @@
 import type { TestOwner } from "../../../Backend/src/ProjectData/acceptanceContract";
-import type { SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
+import type { ProjectGraphExternalEnvironment, SuperworkDomain, SuperworkEnvironment } from "../../../Backend/src/ProjectData/localWorkspaceContract";
 import type { TestCaseResult, TestCaseState } from "../../../Backend/src/ProjectValidation/testRunContract";
 import type { TestStatusBadgeValue, TestStatusIndicatorMaps } from "../shared/testStatusIndicator";
 
@@ -52,13 +52,14 @@ export function buildTestTree(
   domains: SuperworkDomain[],
   cases: TestCaseResult[],
   owners: ReadonlyMap<string, TestOwner> = new Map(),
+  externalEnvironments: ProjectGraphExternalEnvironment[] = [],
 ): TestTreeNode {
-  const interfaceIds = new Set(domains.flatMap(domain => domain.interfaces.map(item => item.id)));
+  const interfaceIds = new Set([...domains.flatMap(domain => domain.interfaces.map(item => item.id)), ...externalEnvironments.flatMap(environment => (environment.interfaces ?? []).map(item => item.id))]);
   const domainIds = new Set(domains.map(domain => domain.id));
   const environmentIds = new Set(environments.map(environment => environment.id));
   const entityOwners = domainForEntity(domains);
   function ownerKey(owner: TestOwner) {
-    return JSON.stringify([owner.domainId, owner.kind, owner.id]);
+    return JSON.stringify(["externalEnvironmentId" in owner ? owner.externalEnvironmentId : owner.domainId, owner.kind, owner.id]);
   }
   const casesByTarget = new Map<string, TestCaseResult[]>();
 
@@ -80,9 +81,11 @@ export function buildTestTree(
     children: (["feature", "interface"] as const).flatMap(kind => {
       const entries = kind === "feature" ? domain.features : domain.interfaces;
       return sorted(entries.map(item => ({ id: item.id, name: item.title }))).map(item => {
-        const owned = casesByTarget.get(ownerKey({ kind, domainId: domain.id, id: item.id }));
+        const owned = kind === "feature"
+          ? casesByTarget.get(ownerKey({ kind: "feature", domainId: domain.id, id: item.id }))
+          : casesByTarget.get(ownerKey({ kind: "interface", domainId: domain.id, id: item.id }));
         return {
-          id: item.id, kind, title: item.name,
+          id: item.id, kind: kind as "feature" | "interface", title: item.name,
           cases: owned ?? (kind === "interface" ? casesByTarget.get(item.id) ?? [] : []),
           coverageIds: [item.id], children: [],
         };
@@ -96,14 +99,28 @@ export function buildTestTree(
     title: projectName,
     cases: casesByTarget.get(projectId) || [],
     coverageIds: [projectId],
-    children: sorted(environments.map(item => ({ ...item, name: item.name }))).map(environment => ({
+    children: [...sorted(environments.map(item => ({ ...item, name: item.name }))).map(environment => ({
       id: environment.id,
-      kind: "environment",
+      kind: "environment" as const,
       title: environment.name,
       cases: casesByTarget.get(environment.id) || [],
       coverageIds: [environment.id],
       children: domainNodes(environment.id),
-    })),
+    })), ...sorted(externalEnvironments).map(environment => ({
+      id: environment.id,
+      kind: "environment" as const,
+      title: environment.name,
+      cases: casesByTarget.get(environment.id) || [],
+      coverageIds: [environment.id, ...(environment.interfaces ?? []).map(item => item.id)],
+      children: sorted((environment.interfaces ?? []).map(item => ({ id: item.id, name: item.title }))).map(item => ({
+        id: item.id,
+        kind: "interface" as const,
+        title: item.name,
+        cases: casesByTarget.get(ownerKey({ kind: "interface", externalEnvironmentId: environment.id, id: item.id })) || casesByTarget.get(item.id) || [],
+        coverageIds: [item.id],
+        children: [],
+      })),
+    }))],
   };
 }
 

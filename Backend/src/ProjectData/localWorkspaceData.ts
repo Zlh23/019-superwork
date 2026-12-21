@@ -612,9 +612,13 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     for (const entry of Object.values(testCatalog).flat() as TestCatalogEntry[]) {
       if (!entry.owner && project.id === "019-superwork") interfaceErrors.push(`测试 ${entry.id} 必须关联 Feature 或 Interface`);
       if (entry.owner) {
-        const domain = domainById.get(entry.owner.domainId);
-        const owned = entry.owner.kind === "feature" ? domain?.features : domain?.interfaces;
-        if (!owned?.some(entity => entity.id === entry.owner?.id)) interfaceErrors.push(`测试 ${entry.id} 的归属不存在`);
+        const owner = entry.owner;
+        const owned = "externalEnvironmentId" in owner
+          ? project.projectGraph.externalEnvironments.find(environment => environment.id === owner.externalEnvironmentId)?.interfaces
+          : owner.kind === "feature"
+            ? domainById.get(owner.domainId)?.features
+            : domainById.get(owner.domainId)?.interfaces;
+        if (!owned?.some(entity => entity.id === owner.id)) interfaceErrors.push(`测试 ${entry.id} 的归属不存在`);
       }
       {
         try {

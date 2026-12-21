@@ -130,6 +130,6 @@ export const currentTestStatusSchema = z.object({
   state: testCaseStateSchema,
   summary: testStatusCountsSchema,
   cases: z.array(testCaseResultSchema),
-  ownedTests: z.array(z.object({ id: z.string(), title: z.string(), owner: testOwnerSchema, verification: z.string(), expectedOutput: z.string(), judge: z.enum(["exit-code", "json"]) })).optional(),
+  ownedTests: z.array(z.object({ id: z.string(), title: z.string(), owner: testOwnerSchema, verification: z.string(), expectedOutput: z.string(), judge: z.enum(["exit-code", "json"]), prototype: z.boolean().optional() })).optional(),
 }).strict();
 export type CurrentTestStatus = z.infer<typeof currentTestStatusSchema>;

@@ -906,6 +906,36 @@
         ],
         "workingDirectory": "Frontend",
         "judge": "exit-code"
+      },
+      {
+        "id": "test-interface-free-port-graph-canvas-detail",
+        "title": "021 FreePortGraphCanvas 外部接口详情",
+        "targets": [
+          {
+            "kind": "interface",
+            "id": "free-port-graph-canvas"
+          }
+        ],
+        "owner": {
+          "kind": "interface",
+          "externalEnvironmentId": "021-fae",
+          "id": "free-port-graph-canvas"
+        },
+        "verification": "选择 Environment 图中由 021 FAE 提供的 FreePortGraphCanvas 接口后，阅读器打开其 Interface 契约详情；测试页签按外部 Environment 和接口 ID 显示此测试。",
+        "expectedOutput": "外部接口自身的操作契约和专属测试可在阅读器中查看。",
+        "files": [
+          "Test/features/environmentGraph021Adapter.test.mjs"
+        ],
+        "command": [
+          "node",
+          "--import",
+          "tsx/esm",
+          "--import",
+          "./Test/support/css-module-loader.mjs",
+          "--test"
+        ],
+        "workingDirectory": "Frontend",
+        "judge": "exit-code"
       }
     ],
     "domains": [],

@@ -140,12 +140,34 @@ export function selectTaskTests(
   strict = false,
 ) {
   const validDomains = new Set(snapshot.environments.flatMap(environment => environment.domains.map(domain => domain.id)));
-  const domainIds = new Set(task.testTargets.flatMap(target => {
-    if (target.kind === "domain" && validDomains.has(target.id)) return [target.id];
-    if (strict) throw new Error("任务复测范围必须是有效的 Domain");
+  const validInterfaces = new Set([
+    ...snapshot.environments.flatMap(environment => environment.domains.flatMap(domain => domain.interfaces.map(item => item.id))),
+    ...snapshot.project.projectGraph.externalEnvironments.flatMap(environment => environment.interfaces.map(item => item.id)),
+  ]);
+  if (strict) for (const target of task.testTargets) {
+    if (target.kind === "domain" && !validDomains.has(target.id)) throw new Error("任务复测范围必须是有效的 Domain");
+    if (target.kind === "interface" && !validInterfaces.has(target.id)) throw new Error("任务复测范围必须是有效的 Interface");
+    if (target.kind !== "domain" && target.kind !== "interface") throw new Error("任务复测范围必须是有效的 Domain 或 Interface");
+  }
+  const interfaceIds = new Set(task.testTargets.flatMap(target => {
+    if (target.kind === "interface" && validInterfaces.has(target.id)) return [target.id];
     return [];
   }));
-  return testCatalogEntries(snapshot).filter(entry => entry.owner && domainIds.has(entry.owner.domainId));
+  const domainIds = new Set(task.testTargets.flatMap(target => {
+    if (target.kind === "domain" && validDomains.has(target.id)) return [target.id];
+    return [];
+  }));
+  return testCatalogEntries(snapshot).filter(entry => {
+    if (!entry.owner) return false;
+    const owner = entry.owner;
+    if ("externalEnvironmentId" in owner) {
+      if (interfaceIds.has(owner.id)) return true;
+      const external = snapshot.project.projectGraph.externalEnvironments.find(item => item.id === owner.externalEnvironmentId);
+      const contract = external?.interfaces.find(item => item.id === owner.id);
+      return Boolean(contract?.callers.some(caller => domainIds.has(caller.domainId)));
+    }
+    return domainIds.has(owner.domainId) || (owner.kind === "interface" && interfaceIds.has(owner.id));
+  });
 }
 
 async function resolveTestScopeEntries(projectKey: string, scope: Exclude<ReportScope, {kind:"task"}>): Promise<{ projectDirectory: string; entries: ResolvedCatalogEntry[] }> {

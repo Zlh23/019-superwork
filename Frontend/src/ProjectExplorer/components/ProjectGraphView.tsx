@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import type { DeploymentConfig, ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { MarkdownView } from "./MarkdownView";
 import { DocumentChangeMarker } from "./DesignDescription";
@@ -36,6 +36,9 @@ export function ProjectGraphView({ projectKey, graph, projectPurpose, previousPr
   const deploymentConfigs: Array<{ entity: DeploymentConfig; change?: "added" | "removed" | "modified" }> = comparisonActive
     ? compareEntityLists(environmentDeploymentConfigs, previousEnvironmentDeploymentConfigs)
     : environmentDeploymentConfigs.map(entity => ({ entity }));
+  const deploymentTabsId = useId();
+  const [selectedDeploymentId, setSelectedDeploymentId] = useState<string | null>(null);
+  const selectedDeployment = deploymentConfigs.find(({ entity }) => entity.id === selectedDeploymentId) ?? deploymentConfigs[0];
 
   return <div className={`project-graph__viewport${environmentId ? " project-graph__viewport--environment" : " project-graph__viewport--project"}`}>
     {hasProjectPurpose || environmentId ? <div className="project-graph__context-row">
@@ -49,13 +52,43 @@ export function ProjectGraphView({ projectKey, graph, projectPurpose, previousPr
         {environmentIntroduction?.trim() ? <MarkdownView markdown={environmentIntroduction} className="project-graph__purpose-content"/> : null}
         <section className="project-graph__environment-deployments" aria-label="部署配置">
           <h4>部署配置</h4>
-          {deploymentConfigs.length ? deploymentConfigs.map(({ entity: config, change }) => <article className={`project-graph__environment-deployment${change === "removed" ? " is-removed" : ""}`} key={config.id}>
-            <h5><DocumentChangeMarker change={change}/>{config.name}</h5>
-            <p><strong>平台：</strong>{config.platform} · {config.architecture}</p>
-            <p><strong>运行时要求：</strong>{config.runtimeRequirements.length ? config.runtimeRequirements.join("、") : "无"}</p>
-            {config.setupMarkdown.trim() ? <div><strong>准备：</strong><MarkdownView markdown={config.setupMarkdown}/></div> : null}
-            {config.launchMarkdown.trim() ? <div><strong>启动：</strong><MarkdownView markdown={config.launchMarkdown}/></div> : null}
-          </article>) : <p className="project-graph__environment-deployment-empty">暂无部署配置</p>}
+          {deploymentConfigs.length ? <>
+            <div className="project-graph__deployment-tabs" role="tablist" aria-label="部署目标" aria-orientation="horizontal">
+              {deploymentConfigs.map(({ entity: config, change }) => <button
+                className={`project-graph__deployment-tab${change === "removed" ? " is-removed" : ""}`}
+                id={`${deploymentTabsId}-tab-${config.id}`}
+                key={config.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedDeployment?.entity.id === config.id}
+                aria-controls={`${deploymentTabsId}-panel`}
+                tabIndex={selectedDeployment?.entity.id === config.id ? 0 : -1}
+                onClick={() => setSelectedDeploymentId(config.id)}
+                onKeyDown={event => {
+                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                  event.preventDefault();
+                  const tabs = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? []);
+                  const currentIndex = tabs.indexOf(event.currentTarget);
+                  const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (currentIndex + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+                  tabs[nextIndex]?.focus();
+                  tabs[nextIndex]?.click();
+                }}
+              ><DocumentChangeMarker change={change}/>{config.platform} {config.architecture.toLocaleUpperCase()}</button>)}
+            </div>
+            {selectedDeployment ? <article
+              className={`project-graph__environment-deployment${selectedDeployment.change === "removed" ? " is-removed" : ""}`}
+              id={`${deploymentTabsId}-panel`}
+              role="tabpanel"
+              aria-labelledby={`${deploymentTabsId}-tab-${selectedDeployment.entity.id}`}
+              tabIndex={0}
+              key={selectedDeployment.entity.id}
+            >
+            {selectedDeployment.change === "removed" ? <p className="project-graph__environment-deployment-removed">该部署配置已在当前版本移除。</p> : null}
+            <p><strong>运行时要求：</strong>{selectedDeployment.entity.runtimeRequirements.length ? selectedDeployment.entity.runtimeRequirements.join("、") : "无"}</p>
+            {selectedDeployment.entity.setupMarkdown.trim() ? <div><strong>准备：</strong><MarkdownView markdown={selectedDeployment.entity.setupMarkdown}/></div> : null}
+            {selectedDeployment.entity.launchMarkdown.trim() ? <div><strong>启动：</strong><MarkdownView markdown={selectedDeployment.entity.launchMarkdown}/></div> : null}
+          </article> : null}
+          </> : <p className="project-graph__environment-deployment-empty">暂无部署配置</p>}
         </section>
         {(environmentIntroductionChange === "modified" || environmentIntroductionChange === "removed") && previousEnvironmentIntroduction ? <details className="document-previous-content"><summary>上一版本简介</summary><MarkdownView markdown={previousEnvironmentIntroduction}/></details> : null}
       </section> : null}

@@ -30,10 +30,13 @@ export function OwnedTests({ projectKey, owner, revision }: { projectKey: string
   }, [projectKey, revision]);
   if (error) return <p className="workbench-empty" role="status">{error}</p>;
   if (!status) return <p className="workbench-empty">正在读取测试…</p>;
-  const entries = (status.ownedTests ?? []).filter(test =>
-    test.owner.kind === owner.kind && test.owner.domainId === owner.domainId && test.owner.id === owner.id);
+  const entries = (status.ownedTests ?? []).filter(test => {
+    if (test.owner.kind !== owner.kind || test.owner.id !== owner.id) return false;
+    if ("externalEnvironmentId" in owner) return "externalEnvironmentId" in test.owner && test.owner.externalEnvironmentId === owner.externalEnvironmentId;
+    return "domainId" in test.owner && test.owner.domainId === owner.domainId;
+  });
   if (!entries.length) return <p className="workbench-empty">此项尚未登记测试</p>;
-  return <div className="feature-details" aria-label="当前文档的测试" key={owner.domainId + ":" + owner.kind + ":" + owner.id}>
+  return <div className="feature-details" aria-label="当前文档的测试" key={("externalEnvironmentId" in owner ? owner.externalEnvironmentId : owner.domainId) + ":" + owner.kind + ":" + owner.id}>
     {entries.map(test => {
       const result = status.cases.find(item => item.testId === test.id);
       const state = result?.freshness === "stale" ? "stale" : result?.state ?? "untested";

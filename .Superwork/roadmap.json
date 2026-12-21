@@ -7,6 +7,18 @@
         "title": "Environment 部署配置",
         "details": "将 Environment 的自由文本依赖升级为结构化部署配置数组。每个配置归属于单个 Environment；不同 Environment 独立部署，不要求组成项目级组合。更新文档契约、Backend 读取与写入契约、搜索和比较，以及前端 Environment 展示。",
         "status": "completed"
+      },
+      {
+        "id": "environment-deployment-tabs",
+        "title": "Environment 部署分页展示",
+        "details": "将 Environment 的多个独立部署配置以可切换分页 Tab 展示。Tab 使用配置名称（例如 Windows x64），每次展示一个配置的完整部署信息，并支持比较模式中的变更标记。",
+        "status": "completed"
+      },
+      {
+        "id": "external-interface-details-tests",
+        "title": "外部接口详情与测试",
+        "details": "External Environment 提供的接口在架构图中可打开详情，展示其操作用法，并能登记、查询和运行归属于该外部接口的测试。",
+        "status": "current"
       }
     ]
   },
@@ -16,7 +28,9 @@
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
-        "environment-deployment-configs"
+        "environment-deployment-configs",
+        "environment-deployment-tabs",
+        "external-interface-details-tests"
       ],
       "tasks": [
         {
@@ -64,6 +78,115 @@
           "acceptanceEvidence": [
             "任务测试全部通过。Run ID 1b4d455a-54c5-4342-b746-0d63121650c9",
             "里程碑本机验收通过。Run ID cf395283-95ec-4bc3-a4c5-ebc98869d040"
+          ]
+        },
+        {
+          "id": "show-deployment-configs-as-tabs",
+          "title": "以分页 Tab 展示 Environment 部署配置",
+          "details": "重构 Environment 图视图中的部署配置区域，将每个 deploymentConfig 展示为一个可切换 Tab。Tab 标签显示部署目标名称（例如 Windows x64），所选 Tab 面板展示平台、架构、运行时要求、准备与启动说明；切换仅影响当前 Environment 的查看状态。比较模式保留配置增删改标记及已移除配置的可见性。",
+          "milestoneIds": [
+            "environment-deployment-tabs"
+          ],
+          "acceptanceCriteria": [
+            "每个 Environment 的部署配置以分页 Tab 呈现，标签名能直接识别部署目标，例如 Windows x64。",
+            "选择某个 Tab 后只展示该部署配置的详细信息，多个 Environment 的配置相互独立。",
+            "空配置有明确空状态，单个配置也使用同一分页结构。",
+            "比较模式下配置变化标记和已移除配置仍然可见。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID b8ff3fc2-c193-4269-95c4-30ae359bf6d1",
+            "里程碑本机验收通过。Run ID ece24f32-372b-49f6-8e99-d8d06904b793"
+          ]
+        },
+        {
+          "id": "compact-deployment-tab-labels",
+          "title": "精简部署 Tab 标签与内容面板",
+          "details": "部署 Tab 标签只显示 deploymentConfig.platform 与 deploymentConfig.architecture，按平台架构形式组合（例如 Windows X64）。内容面板不重复展示配置名称或平台架构，也不使用额外卡片框。",
+          "milestoneIds": [
+            "environment-deployment-tabs"
+          ],
+          "acceptanceCriteria": [
+            "Tab 标题由 platform 和 architecture 组合，不读取 deploymentConfig.name。",
+            "内容面板不再重复显示配置名称、平台和架构，也不带独立卡片边框背景。",
+            "运行时要求、准备、启动信息及比较状态仍能正常展示。",
+            "空配置状态保持可见。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 7ff42e62-2022-4d6f-94cb-0970e8b1a98f",
+            "里程碑本机验收通过。Run ID ece24f32-372b-49f6-8e99-d8d06904b793"
+          ]
+        },
+        {
+          "id": "open-external-interface-details-and-tests",
+          "title": "支持外部接口详情和专属测试",
+          "details": "让 ProjectGraph 中 External Environment 提供的 Interface 可从 Environment 图中的接口 Port 打开详情。详情展示接口说明、operations 输入/输出和示例；测试 Tab 查询并展示归属于 {externalEnvironmentId,id} 的测试。扩展测试 owner 契约、目录验证和测试执行归属，使外部接口可登记并运行自动化测试。",
+          "milestoneIds": [
+            "external-interface-details-tests"
+          ],
+          "acceptanceCriteria": [
+            "点击 External Environment 提供的接口 Port 后，阅读器打开该外部接口自己的详情，而不是无响应或找不到接口。",
+            "外部接口详情展示接口说明及每项 operation 的输入、输出和示例。",
+            "外部接口可以作为测试所有者登记测试，测试目录结构校验能识别其 externalEnvironmentId 和接口 ID。",
+            "阅读器的测试 Tab 显示该外部接口自己的测试，测试执行与状态汇总按同一稳定归属定位。",
+            "内部接口现有详情、测试和图点击行为保持通过。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID fea67477-d589-4fa3-a66d-84a925b3d485"
           ]
         }
       ]

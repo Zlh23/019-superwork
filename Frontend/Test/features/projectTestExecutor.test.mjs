@@ -587,13 +587,15 @@ superworkTest(
 
 
 superworkTest(
-  { testId: "task-domain-selection", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "任务只选择关联 Domain 内 Feature 或 Interface 拥有的测试。" },
-  import.meta.url, "task selection spans declared domains and excludes unrelated owners", () => {
+  { testId: "task-domain-selection", targetIds: ["project-validation-test-runs"], requiresReview: false, expectedOutput: "任务可按关联 Domain 和 Interface 选择内部或外部接口所有者的测试。" },
+  import.meta.url, "task selection spans declared domains and interfaces and excludes unrelated owners", () => {
     const owned = (id, domainId, kind = "feature") => ({ id, judge: "exit-code", targets:[], owner:{ kind, domainId, id } });
-    const snapshot = { environments:[{domains:[{id:"a"},{id:"b"},{id:"c"}]}], testCatalog:{
-      interfaces:[], environments:[], domains:[], project:[owned("one","a"), owned("two","b","interface"), owned("outside","c")],
+    const external = { id:"provider-api", judge:"exit-code", targets:[{kind:"interface",id:"provider-api"}], owner:{kind:"interface",externalEnvironmentId:"provider",id:"provider-api"} };
+    const snapshot = { environments:[{domains:[{id:"a",interfaces:[]},{id:"b",interfaces:[]},{id:"c",interfaces:[]}]}], project:{projectGraph:{externalEnvironments:[{id:"provider",interfaces:[{id:"provider-api",callers:[{domainId:"a"}]}]}]}}, testCatalog:{
+      interfaces:[external], environments:[], domains:[], project:[owned("one","a"), owned("two","b","interface"), owned("outside","c")],
     }};
     const task = {testTargets:["a","b"].map(id => ({kind:"domain",id})), relatedDocuments:[]};
-    assert.deepEqual(selectTaskTests(snapshot,task,true).map(test => test.id), ["one","two"]);
+    assert.deepEqual(selectTaskTests(snapshot,task,true).map(test => test.id), ["provider-api","one","two"]);
+    assert.deepEqual(selectTaskTests(snapshot,{...task,testTargets:[{kind:"interface",id:"provider-api"}]},true).map(test => test.id), ["provider-api"]);
     assert.throws(() => selectTaskTests(snapshot,{...task,testTargets:[{kind:"project"}]},true), /Domain/u);
   });

@@ -23,12 +23,18 @@
 .project-graph__environment-context h3 {display:flex;align-items:center;gap:6px;}
 .project-graph__environment-deployments {margin-top:9px;color:#aebdcb;font-size:var(--font-caption);line-height:1.4;}
 .project-graph__environment-deployments > h4 {margin:0 0 5px;color:#91a8bd;font-size:var(--font-caption);font-weight:600;}
-.project-graph__environment-deployment {margin:0 0 6px;padding:6px 8px;border:1px solid #324151;border-radius:5px;background:#18232d;}
+.project-graph__deployment-tabs {display:flex;gap:3px;overflow-x:auto;margin:0 0 5px;border-bottom:1px solid #324151;}
+.project-graph__deployment-tab {flex:0 0 auto;max-width:220px;overflow:hidden;padding:5px 9px;border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;background:transparent;color:#9eacba;font:inherit;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
+.project-graph__deployment-tab:hover {background:#202c37;color:#d8e2eb;}
+.project-graph__deployment-tab[aria-selected="true"] {border-color:#324151;background:#202c37;color:#e6f2fc;}
+.project-graph__deployment-tab:focus-visible {outline:2px solid #8bc6ed;outline-offset:-2px;}
+.project-graph__deployment-tab.is-removed {opacity:.68;}
+.project-graph__environment-deployment {margin:0;padding:0;border:0;border-radius:0;background:transparent;}
 .project-graph__environment-deployment.is-removed {opacity:.68;}
-.project-graph__environment-deployment h5 {margin:0 0 3px;color:#d8e2eb;font-size:var(--font-caption);font-weight:600;}
 .project-graph__environment-deployment p {margin:2px 0;}
 .project-graph__environment-deployment strong {color:#91a8bd;font-weight:600;}
 .project-graph__environment-deployment-empty {margin:0;color:#8292a2;}
+.project-graph__environment-deployment-removed {margin:0 0 4px;color:#f0b6b6;}
 .project-graph__canvas {position:relative;display:flex;flex:1 1 0;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;}
 .project-graph__canvas--environment-engine {display:block;cursor:default;user-select:auto;}
 .project-graph__canvas--project-engine {display:block;cursor:default;user-select:auto;}

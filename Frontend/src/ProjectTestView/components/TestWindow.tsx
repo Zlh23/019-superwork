@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { WorkspaceSplit, WorkspaceSplitProvider, type SplitDefinition } from "../../shared/workspaceSplit";
-import type { SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
+import type { ProjectGraphExternalEnvironment, SuperworkDomain, SuperworkEnvironment } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import type { CurrentTestStatus, ReportScope, TestCaseResult, TestRunReport, TestRunScope, TestRunSummary } from "../../../../Backend/src/ProjectValidation/testRunContract";
 import { buildTestTree, testCaseState, testStatusCounts, testTreeNodeCounts, type TestTreeNode } from "../testPresentation";
 import styles from "./TestWindow.module.css";
@@ -57,9 +57,9 @@ function formatTime(value: string) {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
 }
 
-type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; domains: SuperworkDomain[]; testRunsRevision: number; initialTarget?: TestRunScope; onClose: () => void };
+type TestWindowProps = { projectKey: string; projectId: string; projectName: string; environments: Array<Pick<SuperworkEnvironment, "id" | "name">>; externalEnvironments?: ProjectGraphExternalEnvironment[]; domains: SuperworkDomain[]; testRunsRevision: number; initialTarget?: TestRunScope; onClose: () => void };
 export function TestWindow(props: TestWindowProps) {
-  const { projectKey, projectId, projectName, environments, domains, testRunsRevision, initialTarget, onClose } = props;
+  const { projectKey, projectId, projectName, environments, externalEnvironments = [], domains, testRunsRevision, initialTarget, onClose } = props;
   const [runs, setRuns] = useState<TestRunSummary[]>([]);
   const [currentStatus, setCurrentStatus] = useState<CurrentTestStatus | null>(null);
   const [activeReport, setActiveReport] = useState<TestRunReport | null>(null);
@@ -156,8 +156,9 @@ export function TestWindow(props: TestWindowProps) {
     return sortedCases.filter(item => {
       const owner = owners.get(item.testId);
       if (!owner) return item.targetIds.includes(initialTarget.id);
-      if (initialTarget.kind === "domain") return owner.domainId === initialTarget.id;
+      if (initialTarget.kind === "domain") return "domainId" in owner ? owner.domainId === initialTarget.id : item.targetIds.includes(initialTarget.id);
       if (initialTarget.kind === "interface") return owner.kind === "interface" && owner.id === initialTarget.id;
+      if ("externalEnvironmentId" in owner) return owner.externalEnvironmentId === initialTarget.id || item.targetIds.includes(initialTarget.id);
       return domains.some(domain => domain.id === owner.domainId && domain.environmentId === initialTarget.id);
     });
   }, [domains, initialTarget, owners, sortedCases]);
@@ -182,7 +183,7 @@ export function TestWindow(props: TestWindowProps) {
     }
     return labels;
   }, [domains, environments, projectId, projectName]);
-  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, targetCases, owners), [domains, environments, owners, projectId, projectName, targetCases]);
+  const testTree = useMemo(() => buildTestTree(projectId, projectName, environments, domains, targetCases, owners, externalEnvironments), [domains, environments, externalEnvironments, owners, projectId, projectName, targetCases]);
   const visibleTestIds = useMemo(() => new Set(filteredCases.map(item => item.testId)), [filteredCases]);
   const coverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, targetCases), [domains, environments, projectId, targetCases]);
   const currentCoverageCounts = useMemo(() => testStatusCounts(projectId, environments, domains, currentStatus?.cases ?? EMPTY_TEST_CASES), [currentStatus, domains, environments, projectId]);

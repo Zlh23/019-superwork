@@ -101,6 +101,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [selectedSourceId,setSelectedSourceId]=useState("");
   const [selectedSourceLine,setSelectedSourceLine]=useState<number|null>(null);
   const [selectedFeatureSelection,setSelectedFeatureSelection]=useState<FeatureSelection|null>(null);
+  const [selectedExternalInterface,setSelectedExternalInterface]=useState<{externalEnvironmentId:string;interfaceId:string}|null>(null);
   const [taskFocus, setTaskFocus] = useState<{ projectKey: string; id: string; title: string } | null>(null);
   const [taskReaderTarget, setTaskReaderTarget] = useState<HTMLDivElement | null>(null);
   const focusedTask = taskFocus?.projectKey === workspace.selected ? taskFocus : null;
@@ -165,11 +166,12 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     writeFeatureFocus(url,features);
     window.history.replaceState(null,"",url.pathname+url.search);
   },[]);
-  const clearReaderFocus=useCallback(()=>{setTaskFocus(null);setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
+  const clearReaderFocus=useCallback(()=>{setTaskFocus(null);setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);setSelectedExternalInterface(null);const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
   useFocusPresentation(rootRef,navigation.focus);useWorkbenchScrollEdges(rootRef);
   const view=navigation.documentView;
   const onDocsFocus=(target:FocusInput)=>{
     setTaskFocus(null);
+    setSelectedExternalInterface(null);
     const sameDomain=target.envName===view.activeName&&(target.domain||"")===view.sectionId;
     if(!sameDomain){
       if(openFeatures.length)setFeatureFocusInUrl([]);
@@ -193,19 +195,28 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const dataEntry=domain?.data.find(item=>item.id===(selection?.entityType==="Data"?selection.featureId:focusedFeatureId));
   const featureEntry=domain?.features.find(item=>item.id===(selection?.entityType==="Feature"?selection.featureId:focusedFeatureId));
   const interfaceEntry=domain?.interfaces.find(item=>item.id===(selection?.entityType==="Interface"?selection.featureId:view.interfaceId));
+  const externalInterfaceRecord=selectedExternalInterface
+    ? payload?.project.projectGraph.externalEnvironments.find(item=>item.id===selectedExternalInterface.externalEnvironmentId)?.interfaces?.find(item=>item.id===selectedExternalInterface.interfaceId)
+    : undefined;
+  const externalInterfaceEntry=externalInterfaceRecord ? {...externalInterfaceRecord,scope:"external" as const} : undefined;
   const testOwner = domain && (selection?.entityType === "Feature" && featureEntry
     ? { kind: "feature" as const, domainId: domain.id, id: featureEntry.id }
-    : (!selection || selection.entityType === "Interface") && interfaceEntry
-      ? { kind: "interface" as const, domainId: domain.id, id: interfaceEntry.id }
+    : externalInterfaceRecord && selectedExternalInterface
+      ? { kind: "interface" as const, externalEnvironmentId: selectedExternalInterface.externalEnvironmentId, id: externalInterfaceRecord.id }
+      : (!selection || selection.entityType === "Interface") && interfaceEntry
+        ? { kind: "interface" as const, domainId: domain.id, id: interfaceEntry.id }
       : undefined);
   const previousDataEntry=previousDomain?.data.find(item=>item.id===(selection?.entityType==="Data"?selection.featureId:focusedFeatureId));
   const previousFeatureEntry=previousDomain?.features.find(item=>item.id===(selection?.entityType==="Feature"?selection.featureId:focusedFeatureId));
   const previousInterfaceEntry=previousDomain?.interfaces.find(item=>item.id===(selection?.entityType==="Interface"?selection.featureId:view.interfaceId));
   const currentReaderFeature:SuperworkData|SuperworkFeature|undefined=selection?.entityType==="Data"?(dataEntry||previousDataEntry):selection?.entityType==="Feature"?(featureEntry||previousFeatureEntry):!selection?dataEntry||featureEntry||previousDataEntry||previousFeatureEntry:undefined;
   const previousReaderFeature:SuperworkData|SuperworkFeature|undefined=selection?.entityType==="Data"?previousDataEntry:selection?.entityType==="Feature"?previousFeatureEntry:!selection?previousDataEntry||previousFeatureEntry:undefined;
-  const currentReaderInterface:SuperworkInterface|undefined=selection?.entityType==="Interface"?(interfaceEntry||previousInterfaceEntry):!selection?interfaceEntry||previousInterfaceEntry:undefined;
-  const previousReaderInterface=previousInterfaceEntry;
-  const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(interfaceEntry,previousInterfaceEntry):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
+  const currentReaderInterface:SuperworkInterface|undefined=externalInterfaceEntry || (selection?.entityType==="Interface"?(interfaceEntry||previousInterfaceEntry):!selection?interfaceEntry||previousInterfaceEntry:undefined);
+  const previousExternalInterfaceRecord=comparisonEnabled&&selectedExternalInterface
+    ? previousSnapshot?.project.projectGraph.externalEnvironments.find(item=>item.id===selectedExternalInterface.externalEnvironmentId)?.interfaces?.find(item=>item.id===selectedExternalInterface.interfaceId)
+    : undefined;
+  const previousReaderInterface=previousExternalInterfaceRecord ? {...previousExternalInterfaceRecord,scope:"external" as const} : previousInterfaceEntry;
+  const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(currentReaderInterface,previousReaderInterface):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
   const readerFocusLabel=focusedTask?.title||currentReaderInterface?.title||currentReaderFeature?.title||selectedSourcePath||"";
   const selectSourceFile=(sourcePath:string|null,line?:number|null,selection:FeatureSelection|null=null,showSource=false)=>{setTaskFocus(null);setSelectedFeatureSelection(selection);const id=sourcePath?focusToken("s",sourcePath):"";
@@ -263,7 +274,14 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const selectedProjectName=workspace.projects.find(project=>project.id===workspace.selected)?.name||workspace.selected;
   const environmentContent=scopedEnvironments.length===0||!projectGraph
     ? <main className="workbench-panel docs-workspace"><p className="workbench-empty">当前项目没有 Environment 文档</p></main>
-    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectKey={workspace.selected} projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus} testIndicators={featureTestIndicators}/></main>;
+    : <main className="workbench-panel docs-workspace"><EnvironmentPanel projectKey={workspace.selected} projectGraph={projectGraph} environments={scopedEnvironments} previousEnvironments={previousEnvironments} comparisonActive={comparisonEnabled} view={view} onDocsFocus={onDocsFocus} onSelectExternalInterface={(externalEnvironmentId, interfaceId)=>{
+      const external=projectGraph.externalEnvironments.find(item=>item.id===externalEnvironmentId);
+      const contract=external?.interfaces.find(item=>item.id===interfaceId);
+      const caller=contract?.callers[0];
+      const callerDomain=caller&&projectGraph.domains.find(item=>item.id===caller.domainId);
+      const callerEnvironment=callerDomain&&projectGraph.environments.find(item=>item.id===callerDomain.environmentId);
+      if(callerDomain&&callerEnvironment){onDocsFocus({envName:callerEnvironment.name,domain:callerDomain.name});setSelectedFeatureSelection(null);setSelectedExternalInterface({externalEnvironmentId,interfaceId});setReaderModeInUrl("details");}
+    }} testIndicators={featureTestIndicators}/></main>;
   const domainPanelProps={projectGraph,environments:scopedEnvironments,previousEnvironments,comparisonActive:comparisonEnabled,view,onDocsFocus,testIndicators:featureTestIndicators,onSelectSourceFile:(domainName:string,path:string)=>{onDocsFocus({envName:view.activeName,domain:domainName});selectSourceFile(path,null,null,true);},openFeatures,selectedEntity:selectedFeatureSelection,onOpenFeaturesChange:setFeatureFocusInUrl,onSelectFeature:(domainId:string,entityType:"Data"|"Feature",feature:SuperworkData|SuperworkFeature)=>{selectFeatureDetails({domainId,entityType,featureId:feature.id});},onSelectInterface:(domainId:string,feature:SuperworkInterface)=>{selectFeatureDetails({domainId,entityType:"Interface",featureId:feature.id});}};
   const projectToolbar=<div className="workbench-task-toolbar workbench-global-toolbar" role="toolbar" aria-label="项目工具栏">
     <ProjectDockBar projects={workspace.projects} selected={workspace.selected} loading={workspace.loading} listError={workspace.projectListError} onSelect={name=>{clearReaderFocus();setFeatureFocusInUrl([]);void workspace.requestProjectSnapshot(name);}}/>
@@ -291,7 +309,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
               ? <FeaturePrototypePanel feature={currentReaderFeature} domainId={selection.domainId} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled}/>
               : <p className="workbench-empty">所选 Feature 没有原型实验</p>
           : readerMode==="details"
-            ? selection?.entityType==="Interface"||(!selection&&view.interfaceId)
+            ? externalInterfaceEntry||selection?.entityType==="Interface"||(!selection&&view.interfaceId)
               ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
               : selection?.entityType==="Data"||(!selection&&!!dataEntry)
                 ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
@@ -321,7 +339,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
         <section className="workbench-card workbench-primary-pane" aria-label="项目与文档">{nestedLayout ? <WorkspaceLayoutTree definition={nestedLayout} splitProps={{roadmapReaderSections:{className:"workbench-primary-pane__content",style:{"--domain-accent":domainAccent} as CSSProperties}}} renderRegion={region => region === "roadmap"
           ? <section className="workbench-roadmap-pane" aria-label="项目里程">
             {workspace.selected
-              ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>{setTaskFocus(null);setSelectedPlanVersion({projectKey:workspace.selected,value});}} readerTaskId={focusedTask?.id} readerTarget={focusedTask ? taskReaderTarget : null} onSelectTask={selectTask} toolbarActionsTarget={toolbarActionsTarget} toolbarVersionTarget={toolbarVersionTarget}/>
+              ? <RoadmapPanel key={workspace.selected} projectKey={workspace.selected} projectId={payload?.project.id||workspace.selected} projectName={payload?.project.name||selectedProjectName} environments={scopedEnvironments.map(({id,name})=>({id,name}))} externalEnvironments={payload?.project.projectGraph.externalEnvironments} domains={scopedEnvironments.flatMap(environment=>environment.domains)} roadmapRevision={workspace.roadmapRevision} testRunsRevision={workspace.testRunsRevision} onOpenDocument={openRelatedDocument} comparisonEnabled={comparisonEnabled} comparisonLoading={documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.loading} comparisonTag={documentComparison.projectKey===workspace.selected?documentComparison.tag:""} comparisonError={documentComparison.projectKey===workspace.selected?documentComparison.error:""} onToggleComparison={()=>void toggleDocumentComparison()} onSelectedVersionChange={value=>{setTaskFocus(null);setSelectedPlanVersion({projectKey:workspace.selected,value});}} readerTaskId={focusedTask?.id} readerTarget={focusedTask ? taskReaderTarget : null} onSelectTask={selectTask} toolbarActionsTarget={toolbarActionsTarget} toolbarVersionTarget={toolbarVersionTarget}/>
               : <p className="workbench-empty">选择项目以查看项目里程和当前 Plan</p>}
           </section>
           : region === "documentReader" ? readerPane : null}/>:null}</section>
