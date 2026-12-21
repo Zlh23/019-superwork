@@ -18,7 +18,7 @@
         "id": "external-interface-details-tests",
         "title": "外部接口详情与测试",
         "details": "External Environment 提供的接口在架构图中可打开详情，展示其操作用法，并能登记、查询和运行归属于该外部接口的测试。",
-        "status": "current"
+        "status": "completed"
       }
     ]
   },
@@ -186,7 +186,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID fea67477-d589-4fa3-a66d-84a925b3d485"
+            "任务测试全部通过。Run ID fea67477-d589-4fa3-a66d-84a925b3d485",
+            "里程碑本机验收通过。Run ID 91b2230b-899d-4b06-bb1d-c14a392d81b5"
           ]
         }
       ]
