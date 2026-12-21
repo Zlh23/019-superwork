@@ -243,12 +243,15 @@ test("MCP 文档补丁可创建 Environment、迁移 Domain 并移除空 Environ
   await mkdir(path.join(root, "ValidationSandbox", "src"), { recursive: true });
 
   const added = await applyProjectPatch(projectKey, [
-    { op: "add_environment", environment: { id: "validation-sandbox", name: "ValidationSandbox", introduction: "仅用于验证 Environment 重组补丁。", dependencies: ["Node.js"] } },
+    { op: "add_environment", environment: { id: "validation-sandbox", name: "ValidationSandbox", introduction: "仅用于验证 Environment 重组补丁。", deploymentConfigs: [] } },
     { op: "move_domain", domainId: "project-test-view", environmentId: "validation-sandbox" },
   ]);
   assert.equal(added.diagnostics.errors.length, 0);
   const moved = await loadSuperworkProject({ projectName: projectKey });
   assert.ok(moved.environments.find(environment => environment.id === "validation-sandbox")?.domains.some(domain => domain.id === "project-test-view"));
+  const deployment = { id: "linux-x64", name: "Linux x64", platform: "Linux", architecture: "x64", runtimeRequirements: ["Node.js 20"], setupMarkdown: "npm install", launchMarkdown: "npm run dev" };
+  await applyProjectPatch(projectKey, [{ op: "set_field", target: { kind: "environment", id: "validation-sandbox" }, field: "deploymentConfigs", value: [deployment] }]);
+  assert.deepEqual((await loadSuperworkProject({ projectName: projectKey })).environments.find(environment => environment.id === "validation-sandbox")?.deploymentConfigs, [deployment]);
 
   const removed = await applyProjectPatch(projectKey, [
     { op: "move_domain", domainId: "project-test-view", environmentId: "frontend" },
@@ -534,7 +537,7 @@ test("项目初始化和文档补丁可在没有 AGENTS.md 的目录中完成", 
   const initialized = await initializeProjectDocuments({
     projectKey, name: "Document-only project", purposeMarkdown: "Project model.",
     startupInstructionsMarkdown: "No startup required.",
-    environments: [{ id: "runtime", name: "Runtime", introduction: "Project runtime.", dependencies: [], domains: [] }],
+    environments: [{ id: "runtime", name: "Runtime", introduction: "Project runtime.", deploymentConfigs: [], domains: [] }],
   });
   assert.deepEqual(initialized.diagnostics, { errors: 0, warnings: 0 });
   const patch = await applyProjectPatch(projectKey, [{

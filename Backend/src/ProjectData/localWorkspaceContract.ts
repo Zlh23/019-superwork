@@ -109,8 +109,17 @@ export type SuperworkEnvironment = {
   name: string;
   file: string;
   introduction: string;
-  dependencies: string[];
+  deploymentConfigs: DeploymentConfig[];
   domains: SuperworkDomain[];
+};
+export type DeploymentConfig = {
+  id: string;
+  name: string;
+  platform: string;
+  architecture: string;
+  runtimeRequirements: string[];
+  setupMarkdown: string;
+  launchMarkdown: string;
 };
 export type SuperworkProjectData = {
   project: { id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };

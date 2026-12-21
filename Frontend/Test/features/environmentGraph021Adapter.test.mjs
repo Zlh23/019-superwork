@@ -37,4 +37,10 @@ test('019 Project and Environment diagrams use 021 GPU Algorithm B with persiste
     'the browser does not compute or persist graph layouts');
   assert.doesNotMatch(persistentCanvas, /layoutSeedCount|Algorithm A/u,
     'the adapter does not retain Algorithm A cache parameters or status');
+  assert.match(projectGraphView, /environmentDeploymentConfigs/u,
+    'the Environment context receives its own deployment configuration list');
+  assert.match(projectGraphView, /部署配置/u,
+    'the Environment context presents deployment configurations separately from graph communication dependencies');
+  assert.match(projectGraphView, /config\.platform.*config\.architecture/su,
+    'each configuration presents its platform and architecture');
 });

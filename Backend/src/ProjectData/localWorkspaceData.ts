@@ -9,7 +9,7 @@ import { parseInterfaceContractMarkdown } from "./interfaceContract";
 type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[]; interfaceNameErrors: string[] };
 type TestRecord = { schemaVersion: 1; id: "test"; testCatalog: TestCatalog };
 const SUPERWORK_SCHEMA_VERSION = 8;
-type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; dependencies: string[]; domainIds: string[] };
+type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; deploymentConfigs: SuperworkEnvironment["deploymentConfigs"]; domainIds: string[] };
 type DataRecord = SuperworkData;
 type FeatureRecord = SuperworkFeature;
 type InterfaceRecord = SuperworkInterface;
@@ -73,6 +73,27 @@ function requiredStringArray(record: Record<string, unknown>, key: string, sourc
   const value = record[key];
   if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item.trim())) throw new Error(`${source}: 字段 ${key} 必须是字符串数组`);
   return value;
+}
+
+function validateDeploymentConfigs(value: unknown, source: string): SuperworkEnvironment["deploymentConfigs"] {
+  if (!Array.isArray(value)) throw new Error(`${source}: 字段 deploymentConfigs 必须是数组`);
+  const ids = new Set<string>();
+  return value.map((item, index) => {
+    const itemSource = `${source}:deploymentConfigs[${index}]`;
+    if (!isRecord(item)) throw new Error(`${itemSource} 格式无效`);
+    const id = requiredString(item, "id", itemSource);
+    if (ids.has(id)) throw new Error(`${itemSource}: 部署配置 ID「${id}」重复`);
+    ids.add(id);
+    return {
+      id,
+      name: requiredString(item, "name", itemSource),
+      platform: requiredString(item, "platform", itemSource),
+      architecture: requiredString(item, "architecture", itemSource),
+      runtimeRequirements: requiredStringArray(item, "runtimeRequirements", itemSource),
+      setupMarkdown: typeof item.setupMarkdown === "string" ? item.setupMarkdown : (() => { throw new Error(`${itemSource}: 字段 setupMarkdown 必须是字符串`); })(),
+      launchMarkdown: typeof item.launchMarkdown === "string" ? item.launchMarkdown : (() => { throw new Error(`${itemSource}: 字段 launchMarkdown 必须是字符串`); })(),
+    };
+  });
 }
 
 function validateProjectGraph(value: unknown, source: string, contractErrors: string[] = [], interfaceNameErrors: string[] = []): ProjectGraph {
@@ -201,13 +222,14 @@ function validateTestDocument(value: unknown): TestRecord {
 
 async function validateEnvironment(value: unknown, relative: string): Promise<EnvironmentRecord> {
   if (!isRecord(value)) throw new Error(`${relative}: Environment 格式无效`);
+  if (Object.hasOwn(value, "dependencies")) throw new Error(`${relative}: Environment 不再接受 dependencies；请使用 deploymentConfigs`);
   const domainIds = requiredStringArray(value, "domainIds", relative);
   return {
     id: requiredString(value, "id", relative),
     name: requiredString(value, "name", relative),
     file: requiredString(value, "file", relative),
     introduction: requiredString(value, "introduction", relative),
-    dependencies: requiredStringArray(value, "dependencies", relative),
+    deploymentConfigs: validateDeploymentConfigs(value.deploymentConfigs, relative),
     domainIds,
   };
 }
@@ -282,7 +304,7 @@ function validateTestCatalog(value: unknown, relative: string): TestCatalog {
         throw new Error(`${source}: workingDirectory 必须位于项目根目录内`);
     }
     if (entry.judge !== "exit-code" && entry.judge !== "json") throw new Error(`${source}: judge 必须是 exit-code 或 json`);
-    if (entry.prototype !== undefined && (typeof entry.prototype !== "boolean" || entry.prototype && entry.owner?.kind !== "feature")) throw new Error(`${source}: 原型测试必须是布尔值且归属 Feature`);
+    if (entry.prototype !== undefined && (typeof entry.prototype !== "boolean" || entry.prototype && (!isRecord(entry.owner) || entry.owner.kind !== "feature"))) throw new Error(`${source}: 原型测试必须是布尔值且归属 Feature`);
     if (entry.method !== undefined || entry.execution !== undefined) throw new Error(`${source}: 不接受人工执行字段`);
     if (entry.scenario !== undefined) throw new Error("测试应直接登记 owner");
     const base = {
@@ -567,7 +589,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
         interfaces: domain.interfaces,
       } satisfies SuperworkDomain;
     }));
-    environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, dependencies: environment.dependencies, domains });
+    environmentData.push({ id: environment.id, name: environment.name, file: environment.file, introduction: environment.introduction, deploymentConfigs: environment.deploymentConfigs, domains });
   }
   const domainById = new Map(environmentData.flatMap(environment => environment.domains.map(domain => [domain.id, domain] as const)));
   project.projectGraph.domains = project.projectGraph.domains.map(graphDomain => {

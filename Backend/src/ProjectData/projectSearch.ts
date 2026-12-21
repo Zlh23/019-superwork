@@ -161,7 +161,7 @@ function makeEntries(snapshot: SuperworkProjectData, roadmap: RoadmapDocument, l
   for (const environment of snapshot.environments) {
     addEntry(entries, {
       type: "environment", id: environment.id, path: environment.name, breadcrumbs: [snapshot.project.name, environment.name], environmentId: environment.id,
-      matchedField: "environment", fields: [field("name", environment.name, 10), field("introduction", environment.introduction, 5), ...environment.dependencies.map(dependency => field("dependency", dependency, 4))].filter((value): value is SearchField => value !== null),
+      matchedField: "environment", fields: [field("name", environment.name, 10), field("introduction", environment.introduction, 5), ...environment.deploymentConfigs.flatMap(config => [field("deployment configuration", config.name, 6), field("deployment platform", config.platform, 5), field("deployment architecture", config.architecture, 4), ...config.runtimeRequirements.map(requirement => field("runtime requirement", requirement, 4)), field("deployment setup", config.setupMarkdown, 2), field("deployment launch", config.launchMarkdown, 2)])].filter((value): value is SearchField => value !== null),
     });
     for (const domain of environment.domains) {
       const domainPath = `${environment.name} / ${domain.name}`;

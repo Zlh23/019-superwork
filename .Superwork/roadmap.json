@@ -1,15 +1,72 @@
 {
   "schemaVersion": 6,
   "roadmap": {
-    "milestones": []
+    "milestones": [
+      {
+        "id": "environment-deployment-configs",
+        "title": "Environment 部署配置",
+        "details": "将 Environment 的自由文本依赖升级为结构化部署配置数组。每个配置归属于单个 Environment；不同 Environment 独立部署，不要求组成项目级组合。更新文档契约、Backend 读取与写入契约、搜索和比较，以及前端 Environment 展示。",
+        "status": "completed"
+      }
+    ]
   },
   "launchPlans": {
     "current": {
       "tag": "alpha-2.16",
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
-      "milestoneIds": [],
-      "tasks": []
+      "milestoneIds": [
+        "environment-deployment-configs"
+      ],
+      "tasks": [
+        {
+          "id": "replace-environment-dependencies-with-deployment-configs",
+          "title": "为 Environment 增加部署配置数组",
+          "details": "移除 Environment.dependencies，改为 Environment.deploymentConfigs 数组。每个配置描述该 Environment 自己的部署目标和运行时条件；各 Environment 互相独立。将前端原依赖展示位置改为部署配置展示，并更新文档、MCP、校验、读写、搜索、比较与相关自动化测试。",
+          "milestoneIds": [
+            "environment-deployment-configs"
+          ],
+          "acceptanceCriteria": [
+            "Environment 文档以 deploymentConfigs 数组表达零个或多个属于该 Environment 的部署配置，不再接受 dependencies 字段。",
+            "Backend 文档读取、写入、MCP 契约、比较和搜索均使用 deploymentConfigs，并拒绝旧 dependencies 字段。",
+            "前端在每个 Environment 原依赖展示区域呈现该 Environment 自己的部署配置；一个 Environment 多配置和空配置均清晰呈现，不把不同 Environment 合并成同一部署组合。",
+            "测试夹具、文档和项目测试覆盖新契约，旧 dependencies 断言不再存在。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "environment",
+              "id": "backend"
+            },
+            {
+              "kind": "environment",
+              "id": "frontend"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            },
+            {
+              "kind": "domain",
+              "id": "project-validation"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 1b4d455a-54c5-4342-b746-0d63121650c9",
+            "里程碑本机验收通过。Run ID cf395283-95ec-4bc3-a4c5-ebc98869d040"
+          ]
+        }
+      ]
     }
   }
 }

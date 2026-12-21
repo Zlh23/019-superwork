@@ -98,7 +98,7 @@ async function readProjectDocumentSnapshot(projectKey: string, version: { tag: s
       name: String(environmentDoc.name),
       file: String(environmentDoc.file),
       introduction: String(environmentDoc.introduction ?? ""),
-      dependencies: environmentDoc.dependencies as string[],
+      deploymentConfigs: environmentDoc.deploymentConfigs as SuperworkEnvironment["deploymentConfigs"],
       domains,
     };
   }));

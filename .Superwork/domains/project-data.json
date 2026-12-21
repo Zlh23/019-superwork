@@ -120,7 +120,7 @@
       "id": "environment-document",
       "title": "Environment 文档记录",
       "subtitle": "EnvironmentRecord",
-      "descriptionMarkdown": "存放在 `.Superwork/environments/` 下的 Environment 记录，声明 Environment 名称、职责简介、运行或实现所需的外部前提，以及所属 Domain。`dependencies` 描述外部软件、服务或资源（例如 Python、GitHub），不是与其他 Environment 的调用关系。",
+      "descriptionMarkdown": "存放在 `.Superwork/environments/` 下的 Environment 记录，声明 Environment 名称、职责简介、一个或多个属于该 Environment 的部署配置，以及所属 Domain。不同 Environment 各自部署，配置彼此独立，不要求组成项目级部署组合。",
       "fields": [
         {
           "name": "id",
@@ -147,10 +147,10 @@
           "description": "Environment 职责简介。"
         },
         {
-          "name": "dependencies",
-          "type": "string[]",
+          "name": "deploymentConfigs",
+          "type": "DeploymentConfig[]",
           "required": true,
-          "description": "实现或运行 Environment 所需的外部软件、服务及资源；无前提时为空数组，不表示跨 Environment 调用。"
+          "description": "属于此 Environment 的部署配置数组。每项独立描述平台、架构、运行时要求、准备步骤和启动方式；空数组表示尚无已登记配置。"
         },
         {
           "name": "domainIds",
@@ -430,7 +430,7 @@
       "sections": [
         {
           "title": "读取范围",
-          "contentMarkdown": "项目选择后，Backend 读取项目、Environment 与 Domain 文档生成工作台快照。源码归属只由 Environment 内部的 `<Environment>/src/<Domain>/` 路径决定；外部 Environment（如 021 FAE）的源码不作为内部 Domain 的源码清单读取。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 可将地图限定到 Environment 或 Domain，`includeDiagnostics` 返回诊断明细，`includeGraph` 显式返回关系图。Environment 文档中的 `dependencies` 是必填字符串列表，记录实现或运行该环境所需的外部软件、服务和资源。"
+          "contentMarkdown": "项目选择后，Backend 读取项目、Environment 与 Domain 文档生成工作台快照。源码归属只由 Environment 内部的 `<Environment>/src/<Domain>/` 路径决定；外部 Environment（如 021 FAE）的源码不作为内部 Domain 的源码清单读取。MCP `read_project_map` 默认返回层级索引和诊断数量；`scope` 可将地图限定到 Environment 或 Domain，`includeDiagnostics` 返回诊断明细，`includeGraph` 显式返回关系图。Environment 文档以 `deploymentConfigs` 数组描述本 Environment 自身的部署配置。"
         },
         {
           "title": "结构校验",
@@ -548,7 +548,7 @@
         },
         {
           "title": "首次初始化",
-          "contentMarkdown": "对已有项目目录中尚无 `.Superwork/project.json` 的情况，`initialize_project_documents` 串行生成 Project、Environment、Domain 文档和空 Roadmap，在临时目录用 Backend 当前结构校验后一次提交；发现已初始化文档时拒绝覆盖。初始化必须为每个 Environment 提供 `dependencies` 字符串列表；不需要外部前提时传空列表。初始化不猜测 Data、Feature、Interface，理解源码后再用局部补丁逐项登记。"
+          "contentMarkdown": "对已有项目目录中尚无 `.Superwork/project.json` 的情况，`initialize_project_documents` 串行生成 Project、Environment、Domain 文档和空 Roadmap，在临时目录用 Backend 当前结构校验后一次提交；发现已初始化文档时拒绝覆盖。初始化必须为每个 Environment 提供 `deploymentConfigs` 数组；没有已登记部署配置时传空数组。不同 Environment 的部署配置彼此独立。初始化不猜测 Data、Feature、Interface，理解源码后再用局部补丁逐项登记。"
         },
         {
           "title": "边界",

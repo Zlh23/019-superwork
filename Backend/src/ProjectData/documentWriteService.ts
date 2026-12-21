@@ -26,7 +26,7 @@ import {
   loadSuperworkProject,
   resolveProjectDirectory,
 } from "./localWorkspaceData";
-import type { SuperworkProjectData } from "./localWorkspaceContract";
+import type { SuperworkEnvironment, SuperworkProjectData } from "./localWorkspaceContract";
 import { emptyRoadmapDocument } from "./roadmapContract";
 
 export type DocumentKind = "project" | "environment" | "domain" | "test";
@@ -81,7 +81,7 @@ export type ProjectPatch =
     }
   | { op: "set_external_environments"; externalEnvironments: Array<{ id: string; name: string; interfaces: unknown[] }> }
   | { op: "set_callback_relations"; callbackRelations: Array<{ id: string; domainIds: [string, string]; callbacks: string[] }> }
-  | { op: "add_environment"; environment: { id: string; name: string; introduction: string; dependencies: string[] } }
+  | { op: "add_environment"; environment: { id: string; name: string; introduction: string; deploymentConfigs: SuperworkEnvironment["deploymentConfigs"] } }
   | { op: "remove_environment"; environmentId: string }
   | { op: "move_domain"; domainId: string; environmentId: string }
   | { op: "add_domain"; environmentId: string; domain: unknown; accent: string }
@@ -104,7 +104,7 @@ export type ProjectInitialization = {
     id: string;
     name: string;
     introduction: string;
-    dependencies: string[];
+    deploymentConfigs: SuperworkEnvironment["deploymentConfigs"];
     domains: Array<{ id: string; name: string; intro: string; accent: string }>;
   }>;
   externalEnvironments?: Array<{ id: string; name: string }>;
@@ -296,7 +296,7 @@ function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
     case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
     case "test": return new Set(["title", "owner", "targets", "verification", "expectedOutput", "files", "command", "workingDirectory", "judge"]);
-    case "environment": return new Set(["name", "introduction", "dependencies"]);
+    case "environment": return new Set(["name", "introduction", "deploymentConfigs"]);
     case "domain": return new Set(["name", "intro"]);
     case "data": return new Set(["title", "subtitle", "fields", "descriptionMarkdown"]);
     case "feature": return new Set(["title", "sections", "prototype"]);
@@ -326,7 +326,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
     throw new DocumentPathError(`找不到 Test 条目: ${target.id}`);
   }
   if (target.kind === "environment") {
-    return { id: record.id, name: record.name, introduction: record.introduction, dependencies: record.dependencies, domainIds: record.domainIds };
+    return { id: record.id, name: record.name, introduction: record.introduction, deploymentConfigs: record.deploymentConfigs, domainIds: record.domainIds };
   }
   if (target.kind === "domain") {
     return {
@@ -521,7 +521,7 @@ async function applyProjectPatchLocked(
     const key = `${ref.kind}:${ref.id}`;
     const existing = documents.get(key);
     if (existing) return existing.content as Record<string, unknown>;
-    const current = ref.kind === "test"
+    const current = ref.kind === "test" || ref.kind === "environment"
       ? await (async () => {
         const projectDir = await resolveProjectDirectory(projectKey);
         const relativePath = documentRelativePath(ref.kind, ref.id);
@@ -579,7 +579,7 @@ async function applyProjectPatchLocked(
           name,
           file: `environments/${id}.json`,
           introduction: change.environment.introduction,
-          dependencies: change.environment.dependencies,
+          deploymentConfigs: change.environment.deploymentConfigs,
           domainIds: [],
         },
       });
@@ -706,6 +706,7 @@ async function applyProjectPatchLocked(
       }
       if (change.value === null) delete entity[change.field];
       else entity[change.field] = change.value;
+      if (change.target.kind === "environment" && change.field === "deploymentConfigs") delete entity.dependencies;
       touched.push({ op: change.op, target: change.target, field: change.field });
       continue;
     }
@@ -1076,7 +1077,7 @@ async function initializeProjectDocumentsLocked(input: ProjectInitialization) {
       name: environment.name,
       file: `.Superwork/environments/${environment.id}.json`,
       introduction: environment.introduction,
-      dependencies: environment.dependencies,
+      deploymentConfigs: environment.deploymentConfigs,
       domainIds: localDomainIds,
     });
   }

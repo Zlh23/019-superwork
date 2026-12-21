@@ -58,7 +58,7 @@ async function createFixture(root, key, mode = "pass", catalogMode = "present") 
   if (testCatalog) await writeFile(path.join(documents, "test.json"), JSON.stringify({ schemaVersion: 1, id: "test", testCatalog }));
   await writeFile(path.join(documents, "environments/runtime.json"), JSON.stringify({
     id: "runtime", name: "Runtime", file: "environments/runtime.json", introduction: "Fixture runtime.",
-    dependencies: [], domainIds: ["demo"],
+    deploymentConfigs: [], domainIds: ["demo"],
   }));
   await writeFile(path.join(documents, "domains/demo.json"), JSON.stringify({
     id: "demo", environmentId: "runtime", name: "Demo", intro: "Fixture domain.", data: [], features: [],

@@ -3,11 +3,21 @@
   "name": "Agent",
   "file": "environments/agent.json",
   "introduction": "代表使用 019 的外部 Agent 工作环境，登记供外部 Agent 加载的 Skills 与协作边界。此 Environment 不是 019 内部 Agent 运行时，不负责启动、托管或管理 Agent 进程、thread、会话或模型。Skill 源文件位于 Agent/src/AgentSkills；外部 Agent 通过项目文档和共享 Superwork Skill 定位技能，并使用本机 Superwork MCP 读取和维护项目任务及文档。",
-  "dependencies": [
-    "外部 Agent 客户端",
-    "本机 Superwork MCP"
-  ],
   "domainIds": [
     "agent-skills"
+  ],
+  "deploymentConfigs": [
+    {
+      "id": "external-agent-client",
+      "name": "外部 Agent 客户端",
+      "platform": "Agent 客户端运行平台",
+      "architecture": "由客户端决定",
+      "runtimeRequirements": [
+        "外部 Agent 客户端",
+        "本机 Superwork MCP"
+      ],
+      "setupMarkdown": "在外部 Agent 客户端安装并启用 Superwork Skill，连接本机 MCP 端点 `http://127.0.0.1:9664/api/mcp`。",
+      "launchMarkdown": "由外部 Agent 客户端发起 MCP 请求；019 不启动或托管 Agent 进程。"
+    }
   ]
 }

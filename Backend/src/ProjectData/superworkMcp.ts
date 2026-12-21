@@ -36,6 +36,15 @@ const callerSchema = z.object({
 }).strict().refine(value => Boolean(value.domainId) !== Boolean(value.externalEnvironmentId), {
   message: "每个 Interface 调用方必须且只能填写 domainId 或 externalEnvironmentId",
 });
+const deploymentConfigSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(200),
+  platform: z.string().trim().min(1).max(100),
+  architecture: z.string().trim().min(1).max(100),
+  runtimeRequirements: z.array(z.string().trim().min(1)).max(100),
+  setupMarkdown: z.string(),
+  launchMarkdown: z.string(),
+}).strict();
 const patchSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_field"), target: entityTargetSchema, field: z.string().min(1), value: z.unknown().describe("字段值；传 null 会移除该字段") }),
   z.object({ op: z.literal("replace_test_catalog"), testCatalog: z.object({
@@ -68,7 +77,7 @@ const patchSchema = z.discriminatedUnion("op", [
       id: z.string().min(1),
       name: z.string().min(1),
       introduction: z.string().min(1),
-      dependencies: z.array(z.string()),
+      deploymentConfigs: z.array(deploymentConfigSchema).max(100),
     }).strict(),
   }).strict(),
   z.object({ op: z.literal("remove_environment"), environmentId: z.string().min(1) }).strict(),
@@ -114,7 +123,7 @@ const projectInitializationSchema = z.object({
     id: z.string().trim().min(1).max(100),
     name: z.string().trim().min(1).max(100),
     introduction: z.string().trim().min(1),
-    dependencies: z.array(z.string().trim().min(1)).max(100),
+    deploymentConfigs: z.array(deploymentConfigSchema).max(100),
     domains: z.array(z.object({
       id: z.string().trim().min(1).max(100),
       name: z.string().trim().min(1).max(100),

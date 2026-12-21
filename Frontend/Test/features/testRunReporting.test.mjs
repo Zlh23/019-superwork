@@ -152,8 +152,8 @@ superworkTest(
       projectGraph: { environments: [{ id: "backend", name: "Backend" }, { id: "frontend", name: "Frontend" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
     }));
     await writeFile(path.join(documents, "test.json"), JSON.stringify({ schemaVersion: 1, id: "test", testCatalog: { interfaces: [], domains: [], environments: [], project: [{ id: "space-name-test", title: "Space name test", targets: [{ kind: "project", id: projectKey }], verification: "Resolve one project-local test file.", expectedOutput: "The project-local test file is selected.", files: ["Test/probe.mjs"], command: ["node"], workingDirectory: "Frontend", judge: "exit-code" }] } }));
-    await writeFile(path.join(documents, "environments/backend.json"), JSON.stringify({ id: "backend", name: "Backend", file: "environments/backend.json", introduction: "Fixture.", dependencies: [], domainIds: [] }));
-    await writeFile(path.join(documents, "environments/frontend.json"), JSON.stringify({ id: "frontend", name: "Frontend", file: "environments/frontend.json", introduction: "Fixture.", dependencies: [], domainIds: [] }));
+    await writeFile(path.join(documents, "environments/backend.json"), JSON.stringify({ id: "backend", name: "Backend", file: "environments/backend.json", introduction: "Fixture.", deploymentConfigs: [], domainIds: [] }));
+    await writeFile(path.join(documents, "environments/frontend.json"), JSON.stringify({ id: "frontend", name: "Frontend", file: "environments/frontend.json", introduction: "Fixture.", deploymentConfigs: [], domainIds: [] }));
     process.env.SUPERWORK_PROJECTS_ROOT = root;
     try {
       const files = await resolveTestScopeFiles(projectKey, { kind: "project" });

@@ -53,7 +53,7 @@ async function useFixture(t, name, projectKey = "fixture") {
     projectGraph: { environments: [{ id: "core", name: "Core" }], externalEnvironments: [], domains: [], interfaces: [], callbackRelations: [] },
   }));
   await writeFile(path.join(root, projectKey, ".Superwork", "environments", "core.json"), JSON.stringify({
-    id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", dependencies: [], domainIds: [],
+    id: "core", name: "Core", file: "environments/core.json", introduction: "Test fixture.", deploymentConfigs: [], domainIds: [],
   }));
   t.after(async () => {
     if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;

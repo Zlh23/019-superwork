@@ -46,8 +46,8 @@ export async function createTestSnakeProject(root) {
     }]),
   ];
   const environments = [
-    { id: "frontend", name: "Frontend", file: "Frontend", introduction: "Frontend fixture.", dependencies: [], domainIds: ["snake-game-ui"] },
-    { id: "backend", name: "Backend", file: "Backend", introduction: "Backend fixture.", dependencies: [], domainIds: ["snake-game-service"] },
+    { id: "frontend", name: "Frontend", file: "Frontend", introduction: "Frontend fixture.", deploymentConfigs: [], domainIds: ["snake-game-ui"] },
+    { id: "backend", name: "Backend", file: "Backend", introduction: "Backend fixture.", deploymentConfigs: [], domainIds: ["snake-game-service"] },
   ];
   const project = {
     schemaVersion: 8,

@@ -30,6 +30,25 @@ test("本地工作区从 Test Snake 描述文件和源码生成页面数据", as
   assert.ok(domain.sourceInventory.some(item => item.path === sourcePath && item.lineCount === source.split(/\r\n?|\n/).length));
 });
 
+test("Environment 按归属加载多个独立部署配置并拒绝旧 dependencies 字段", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const environmentPath = path.join(root, ".Superwork/environments/frontend.json");
+  const environment = JSON.parse(await readFile(environmentPath, "utf8"));
+  environment.deploymentConfigs = [
+    { id: "web", name: "Web", platform: "Web browser", architecture: "browser", runtimeRequirements: ["Node.js 20"], setupMarkdown: "npm install", launchMarkdown: "npm run dev" },
+    { id: "desktop", name: "Desktop", platform: "Electron", architecture: "host", runtimeRequirements: ["Electron"], setupMarkdown: "npm install", launchMarkdown: "npm run desktop:dev" },
+  ];
+  await writeFile(environmentPath, JSON.stringify(environment));
+  const project = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.deepEqual(project.environments.find(item => item.id === "frontend")?.deploymentConfigs.map(item => item.id), ["web", "desktop"]);
+  assert.deepEqual(project.environments.find(item => item.id === "backend")?.deploymentConfigs, []);
+
+  environment.dependencies = [];
+  await writeFile(environmentPath, JSON.stringify(environment));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake" }), /不再接受 dependencies/u);
+});
+
 test("项目根目录允许 Ref 参考资料文件夹", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));

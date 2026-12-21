@@ -84,8 +84,8 @@ export function countDomainChanges(
 }
 
 export function countEnvironmentChanges(
-  current: { introduction?: string | null; domains: Array<{ id: string; intro?: string | null; data: Array<{ id: string }>; features: Array<{ id: string }>; interfaces: Array<{ id: string }> }> } | undefined,
-  previous: { introduction?: string | null; domains: Array<{ id: string; intro?: string | null; data: Array<{ id: string }>; features: Array<{ id: string }>; interfaces: Array<{ id: string }> }> } | undefined,
+  current: { introduction?: string | null; deploymentConfigs?: Array<{ id: string }>; domains: Array<{ id: string; intro?: string | null; data: Array<{ id: string }>; features: Array<{ id: string }>; interfaces: Array<{ id: string }> }> } | undefined,
+  previous: { introduction?: string | null; deploymentConfigs?: Array<{ id: string }>; domains: Array<{ id: string; intro?: string | null; data: Array<{ id: string }>; features: Array<{ id: string }>; interfaces: Array<{ id: string }> }> } | undefined,
 ): ChangeCounts {
   const previousDomains = new Map((previous?.domains || []).map(domain => [domain.id, domain]));
   const currentDomains = new Map((current?.domains || []).map(domain => [domain.id, domain]));
@@ -93,6 +93,7 @@ export function countEnvironmentChanges(
     .map(id => countDomainChanges(currentDomains.get(id), previousDomains.get(id)));
   return mergeChangeCounts(
     countChanges([compareIntro(current?.introduction, previous?.introduction)]),
+    countChanges(compareEntityLists(current?.deploymentConfigs || [], previous?.deploymentConfigs || []).map(item => item.change)),
     ...domainChanges,
   );
 }
