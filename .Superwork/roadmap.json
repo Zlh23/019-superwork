@@ -12,7 +12,7 @@
         "id": "repository-onboarding-and-deployment",
         "title": "完善仓库部署引导并清理过期配置",
         "details": "删除已不再使用的 Agent 专属配置与 GitHub Actions 工作流，提供简洁的仓库级部署入口说明，并校正 SuperWork 中 MCP Frontend 入口与 Backend 上游端口记录。",
-        "status": "current"
+        "status": "completed"
       }
     ]
   },
@@ -63,7 +63,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID cc6f30a8-11ae-4b55-afce-ab0b22fb749b"
+            "任务测试全部通过。Run ID cc6f30a8-11ae-4b55-afce-ab0b22fb749b",
+            "里程碑本机验收通过。Run ID 5eda4d06-f376-4a58-ae1d-475182791698"
           ]
         },
         {
