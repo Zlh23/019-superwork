@@ -488,6 +488,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
   for (const entry of rootEntries) {
     if (entry.name.startsWith(".")) continue;
     if (/^agents?\.md$/iu.test(entry.name)) continue;
+    if (entry.isFile() && /^README\.md$/iu.test(entry.name)) continue;
     if (entry.name === "Ref" && entry.isDirectory()) continue;
     if (environmentNames.has(entry.name) && entry.isDirectory()) continue;
     const caseInsensitiveEnvironmentName = [...environmentNames].find(name => name.toLocaleLowerCase() === entry.name.toLocaleLowerCase());

@@ -3,105 +3,60 @@
   "roadmap": {
     "milestones": [
       {
-        "id": "workspace-pane-layout-model",
-        "title": "用树形空间模型表达工作台布局",
-        "details": "以声明式树形布局数据表达工作台中的平面区域、分割和同一区域的标签切换；分隔线作为分割节点的交互控制。保持当前视觉与行为不变，仅重构数据模型和组合代码。",
-        "status": "completed"
-      },
-      {
         "id": "021-workspace-layout-consumption",
         "title": "从 021 消费树形工作区布局",
         "details": "让 021 提供树形平面布局的通用组件与交互，019 保留领域布局树、面板内容、持久化及视觉样式，并以该 API 完成工作台布局渲染。",
+        "status": "current"
+      },
+      {
+        "id": "repository-onboarding-and-deployment",
+        "title": "完善仓库部署引导并清理过期配置",
+        "details": "删除已不再使用的 Agent 专属配置与 GitHub Actions 工作流，提供简洁的仓库级部署入口说明，并校正 SuperWork 中 MCP Frontend 入口与 Backend 上游端口记录。",
         "status": "current"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.12",
+      "tag": "alpha-2.13",
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
-        "workspace-pane-layout-model",
-        "021-workspace-layout-consumption"
+        "021-workspace-layout-consumption",
+        "repository-onboarding-and-deployment"
       ],
       "tasks": [
         {
-          "id": "refactor-019-workspace-pane-layout-model",
-          "title": "将工作台改为树形平面布局数据",
-          "details": "把当前嵌套 Splitter/Tabs 的 JSX 组合改成可命名面板和左右/上下分割构成的树形布局数据，由布局组件渲染。",
+          "id": "add-root-readme-and-remove-obsolete-config",
+          "title": "添加根目录部署 README 并清理旧配置",
+          "details": "移除 .cursor 与 .github/workflows，新增面向首次接手者的根目录 README，简述项目定位与部署步骤；在 SuperWork 项目文档中区分 MCP Frontend 入口与 Backend 端口。",
           "milestoneIds": [
-            "workspace-pane-layout-model"
+            "repository-onboarding-and-deployment"
           ],
           "acceptanceCriteria": [
-            "布局树表达当前工作台所有面板、分割方向、子区域顺序和比例；Tabs 只表达同一面板区域内的真实内容切换。",
-            "从布局数据渲染后，固定浏览器视口中的所有面板位置、尺寸、分隔线、可见内容和视觉样式与重构前基线逐像素一致。",
-            "分隔线拖动、键盘调整、最小尺寸约束、面板内容选择和项目状态同步与重构前一致。",
-            "工作台布局关系可由稳定面板 ID 和树节点数据单独定义；区域组件仅提供内容，不再承担布局层级的隐式定义。",
-            "Node 与浏览器验证覆盖树结构、交互行为和像素基线；项目全量未运行/过期测试通过。"
+            "仓库根目录不再包含 .cursor/ 和 .github/workflows/。",
+            "README.md 简要说明项目是什么、依赖安装、生产构建/启动命令、Frontend 与 Backend 端口以及 MCP 客户端入口；具体产品能力继续以 .Superwork 文档为准，不在 README 重复。",
+            "SuperWork 的 superwork-mcp-api Interface 明确记录 Agent 连接 Frontend 9664/api/mcp，Frontend 代理至 Backend 9666/api/mcp。",
+            "Frontend 部署命令与现有 package scripts、server listen ports 一致。",
+            "项目根 README.md 是合法项目说明文件，不产生未登记 Environment 根目录警告。",
+            "019 全项目登记测试通过，项目结构诊断无错误或警告。"
           ],
           "status": "completed",
           "relatedDocuments": [
             {
-              "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "roadmap-window"
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
             }
           ],
           "testTargets": [
             {
               "kind": "domain",
-              "id": "workspace-layout"
-            },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
+              "id": "project-data"
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID d07e4f5d-c282-4ce6-b593-96be62d600f5",
-            "里程碑本机验收通过。Run ID 30eb80b7-9163-4c56-bf0b-5a5026c7a752"
-          ]
-        },
-        {
-          "id": "consume-021-workspace-layout-in-019",
-          "title": "固定并验证 019 消费 021 alpha-1.5",
-          "details": "让 019 的 Frontend/vendor/021-FAE 子模块固定到 021 GitHub Tag alpha-1.5 对应提交 aadeaf564e3a2e28ef69463ad63884dfbdaae6f1。确认共享布局与算法源码路径仍可消费，保留 019 的领域布局树、持久化、样式和业务面板。",
-          "milestoneIds": [
-            "021-workspace-layout-consumption"
-          ],
-          "acceptanceCriteria": [
-            "019 的 021 子模块检出 Tag alpha-1.5 指向的提交 aadeaf564e3a2e28ef69463ad63884dfbdaae6f1。",
-            "019 从 @021/frontend-engine-ui/layout 导入工作区布局；Backend 使用同一子模块 Algorithms Domain 源码位置。",
-            "019 的布局树、面板、持久化、CSS 和交互保持现有行为。",
-            "019 全项目登记测试通过，类型检查无新增错误。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "feature",
-              "domainId": "workspace-layout",
-              "id": "multi-column-workbench"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "workspace-layout"
-            }
-          ],
-          "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 79cc3068-89b6-45a1-b19a-2b3fec76f986",
-            "任务测试全部通过。Run ID 2dbd01b7-e4b7-4caf-be17-7958f69134f2",
-            "任务测试全部通过。Run ID f7f6a0c4-beb4-4318-a678-c6157f58ab9d"
+            "任务测试全部通过。Run ID f3d1edb8-597c-4496-8053-dc0dba55657b"
           ]
         }
       ]
