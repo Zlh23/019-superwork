@@ -18,48 +18,14 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.13",
+      "tag": "alpha-2.14",
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
         "021-workspace-layout-consumption",
         "repository-onboarding-and-deployment"
       ],
-      "tasks": [
-        {
-          "id": "add-root-readme-and-remove-obsolete-config",
-          "title": "添加根目录部署 README 并清理旧配置",
-          "details": "移除 .cursor 与 .github/workflows，新增面向首次接手者的根目录 README，简述项目定位与部署步骤；在 SuperWork 项目文档中区分 MCP Frontend 入口与 Backend 端口。",
-          "milestoneIds": [
-            "repository-onboarding-and-deployment"
-          ],
-          "acceptanceCriteria": [
-            "仓库根目录不再包含 .cursor/ 和 .github/workflows/。",
-            "README.md 简要说明项目是什么、依赖安装、生产构建/启动命令、Frontend 与 Backend 端口以及 MCP 客户端入口；具体产品能力继续以 .Superwork 文档为准，不在 README 重复。",
-            "SuperWork 的 superwork-mcp-api Interface 明确记录 Agent 连接 Frontend 9664/api/mcp，Frontend 代理至 Backend 9666/api/mcp。",
-            "Frontend 部署命令与现有 package scripts、server listen ports 一致。",
-            "项目根 README.md 是合法项目说明文件，不产生未登记 Environment 根目录警告。",
-            "019 全项目登记测试通过，项目结构诊断无错误或警告。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "interface",
-              "domainId": "project-data",
-              "id": "superwork-mcp-api"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-data"
-            }
-          ],
-          "acceptanceEvidence": [
-            "任务测试全部通过。Run ID f3d1edb8-597c-4496-8053-dc0dba55657b"
-          ]
-        }
-      ]
+      "tasks": []
     }
   }
 }
