@@ -483,12 +483,13 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     if (environmentById.has(external.id)) graphWarnings.push(`外部 Environment「${external.name}」与内部 Environment 共用了 ID「${external.id}」`);
   }
   const rootEntries = await readdir(projectDir, { withFileTypes: true });
+  const ignoredRootEntries = await readAllowedRootEntries(projectDir);
   const environmentNames = new Set(environments.map(environment => environment.name));
   const rootWarnings: string[] = graphWarnings;
   for (const entry of rootEntries) {
     if (entry.name.startsWith(".")) continue;
     if (/^agents?\.md$/iu.test(entry.name)) continue;
-    if (entry.isFile() && /^README\.md$/iu.test(entry.name)) continue;
+    if (ignoredRootEntries.has(entry.name.toLocaleLowerCase())) continue;
     if (entry.name === "Ref" && entry.isDirectory()) continue;
     if (environmentNames.has(entry.name) && entry.isDirectory()) continue;
     const caseInsensitiveEnvironmentName = [...environmentNames].find(name => name.toLocaleLowerCase() === entry.name.toLocaleLowerCase());
@@ -755,6 +756,20 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     rootErrors: [...new Set(interfaceErrors)],
     rootWarnings: [...new Set(rootWarnings)],
   };
+}
+
+async function readAllowedRootEntries(projectDir: string): Promise<Set<string>> {
+  try {
+    const text = await readFile(path.join(projectDir, ".SuperworkIgnore"), "utf8");
+    return new Set(text
+      .split(/\r?\n/u)
+      .map(line => line.trim())
+      .filter(line => line && !line.startsWith("#") && !/[\\/]/u.test(line))
+      .map(line => line.toLocaleLowerCase()));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+    throw error;
+  }
 }
 
 export async function readProjectSource(options: { projectName?: string; path: string; root?: string }): Promise<string> {

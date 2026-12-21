@@ -39,6 +39,19 @@ test("项目根目录允许 Ref 参考资料文件夹", async t => {
   assert.ok(!project.rootWarnings.some(warning => warning.includes("Ref")));
 });
 
+test("项目根目录只忽略 SuperworkIgnore 中声明的项目项", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, "README.md"), "Project onboarding.\n");
+
+  const withoutIgnore = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(withoutIgnore.rootWarnings.some(warning => warning.includes("README.md")));
+
+  await writeFile(path.join(root, ".SuperworkIgnore"), "# Explicit project root exceptions\nREADME.md\n");
+  const withIgnore = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.ok(!withIgnore.rootWarnings.some(warning => warning.includes("README.md")));
+});
+
 test("缺少 Domain JSON 时明确拒绝返回部分数据", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));

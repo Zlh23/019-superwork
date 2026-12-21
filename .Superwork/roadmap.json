@@ -6,7 +6,7 @@
         "id": "021-workspace-layout-consumption",
         "title": "从 021 消费树形工作区布局",
         "details": "让 021 提供树形平面布局的通用组件与交互，019 保留领域布局树、面板内容、持久化及视觉样式，并以该 API 完成工作台布局渲染。",
-        "status": "current"
+        "status": "completed"
       },
       {
         "id": "repository-onboarding-and-deployment",
@@ -18,14 +18,84 @@
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.14",
+      "tag": "alpha-2.15",
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
         "021-workspace-layout-consumption",
         "repository-onboarding-and-deployment"
       ],
-      "tasks": []
+      "tasks": [
+        {
+          "id": "superwork-ignore-and-agent-onboarding",
+          "title": "新增项目级 Superwork Ignore 并补全 Agent 部署指南",
+          "details": "以项目根目录 .SuperworkIgnore 明确声明仅 019 Superwork 允许存在 README.md；将部署 README 补充到首次接手 Agent 可直接执行的程度，说明项目 Skills 的源目录与安装位置、MCP 客户端配置和验证命令；将 021 布局消费与仓库部署引导两个里程碑完成归档。",
+          "milestoneIds": [
+            "repository-onboarding-and-deployment"
+          ],
+          "acceptanceCriteria": [
+            "项目根 .SuperworkIgnore 明确允许 README.md；加载器按其声明抑制根目录项诊断，不再硬编码 README 特例；未被 SuperworkIgnore 声明的额外根目录项仍会触发诊断。",
+            "README 提供完整的本地部署步骤、生产构建与启动、项目 Skill 源位置和安装路径/命令、019 MCP 的 Codex 配置与验证方法。",
+            "Superwork 项目地图无错误和警告，完整登记测试全部通过。",
+            "两个现有当前里程碑均通过 complete_project_milestone 收尾并保存到 main。",
+            "本版本发布 Tag 为 alpha-2.15，远端 Tag 指向本次发布候选提交。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "interface",
+              "domainId": "project-data",
+              "id": "superwork-mcp-api"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "project-data"
+            },
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID cc6f30a8-11ae-4b55-afce-ab0b22fb749b"
+          ]
+        },
+        {
+          "id": "finalize-workspace-layout-milestone",
+          "title": "验收并收尾树形工作区布局里程碑",
+          "details": "为已从 021 消费树形工作区布局的工作执行项目登记的 WorkspaceLayout 测试，再通过里程碑门禁完成归档。",
+          "milestoneIds": [
+            "021-workspace-layout-consumption"
+          ],
+          "acceptanceCriteria": [
+            "019 当前工作台继续通过项目登记的 WorkspaceLayout 里程碑测试。",
+            "该里程碑通过 complete_project_milestone 收尾并保存到 main。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 4219a221-9c2c-4fa8-bb66-756503706956",
+            "里程碑本机验收通过。Run ID 43185362-d56e-4a28-bcbe-8f08578d587e"
+          ]
+        }
+      ]
     }
   }
 }

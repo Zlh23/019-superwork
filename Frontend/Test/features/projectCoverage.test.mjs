@@ -43,6 +43,12 @@ superworkTest(
     assert.deepEqual(environment.domainIds, ["agent-skills"]);
     assert.match(environment.introduction, /外部 Agent 工作环境/u);
     assert.ok(readdirSync(path.join(projectRoot, "Agent/src/AgentSkills"), { withFileTypes: true }).some(entry => entry.isDirectory()));
+    const onboarding = readFileSync(path.join(projectRoot, "README.md"), "utf8");
+    assert.match(onboarding, /Agent\/src\/AgentSkills/u);
+    assert.match(onboarding, /\.agents\/skills/u);
+    assert.match(onboarding, /codex mcp add 019-superwork --url http:\/\/127\.0\.0\.1:9664\/api\/mcp/u);
+    assert.match(onboarding, /codex mcp list/u);
+    assert.match(readFileSync(path.join(projectRoot, ".SuperworkIgnore"), "utf8"), /^README\.md$/mu);
   },
 );
 
