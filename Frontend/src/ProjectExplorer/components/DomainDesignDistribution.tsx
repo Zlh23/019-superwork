@@ -41,11 +41,16 @@ export function DesignDistribution({
   const [rows, setRows] = useState<number[]>([]);
   const groupKey = groups.map((group) => `${group.id}:${group.title}`).join("\u0000");
   const items = computeItems(groups);
+  const itemsRef = useRef(items);
   const sourceFileKey = items.flatMap(item => item.stats.map(file => `${item.id}:${file.path}`)).join("\u0000");
 
   useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
     if (!onSelectSourceFile) return;
-    const unregister = items.flatMap(item => item.stats.map(file =>
+    const unregister = itemsRef.current.flatMap(item => item.stats.map(file =>
       registerHoverProxyAction(item.id, file.path, () => onSelectSourceFile(item.id, file.path))
     ));
     return () => unregister.forEach(dispose => dispose());

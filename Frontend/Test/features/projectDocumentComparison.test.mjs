@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { GET } from "../../../Backend/src/http/routes/project/document-comparison/route.ts";
@@ -29,27 +29,20 @@ superworkTest(
     const projectsRoot = await mkdtemp(path.join(os.tmpdir(), "superwork-document-snapshot-"));
     const projectKey = `snapshot-${randomUUID()}`;
     const fixtureRoot = path.join(projectsRoot, projectKey);
-    const fakeBin = path.join(projectsRoot, "bin");
     const oldRoot = process.env.SUPERWORK_PROJECTS_ROOT;
-    const oldPath = process.env.PATH;
     const oldFetch = globalThis.fetch;
+    const oldRunner = process.env.SUPERWORK_GIT_RUNNER;
+    const oldFake = process.env.SUPERWORK_GIT_FAKE;
     const commit = "a".repeat(40);
     await cp(path.join(projectRoot, ".Superwork"), path.join(fixtureRoot, ".Superwork"), { recursive: true });
-    await mkdir(fakeBin, { recursive: true });
-    const gitScript = [
-      "#!/bin/sh",
-      'case "$*" in',
-      "  *\"remote get-url origin\"*) printf '%s\\n' 'git@github.com:owner/repo.git' ;;",
-      `  *\"ls-remote --tags origin\"*) printf '%s\\n' '${commit} refs/tags/alpha-1.0' ;;`,
-      '  *\"cat-file -e\"*) exit 1 ;;',
-      "  *) exit 1 ;;",
-      "esac",
-      "",
-    ].join("\n");
-    const gitPath = path.join(fakeBin, "git");
-    await import("node:fs/promises").then(({ writeFile }) => writeFile(gitPath, gitScript, { mode: 0o755 }));
     process.env.SUPERWORK_PROJECTS_ROOT = projectsRoot;
-    process.env.PATH = `${fakeBin}${path.delimiter}${oldPath || ""}`;
+    process.env.SUPERWORK_GIT_RUNNER = path.join(projectRoot, "Frontend/Test/support/fakeGitRunner.mjs");
+    process.env.SUPERWORK_GIT_FAKE = JSON.stringify({
+      remote: "git@github.com:owner/repo.git\n",
+      refs: `${commit} refs/tags/alpha-1.0\n`,
+      failCatFile: true,
+      delegate: false,
+    });
     const historicalFiles = await readJsonFiles(path.join(fixtureRoot, ".Superwork"));
     const historicalRoadmap = JSON.parse(historicalFiles.get("roadmap.json"));
     historicalRoadmap.roadmap.milestones[0].status = "in_progress";
@@ -66,8 +59,10 @@ superworkTest(
       globalThis.fetch = oldFetch;
       if (oldRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
       else process.env.SUPERWORK_PROJECTS_ROOT = oldRoot;
-      if (oldPath === undefined) delete process.env.PATH;
-      else process.env.PATH = oldPath;
+      if (oldRunner === undefined) delete process.env.SUPERWORK_GIT_RUNNER;
+      else process.env.SUPERWORK_GIT_RUNNER = oldRunner;
+      if (oldFake === undefined) delete process.env.SUPERWORK_GIT_FAKE;
+      else process.env.SUPERWORK_GIT_FAKE = oldFake;
       await rm(projectsRoot, { recursive: true, force: true });
     });
 

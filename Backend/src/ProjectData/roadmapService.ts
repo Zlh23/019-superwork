@@ -1,13 +1,11 @@
-import { execFile } from "node:child_process";
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { loadSuperworkProject, resolveProjectDirectory } from "./localWorkspaceData";
 import { emptyRoadmapDocument, parseRoadmapDocument, type RoadmapDocument } from "./roadmapContract";
+import { runGit } from "./gitRunner";
 
 const ROADMAP_PATH = ".Superwork/roadmap.json";
 const MAX_ROADMAP_BYTES = 10 * 1024 * 1024;
-const execFileAsync = promisify(execFile);
 const queues = new Map<string, Promise<unknown>>();
 const versionCache = new Map<string, Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>();
 const versionRequests = new Map<string, Promise<Awaited<ReturnType<typeof fetchGitHubLaunchVersions>>>>();
@@ -173,7 +171,7 @@ function githubRepository(remote: string): { owner: string; repo: string } | nul
 }
 
 async function git(projectDir: string, args: string[]) {
-  return execFileAsync("git", ["-C", projectDir, ...args], { encoding: "utf8", timeout: 12_000, maxBuffer: 4 * 1024 * 1024 });
+  return runGit(projectDir, args);
 }
 
 async function fetchGitHubTagRefs(projectKey: string) {

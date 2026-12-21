@@ -52,7 +52,7 @@ test('Frontend and Backend communicate through HTTP; only DTO types cross the so
   assert.ok(layout.some(file => /useDocumentFocus/.test(file.source)), 'WorkspaceLayout owns document navigation');
 
   const apiRouteRoot = path.join(projectRoot, 'Frontend/app/api');
-  const apiRoutes = (await sourceFiles(apiRouteRoot)).filter(file => file.endsWith('/route.ts'));
+  const apiRoutes = (await sourceFiles(apiRouteRoot)).filter(file => path.basename(file) === 'route.ts');
   assert.ok(apiRoutes.length > 0, 'Frontend should expose same-origin API adapters');
   for (const route of await imports(apiRoutes)) {
     assert.match(route.source, /from ["'][^"']*backendProxy["']/u, `${path.relative(projectRoot, route.file)} must delegate to the HTTP proxy`);

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { selectTaskTests, resolveTestReview, ingestTestRun, listProjectTestRuns, readCurrentProjectTestStatus, readProjectTestRun, runProjectTests } from "../../../Backend/src/ProjectValidation/testRunService.ts";
 import { captureTestSourceFingerprints } from "../../../Backend/src/ProjectValidation/testSourceState.ts";
 import { readProjectMap } from "../../../Backend/src/ProjectData/documentWriteService.ts";
@@ -80,15 +81,21 @@ superworkTest(
     const { projectRoot, reportDirectory } = await createFixture(root, key);
     const previousRoot = process.env.SUPERWORK_PROJECTS_ROOT;
     const previousPath = process.env.PATH;
+    const previousRunner = process.env.SUPERWORK_GIT_RUNNER;
+    const previousFake = process.env.SUPERWORK_GIT_FAKE;
     t.after(async () => {
       process.env.PATH = previousPath;
+      if (previousRunner === undefined) delete process.env.SUPERWORK_GIT_RUNNER;
+      else process.env.SUPERWORK_GIT_RUNNER = previousRunner;
+      if (previousFake === undefined) delete process.env.SUPERWORK_GIT_FAKE;
+      else process.env.SUPERWORK_GIT_FAKE = previousFake;
       if (previousRoot === undefined) delete process.env.SUPERWORK_PROJECTS_ROOT;
       else process.env.SUPERWORK_PROJECTS_ROOT = previousRoot;
       await rm(reportDirectory, { recursive: true, force: true });
       await rm(root, { recursive: true, force: true });
     });
     process.env.SUPERWORK_PROJECTS_ROOT = root;
-    const gitBinary = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const gitBinary = process.platform === "win32" ? "git.exe" : execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const git = (args, cwd = projectRoot) => execFileSync(gitBinary, args, { cwd, encoding: "utf8" }).trim();
     const bare = path.join(root, "remote.git");
     git(["init", "--quiet", "--bare", bare], root);
@@ -104,16 +111,8 @@ superworkTest(
     git(["-c", "user.email=fixture@example.invalid", "-c", "user.name=Fixture", "commit", "--quiet", "-m", "Release candidate"]);
     git(["config", "user.email", "fixture@example.invalid"]);
     git(["config", "user.name", "Fixture"]);
-    const bin = path.join(root, "bin");
-    await mkdir(bin);
-    await writeFile(path.join(bin, "git"), [
-      "#!/bin/sh",
-      'case "$*" in',
-      '  *"remote get-url origin"*) printf "%s\\n" "https://github.com/owner/repo.git" ;;',
-      `  *) exec "${gitBinary}" "$@" ;;`,
-      "esac",
-    ].join("\n"), { mode: 0o755 });
-    process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
+    process.env.SUPERWORK_GIT_RUNNER = fileURLToPath(new URL("../support/fakeGitRunner.mjs", import.meta.url));
+    process.env.SUPERWORK_GIT_FAKE = JSON.stringify({ remote: "https://github.com/owner/repo.git\n", delegate: true });
 
     const result = await publishProjectRelease(key);
     assert.equal(result.tag, "alpha-2.10");

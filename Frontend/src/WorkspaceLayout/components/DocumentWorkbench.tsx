@@ -81,18 +81,19 @@ export function DocumentWorkbench({initialProjects,initialListError=""}:Props) {
 function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const workspace=useProjectWorkspace(initialProjects,initialListError);
   const payload=workspace.project;
-  const [testStatus,setTestStatus]=useState<CurrentTestStatus|null>(null);
+  const [testStatusState,setTestStatusState]=useState<{projectKey:string;status:CurrentTestStatus|null}|null>(null);
   useEffect(()=>{
     const projectKey=workspace.selected;
-    if(!projectKey){setTestStatus(null);return;}
+    if(!projectKey) return;
     const controller=new AbortController();
     void fetch("/api/test-runs/current?"+new URLSearchParams({projectKey}),{signal:controller.signal})
       .then(response=>{if(!response.ok)throw new Error("测试状态读取失败");return response.json() as Promise<CurrentTestStatus>;})
-      .then(value=>{if(!controller.signal.aborted)setTestStatus(value);})
-      .catch(()=>{if(!controller.signal.aborted)setTestStatus(null);});
+      .then(value=>{if(!controller.signal.aborted)setTestStatusState({projectKey,status:value});})
+      .catch(()=>{if(!controller.signal.aborted)setTestStatusState({projectKey,status:null});});
     return ()=>controller.abort();
   },[workspace.selected,workspace.testRunsRevision]);
-  const scopedEnvironments=payload?.environments || [];
+  const testStatus=workspace.selected&&testStatusState?.projectKey===workspace.selected?testStatusState.status:null;
+  const scopedEnvironments=useMemo(()=>payload?.environments ?? [],[payload?.environments]);
   const featureTestIndicators=useMemo(()=>testStatus
     ? deriveTestStatusIndicators(testStatus.ownedTests??[],testStatus.cases,scopedEnvironments)
     : {features:new Map(),domains:new Map(),environments:new Map()},[scopedEnvironments,testStatus]);

@@ -202,8 +202,16 @@ test("源码路径越界或指向根目录外的符号链接时拒绝读取", as
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));
   await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "../../etc/passwd" }), /源码不在任何受管理的 Domain 源码清单中/);
-  await symlink("/etc/passwd", path.join(root, "Frontend/src/SnakeGameUI/escape.mjs"));
-  await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /源码不在任何受管理的 Domain 源码清单中/);
+  if (process.platform === "win32") {
+    const outside = await mkdtemp(path.join(os.tmpdir(), "superwork-outside-source-"));
+    t.after(() => rm(outside, { recursive: true, force: true }));
+    await writeFile(path.join(outside, "escape.mjs"), "export {};\n");
+    await symlink(outside, path.join(root, "Frontend/src/SnakeGameUI/escaped"), "junction");
+    await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escaped/escape.mjs" }), /源码不在任何受管理的 Domain 源码清单中/);
+  } else {
+    await symlink("/etc/passwd", path.join(root, "Frontend/src/SnakeGameUI/escape.mjs"));
+    await assert.rejects(readProjectSource({ root, projectName: "Test Snake", path: "Frontend/src/SnakeGameUI/escape.mjs" }), /源码不在任何受管理的 Domain 源码清单中/);
+  }
 });
 
 test("项目原生测试目录和同目录测试文件不触发结构警告", async t => {

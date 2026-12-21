@@ -47,8 +47,12 @@ async function copySuperworkUnderCatalog() {
   const projectKey = "019-superwork";
   const root = path.join(catalog, projectKey);
   const projectRoot = path.resolve(process.cwd(), "..");
+  const ignored = new Set(["node_modules", ".next", "test-results", ".git"]);
   await Promise.all([".Superwork", "Frontend", "Backend", "Agent"].map(item =>
-    cp(path.join(projectRoot, item), path.join(root, item), { recursive: true }),
+    cp(path.join(projectRoot, item), path.join(root, item), {
+      recursive: true,
+      filter: source => !path.relative(projectRoot, source).split(path.sep).some(part => ignored.has(part)),
+    }),
   ));
   return { catalog, projectKey, root };
 }

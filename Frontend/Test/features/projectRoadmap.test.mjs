@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   applyProjectRoadmapPatch,
@@ -61,6 +62,19 @@ async function useFixture(t, name, projectKey = "fixture") {
     await rm(root, { recursive: true, force: true });
   });
   return { root, projectKey, projectDir: path.join(root, projectKey) };
+}
+
+function useFakeGit(t, config) {
+  const previousRunner = process.env.SUPERWORK_GIT_RUNNER;
+  const previousFake = process.env.SUPERWORK_GIT_FAKE;
+  process.env.SUPERWORK_GIT_RUNNER = fileURLToPath(new URL("../support/fakeGitRunner.mjs", import.meta.url));
+  process.env.SUPERWORK_GIT_FAKE = JSON.stringify(config);
+  t.after(() => {
+    if (previousRunner === undefined) delete process.env.SUPERWORK_GIT_RUNNER;
+    else process.env.SUPERWORK_GIT_RUNNER = previousRunner;
+    if (previousFake === undefined) delete process.env.SUPERWORK_GIT_FAKE;
+    else process.env.SUPERWORK_GIT_FAKE = previousFake;
+  });
 }
 
 test("Roadmap JSON Patch preserves the structured contract and serializes concurrent edits", async t => {
@@ -174,31 +188,19 @@ test("Roadmap read returns an empty structured document when .Superwork is absen
 });
 
 test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", async t => {
-  const { root } = await useFixture(t, "launch-plan");
-  const bin = path.join(root, "bin");
-  const previousPath = process.env.PATH;
+  await useFixture(t, "launch-plan");
   const previousFetch = globalThis.fetch;
   const commit = "a".repeat(40);
-  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
-  await mkdir(bin);
-  const script = [
-    "#!/bin/sh",
-    'case "$*" in',
-    "  *\"remote get-url origin\"*) printf '%s\\n' 'git@github.com:owner/repo.git' ;;",
-    `  *"ls-remote --tags origin"*) printf '%s\\n' '${commit} refs/tags/v1.2.0' ;;`,
-    '  *"cat-file -e"*) exit 1 ;;',
-    "  *) exit 1 ;;",
-    "esac",
-    "",
-  ].join("\n");
-  await writeFile(path.join(bin, "git"), script, "utf8");
-  await chmod(path.join(bin, "git"), 0o755);
+  useFakeGit(t, {
+    remote: "git@github.com:owner/repo.git\n",
+    refs: `${commit} refs/tags/v1.2.0\n`,
+    failCatFile: true,
+    delegate: false,
+  });
   const snapshot = { ...initialDocument, launchPlans: { current: { ...initialDocument.launchPlans.current, overview: "Version 1.2.0 snapshot" } } };
   globalThis.fetch = async () => new Response(JSON.stringify(snapshot), { status: 200, headers: { "content-type": "application/json" } });
   t.after(async () => {
     globalThis.fetch = previousFetch;
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
   });
 
   const versions = await listGitHubLaunchVersions("fixture", true);
@@ -216,8 +218,6 @@ test("Launch Plan reads the structured JSON snapshot from a GitHub Tag commit", 
 
 test("Published Tag keeps its completed milestones while the next local Plan drops them", async t => {
   const { root, projectKey, projectDir } = await useFixture(t, "release-archive", "fixture-release-archive");
-  const bin = path.join(root, "bin");
-  const previousPath = process.env.PATH;
   const previousFetch = globalThis.fetch;
   const refs = path.join(root, "refs");
   const commit = "b".repeat(40);
@@ -233,22 +233,10 @@ test("Published Tag keeps its completed milestones while the next local Plan dro
   const roadmap = path.join(projectDir, ".Superwork", "roadmap.json");
   await writeFile(roadmap, JSON.stringify(snapshot));
   await writeFile(refs, "");
-  await mkdir(bin);
-  const script = [
-    "#!/bin/sh",
-    'case "$*" in',
-    '  *"remote get-url origin"*) printf "%s\\n" "git@github.com:owner/repo.git" ;;',
-    `  *"ls-remote --tags origin"*) cat "${refs}" ;;`,
-    "  *) exit 1 ;;",
-    "esac",
-  ].join("\n");
-  await writeFile(path.join(bin, "git"), script, { mode: 0o755 });
-  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
+  useFakeGit(t, { remote: "git@github.com:owner/repo.git\n", refsFile: refs, delegate: false });
   globalThis.fetch = async () => new Response(JSON.stringify(snapshot));
   t.after(() => {
     globalThis.fetch = previousFetch;
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
   });
 
   await assert.rejects(finalizeProjectRelease(projectKey, tag, commit), /尚未指向发布提交/u);
@@ -269,26 +257,16 @@ test("Published Tag keeps its completed milestones while the next local Plan dro
 });
 
 test("default history lookup reads one prior Tag summary; older Tags have no plans read until selected", async t => {
-  const { root, projectKey } = await useFixture(t, "previous-launch-tag", "fixture-previous-tags");
-  const bin = path.join(root, "bin");
-  const previousPath = process.env.PATH;
+  const { projectKey } = await useFixture(t, "previous-launch-tag", "fixture-previous-tags");
   const previousFetch = globalThis.fetch;
   const commits = { "alpha-1.8": "8".repeat(40), "alpha-1.9": "9".repeat(40), "alpha-1.4": "4".repeat(40) };
-  process.env.PATH = `${bin}${path.delimiter}${previousPath || ""}`;
-  await mkdir(bin);
   const refs = Object.entries(commits).map(([tag, commit]) => `${commit} refs/tags/${tag}`).join("\n");
-  const script = [
-    "#!/bin/sh",
-    'case "$*" in',
-    "  *\"remote get-url origin\"*) printf '%s\\n' 'git@github.com:owner/repo.git' ;;",
-    `  *"ls-remote --tags origin"*) printf '%s\\n' '${refs}' ;;`,
-    '  *"cat-file -e"*) exit 1 ;;',
-    "  *) exit 1 ;;",
-    "esac",
-    "",
-  ].join("\n");
-  await writeFile(path.join(bin, "git"), script, "utf8");
-  await chmod(path.join(bin, "git"), 0o755);
+  useFakeGit(t, {
+    remote: "git@github.com:owner/repo.git\n",
+    refs: `${refs}\n`,
+    failCatFile: true,
+    delegate: false,
+  });
   let fetchCalls = 0;
   globalThis.fetch = async () => {
     fetchCalls++;
@@ -296,8 +274,6 @@ test("default history lookup reads one prior Tag summary; older Tags have no pla
   };
   t.after(async () => {
     globalThis.fetch = previousFetch;
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
   });
 
   const previous = await listPreviousGitHubLaunchVersion(projectKey, "alpha-2.0");

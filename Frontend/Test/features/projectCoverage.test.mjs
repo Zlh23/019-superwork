@@ -114,7 +114,7 @@ superworkTest(
       const relative = `Agent/src/AgentSkills/${directory.name}/SKILL.md`;
       const contents = readFileSync(path.join(projectRoot, relative), "utf8");
       assert.ok(contents.trim(), `${relative} is non-empty`);
-      assert.match(contents, /^---\nname: [a-z0-9-]+\ndescription: .+\n---/u, `${relative} has valid Skill metadata`);
+      assert.match(contents.replace(/\r\n/gu, "\n"), /^---\nname: [a-z0-9-]+\ndescription: .+\n---/u, `${relative} has valid Skill metadata`);
     }
 
     const router = readFileSync(path.join(skillRoot, "superwork-flow-router/SKILL.md"), "utf8");

@@ -14,7 +14,7 @@ test("MCP reads stay scoped and ID roadmap edits are atomic", async () => {
     await mkdir(fixture, { recursive: true });
     await cp(path.join(sourceProject, ".Superwork"), path.join(fixture, ".Superwork"), { recursive: true });
     for (const directory of ["Backend", "Frontend", "Agent"]) {
-      await symlink(path.join(sourceProject, directory), path.join(fixture, directory), "dir");
+      await symlink(path.join(sourceProject, directory), path.join(fixture, directory), process.platform === "win32" ? "junction" : "dir");
     }
 
     const [{ registerSuperworkMcpTools }, roadmapMcp, roadmap] = await Promise.all([

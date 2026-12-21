@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -16,9 +16,17 @@ child.once("exit", async (code, signal) => {
     if (signal) process.stderr.write(`Build stopped by ${signal}\n`);
     return;
   }
-  const version = process.env.SUPERWORK_VERSION?.trim();
+  let version = process.env.SUPERWORK_VERSION?.trim();
   if (!version) {
-    process.stderr.write("SUPERWORK_VERSION is missing; refusing to label this build.\n");
+    try {
+      const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+      version = typeof packageJson.version === "string" ? packageJson.version.trim() : "";
+    } catch {
+      version = "";
+    }
+  }
+  if (!version) {
+    process.stderr.write("SUPERWORK_VERSION is missing and package.json has no version; refusing to label this build.\n");
     process.exitCode = 1;
     return;
   }

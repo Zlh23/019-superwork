@@ -1,10 +1,8 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { findGitHubLaunchVersion, findPreviousGitHubLaunchVersion } from "./roadmapService";
 import { resolveProjectDirectory } from "./localWorkspaceData";
 import type { ProjectGraph, SuperworkEnvironment, SuperworkProjectData } from "./localWorkspaceContract";
+import { runGit } from "./gitRunner";
 
-const execFileAsync = promisify(execFile);
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 
 export type ProjectDocumentComparisonSnapshot = {
@@ -17,20 +15,18 @@ export type ProjectDocumentComparisonSnapshot = {
 async function readHistoricalDocument(projectDirectory: string, repository: string, commit: string, relativePath: string, optional = false): Promise<unknown | null> {
   let existsLocally = false;
   try {
-    await execFileAsync("git", ["-C", projectDirectory, "cat-file", "-e", `${commit}^{commit}`], { timeout: 12_000 });
+    await runGit(projectDirectory, ["cat-file", "-e", `${commit}^{commit}`]);
     existsLocally = true;
   } catch { /* Fetch the immutable tag blob from GitHub below. */ }
 
   let raw: string;
   if (existsLocally) {
-    try { await execFileAsync("git", ["-C", projectDirectory, "cat-file", "-e", `${commit}:${relativePath}`], { timeout: 12_000 }); }
+    try { await runGit(projectDirectory, ["cat-file", "-e", `${commit}:${relativePath}`]); }
     catch (error) {
       if (optional) return null;
       throw new Error(`历史 Tag 缺少 ${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
     }
-    const result = await execFileAsync("git", ["-C", projectDirectory, "show", `${commit}:${relativePath}`], {
-      encoding: "utf8", timeout: 12_000, maxBuffer: MAX_DOCUMENT_BYTES,
-    });
+    const result = await runGit(projectDirectory, ["show", `${commit}:${relativePath}`], { maxBuffer: MAX_DOCUMENT_BYTES });
     raw = result.stdout;
   } else {
     const repositoryPath = repository.replace(/^github\.com\//u, "");

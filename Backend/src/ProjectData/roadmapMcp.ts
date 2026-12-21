@@ -5,10 +5,7 @@ import { projectMilestoneSchema, launchPlanTaskSchema } from "./roadmapContract"
 import { runAcceptanceGate, runProjectTests } from "../ProjectValidation/testRunService";
 import type { TestRunReport } from "../ProjectValidation/testRunContract";
 import { resolveProjectDirectory } from "./localWorkspaceData";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runGit } from "./gitRunner";
 const projectsSavingCheckpoint = new Set<string>();
 
 export async function completeTaskWithTestReport(projectKey: string, taskId: string, report: TestRunReport) {
@@ -84,7 +81,7 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
         const tasks = document.launchPlans.current.tasks.filter(task => task.milestoneIds.includes(milestoneId));
         if (!tasks.length || tasks.some(task => task.status !== "completed")) throw new RoadmapError("必须先完成里程碑的所有任务");
         projectDir = await resolveProjectDirectory(projectKey);
-        const branch = (await execFileAsync("git", ["branch", "--show-current"], { cwd: projectDir })).stdout.trim();
+        const branch = (await runGit(projectDir, ["branch", "--show-current"])).stdout.trim();
         if (!branch) throw new RoadmapError("无法确定当前 Git 分支");
         const report = await runAcceptanceGate(projectKey, { kind: "milestone", id: milestoneId });
         if (report.state !== "passed") {
@@ -94,26 +91,26 @@ export function registerProjectRoadmapMcpTools(server: McpServer): void {
           { op: "update_milestone", milestoneId, fields: { status: "completed" } },
         ], { allowCompletion: true, completionEvidence: `里程碑本机验收通过。Run ID ${report.runId}` });
         previousStatus = milestone.status;
-        await execFileAsync("git", ["add", "-A", "--", "."], { cwd: projectDir });
-        await execFileAsync("git", ["commit", "-m", milestone.title], { cwd: projectDir });
-        const commit = (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: projectDir })).stdout.trim();
+        await runGit(projectDir, ["add", "-A", "--", "."]);
+        await runGit(projectDir, ["commit", "-m", milestone.title]);
+        const commit = (await runGit(projectDir, ["rev-parse", "HEAD"])).stdout.trim();
         createdCommit = commit;
-        await execFileAsync("git", ["push", "--no-follow-tags", "origin", `HEAD:refs/heads/${branch}`], { cwd: projectDir });
-        const remote = (await execFileAsync("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`], { cwd: projectDir })).stdout.trim().split(/\s+/u)[0];
+        await runGit(projectDir, ["push", "--no-follow-tags", "origin", `HEAD:refs/heads/${branch}`]);
+        const remote = (await runGit(projectDir, ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`])).stdout.trim().split(/\s+/u)[0];
         if (remote !== commit) throw new RoadmapError("GitHub 分支未指向本次里程碑提交");
         return result({ milestoneId, status: "completed", runId: report.runId, summary: report.summary, commit, branch });
       } catch (error) {
         const rollbackErrors = [];
         if (createdCommit && projectDir) {
           try {
-            const head = (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: projectDir })).stdout.trim();
-            if (head === createdCommit) await execFileAsync("git", ["reset", "--soft", "HEAD^"], { cwd: projectDir });
+            const head = (await runGit(projectDir, ["rev-parse", "HEAD"])).stdout.trim();
+            if (head === createdCommit) await runGit(projectDir, ["reset", "--soft", "HEAD^"]);
           } catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
         }
         if (previousStatus && projectDir) {
           try {
             await applyProjectRoadmapPatch(projectKey, [{ op: "update_milestone", milestoneId, fields: { status: previousStatus } }]);
-            await execFileAsync("git", ["add", "--", ".Superwork/roadmap.json"], { cwd: projectDir });
+            await runGit(projectDir, ["add", "--", ".Superwork/roadmap.json"]);
           } catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
         }
         return errorResult(rollbackErrors.length
