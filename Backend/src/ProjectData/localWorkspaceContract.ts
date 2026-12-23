@@ -1,6 +1,7 @@
 import type { ParsedInterfaceContract } from "./interfaceContract";
 
 export type SuperworkDomainSourceFile = { path: string; lineCount: number };
+export type ProjectWorkflowGuide = { id: string; title: string; descriptionMarkdown: string };
 export type SuperworkDataField = { name: string; type: string; required: boolean; description: string };
 export type SuperworkData = {
   id: string;
@@ -122,7 +123,7 @@ export type DeploymentConfig = {
   launchMarkdown: string;
 };
 export type SuperworkProjectData = {
-  project: { id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph };
+  project: { id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; workflows: ProjectWorkflowGuide[]; projectGraph: ProjectGraph };
   environments: SuperworkEnvironment[];
   testCatalog?: TestCatalog;
   testCatalogError?: string;

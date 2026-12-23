@@ -546,8 +546,14 @@ test("项目初始化和文档补丁可在没有 AGENTS.md 的目录中完成", 
   assert.deepEqual(initialized.diagnostics, { errors: 0, warnings: 0 });
   const patch = await applyProjectPatch(projectKey, [{
     op: "set_field", target: { kind: "project", id: "project" }, field: "purposeMarkdown", value: "Updated model.",
+  }, {
+    op: "set_field", target: { kind: "project", id: "project" }, field: "workflows", value: [
+      { id: "start-here", title: "Quick start", descriptionMarkdown: "Connect the local workbench." },
+    ],
   }]);
   assert.deepEqual(patch.diagnostics, { errors: [], warnings: [] });
-  assert.equal((await loadSuperworkProject({ root })).project.purposeMarkdown, "Updated model.");
+  const updatedProject = (await loadSuperworkProject({ root })).project;
+  assert.equal(updatedProject.purposeMarkdown, "Updated model.");
+  assert.deepEqual(updatedProject.workflows, [{ id: "start-here", title: "Quick start", descriptionMarkdown: "Connect the local workbench." }]);
   await assert.rejects(readFile(path.join(root, "AGENTS.md")), { code: "ENOENT" });
 });

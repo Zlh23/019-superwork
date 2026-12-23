@@ -30,6 +30,24 @@ test("本地工作区从 Test Snake 描述文件和源码生成页面数据", as
   assert.ok(domain.sourceInventory.some(item => item.path === sourcePath && item.lineCount === source.split(/\r\n?|\n/).length));
 });
 
+test("Project workflow guides load as independent descriptive project data", async t => {
+  const root = await copyTestProject();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const projectPath = path.join(root, ".Superwork/project.json");
+  const projectDocument = JSON.parse(await readFile(projectPath, "utf8"));
+  projectDocument.workflows = [
+    { id: "start-here", title: "Quick start", descriptionMarkdown: "Connect the local workbench and MCP." },
+    { id: "change-project", title: "Change a project", descriptionMarkdown: "Locate a task, implement, and verify." },
+  ];
+  await writeFile(projectPath, JSON.stringify(projectDocument));
+  const snapshot = await loadSuperworkProject({ root, projectName: "Test Snake" });
+  assert.deepEqual(snapshot.project.workflows, projectDocument.workflows);
+
+  projectDocument.workflows.push({ id: "start-here", title: "Duplicate", descriptionMarkdown: "Duplicate ID." });
+  await writeFile(projectPath, JSON.stringify(projectDocument));
+  await assert.rejects(loadSuperworkProject({ root, projectName: "Test Snake" }), /工作流 ID「start-here」重复/u);
+});
+
 test("Environment 按归属加载多个独立部署配置并拒绝旧 dependencies 字段", async t => {
   const root = await copyTestProject();
   t.after(() => rm(root, { recursive: true, force: true }));

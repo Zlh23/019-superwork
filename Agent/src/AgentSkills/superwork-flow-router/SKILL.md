@@ -7,6 +7,12 @@ description: Resumes an existing Superwork project in a new conversation and sel
 
 Use Superwork MCP to read the records needed for the request. When work already has a Plan task, use its scope, acceptance criteria, references, and evidence as shared context. Select the workflow that matches the requested outcome.
 
+## Project workflow descriptions
+
+At the start of each Superwork project engagement, read the project entity and inspect its `workflows` collection. These project-owned workflow descriptions explain how people and Agents use that project; they complement Plan task state and the Agent Skills that define reusable procedures.
+
+When the collection is missing, empty, incomplete for an observed primary project flow, or stale after a behavior/Skill change, proactively create or complete the affected source-grounded descriptions through `superwork-action-document-patch`. Do not wait for a separate request to fill a clear gap. Preserve stable IDs and unaffected entries, and do not invent flows or project behavior that source, project records, or Skills cannot support. Record each guide as a complete procedure with its trigger, ordered steps, actual tools/commands, failure or routing branches, and completion result.
+
 ## Resume from project records
 
 For a new conversation, load `superwork-action-project-context` first. With a known task ID, start with `read_task_context`. For a status question, explanation, discussion, investigation, or report of a defect, read the relevant records and answer in conversation. Read-only requests need no Plan task.
@@ -33,6 +39,7 @@ Before changing project code, confirm a current Plan task attached to a mileston
 - Finish the active milestone and save it to GitHub → `superwork-flow-implementation`, then the milestone checkpoint in `superwork-action-github-delivery`.
 - Publish the current version when the user asks to release it → MCP `publish_project_release`.
 - Coordinate other agents when the user requests collaboration → `superwork-flow-collaboration`.
+- Refresh the MCP connection or installed Skills after changing their 019 sources/configuration → `superwork-action-refresh-mcp-skills`.
 
 ## Compose flows
 

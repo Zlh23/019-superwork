@@ -12,7 +12,7 @@ const projectName = "sample";
 const layoutStyles = readFileSync(new URL("../../../../Frontend/src/WorkspaceLayout/layout.css", import.meta.url), "utf8");
 const documentStyles = readFileSync(new URL("../../../../Frontend/src/ProjectExplorer/documents.css", import.meta.url), "utf8");
 
-function makeSnapshot() {
+function makeSnapshot({ sourceInventory = [{ path: "Sample Environment/src/Workspace/index.ts", lineCount: 8 }], workflows = [] } = {}) {
   const domainId = "workspace-domain";
   const environmentId = "workspace-environment";
   const feature = { id: "feature-a", title: "项目选择行为", prototype: "## 独立验证\n用最小输入验证行为。", prototypeDirectory: ".prototype/workspace-domain/feature-a", prototypeDirectoryExists: false, sections: [
@@ -27,6 +27,7 @@ function makeSnapshot() {
       name: "Sample Project",
       purposeMarkdown: "A sample workbench.",
       startupInstructionsMarkdown: "npm run dev",
+      workflows,
       projectGraph: {
         environments: [{ id: environmentId, name: "Sample Environment" }],
         externalEnvironments: [{ id: "agent", name: "Agent" }],
@@ -45,9 +46,9 @@ function makeSnapshot() {
         environmentId,
         name: "Workspace",
         intro: "Domain 简介。",
-        sourceInventory: [{ path: "Sample Environment/src/Workspace/index.ts", lineCount: 8 }],
+        sourceInventory,
         data: [],
-        features: [feature],
+        features: [feature, { id: "feature-b", title: "静态显示行为", sections: [{ title: "行为", contentMarkdown: "没有额外内容。" }] }],
         interfaces: [iface],
       }],
     }],
@@ -56,7 +57,7 @@ function makeSnapshot() {
   };
 }
 
-async function mountWorkbench(t, query = "") {
+async function mountWorkbench(t, query = "", { sourceInventory, ownedTests = [], workflows = [] } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: `http://localhost/?project=sample${query}` });
   const style = dom.window.document.createElement("style");
   style.textContent = `${layoutStyles}\n${documentStyles}`;
@@ -87,7 +88,8 @@ async function mountWorkbench(t, query = "") {
   });
   globalThis.fetch = async input => {
     const url = new URL(String(input), "http://localhost/");
-    if (url.pathname === "/api/project") return Response.json(makeSnapshot());
+    if (url.pathname === "/api/project") return Response.json(makeSnapshot({ sourceInventory, workflows }));
+    if (url.pathname === "/api/project/source") return Response.json({ content: "export const value = 1;\n" });
     if (url.pathname === "/api/projects") return Response.json({ projects: [{ id: projectName, name: "Sample Project" }] });
     if (url.pathname === "/api/roadmap" && url.searchParams.has("versions")) return Response.json({ versions: [] });
     if (url.pathname === "/api/roadmap" && url.searchParams.has("tag")) return Response.json({ tag: url.searchParams.get("tag"), commit: "", launchPlan: null, hasSnapshot: false, hasLaunchPlan: false });
@@ -97,6 +99,7 @@ async function mountWorkbench(t, query = "") {
       document: { schemaVersion: 6, roadmap: { milestones: [] }, launchPlans: { current: { summary: "测试计划", overview: "", milestoneIds: [], tasks: [] } } },
     });
     if (url.pathname === "/api/test-runs") return Response.json({ runs: [] });
+    if (url.pathname === "/api/test-runs/current") return Response.json({ ownedTests, cases: [] });
     return Response.json({ error: "Not found" }, { status: 404 });
   };
   const root = createRoot(dom.window.document.getElementById("root"));
@@ -127,12 +130,16 @@ test("A focused Interface opens its shared detail reader", async t => {
   assert.match(dom.window.document.querySelector(".interface-feature-details")?.textContent || "", /ProjectSnapshot/);
 });
 
-test("Reader mode toggles between details and selected source", async t => {
+test("Selecting a source file shows its contents in Details without a Source tab", async t => {
   const { dom, flush } = await mountWorkbench(t);
-  await act(async () => { dom.window.document.querySelector("#workbench-reading-tab-source").click(); await flush(); });
-  assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "source");
-  await act(async () => { dom.window.document.querySelector("#workbench-reading-tab-details").click(); await flush(); });
+  assert.equal(dom.window.document.querySelector("#workbench-reading-tab-source"), null);
+  const sourceFile = dom.window.document.querySelector(".domain-design-source-item[title='Sample Environment/src/Workspace/index.ts']");
+  assert.ok(sourceFile, "source files remain selectable from the Domain view");
+  await act(async () => { sourceFile.click(); await flush(); await flush(); });
   assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "details");
+  assert.ok(new URL(dom.window.location.href).searchParams.get("source"));
+  assert.match(dom.window.document.querySelector(".source-reader")?.textContent || "", /Sample Environment\/src\/Workspace\/index\.ts/);
+  assert.match(dom.window.document.querySelector(".source-reader")?.textContent || "", /export const value = 1/);
 });
 
 test("Feature prototype has its own reader tab and keeps the selected Feature", async t => {
@@ -148,6 +155,92 @@ test("Feature prototype has its own reader tab and keeps the selected Feature", 
   assert.match(dom.window.document.querySelector(".feature-prototype-panel")?.textContent || "", /独立验证/u);
   assert.match(dom.window.document.querySelector(".feature-prototype-panel")?.textContent || "", /尚未创建/u);
   assert.match(dom.window.document.querySelector(".feature-card__title")?.textContent || "", /项目选择行为/u);
+});
+
+test("Reader tabs follow the selected element's available content", async t => {
+  const { dom, flush } = await mountWorkbench(t, "", {
+    ownedTests: [{ id: "feature-test", owner: { kind: "feature", domainId: "workspace-domain", id: "feature-a" } }],
+  });
+  const document = dom.window.document;
+  assert.ok(document.querySelector("#workbench-reading-tab-details"));
+  assert.equal(document.querySelector("#workbench-reading-tab-source"), null);
+  assert.equal(document.querySelector("#workbench-reading-tab-tests"), null, "tests stay hidden until a matching Feature is selected");
+
+  const prototypeFeature = [...document.querySelectorAll(".feature-card")].find(card => card.textContent.includes("项目选择行为"));
+  await act(async () => { prototypeFeature.querySelector(".feature-card__title").click(); await flush(); await flush(); });
+  assert.ok(document.querySelector("#workbench-reading-tab-prototype"));
+  assert.ok(document.querySelector("#workbench-reading-tab-tests"));
+  await act(async () => { document.querySelector("#workbench-reading-tab-tests").click(); await flush(); });
+  assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "tests");
+
+  const plainFeature = [...document.querySelectorAll(".feature-card")].find(card => card.textContent.includes("静态显示行为"));
+  await act(async () => { plainFeature.querySelector(".feature-card__title").click(); await flush(); await flush(); });
+  assert.equal(document.querySelector("#workbench-reading-tab-prototype"), null);
+  assert.equal(document.querySelector("#workbench-reading-tab-tests"), null);
+  assert.equal(new URL(dom.window.location.href).searchParams.get("reader"), "details");
+  assert.equal(document.querySelector("#workbench-reading-tab-details").getAttribute("aria-selected"), "true");
+});
+
+test("Source content is not shown until a file is selected", async t => {
+  const { dom, flush } = await mountWorkbench(t, "", { sourceInventory: [] });
+  await act(async () => { await flush(); await flush(); });
+  assert.equal(dom.window.document.querySelector("#workbench-reading-tab-source"), null);
+  assert.equal(dom.window.document.querySelector(".source-reader"), null);
+  assert.ok(dom.window.document.querySelector("#workbench-reading-tab-details"));
+});
+
+test("Project explanation opens a resizable workflow guide overlay with a fixed close control", async t => {
+  const workflows = [
+    { id: "start-here", title: "第一次启动", descriptionMarkdown: "安装依赖并连接本地 MCP。" },
+    { id: "change-project", title: "开始项目工作", descriptionMarkdown: "先定位任务，再实现和验证。" },
+  ];
+  const { dom, flush } = await mountWorkbench(t, "", { workflows });
+  const root = dom.window.document.querySelector(".workbench-root");
+  const split = dom.window.document.querySelector(".workbench-split");
+  const middle = dom.window.document.querySelector(".workbench-middle");
+  const rect = (left, top, right, bottom) => ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON: () => ({}) });
+  root.getBoundingClientRect = () => rect(0, 0, 1200, 700);
+  split.getBoundingClientRect = () => rect(20, 30, 1180, 680);
+  middle.getBoundingClientRect = () => rect(400, 30, 650, 680);
+
+  const trigger = dom.window.document.querySelector(".project-graph__purpose-trigger");
+  assert.ok(trigger);
+  assert.equal(trigger.textContent, "项目说明");
+  assert.equal(trigger.hasAttribute("title"), false, "the toggle has no native hover tooltip");
+  assert.match(layoutStyles, /\.project-graph__purpose-trigger \{[^}]*width:88px;height:34px/);
+  assert.match(layoutStyles, /\.project-workflow-overlay__purpose,\.project-workflow-overlay__list,\.project-workflow-overlay__description \{[^}]*border:0;border-radius:0;background:transparent/);
+  await act(async () => { trigger.click(); await flush(); });
+  const overlay = dom.window.document.querySelector(".project-workflow-overlay");
+  assert.ok(overlay);
+  assert.equal(overlay.getAttribute("role"), "dialog");
+  assert.equal(overlay.style.left, "20px");
+  assert.equal(overlay.style.width, "630px", "overlay spans the Project and Domain columns");
+  const close = dom.window.document.querySelector(".project-graph__purpose-trigger");
+  assert.equal(close, trigger, "the same button node remains in place across both states");
+  assert.equal(close.parentElement, root, "the toggle is rendered as an overlay sibling at workbench root level");
+  assert.match(layoutStyles, /\.project-graph__purpose-trigger \{position:absolute;z-index:31;/, "the root-level toggle stacks above the workflow overlay");
+  assert.equal(close.textContent, "关闭");
+  assert.equal(close.hasAttribute("title"), false, "the close state also has no native hover tooltip");
+  assert.equal(close.getAttribute("aria-expanded"), "true");
+  assert.ok(close.compareDocumentPosition(overlay.querySelector(".project-workflow-overlay__purpose h2")) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "project purpose appears after the fixed toggle button");
+  const separators = [...overlay.querySelectorAll('[role="separator"]')];
+  assert.equal(separators.length, 2, "021 resizable splits provide both the horizontal and vertical dividers");
+  assert.ok(separators.every(separator => separator.getAttribute("aria-label")), "both dividers have accessible labels");
+  assert.match(overlay.querySelector(".project-workflow-overlay__purpose")?.textContent || "", /A sample workbench\./);
+  assert.equal(overlay.querySelector(".project-workflow-overlay__list h2")?.textContent, "工作流说明");
+  assert.deepEqual([...overlay.querySelectorAll(".project-workflow-overlay__item")].map(item => item.textContent), ["第一次启动", "开始项目工作"]);
+  assert.match(overlay.querySelector(".project-workflow-overlay__description")?.textContent || "", /安装依赖并连接本地 MCP。/);
+
+  await act(async () => { overlay.querySelectorAll(".project-workflow-overlay__item")[1].click(); await flush(); });
+  assert.match(overlay.querySelector(".project-workflow-overlay__description")?.textContent || "", /先定位任务，再实现和验证。/);
+  await act(async () => { close.click(); await flush(); });
+  assert.equal(dom.window.document.querySelector(".project-workflow-overlay"), null, "the close control dismisses the overlay from its top-left entry position");
+  assert.equal(dom.window.document.querySelector(".project-graph__purpose-trigger"), trigger, "the entry stays in the exact same DOM position when closed");
+  assert.equal(trigger.textContent, "项目说明");
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  await act(async () => { trigger.click(); await flush(); });
+  await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape" })); await flush(); });
+  assert.equal(dom.window.document.querySelector(".project-workflow-overlay"), null);
 });
 
 test("Roadmap and document reader remain mounted in resizable stacked panes", async t => {
@@ -184,8 +277,11 @@ test("Roadmap and document reader remain mounted in resizable stacked panes", as
   const detailScroller = document.querySelector(".feature-details");
   assert.ok(detailScroller, "the default details mode renders its scrollable root");
   assert.match(layoutStyles, /\.feature-details\s*\{[^}]*overflow:auto/s, "details mode keeps scrolling inside the detail root");
-  await act(async () => { document.querySelector("#workbench-reading-tab-source").click(); await flush(); });
-  assert.equal(document.querySelector("#workbench-reading-tab-source").getAttribute("aria-selected"), "true");
+  const sourceFile = document.querySelector(".domain-design-source-item[title='Sample Environment/src/Workspace/index.ts']");
+  assert.ok(sourceFile);
+  await act(async () => { sourceFile.click(); await flush(); await flush(); });
+  assert.equal(document.querySelector("#workbench-reading-tab-details").getAttribute("aria-selected"), "true");
+  assert.ok(document.querySelector(".source-reader"));
   assert.equal(document.querySelector(".workbench-reader-pane"), reader, "reader mode changes do not unmount either region");
   assert.equal(dom.window.getComputedStyle(reader).flexGrow, "1");
   assert.equal(dom.window.getComputedStyle(reader).width, "100%");

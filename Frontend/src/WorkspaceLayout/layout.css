@@ -15,11 +15,39 @@
 .workbench-environment-diagram--project {flex:1 1 auto;justify-content:center;min-height:0;margin:0;padding:0;}
 .project-graph__viewport {position:relative;display:flex;flex:1 1 0;align-self:stretch;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;overscroll-behavior:contain;container-type:inline-size;}
 .project-graph__context-row {display:grid;flex:0 0 auto;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;width:100%;min-width:0;max-height:34%;overflow:auto;}
+.project-graph__context-row--project {display:flex;align-items:flex-start;max-height:none;overflow:visible;}
+.project-graph__purpose-trigger-anchor {display:inline-flex;flex:0 0 88px;box-sizing:border-box;width:88px;height:34px;visibility:hidden;pointer-events:none;}
+.project-graph__purpose-trigger {position:absolute;z-index:31;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:88px;height:34px;padding:0;border:1px solid #50677a;border-radius:5px;background:#1b2833;color:#cce7fa;font:inherit;font-size:var(--font-body);cursor:pointer;}
+.project-graph__purpose-trigger:hover {background:#263a4a;color:#e6f5ff;}
+.project-graph__purpose-trigger:focus-visible {outline:2px solid #8bc6ed;outline-offset:2px;}
 .project-graph__purpose-card {box-sizing:border-box;min-width:0;margin:0;padding:8px 12px;border:1px solid #467b9e;border-radius:7px;background:#18232c;color:#cbd5e1;}
 .project-graph__purpose-card > h3 {margin:0 0 4px;color:#a8cbe5;font-size: var(--font-subtitle);font-weight:600;line-height:1.35;}
 .project-graph__purpose-content {font-size: var(--font-body);line-height:1.45;}
 .project-graph__purpose-content p {margin:0 0 5px;}
 .project-graph__purpose-content p:last-child {margin-bottom:0;}
+.project-workflow-overlay {position:absolute;z-index:30;box-sizing:border-box;overflow:hidden;padding:10px;border:1px solid #506172;border-radius:8px;background:#11171e;color:#d6dee7;box-shadow:0 12px 38px rgb(0 0 0 / 55%);}
+.project-workflow-overlay__main-split,.project-workflow-overlay__left-split {width:100%;height:100%;min-width:0;min-height:0;gap:8px;}
+.project-workflow-overlay__main-split > *, .project-workflow-overlay__left-split > * {min-width:0;min-height:0;}
+.project-workflow-overlay__purpose,.project-workflow-overlay__list,.project-workflow-overlay__description {box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;overflow:auto;border:0;border-radius:0;background:transparent;padding:10px 12px;}
+.project-workflow-overlay__purpose {display:flex;flex-direction:column;align-items:flex-start;padding-top:46px;}
+.project-workflow-overlay__purpose h2,.project-workflow-overlay__list h2,.project-workflow-overlay__description h2 {margin:0;color:#a8cbe5;font-size:var(--font-subtitle);font-weight:600;line-height:1.4;}
+.project-workflow-overlay__purpose h2 {margin-bottom:6px;}
+.project-workflow-overlay__list h2 {margin-bottom:8px;}
+.project-workflow-overlay__items {display:flex;flex-direction:column;gap:4px;}
+.project-workflow-overlay__item {width:100%;padding:7px 9px;border:1px solid transparent;border-radius:4px;background:transparent;color:#cbd5e1;font:inherit;text-align:left;cursor:pointer;}
+.project-workflow-overlay__item:hover {background:#202b36;color:#edf5fc;}
+.project-workflow-overlay__item[aria-current="true"] {border-color:#3e627c;background:#1d2c38;color:#e4f3ff;}
+.project-workflow-overlay__item:focus-visible,.project-graph__purpose-trigger:focus-visible {outline:2px solid #8bc6ed;outline-offset:1px;}
+.project-workflow-overlay__description {display:flex;flex-direction:column;}
+.project-workflow-overlay__description > h2 {flex:0 0 auto;margin-bottom:8px;}
+.project-workflow-overlay__markdown {flex:1 1 0;min-height:0;overflow:auto;font-size:var(--font-body);line-height:1.55;}
+.project-workflow-overlay__markdown p:first-child {margin-top:0;}
+.project-workflow-overlay__markdown p:last-child {margin-bottom:0;}
+.project-workflow-overlay__empty {color:#9eacba;font-size:var(--font-body);}
+@media (max-width:760px) {
+  .project-workflow-overlay {padding:8px;}
+  .project-workflow-overlay__purpose,.project-workflow-overlay__list,.project-workflow-overlay__description {padding:8px;}
+}
 .project-graph__environment-context h3 {display:flex;align-items:center;gap:6px;}
 .project-graph__environment-deployments {margin-top:9px;color:#aebdcb;font-size:var(--font-caption);line-height:1.4;}
 .project-graph__environment-deployments > h4 {margin:0 0 5px;color:#91a8bd;font-size:var(--font-caption);font-weight:600;}

@@ -40,13 +40,13 @@
       "id": "project-document",
       "title": "项目文档记录",
       "subtitle": "ProjectRecord",
-      "descriptionMarkdown": "持久化于 `.Superwork/project.json` 的项目级记录，保存项目简介、启动说明、Environment 索引和项目关系图。项目定位由项目记录提供，供项目图展示与项目搜索使用。",
+      "descriptionMarkdown": "持久化于 `.Superwork/project.json` 的项目级记录，保存项目简介、启动说明、独立的项目工作流指南集合、Environment 索引和项目关系图。项目定位由项目记录提供；项目图以固定位置的“项目说明”按钮打开指南 overlay，作为面向人和 Agent 的入门资料。",
       "fields": [
         {
           "name": "schemaVersion",
           "type": "number",
           "required": true,
-          "description": "当前项目记录结构版本（7）；读取时必须与 Backend 当前契约完全一致。"
+          "description": "当前项目记录结构版本（8）；读取时必须与 Backend 当前契约完全一致。"
         },
         {
           "name": "id",
@@ -64,13 +64,19 @@
           "name": "purposeMarkdown",
           "type": "string",
           "required": true,
-          "description": "面向人的项目定位，说明项目要解决什么、带来什么价值；项目图展示该内容。"
+          "description": "面向人的项目定位，说明项目要解决什么、带来什么价值；由项目定位与工作流 overlay 的左上区域展示。"
         },
         {
           "name": "startupInstructionsMarkdown",
           "type": "string",
           "required": true,
           "description": "本地启动方式和所需环境说明。"
+        },
+        {
+          "name": "workflows",
+          "type": "ProjectWorkflowGuide[]",
+          "required": true,
+          "description": "独立的项目上手指南集合；每项包含稳定 ID、标题与 Markdown 说明，不依附于 Roadmap 或 Plan 任务。"
         },
         {
           "name": "projectGraph",

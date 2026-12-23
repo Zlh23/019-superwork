@@ -2,11 +2,11 @@ import { testOwnerSchema } from "./acceptanceContract";
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, realpath, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import type { ProjectGraph, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData, TestCatalog, TestCatalogEntry, TestCatalogTargetKind } from "./localWorkspaceContract";
+import type { ProjectGraph, ProjectWorkflowGuide, SuperworkData, SuperworkDomain, SuperworkDomainSourceFile, SuperworkEnvironment, SuperworkFeature, SuperworkInterface, SuperworkProjectData, TestCatalog, TestCatalogEntry, TestCatalogTargetKind } from "./localWorkspaceContract";
 import type { LocalProjectOption } from "./localWorkspaceContract";
 import { parseInterfaceContractMarkdown } from "./interfaceContract";
 
-type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; projectGraph: ProjectGraph; environmentIds: string[]; interfaceNameErrors: string[] };
+type ProjectRecord = { schemaVersion: number; id: string; name: string; purposeMarkdown: string; startupInstructionsMarkdown: string; workflows: ProjectWorkflowGuide[]; projectGraph: ProjectGraph; environmentIds: string[]; interfaceNameErrors: string[] };
 type TestRecord = { schemaVersion: 1; id: "test"; testCatalog: TestCatalog };
 const SUPERWORK_SCHEMA_VERSION = 8;
 type EnvironmentRecord = { id: string; name: string; file: string; introduction: string; deploymentConfigs: SuperworkEnvironment["deploymentConfigs"]; domainIds: string[] };
@@ -73,6 +73,25 @@ function requiredStringArray(record: Record<string, unknown>, key: string, sourc
   const value = record[key];
   if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item.trim())) throw new Error(`${source}: 字段 ${key} 必须是字符串数组`);
   return value;
+}
+
+function validateProjectWorkflows(value: unknown, source: string): ProjectWorkflowGuide[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`${source}: 字段 workflows 必须是数组`);
+  const ids = new Set<string>();
+  return value.map((item, index) => {
+    const itemSource = `${source}:workflows[${index}]`;
+    if (!isRecord(item)) throw new Error(`${itemSource} 格式无效`);
+    const id = requiredString(item, "id", itemSource);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id)) throw new Error(`${itemSource}: ID 格式无效`);
+    if (ids.has(id)) throw new Error(`${itemSource}: 工作流 ID「${id}」重复`);
+    ids.add(id);
+    return {
+      id,
+      title: requiredString(item, "title", itemSource),
+      descriptionMarkdown: requiredString(item, "descriptionMarkdown", itemSource),
+    };
+  });
 }
 
 function validateDeploymentConfigs(value: unknown, source: string): SuperworkEnvironment["deploymentConfigs"] {
@@ -207,6 +226,7 @@ async function validateProject(value: unknown): Promise<ProjectRecord> {
     name: requiredString(value, "name", source),
     purposeMarkdown: requiredString(value, "purposeMarkdown", source),
     startupInstructionsMarkdown: requiredString(value, "startupInstructionsMarkdown", source),
+    workflows: validateProjectWorkflows(value.workflows, source),
     projectGraph,
     environmentIds: requiredStringArray(value, "environmentIds", source),
     interfaceNameErrors,
@@ -775,7 +795,7 @@ export async function loadSuperworkProject(options: { projectName?: string; root
     }
   }
   return {
-    project: { id: project.id, name: project.name, purposeMarkdown: project.purposeMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, projectGraph: project.projectGraph },
+    project: { id: project.id, name: project.name, purposeMarkdown: project.purposeMarkdown, startupInstructionsMarkdown: project.startupInstructionsMarkdown, workflows: project.workflows, projectGraph: project.projectGraph },
     environments: environmentData,
     ...(testCatalogError ? { testCatalogError } : {}),
     ...(testDocument ? { testCatalog: testDocument.testCatalog } : {}),

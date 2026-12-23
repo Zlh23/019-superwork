@@ -136,6 +136,7 @@ function makeEntries(snapshot: SuperworkProjectData, roadmap: RoadmapDocument, l
     field("name", snapshot.project.name, 10),
     field("purpose", snapshot.project.purposeMarkdown, 8),
     field("startup instructions", snapshot.project.startupInstructionsMarkdown, 3),
+    field("workflows", snapshot.project.workflows.map(workflow => `${workflow.title}\n${workflow.descriptionMarkdown}`).join("\n\n"), 7),
   ].filter((value): value is SearchField => value !== null);
   addEntry(entries, { type: "project", id: snapshot.project.id, path: snapshot.project.name, breadcrumbs: [snapshot.project.name], fields: projectFields, matchedField: "project" });
 

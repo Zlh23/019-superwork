@@ -12,7 +12,7 @@ The user request, repository path, and requested scope.
 ## Procedure
 
 1. Use the known project key or resolve it with `list_projects` if needed. Start with `read_task_context` for a known task ID, `find_project_work` for a work request described by topic, and `read_entity` for a known document ID. Use `search_project` for general document searches.
-2. Read the Roadmap when finding or registering work or when the request asks about the plan. Read the project map and diagnostics for structure or relationship questions that need them. Follow source references when the answer depends on implementation.
+2. Read the Project entity and inspect its `workflows` collection as part of project context. If a guide is missing, empty, incomplete for a primary flow, or outdated for a behavior/Skill change, proactively complete it through `superwork-action-document-patch` using source evidence; do not wait for a separate request. Preserve unaffected guides and do not invent unsupported flows. Read the Roadmap when finding or registering work or when the request asks about the plan. Read the project map and diagnostics for structure or relationship questions that need them. Follow source references when the answer depends on implementation.
 3. Before changing the project, inspect the relevant worktree changes and the applicable project rules. Read test status or run history when the request or acceptance criteria depend on it. Read the branch and Tag history when investigating Git, comparing versions, or preparing delivery.
 4. For a repository without Superwork records, use available repository context. Use the document bootstrap action when the user asks to initialize those records.
 

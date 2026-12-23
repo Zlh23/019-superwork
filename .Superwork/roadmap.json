@@ -3,161 +3,93 @@
   "roadmap": {
     "milestones": [
       {
-        "id": "environment-deployment-configs",
-        "title": "Environment 部署配置",
-        "details": "将 Environment 的自由文本依赖升级为结构化部署配置数组。每个配置归属于单个 Environment；不同 Environment 独立部署，不要求组成项目级组合。更新文档契约、Backend 读取与写入契约、搜索和比较，以及前端 Environment 展示。",
+        "id": "reader-tabs-by-content",
+        "title": "阅读器标签按内容显示",
+        "details": "右下角文档阅读器根据当前选择内容显示可用的阅读标签。",
         "status": "completed"
       },
       {
-        "id": "environment-deployment-tabs",
-        "title": "Environment 部署分页展示",
-        "details": "将 Environment 的多个独立部署配置以可切换分页 Tab 展示。Tab 使用配置名称（例如 Windows x64），每次展示一个配置的完整部署信息，并支持比较模式中的变更标记。",
-        "status": "completed"
-      },
-      {
-        "id": "external-interface-details-tests",
-        "title": "外部接口详情与测试",
-        "details": "External Environment 提供的接口在架构图中可打开详情，展示其操作用法，并能登记、查询和运行归属于该外部接口的测试。",
-        "status": "completed"
+        "id": "project-workflow-onboarding",
+        "title": "项目定位与工作流指南",
+        "details": "将项目定位改为三角入口，并提供独立、面向人和 Agent 的工作流入门指南 overlay。",
+        "status": "current"
       }
     ]
   },
   "launchPlans": {
     "current": {
-      "tag": "alpha-2.16",
+      "tag": "alpha-2.17",
       "summary": "统一测试与原型流程",
       "overview": "alpha-2.10 已发布。alpha-2.11 完成全项目未运行与过期测试自动复测、测试状态层级呈现、文档比较修复、Feature Prototype 特殊测试，以及普通里程碑默认存档到 main。",
       "milestoneIds": [
-        "environment-deployment-configs",
-        "environment-deployment-tabs",
-        "external-interface-details-tests"
+        "reader-tabs-by-content",
+        "project-workflow-onboarding"
       ],
       "tasks": [
         {
-          "id": "replace-environment-dependencies-with-deployment-configs",
-          "title": "为 Environment 增加部署配置数组",
-          "details": "移除 Environment.dependencies，改为 Environment.deploymentConfigs 数组。每个配置描述该 Environment 自己的部署目标和运行时条件；各 Environment 互相独立。将前端原依赖展示位置改为部署配置展示，并更新文档、MCP、校验、读写、搜索、比较与相关自动化测试。",
+          "id": "show-reader-tabs-for-available-content",
+          "title": "仅为已有内容显示阅读器标签",
+          "details": "详情始终作为唯一的常驻阅读器标签。选择左侧源码文件时，文件内容在详情区域呈现，不设置单独的源码标签；测试和原型标签仅在当前选择存在对应内容时显示。切换元素后若当前模式不可用则回到详情。",
           "milestoneIds": [
-            "environment-deployment-configs"
+            "reader-tabs-by-content"
           ],
           "acceptanceCriteria": [
-            "Environment 文档以 deploymentConfigs 数组表达零个或多个属于该 Environment 的部署配置，不再接受 dependencies 字段。",
-            "Backend 文档读取、写入、MCP 契约、比较和搜索均使用 deploymentConfigs，并拒绝旧 dependencies 字段。",
-            "前端在每个 Environment 原依赖展示区域呈现该 Environment 自己的部署配置；一个 Environment 多配置和空配置均清晰呈现，不把不同 Environment 合并成同一部署组合。",
-            "测试夹具、文档和项目测试覆盖新契约，旧 dependencies 断言不再存在。"
+            "阅读器只显示详情、测试、原型三类标签，不出现源码标签。",
+            "详情标签始终显示；选择源码文件时其内容显示在详情区域。",
+            "测试标签仅在当前 Feature 或 Interface 有登记测试时显示。",
+            "原型标签仅在当前选中 Feature 有原型内容时显示。",
+            "切换当前元素后，测试或原型模式若不可用则自动回到详情，且 URL reader 状态同步。",
+            "未选择源码文件时不进入源码阅读模式。"
           ],
           "status": "completed",
           "relatedDocuments": [
             {
-              "kind": "environment",
-              "id": "backend"
-            },
-            {
-              "kind": "environment",
-              "id": "frontend"
-            },
-            {
               "kind": "domain",
-              "id": "project-explorer"
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "source-tree-reader"
             }
           ],
           "testTargets": [
             {
               "kind": "domain",
-              "id": "project-data"
+              "id": "workspace-layout"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 400eb822-c952-4812-a68d-f9fb75d735ce",
+            "任务测试全部通过。Run ID da81af08-c316-4a75-a7dc-5a9b60314ae9",
+            "里程碑本机验收通过。Run ID cc213e09-3568-4ad3-aec4-399b3b84870d"
+          ]
+        },
+        {
+          "id": "add-project-workflow-guide-overlay",
+          "title": "添加项目工作流指南 overlay",
+          "details": "将项目图中的项目定位卡片入口改成三角形标记；点击后覆盖左侧展示数据与 Domain 内容两列。Overlay 左上呈现原项目定位，左下列出独立维护的项目工作流指南，右侧显示所选指南 Markdown 说明。工作流内容面向人和 Agent 快速上手，承载原 README 与 Agent Markdown 的主要入门说明。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "项目定位在 ProjectGraph 中以三角形入口显示；打开后 overlay 准确覆盖左侧展示数据和 Domain 内容两列，不遮挡右侧项目里程与阅读器。",
+            "Overlay 内项目定位内容位于左上，独立工作流指南列表位于左下，所选工作流的文字说明位于右侧。",
+            "工作流指南有独立于 Roadmap/任务的项目级数据契约，可通过 Superwork 项目文档工作流维护；列表与描述不从 Plan 任务拼装。",
+            "至少为 019 Superwork 提供能指导人和 Agent 快速开始、理解 Plan 任务、实现与测试变更、完成里程碑和发布的工作流说明。",
+            "键盘与指针均可打开、选择、关闭 Overlay；窄视口下内容可读且面板不溢出。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
             },
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
-            }
-          ],
-          "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 1b4d455a-54c5-4342-b746-0d63121650c9",
-            "里程碑本机验收通过。Run ID cf395283-95ec-4bc3-a4c5-ebc98869d040"
-          ]
-        },
-        {
-          "id": "show-deployment-configs-as-tabs",
-          "title": "以分页 Tab 展示 Environment 部署配置",
-          "details": "重构 Environment 图视图中的部署配置区域，将每个 deploymentConfig 展示为一个可切换 Tab。Tab 标签显示部署目标名称（例如 Windows x64），所选 Tab 面板展示平台、架构、运行时要求、准备与启动说明；切换仅影响当前 Environment 的查看状态。比较模式保留配置增删改标记及已移除配置的可见性。",
-          "milestoneIds": [
-            "environment-deployment-tabs"
-          ],
-          "acceptanceCriteria": [
-            "每个 Environment 的部署配置以分页 Tab 呈现，标签名能直接识别部署目标，例如 Windows x64。",
-            "选择某个 Tab 后只展示该部署配置的详细信息，多个 Environment 的配置相互独立。",
-            "空配置有明确空状态，单个配置也使用同一分页结构。",
-            "比较模式下配置变化标记和已移除配置仍然可见。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "任务测试全部通过。Run ID b8ff3fc2-c193-4269-95c4-30ae359bf6d1",
-            "里程碑本机验收通过。Run ID ece24f32-372b-49f6-8e99-d8d06904b793"
-          ]
-        },
-        {
-          "id": "compact-deployment-tab-labels",
-          "title": "精简部署 Tab 标签与内容面板",
-          "details": "部署 Tab 标签只显示 deploymentConfig.platform 与 deploymentConfig.architecture，按平台架构形式组合（例如 Windows X64）。内容面板不重复展示配置名称或平台架构，也不使用额外卡片框。",
-          "milestoneIds": [
-            "environment-deployment-tabs"
-          ],
-          "acceptanceCriteria": [
-            "Tab 标题由 platform 和 architecture 组合，不读取 deploymentConfig.name。",
-            "内容面板不再重复显示配置名称、平台和架构，也不带独立卡片边框背景。",
-            "运行时要求、准备、启动信息及比较状态仍能正常展示。",
-            "空配置状态保持可见。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "testTargets": [
-            {
-              "kind": "domain",
-              "id": "project-explorer"
-            }
-          ],
-          "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 7ff42e62-2022-4d6f-94cb-0970e8b1a98f",
-            "里程碑本机验收通过。Run ID ece24f32-372b-49f6-8e99-d8d06904b793"
-          ]
-        },
-        {
-          "id": "open-external-interface-details-and-tests",
-          "title": "支持外部接口详情和专属测试",
-          "details": "让 ProjectGraph 中 External Environment 提供的 Interface 可从 Environment 图中的接口 Port 打开详情。详情展示接口说明、operations 输入/输出和示例；测试 Tab 查询并展示归属于 {externalEnvironmentId,id} 的测试。扩展测试 owner 契约、目录验证和测试执行归属，使外部接口可登记并运行自动化测试。",
-          "milestoneIds": [
-            "external-interface-details-tests"
-          ],
-          "acceptanceCriteria": [
-            "点击 External Environment 提供的接口 Port 后，阅读器打开该外部接口自己的详情，而不是无响应或找不到接口。",
-            "外部接口详情展示接口说明及每项 operation 的输入、输出和示例。",
-            "外部接口可以作为测试所有者登记测试，测试目录结构校验能识别其 externalEnvironmentId 和接口 ID。",
-            "阅读器的测试 Tab 显示该外部接口自己的测试，测试执行与状态汇总按同一稳定归属定位。",
-            "内部接口现有详情、测试和图点击行为保持通过。"
-          ],
-          "status": "completed",
-          "relatedDocuments": [
             {
               "kind": "domain",
               "id": "project-explorer"
@@ -167,11 +99,21 @@
               "id": "project-data"
             },
             {
-              "kind": "domain",
-              "id": "project-validation"
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-environment-diagrams"
             }
           ],
           "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
             {
               "kind": "domain",
               "id": "project-explorer"
@@ -179,15 +121,286 @@
             {
               "kind": "domain",
               "id": "project-data"
-            },
-            {
-              "kind": "domain",
-              "id": "project-validation"
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID fea67477-d589-4fa3-a66d-84a925b3d485",
-            "里程碑本机验收通过。Run ID 91b2230b-899d-4b06-bb1d-c14a392d81b5"
+            "任务测试全部通过。Run ID f3ccca57-5b87-4b24-9cda-3e79a046f10f"
+          ]
+        },
+        {
+          "id": "stable-project-guide-toggle-and-resizable-layout",
+          "title": "固定项目说明入口并复用可拖动分隔布局",
+          "details": "将项目定位入口改为固定位置的“项目说明”按钮；打开后该位置显示“关闭”，定位内容在按钮下方。工作流指南 overlay 的左右分栏与左侧上下分栏复用 0.21 的 ResizableSplit。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "关闭的 overlay 下显示“项目说明”按钮；打开后其对应位置显示“关闭”，点击可关闭且按钮位置固定，Escape 仍可关闭。",
+            "项目定位内容显示在“关闭”按钮下方。",
+            "overlay 的主左右分隔和左侧上下分隔使用 0.21 ResizableSplit，支持指针拖动、键盘调整和可访问标签。",
+            "自动化测试覆盖按钮文案、打开关闭、定位区顺序和两条可访问分隔线。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-workflow-guides"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 291777d5-082b-44c2-b638-412cf70c3bec"
+          ]
+        },
+        {
+          "id": "align-project-guide-toggle-and-remove-pane-borders",
+          "title": "对齐项目说明切换按钮并去除面板边框",
+          "details": "项目说明打开和关闭使用同一个固定尺寸的按钮，按钮位置和尺寸保持完全一致；工作流指南 overlay 内部内容区域去除多余卡片边框。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "项目说明打开和关闭状态由同一按钮节点呈现，保持同一位置及像素尺寸。",
+            "项目定位内容在切换按钮下方展示。",
+            "overlay 内项目定位、工作流列表和说明区域不再绘制额外边框或卡片底色，分隔拖动线保留。",
+            "自动化测试覆盖按钮节点/尺寸规则及内部 pane 无边框样式规则。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-workflow-guides"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 3c76c74d-a5bb-4e41-9bac-88d129544e03"
+          ]
+        },
+        {
+          "id": "keep-project-guide-toggle-above-overlay",
+          "title": "确保项目说明切换按钮浮在 overlay 上层",
+          "details": "项目说明按钮复用同一 DOM 节点，但工作台 overlay 的祖先层叠上下文导致该按钮被遮挡。修正层级，让按钮始终浮在 overlay 上方且在打开状态可点关闭。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "打开 overlay 后项目说明按钮仍在其上方可见并可点击，按钮相对页面位置与打开前完全一致。",
+            "打开状态按钮显示关闭，点击关闭后 overlay 消失且同一按钮恢复项目说明。",
+            "自动化测试覆盖按钮处于 overlay 上层的 DOM/样式层级并可完成关闭交互。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-workflow-guides"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 5e9b6725-3486-480f-9c8d-b834f1cf39bf"
+          ]
+        },
+        {
+          "id": "make-project-workflow-guides-proactive-in-skills",
+          "title": "让 Agent 主动维护项目工作流说明",
+          "details": "审查 Superwork Agent Skills，明确项目上下文、建档、实现、文档与 Skill 维护流程主动检查并补齐 ProjectRecord.workflows；将 UI 列表标题命名为“工作流说明”。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "路由与上下文 Skill 要求每次 Superwork 项目接手检查 ProjectRecord.workflows，并在发现真实缺项或过期内容时主动补齐。",
+            "建档、实施、文档写入与 Skill 维护 Skills 含有完整工作流说明的创建/更新规则、MCP 写法及保留既有条目的要求。",
+            "项目 UI 显示“工作流说明”，并有测试覆盖主动维护规则和 UI 标题。",
+            "前端类型检查与全项目登记的 unfinished 测试通过。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-workflow-guides"
+            },
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "project-document"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 275ad1a2-6a1f-4e44-b637-4e0fcf192533"
+          ]
+        },
+        {
+          "id": "remove-project-explanation-tooltip",
+          "title": "移除项目说明按钮 hover 提示",
+          "details": "移除项目说明切换按钮的浏览器 hover tooltip，不改变按钮可见文案、打开关闭行为或无障碍标签。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "项目说明按钮不设置 title 等会显示悬停提示的属性。",
+            "按钮可见文字、aria-label 与打开/关闭行为维持现有状态。",
+            "登记的工作台测试断言该按钮不再带悬停提示。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "feature",
+              "domainId": "workspace-layout",
+              "id": "multi-column-workbench"
+            },
+            {
+              "kind": "feature",
+              "domainId": "project-explorer",
+              "id": "project-workflow-guides"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID 13c2fe83-50c5-4ea0-b35e-a62a5ed4f8bb"
+          ]
+        },
+        {
+          "id": "add-mcp-and-skill-refresh-action",
+          "title": "添加 MCP 与 Skill 更新后刷新流程",
+          "details": "新增一项 019 Agent Skill，按变更类型指导重启/重连 MCP 服务、同步实际加载的 Skill 副本并开启新会话；明确项目记录更新无需重启。",
+          "milestoneIds": [
+            "project-workflow-onboarding"
+          ],
+          "acceptanceCriteria": [
+            "新增自动可发现的 Agent Action Skill，说明 MCP 服务变化与 Skill 文件变化分别如何刷新和验证。",
+            "流程说明项目记录变化无需刷新工具列表；当前会话无法通过 Skill 自行重载 MCP 工具缓存或已加载指令。",
+            "Agent Skills Superwork Feature 与项目工作流说明均记录新流程和适用边界。",
+            "结构测试覆盖新 Skill、发现条件和项目工作流说明。"
+          ],
+          "status": "completed",
+          "relatedDocuments": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "feature",
+              "domainId": "agent-skills",
+              "id": "external-agent-skill-catalog"
+            },
+            {
+              "kind": "data",
+              "domainId": "project-data",
+              "id": "project-document"
+            }
+          ],
+          "testTargets": [
+            {
+              "kind": "domain",
+              "id": "agent-skills"
+            },
+            {
+              "kind": "domain",
+              "id": "workspace-layout"
+            },
+            {
+              "kind": "domain",
+              "id": "project-explorer"
+            }
+          ],
+          "acceptanceEvidence": [
+            "任务测试全部通过。Run ID e2babc0b-c4d3-4deb-a1ea-09df13a6374a"
           ]
         }
       ]

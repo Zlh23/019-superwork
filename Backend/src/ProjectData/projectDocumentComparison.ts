@@ -8,7 +8,7 @@ const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 export type ProjectDocumentComparisonSnapshot = {
   tag: string;
   commit: string;
-  project: SuperworkProjectData["project"];
+  project: Omit<SuperworkProjectData["project"], "workflows">;
   environments: SuperworkEnvironment[];
 };
 

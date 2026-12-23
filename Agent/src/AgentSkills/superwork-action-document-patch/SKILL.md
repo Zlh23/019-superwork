@@ -14,8 +14,15 @@ The project key, stable record IDs, intended field changes, and evidence availab
 1. Use the connected MCP tool schema. Read the target record when its existing fields affect the patch. A known task or entity ID and the needed fields are sufficient for a focused update.
 2. Put durable project outcomes in Roadmap and version-scoped work, acceptance criteria, related documents, and test targets in the current Plan.
 3. Apply the smallest focused patch through the Roadmap patch tool or project document patch tool. Never edit `.Superwork` files directly.
+   - When creating or changing a Domain's formal `name`, use English, including when correcting an existing project record. Explanatory fields can remain in the project's primary documentation language.
 4. Use the returned change IDs, final status, and diagnostics as the receipt. Read again only when later work needs fields outside the receipt.
 5. Record only observed evidence. Update status only after comparing implementation and verification with the acceptance criteria.
+
+## Project workflow descriptions
+
+`ProjectRecord.workflows` stores project-specific onboarding and operational flows independently from Roadmap tasks. The connected Superwork MCP exposes no separate `update_workflow` tool; update the collection with `apply_project_patch` using `set_field`, target `{ kind: "project", id: "project" }`, and field `workflows`. Read the complete collection first, preserve unaffected entries and stable IDs, and verify the resulting collection with `read_entity`.
+
+When a project is first documented or a primary user/Agent flow is found missing or stale, proactively add or revise the relevant guide without waiting for another request. A complete guide states when to use it, its prerequisites, ordered actions, actual MCP tools or commands, alternative/failure branches, and how to tell the flow succeeded. Ground every step in project source, records, or Skills; do not duplicate the full reusable Agent Skill text or invent unsupported behavior.
 
 ## Interface operation fields
 

@@ -20,6 +20,7 @@ import {WorkspaceLayoutTree, type SplitDefinition} from "../../shared/workspaceS
 import {WORKBENCH_LAYOUT_TREE} from "../../shared/workbenchLayoutTree";
 import {colorsForDomains} from "../../ProjectExplorer/displayModel";
 import { DiagnosticsConsolePanel } from "./DiagnosticsConsolePanel";
+import { ProjectWorkflowOverlay } from "./ProjectWorkflowOverlay";
 import { RoadmapPanel } from "./RoadmapPanel";
 import type { CurrentVersionDocumentReference, CurrentVersionTask } from "../../../../Backend/src/ProjectData/roadmapContract";
 import type { ProjectDocumentComparisonSnapshot } from "../../../../Backend/src/ProjectData/projectDocumentComparison";
@@ -107,6 +108,9 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const [taskReaderTarget, setTaskReaderTarget] = useState<HTMLDivElement | null>(null);
   const focusedTask = taskFocus?.projectKey === workspace.selected ? taskFocus : null;
   const [selectedPlanVersion,setSelectedPlanVersion]=useState<{projectKey:string;value:string}>({projectKey:"",value:"current"});
+  const [projectWorkflowProjectKey,setProjectWorkflowProjectKey]=useState<string|null>(null);
+  const [projectWorkflowBounds,setProjectWorkflowBounds]=useState<{top:number;left:number;width:number;height:number}|null>(null);
+  const [projectWorkflowToggleBounds,setProjectWorkflowToggleBounds]=useState<{top:number;left:number;width:number;height:number}|null>(null);
   const activePlanVersion=selectedPlanVersion.projectKey===workspace.selected?selectedPlanVersion.value:"current";
   const [documentComparison,setDocumentComparison]=useState<{projectKey:string;targetVersion:string;enabled:boolean;loading:boolean;tag:string;snapshot:ProjectDocumentComparisonSnapshot|null;error:string}>({projectKey:"",targetVersion:"current",enabled:false,loading:false,tag:"",snapshot:null,error:""});
   const comparisonEnabled=documentComparison.projectKey===workspace.selected&&documentComparison.targetVersion===activePlanVersion&&documentComparison.enabled;
@@ -134,16 +138,42 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       setDocumentComparison({projectKey:workspace.selected,targetVersion:"current",enabled:false,loading:false,tag:"",snapshot:null,error:""});
     }
   },[documentComparison.projectKey,workspace.selected]);
-  const [readerMode,setReaderMode]=useState<"details"|"source"|"tests"|"prototype">("details");
+  const [readerMode,setReaderMode]=useState<"details"|"tests"|"prototype">("details");
   const rootRef=useRef<HTMLDivElement>(null),mainSplitRef=useRef<HTMLDivElement>(null);
   const [toolbarActionsTarget,setToolbarActionsTarget]=useState<HTMLDivElement|null>(null);
   const [toolbarVersionTarget,setToolbarVersionTarget]=useState<HTMLDivElement|null>(null);
+  const projectWorkflowOpen=projectWorkflowProjectKey===workspace.selected&&Boolean(workspace.selected);
+  const closeProjectWorkflow=useCallback(()=>setProjectWorkflowProjectKey(null),[]);
+  const toggleProjectWorkflow=useCallback(()=>setProjectWorkflowProjectKey(current=>current===workspace.selected?null:workspace.selected),[workspace.selected]);
+  useLayoutEffect(()=>{
+    const root=rootRef.current;
+    if(!root)return;
+    let animation=0;
+    const measure=()=>{
+      const anchor=root.querySelector<HTMLElement>(".project-graph__purpose-trigger-anchor");
+      if(!anchor){setProjectWorkflowToggleBounds(current=>current?null:current);return;}
+      const rootBounds=root.getBoundingClientRect();
+      const anchorBounds=anchor.getBoundingClientRect();
+      const next={top:anchorBounds.top-rootBounds.top,left:anchorBounds.left-rootBounds.left,width:anchorBounds.width,height:anchorBounds.height};
+      setProjectWorkflowToggleBounds(current=>current&&Object.keys(next).every(key=>current[key as keyof typeof next]===next[key as keyof typeof next])?current:next);
+    };
+    const schedule=()=>{cancelAnimationFrame(animation);animation=requestAnimationFrame(measure);};
+    const observer=new ResizeObserver(schedule);
+    observer.observe(root);
+    if(mainSplitRef.current)observer.observe(mainSplitRef.current);
+    const anchor=root.querySelector<HTMLElement>(".project-graph__purpose-trigger-anchor");
+    if(anchor)observer.observe(anchor);
+    window.addEventListener("resize",schedule);
+    window.addEventListener("scroll",schedule,true);
+    measure();
+    return()=>{observer.disconnect();cancelAnimationFrame(animation);window.removeEventListener("resize",schedule);window.removeEventListener("scroll",schedule,true);};
+  },[workspace.selected,payload?.project.name,navigation.documentView.activeName,navigation.documentView.sectionId]);
   useEffect(()=>{
     const url=new URL(window.location.href);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial Focus is restored from the browser URL.
     setSelectedSourceId(url.searchParams.get("source") || "");
     const readerMode=url.searchParams.get("reader");
-    if(readerMode==="source"||readerMode==="details"||readerMode==="tests"||readerMode==="prototype")setReaderMode(readerMode);
+    if(readerMode==="details"||readerMode==="tests"||readerMode==="prototype")setReaderMode(readerMode);
     else if(readerMode){
       url.searchParams.set("reader","details");
       window.history.replaceState(null,"",url.pathname+url.search);
@@ -151,7 +181,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     const sourceLine=Number(url.searchParams.get("sourceLine"));
     setSelectedSourceLine(Number.isSafeInteger(sourceLine)&&sourceLine>0?sourceLine:null);
   },[]);
-  const setReaderModeInUrl=useCallback((mode:"details"|"source"|"tests"|"prototype")=>{
+  const setReaderModeInUrl=useCallback((mode:"details"|"tests"|"prototype")=>{
     setReaderMode(mode);
     const url=new URL(window.location.href);
     url.searchParams.set("reader",mode);
@@ -167,6 +197,26 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     writeFeatureFocus(url,features);
     window.history.replaceState(null,"",url.pathname+url.search);
   },[]);
+  useLayoutEffect(()=>{
+    if(!projectWorkflowOpen)return;
+    const root=rootRef.current;
+    const split=mainSplitRef.current;
+    const middle=split?.querySelector<HTMLElement>(".workbench-middle");
+    if(!root||!split||!middle)return;
+    const measure=()=>{
+      const rootBounds=root.getBoundingClientRect();
+      const splitBounds=split.getBoundingClientRect();
+      const middleBounds=middle.getBoundingClientRect();
+      const next={top:splitBounds.top-rootBounds.top,left:splitBounds.left-rootBounds.left,width:middleBounds.right-splitBounds.left,height:splitBounds.height};
+      setProjectWorkflowBounds(current=>current&&Object.keys(next).every(key=>current[key as keyof typeof next]===next[key as keyof typeof next])?current:next);
+    };
+    const observer=new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(split);
+    observer.observe(middle);
+    measure();
+    return()=>observer.disconnect();
+  },[projectWorkflowOpen,workspace.selected]);
   const clearReaderFocus=useCallback(()=>{setTaskFocus(null);setSelectedSourceId("");setSelectedSourceLine(null);setSelectedFeatureSelection(null);setSelectedExternalInterface(null);const url=new URL(window.location.href);url.searchParams.delete("source");url.searchParams.delete("sourceLine");window.history.replaceState(null,"",url.pathname+url.search);},[]);
   useFocusPresentation(rootRef,navigation.focus);useWorkbenchScrollEdges(rootRef);
   const view=navigation.documentView;
@@ -207,6 +257,11 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       : (!selection || selection.entityType === "Interface") && interfaceEntry
         ? { kind: "interface" as const, domainId: domain.id, id: interfaceEntry.id }
       : undefined);
+  const ownerKey = (owner: typeof testOwner) => owner
+    ? `${owner.kind}:${owner.id}:${"externalEnvironmentId" in owner ? owner.externalEnvironmentId : owner.domainId}`
+    : "";
+  const currentTestOwners = testStatus?.ownedTests ?? [];
+  const hasOwnedTests = Boolean(testOwner && currentTestOwners.some(test => ownerKey(test.owner) === ownerKey(testOwner)));
   const previousDataEntry=previousDomain?.data.find(item=>item.id===(selection?.entityType==="Data"?selection.featureId:focusedFeatureId));
   const previousFeatureEntry=previousDomain?.features.find(item=>item.id===(selection?.entityType==="Feature"?selection.featureId:focusedFeatureId));
   const previousInterfaceEntry=previousDomain?.interfaces.find(item=>item.id===(selection?.entityType==="Interface"?selection.featureId:view.interfaceId));
@@ -217,11 +272,24 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
     ? previousSnapshot?.project.projectGraph.externalEnvironments.find(item=>item.id===selectedExternalInterface.externalEnvironmentId)?.interfaces?.find(item=>item.id===selectedExternalInterface.interfaceId)
     : undefined;
   const previousReaderInterface=previousExternalInterfaceRecord ? {...previousExternalInterfaceRecord,scope:"external" as const} : previousInterfaceEntry;
-  const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(currentReaderInterface,previousReaderInterface):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
   const selectedSourcePath=currentSourceFiles.find(sourcePath=>focusToken("s",sourcePath)===selectedSourceId)||"";
+  const readerModeAvailable: boolean | null = focusedTask
+    ? readerMode === "details"
+    : readerMode === "details"
+      ? true
+      : readerMode === "tests"
+        ? testStatusState?.projectKey === workspace.selected ? hasOwnedTests : null
+        : selection?.entityType === "Feature" && currentReaderFeature && "prototype" in currentReaderFeature
+          ? Boolean(currentReaderFeature.prototype)
+          : false;
+  const activeReaderMode = readerModeAvailable === true ? readerMode : "details";
+  useEffect(() => {
+    if (readerMode !== "details" && readerModeAvailable === false) setReaderModeInUrl("details");
+  }, [readerMode, readerModeAvailable, setReaderModeInUrl]);
+  const detailChange=comparisonEnabled?(currentReaderInterface?compareEntity(currentReaderInterface,previousReaderInterface):currentReaderFeature?compareEntity(dataEntry||featureEntry,previousDataEntry||previousFeatureEntry):undefined):undefined;
   const readerFocusLabel=focusedTask?.title||currentReaderInterface?.title||currentReaderFeature?.title||selectedSourcePath||"";
   const selectSourceFile=(sourcePath:string|null,line?:number|null,selection:FeatureSelection|null=null,showSource=false)=>{setTaskFocus(null);setSelectedFeatureSelection(selection);const id=sourcePath?focusToken("s",sourcePath):"";
-    if(showSource)setReaderModeInUrl("source");
+    if(showSource)setReaderModeInUrl("details");
     setSelectedSourceId(id);
     const selectedLine=Number.isSafeInteger(line)&&Number(line)>0?Number(line):null;
     setSelectedSourceLine(selectedLine);
@@ -294,30 +362,31 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
   const readerPane = <section className="workbench-card workbench-reader-pane" aria-label="文档阅读器">
     <section className="workbench-interface-reading" aria-label="阅读器">
       <div className="workbench-reading-tabs" role="tablist" aria-label="阅读器内容类型">
-        <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={readerMode==="details"} className={`workbench-reading-tab${readerMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
-        {!focusedTask && <><button type="button" role="tab" id="workbench-reading-tab-source" aria-controls="workbench-reading-panel" aria-selected={readerMode==="source"} className={`workbench-reading-tab${readerMode==="source"?" is-active":""}`} onClick={()=>setReaderModeInUrl("source")}><span aria-hidden="true">&lt;/&gt;</span>源码</button>
-        <button type="button" role="tab" id="workbench-reading-tab-tests" aria-controls="workbench-reading-panel" aria-selected={readerMode==="tests"} className={`workbench-reading-tab${readerMode==="tests"?" is-active":""}`} onClick={()=>setReaderModeInUrl("tests")}>测试</button>
-        {selection?.entityType==="Feature"&&currentReaderFeature&&"prototype" in currentReaderFeature&&currentReaderFeature.prototype?<button type="button" role="tab" id="workbench-reading-tab-prototype" aria-controls="workbench-reading-panel" aria-selected={readerMode==="prototype"} className={`workbench-reading-tab workbench-reading-tab--prototype${readerMode==="prototype"?" is-active":""}`} onClick={()=>setReaderModeInUrl("prototype")}><span aria-hidden="true">★</span>原型</button>:null}</>}
+        <button type="button" role="tab" id="workbench-reading-tab-details" aria-controls="workbench-reading-panel" aria-selected={activeReaderMode==="details"} className={`workbench-reading-tab${activeReaderMode==="details"?" is-active":""}`} onClick={()=>setReaderModeInUrl("details")}><span aria-hidden="true">¶</span>详情</button>
+        {!focusedTask && testStatusState?.projectKey === workspace.selected && hasOwnedTests ? <button type="button" role="tab" id="workbench-reading-tab-tests" aria-controls="workbench-reading-panel" aria-selected={activeReaderMode==="tests"} className={`workbench-reading-tab${activeReaderMode==="tests"?" is-active":""}`} onClick={()=>setReaderModeInUrl("tests")}>测试</button> : null}
+        {!focusedTask && selection?.entityType==="Feature"&&currentReaderFeature&&"prototype" in currentReaderFeature&&currentReaderFeature.prototype?<button type="button" role="tab" id="workbench-reading-tab-prototype" aria-controls="workbench-reading-panel" aria-selected={activeReaderMode==="prototype"} className={`workbench-reading-tab workbench-reading-tab--prototype${activeReaderMode==="prototype"?" is-active":""}`} onClick={()=>setReaderModeInUrl("prototype")}><span aria-hidden="true">★</span>原型</button>:null}
         {readerFocusLabel?<span className="workbench-reading-focus" title={`当前阅读焦点：${readerFocusLabel}`}><span>关于</span><span className="workbench-reading-focus__label">{readerFocusLabel}</span></span>:null}
       </div>
-      <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={`workbench-reading-tab-${readerMode}`}>
-        {focusedTask ? <div className="workbench-task-reader" ref={setTaskReaderTarget}/> : readerMode==="tests"
+      <div className="workbench-reading-panel" id="workbench-reading-panel" role="tabpanel" aria-labelledby={`workbench-reading-tab-${activeReaderMode}`}>
+        {focusedTask ? <div className="workbench-task-reader" ref={setTaskReaderTarget}/> : activeReaderMode==="tests"
           ? testOwner
             ? <OwnedTests key={workspace.selected} projectKey={workspace.selected} owner={testOwner} revision={workspace.testRunsRevision}/>
             : <p className="workbench-empty">选择 Feature 或 Interface 查看测试</p>
-          : readerMode==="prototype"
+          : activeReaderMode==="prototype"
             ? selection?.entityType==="Feature"&&currentReaderFeature&&"sections" in currentReaderFeature&&"prototype" in currentReaderFeature
               ? <FeaturePrototypePanel feature={currentReaderFeature} domainId={selection.domainId} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled}/>
               : <p className="workbench-empty">所选 Feature 没有原型实验</p>
-          : readerMode==="details"
-            ? externalInterfaceEntry||selection?.entityType==="Interface"||(!selection&&view.interfaceId)
+          : activeReaderMode==="details"
+            ? selectedSourcePath
+              ? <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
+              : externalInterfaceEntry||selection?.entityType==="Interface"||(!selection&&view.interfaceId)
               ? currentReaderInterface?<InterfaceFeatureDetails feature={currentReaderInterface} previousFeature={comparisonEnabled?previousReaderInterface:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Interface</p>
               : selection?.entityType==="Data"||(!selection&&!!dataEntry)
                 ? currentReaderFeature&&"fields" in currentReaderFeature?<DataDetails data={currentReaderFeature} previousData={comparisonEnabled&&previousReaderFeature&&"fields" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Data</p>
                 : selection?.entityType==="Feature"
                   ? currentReaderFeature&&"sections" in currentReaderFeature?<FeatureDetails feature={currentReaderFeature} previousFeature={comparisonEnabled&&previousReaderFeature&&"sections" in previousReaderFeature?previousReaderFeature:undefined} comparisonActive={comparisonEnabled} change={detailChange}/>:<p className="workbench-empty">找不到所选 Feature</p>
                   : <p className="workbench-empty">选择任务、Feature 或 Interface 查看详情</p>
-          : <SourceReader refreshKey={workspace.liveRevision} currentSourceFiles={currentSourceFiles} selectedFilePath={selectedSourcePath} sourceProject={workspace.selected} readCurrentSource targetSourceLine={selectedSourceLine}/>
+          : null
         }
       </div>
     </section>
@@ -327,7 +396,7 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       case "visualData": return <section className="workbench-card workbench-left" aria-label="展示数据">
         {workspace.error ? <p role="alert" className="workbench-error">{workspace.error}{workspace.retryable ? " · 正在自动重试" : ""}</p> : null}
         {projectGraph && nestedLayout ? <WorkspaceLayoutTree definition={nestedLayout} splitProps={{environmentColumn:{className:"workbench-left-content"}}} renderRegion={(region) => region === "projectSummary"
-          ? <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目图"><section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView projectKey={workspace.selected} graph={projectGraph} projectPurpose={payload!.project.purposeMarkdown} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section></section>
+        ? <section className="workbench-project-summary workbench-project-summary--main" aria-label="项目图"><section className="workbench-environment-diagram workbench-environment-diagram--project" aria-label="项目图"><ProjectGraphView projectKey={workspace.selected} graph={projectGraph} projectPurpose={payload!.project.purposeMarkdown} workflows={payload!.project.workflows} previousProjectPurpose={previousSnapshot?.project.purposeMarkdown} comparisonActive={comparisonEnabled} onSelectEnvironment={envName => onDocsFocus({ envName })}/></section></section>
           : region === "environment" ? environmentContent : null}/>
           : <div className="workbench-left-content">{environmentContent}</div>}
       </section>;
@@ -348,5 +417,5 @@ function DocumentWorkbenchContent({initialProjects,initialListError=""}:Props) {
       default: throw new Error(`Unknown workbench region: ${id}`);
     }
   };
-  return <div ref={rootRef} className="workbench-root"><WorkspaceLayoutTree definition={WORKBENCH_LAYOUT_TREE} splitProps={{workspaceShell:{className:"workbench-split",containerRef:mainSplitRef,style:{"--domain-accent":domainAccent} as CSSProperties,overlay:<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/>}}} renderRegion={renderRegion}/></div>;
+  return <div ref={rootRef} className="workbench-root"><WorkspaceLayoutTree definition={WORKBENCH_LAYOUT_TREE} splitProps={{workspaceShell:{className:"workbench-split",containerRef:mainSplitRef,style:{"--domain-accent":domainAccent} as CSSProperties,overlay:<DomainContentFrame containerRef={mainSplitRef} scopeKey={`${payload?.project.name}:${view.activeName}:${view.sectionId}`} heading={<DomainPanel {...domainPanelProps} part="polygonHeading"/>}/>}}} renderRegion={renderRegion}/>{projectWorkflowToggleBounds&&payload?.project?<button type="button" className="project-graph__purpose-trigger" style={projectWorkflowToggleBounds} aria-label={projectWorkflowOpen?"关闭项目说明":"打开项目说明"} aria-expanded={projectWorkflowOpen} onClick={toggleProjectWorkflow}>{projectWorkflowOpen?"关闭":"项目说明"}</button>:null}{projectWorkflowOpen&&projectWorkflowBounds&&payload?.project?<ProjectWorkflowOverlay projectName={payload.project.name} purposeMarkdown={payload.project.purposeMarkdown} workflows={payload.project.workflows} style={projectWorkflowBounds} onClose={closeProjectWorkflow}/>:null}</div>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useId, useState } from "react";
-import type { DeploymentConfig, ProjectGraph } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
+import type { DeploymentConfig, ProjectGraph, ProjectWorkflowGuide } from "../../../../Backend/src/ProjectData/localWorkspaceContract";
 import { MarkdownView } from "./MarkdownView";
 import { DocumentChangeMarker } from "./DesignDescription";
 import { compareEntity, compareEntityLists, documentValueChanged } from "../documentComparison";
@@ -13,6 +13,7 @@ type ProjectGraphViewProps = {
   projectKey: string;
   graph: ProjectGraph;
   projectPurpose?: string;
+  workflows?: ProjectWorkflowGuide[];
   previousProjectPurpose?: string;
   comparisonActive?: boolean;
   environmentId?: string;
@@ -25,11 +26,9 @@ type ProjectGraphViewProps = {
   onSelectInterface?: (interfaceId: string) => void;
 };
 
-export function ProjectGraphView({ projectKey, graph, projectPurpose, previousProjectPurpose, comparisonActive = false, environmentId, environmentIntroduction, environmentDeploymentConfigs = [], previousEnvironmentDeploymentConfigs = [], previousEnvironmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
+export function ProjectGraphView({ projectKey, graph, projectPurpose, workflows = [], previousProjectPurpose, comparisonActive = false, environmentId, environmentIntroduction, environmentDeploymentConfigs = [], previousEnvironmentDeploymentConfigs = [], previousEnvironmentIntroduction, onSelectEnvironment, onSelectDomain, onSelectInterface }: ProjectGraphViewProps) {
   const hasProjectPurpose = !environmentId && Boolean(projectPurpose?.trim() || (comparisonActive && previousProjectPurpose?.trim()));
-  const purposeChange = comparisonActive && projectPurpose !== previousProjectPurpose
-    ? compareEntity(projectPurpose?.trim() ? { id: "purpose", value: projectPurpose } : undefined, previousProjectPurpose?.trim() ? { id: "purpose", value: previousProjectPurpose } : undefined)
-    : undefined;
+  const hasProjectOverview = !environmentId && (hasProjectPurpose || workflows.length > 0);
   const environmentIntroductionChange = comparisonActive && documentValueChanged(environmentIntroduction ?? "", previousEnvironmentIntroduction ?? "")
     ? compareEntity(environmentIntroduction?.trim() ? { id: "introduction", value: environmentIntroduction } : undefined, previousEnvironmentIntroduction?.trim() ? { id: "introduction", value: previousEnvironmentIntroduction } : undefined)
     : undefined;
@@ -41,12 +40,8 @@ export function ProjectGraphView({ projectKey, graph, projectPurpose, previousPr
   const selectedDeployment = deploymentConfigs.find(({ entity }) => entity.id === selectedDeploymentId) ?? deploymentConfigs[0];
 
   return <div className={`project-graph__viewport${environmentId ? " project-graph__viewport--environment" : " project-graph__viewport--project"}`}>
-    {hasProjectPurpose || environmentId ? <div className="project-graph__context-row">
-      {hasProjectPurpose ? <section className="project-graph__purpose-card" aria-label="项目定位">
-        <h3><DocumentChangeMarker change={purposeChange}/>项目定位</h3>
-        {purposeChange === "removed" ? <p className="project-plan-tab-empty">当前版本已移除项目定位。</p> : <MarkdownView markdown={projectPurpose!} className="project-graph__purpose-content"/>}
-        {(purposeChange === "modified" || purposeChange === "removed") && previousProjectPurpose ? <details className="document-previous-content"><summary>上一版本定位</summary><MarkdownView markdown={previousProjectPurpose} /></details> : null}
-      </section> : null}
+    {hasProjectOverview || environmentId ? <div className={`project-graph__context-row${hasProjectOverview ? " project-graph__context-row--project" : ""}`}>
+      {hasProjectOverview ? <span className="project-graph__purpose-trigger-anchor" aria-hidden="true"/> : null}
       {environmentId ? <section className="project-graph__purpose-card project-graph__environment-context" aria-label="Environment 简介与部署配置">
         <h3><DocumentChangeMarker change={environmentIntroductionChange}/>{graph.environments.find(item => item.id === environmentId)?.name}</h3>
         {environmentIntroduction?.trim() ? <MarkdownView markdown={environmentIntroduction} className="project-graph__purpose-content"/> : null}

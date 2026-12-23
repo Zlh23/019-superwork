@@ -294,7 +294,7 @@ function targetRecord(document: unknown, target: EntityTarget): Record<string, u
 
 function allowedFields(target: EntityTarget): Set<string> {
   switch (target.kind) {
-    case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown"]);
+    case "project": return new Set(["schemaVersion", "id", "name", "purposeMarkdown", "startupInstructionsMarkdown", "workflows"]);
     case "test": return new Set(["title", "owner", "targets", "verification", "expectedOutput", "files", "command", "workingDirectory", "judge"]);
     case "environment": return new Set(["name", "introduction", "deploymentConfigs"]);
     case "domain": return new Set(["name", "intro"]);
@@ -312,6 +312,7 @@ function conciseEntity(target: EntityTarget, document: unknown): unknown {
       name: record.name,
       purposeMarkdown: record.purposeMarkdown,
       startupInstructionsMarkdown: record.startupInstructionsMarkdown,
+      workflows: record.workflows,
     };
   }
   if (target.kind === "test") {
@@ -1104,6 +1105,7 @@ async function initializeProjectDocumentsLocked(input: ProjectInitialization) {
     name: input.name,
     purposeMarkdown: input.purposeMarkdown,
     startupInstructionsMarkdown: input.startupInstructionsMarkdown,
+    workflows: [],
     environmentIds: [...environmentIds],
     projectGraph: {
       environments: graphEnvironments,

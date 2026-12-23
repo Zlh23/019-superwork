@@ -102,6 +102,24 @@
           "contentMarkdown": "组件接口中的回调由 WorkspaceLayout 注册、ProjectExplorer 组件在交互时触发，例如 EnvironmentPanel.onDocsFocus、DomainPanel.onDocsFocus/onOpenFeaturesChange/onSelectFeature/onSelectInterface、SourceTree.onFileSelect、SourceReader.onDiagnosticError、ProjectDockBar.onRefreshProjects/onSelect。它们是“组件接口”自身的契约，不再单独登记 callbackRelations。项目图将这个 Interface 与 WorkspaceLayout 之间的调用关系画成双向箭头，以表达组件接收回调并触发回调；这不表示两个 Domain 之间存在另一条独立接口。ProjectGraphView 的节点选择回调仅在 ProjectExplorer 内部组合。EnvironmentGraphSpaceCanvas 接收 021 的 Node/Port 选择事件，并映射为本地 Environment、Domain 或 Interface 的文档选择回调。"
         }
       ]
+    },
+    {
+      "id": "project-workflow-guides",
+      "title": "项目工作流指南",
+      "sections": [
+        {
+          "title": "独立指南数据",
+          "contentMarkdown": "项目工作流指南保存在 ProjectRecord 的 `workflows` 集合中，每项由稳定 ID、标题与 Markdown 说明组成。它描述人和 Agent 如何上手与使用项目，不记录工作执行状态，也不从 Roadmap/Plan 任务派生。"
+        },
+        {
+          "title": "入口与 overlay",
+          "contentMarkdown": "项目定位由固定位置的“项目说明”按钮打开。按钮节点位于工作台根层；打开后按定位锚点坐标浮在 overlay 之上并切换为“关闭”，保持原有位置和尺寸且不被浮层挡住。项目定位内容在该按钮下方；工作流列表位于左下，所选指南说明在右侧。分栏复用 0.21 ResizableSplit，左右与左侧上下区域均可拖动并支持键盘操作；内容区域不绘制卡片边框或底色，只保留外层 overlay 和分隔线。"
+        },
+        {
+          "title": "面向人和 Agent 的内容",
+          "contentMarkdown": "指南集合承接 README 和 Agent Markdown 原本承担的快速上手信息。项目可分别介绍安装与连接、开始或继续工作、设计规划、实现和验证、审查、性能调查、维护项目知识、协调 Agent、完成里程碑与发布，以及更新后刷新 MCP 与 Skills。各项目自行维护其指南标题与说明。"
+        }
+      ]
     }
   ],
   "interfaces": [
