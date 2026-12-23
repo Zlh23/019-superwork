@@ -12,7 +12,7 @@
         "id": "project-workflow-onboarding",
         "title": "项目定位与工作流指南",
         "details": "将项目定位改为三角入口，并提供独立、面向人和 Agent 的工作流入门指南 overlay。",
-        "status": "current"
+        "status": "completed"
       }
     ]
   },
@@ -124,7 +124,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID f3ccca57-5b87-4b24-9cda-3e79a046f10f"
+            "任务测试全部通过。Run ID f3ccca57-5b87-4b24-9cda-3e79a046f10f",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -168,7 +169,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 291777d5-082b-44c2-b638-412cf70c3bec"
+            "任务测试全部通过。Run ID 291777d5-082b-44c2-b638-412cf70c3bec",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -212,7 +214,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 3c76c74d-a5bb-4e41-9bac-88d129544e03"
+            "任务测试全部通过。Run ID 3c76c74d-a5bb-4e41-9bac-88d129544e03",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -255,7 +258,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 5e9b6725-3486-480f-9c8d-b834f1cf39bf"
+            "任务测试全部通过。Run ID 5e9b6725-3486-480f-9c8d-b834f1cf39bf",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -313,7 +317,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 275ad1a2-6a1f-4e44-b637-4e0fcf192533"
+            "任务测试全部通过。Run ID 275ad1a2-6a1f-4e44-b637-4e0fcf192533",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -352,7 +357,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID 13c2fe83-50c5-4ea0-b35e-a62a5ed4f8bb"
+            "任务测试全部通过。Run ID 13c2fe83-50c5-4ea0-b35e-a62a5ed4f8bb",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         },
         {
@@ -400,7 +406,8 @@
             }
           ],
           "acceptanceEvidence": [
-            "任务测试全部通过。Run ID e2babc0b-c4d3-4deb-a1ea-09df13a6374a"
+            "任务测试全部通过。Run ID e2babc0b-c4d3-4deb-a1ea-09df13a6374a",
+            "里程碑本机验收通过。Run ID 0689118f-fcab-4fc6-86c9-32169f6e392a"
           ]
         }
       ]
